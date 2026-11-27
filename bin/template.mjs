@@ -8,7 +8,7 @@ export const DEV_PUBLISHABLE_KEY = 'beech_pk_dev'
 export const DEV_SECRET_KEY = 'beech_sk_dev'
 
 /** Secrets the worker reads in production. `.dev.vars` holds their local values; the order is the order the scaffolder prints. */
-export const PRODUCTION_SECRETS = ['JWT_SECRET', 'BEECH_SECRET_KEY', 'PUBLIC_TIME_TRAP_SECRET', 'PRIVACY_MASTER_KEY']
+export const PRODUCTION_SECRETS = ['JWT_SECRET', 'BEECH_SECRET_KEY', 'PUBLIC_TIME_TRAP_SECRET', 'PRIVACY_MASTER_KEY', 'MFA_ENCRYPTION_KEY']
 
 export function buildWorkerTs() {
   return `/// <reference types="@cloudflare/workers-types" />
@@ -95,6 +95,7 @@ export function buildWranglerJsonc(cfg) {
  */
 export function buildDevVars(cloudflare) {
   const PRIVACY_KEY_LINES = `# Master key for protected fields (AES-GCM + blind index). Do NOT change once data is stored.\nPRIVACY_MASTER_KEY=${randomBytes(32).toString('hex')}`
+  const MFA_KEY_LINES = `# Encrypts two-factor (TOTP) secrets. Do NOT change once a user has enrolled.\nMFA_ENCRYPTION_KEY=${randomBytes(32).toString('hex')}`
   const SECRET_LINES = [
     '# This file is git-ignored and must never be committed.',
     '# In production, set each value with `npx wrangler secret put <NAME>`.',
@@ -120,6 +121,8 @@ export function buildDevVars(cloudflare) {
       `R2_BUCKET_NAME=${cloudflare.r2Bucket}`,
       '',
       PRIVACY_KEY_LINES,
+      '',
+      MFA_KEY_LINES,
     ].join('\n') + '\n'
   }
   return [
@@ -130,6 +133,8 @@ export function buildDevVars(cloudflare) {
     '# Guide: https://developers.cloudflare.com/r2/api/s3/tokens/',
     '',
     PRIVACY_KEY_LINES,
+    '',
+    MFA_KEY_LINES,
   ].join('\n') + '\n'
 }
 

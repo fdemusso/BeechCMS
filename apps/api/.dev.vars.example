@@ -28,6 +28,16 @@ BEECH_SECRET_KEY=beech_sk_dev
 PRIVACY_MASTER_KEY=
 
 # =============================================================================
+# MFA — MFA_ENCRYPTION_KEY (64 caratteri hex = 32 byte). Cifra i segreti TOTP del secondo fattore.
+# Senza chiave l'attivazione dell'MFA fallisce con `mfa_not_configured`; il login senza MFA continua a funzionare.
+# `pnpm beech dev` e `pnpm beech init` la generano se assente o vuota.
+# Manuale: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# NON cambiarla dopo che un utente ha attivato l'MFA: non potrebbe più accedere.
+# In prod: wrangler secret put MFA_ENCRYPTION_KEY
+# =============================================================================
+MFA_ENCRYPTION_KEY=
+
+# =============================================================================
 # Public forms — PUBLIC_TIME_TRAP_SECRET (chiave HMAC dei token anti-bot Time-Trap).
 # Obbligatoria: in dev wrangler.jsonc ne fornisce un valore; se la imposti qui, deve essere non vuota.
 # Senza, GET /api/v1/public/timetrap/token e le submission anonime

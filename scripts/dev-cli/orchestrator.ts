@@ -172,49 +172,59 @@ export function updateDevVars(updates: Record<string, string | undefined>, appen
   fs.writeFileSync(filePath, updatedLines.join('\n'), 'utf8')
 }
 
-// Generates PRIVACY_MASTER_KEY in apps/api/.dev.vars when absent or blank. Never overwrites an
-// existing value: changing the key makes already-encrypted/hashed fields unreadable.
-// Returns true when a key was written.
-export function ensurePrivacyMasterKey(): boolean {
+// Adds `name=value()` to apps/api/.dev.vars when absent or blank. Never overwrites an existing value.
+// `value` runs only when a write happens. Returns true when an entry was written.
+function ensureDevVarsEntry(name: string, value: () => string, comment: string): boolean {
   const filePath = path.join(process.cwd(), 'apps', 'api', '.dev.vars')
   if (!fs.existsSync(filePath)) return false
 
   const content = fs.readFileSync(filePath, 'utf8')
   const lines = content.split(/\r?\n/)
-  const index = lines.findIndex((line) => /^PRIVACY_MASTER_KEY=/.test(line))
-  if (index !== -1 && lines[index].slice('PRIVACY_MASTER_KEY='.length).trim() !== '') return false
+  const prefix = `${name}=`
+  const index = lines.findIndex((line) => line.startsWith(prefix))
+  if (index !== -1 && lines[index].slice(prefix.length).trim() !== '') return false
 
-  const entry = `PRIVACY_MASTER_KEY=${randomBytes(32).toString('hex')}`
+  const entry = `${prefix}${value()}`
   if (index !== -1) {
     lines[index] = entry
     fs.writeFileSync(filePath, lines.join('\n'), 'utf8')
   } else {
     const separator = content === '' || content.endsWith('\n') ? '' : '\n'
-    fs.appendFileSync(filePath, `${separator}\n# Master key for protected fields (AES-GCM + blind index). Do NOT change once data is stored.\n${entry}\n`, 'utf8')
+    fs.appendFileSync(filePath, `${separator}\n${comment}\n${entry}\n`, 'utf8')
   }
   return true
+}
+
+// Generates PRIVACY_MASTER_KEY in apps/api/.dev.vars when absent or blank. Never overwrites an
+// existing value: changing the key makes already-encrypted/hashed fields unreadable.
+// Returns true when a key was written.
+export function ensurePrivacyMasterKey(): boolean {
+  return ensureDevVarsEntry(
+    'PRIVACY_MASTER_KEY',
+    () => randomBytes(32).toString('hex'),
+    '# Master key for protected fields (AES-GCM + blind index). Do NOT change once data is stored.',
+  )
 }
 
 // Adds the local BEECH_SECRET_KEY to apps/api/.dev.vars when absent or blank. Never overwrites an
 // existing value. Returns true when the key was written.
 export function ensureDevSecretKey(): boolean {
-  const filePath = path.join(process.cwd(), 'apps', 'api', '.dev.vars')
-  if (!fs.existsSync(filePath)) return false
+  return ensureDevVarsEntry(
+    'BEECH_SECRET_KEY',
+    () => 'beech_sk_dev',
+    '# Local Public API secret key (refused outside ENV=development).',
+  )
+}
 
-  const content = fs.readFileSync(filePath, 'utf8')
-  const lines = content.split(/\r?\n/)
-  const index = lines.findIndex((line) => /^BEECH_SECRET_KEY=/.test(line))
-  if (index !== -1 && lines[index].slice('BEECH_SECRET_KEY='.length).trim() !== '') return false
-
-  const entry = 'BEECH_SECRET_KEY=beech_sk_dev'
-  if (index !== -1) {
-    lines[index] = entry
-    fs.writeFileSync(filePath, lines.join('\n'), 'utf8')
-  } else {
-    const separator = content === '' || content.endsWith('\n') ? '' : '\n'
-    fs.appendFileSync(filePath, `${separator}\n# Local Public API secret key (refused outside ENV=development).\n${entry}\n`, 'utf8')
-  }
-  return true
+// Generates MFA_ENCRYPTION_KEY in apps/api/.dev.vars when absent or blank. Never overwrites an
+// existing value: changing the key locks out every user with two-factor authentication.
+// Returns true when a key was written.
+export function ensureMfaEncryptionKey(): boolean {
+  return ensureDevVarsEntry(
+    'MFA_ENCRYPTION_KEY',
+    () => randomBytes(32).toString('hex'),
+    '# Encrypts two-factor (TOTP) secrets. Do NOT change once a user has enrolled.',
+  )
 }
 
 // Polls `docker compose logs tunnel` for the cloudflared quick-tunnel URL.
@@ -418,6 +428,9 @@ export class Orchestrator extends TypedEmitter<OrchestratorEvents> {
 
     if (ensurePrivacyMasterKey()) {
       this.logLine('bootstrap', 'Generated PRIVACY_MASTER_KEY in apps/api/.dev.vars')
+    }
+    if (ensureMfaEncryptionKey()) {
+      this.logLine('bootstrap', 'Generated MFA_ENCRYPTION_KEY in apps/api/.dev.vars')
     }
     if (ensureDevSecretKey()) {
       this.logLine('bootstrap', 'Added BEECH_SECRET_KEY to apps/api/.dev.vars')
