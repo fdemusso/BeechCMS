@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import type { IClock, IIdGenerator, ISessionRepository, ITokenService, IUserRepository, UserRecord } from '@beechcms/core'
-import { sha256hex } from '@beechcms/core'
+import { MFA_VERIFY_ATTEMPT_LIMIT, MfaNotConfiguredError, sha256hex, type MfaVerifyResult } from '@beechcms/core'
 import { authApp } from './auth.app'
 import { InMemoryHashProvider } from './__fixtures__/in-memory-hash-provider'
 import type { Env, Variables } from '../types'
@@ -14,6 +14,9 @@ const INJECTED_NOW_SECONDS = 1000
 const INJECTED_ID = 'injected-id'
 const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60
 const REFRESH_COOKIE = 'refresh_token=opaque-refresh-token'
+// 32+ bytes: the challenge key is derived from it.
+const TEST_ENV = { JWT_SECRET: 'unit_test_jwt_secret_that_is_32_bytes_!!' }
+const MFA_CODE = '123456'
 
 const user = {
   id: 'user-1',
@@ -36,6 +39,11 @@ describe('authApp', () => {
   const limiter = { checkLimit: vi.fn(async () => ({ isAllowed: true, retryAfterSeconds: undefined as number | undefined })) }
   const userRepository = { findByEmail: vi.fn(async () => user as UserRecord | null), findById: vi.fn(async () => user as UserRecord | null) }
 
+  const mfaService = {
+    getStatus: vi.fn(async () => 'none' as string),
+    verifyCode: vi.fn(async () => 'ok' as MfaVerifyResult),
+  }
+
   function buildApp() {
     const app = new Hono<{ Bindings: Env; Variables: Variables }>()
     app.use('*', async (c, next) => {
@@ -47,6 +55,7 @@ describe('authApp', () => {
       c.set('hashProvider', new InMemoryHashProvider())
       c.set('clock', clock)
       c.set('idGenerator', idGenerator)
+      c.set('mfaService', mfaService as unknown as Variables['mfaService'])
       await next()
     })
     app.route('/', authApp)
@@ -59,6 +68,8 @@ describe('authApp', () => {
     userRepository.findByEmail.mockResolvedValue(user)
     userRepository.findById.mockResolvedValue(user)
     sessionRepository.revokeByHash.mockResolvedValue(true)
+    mfaService.getStatus.mockResolvedValue('none')
+    mfaService.verifyCode.mockResolvedValue('ok')
   })
 
   const login = (app: ReturnType<typeof buildApp>, body: unknown) =>
@@ -80,6 +91,147 @@ describe('authApp', () => {
       expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
         expect.objectContaining({ id: INJECTED_ID, expiresAt: INJECTED_NOW_SECONDS + REFRESH_TTL_SECONDS }),
       )
+    })
+  })
+
+  describe('POST /auth/login with an active second factor', () => {
+    it('answers only a challenge: no refresh row and no cookie', async () => {
+      mfaService.getStatus.mockResolvedValue('active')
+
+      const response = await buildApp().request(
+        '/auth/login',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, password: 'password123' }) },
+        TEST_ENV,
+      )
+
+      expect(response.status).toBe(200)
+      expect(await response.json<{ mfaRequired: boolean; challenge: string }>()).toMatchObject({ mfaRequired: true })
+      expect(response.headers.get('Set-Cookie')).toBeNull()
+      expect(sessionRepository.saveRefreshToken).not.toHaveBeenCalled()
+    })
+
+    it('does not read the MFA status after a wrong password', async () => {
+      mfaService.getStatus.mockResolvedValue('active')
+
+      const response = await login(buildApp(), { email: user.email, password: 'wrong-password' })
+
+      expect(response.status).toBe(401)
+      expect(mfaService.getStatus).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /auth/mfa/verify', () => {
+    const verify = (app: ReturnType<typeof buildApp>, body: unknown) =>
+      app.request('/auth/mfa/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, TEST_ENV)
+
+    async function issueChallenge(app: ReturnType<typeof buildApp>): Promise<string> {
+      mfaService.getStatus.mockResolvedValue('active')
+      const response = await app.request(
+        '/auth/login',
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: user.email, password: 'password123' }) },
+        TEST_ENV,
+      )
+      return (await response.json<{ challenge: string }>()).challenge
+    }
+
+    it('a valid challenge and an accepted code open a session', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Set-Cookie')).toContain('refresh_token=')
+      expect(mfaService.verifyCode).toHaveBeenCalledWith(user.id, MFA_CODE)
+      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledTimes(1)
+    })
+
+    it('a rejected code answers 401 and opens no session', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+      mfaService.verifyCode.mockResolvedValue('invalid')
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(401)
+      expect(sessionRepository.saveRefreshToken).not.toHaveBeenCalled()
+    })
+
+    it('a bad challenge answers 401 without checking the code', async () => {
+      const response = await verify(buildApp(), { challenge: 'not-a-challenge', code: MFA_CODE })
+
+      expect(response.status).toBe(401)
+      expect(mfaService.verifyCode).not.toHaveBeenCalled()
+    })
+
+    it('a bad challenge from a rate-limited client answers 429', async () => {
+      limiter.checkLimit.mockResolvedValue({ isAllowed: false, retryAfterSeconds: 20 })
+
+      const response = await verify(buildApp(), { challenge: 'not-a-challenge', code: MFA_CODE })
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('Retry-After')).toBe('20')
+    })
+
+    it('a challenge of a user that no longer exists answers 401', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+      userRepository.findById.mockResolvedValue(null)
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(401)
+      expect(mfaService.verifyCode).not.toHaveBeenCalled()
+    })
+
+    it('a malformed body answers 400', async () => {
+      const response = await verify(buildApp(), { challenge: 'c', code: '12' })
+
+      expect(response.status).toBe(400)
+    })
+
+    it('a malformed body from a rate-limited client answers 429', async () => {
+      limiter.checkLimit.mockResolvedValue({ isAllowed: false, retryAfterSeconds: 20 })
+
+      const response = await verify(buildApp(), { challenge: 'c', code: '12' })
+
+      expect(response.status).toBe(429)
+    })
+
+    it('a full attempt window answers 429 with the window length as Retry-After', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+      mfaService.verifyCode.mockResolvedValue('locked')
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('Retry-After')).toBe(String(MFA_VERIFY_ATTEMPT_LIMIT.windowSeconds))
+    })
+
+    it('a missing encryption key answers 503 mfa_unavailable', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+      mfaService.verifyCode.mockRejectedValue(new MfaNotConfiguredError())
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(503)
+      expect(await response.json<{ code: string }>()).toMatchObject({ code: 'mfa_unavailable' })
+      consoleError.mockRestore()
+    })
+
+    it('an unexpected failure answers the generic 500', async () => {
+      const app = buildApp()
+      const challenge = await issueChallenge(app)
+      mfaService.verifyCode.mockRejectedValue(new Error('d1 down'))
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+      const response = await verify(app, { challenge, code: MFA_CODE })
+
+      expect(response.status).toBe(500)
+      consoleError.mockRestore()
     })
   })
 

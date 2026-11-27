@@ -92,6 +92,7 @@ function destructiveWhenPurge({ query }: OperationRiskInput): OperationRisk {
 export const OPERATION_CATALOG: readonly OperationSpec[] = [
   // --- Auth & OAuth ------------------------------------------------------------
   excluded('auth.login', 'POST', '/auth/login', 'SESSION', 'Sign in with email and password', DOCS_AUTH),
+  excluded('auth.mfaVerify', 'POST', '/auth/mfa/verify', 'SESSION', 'Complete sign-in with a two-factor code', DOCS_AUTH),
   excluded('auth.refresh', 'POST', '/auth/refresh', 'SESSION', 'Rotate the refresh token and issue a new access token', DOCS_AUTH),
   excluded('auth.logout', 'POST', '/auth/logout', 'SESSION', 'End the current session', DOCS_AUTH),
   excluded('auth.setupStatus', 'GET', '/auth/setup', 'SESSION', 'Report whether the first admin account still needs to be created', DOCS_AUTH),

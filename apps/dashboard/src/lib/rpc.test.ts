@@ -60,7 +60,9 @@ describe("rpc", () => {
       const response = await rpc.auth.login.$post({ json: { email: "a@b.com", password: "password1" } })
       const body = await response.json()
 
-      expectTypeOf(body).toEqualTypeOf<{ token: string; expiresIn: string }>()
+      expectTypeOf(body).toEqualTypeOf<
+        { token: string; expiresIn: string } | { mfaRequired: true; challenge: string; expiresIn: string }
+      >()
       // Checked by `tsc -b`: the schema makes `password` mandatory, so this must not compile.
       // @ts-expect-error password is missing from the request body
       void (() => rpc.auth.login.$post({ json: { email: "a@b.com" } }))

@@ -4,6 +4,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderHook, act } from "@testing-library/react"
+import type { ChangeEvent, FormEvent } from "react"
 
 const mocked = vi.hoisted(() => ({
   navigate: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("@/lib/auth-context", () => ({
 import { ApiError } from "@/lib/http/api-error"
 import { useLoginForm, safeReturnTo } from "@/features/auth/components/login-form/use-login-form"
 
-function loginResponse(body: { token: string; expiresIn: string }) {
+function loginResponse(body: { token: string; expiresIn: string } | { mfaRequired: true; challenge: string; expiresIn: string }) {
   return { json: async () => body }
 }
 
@@ -108,6 +109,24 @@ describe("useLoginForm", () => {
     })
 
     expect(result.current.passwordError).toBe("Invalid email or password")
+  })
+
+  it("a challenge body sets the generic login error and neither stores a token nor navigates", async () => {
+    mocked.loginPost.mockResolvedValueOnce(loginResponse({ mfaRequired: true, challenge: "signed-challenge", expiresIn: "5m" }))
+
+    const { result } = renderHook(() => useLoginForm())
+    act(() => {
+      result.current.handleEmailChange({ target: { value: "a@b.com" } } as unknown as ChangeEvent<HTMLInputElement>)
+      result.current.handlePasswordChange({ target: { value: TEST_PASS } } as unknown as ChangeEvent<HTMLInputElement>)
+    })
+
+    await act(async () => {
+      await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as FormEvent<HTMLFormElement>)
+    })
+
+    expect(result.current.passwordError).toBe("Login error. Please try again later.")
+    expect(mocked.setToken).not.toHaveBeenCalled()
+    expect(mocked.navigate).not.toHaveBeenCalled()
   })
 
   it("navigates to a validated returnTo path after login", async () => {

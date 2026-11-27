@@ -25,14 +25,49 @@ Content-Type: application/json
 | Status | Condition | Body |
 |---|---|---|
 | `200` | Login successful | `{ "token": "eyJ...", "expiresIn": "15m" }` |
+| `200` | Password correct and the account has an active second factor | `{ "mfaRequired": true, "challenge": "eyJ...", "expiresIn": "5m" }` |
 | `400` | Malformed body / missing fields / validation failure | `{ "error": "Invalid request" }` |
 | `401` | Wrong credentials or user not found | `{ "error": "Invalid credentials" }` |
 | `429` | Rate limit exceeded | `{ "error": "Too many requests" }` (includes `Retry-After` header) |
 | `500` | Internal error | `{ "error": "An error occurred" }` |
 
-**Headers on 200:** `Set-Cookie: refresh_token=<uuid>; HttpOnly; SameSite=Strict; Max-Age=604800; Path=/auth; Secure`
+**Headers on a session 200:** `Set-Cookie: refresh_token=<uuid>; HttpOnly; SameSite=Strict; Max-Age=604800; Path=/auth; Secure`
+
+**Challenge 200:** no cookie is set and no session exists. The challenge grants nothing by itself: it must be sent to [`POST /auth/mfa/verify`](#post-authmfaverify) with a fresh code within 5 minutes.
 
 **Rate limiting:** Protected by Dual-Key Token Bucket rate limiting — an IP limiter (capacity 10, refill 0.2/s) and an Account limiter by normalized email (capacity 5, refill 0.1/s).
+
+---
+
+## `POST /auth/mfa/verify`
+
+Completes a sign-in for an account with an active second factor. **No authentication required.**
+
+**Request**
+
+```http
+POST /auth/mfa/verify
+Content-Type: application/json
+
+{
+  "challenge": "<challenge from POST /auth/login>",
+  "code": "123456"
+}
+```
+
+`code` is exactly 6 digits. `challenge` is a non-empty string of at most 1024 characters.
+
+**Responses**
+
+| Status | Condition | Body |
+|---|---|---|
+| `200` | Challenge and code valid | `{ "token": "eyJ...", "expiresIn": "15m" }` (same as a login session, with the `refresh_token` cookie) |
+| `400` | Malformed body / code not 6 digits | `{ "error": "Invalid request" }` |
+| `401` | Bad, tampered or expired challenge, inactive user, wrong code, or replayed code | `{ "error": "Invalid credentials" }` (never names the failing element) |
+| `429` | Rate limit or attempt window exceeded | `{ "error": "Too many requests" }` (includes `Retry-After`). Restart from the password step. |
+| `503` | `MFA_ENCRYPTION_KEY` missing or invalid | `{ "error": "Two-factor authentication is not available", "code": "mfa_unavailable" }` |
+
+**Rate limiting:** an IP limiter (capacity 5, refill 0.05/s) and an account limiter by user id (capacity 5, refill 1/60 per second), both stricter than login. A durable window stored on the enrolment allows at most 5 code checks per account per 15 minutes across all Worker instances. A successful verification clears it. The challenge lives 5 minutes, so a `429` from the window means going back to the password step.
 
 ---
 
@@ -139,9 +174,12 @@ Content-Type: application/json
 {
   "token": "<plaintext_token_from_email_link>",
   "password": "new-secure-password",
+  "mfaCode": "123456",
   "locale": "it"
 }
 ```
+
+`mfaCode` is required only when the account has an active second factor; it is ignored otherwise.
 
 **Behaviour:**
 - Looks up the SHA-256 digest of `token` in `password_reset_tokens`. Token must be unused (`used_at IS NULL`), not expired, and belong to an active account (`users.is_active = 1`).
@@ -159,8 +197,11 @@ Content-Type: application/json
 |---|---|---|
 | `200` | Password updated successfully | `{ "success": true }` |
 | `400` | Body is not a JSON object, invalid/expired/used token (or token of a deactivated account), or password out of range / > 72 bytes | `{ "error": "..." }` |
-| `429` | Rate limit exceeded | `{ "error": "Too many requests" }` |
+| `400` | Active second factor and `mfaCode` missing (token not consumed) | `{ "error": "Two-factor code required", "code": "mfa_required" }` |
+| `400` | Active second factor and `mfaCode` wrong (token not consumed) | `{ "error": "Invalid two-factor code", "code": "mfa_invalid" }` |
+| `429` | Rate limit or second-factor attempt window exceeded | `{ "error": "Too many requests" }` (includes `Retry-After`) |
 | `503` | Neither SMTP nor Resend configured | `{ "error": "Service not available" }` |
+| `503` | Active second factor and `MFA_ENCRYPTION_KEY` missing or invalid | `{ "error": "Two-factor authentication is not available", "code": "mfa_unavailable" }` |
 
 **D1 table — `password_reset_tokens`:**
 

@@ -14,6 +14,11 @@ export interface MfaEnrolmentRecord {
   activatedAt: number | null
 }
 
+export interface MfaAttemptLimit {
+  maxAttempts: number
+  windowSeconds: number
+}
+
 export interface IMfaEnrolmentRepository {
   findByUserId(userId: string): Promise<MfaEnrolmentRecord | null>
 
@@ -31,7 +36,17 @@ export interface IMfaEnrolmentRepository {
    */
   activate(userId: string, expectedCiphertext: string, step: number, nowSeconds: number, keepSessionTokenHash: string | null): Promise<boolean>
 
-  /** Records `step` for an ACTIVE enrolment only when it is strictly greater than the last used step. */
+  /**
+   * Counts one verification attempt against an ACTIVE enrolment and returns true, or returns false and
+   * changes nothing when the current window already holds `limit.maxAttempts` attempts or the enrolment
+   * is not active. A window that started `limit.windowSeconds` or more ago restarts at this attempt.
+   */
+  reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<boolean>
+
+  /**
+   * Records `step` for an ACTIVE enrolment only when it is strictly greater than the last used step.
+   * On success it also clears the attempt window.
+   */
   consumeStep(userId: string, step: number): Promise<boolean>
 
   /**

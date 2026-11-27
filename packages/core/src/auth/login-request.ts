@@ -4,6 +4,7 @@
 
 import { z } from 'zod'
 import { isValidAccountEmail } from './account-email.js'
+import { TOTP_DIGITS } from './mfa/totp.js'
 
 /** Same bounds the setup and reset-password flows enforce, so a password that can be created can log in. */
 export const LOGIN_PASSWORD_MIN_LENGTH = 8
@@ -26,3 +27,14 @@ export const loginRequestSchema = z.object({
 })
 
 export type LoginRequest = z.input<typeof loginRequestSchema>
+
+/** Generous ceiling for a compact JWS; anything longer is not a challenge. */
+export const MFA_CHALLENGE_MAX_LENGTH = 1024
+
+/** Body of `POST /auth/mfa/verify`. */
+export const mfaVerifyRequestSchema = z.object({
+  challenge: z.string().min(1).max(MFA_CHALLENGE_MAX_LENGTH),
+  code: z.string().regex(new RegExp(`^\\d{${TOTP_DIGITS}}$`)),
+})
+
+export type MfaVerifyRequest = z.input<typeof mfaVerifyRequestSchema>

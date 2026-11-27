@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { IClock } from '@beechcms/core'
+import type { IClock, MfaAttemptLimit } from '@beechcms/core'
 import { D1TestDatabase } from '../../../../test/helpers/d1-test-database'
 import { seedTestUsers } from '../../../../test/helpers/seed-fixtures'
 import { D1MfaEnrolmentRepository } from './d1-mfa-enrolment.repository'
@@ -18,6 +18,7 @@ const REPLACED_CIPHERTEXT = 'v1:aXYy:cmVwbGFjZWQ='
 const CURRENT_SESSION_HASH = 'hash_current'
 const OTHER_SESSION_HASH = 'hash_other'
 const FOREIGN_SESSION_HASH = 'hash_foreign'
+const ATTEMPT_LIMIT: MfaAttemptLimit = { maxAttempts: 3, windowSeconds: 900 }
 
 interface EnrolmentRow {
   status: string
@@ -25,6 +26,11 @@ interface EnrolmentRow {
   last_used_step: number | null
   created_at: number
   activated_at: number | null
+}
+
+interface AttemptRow {
+  attempt_count: number
+  attempt_window_started_at: number | null
 }
 
 interface TokenRow {
@@ -65,6 +71,13 @@ describe('D1MfaEnrolmentRepository', () => {
       .prepare('SELECT status, secret_ciphertext, last_used_step, created_at, activated_at FROM user_mfa WHERE user_id = ?')
       .bind(userId)
       .first<EnrolmentRow>()
+  }
+
+  async function readAttempts(userId = USER_ID): Promise<AttemptRow | null> {
+    return db
+      .prepare('SELECT attempt_count, attempt_window_started_at FROM user_mfa WHERE user_id = ?')
+      .bind(userId)
+      .first<AttemptRow>()
   }
 
   async function readRevocations(): Promise<Record<string, number | null>> {
@@ -194,6 +207,77 @@ describe('D1MfaEnrolmentRepository', () => {
 
       expect(consumed).toBe(false)
       expect((await readEnrolment())?.last_used_step).toBeNull()
+    })
+  })
+
+  describe('reserveAttempt', () => {
+    it('accepts exactly maxAttempts attempts inside one window and refuses the next', async () => {
+      await activeEnrolment()
+
+      const results = []
+      for (let attempt = 0; attempt <= ATTEMPT_LIMIT.maxAttempts; attempt++) {
+        results.push(await repository.reserveAttempt(USER_ID, NOW + attempt, ATTEMPT_LIMIT))
+      }
+
+      expect(results).toEqual([true, true, true, false])
+      expect(await readAttempts()).toEqual({ attempt_count: 3, attempt_window_started_at: NOW })
+    })
+
+    it('restarts the window at count 1 once windowSeconds have elapsed', async () => {
+      await activeEnrolment()
+      for (let attempt = 0; attempt < ATTEMPT_LIMIT.maxAttempts; attempt++) {
+        await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
+      }
+      const windowEnd = NOW + ATTEMPT_LIMIT.windowSeconds
+
+      const reserved = await repository.reserveAttempt(USER_ID, windowEnd, ATTEMPT_LIMIT)
+
+      expect(reserved).toBe(true)
+      expect(await readAttempts()).toEqual({ attempt_count: 1, attempt_window_started_at: windowEnd })
+    })
+
+    it('refuses a pending enrolment and an absent one and changes no row', async () => {
+      await repository.savePending(USER_ID, PENDING_CIPHERTEXT, NOW)
+
+      const pending = await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
+      const absent = await repository.reserveAttempt(OTHER_USER_ID, NOW, ATTEMPT_LIMIT)
+
+      expect([pending, absent]).toEqual([false, false])
+      expect(await readAttempts()).toEqual({ attempt_count: 0, attempt_window_started_at: null })
+      expect(await readEnrolment(OTHER_USER_ID)).toBeNull()
+    })
+
+    it('lets exactly maxAttempts of parallel reservations succeed', async () => {
+      await activeEnrolment()
+
+      // Regression guard: the limit must be enforced inside the single UPDATE, not by a read before it.
+      const results = await Promise.all(
+        Array.from({ length: ATTEMPT_LIMIT.maxAttempts + 3 }, () => repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)),
+      )
+
+      expect(results.filter(Boolean)).toHaveLength(ATTEMPT_LIMIT.maxAttempts)
+      expect((await readAttempts())?.attempt_count).toBe(ATTEMPT_LIMIT.maxAttempts)
+    })
+
+    it('is cleared by a successful consumeStep', async () => {
+      await activeEnrolment()
+      await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
+      await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
+
+      const consumed = await repository.consumeStep(USER_ID, 11)
+
+      expect(consumed).toBe(true)
+      expect(await readAttempts()).toEqual({ attempt_count: 0, attempt_window_started_at: null })
+    })
+
+    it('keeps the counters when consumeStep refuses a replayed step', async () => {
+      await activeEnrolment()
+      await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
+
+      const consumed = await repository.consumeStep(USER_ID, 10)
+
+      expect(consumed).toBe(false)
+      expect(await readAttempts()).toEqual({ attempt_count: 1, attempt_window_started_at: NOW })
     })
   })
 

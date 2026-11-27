@@ -11,4 +11,5 @@ export const AUTH_ERRORS = {
   GENERIC_ERROR: 'An error occurred',
   /** Rate limit exceeded */
   RATE_LIMIT_EXCEEDED: 'Too many requests',
+  MFA_UNAVAILABLE: 'Two-factor authentication is not available',
 } as const

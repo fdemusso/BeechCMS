@@ -22,6 +22,8 @@ export type RateLimiterName =
   | 'oauthToken'
   | 'oauthTokenAccount'
   | 'rotateFieldAttempt'
+  | 'mfaVerify'
+  | 'mfaVerifyAccount'
 
 export interface IRateLimiterRegistry {
   getLimiter(name: RateLimiterName): IRateLimiter
@@ -43,6 +45,8 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     oauthToken: new TokenBucketRateLimiter({ capacity: 20, refillRatePerSecond: 0.5 }), // IP burst: 20, 1 token/2s
     oauthTokenAccount: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // Per-credential burst: 10, 1 token/5s
     rotateFieldAttempt: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Per (actor, entry, field) burst: 5, 1 token/10s
+    mfaVerify: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.05 }), // IP burst: 5, 1 token/20s (login: 10, 1/5s)
+    mfaVerifyAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 1 / 60 }), // Per user id: 5, 1 token/60s (loginAccount: 5, 1/10s)
   }
 
   const wrapWithBinding = (
@@ -73,6 +77,8 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     oauthToken: localLimiters.oauthToken,
     oauthTokenAccount: localLimiters.oauthTokenAccount,
     rotateFieldAttempt: localLimiters.rotateFieldAttempt,
+    mfaVerify: localLimiters.mfaVerify,
+    mfaVerifyAccount: localLimiters.mfaVerifyAccount,
   }
 
   return {

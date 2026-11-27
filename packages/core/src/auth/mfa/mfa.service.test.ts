@@ -9,8 +9,8 @@ import {
   MfaNotConfiguredError,
   UnconfiguredMfaSecretCipher,
 } from './mfa-secret-cipher.js'
-import type { IMfaEnrolmentRepository, MfaEnrolmentRecord } from './mfa-enrolment.repository.js'
-import { MfaService } from './mfa.service.js'
+import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaEnrolmentRecord } from './mfa-enrolment.repository.js'
+import { MFA_VERIFY_ATTEMPT_LIMIT, MfaService } from './mfa.service.js'
 import { generateTotpCode, totpStepAt, WebCryptoTotpProvider } from './totp.js'
 
 const KEY_HEX = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
@@ -39,6 +39,8 @@ describe('MfaService', () => {
   let records: Map<string, MfaEnrolmentRecord>
   let activateCalls: Array<{ userId: string; keepSessionTokenHash: string | null }>
   let removeCalls: Array<{ userId: string; keepSessionTokenHash: string | null }>
+  let reserveAttemptCalls: Array<{ userId: string; nowSeconds: number; limit: MfaAttemptLimit }>
+  let attemptsAllowed: boolean
   let service: MfaService
 
   function createFakeRepository(): IMfaEnrolmentRepository {
@@ -66,6 +68,10 @@ describe('MfaService', () => {
         if (existing?.status !== 'pending' || existing.secretCiphertext !== expectedCiphertext) return false
         records.set(userId, { ...existing, status: 'active', lastUsedStep: step, activatedAt: nowSeconds })
         return true
+      },
+      reserveAttempt: async (userId, nowSeconds, limit) => {
+        reserveAttemptCalls.push({ userId, nowSeconds, limit })
+        return attemptsAllowed
       },
       consumeStep: async (userId, step) => {
         const existing = records.get(userId)
@@ -110,6 +116,8 @@ describe('MfaService', () => {
     records = new Map()
     activateCalls = []
     removeCalls = []
+    reserveAttemptCalls = []
+    attemptsAllowed = true
     service = createService([FIRST_SECRET, SECOND_SECRET])
   })
 
@@ -196,6 +204,37 @@ describe('MfaService', () => {
     const result = await service.verifyCode(USER_ID, await codeForStep(FIRST_SECRET))
 
     expect(result).toBe('not-active')
+  })
+
+  it('returns locked when the attempt window refuses, even for a correct code', async () => {
+    await activateEnrolment()
+    advanceOneStep()
+    attemptsAllowed = false
+
+    const result = await service.verifyCode(USER_ID, await codeForStep(FIRST_SECRET))
+
+    expect(result).toBe('locked')
+    expect(records.get(USER_ID)?.lastUsedStep).toBe(totpStepAt(START_SECONDS))
+  })
+
+  it('reserves an attempt with the user id, the clock now and the shared limit', async () => {
+    await activateEnrolment()
+    advanceOneStep()
+
+    await service.verifyCode(USER_ID, await codeForStep(FIRST_SECRET))
+
+    expect(reserveAttemptCalls).toEqual([
+      { userId: USER_ID, nowSeconds: currentSeconds, limit: MFA_VERIFY_ATTEMPT_LIMIT },
+    ])
+  })
+
+  it('does not reserve an attempt for a pending enrolment', async () => {
+    await service.startEnrolment(USER_ID, ACCOUNT_NAME)
+
+    const result = await service.verifyCode(USER_ID, await codeForStep(FIRST_SECRET))
+
+    expect(result).toBe('not-active')
+    expect(reserveAttemptCalls).toEqual([])
   })
 
   it('accepts a valid code once and rejects the same code again', async () => {

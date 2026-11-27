@@ -100,6 +100,12 @@ export function useLoginForm() {
       // The refresh_token cookie is set by this response; `apiFetch` always sends credentials.
       const response = await rpc.auth.login.$post({ json: { email, password } })
       const data = await response.json()
+      if ("mfaRequired" in data) {
+        // Placeholder: the code step replaces this branch.
+        setIsLoading(false)
+        setPasswordError("Login error. Please try again later.")
+        return
+      }
       setToken(data.token)
       setIsLoading(false)
       navigate(safeReturnTo(searchParams.get('returnTo')), { replace: true })

@@ -4,6 +4,8 @@
 
 /** JWT secret used by the integration tier. 32+ bytes: JoseTokenService rejects anything shorter. */
 export const TEST_JWT_SECRET = 'beech_cms_super_secret_test_key_2024_!@#'
+/** 32-byte AES key (hex) for the MFA secret cipher; same value as `apps/api/test/fixtures.ts`. */
+export const TEST_MFA_ENCRYPTION_KEY = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
 export const TEST_PUBLISHABLE_KEY = 'beech_pk_test_6f8g9h0j1k2l'
 export const TEST_SECRET_KEY = 'beech_sk_test_9a8b7c6d5e4f'
 
@@ -14,6 +16,7 @@ export const TEST_SECRET_KEY = 'beech_sk_test_9a8b7c6d5e4f'
  */
 export const TEST_ENV = {
   JWT_SECRET: TEST_JWT_SECRET,
+  MFA_ENCRYPTION_KEY: TEST_MFA_ENCRYPTION_KEY,
   BEECH_PUBLISHABLE_KEY: TEST_PUBLISHABLE_KEY,
   BEECH_SECRET_KEY: TEST_SECRET_KEY,
   PUBLIC_PUBLISHED_ONLY: 'true',

@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from 'vitest'
-import { loginRequestSchema } from './login-request.js'
+import { loginRequestSchema, MFA_CHALLENGE_MAX_LENGTH, mfaVerifyRequestSchema } from './login-request.js'
 
 describe('loginRequestSchema', () => {
   it('accepts a valid email with an 8-character password', () => {
@@ -55,5 +55,28 @@ describe('loginRequestSchema', () => {
     const result = loginRequestSchema.safeParse({ email: 'user@test.com', password })
 
     expect(result.success).toBe(true)
+  })
+})
+
+describe('mfaVerifyRequestSchema', () => {
+  it('accepts a 6-digit code with a non-empty challenge', () => {
+    const result = mfaVerifyRequestSchema.safeParse({ challenge: 'header.payload.signature', code: '123456' })
+
+    expect(result.success).toBe(true)
+  })
+
+  it.each([
+    ['a 5-digit code', { challenge: 'c', code: '12345' }],
+    ['a 7-digit code', { challenge: 'c', code: '1234567' }],
+    ['a code with a letter', { challenge: 'c', code: '12345a' }],
+    ['an empty challenge', { challenge: '', code: '123456' }],
+    ['a challenge over the length ceiling', { challenge: 'c'.repeat(MFA_CHALLENGE_MAX_LENGTH + 1), code: '123456' }],
+    ['a missing code', { challenge: 'c' }],
+    ['a missing challenge', { code: '123456' }],
+    ['null', null],
+  ])('rejects %s', (_, body) => {
+    const result = mfaVerifyRequestSchema.safeParse(body)
+
+    expect(result.success).toBe(false)
   })
 })
