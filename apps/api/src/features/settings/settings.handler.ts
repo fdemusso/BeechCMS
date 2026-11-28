@@ -19,12 +19,16 @@ import {
   STORAGE_ORPHAN_PAGE_LIMIT,
   changePasswordRequestSchema,
   deleteOrphansRequestSchema,
+  PASSWORDS_REQUIRED_MESSAGE,
+  rejectInvalidBody,
   storageQuerySchema,
   updateAvatarRequestSchema,
   updateNotificationPrefsRequestSchema,
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
+import { currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
+import { settingsSecurityApp } from './security.router'
 
 
 const SESSION_LIST_LIMIT = 20
@@ -73,10 +77,6 @@ function rejectInvalidProfile(context: AppContext, error: z.ZodError) {
 function rejectInvalidPasswordChange(context: AppContext, error: z.ZodError) {
   if (isNotAnObject(error)) return context.json({ error: 'Invalid JSON body' }, 400)
   return context.json({ error: error.issues[0].message }, 400)
-}
-
-function rejectInvalidBody(context: AppContext, error: z.ZodError) {
-  return context.json({ error: isNotAnObject(error) ? 'Invalid JSON body' : error.issues[0].message }, 400)
 }
 
 function rejectInvalidOrphanKeys(context: AppContext) {
@@ -294,26 +294,30 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * PUT /api/settings/password
-   * Updates the user's password after verifying the current one.
+   * Updates the user's password inside an open confirmation window, or after strong re-auth.
    */
   .put('/password', zodJson(changePasswordRequestSchema, rejectInvalidPasswordChange), async (context) => {
     const { sub: userId } = context.get('jwtPayload')
 
-    const { currentPassword, newPassword } = context.req.valid('json')
+    const { currentPassword, mfaCode, newPassword } = context.req.valid('json')
 
     const userRecord = await context.get('userRepository').findById(userId)
     if (!userRecord) {
       return context.json({ error: 'User not found' }, 404)
     }
 
-    const hashProvider = context.get('hashProvider')
-    const isPasswordCorrect = await hashProvider.verify(currentPassword, userRecord.passwordHash)
-    if (!isPasswordCorrect) {
-      return context.json({ type: 'invalid-credentials', title: 'Unauthorized', status: 401, detail: 'Current password is incorrect' }, 401)
+    const session = await currentSession(context)
+    if (!hasOpenConfirmationWindow(session, context.get('clock').nowSeconds())) {
+      if (!currentPassword) {
+        return context.json({ error: PASSWORDS_REQUIRED_MESSAGE }, 400)
+      }
+      const reauth = await verifyStrongReauth(context, userRecord, { password: currentPassword, code: mfaCode })
+      if (reauth.outcome !== 'ok') return strongReauthFailure(context, reauth)
     }
 
+    const hashProvider = context.get('hashProvider')
     const hashedNewPassword = await hashProvider.hash(newPassword)
-    await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds())
+    await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds(), session?.tokenHash ?? null)
     // Never the password itself: only that it changed, and that the other sessions were signed out.
     logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: 'password', sessionsRevoked: true } })
     return context.json({ success: true }, 200)
@@ -556,5 +560,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     // No logActivity: cosmetic and frequent, it would crowd the activity tab.
     return context.json(preferences, 200)
   })
+
+  .route('/', settingsSecurityApp)
 
 export { settingsApp }

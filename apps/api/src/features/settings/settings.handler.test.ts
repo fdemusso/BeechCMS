@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { settingsApp } from './settings.handler'
+import { PASSWORDS_REQUIRED_MESSAGE } from './settings.schema'
 
 // ---------------------------------------------------------------------------
 // Helpers and Mocks
@@ -53,6 +54,11 @@ function buildApp(mocks: any = {}) {
         { id: 'sess-1', createdAt: 1900000000, expiresAt: 2000000000 },
       ]),
       revokeById: vi.fn().mockResolvedValue(true),
+      findActiveById: vi.fn().mockResolvedValue(null),
+    })
+
+    c.set('mfaService', mocks.mfaService ?? {
+      getStatus: vi.fn().mockResolvedValue('none'),
     })
 
     c.set('activityLogRepository', mocks.activityLogRepository ?? {
@@ -516,7 +522,7 @@ describe('Settings Handler', () => {
       expect(res.status).toBe(404)
     })
 
-    it('returns 401 if current password verification fails', async () => {
+    it('answers a wrong current password with 403 invalid-credentials', async () => {
       const app = buildApp({
         hashProvider: {
           verify: vi.fn().mockResolvedValue(false),
@@ -527,7 +533,8 @@ describe('Settings Handler', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ currentPassword: 'pwd', newPassword: 'new-valid-pwd' }),
       })
-      expect(res.status).toBe(401)
+      expect(res.status).toBe(403)
+      expect(await res.json()).toMatchObject({ type: 'invalid-credentials' })
     })
 
     it('updates password successfully if current password is correct', async () => {
@@ -548,7 +555,93 @@ describe('Settings Handler', () => {
         body: JSON.stringify({ currentPassword: 'pwd', newPassword: 'new-valid-pwd' }),
       })
       expect(res.status).toBe(200)
-      expect(changePasswordSpy).toHaveBeenCalledWith('u1', 'new-hashed-pwd', 1700000000)
+      expect(changePasswordSpy).toHaveBeenCalledWith('u1', 'new-hashed-pwd', 1700000000, null)
+    })
+
+    describe('with a dashboard session', () => {
+      const OPEN_WINDOW_SESSION = { id: 'sess-1', tokenHash: 'hash-sess-1', confirmedUntil: 1700000100 }
+
+      it('an open window skips the password check and succeeds without currentPassword', async () => {
+        const verify = vi.fn().mockResolvedValue(true)
+        const changePasswordSpy = vi.fn().mockResolvedValue(undefined)
+        const app = buildApp({
+          jwtPayload: { sub: 'u1', sid: 'sess-1' },
+          sessionRepository: { findActiveById: vi.fn().mockResolvedValue(OPEN_WINDOW_SESSION) },
+          userRepository: {
+            findById: vi.fn().mockResolvedValue({ passwordHash: 'old-hash' }),
+            changePasswordAndRevokeSessions: changePasswordSpy,
+          },
+          hashProvider: { verify, hash: vi.fn().mockResolvedValue('new-hashed-pwd') },
+        })
+
+        const res = await app.request('/password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newPassword: 'new-valid-pwd' }),
+        })
+
+        expect(res.status).toBe(200)
+        expect(verify).not.toHaveBeenCalled()
+        expect(changePasswordSpy).toHaveBeenCalledWith('u1', 'new-hashed-pwd', 1700000000, 'hash-sess-1')
+      })
+
+      it('no window and no currentPassword answer 400 with the required-passwords message', async () => {
+        const app = buildApp()
+
+        const res = await app.request('/password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ newPassword: 'new-valid-pwd' }),
+        })
+
+        expect(res.status).toBe(400)
+        expect(await res.json()).toEqual({ error: PASSWORDS_REQUIRED_MESSAGE })
+      })
+
+      it('active MFA without a window and without mfaCode answers 403 mfa-code-required and hashes nothing', async () => {
+        const hash = vi.fn().mockResolvedValue('new-hashed-pwd')
+        const changePasswordSpy = vi.fn().mockResolvedValue(undefined)
+        const app = buildApp({
+          mfaService: { getStatus: vi.fn().mockResolvedValue('active') },
+          userRepository: {
+            findById: vi.fn().mockResolvedValue({ passwordHash: 'old-hash' }),
+            changePasswordAndRevokeSessions: changePasswordSpy,
+          },
+          hashProvider: { verify: vi.fn().mockResolvedValue(true), hash },
+        })
+
+        const res = await app.request('/password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword: 'pwd', newPassword: 'new-valid-pwd' }),
+        })
+
+        expect(res.status).toBe(403)
+        expect(await res.json()).toMatchObject({ type: 'mfa-code-required' })
+        expect(hash).not.toHaveBeenCalled()
+        expect(changePasswordSpy).not.toHaveBeenCalled()
+      })
+
+      it('keeps the hash of the current session when the password is checked inline', async () => {
+        const changePasswordSpy = vi.fn().mockResolvedValue(undefined)
+        const app = buildApp({
+          jwtPayload: { sub: 'u1', sid: 'sess-1' },
+          sessionRepository: { findActiveById: vi.fn().mockResolvedValue({ ...OPEN_WINDOW_SESSION, confirmedUntil: null }) },
+          userRepository: {
+            findById: vi.fn().mockResolvedValue({ passwordHash: 'old-hash' }),
+            changePasswordAndRevokeSessions: changePasswordSpy,
+          },
+        })
+
+        const res = await app.request('/password', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ currentPassword: 'pwd', newPassword: 'new-valid-pwd' }),
+        })
+
+        expect(res.status).toBe(200)
+        expect(changePasswordSpy).toHaveBeenCalledWith('u1', 'new-hashed-pwd', 1700000000, 'hash-sess-1')
+      })
     })
   })
 

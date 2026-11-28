@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from 'vitest'
-import { loginRequestSchema, MFA_CHALLENGE_MAX_LENGTH, mfaVerifyRequestSchema } from './login-request.js'
+import { loginRequestSchema, MFA_CHALLENGE_MAX_LENGTH, mfaVerifyRequestSchema, totpCodeSchema } from './login-request.js'
 
 describe('loginRequestSchema', () => {
   it('accepts a valid email with an 8-character password', () => {
@@ -78,5 +78,19 @@ describe('mfaVerifyRequestSchema', () => {
     const result = mfaVerifyRequestSchema.safeParse(body)
 
     expect(result.success).toBe(false)
+  })
+})
+
+describe('totpCodeSchema', () => {
+  it.each([
+    ['a 6-digit code', '123456', true],
+    ['a 5-digit code', '12345', false],
+    ['a 7-digit code', '1234567', false],
+    ['a code with a letter', '12a456', false],
+    ['a code with a leading space', ' 123456', false],
+  ])('on %s the parse success is %s', (_, code, expected) => {
+    const result = totpCodeSchema.safeParse(code)
+
+    expect(result.success).toBe(expected)
   })
 })

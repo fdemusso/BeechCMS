@@ -219,3 +219,89 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
 CREATE INDEX IF NOT EXISTS idx_prt_hash ON password_reset_tokens(token_hash);
 CREATE INDEX IF NOT EXISTS idx_prt_user ON password_reset_tokens(user_id);
 ```
+
+## Account security (`/api/settings`)
+
+These routes belong to the signed-in dashboard user and need a dashboard session: the access token carries a `sid` claim (the `refresh_tokens.id` of the session that minted it). Tokens without `sid` (OAuth, agent intents, tokens issued before the claim existed) get `403 session-required` where a session is needed.
+
+**The confirmation window.** `POST /api/settings/reauth` opens a window of exactly 5 minutes (300 s) on the caller's session. It is fixed: using it never extends it, and only a new `reauth` moves it. It belongs to that session alone (another session of the same user never inherits it), it is closed by sign-out or revocation of that session, and it survives a token refresh. Confirming an enrolment and changing the password accept the window; disabling two-factor never does.
+
+Every refused strong re-authentication answers `403`, `429` or `503`, never `401`: the dashboard replays a `401` after a refresh, which would verify a wrong code twice. Problem bodies are `{ type, title, status, detail }`.
+
+| `type` | Status | Meaning |
+|---|---|---|
+| `invalid-credentials` | `403` | Wrong password or wrong two-factor code |
+| `mfa-code-required` | `403` | The enrolment is active and `code` is missing |
+| `reauth-required` | `403` | No open confirmation window |
+| `session-required` | `403` | The token carries no active session |
+| `rate-limited` | `429` | Too many attempts (includes `Retry-After`) |
+| `mfa-unavailable` | `503` | `MFA_ENCRYPTION_KEY` is missing or the stored secret cannot be read |
+| `mfa-not-configured` | `503` | `MFA_ENCRYPTION_KEY` is missing (enrolment cannot start) |
+| `mfa-already-active` | `409` | An active enrolment exists |
+| `mfa-no-pending-enrolment` | `409` | There is nothing to confirm |
+| `mfa-not-enrolled` | `404` | There is no enrolment to remove |
+| `mfa-invalid-code` | `400` | The confirming code is wrong |
+
+### `POST /api/settings/reauth`
+
+Strong re-authentication: the password, plus a fresh TOTP `code` when the account's second factor is active.
+
+**Request body:** `{ "password": "...", "code": "123456" }`. `code` is optional and six digits.
+
+| Status | Condition | Body |
+|---|---|---|
+| `200` | Window opened | `{ "expiresIn": 300 }` |
+| `403` | `session-required`, `invalid-credentials`, `mfa-code-required` | problem |
+| `429` | `rate-limited` | problem |
+| `503` | `mfa-unavailable` | problem |
+
+### `GET /api/settings/mfa`
+
+Answers `200 { "status": "none" | "pending" | "active" }`. Never returns secret material.
+
+### `POST /api/settings/mfa/enrolment`
+
+Starts, or restarts, a pending enrolment. Not gated by the window: a pending secret grants nothing. The secret appears only in this response, with `Cache-Control: no-store`.
+
+| Status | Condition | Body |
+|---|---|---|
+| `200` | Enrolment started | `{ "secret": "...", "otpauthUri": "otpauth://totp/..." }` |
+| `409` | `mfa-already-active` | problem |
+| `503` | `mfa-not-configured` | problem |
+
+### `POST /api/settings/mfa/enrolment/confirm`
+
+Activates the pending enrolment with its first code. **Requires an open confirmation window.** Activation revokes every other session of the user and keeps the current one.
+
+**Request body:** `{ "code": "123456" }`.
+
+| Status | Condition | Body |
+|---|---|---|
+| `200` | Activated | `{ "status": "active" }` |
+| `400` | `mfa-invalid-code` | problem |
+| `403` | `reauth-required` | problem |
+| `409` | `mfa-no-pending-enrolment` | problem |
+| `503` | `mfa-not-configured`, `mfa-unavailable` | problem |
+
+### `POST /api/settings/mfa/disable`
+
+Removes a pending or active enrolment. **Never accepts the window:** it always needs the password, plus `code` when the enrolment is active. Disabling an active enrolment revokes every other session of the user and keeps the current one.
+
+**Request body:** `{ "password": "...", "code": "123456" }`.
+
+| Status | Condition | Body |
+|---|---|---|
+| `200` | Removed | `{ "status": "none" }` |
+| `403` | `invalid-credentials`, `mfa-code-required` | problem |
+| `404` | `mfa-not-enrolled` | problem |
+| `429` | `rate-limited` | problem |
+| `503` | `mfa-unavailable` | problem |
+
+### `PUT /api/settings/password`
+
+Inside an open confirmation window the body is `{ "newPassword": "..." }` and `currentPassword` is ignored. Without one, the caller re-authenticates inline: `{ "currentPassword": "...", "mfaCode": "123456", "newPassword": "..." }`, where `mfaCode` is required only for an active enrolment.
+
+- A missing `currentPassword` answers `400 { "error": "Both currentPassword and newPassword are required" }`.
+- **Changed contract:** a wrong current password answers `403` with `type: "invalid-credentials"`. It was `401`.
+- A missing code answers `403 mfa-code-required`; a wrong code `403 invalid-credentials`.
+- The change revokes every other session of the user and **keeps the current one**. A token without `sid` keeps none.

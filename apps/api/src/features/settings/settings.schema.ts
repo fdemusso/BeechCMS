@@ -3,7 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 import { z } from 'zod'
-import { isLocaleCode, isValidAccountEmail, isValidRetentionDays } from '@beechcms/core'
+import type { Context } from 'hono'
+import { LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
+import type { AppEnv } from '../../types'
 
 /** Upper bound on content locales: each localized value holds one validated value per locale. */
 export const MAX_LOCALES = 50
@@ -15,7 +17,7 @@ const MAX_PASSWORD_LENGTH = 128
 const MAX_PASSWORD_BYTES = 72
 const MAX_NAME_LENGTH = 100
 
-const PASSWORDS_REQUIRED_MESSAGE = 'Both currentPassword and newPassword are required'
+export const PASSWORDS_REQUIRED_MESSAGE = 'Both currentPassword and newPassword are required'
 
 function isUrl(value: string): boolean {
   try {
@@ -66,7 +68,9 @@ const requiredPassword = z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).min(1, 
 
 /** Body of `PUT /settings/password`. Each rule carries the message the endpoint answers with. */
 export const changePasswordRequestSchema = z.object({
-  currentPassword: requiredPassword,
+  /** Omitted while a confirmation window is open; the handler then checks the credentials itself. */
+  currentPassword: z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).optional(),
+  mfaCode: totpCodeSchema.optional(),
   newPassword: requiredPassword
     .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`)
     .max(MAX_PASSWORD_LENGTH, 'Password is too long')
@@ -74,6 +78,23 @@ export const changePasswordRequestSchema = z.object({
       error: `Password must not exceed ${MAX_PASSWORD_BYTES} bytes when UTF-8 encoded`,
     }),
 })
+
+const reauthPassword = z.string().min(1).max(LOGIN_PASSWORD_MAX_LENGTH)
+
+/** Body of `POST /settings/reauth`: the password, plus the code when MFA is active. */
+export const reauthRequestSchema = z.object({ password: reauthPassword, code: totpCodeSchema.optional() })
+
+/** Body of `POST /settings/mfa/enrolment/confirm`. */
+export const confirmMfaRequestSchema = z.object({ code: totpCodeSchema })
+
+/** Body of `POST /settings/mfa/disable`: always a fresh strong re-auth, never the window (brief rule 10). */
+export const disableMfaRequestSchema = reauthRequestSchema
+
+/** Refusal shared by the settings body routes: a body that is not an object, else the first issue's message. */
+export function rejectInvalidBody(context: Context<AppEnv>, error: z.ZodError) {
+  const notAnObject = error.issues.some((issue) => issue.path.length === 0)
+  return context.json({ error: notAnObject ? 'Invalid JSON body' : error.issues[0].message }, 400)
+}
 
 /** Body of `PUT /settings/avatar`: the avatar URL, or `null` to clear it. */
 export const updateAvatarRequestSchema = z.object({

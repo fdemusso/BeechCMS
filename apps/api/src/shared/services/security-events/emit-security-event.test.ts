@@ -70,4 +70,43 @@ describe('emitSecurityEvent', () => {
       details: { op: 'password-reset', mfa: true, sessionsRevoked: true },
     })
   })
+
+  it('mfa_verify_failed for reauth records security_alert with op reauth', async () => {
+    const response = await emit({ type: 'mfa_verify_failed', actor: ACTOR, flow: 'reauth' })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'security_alert',
+      entityType: 'auth',
+      entityId: ACTOR.id,
+      details: { reason: 'wrong-code', op: 'reauth' },
+    })
+  })
+
+  it('mfa_enabled records update on user with op mfa-enabled and sessionsRevoked', async () => {
+    const response = await emit({ type: 'mfa_enabled', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'mfa-enabled', sessionsRevoked: true },
+    })
+  })
+
+  it('mfa_disabled records update on user with op mfa-disabled', async () => {
+    const response = await emit({ type: 'mfa_disabled', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'mfa-disabled' },
+    })
+  })
 })

@@ -32,12 +32,14 @@ describe('authApp', () => {
   const idGenerator: IIdGenerator = { uuid: vi.fn(() => INJECTED_ID), isValid: (value: unknown): value is string => typeof value === 'string' }
   const sessionRepository = {
     saveRefreshToken: vi.fn(async () => {}),
-    findActiveByHash: vi.fn(async () => ({ id: 's', userId: user.id, tokenHash: 'h', expiresAt: 0, createdAt: 0, revokedAt: null })),
+    findActiveByHash: vi.fn(async () => ({ id: 's', userId: user.id, tokenHash: 'h', expiresAt: 0, createdAt: 0, revokedAt: null, confirmedUntil: 1234 as number | null })),
     revokeByHash: vi.fn(async () => true),
   }
 
   const limiter = { checkLimit: vi.fn(async () => ({ isAllowed: true, retryAfterSeconds: undefined as number | undefined })) }
   const userRepository = { findByEmail: vi.fn(async () => user as UserRecord | null), findById: vi.fn(async () => user as UserRecord | null) }
+
+  const issueToken = vi.fn(async (_claims: Record<string, unknown>) => 'access-token')
 
   const mfaService = {
     getStatus: vi.fn(async () => 'none' as string),
@@ -51,7 +53,7 @@ describe('authApp', () => {
       c.set('rateLimiters', allowAll as unknown as Variables['rateLimiters'])
       c.set('userRepository', userRepository as unknown as IUserRepository)
       c.set('sessionRepository', sessionRepository as unknown as ISessionRepository)
-      c.set('tokenService', { issue: async () => 'access-token' } as unknown as ITokenService)
+      c.set('tokenService', { issue: issueToken } as unknown as ITokenService)
       c.set('hashProvider', new InMemoryHashProvider())
       c.set('clock', clock)
       c.set('idGenerator', idGenerator)
@@ -91,6 +93,16 @@ describe('authApp', () => {
       expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
         expect.objectContaining({ id: INJECTED_ID, expiresAt: INJECTED_NOW_SECONDS + REFRESH_TTL_SECONDS }),
       )
+    })
+
+    it('issues an access token whose sid equals the saved refresh row id', async () => {
+      const app = buildApp()
+
+      const response = await login(app, { email: user.email, password: 'password123' })
+
+      expect(response.status).toBe(200)
+      expect(issueToken).toHaveBeenCalledWith(expect.objectContaining({ sub: user.id, sid: INJECTED_ID }))
+      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(expect.objectContaining({ id: INJECTED_ID }))
     })
   })
 
@@ -305,6 +317,18 @@ describe('authApp', () => {
         expect.objectContaining({ id: INJECTED_ID, expiresAt: INJECTED_NOW_SECONDS + REFRESH_TTL_SECONDS }),
       )
       expect(sessionRepository.revokeByHash).toHaveBeenCalledWith(oldHash, INJECTED_NOW_SECONDS)
+    })
+
+    it('issues a token whose sid equals the new row id and carries the confirmation window over', async () => {
+      const app = buildApp()
+
+      const response = await refresh(app)
+
+      expect(response.status).toBe(200)
+      expect(issueToken).toHaveBeenCalledWith(expect.objectContaining({ sid: INJECTED_ID }))
+      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
+        expect.objectContaining({ id: INJECTED_ID, confirmedUntil: 1234 }),
+      )
     })
   })
 

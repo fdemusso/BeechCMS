@@ -31,10 +31,13 @@ export type LoginRequest = z.input<typeof loginRequestSchema>
 /** Generous ceiling for a compact JWS; anything longer is not a challenge. */
 export const MFA_CHALLENGE_MAX_LENGTH = 1024
 
+/** A TOTP code as typed by the user: exactly TOTP_DIGITS ASCII digits. */
+export const totpCodeSchema = z.string().regex(new RegExp(`^\\d{${TOTP_DIGITS}}$`))
+
 /** Body of `POST /auth/mfa/verify`. */
 export const mfaVerifyRequestSchema = z.object({
   challenge: z.string().min(1).max(MFA_CHALLENGE_MAX_LENGTH),
-  code: z.string().regex(new RegExp(`^\\d{${TOTP_DIGITS}}$`)),
+  code: totpCodeSchema,
 })
 
 export type MfaVerifyRequest = z.input<typeof mfaVerifyRequestSchema>

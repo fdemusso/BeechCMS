@@ -136,18 +136,20 @@ function actorOf(user: UserRecord): ActivityActor {
  * `login` activity entry carrying `loginDetails`.
  */
 async function startSession(context: AuthContext, user: UserRecord, loginDetails: Record<string, unknown>) {
+  const sessionId = context.get('idGenerator').uuid()
   const accessToken = await context.get('tokenService').issue({
     sub: user.id,
     email: user.email,
     name: user.name ?? undefined,
     surname: user.surname ?? undefined,
+    sid: sessionId,
   })
   const refreshToken = generateOpaqueToken()
   const refreshTokenHash = await sha256hex(refreshToken)
   const nowSeconds = context.get('clock').nowSeconds()
 
   await context.get('sessionRepository').saveRefreshToken({
-    id: context.get('idGenerator').uuid(),
+    id: sessionId,
     userId: user.id,
     tokenHash: refreshTokenHash,
     expiresAt: nowSeconds + REFRESH_TOKEN_EXPIRY_DAYS * SECONDS_PER_DAY,
@@ -285,20 +287,23 @@ async function refreshHandler(context: AuthContext) {
     }
 
     // Issue new tokens before revoking the old one to avoid lockout on persistence failure
+    const newSessionId = context.get('idGenerator').uuid()
     const newAccessToken = await context.get('tokenService').issue({
       sub: user.id,
       email: user.email,
       name: user.name ?? undefined,
       surname: user.surname ?? undefined,
+      sid: newSessionId,
     })
     const newRefreshToken = generateOpaqueToken()
     const newRefreshTokenHash = await sha256hex(newRefreshToken)
 
     await context.get('sessionRepository').saveRefreshToken({
-      id: context.get('idGenerator').uuid(),
+      id: newSessionId,
       userId: user.id,
       tokenHash: newRefreshTokenHash,
       expiresAt: nowSeconds + REFRESH_TOKEN_EXPIRY_DAYS * SECONDS_PER_DAY,
+      confirmedUntil: activeSession.confirmedUntil,
     })
 
     try {

@@ -49,8 +49,11 @@ export interface TestHarness {
   readonly clock: FixedClock
   readonly tokenService: FakeTokenService
   readonly env: TestEnv & Record<string, unknown>
-  /** Authenticated client. Injects `Authorization: Bearer <fake token>` on every request. */
-  asUser(user: CanonicalUserKey | CanonicalUser, options?: { ttlSeconds?: number }): Promise<TestClient>
+  /**
+   * Authenticated client. Injects `Authorization: Bearer <fake token>` on every request.
+   * `sessionId` stamps `sid`; seed the matching `refresh_tokens` row yourself.
+   */
+  asUser(user: CanonicalUserKey | CanonicalUser, options?: { ttlSeconds?: number; sessionId?: string }): Promise<TestClient>
   /** Unauthenticated client — for public-API and 401 assertions. */
   anonymous(): TestClient
 }
@@ -80,7 +83,7 @@ export async function createTestHarness(options: HarnessOptions): Promise<TestHa
     async asUser(user, tokenOptions) {
       const resolved = typeof user === 'string' ? CANONICAL_USERS[user] : user
       const token = await tokenService.issue(
-        { sub: resolved.id, email: resolved.email, name: resolved.name },
+        { sub: resolved.id, email: resolved.email, name: resolved.name, ...(tokenOptions?.sessionId === undefined ? {} : { sid: tokenOptions.sessionId }) },
         tokenOptions?.ttlSeconds === undefined ? undefined : { ttlSeconds: tokenOptions.ttlSeconds },
       )
       return createTestClient(app, env, { Authorization: `Bearer ${token}` })

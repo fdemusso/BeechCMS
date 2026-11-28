@@ -7,11 +7,13 @@ import type { ActivityActor } from '@beechcms/core'
 import type { AppEnv } from '../../../types'
 import { logActivity, requestOrigin } from '../activity-log/log-activity'
 
-export type MfaVerifyFlow = 'login' | 'password-reset'
+export type MfaVerifyFlow = 'login' | 'password-reset' | 'reauth'
 
 export type SecurityEvent =
   | { type: 'mfa_verify_failed'; actor: ActivityActor; flow: MfaVerifyFlow }
   | { type: 'password_reset_with_mfa'; actor: ActivityActor }
+  | { type: 'mfa_enabled'; actor: ActivityActor }
+  | { type: 'mfa_disabled'; actor: ActivityActor }
 
 /**
  * Records a security event. The single attachment point for later consumers (security emails):
@@ -30,7 +32,7 @@ export function emitSecurityEvent(context: Context<AppEnv>, event: SecurityEvent
       } else {
         logActivity(context, {
           action: 'security_alert', entityType: 'auth', entityId: actor.id, actor,
-          details: { ...requestOrigin(context), reason: 'wrong-code', op: 'password-reset' },
+          details: { ...requestOrigin(context), reason: 'wrong-code', op: event.flow },
         })
       }
       return
@@ -38,6 +40,18 @@ export function emitSecurityEvent(context: Context<AppEnv>, event: SecurityEvent
       logActivity(context, {
         action: 'update', entityType: 'user', entityId: actor.id, actor,
         details: { op: 'password-reset', mfa: true, sessionsRevoked: true, ...requestOrigin(context) },
+      })
+      return
+    case 'mfa_enabled':
+      logActivity(context, {
+        action: 'update', entityType: 'user', entityId: actor.id, actor,
+        details: { op: 'mfa-enabled', sessionsRevoked: true, ...requestOrigin(context) },
+      })
+      return
+    case 'mfa_disabled':
+      logActivity(context, {
+        action: 'update', entityType: 'user', entityId: actor.id, actor,
+        details: { op: 'mfa-disabled', sessionsRevoked: true, ...requestOrigin(context) },
       })
       return
   }

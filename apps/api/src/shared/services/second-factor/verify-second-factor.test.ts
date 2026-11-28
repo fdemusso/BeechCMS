@@ -65,7 +65,7 @@ describe('verifySecondFactor', () => {
       result = await verifySecondFactor(context, ACTOR, CODE, 'login')
       return context.json({ ok: true })
     })
-    const response = await app.request('/', { headers: { 'cf-connecting-ip': '203.0.113.9' } })
+    const response = await app.request('/', { headers: { 'cf-connecting-ip': '203.0.113.9' } }, {})
     return { response, result }
   }
 
