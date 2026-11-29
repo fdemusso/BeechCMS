@@ -121,6 +121,7 @@ or `load` profile so the run stays inside the free-tier quotas.
 
 ```bash
 node tests/k6/cloud.mjs up      # throwaway Worker `beech-perf` + D1 `beech-perf-db` on the logged-in account
+node tests/k6/cloud.mjs up --domain beech-perf.example.com   # also attach a custom domain of a zone on the account
 pnpm beech test:perf capacity --target https://beech-perf.<account>.workers.dev --provision --rows 900 --profile load
 node tests/k6/cloud.mjs down    # delete both
 ```
@@ -130,6 +131,10 @@ node tests/k6/cloud.mjs down    # delete both
 otherwise be throttled like one very busy visitor. `--provision` creates the admin and seeds on an empty
 Worker, and adds `--rows` more rows to one that already has them. `STEP_RATES=40,80 STEP_SECONDS=20`
 replaces the steps of `07_read_capacity.js`.
+
+`caches.default` is a no-op on `workers.dev`, so the edge cache only shows on a custom domain (`--domain`). There the
+scenario first runs a 30 s warm-up at 10 visits/s (`STEP_WARMUP=0` turns it off), because a cold cache sends every
+first request to D1 at once and measures the stampede, not the steady state.
 
 **Mind the free plan.** 100,000 Worker requests a day, shared by everything on the account, and D1 rows read
 or written beyond the daily quota fail from 2026-09-01. One visit in `07` is 4 requests, so steps of

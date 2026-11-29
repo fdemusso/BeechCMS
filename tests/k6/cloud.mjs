@@ -6,7 +6,10 @@
 /**
  * A throwaway Worker + D1 on the logged-in Cloudflare account, for load tests against the real platform.
  *
- *   node tests/k6/cloud.mjs up      create D1, migrate, deploy, print the URL
+ *   node tests/k6/cloud.mjs up [--domain sub.example.com]
+ *                                   create D1, migrate, deploy, print the URL. --domain also attaches the Worker to
+ *                                   a custom domain of a zone on the account: `caches.default` is a no-op on workers.dev,
+ *                                   so only a custom domain shows the edge cache.
  *   node tests/k6/cloud.mjs down    delete the Worker and the D1
  *
  * Everything is named `beech-perf*`, so it never touches another Worker or database on the account.
@@ -52,7 +55,7 @@ function databaseId() {
   return list.find((db) => db.name === DB_NAME)?.uuid
 }
 
-function writeConfig(id) {
+function writeConfig(id, domain) {
   mkdirSync(CONFIG_DIR, { recursive: true })
   const toPosix = (p) => p.replaceAll('\\', '/')
   const config = {
@@ -61,6 +64,7 @@ function writeConfig(id) {
     compatibility_date: '2026-02-13',
     compatibility_flags: ['nodejs_compat'],
     workers_dev: true,
+    ...(domain ? { routes: [{ pattern: domain, custom_domain: true }] } : {}),
     assets: { binding: 'ASSETS', directory: toPosix(join(ROOT, 'apps/dashboard/dist')), not_found_handling: 'none' },
     d1_databases: [{ binding: 'DB', database_name: DB_NAME, database_id: id, migrations_dir: toPosix(join(API_DIR, 'migrations')) }],
     vars: {
@@ -79,14 +83,14 @@ function writeConfig(id) {
   writeFileSync(CONFIG, JSON.stringify(config, null, 2))
 }
 
-function up() {
+function up(domain) {
   let id = databaseId()
   if (!id) {
     wrangler(['d1', 'create', DB_NAME])
     id = databaseId()
   }
   if (!id) fail(`could not find ${DB_NAME} after creating it`)
-  writeConfig(id)
+  writeConfig(id, domain)
   wrangler(['d1', 'migrations', 'apply', DB_NAME, '--remote', '-c', CONFIG])
   const out = wrangler(['deploy', '-c', CONFIG], { capture: true })
   const url = out.match(/https:\/\/[^\s]+\.workers\.dev/)?.[0]
@@ -102,6 +106,7 @@ function down() {
 }
 
 const command = process.argv[2]
-if (command === 'up') up()
+const domainFlag = process.argv.indexOf('--domain')
+if (command === 'up') up(domainFlag > 0 ? process.argv[domainFlag + 1] : undefined)
 else if (command === 'down') down()
 else fail('Usage: node tests/k6/cloud.mjs up|down')

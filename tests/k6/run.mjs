@@ -287,7 +287,7 @@ function runK6(scenario, baseUrl, profile) {
     ADMIN_EMAIL: ADMIN.email,
     ADMIN_PASSWORD: ADMIN.password,
     // Optional overrides of 07_read_capacity.js, passed through when set.
-    ...Object.fromEntries(['STEP_RATES', 'STEP_SECONDS', 'STEP_P95_MS'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])),
+    ...Object.fromEntries(['STEP_RATES', 'STEP_SECONDS', 'STEP_P95_MS', 'STEP_WARMUP'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])),
   }
 
   if (hasLocalK6()) {

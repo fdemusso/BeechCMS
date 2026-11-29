@@ -56,6 +56,24 @@ http.setResponseCallback(http.expectedStatuses({ min: 200, max: 399 }))
 
 const scenarios = {}
 const thresholds = { dropped_iterations: ['count<1'] }
+
+// A site that is live has a warm cache; a cold one sends every first request to D1 at once and
+// measures the stampede instead of the steady state. The warm-up has no thresholds and is not a step.
+// STEP_WARMUP=0 turns it off (the uncached path of workers.dev or the local Worker, where nothing is cached anyway).
+const warmupSeconds = Number(__ENV.STEP_WARMUP ?? 30)
+const offset = warmupSeconds > 0 ? warmupSeconds + 10 : 0
+if (warmupSeconds > 0) {
+  scenarios.warmup = {
+    executor: 'constant-arrival-rate',
+    rate: 10,
+    timeUnit: '1s',
+    duration: `${warmupSeconds}s`,
+    preAllocatedVUs: 20,
+    maxVUs: 100,
+    tags: { step: 'warmup' },
+  }
+}
+
 shape.rates.forEach((rate, index) => {
   const step = `r${rate}`
   scenarios[step] = {
@@ -63,7 +81,7 @@ shape.rates.forEach((rate, index) => {
     rate,
     timeUnit: '1s',
     duration: `${shape.seconds}s`,
-    startTime: `${index * (shape.seconds + 5)}s`, // 5 s of quiet between steps so one does not queue into the next
+    startTime: `${offset + index * (shape.seconds + 5)}s`, // 5 s of quiet between steps so one does not queue into the next
     preAllocatedVUs: Math.max(5, rate * 2),
     maxVUs: Math.max(50, rate * 10),
     tags: { step },
@@ -108,7 +126,7 @@ export default function (data) {
     else if (r.status === 429) statusCount.s429.add(1)
     else if (r.status >= 500) statusCount.s5xx.add(1)
     else statusCount.other.add(1)
-    if (sampled++ < 3) console.warn(`non-2xx sample: ${r.status} ${r.error_code || ''} ${String(r.body).slice(0, 600)}`)
+    if (__VU <= 2 && sampled++ < 2) console.warn(`non-2xx sample: ${r.status} ${r.error_code || ''} ${String(r.body).slice(0, 600)}`)
   }
   const ok = check(responses, { 'visit: every request 200': (all) => all.every((r) => r.status === 200) })
   if (!ok) failedVisits.add(1)
