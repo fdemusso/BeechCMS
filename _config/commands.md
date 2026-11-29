@@ -22,6 +22,7 @@ All commands are unified under the `pnpm beech` CLI.
 - `pnpm beech test`            : Runs workspace tests (accepts `--diff` or `--coverage`)
   - Exit codes of `node scripts/test-coverage-diff.mjs` / `pnpm beech test --diff`: `0` = all related tests passed and changed-line coverage met the threshold; `1` = test failure, syntax/import error, a related run that executed zero tests, or fatal tooling error; `2` = all tests passed but changed-line coverage fell below threshold; `75` = no CPU slot, nothing ran.
   - Test selection ignores `coverage.exclude`: every changed source and test file runs its related tests; `coverage.exclude` only removes files from the changed-line coverage verdict.
+- `pnpm beech test:perf [scenario] [--profile smoke|load|stress] [--rows N] [--target URL]` : k6 load suite (`tests/k6/`) against a throwaway local Worker on port 8798, via local `k6` or the `grafana/k6` image. Not a test tier and never part of `pnpm beech test`. Scenarios: `smoke` (default), `read`, `auth`, `write`, `rate`, `spa`, `all`. See `docs/testing.md`.
 - `pnpm beech lint`            : Runs lint checks across the monorepo
 - `pnpm beech deploy`          : Compiles and deploys Worker and assets to Cloudflare production
 - `pnpm beech doctor`          : Executes dashboard diagnostics checks

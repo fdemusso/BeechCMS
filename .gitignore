@@ -96,3 +96,6 @@ e2e/playwright-report/
 e2e/blob-report/
 e2e/.playwright/
 scripts/orchestrate_sprints.js
+
+# k6 load suite: throwaway D1 (tests/k6/run.mjs)
+tests/k6/.wrangler-perf/

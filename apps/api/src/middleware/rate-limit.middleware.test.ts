@@ -130,4 +130,26 @@ describe('buildDefaultRegistry', () => {
     expect(result.isAllowed).toBe(true)
     warnSpy.mockRestore()
   })
+
+  it('DISABLE_RATE_LIMITS=true under ENV=development lets every request through', async () => {
+    const limiter = buildDefaultRegistry({ ENV: 'development', DISABLE_RATE_LIMITS: 'true' } as Env).getLimiter('login')
+
+    const results = []
+    for (let attempt = 0; attempt < 50; attempt++) {
+      results.push((await limiter.checkLimit('1.2.3.4')).isAllowed)
+    }
+
+    expect(results.every(Boolean)).toBe(true)
+  })
+
+  it.each(['production', 'test', undefined])('ignores DISABLE_RATE_LIMITS when ENV is %s', async (envName) => {
+    const limiter = buildDefaultRegistry({ ENV: envName, DISABLE_RATE_LIMITS: 'true' } as Env).getLimiter('mfaVerify')
+
+    const results = []
+    for (let attempt = 0; attempt < 6; attempt++) {
+      results.push((await limiter.checkLimit('key')).isAllowed)
+    }
+
+    expect(results).toEqual([true, true, true, true, true, false])
+  })
 })
