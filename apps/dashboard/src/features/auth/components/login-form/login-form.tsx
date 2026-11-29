@@ -26,6 +26,73 @@ export interface LoginFormProps extends React.ComponentProps<"div"> {
   readonly className?: string
 }
 
+// Enter jumps to the other field while it is still empty. When both are
+// filled the event is left alone, so the native form submit (and therefore
+// handleSubmit with all its validation) runs exactly as before.
+const focusEmptyFieldOnEnter =
+  (target: React.RefObject<HTMLInputElement | null>, targetValue: string) =>
+  (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return
+    if (targetValue.trim().length > 0) return
+    event.preventDefault()
+    target.current?.focus()
+  }
+
+interface LoginCodeStepProps {
+  readonly codeValue: string
+  readonly codeError: string | null
+  readonly isLoading: boolean
+  readonly onCodeChange: (value: string) => void
+  readonly onCodeSubmit: () => void | Promise<void>
+  readonly onStartOver: () => void
+}
+
+function LoginCodeStep({
+  codeValue,
+  codeError,
+  isLoading,
+  onCodeChange,
+  onCodeSubmit,
+  onStartOver,
+}: Readonly<LoginCodeStepProps>) {
+  const { t } = useTranslation()
+  return (
+    <FieldGroup className="w-full max-w-sm">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h1 className="font-heading text-5xl font-bold">
+          {t("login.mfa.title")}
+        </h1>
+        <p className="text-muted-foreground text-balance text-sm">
+          {t("login.mfa.desc")}
+        </p>
+      </div>
+      <Field className="items-center text-center">
+        <FieldLabel htmlFor="login-code" className="justify-center">{t("login.mfa.code")}</FieldLabel>
+        <TotpCodeInput
+          id="login-code"
+          value={codeValue}
+          onChange={onCodeChange}
+          onComplete={() => void onCodeSubmit()}
+          invalid={!!codeError}
+          disabled={isLoading}
+          autoFocus
+          containerClassName="mx-auto"
+          aria-describedby={codeError ? "login-code-error" : undefined}
+        />
+        {codeError && <FieldError id="login-code-error">{codeError}</FieldError>}
+      </Field>
+      <Field>
+        <Button type="submit" disabled={codeValue.length !== TOTP_DIGITS || isLoading}>
+          {isLoading ? t("login.mfa.verifying") : t("login.mfa.submit")}
+        </Button>
+        <Button type="button" variant="ghost" onClick={onStartOver}>
+          {t("login.mfa.startOver")}
+        </Button>
+      </Field>
+    </FieldGroup>
+  )
+}
+
 /**
  * Form di login con validazione client-side.
  *
@@ -60,18 +127,6 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
   const emailRef = React.useRef<HTMLInputElement>(null)
   const passwordRef = React.useRef<HTMLInputElement>(null)
 
-  // Enter jumps to the other field while it is still empty. When both are
-  // filled the event is left alone, so the native form submit (and therefore
-  // handleSubmit with all its validation) runs exactly as before.
-  const focusEmptyFieldOnEnter =
-    (target: React.RefObject<HTMLInputElement | null>, targetValue: string) =>
-    (event: React.KeyboardEvent<HTMLInputElement>): void => {
-      if (event.key !== "Enter" || event.nativeEvent.isComposing) return
-      if (targetValue.trim().length > 0) return
-      event.preventDefault()
-      target.current?.focus()
-    }
-
   return (
     <div className={cn("flex flex-col gap-6", className)} {...divProps}>
       <Card className="overflow-hidden p-0 shadow-md">
@@ -95,39 +150,14 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
           >
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
               {step === "code" ? (
-                <FieldGroup className="w-full max-w-sm">
-                  <div className="flex flex-col items-center gap-2 text-center">
-                    <h1 className="font-heading text-5xl font-bold">
-                      {t("login.mfa.title")}
-                    </h1>
-                    <p className="text-muted-foreground text-balance text-sm">
-                      {t("login.mfa.desc")}
-                    </p>
-                  </div>
-                  <Field className="items-center text-center">
-                    <FieldLabel htmlFor="login-code" className="justify-center">{t("login.mfa.code")}</FieldLabel>
-                    <TotpCodeInput
-                      id="login-code"
-                      value={codeValue}
-                      onChange={handleCodeChange}
-                      onComplete={() => void handleCodeSubmit()}
-                      invalid={!!codeError}
-                      disabled={isLoading}
-                      autoFocus
-                      containerClassName="mx-auto"
-                      aria-describedby={codeError ? "login-code-error" : undefined}
-                    />
-                    {codeError && <FieldError id="login-code-error">{codeError}</FieldError>}
-                  </Field>
-                  <Field>
-                    <Button type="submit" disabled={codeValue.length !== TOTP_DIGITS || isLoading}>
-                      {isLoading ? t("login.mfa.verifying") : t("login.mfa.submit")}
-                    </Button>
-                    <Button type="button" variant="ghost" onClick={startOver}>
-                      {t("login.mfa.startOver")}
-                    </Button>
-                  </Field>
-                </FieldGroup>
+                <LoginCodeStep
+                  codeValue={codeValue}
+                  codeError={codeError}
+                  isLoading={isLoading}
+                  onCodeChange={handleCodeChange}
+                  onCodeSubmit={handleCodeSubmit}
+                  onStartOver={startOver}
+                />
               ) : (
                 <FieldGroup className="w-full max-w-sm">
                   <div className="flex flex-col items-center gap-2 text-center">

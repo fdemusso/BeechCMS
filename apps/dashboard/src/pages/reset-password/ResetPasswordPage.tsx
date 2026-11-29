@@ -20,6 +20,54 @@ import { TotpCodeInput } from "@/components/ui/totp-code-input"
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 128
 
+function InvalidLinkView() {
+  const { t } = useTranslation()
+  return (
+    <div className="flex min-h-svh w-full flex-col items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm sm:max-w-md">
+        <Card className="overflow-hidden shadow-md">
+          <CardContent className="p-6 md:p-8">
+            <div className="flex flex-col items-center gap-4 text-center">
+              <h1 className="font-heading text-5xl font-bold">{t("resetPassword.invalidLink.title")}</h1>
+              <p className="text-muted-foreground text-sm">{t("resetPassword.invalidLink.label")}</p>
+              <Link to="/forgot-password" className="text-sm font-medium hover:opacity-80 transition-opacity">
+                {t("resetPassword.requestNew")}
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
+type Translate = (key: string) => string
+
+/** Returns the i18n key of the first rule the new password breaks, or null. */
+function passwordProblem(password: string, confirm: string): string | null {
+  if (password !== confirm) return "resetPassword.mismatch"
+  if (password.length < MIN_PASSWORD_LENGTH) return "resetPassword.tooShort"
+  if (password.length > MAX_PASSWORD_LENGTH) return "resetPassword.tooLong"
+  return null
+}
+
+interface ResetFailure {
+  readonly message: string
+  readonly needsCode?: boolean
+  readonly clearCode?: boolean
+}
+
+function describeResetFailure(err: unknown, t: Translate): ResetFailure {
+  if (!isApiError(err)) return { message: t("resetPassword.generic.error") }
+  const code = err.data?.code
+  if (err.status === 400 && code === "mfa_required") return { message: t("resetPassword.mfa.required"), needsCode: true }
+  if (err.status === 400 && code === "mfa_invalid") return { message: t("resetPassword.mfa.invalid"), clearCode: true }
+  if (err.status === 400) return { message: t("resetPassword.invalidToken") }
+  if (err.status === 429) return { message: t("resetPassword.mfa.tooManyAttempts") }
+  if (err.status === 503 && code === "mfa_unavailable") return { message: t("resetPassword.mfa.unavailable") }
+  return { message: t("resetPassword.generic.error") }
+}
+
 export function ResetPasswordPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
@@ -35,25 +83,7 @@ export function ResetPasswordPage() {
   const [codeRequired, setCodeRequired] = useState(false)
   const [mfaCode, setMfaCode] = useState("")
 
-  if (!token) {
-    return (
-      <div className="flex min-h-svh w-full flex-col items-center justify-center bg-background p-4">
-        <div className="w-full max-w-sm sm:max-w-md">
-          <Card className="overflow-hidden shadow-md">
-            <CardContent className="p-6 md:p-8">
-              <div className="flex flex-col items-center gap-4 text-center">
-                <h1 className="font-heading text-5xl font-bold">{t("resetPassword.invalidLink.title")}</h1>
-                <p className="text-muted-foreground text-sm">{t("resetPassword.invalidLink.label")}</p>
-                <Link to="/forgot-password" className="text-sm font-medium hover:opacity-80 transition-opacity">
-                  {t("resetPassword.requestNew")}
-                </Link>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    )
-  }
+  if (!token) return <InvalidLinkView />
 
   const isFormValid =
     password.length >= MIN_PASSWORD_LENGTH &&
@@ -63,16 +93,9 @@ export function ResetPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (password !== confirm) {
-      setError(t("resetPassword.mismatch"))
-      return
-    }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(t("resetPassword.tooShort"))
-      return
-    }
-    if (password.length > MAX_PASSWORD_LENGTH) {
-      setError(t("resetPassword.tooLong"))
+    const problem = passwordProblem(password, confirm)
+    if (problem) {
+      setError(t(problem))
       return
     }
     setError(null)
@@ -84,22 +107,10 @@ export function ResetPasswordPage() {
       toast.success(t("resetPassword.success"))
       navigate("/login", { replace: true })
     } catch (err) {
-      const code = isApiError(err) ? err.data?.code : undefined
-      if (isApiError(err) && err.status === 400 && code === "mfa_required") {
-        setCodeRequired(true)
-        setError(t("resetPassword.mfa.required"))
-      } else if (isApiError(err) && err.status === 400 && code === "mfa_invalid") {
-        setMfaCode("")
-        setError(t("resetPassword.mfa.invalid"))
-      } else if (isApiError(err) && err.status === 400) {
-        setError(t("resetPassword.invalidToken"))
-      } else if (isApiError(err) && err.status === 429) {
-        setError(t("resetPassword.mfa.tooManyAttempts"))
-      } else if (isApiError(err) && err.status === 503 && code === "mfa_unavailable") {
-        setError(t("resetPassword.mfa.unavailable"))
-      } else {
-        setError(t("resetPassword.generic.error"))
-      }
+      const failure = describeResetFailure(err, t)
+      if (failure.needsCode) setCodeRequired(true)
+      if (failure.clearCode) setMfaCode("")
+      setError(failure.message)
       setIsLoading(false)
     }
   }

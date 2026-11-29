@@ -45,10 +45,14 @@ export function TotpCodeInput({
 }: TotpCodeInputProps) {
   const inputRef = React.useRef<HTMLInputElement>(null)
   const latest = React.useRef({ value, onChange, onComplete })
-  latest.current = { value, onChange, onComplete }
+  React.useLayoutEffect(() => {
+    latest.current = { value, onChange, onComplete }
+  })
   // The code `onComplete` last fired for, so the autofill path and the library's own path never fire it twice.
   const completed = React.useRef<string | null>(null)
-  if (value.length < TOTP_DIGITS) completed.current = null
+  React.useEffect(() => {
+    if (value.length < TOTP_DIGITS) completed.current = null
+  }, [value])
 
   const complete = (code: string) => {
     if (completed.current === code) return
