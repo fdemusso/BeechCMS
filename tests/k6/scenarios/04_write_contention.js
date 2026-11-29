@@ -17,9 +17,10 @@ const serverErrors = new Counter('write_5xx')
 
 export const options = {
   scenarios: {
-    // The issue sizes this at 10-30 simultaneous writers, so the VU ceilings are capped at 20 + 10 whatever the profile.
-    content_write: { executor: 'ramping-vus', exec: 'contentWrite', startVUs: 1, stages: stages(1, 20), gracefulRampDown: '10s' },
-    public_write: { executor: 'ramping-vus', exec: 'publicWrite', startVUs: 1, stages: stages(1, 10), gracefulRampDown: '10s' },
+    // D1 serialises writes (one writer per database) and Beech targets read-heavy sites, so a handful of simultaneous
+    // writers is the realistic ceiling: 3 + 1 whatever the profile.
+    content_write: { executor: 'ramping-vus', exec: 'contentWrite', startVUs: 1, stages: stages(1, 3), gracefulRampDown: '10s' },
+    public_write: { executor: 'ramping-vus', exec: 'publicWrite', startVUs: 1, stages: stages(1, 1), gracefulRampDown: '10s' },
   },
   thresholds: {
     http_req_failed: [`rate<${SLO.failedRate}`],

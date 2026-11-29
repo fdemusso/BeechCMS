@@ -148,6 +148,23 @@ describe('D1RoleRepository', () => {
     ).rejects.toThrow()
   })
 
+  it('findByIds reads the roles and their permissions in a single D1 round trip', async () => {
+    const roleId = await repo.create({ name: 'Editor', description: null, permissions: ['content:read'] })
+    const roundTrips: string[] = []
+    const spiedDb = new Proxy(db, {
+      get(target, prop) {
+        const member = Reflect.get(target, prop, target)
+        if (prop === 'batch') return (...args: unknown[]) => (roundTrips.push('batch'), (member as Function).apply(target, args))
+        return typeof member === 'function' ? member.bind(target) : member
+      },
+    })
+
+    const found = await new D1RoleRepository(spiedDb, ids).findByIds([roleId])
+
+    expect(roundTrips).toEqual(['batch'])
+    expect(found.map(role => role.permissions)).toEqual([['content:read']])
+  })
+
   it('findByIds([]) returns [] without preparing a statement with an empty IN ()', async () => {
     const found = await repo.findByIds([])
     expect(found).toEqual([])

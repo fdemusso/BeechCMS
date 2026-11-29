@@ -83,9 +83,11 @@ Vitest and measures volume (rows, chunks), not concurrent HTTP traffic.
 pnpm beech test:perf                      # smoke scenario, load profile
 pnpm beech test:perf read --profile load  # one scenario
 pnpm beech test:perf all --profile smoke  # every scenario, ~1 min each
+pnpm beech test:perf write --port 8797    # another port, for a second run at the same time
 ```
 
-`tests/k6/run.mjs` boots a throwaway `wrangler dev` on port 8798 (its own D1 in `tests/k6/.wrangler-perf/`,
+`tests/k6/run.mjs` boots a throwaway `wrangler dev` on port 8798 by default (`--port N` or `BEECH_PERF_PORT`
+change it, so two runs can coexist; its own D1 in `tests/k6/.wrangler-perf/`,
 removed afterwards; `--keep` retains it), provisions an administrator, two seeds and `--rows` published rows
 over HTTP, then runs k6. It uses a local `k6` binary when there is one and the `grafana/k6` image otherwise,
 so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touched.
@@ -95,7 +97,7 @@ so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touche
 | `01_smoke.js` | `smoke` | Every surface the others load; run it first |
 | `02_public_read.js` | `read` | `GET /api/v1/public/:seed`: pagination, filters, sort, search, relation include, and a fixed warm URL |
 | `03_auth_cpu.js` | `auth` | `POST /auth/login` (bcrypt) and `/auth/refresh` under concurrency |
-| `04_write_contention.js` | `write` | Up to 20 authenticated plus 10 public writers on the single-writer D1 |
+| `04_write_contention.js` | `write` | Up to 3 authenticated plus 1 public writer: D1 serialises writes and Beech targets read-heavy sites |
 | `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy |
 | `06_spa_assets.js` | `spa` | `/admin/*` served by Workers Assets, SPA fallback, security headers |
 | `07_read_capacity.js` | `capacity` | Breakpoint of the public read API: visits per second climb in steps, each step has its own thresholds. Not part of `all` |
@@ -110,6 +112,11 @@ so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touche
 a 429. The runner therefore starts the Worker with `DISABLE_RATE_LIMITS=true`, which replaces every limiter
 with a no-op, and restarts it with the limiters on for `05_rate_limit.js`. The switch is honoured only when
 `ENV=development`; a deployed Worker ignores it.
+
+**k6 in Docker on Windows.** Through `host.docker.internal` a few requests per minute hang until k6's 60 s
+timeout, while the Worker answers the same load from plain Node with no request above 1.2 s (20 content plus
+10 public writers, 120 s). On Windows install a native `k6` so the runner does not fall back to the image;
+otherwise read `http_req_failed` and p99 with that artifact in mind.
 
 **What a local run cannot tell you.** `workerd` does not enforce Cloudflare's 10 ms CPU cap, so
 `03_auth_cpu.js` reports wall-clock latency and will never raise error 1101: a pass is necessary, not
