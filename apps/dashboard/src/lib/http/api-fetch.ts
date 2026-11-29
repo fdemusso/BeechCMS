@@ -23,8 +23,9 @@ export interface ApiFetchOptions {
 const DEFAULT_TIMEOUT_MS = 30_000
 
 // The refresh round-trip itself, and the login that has no session to refresh: a 401 from either
-// is a verdict, not an expired access token.
-const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh']
+// is a verdict, not an expired access token. The same holds for the MFA code step: a 401 there is a
+// wrong code or an expired challenge, and refreshing would redirect away from the code step.
+const NO_REFRESH_PATHS = ['/auth/login', '/auth/refresh', '/auth/mfa/verify']
 
 function requestPathname(input: FetchInput): string {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url

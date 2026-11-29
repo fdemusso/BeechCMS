@@ -54,7 +54,7 @@ export function SettingsSection({ id, title, description, action, children }: Se
 }
 
 interface SettingsRowProps {
-  readonly label: string
+  readonly label: ReactNode
   /** Id of the control: turns the label into a real <label>. Without it the row is a named group. */
   readonly htmlFor?: string
   /**

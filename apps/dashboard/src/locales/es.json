@@ -535,7 +535,8 @@
       "usage": "Uso",
       "orphans": "Archivos huérfanos",
       "agentActions": "Acciones de agente pendientes",
-      "connectedApps": "Aplicaciones conectadas"
+      "connectedApps": "Aplicaciones conectadas",
+      "twoFactor": "Autenticación de dos factores"
     },
     "search": "Buscar ajustes…",
     "clearSearch": "Borrar búsqueda",
@@ -664,10 +665,14 @@
         "error": "Error al guardar"
       },
       "passwordMismatch": "Las nuevas contraseñas no coinciden",
+      "passwordSame": "La nueva contraseña debe ser distinta de la actual.",
+      "mfaDialogTitle": "Autenticación de dos factores",
+      "mfaDialogDesc": "Introduce el código actual de tu app de autenticación para cambiar la contraseña.",
       "avatar": {
         "success": "Foto de perfil actualizada",
         "error": "Error al subir la foto"
-      }
+      },
+      "mfaCode": "Código de dos factores"
     },
     "general": {
       "siteDefaults": {
@@ -815,11 +820,15 @@
         "draft-saved": "Borrador guardado",
         "intent": "Solicitada por un agente",
         "approve": "Aprobada",
-        "reject": "Rechazada"
+        "reject": "Rechazada",
+        "mfa-enabled": "Autenticación de dos factores activada",
+        "mfa-disabled": "Autenticación de dos factores desactivada",
+        "reauth": "Contraseña confirmada"
       },
       "reasons": {
         "wrong-password": "Contraseña incorrecta",
-        "inactive": "Cuenta desactivada"
+        "inactive": "Cuenta desactivada",
+        "wrong-code": "Código de dos factores incorrecto"
       },
       "entries": "{{count}} entradas",
       "orphans": "{{count}} archivos huérfanos",
@@ -852,7 +861,52 @@
         "title": "Actividad reciente"
       },
       "activityDesc": "Últimas acciones realizadas en el CMS con tu cuenta.",
-      "noActivity": "No hay actividad registrada"
+      "noActivity": "No hay actividad registrada",
+      "twoFactor": {
+        "title": "Autenticación de dos factores",
+        "desc": "Pide un código de una aplicación de autenticación cada vez que inicies sesión.",
+        "setUp": "Configurar",
+        "turnOff": "Desactivar",
+        "app": {
+          "label": "Aplicación de autenticación",
+          "on": "Activada. El inicio de sesión pide un código.",
+          "off": "Sin configurar. El inicio de sesión solo pide la contraseña."
+        },
+        "enrol": {
+          "title": "Configurar la autenticación de dos factores",
+          "desc": "Escanea el código con tu aplicación de autenticación y luego introduce el código que muestra. Al activarla se cerrarán tus otras sesiones.",
+          "qrLabel": "Código QR para tu aplicación de autenticación",
+          "secretLabel": "Clave de configuración",
+          "copy": "Copiar la clave de configuración",
+          "copied": "Clave de configuración copiada",
+          "openApp": "Abrir en una aplicación de autenticación de este dispositivo",
+          "codeLabel": "Código de la aplicación",
+          "activate": "Activar",
+          "success": "La autenticación de dos factores está activada"
+        },
+        "disable": {
+          "title": "Desactivar la autenticación de dos factores",
+          "desc": "Introduce tu contraseña y un código actual. Se cerrarán tus otras sesiones.",
+          "submit": "Desactivar",
+          "success": "La autenticación de dos factores está desactivada"
+        },
+        "reauth": {
+          "title": "Confirma que eres tú",
+          "desc": "Introduce tu contraseña para continuar."
+        },
+        "errors": {
+          "invalidCredentials": "Contraseña o código incorrectos.",
+          "codeRequired": "Introduce el código de tu aplicación de autenticación.",
+          "reauthRequired": "Confirma tu contraseña para continuar.",
+          "sessionRequired": "Inicia sesión de nuevo para continuar.",
+          "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+          "unavailable": "La autenticación de dos factores no está disponible ahora. Inténtalo más tarde.",
+          "notConfigured": "La autenticación de dos factores no está configurada en este servidor. Ejecuta `npx beech init`, o `wrangler secret put MFA_ENCRYPTION_KEY` en producción.",
+          "stale": "El estado de la autenticación de dos factores ha cambiado. Recarga la página e inténtalo de nuevo.",
+          "invalidCode": "El código es incorrecto. Prueba con el actual.",
+          "generic": "Algo ha salido mal. Inténtalo de nuevo."
+        }
+      }
     },
     "interface": {
       "themeRow": {
@@ -1518,7 +1572,20 @@
     "hidePassword": "Ocultar contraseña",
     "showPassword": "Mostrar contraseña",
     "signingIn": "Iniciando sesión...",
-    "forgotPassword": "¿Has olvidado tu contraseña?"
+    "forgotPassword": "¿Has olvidado tu contraseña?",
+    "mfa": {
+      "title": "Código de dos factores",
+      "desc": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
+      "code": "Código",
+      "submit": "Verificar",
+      "verifying": "Verificando...",
+      "invalid": "El código es incorrecto o el inicio de sesión ha caducado. Inténtalo de nuevo o empieza otra vez.",
+      "tooManyAttempts": "Demasiados intentos. Espera unos minutos y vuelve a iniciar sesión.",
+      "unavailable": "El inicio de sesión de dos factores no está disponible ahora. Inténtalo más tarde.",
+      "error": "La verificación ha fallado. Inténtalo de nuevo más tarde.",
+      "connection": "Error de conexión. Comprueba tu conexión a internet.",
+      "startOver": "Empezar otra vez"
+    }
   },
   "forgotPassword": {
     "title": "Contraseña olvidada",
@@ -1553,6 +1620,13 @@
     "success": "Contraseña restablecida correctamente",
     "generic": {
       "error": "Algo ha salido mal. Inténtalo de nuevo."
+    },
+    "mfa": {
+      "code": "Código de dos factores",
+      "required": "Esta cuenta usa la autenticación de dos factores. Introduce el código de tu aplicación de autenticación.",
+      "invalid": "El código es incorrecto. Prueba con el actual.",
+      "tooManyAttempts": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+      "unavailable": "La verificación de dos factores no está disponible ahora. Inténtalo más tarde."
     }
   },
   "errorPage": {

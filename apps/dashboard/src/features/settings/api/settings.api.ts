@@ -12,6 +12,9 @@ import type {
   StorageStats,
   GeneralSettings,
   UpdateGeneralSettingsPayload,
+  MfaStatus,
+  MfaEnrolment,
+  StrongReauthPayload,
 } from '../types/settings.types'
 
 export const settingsApi = {
@@ -24,7 +27,7 @@ export const settingsApi = {
     await rpc.api.settings.profile.$put({ json: payload })
   },
 
-  changePassword: async (payload: { currentPassword: string; newPassword: string }): Promise<void> => {
+  changePassword: async (payload: { currentPassword: string; newPassword: string; mfaCode?: string }): Promise<void> => {
     await rpc.api.settings.password.$put({ json: payload })
   },
 
@@ -75,5 +78,27 @@ export const settingsApi = {
 
   updateGeneralSettings: async (payload: UpdateGeneralSettingsPayload): Promise<void> => {
     await rpc.api.settings.$put({ json: payload })
+  },
+
+  getMfaStatus: async (): Promise<MfaStatus> => {
+    const response = await rpc.api.settings.mfa.$get()
+    return (await response.json()).status
+  },
+
+  startMfaEnrolment: async (): Promise<MfaEnrolment> => {
+    const response = await rpc.api.settings.mfa.enrolment.$post()
+    return response.json()
+  },
+
+  confirmMfaEnrolment: async (code: string): Promise<void> => {
+    await rpc.api.settings.mfa.enrolment.confirm.$post({ json: { code } })
+  },
+
+  disableMfa: async (payload: StrongReauthPayload): Promise<void> => {
+    await rpc.api.settings.mfa.disable.$post({ json: payload })
+  },
+
+  reauth: async (payload: StrongReauthPayload): Promise<void> => {
+    await rpc.api.settings.reauth.$post({ json: payload })
   },
 }

@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import bcrypt from 'bcryptjs'
 import { createExecutionContext, env } from 'cloudflare:test'
 import { sha256hex } from '@beechcms/core'
-import { CANONICAL_USERS, createTestHarness, type TestHarness } from '@beechcms/testing'
+import { CANONICAL_USERS, createTestHarness, seedActiveMfaEnrolment, testTotpCode, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -187,6 +187,88 @@ describe('password-reset slice — integration (real D1)', () => {
       const stored = await storedPasswordHash()
       expect(bcrypt.compareSync(winnerPassword, stored)).toBe(true)
       expect(bcrypt.compareSync(loserPassword, stored)).toBe(false)
+    })
+  })
+
+  describe('with an active second factor', () => {
+    beforeEach(async () => {
+      await harness.db.prepare('DELETE FROM user_mfa').run()
+      await harness.db.prepare('DELETE FROM activity_logs WHERE entity_id = ?').bind(user.id).run()
+      await seedActiveMfaEnrolment(harness.db, user.id)
+    })
+
+    function resetWithCode(password: string, mfaCode?: string): Promise<Response> {
+      return postResetPassword(JSON.stringify({ token: RESET_TOKEN, password, ...(mfaCode === undefined ? {} : { mfaCode }) }))
+    }
+
+    async function activityRows(action: string): Promise<Array<Record<string, unknown>>> {
+      const { results } = await harness.db
+        .prepare('SELECT details FROM activity_logs WHERE entity_id = ? AND action = ?')
+        .bind(user.id, action)
+        .all<{ details: string | null }>()
+      return results.map((row) => JSON.parse(row.details ?? '{}') as Record<string, unknown>)
+    }
+
+    it('a reset without mfaCode is refused with mfa_required and changes nothing', async () => {
+      await issueResetToken()
+      await seedSessions()
+      const hashBefore = await storedPasswordHash()
+
+      const response = await resetWithCode('first-new-password')
+
+      expect(response.status).toBe(400)
+      expect(await response.json<{ code: string }>()).toMatchObject({ code: 'mfa_required' })
+      expect(await storedPasswordHash()).toBe(hashBefore)
+      expect(await usedTokenCount()).toBe(0)
+      expect(await revokedSessionCount()).toBe(0)
+    })
+
+    it('a wrong mfaCode is refused with mfa_invalid, changes nothing and records a security alert', async () => {
+      await issueResetToken()
+      const hashBefore = await storedPasswordHash()
+
+      const response = await resetWithCode('first-new-password', '000000')
+
+      expect(response.status).toBe(400)
+      expect(await response.json<{ code: string }>()).toMatchObject({ code: 'mfa_invalid' })
+      expect(await storedPasswordHash()).toBe(hashBefore)
+      expect(await usedTokenCount()).toBe(0)
+      expect(await activityRows('security_alert')).toMatchObject([{ op: 'password-reset', reason: 'wrong-code' }])
+    })
+
+    it('the correct mfaCode resets the password, uses the token, revokes every session and logs the reset once', async () => {
+      await issueResetToken()
+      await seedSessions()
+      const code = await testTotpCode(harness.clock.nowSeconds())
+
+      const response = await resetWithCode('first-new-password', code)
+
+      expect(response.status).toBe(200)
+      expect(bcrypt.compareSync('first-new-password', await storedPasswordHash())).toBe(true)
+      expect(await usedTokenCount()).toBe(1)
+      expect(await revokedSessionCount()).toBe(2)
+      expect(await activityRows('update')).toMatchObject([{ op: 'password-reset', mfa: true }])
+    })
+
+    it('the same token succeeds with the correct code after a refusal for a missing code', async () => {
+      await issueResetToken()
+      await resetWithCode('first-new-password')
+      const code = await testTotpCode(harness.clock.nowSeconds())
+
+      const response = await resetWithCode('first-new-password', code)
+
+      expect(response.status).toBe(200)
+      expect(await usedTokenCount()).toBe(1)
+    })
+
+    it('a user without MFA ignores a stray mfaCode and succeeds', async () => {
+      await harness.db.prepare('DELETE FROM user_mfa').run()
+      await issueResetToken()
+
+      const response = await resetWithCode('first-new-password', '000000')
+
+      expect(response.status).toBe(200)
+      expect(bcrypt.compareSync('first-new-password', await storedPasswordHash())).toBe(true)
     })
   })
 })

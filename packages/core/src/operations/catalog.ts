@@ -36,6 +36,7 @@ const EXCLUSION_REASONS = {
   IDENTITY: 'Changes account identity or sessions; human only (lock-out risk).',
   SECRET: "Carries a secret's current and next value through the model.",
   ACCOUNT_PASSWORD: 'Creates an account with a password; agents use invitations.',
+  SECOND_FACTOR: 'Two-factor enrolment and its secrets never pass through an agent.',
 } as const
 
 type ExclusionReasonKey = keyof typeof EXCLUSION_REASONS
@@ -92,6 +93,7 @@ function destructiveWhenPurge({ query }: OperationRiskInput): OperationRisk {
 export const OPERATION_CATALOG: readonly OperationSpec[] = [
   // --- Auth & OAuth ------------------------------------------------------------
   excluded('auth.login', 'POST', '/auth/login', 'SESSION', 'Sign in with email and password', DOCS_AUTH),
+  excluded('auth.mfaVerify', 'POST', '/auth/mfa/verify', 'SESSION', 'Complete sign-in with a two-factor code', DOCS_AUTH),
   excluded('auth.refresh', 'POST', '/auth/refresh', 'SESSION', 'Rotate the refresh token and issue a new access token', DOCS_AUTH),
   excluded('auth.logout', 'POST', '/auth/logout', 'SESSION', 'End the current session', DOCS_AUTH),
   excluded('auth.setupStatus', 'GET', '/auth/setup', 'SESSION', 'Report whether the first admin account still needs to be created', DOCS_AUTH),
@@ -128,6 +130,11 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('settings.me', 'GET', '/api/settings/me', 'settings:read', 'read', 'Read the current user profile and permissions'),
   excluded('settings.profileUpdate', 'PUT', '/api/settings/profile', 'IDENTITY', 'Update the current user profile'),
   excluded('settings.passwordUpdate', 'PUT', '/api/settings/password', 'PASSWORD', 'Change the current user password'),
+  excluded('settings.reauth', 'POST', '/api/settings/reauth', 'PASSWORD', 'Confirm the current user credentials for five minutes', DOCS_AUTH),
+  excluded('settings.mfaStatus', 'GET', '/api/settings/mfa', 'SECOND_FACTOR', 'Read the current user two-factor status', DOCS_AUTH),
+  excluded('settings.mfaEnrolmentStart', 'POST', '/api/settings/mfa/enrolment', 'SECOND_FACTOR', 'Start a two-factor enrolment', DOCS_AUTH),
+  excluded('settings.mfaEnrolmentConfirm', 'POST', '/api/settings/mfa/enrolment/confirm', 'SECOND_FACTOR', 'Activate a two-factor enrolment with its first code', DOCS_AUTH),
+  excluded('settings.mfaDisable', 'POST', '/api/settings/mfa/disable', 'SECOND_FACTOR', 'Disable two-factor authentication', DOCS_AUTH),
   agent('settings.avatarUpdate', 'PUT', '/api/settings/avatar', 'settings:write', 'write', 'Set the current user avatar'),
   agent('settings.sessionsList', 'GET', '/api/settings/sessions', 'settings:read', 'read', 'List the current user active sessions'),
   excluded('settings.sessionRevoke', 'DELETE', '/api/settings/sessions/:id', 'IDENTITY', 'Revoke one of the current user sessions'),

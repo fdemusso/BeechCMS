@@ -16,6 +16,7 @@ const SETTINGS_QUERY_KEYS = {
   storage: (offset: number) => [...SETTINGS_QUERY_KEYS.all, 'storage', offset] as const,
   notifications: () => [...SETTINGS_QUERY_KEYS.all, 'notifications'] as const,
   general: () => GENERAL_SETTINGS_QUERY_KEY,
+  mfa: () => [...SETTINGS_QUERY_KEYS.all, 'mfa'] as const,
 }
 
 export function useGeneralSettings() {
@@ -51,7 +52,15 @@ export function useUpdateProfile() {
 }
 
 export function useChangePassword() {
-  return useMutation({ mutationFn: settingsApi.changePassword })
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: settingsApi.changePassword,
+    // Changing the password signs the other sessions out and writes an event.
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.sessions() }),
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.activity() }),
+    ]),
+  })
 }
 
 export function useUpdateAvatar() {
@@ -131,4 +140,47 @@ export function useUpdateNotificationPrefs() {
     mutationFn: (prefs: NotificationPrefs) => settingsApi.updateNotifications(prefs),
     onSuccess: () => qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.notifications() }),
   })
+}
+
+export function useMfaStatus() {
+  return useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.mfa(),
+    queryFn: settingsApi.getMfaStatus,
+    staleTime: 60 * 1000,
+  })
+}
+
+/** `gcTime: 0` keeps the one-time secret out of the mutation cache once the dialog unmounts. */
+export function useStartMfaEnrolment() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: settingsApi.startMfaEnrolment,
+    gcTime: 0,
+    onSettled: () => qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.mfa() }),
+  })
+}
+
+/** Other sessions were revoked and an event was written, so sessions and activity are stale too. */
+function useInvalidateAfterMfaChange() {
+  const qc = useQueryClient()
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.mfa() }),
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.sessions() }),
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.activity() }),
+    ])
+}
+
+export function useConfirmMfaEnrolment() {
+  const invalidate = useInvalidateAfterMfaChange()
+  return useMutation({ mutationFn: settingsApi.confirmMfaEnrolment, onSuccess: invalidate })
+}
+
+export function useDisableMfa() {
+  const invalidate = useInvalidateAfterMfaChange()
+  return useMutation({ mutationFn: settingsApi.disableMfa, onSuccess: invalidate })
+}
+
+export function useReauth() {
+  return useMutation({ mutationFn: settingsApi.reauth })
 }

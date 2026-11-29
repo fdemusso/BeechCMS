@@ -3,7 +3,12 @@
 // See LICENSE in the repository root for license terms.
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+
+const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }))
+
+vi.mock("sonner", () => ({ toast: toastMock }))
 
 vi.mock("../hooks/use-settings", () => ({
   useProfile: vi.fn(),
@@ -13,7 +18,8 @@ vi.mock("../hooks/use-settings", () => ({
   useRemoveAvatar: vi.fn(),
 }))
 
-import { useProfile, useUpdateProfile, useRemoveAvatar } from "../hooks/use-settings"
+import { ApiError } from "@/lib/http/api-error"
+import { useProfile, useUpdateProfile, useRemoveAvatar, useChangePassword } from "../hooks/use-settings"
 import { ProfileTab } from "./profile-tab"
 
 describe("ProfileTab", () => {
@@ -83,5 +89,84 @@ describe("ProfileTab", () => {
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "Tr0ub4dor&3-horse" } })
 
     expect(screen.getByTestId("password-strength-indicator")).toBeInTheDocument()
+  })
+  function withPasswordMutation(mutateAsync: ReturnType<typeof vi.fn>) {
+    vi.mocked(useChangePassword).mockReturnValue({ mutateAsync, isPending: false } as unknown as ReturnType<typeof useChangePassword>)
+  }
+
+  function fillPasswords() {
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old-password-1" } })
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new-password-22" } })
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "new-password-22" } })
+  }
+
+  it("asks for the code in a popup only after the password was accepted, then sends it with the new password", async () => {
+    const needsCode = new ApiError(403, { type: "https://beechcms.dev/problems/mfa-code-required" })
+    const changePassword = vi.fn().mockRejectedValueOnce(needsCode).mockResolvedValueOnce(undefined)
+    withPasswordMutation(changePassword)
+    render(<ProfileTab />)
+    fillPasswords()
+    expect(screen.queryByLabelText("Two-factor code")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }))
+
+    await userEvent.setup().type(await screen.findByLabelText("Two-factor code"), "123456")
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Update password" }))
+
+    await vi.waitFor(() => expect(changePassword).toHaveBeenCalledTimes(2))
+    expect(changePassword).toHaveBeenNthCalledWith(1, { currentPassword: "old-password-1", newPassword: "new-password-22" })
+    expect(changePassword).toHaveBeenNthCalledWith(2, { currentPassword: "old-password-1", newPassword: "new-password-22", mfaCode: "123456" })
+  })
+
+  it("refuses a new password equal to the current one before any request", () => {
+    const changePassword = vi.fn()
+    withPasswordMutation(changePassword)
+    render(<ProfileTab />)
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "same-password-1" } })
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "same-password-1" } })
+    fireEvent.change(screen.getByLabelText("Confirm password"), { target: { value: "same-password-1" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }))
+
+    expect(changePassword).not.toHaveBeenCalled()
+    expect(document.getElementById("password-form-error")).not.toBeNull()
+  })
+
+  it("shows no code field and sends no mfaCode when two-factor is off", async () => {
+    const changePassword = vi.fn().mockResolvedValue(undefined)
+    withPasswordMutation(changePassword)
+    render(<ProfileTab />)
+    fillPasswords()
+
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }))
+
+    await vi.waitFor(() => expect(changePassword).toHaveBeenCalledTimes(1))
+    expect(screen.queryByLabelText("Two-factor code")).not.toBeInTheDocument()
+    expect(changePassword).toHaveBeenCalledWith({ currentPassword: "old-password-1", newPassword: "new-password-22" })
+  })
+
+  it("shows a refused password inside the form instead of in a toast", async () => {
+    const refused = new ApiError(403, { type: "https://beechcms.dev/problems/invalid-credentials" })
+    const changePassword = vi.fn().mockRejectedValue(refused)
+    withPasswordMutation(changePassword)
+    render(<ProfileTab />)
+    fillPasswords()
+
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }))
+
+    await vi.waitFor(() => expect(document.getElementById("password-form-error")).not.toBeNull())
+    expect(toastMock.error).not.toHaveBeenCalled()
+  })
+
+  it("toasts the rule the API refused the new password for, not the generic failure", async () => {
+    const refused = new ApiError(400, { error: "Password must be at least 8 characters long" })
+    const changePassword = vi.fn().mockRejectedValue(refused)
+    withPasswordMutation(changePassword)
+    render(<ProfileTab />)
+    fillPasswords()
+
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }))
+
+    await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Password must be at least 8 characters long"))
   })
 })

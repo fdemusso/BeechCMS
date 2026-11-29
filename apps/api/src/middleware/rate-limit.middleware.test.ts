@@ -64,6 +64,10 @@ describe('buildDefaultRegistry', () => {
     'resetPassword',
     'publicApiRead',
     'publicApiWrite',
+    'mfaVerify',
+    'mfaVerifyAccount',
+    'reauth',
+    'reauthAccount',
   ]
 
   it('provides a limiter for every configured name', () => {
@@ -91,6 +95,17 @@ describe('buildDefaultRegistry', () => {
     expect(result.isAllowed).toBe(true)
     expect(result.limit).toBeDefined()
     expect(result.remaining).toBeDefined()
+  })
+
+  it.each(['mfaVerify', 'mfaVerifyAccount'] as const)('%s refuses the sixth immediate request for one key', async (name) => {
+    const limiter = buildDefaultRegistry().getLimiter(name)
+
+    const results = []
+    for (let attempt = 0; attempt < 6; attempt++) {
+      results.push((await limiter.checkLimit('key')).isAllowed)
+    }
+
+    expect(results).toEqual([true, true, true, true, true, false])
   })
 
   it('wraps login binding into CloudflareRateLimiter with periodSeconds: 60 and failClosed: true', async () => {

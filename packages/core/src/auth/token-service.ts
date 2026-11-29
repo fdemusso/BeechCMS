@@ -6,6 +6,8 @@ export interface JwtClaims {
   email?: string
   name?: string
   surname?: string
+  /** `refresh_tokens.id` of the dashboard session that minted this token. Absent on OAuth and intent-replay requests. */
+  sid?: string
   [key: string]: unknown
 }
 

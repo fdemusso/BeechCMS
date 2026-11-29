@@ -2,8 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { D1UserRepository } from './d1-user.repository'
+import { D1TestDatabase } from '../../../../test/helpers/d1-test-database'
+import { seedTestUsers } from '../../../../test/helpers/seed-fixtures'
 
 const USER_ROW = {
   id: 'u1',
@@ -312,5 +314,48 @@ describe('D1UserRepository', () => {
 
       expect(written).toBe(false)
     })
+  })
+})
+
+describe('D1UserRepository.changePasswordAndRevokeSessions (D1TestDatabase)', () => {
+  const USER_ID = 'user_pw_a'
+  const OTHER_USER_ID = 'user_pw_b'
+  const NOW = 1_700_000_000
+  const EXPIRY = NOW + 86_400
+  let db: D1TestDatabase
+  let repository: D1UserRepository
+
+  beforeEach(async () => {
+    db = new D1TestDatabase()
+    repository = new D1UserRepository(db)
+    await seedTestUsers(db, [
+      { id: USER_ID, email: 'pw-a@beechcms.io', password_hash: 'old-hash', grantSuperAdmin: false },
+      { id: OTHER_USER_ID, email: 'pw-b@beechcms.io', password_hash: 'x', grantSuperAdmin: false },
+    ])
+    const insert = 'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
+    await db.prepare(insert).bind('rt_current', USER_ID, 'hash_current', EXPIRY, NOW).run()
+    await db.prepare(insert).bind('rt_other', USER_ID, 'hash_other', EXPIRY, NOW).run()
+    await db.prepare(insert).bind('rt_foreign', OTHER_USER_ID, 'hash_foreign', EXPIRY, NOW).run()
+  })
+
+  async function revokedSessionIds(): Promise<string[]> {
+    const { results } = await db
+      .prepare('SELECT id FROM refresh_tokens WHERE revoked_at IS NOT NULL ORDER BY id')
+      .all<{ id: string }>()
+    return results.map((row) => row.id)
+  }
+
+  it('stores the hash and revokes the other sessions of the user, keeping the given one', async () => {
+    await repository.changePasswordAndRevokeSessions(USER_ID, 'new-hash', NOW, 'hash_current')
+
+    const user = await db.prepare('SELECT password_hash FROM users WHERE id = ?').bind(USER_ID).first<{ password_hash: string }>()
+    expect(user?.password_hash).toBe('new-hash')
+    expect(await revokedSessionIds()).toEqual(['rt_other'])
+  })
+
+  it('revokes every session of the user when no session is kept', async () => {
+    await repository.changePasswordAndRevokeSessions(USER_ID, 'new-hash', NOW, null)
+
+    expect(await revokedSessionIds()).toEqual(['rt_current', 'rt_other'])
   })
 })

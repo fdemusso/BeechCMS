@@ -2,8 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import React, { useState } from "react"
+import React, { useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
+import { useTranslation } from "react-i18next"
+import { TOTP_DIGITS } from "@beechcms/core"
 import { rpc } from "@/lib/rpc"
 import { isApiError } from "@/lib/http/api-error"
 import { useAuth } from "@/lib/auth-context"
@@ -42,12 +44,18 @@ export function useLoginForm() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { setToken } = useAuth()
+  const { t } = useTranslation()
   const [emailValue, setEmailValue] = useState("")
   const [passwordValue, setPasswordValue] = useState("")
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [step, setStep] = useState<"password" | "code">("password")
+  const [codeValue, setCodeValue] = useState("")
+  const [codeError, setCodeError] = useState<string | null>(null)
+  // Never state, storage or logs: the challenge only lives until the code step ends.
+  const challengeRef = useRef<string | null>(null)
 
   const isFormValid =
     emailValue.trim().length > 0 && passwordValue.trim().length > 0
@@ -65,6 +73,12 @@ export function useLoginForm() {
   }
 
   const togglePasswordVisibility = () => setIsPasswordVisible((prev) => !prev)
+
+  const completeSignIn = (token: string): void => {
+    setToken(token)
+    setIsLoading(false)
+    navigate(safeReturnTo(searchParams.get('returnTo')), { replace: true })
+  }
 
   const handleSubmit = async (event: React.SyntheticEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
@@ -100,9 +114,16 @@ export function useLoginForm() {
       // The refresh_token cookie is set by this response; `apiFetch` always sends credentials.
       const response = await rpc.auth.login.$post({ json: { email, password } })
       const data = await response.json()
-      setToken(data.token)
-      setIsLoading(false)
-      navigate(safeReturnTo(searchParams.get('returnTo')), { replace: true })
+      if ("mfaRequired" in data) {
+        challengeRef.current = data.challenge
+        setPasswordValue("")
+        setCodeValue("")
+        setCodeError(null)
+        setStep("code")
+        setIsLoading(false)
+        return
+      }
+      completeSignIn(data.token)
     } catch (error) {
       setIsLoading(false)
       if (isApiError(error)) {
@@ -114,6 +135,49 @@ export function useLoginForm() {
         }
       } else {
         setPasswordError('Connection error. Please check your internet connection.')
+      }
+    }
+  }
+
+  const handleCodeChange = (value: string): void => {
+    setCodeValue(value)
+    setCodeError(null)
+  }
+
+  const startOver = (): void => {
+    challengeRef.current = null
+    setStep("password")
+    setCodeValue("")
+    setCodeError(null)
+    setPasswordError(null)
+  }
+
+  const handleCodeSubmit = async (event?: React.SyntheticEvent<HTMLFormElement>): Promise<void> => {
+    event?.preventDefault()
+    const challenge = challengeRef.current
+    if (isLoading || codeValue.length !== TOTP_DIGITS || !challenge) return
+
+    setCodeError(null)
+    setIsLoading(true)
+    try {
+      const response = await rpc.auth.mfa.verify.$post({ json: { challenge, code: codeValue } })
+      const data = await response.json()
+      completeSignIn(data.token)
+    } catch (error) {
+      setIsLoading(false)
+      if (!isApiError(error)) {
+        setCodeError(t("login.mfa.connection"))
+      } else if (error.status === 401) {
+        setCodeValue("")
+        setCodeError(t("login.mfa.invalid"))
+      } else if (error.status === 429) {
+        // The attempt window outlives the challenge.
+        startOver()
+        setPasswordError(t("login.mfa.tooManyAttempts"))
+      } else if (error.status === 503) {
+        setCodeError(t("login.mfa.unavailable"))
+      } else {
+        setCodeError(t("login.mfa.error"))
       }
     }
   }
@@ -130,5 +194,15 @@ export function useLoginForm() {
     handlePasswordChange,
     togglePasswordVisibility,
     handleSubmit,
+    /** `code` after a correct password for an account with active MFA. */
+    step,
+    codeValue,
+    /** Translated message under the code field, or null. */
+    codeError,
+    handleCodeChange,
+    /** Posts the challenge and the code; also called by the field's onComplete. */
+    handleCodeSubmit,
+    /** Drops the challenge and returns to the password step, keeping the email. */
+    startOver,
   }
 }

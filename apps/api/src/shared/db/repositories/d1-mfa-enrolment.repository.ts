@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { IMfaEnrolmentRepository, MfaEnrolmentRecord, MfaEnrolmentStatus } from '@beechcms/core'
+import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaEnrolmentRecord, MfaEnrolmentStatus } from '@beechcms/core'
 
 type MfaEnrolmentRow = {
   user_id: string
@@ -88,10 +88,30 @@ export class D1MfaEnrolmentRepository implements IMfaEnrolmentRepository {
     return changesOf(activation) === 1
   }
 
+  async reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<boolean> {
+    const windowExpiredAtOrBefore = nowSeconds - limit.windowSeconds
+    // One statement: the limit check and the increment cannot interleave with a parallel request.
+    const result = await this.db
+      .prepare(
+        `UPDATE user_mfa SET
+           attempt_count = CASE
+             WHEN attempt_window_started_at IS NULL OR attempt_window_started_at <= ? THEN 1
+             ELSE attempt_count + 1 END,
+           attempt_window_started_at = CASE
+             WHEN attempt_window_started_at IS NULL OR attempt_window_started_at <= ? THEN ?
+             ELSE attempt_window_started_at END
+         WHERE user_id = ? AND status = 'active'
+           AND (attempt_window_started_at IS NULL OR attempt_window_started_at <= ? OR attempt_count < ?)`
+      )
+      .bind(windowExpiredAtOrBefore, windowExpiredAtOrBefore, nowSeconds, userId, windowExpiredAtOrBefore, limit.maxAttempts)
+      .run()
+    return changesOf(result) === 1
+  }
+
   async consumeStep(userId: string, step: number): Promise<boolean> {
     const result = await this.db
       .prepare(
-        `UPDATE user_mfa SET last_used_step = ?
+        `UPDATE user_mfa SET last_used_step = ?, attempt_count = 0, attempt_window_started_at = NULL
          WHERE user_id = ? AND status = 'active' AND (last_used_step IS NULL OR last_used_step < ?)`
       )
       .bind(step, userId, step)

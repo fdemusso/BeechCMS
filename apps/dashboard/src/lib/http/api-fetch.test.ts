@@ -144,6 +144,18 @@ describe("createApiFetch", () => {
       expect(fetchImpl).toHaveBeenCalledTimes(1)
     })
 
+    it("keeps a 401 from the MFA code step as a verdict without refreshing or redirecting", async () => {
+      fetchImpl.mockResolvedValueOnce(json(401, { error: "Invalid code", code: "mfa_invalid" }))
+      const apiFetch = build()
+
+      const failure = apiFetch("/auth/mfa/verify", { method: "POST" })
+
+      await expect(failure).rejects.toMatchObject({ status: 401, data: { code: "mfa_invalid" } })
+      expect(refreshAccessToken).not.toHaveBeenCalled()
+      expect(onSessionExpired).not.toHaveBeenCalled()
+      expect(fetchImpl).toHaveBeenCalledTimes(1)
+    })
+
     it("signals session expiry and rethrows the refresh failure when the refresh is rejected", async () => {
       const refreshFailure = new ApiError(401, { error: "Invalid refresh token" })
       refreshAccessToken.mockRejectedValueOnce(refreshFailure)

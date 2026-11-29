@@ -12,6 +12,7 @@ type RefreshTokenRow = {
   expires_at: number
   created_at: number
   revoked_at: number | null
+  confirmed_until: number | null
 }
 
 type SessionSummaryRow = {
@@ -28,6 +29,7 @@ function rowToRecord(row: RefreshTokenRow): RefreshTokenRecord {
     expiresAt: row.expires_at,
     createdAt: row.created_at,
     revokedAt: row.revoked_at,
+    confirmedUntil: row.confirmed_until,
   }
 }
 
@@ -39,15 +41,17 @@ export class D1SessionRepository implements ISessionRepository {
 
   async saveRefreshToken(record: NewRefreshToken): Promise<void> {
     await this.db
-      .prepare('INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(record.id, record.userId, record.tokenHash, record.expiresAt, this.clock.nowSeconds())
+      .prepare(
+        'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, created_at, confirmed_until) VALUES (?, ?, ?, ?, ?, ?)'
+      )
+      .bind(record.id, record.userId, record.tokenHash, record.expiresAt, this.clock.nowSeconds(), record.confirmedUntil ?? null)
       .run()
   }
 
   async findActiveByHash(tokenHash: string, nowTimestamp: number): Promise<RefreshTokenRecord | null> {
     const row = await this.db
       .prepare(
-        `SELECT id, user_id, token_hash, expires_at, created_at, revoked_at
+        `SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, confirmed_until
          FROM refresh_tokens
          WHERE token_hash = ? AND expires_at > ? AND revoked_at IS NULL
          LIMIT 1`
@@ -98,5 +102,29 @@ export class D1SessionRepository implements ISessionRepository {
       .run()
     const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
     return changes > 0
+  }
+
+  async findActiveById(sessionId: string, userId: string, nowTimestamp: number): Promise<RefreshTokenRecord | null> {
+    const row = await this.db
+      .prepare(
+        `SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, confirmed_until
+         FROM refresh_tokens
+         WHERE id = ? AND user_id = ? AND expires_at > ? AND revoked_at IS NULL
+         LIMIT 1`
+      )
+      .bind(sessionId, userId, nowTimestamp)
+      .first<RefreshTokenRow>()
+    return row ? rowToRecord(row) : null
+  }
+
+  async openConfirmationWindow(sessionId: string, userId: string, confirmedUntil: number, nowTimestamp: number): Promise<boolean> {
+    const result = await this.db
+      .prepare(
+        'UPDATE refresh_tokens SET confirmed_until = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?'
+      )
+      .bind(confirmedUntil, sessionId, userId, nowTimestamp)
+      .run()
+    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    return changes === 1
   }
 }

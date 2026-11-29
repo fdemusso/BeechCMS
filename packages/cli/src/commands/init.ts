@@ -6,7 +6,7 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs
 import { resolve, basename } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { parseDevVars } from '../lib/dev-vars.js'
-import { legacyVarNames } from '../lib/key-model.js'
+import { GENERATED_ENCRYPTION_KEYS, legacyVarNames, type GeneratedDevVarsKey } from '../lib/key-model.js'
 import { findWranglerConfig, stripJsonc } from '../lib/wrangler.js'
 
 export interface InitOptions {
@@ -61,22 +61,23 @@ function echoKeys(configPath: string | null | undefined, devVarsPath: string): v
 }
 
 /**
- * Ensures `.dev.vars` holds a PRIVACY_MASTER_KEY. Never overwrites a non-empty value:
- * rotating the key makes already-protected fields unreadable.
+ * Ensures `.dev.vars` holds `key.name`. Never overwrites a non-empty value: changing an
+ * encryption key makes the data it protects unreadable. Returns true when a value was written.
  */
-function ensurePrivacyMasterKey(devVarsPath: string): boolean {
+export function ensureDevVarsKey(devVarsPath: string, key: GeneratedDevVarsKey): boolean {
   const content = readFileSync(devVarsPath, 'utf8')
   const lines = content.split(/\r?\n/)
-  const index = lines.findIndex((line) => /^PRIVACY_MASTER_KEY=/.test(line))
-  if (index !== -1 && lines[index].slice('PRIVACY_MASTER_KEY='.length).trim() !== '') return false
+  const prefix = `${key.name}=`
+  const index = lines.findIndex((line) => line.startsWith(prefix))
+  if (index !== -1 && lines[index].slice(prefix.length).trim() !== '') return false
 
-  const entry = `PRIVACY_MASTER_KEY=${randomBytes(32).toString('hex')}`
+  const entry = `${prefix}${randomBytes(32).toString('hex')}`
   if (index !== -1) {
     lines[index] = entry
     writeFileSync(devVarsPath, lines.join('\n'), 'utf8')
   } else {
     const separator = content === '' || content.endsWith('\n') ? '' : '\n'
-    appendFileSync(devVarsPath, `${separator}\n# Master key for protected fields (AES-GCM + blind index). Do NOT change once data is stored.\n${entry}\n`, 'utf8')
+    appendFileSync(devVarsPath, `${separator}\n${key.comment}\n${entry}\n`, 'utf8')
   }
   return true
 }
@@ -107,12 +108,14 @@ function checkFiles(cwd: string, checkDevVars: boolean): boolean {
 
   if (checkDevVars) {
     if (!existsSync(resolve(cwd, '.dev.vars'))) {
-      console.log(pc.red('  ✗ .dev.vars        — missing (required: holds JWT_SECRET, BEECH_SECRET_KEY, PUBLIC_TIME_TRAP_SECRET, PRIVACY_MASTER_KEY)'))
+      console.log(pc.red('  ✗ .dev.vars        — missing (required: holds JWT_SECRET, BEECH_SECRET_KEY, PUBLIC_TIME_TRAP_SECRET, PRIVACY_MASTER_KEY, MFA_ENCRYPTION_KEY)'))
       ok = false
     } else {
       console.log(pc.green('  ✓ .dev.vars'))
-      if (ensurePrivacyMasterKey(resolve(cwd, '.dev.vars'))) {
-        console.log(pc.green('  ✓ PRIVACY_MASTER_KEY — generated in .dev.vars'))
+      for (const key of GENERATED_ENCRYPTION_KEYS) {
+        if (ensureDevVarsKey(resolve(cwd, '.dev.vars'), key)) {
+          console.log(pc.green(`  ✓ ${key.name} — generated in .dev.vars`))
+        }
       }
     }
   }

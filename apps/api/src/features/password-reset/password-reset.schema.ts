@@ -15,6 +15,8 @@ export interface ForgotPasswordRequest {
 export interface ResetPasswordRequest {
   token: string
   password: string
+  /** Required when the account has an active second factor. */
+  mfaCode?: string
   locale?: string
 }
 

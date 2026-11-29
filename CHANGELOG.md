@@ -1,5 +1,34 @@
 # Changelog
 
+## Two-factor authentication — Unreleased
+
+An optional TOTP second factor for dashboard sign-in, password reset and account security. It ships with `core`, `api`, `cli`, `cms` and the dashboard: see [Two-Factor Authentication](/manage/two-factor-authentication).
+
+### Highlights
+
+- Authenticator-app setup with a QR code drawn in the browser.
+- A code step at sign-in.
+- Reset by email requires the code.
+- The 5-minute confirmation.
+- Turning off always needs the password and a code.
+- Other sessions are signed out on activate, disable and password change.
+- Security events in the activity log: see [Security events](/manage/two-factor-authentication#security-events).
+- A per-project `MFA_ENCRYPTION_KEY` generated automatically.
+- The lost-authenticator procedure: see [Lost authenticator](/manage/two-factor-authentication#lost-authenticator).
+
+### Breaking
+
+- `PUT /api/settings/password` answers `403 invalid-credentials` for a wrong current password (was `401`), and now keeps the current session while signing out the others.
+- Dashboard access tokens carry `sid`, and account-security routes answer `403 session-required` to tokens without it (OAuth, agent intents, and tokens issued before the upgrade), so signed-in users sign in again once.
+- `POST /auth/login` can answer `200 { mfaRequired, challenge, expiresIn }` instead of a session, so a custom client must handle it: see [`POST /auth/login`](/reference/auth-endpoints#post-auth-login).
+
+### Upgrading
+
+1. Apply migrations `0047_user_mfa`, `0048_user_mfa_attempts` and `0049_refresh_token_confirmation_window`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
+2. Run `npx beech init` to generate the local key.
+3. In production, set a fresh `npx wrangler secret put MFA_ENCRYPTION_KEY` before anyone turns two-factor on, and never change it.
+4. Without the key, everything except two-factor keeps working.
+
 ## Bug fixes & hardening — 2026-11-25
 
 Follow-up fixes and hardening across the Public API, client SDKs, forms, CLI, MCP, and dashboard.

@@ -4,6 +4,8 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { logActivity, requestOrigin } from '../../shared/services/activity-log/log-activity'
+import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
+import { verifySecondFactor } from '../../shared/services/second-factor/verify-second-factor'
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
@@ -15,6 +17,10 @@ const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 128
 /** bcrypt hasha solo i primi 72 byte UTF-8; oltre viene ignorato silenziosamente */
 const MAX_PASSWORD_BYTES = 72
+
+const MFA_REQUIRED_ERROR = { error: 'Two-factor code required', code: 'mfa_required' } as const
+const MFA_INVALID_ERROR = { error: 'Invalid two-factor code', code: 'mfa_invalid' } as const
+const MFA_UNAVAILABLE_ERROR = { error: 'Two-factor authentication is not available', code: 'mfa_unavailable' } as const
 
 /**
  * Handles the actual password reset process using a valid token.
@@ -58,6 +64,25 @@ export async function resetPassword(
     return context.json({ error: 'Invalid or expired token' }, 400)
   }
 
+  // Judged before the hash, so a wrong code costs no bcrypt work and consumes no token.
+  const hasActiveSecondFactor = (await context.get('mfaService').getStatus(tokenRecord.userId)) === 'active'
+  if (hasActiveSecondFactor) {
+    const { mfaCode } = payload
+    if (typeof mfaCode !== 'string' || mfaCode === '') return context.json(MFA_REQUIRED_ERROR, 400)
+
+    const second = await verifySecondFactor(context, { id: tokenRecord.userId, email: tokenRecord.email }, mfaCode, 'password-reset')
+    switch (second.outcome) {
+      case 'invalid':
+        return context.json(MFA_INVALID_ERROR, 400)
+      case 'rate-limited':
+        return context.json({ error: 'Too many requests' }, 429, { 'Retry-After': String(second.retryAfterSeconds) })
+      case 'unavailable':
+        return context.json(MFA_UNAVAILABLE_ERROR, 503)
+      case 'ok':
+        break
+    }
+  }
+
   const hashedNewPassword = await context.get('hashProvider').hash(newPassword as string)
 
   // The validity read above is not a claim: only the atomic redeem decides the single winner.
@@ -71,11 +96,16 @@ export async function resetPassword(
     return context.json({ error: 'Invalid or expired token' }, 400)
   }
 
-  logActivity(context, {
-    action: 'update', entityType: 'user', entityId: tokenRecord.userId,
-    details: { op: 'password-reset', sessionsRevoked: true, ...requestOrigin(context) },
-    actor: { id: tokenRecord.userId, email: tokenRecord.email },
-  })
+  const resetActor = { id: tokenRecord.userId, email: tokenRecord.email }
+  if (hasActiveSecondFactor) {
+    emitSecurityEvent(context, { type: 'password_reset_with_mfa', actor: resetActor })
+  } else {
+    logActivity(context, {
+      action: 'update', entityType: 'user', entityId: tokenRecord.userId,
+      details: { op: 'password-reset', sessionsRevoked: true, ...requestOrigin(context) },
+      actor: resetActor,
+    })
+  }
 
   const smtpBaseUrl = env.SMTP_HOST
     ? `http://${env.SMTP_HOST}:${env.SMTP_PORT ?? '8025'}`

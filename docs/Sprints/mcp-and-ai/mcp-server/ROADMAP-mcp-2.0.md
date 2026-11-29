@@ -8,7 +8,7 @@
 
 ---
 
-## 0. TL;DR
+## 0. TL;DR 
 
 - **Il pattern di riferimento è il Code Mode** (Cloudflare, Anthropic): il modello scrive codice
   contro un'API tipizzata invece di chiamare un tool per endpoint.

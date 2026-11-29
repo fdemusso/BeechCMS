@@ -134,12 +134,19 @@ export class D1UserRepository implements IUserRepository {
       .run()
   }
 
-  async changePasswordAndRevokeSessions(userId: string, newPasswordHash: string, nowTimestamp: number): Promise<void> {
+  async changePasswordAndRevokeSessions(
+    userId: string,
+    newPasswordHash: string,
+    nowTimestamp: number,
+    keepSessionTokenHash: string | null,
+  ): Promise<void> {
     await this.db.batch([
       this.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(newPasswordHash, userId),
       this.db
-        .prepare('UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
-        .bind(nowTimestamp, userId),
+        .prepare(
+          'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND (? IS NULL OR token_hash <> ?)'
+        )
+        .bind(nowTimestamp, userId, keepSessionTokenHash, keepSessionTokenHash),
     ])
   }
 

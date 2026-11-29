@@ -532,7 +532,8 @@
       "usage": "Usage",
       "orphans": "Orphan files",
       "agentActions": "Pending agent actions",
-      "connectedApps": "Connected apps"
+      "connectedApps": "Connected apps",
+      "twoFactor": "Two-factor authentication"
     },
     "search": "Search settings…",
     "clearSearch": "Clear search",
@@ -660,10 +661,14 @@
         "error": "Error saving"
       },
       "passwordMismatch": "New passwords do not match",
+      "passwordSame": "The new password must be different from the current one.",
+      "mfaDialogTitle": "Two-factor authentication",
+      "mfaDialogDesc": "Enter the current code from your authenticator app to change your password.",
       "avatar": {
         "success": "Profile photo updated",
         "error": "Error uploading photo"
-      }
+      },
+      "mfaCode": "Two-factor code"
     },
     "general": {
       "siteDefaults": {
@@ -810,11 +815,15 @@
         "draft-saved": "Draft saved",
         "intent": "Requested by an agent",
         "approve": "Approved",
-        "reject": "Rejected"
+        "reject": "Rejected",
+        "mfa-enabled": "Two-factor authentication turned on",
+        "mfa-disabled": "Two-factor authentication turned off",
+        "reauth": "Password confirmed"
       },
       "reasons": {
         "wrong-password": "Wrong password",
-        "inactive": "Account disabled"
+        "inactive": "Account disabled",
+        "wrong-code": "Wrong two-factor code"
       },
       "entries": "{{count}} entries",
       "orphans": "{{count}} orphan files",
@@ -847,7 +856,52 @@
         "title": "Recent activity"
       },
       "activityDesc": "Latest actions performed in the CMS with your account.",
-      "noActivity": "No activity recorded"
+      "noActivity": "No activity recorded",
+      "twoFactor": {
+        "title": "Two-factor authentication",
+        "desc": "Ask for a code from an authenticator app each time you sign in.",
+        "setUp": "Set up",
+        "turnOff": "Turn off",
+        "app": {
+          "label": "Authenticator app",
+          "on": "On. Signing in asks for a code.",
+          "off": "Not set up. Signing in needs only your password."
+        },
+        "enrol": {
+          "title": "Set up two-factor authentication",
+          "desc": "Scan the code with your authenticator app, then enter the code it shows. Activating signs you out of your other sessions.",
+          "qrLabel": "QR code for your authenticator app",
+          "secretLabel": "Setup key",
+          "copy": "Copy setup key",
+          "copied": "Setup key copied",
+          "openApp": "Open in an authenticator app on this device",
+          "codeLabel": "Code from the app",
+          "activate": "Activate",
+          "success": "Two-factor authentication is on"
+        },
+        "disable": {
+          "title": "Turn off two-factor authentication",
+          "desc": "Enter your password and a current code. Your other sessions will be signed out.",
+          "submit": "Turn off",
+          "success": "Two-factor authentication is off"
+        },
+        "reauth": {
+          "title": "Confirm it is you",
+          "desc": "Enter your password to continue."
+        },
+        "errors": {
+          "invalidCredentials": "Wrong password or code.",
+          "codeRequired": "Enter the code from your authenticator app.",
+          "reauthRequired": "Confirm your password to continue.",
+          "sessionRequired": "Sign in again to continue.",
+          "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+          "unavailable": "Two-factor authentication is unavailable right now. Try again later.",
+          "notConfigured": "Two-factor authentication is not configured on this server. Run `npx beech init`, or `wrangler secret put MFA_ENCRYPTION_KEY` in production.",
+          "stale": "The two-factor status changed. Reload the page and try again.",
+          "invalidCode": "That code is wrong. Try the current one.",
+          "generic": "Something went wrong. Please try again."
+        }
+      }
     },
     "interface": {
       "themeRow": {
@@ -1507,7 +1561,20 @@
     "hidePassword": "Hide password",
     "showPassword": "Show password",
     "signingIn": "Signing in...",
-    "forgotPassword": "Forgot your password?"
+    "forgotPassword": "Forgot your password?",
+    "mfa": {
+      "title": "Two-factor code",
+      "desc": "Enter the 6-digit code from your authenticator app.",
+      "code": "Code",
+      "submit": "Verify",
+      "verifying": "Verifying...",
+      "invalid": "That code is wrong or your sign-in expired. Try again or start over.",
+      "tooManyAttempts": "Too many attempts. Wait a few minutes, then sign in again.",
+      "unavailable": "Two-factor sign-in is unavailable right now. Try again later.",
+      "error": "Verification failed. Please try again later.",
+      "connection": "Connection error. Please check your internet connection.",
+      "startOver": "Start over"
+    }
   },
   "forgotPassword": {
     "title": "Forgot password",
@@ -1542,6 +1609,13 @@
     "success": "Password reset successfully",
     "generic": {
       "error": "Something went wrong. Please try again."
+    },
+    "mfa": {
+      "code": "Two-factor code",
+      "required": "This account uses two-factor authentication. Enter the code from your authenticator app.",
+      "invalid": "That code is wrong. Try the current one.",
+      "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+      "unavailable": "Two-factor verification is unavailable right now. Try again later."
     }
   },
   "errorPage": {

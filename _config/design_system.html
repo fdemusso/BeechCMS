@@ -491,6 +491,31 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
   &lt;FieldError&gt;{errors.title?.message}&lt;/FieldError&gt;
 &lt;/Field&gt;</code></pre></div>
 
+<div class="comp" data-availability="exists"><h3>InputOTP, TotpCodeInput <span class="tag exists">exists</span></h3>
+<p><code>import { TotpCodeInput } from "@/components/ui/totp-code-input"</code>; the slots come from <code>@/components/ui/input-otp</code> (<code>InputOTP</code>, <code>InputOTPGroup</code>, <code>InputOTPSlot</code>, <code>InputOTPSeparator</code>).</p>
+<ul>
+ <li>Use <code>TotpCodeInput</code> for every TOTP code. Never compose <code>InputOTP</code> slots by hand.</li>
+ <li>Digits only, paste is cleaned (<code>123 456</code> and <code>123-456</code> paste whole), <code>autoComplete="one-time-code"</code>. <code>onComplete</code> fires once at the last digit.</li>
+ <li><code>invalid</code> sets <code>aria-invalid</code> on the input. <code>id</code> goes on the real input, so a <code>FieldLabel htmlFor</code> or <code>SettingsRow htmlFor</code> labels it.</li>
+ <li>Styling: <code>rounded-control</code> on the outer slots, <code>border-input</code>, <code>text-base font-medium</code>. The parent owns <code>value</code>.</li>
+</ul></div>
+
+<div class="comp" data-availability="exists"><h3>QrCode <span class="tag exists">exists</span></h3>
+<p><code>import { QrCode } from "@/components/ui/qr-code"</code>: props <code>value</code>, <code>label</code>, <code>className</code>.</p>
+<ul>
+ <li>Encoded in the browser with <code>uqr</code>, never by a remote service. The value never leaves the page.</li>
+ <li>Dark on light in both themes, because a scannable code needs the contrast (the documented <code>design-ok</code>).</li>
+ <li>Always pair it with the same data as copyable text, for people who cannot scan.</li>
+</ul></div>
+
+<div class="comp" data-availability="exists"><h3>ConfirmCredentialsDialog <span class="tag exists">exists</span></h3>
+<p><code>import { ConfirmCredentialsDialog } from "@/features/settings/components/confirm-credentials-dialog"</code></p>
+<ul>
+ <li>A strong re-authentication form: the password, plus the code when two-factor is active (<code>codeExpected</code>).</li>
+ <li>The caller owns the action. <code>onSubmit</code> rejects to show an error inside the dialog and resolves to close it.</li>
+ <li>Use <code>submitVariant="destructive"</code> for irreversible actions. See "Sensitive operations".</li>
+</ul></div>
+
 <div class="comp" data-availability="exists"><h3>Card <span class="tag exists">exists</span></h3>
 <p><code>Card</code>, <code>CardHeader</code>, <code>CardTitle</code>, <code>CardDescription</code>, <code>CardAction</code>, <code>CardContent</code>, <code>CardFooter</code>. A raised surface (<code>bg-card rounded-lg border</code>). Never nest a card in a card. Settings pages do not use cards: see <code>SettingsSection</code>.</p></div>
 
@@ -578,6 +603,14 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 
 <h3>Permissions</h3>
 <p>A user without the permission does not see the action: hide the Button or show the state without the action (the empty state above omits <code>EmptyContent</code> when <code>onCreate</code> is absent). Hiding is cosmetic: the API enforces it.</p>
+
+<h3>Sensitive operations</h3>
+<ul>
+ <li>When the API answers <code>reauth-required</code>, confirm with <code>ConfirmCredentialsDialog</code>, then retry the action once.</li>
+ <li>Disabling a protection always asks for fresh credentials, never through a confirmation window.</li>
+ <li>A form-blocking error uses <code>SettingsFieldError</code> (or <code>FieldError</code>) next to the form, not a toast.</li>
+ <li>Never show a stored secret again: a one-time secret lives only in the props of the dialog that shows it.</li>
+</ul>
 </section>
 
 <!-- ============================================================ LINT -->

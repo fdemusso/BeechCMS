@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { IClock } from '../../common/clock.js'
-import type { IMfaEnrolmentRepository } from './mfa-enrolment.repository.js'
+import type { IMfaEnrolmentRepository, MfaAttemptLimit } from './mfa-enrolment.repository.js'
 import type { IMfaSecretCipher } from './mfa-secret-cipher.js'
 import type { ITotpProvider } from './totp.js'
 
@@ -15,7 +15,10 @@ export interface MfaEnrolmentStart {
 }
 
 export type MfaConfirmResult = 'activated' | 'invalid-code' | 'no-pending'
-export type MfaVerifyResult = 'ok' | 'invalid' | 'not-active'
+export type MfaVerifyResult = 'ok' | 'invalid' | 'not-active' | 'locked'
+
+/** Cross-isolate bound on second-factor guesses per account (brief §4 known risk). */
+export const MFA_VERIFY_ATTEMPT_LIMIT: MfaAttemptLimit = { maxAttempts: 5, windowSeconds: 900 }
 
 export interface MfaServiceDependencies {
   repository: IMfaEnrolmentRepository
@@ -40,7 +43,10 @@ export interface IMfaService {
   startEnrolment(userId: string, accountName: string): Promise<MfaEnrolmentStart | 'already-active'>
   /** Activates a pending enrolment and records the confirming code's step. */
   confirmEnrolment(userId: string, code: string, keepSessionTokenHash: string | null): Promise<MfaConfirmResult>
-  /** Accepts each code at most once; never reveals why a code was invalid. */
+  /**
+   * Accepts each code at most once; never reveals why a code was invalid.
+   * `'locked'` when the account's attempt window is full; the caller answers 429.
+   */
   verifyCode(userId: string, code: string): Promise<MfaVerifyResult>
   /** The caller enforces fresh strong re-auth. Needs no encryption key. */
   disable(userId: string, keepSessionTokenHash: string | null): Promise<boolean>
@@ -95,8 +101,12 @@ export class MfaService implements IMfaService {
     const record = await this.repository.findByUserId(userId)
     if (!record || record.status !== 'active') return 'not-active'
 
+    const now = this.clock.nowSeconds()
+    const reserved = await this.repository.reserveAttempt(userId, now, MFA_VERIFY_ATTEMPT_LIMIT)
+    if (!reserved) return 'locked'
+
     const secret = await this.cipher.decrypt(record.secretCiphertext, userId)
-    const step = await this.totp.verify(secret, code, this.clock.nowSeconds())
+    const step = await this.totp.verify(secret, code, now)
     if (step === null) return 'invalid'
 
     // A false result means the step was already used (replay) or a newer one was accepted.

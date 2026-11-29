@@ -6,6 +6,8 @@ export interface NewRefreshToken {
   userId: string
   tokenHash: string
   expiresAt: number
+  /** Carried over from the rotated session; omitted (null) for a new sign-in. */
+  confirmedUntil?: number | null
 }
 
 export interface RefreshTokenRecord {
@@ -15,6 +17,8 @@ export interface RefreshTokenRecord {
   expiresAt: number
   createdAt: number
   revokedAt: number | null
+  /** End (epoch seconds) of the confirmation window, or null when none was opened. */
+  confirmedUntil: number | null
 }
 
 export interface ActiveSessionSummary {
@@ -54,4 +58,13 @@ export interface ISessionRepository {
    * to prevent one user from revoking another user's sessions.
    */
   revokeById(sessionId: string, userId: string, nowTimestamp: number): Promise<boolean>
+
+  /** The session `sessionId` of `userId` when it is unexpired and not revoked, else null. */
+  findActiveById(sessionId: string, userId: string, nowTimestamp: number): Promise<RefreshTokenRecord | null>
+
+  /**
+   * Sets the confirmation window end of an ACTIVE session of `userId`. Returns false and changes nothing
+   * when the session is revoked, expired, absent or someone else's.
+   */
+  openConfirmationWindow(sessionId: string, userId: string, confirmedUntil: number, nowTimestamp: number): Promise<boolean>
 }
