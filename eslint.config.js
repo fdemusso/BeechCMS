@@ -71,10 +71,10 @@ export default defineConfig([
     },
   },
   {
-    // k6 runs these in its own JS runtime: no Node globals, but __ENV/__VU/__ITER exist.
+    // k6 runs these in its own JS runtime: no Node globals, but __ENV/__VU/__ITER and console exist.
     files: ['tests/k6/{lib,scenarios}/**/*.js'],
     languageOptions: {
-      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly' },
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', console: 'readonly' },
     },
   },
 ])

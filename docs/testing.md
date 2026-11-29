@@ -98,6 +98,7 @@ so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touche
 | `04_write_contention.js` | `write` | Up to 20 authenticated plus 10 public writers on the single-writer D1 |
 | `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy |
 | `06_spa_assets.js` | `spa` | `/admin/*` served by Workers Assets, SPA fallback, security headers |
+| `07_read_capacity.js` | `capacity` | Breakpoint of the public read API: visits per second climb in steps, each step has its own thresholds. Not part of `all` |
 
 | Profile | VUs | Duration | Use |
 |---------|-----|----------|-----|
@@ -113,9 +114,50 @@ with a no-op, and restarts it with the limiters on for `05_rate_limit.js`. The s
 **What a local run cannot tell you.** `workerd` does not enforce Cloudflare's 10 ms CPU cap, so
 `03_auth_cpu.js` reports wall-clock latency and will never raise error 1101: a pass is necessary, not
 sufficient. D1's replication and network latency are also absent locally. To check either against a
-deployed Worker, point the runner at it with `--target <url> --profile smoke` (the admin, the `perfposts`
-seed and the variables in `tests/k6/lib/config.js` must exist there) and keep to the `smoke` or `load`
-profile so the run stays inside the free-tier quotas.
+deployed Worker, point the runner at it with `--target <url> --provision` (see below) and keep to the `smoke`
+or `load` profile so the run stays inside the free-tier quotas.
+
+### Against a deployed Worker
+
+```bash
+node tests/k6/cloud.mjs up      # throwaway Worker `beech-perf` + D1 `beech-perf-db` on the logged-in account
+pnpm beech test:perf capacity --target https://beech-perf.<account>.workers.dev --provision --rows 900 --profile load
+node tests/k6/cloud.mjs down    # delete both
+```
+
+`cloud.mjs` names everything `beech-perf*`, so it never touches another Worker or database. It deploys with
+`ENV=development` and `DISABLE_RATE_LIMITS=true` and no queue, cron or rate-limit binding: a single k6 IP would
+otherwise be throttled like one very busy visitor. `--provision` creates the admin and seeds on an empty
+Worker, and adds `--rows` more rows to one that already has them. `STEP_RATES=40,80 STEP_SECONDS=20`
+replaces the steps of `07_read_capacity.js`.
+
+**Mind the free plan.** 100,000 Worker requests a day, shared by everything on the account, and D1 rows read
+or written beyond the daily quota fail from 2026-09-01. One visit in `07` is 4 requests, so steps of
+`visits/s x 4 x seconds` add up quickly: the `load` profile is about 9,500 requests, `stress` about 86,000.
+
+### Measured capacity of public reads (Cloudflare free plan, 2026-11-29)
+
+One visit is a page view of a content site: the home list, a category list and two articles, 80% of the article
+reads on the 20 most popular entries. About 1,000 published rows, k6 on a home connection (about 43 ms of
+network to the nearest edge is part of every number), Worker and D1 deployed without cache.
+
+| Visits/s | Requests/s | p95 | Failed |
+|---------:|-----------:|----:|-------:|
+| 2 to 20 | 8 to 80 | 95 to 118 ms | 0% |
+| **40** | **160** | **120 ms** | **0%** |
+| 80 | 320 | 433 ms | 8.4% |
+| 120 | 480 | 1.79 s | 27.8% |
+| 160 | 640 | 2.07 s | 43.5% |
+
+Beech stays inside the limits up to about 40 visits/s and gives way before 80. Every failure is a 500 carrying
+`D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window`: the limit is the
+single D1 database, not the Worker CPU (no 1101/1102) and not a 429. 40 visits/s is about 144,000 page views
+an hour, tens of times the peak of a small business site.
+
+What this does not show: `caches.default` is a no-op on `workers.dev`, so this is the uncached path (on a
+custom domain the popular pages are served from the edge cache for 60 s and the ceiling should be higher, but
+that is not measured); the limiters are off, as a single IP would be throttled where distinct visitors are not;
+and the table is 1,000 rows, not a large catalogue. The point between 40 and 80 visits/s is not narrowed.
 
 Public reads may be answered by the edge cache. `02_public_read.js` varies page, filter and search so most
 requests reach D1, and keeps one fixed URL (`read_warm_ms`) to show the cached cost on its own.

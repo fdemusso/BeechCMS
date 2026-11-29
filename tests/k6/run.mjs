@@ -42,6 +42,8 @@ const SCENARIOS = [
   { file: '04_write_contention.js', aliases: ['write', 'writes', 'write-contention', '04'], last: true },
   { file: '05_rate_limit.js', aliases: ['rate', 'rate-limit', '05'], needsLimiters: true },
   { file: '06_spa_assets.js', aliases: ['spa', 'assets', '06'] },
+  // Breakpoint run: minutes long and heavy on requests, so `all` leaves it out.
+  { file: '07_read_capacity.js', aliases: ['capacity', 'breakpoint', '07'], optIn: true },
 ]
 
 function parseArgs(argv) {
@@ -53,6 +55,7 @@ function parseArgs(argv) {
     else if (arg === '--rows') opts.rows = Number(argv[++i])
     else if (arg === '--target') opts.target = argv[++i]
     else if (arg === '--keep') opts.keep = true
+    else if (arg === '--provision') opts.provision = true
     else if (arg.startsWith('--')) fail(`Unknown option ${arg}`)
     else positional.push(arg)
   }
@@ -73,7 +76,7 @@ function fail(message) {
 }
 
 function pickScenarios(name) {
-  if (name === 'all') return SCENARIOS
+  if (name === 'all') return SCENARIOS.filter((s) => !s.optIn)
   const found = SCENARIOS.find((s) => s.file === name || s.aliases.includes(name))
   if (!found) fail(`Unknown scenario "${name}". Use one of: all, ${SCENARIOS.map((s) => s.aliases[0]).join(', ')}`)
   return [found]
@@ -204,7 +207,26 @@ async function pool(count, width, task) {
   await Promise.all(workers)
 }
 
+async function existingAdminToken(base) {
+  const res = await fetch(`${base}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(ADMIN),
+  })
+  return res.ok ? (await res.json()).token : undefined
+}
+
 async function provision(base, rows) {
+  // A Worker that already has the perf admin (a re-run against a deployed one) only gets more rows.
+  const existing = await existingAdminToken(base)
+  if (existing) {
+    console.log(`[perf] adding ${rows} published rows to the existing seed`)
+    const res = await fetch(`${base}/api/v1/public/perfauthors?limit=100&fields=id`, { headers: { 'X-API-Key': PUBLISHABLE_KEY } })
+    const authorIds = (await res.json()).data.map((a) => a.id)
+    await addPosts(base, existing, rows, authorIds)
+    return
+  }
+
   console.log(`[perf] provisioning admin, 2 seeds, ${AUTHORS} authors and ${rows} published rows`)
   await call(base, 'POST', '/auth/setup', {
     body: {
@@ -227,16 +249,21 @@ async function provision(base, rows) {
     authorIds[i] = created.id
   })
 
+  await addPosts(base, token, rows, authorIds)
+}
+
+async function addPosts(base, token, rows, authorIds) {
+  const offset = Date.now() % 1_000_000
   await pool(rows, 8, async (i) => {
     await call(base, 'POST', '/api/content/perfposts', {
       token,
       body: {
         status: 'published',
-        title: `perf ${i}`,
-        body: `<p>load test entry ${i}</p>`,
+        title: `perf ${offset + i}`,
+        body: `<p>load test entry ${offset + i}</p>`,
         view_count: (i * 37) % 1000,
         priority: [i % 2 === 0 ? 'low' : 'high'],
-        author_id: authorIds[i % AUTHORS],
+        author_id: authorIds[i % authorIds.length],
       },
     })
   })
@@ -259,6 +286,8 @@ function runK6(scenario, baseUrl, profile) {
     SECRET_KEY,
     ADMIN_EMAIL: ADMIN.email,
     ADMIN_PASSWORD: ADMIN.password,
+    // Optional overrides of 07_read_capacity.js, passed through when set.
+    ...Object.fromEntries(['STEP_RATES', 'STEP_SECONDS', 'STEP_P95_MS'].filter((k) => process.env[k]).map((k) => [k, process.env[k]])),
   }
 
   if (hasLocalK6()) {
@@ -283,6 +312,8 @@ const opts = parseArgs(process.argv.slice(2))
 const scenarios = pickScenarios(opts.scenario)
 
 if (opts.target) {
+  // A fresh deployed Worker (tests/k6/cloud.mjs up) has an empty database; seed it over HTTP like the local run does.
+  if (opts.provision) await provision(opts.target.replace(/\/$/, ''), opts.rows)
   let exitCode = 0
   for (const scenario of scenarios) exitCode ||= runK6(scenario, opts.target, opts.profile)
   process.exit(exitCode)

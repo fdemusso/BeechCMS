@@ -34,6 +34,18 @@ export function publicList(query, name = 'GET /public/:seed') {
   })
 }
 
+/** Single entry by id (`?id=`), optionally projected with `fields`. */
+export function publicEntry(id, extra = '', name = 'GET /public/:seed?id') {
+  return publicList(`?id=${encodeURIComponent(id)}${extra}`, name)
+}
+
+export function publicSchema() {
+  return http.get(`${BASE_URL}/api/v1/public/${SEED}/schema`, {
+    headers: { 'X-API-Key': PUBLISHABLE_KEY },
+    ...withTags('GET /public/:seed/schema'),
+  })
+}
+
 export function publicAdd(data, idempotencyKey) {
   return http.post(`${BASE_URL}/api/v1/public/${SEED}/add`, JSON.stringify({ data }), {
     headers: { ...JSON_HEADERS, 'X-API-Key': SECRET_KEY, 'Idempotency-Key': idempotencyKey },
