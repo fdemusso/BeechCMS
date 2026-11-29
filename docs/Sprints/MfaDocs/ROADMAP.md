@@ -28,7 +28,7 @@ Status legend: `[ ]` pending · `[~]` planned (detailed plan in `output/`) · `[
 - The dashboard gets only a type-narrowing placeholder in `use-login-form.ts`.
 **Depends on:** 01 (`mfaService.verifyCode`, `getStatus`). Lands before 04, so no active enrolment can ever exist without the login gate.
 
-## [~] 04 — `MfaEnrolmentApi`
+## [x] 04 — `MfaEnrolmentApi`
 **Goal:** Enrol, confirm, disable, plus the reusable strong re-authentication and the 5-minute confirmation window.
 **Deliverables:** settings slice endpoints (status, start, confirm, disable) and the permission rows for them. A shared strong re-auth service (password + code when active). The confirmation window is fixed at 5 minutes and tied to the session, so it dies at sign-out or revocation. Password change accepts the window, disabling MFA never does. Changing the MFA state revokes the user's other sessions (repository `keepSessionTokenHash` from 01). Security events `mfa_enabled` / `mfa_disabled` through the emitter from 03 (new `SecurityEvent` members mapped to `update`/`user` with an `op`, not new actions). The code check in strong re-auth goes through `verifySecondFactor` with a new `reauth` flow, so it inherits the limiters and the durable attempt window, and `'locked'` maps to 429. A missing key surfaces as an actionable `mfa_not_configured` error. Integration tests.
 **Decided at planning:**
@@ -42,12 +42,22 @@ Status legend: `[ ]` pending · `[~]` planned (detailed plan in `output/`) · `[
 - Password change now keeps the current session (brief rule 12) and accepts `mfaCode` inline.
 **Depends on:** 01, 03 (emitter, limiter registry entries).
 
-## [ ] 05 — `MfaDashboard`
+## [x] 05 — `MfaDashboard`
 **Goal:** Code entry at login and an enrolment panel in settings.
 **Deliverables:** shadcn Input OTP restyled with design system tokens and registered in `_config/design_system.html`. The login second step, a settings security section (QR generated in the browser with a lightweight library, the copyable secret, the `otpauth://` link, the confirm step, disable through strong re-auth). A reusable confirm-credentials dialog that calls `POST /api/settings/reauth` and opens on `reauth-required`. The password form sends `mfaCode` when MFA is active, and handles `mfa-code-required` / `invalid-credentials` (now 403). The reset page asks for the code on `mfa_required`. Replace the sprint 03 placeholder branch in `use-login-form.ts`. Add `/auth/mfa/verify` to `NO_REFRESH_PATHS`, and treat a 429 from it as "back to the password step". Add the `settings.activity.reasons.wrong-code` label and the `settings.activity.ops.mfa-enabled` / `mfa-disabled` / `reauth` labels. i18n strings in every locale. Dashboard unit tests.
+**Decided at planning:**
+- New dependencies: `input-otp` (the shadcn Input OTP) and `uqr` (zero-dependency QR matrix, drawn as an inline SVG).
+- One shared code field, `components/ui/totp-code-input.tsx`, and one `components/ui/qr-code.tsx`. Both are registered in the design system.
+- The reusable confirmation is one dialog, `ConfirmCredentialsDialog` (settings slice), used for re-auth and for disable. Re-auth is reactive: it opens on `reauth-required` from confirm, then retries confirm once with the same code. There is no up-front re-auth and no gate hook.
+- The enrolment runs in a dialog. The secret lives only in that dialog's props, and the start mutation has `gcTime: 0`.
+- The login code step has no client-side challenge timer. A 401 means "wrong code or expired sign-in", and "Start over" is always offered.
+- The `auth` activity rows now render `op` (for `reauth`).
+- The password form keeps inline credentials and never uses the window.
+- `ApiErrorBody` gains `code` for the `/auth/*` `{ error, code }` bodies.
+- Not built: a current-session marker, which is not in the brief and has no API flag.
 **Depends on:** 03, 04 (public contracts via the typed client / `AppType`).
 
-## [ ] 06 — `MfaDocs`
+## [~] 06 — `MfaDocs`
 **Goal:** Operator and user documentation.
 **Deliverables:** update `docs/manage/environments.md` (the key, production `wrangler secret put`, the warning that the key must not change). A new MFA page: what it protects, enrol, sign in, the 5-minute confirmation, and the lost-authenticator developer procedure (clear the `user_mfa` row through D1). The lockout trade-off: someone who holds the password can keep the account in the 15-minute attempt window. A lost key also blocks disabling MFA, because strong re-auth must verify the code, so the D1 procedure is the way out. `docs/reference/auth-endpoints.md` is already updated by 03 and 04 as each sprint ships. Changelog entry. Proposals for the three follow-up issues from brief §5.
 **Depends on:** 02–05 (documents what actually shipped).

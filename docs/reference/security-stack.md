@@ -41,6 +41,7 @@ export interface JwtClaims {
   email?: string;
   name?: string;
   surname?: string;
+  sid?: string;    // refresh_tokens.id of the dashboard session (absent on OAuth / agent tokens)
   [key: string]: unknown;
 }
 ```
@@ -111,6 +112,16 @@ DELETE FROM refresh_tokens WHERE expires_at < unixepoch() OR revoked_at IS NOT N
 
 ---
 
+## Second Factor (TOTP)
+
+With an active enrolment, `POST /auth/login` returns a 5-minute challenge instead of a session. `POST /auth/mfa/verify` exchanges the challenge and a code for the normal session described above.
+
+Dashboard access tokens carry a `sid` claim naming their session. `/api/settings` uses it for the 5-minute confirmation window.
+
+See the [auth endpoints](/reference/auth-endpoints#post-auth-mfa-verify) and [Two-Factor Authentication](/manage/two-factor-authentication).
+
+---
+
 ## Security Hardening Summary
 
 | Measure | Implementation |
@@ -124,4 +135,6 @@ DELETE FROM refresh_tokens WHERE expires_at < unixepoch() OR revoked_at IS NOT N
 | Short-lived access tokens | 15-minute TTL reduces the attack window |
 | Rate limiting (login) | Dual-Key Token Bucket: IP bucket (capacity 10, refill 0.2/s) + Account bucket (capacity 5, refill 0.1/s) via in-engine `TokenBucketRateLimiter` |
 | Rate limiting (refresh) | Token Bucket: IP bucket (capacity 20, refill 0.5/s) |
+| Rate limiting (second factor) | An IP and an account token bucket stricter than login, plus a durable window of 5 code checks per account per 15 minutes stored on `user_mfa` and shared across Worker instances. See [the lockout trade-off](/manage/two-factor-authentication#attempt-limits-and-the-lockout-trade-off) |
+| TOTP secrets at rest | AES-GCM with `MFA_ENCRYPTION_KEY` (never in D1), `v1:` version prefix, bound to the user id. Codes are accepted once per 30-second step |
 | Production error masking | Auth route errors catch 500s via `handleAuthError` and return `"An error occurred"`, hiding system details in production |
