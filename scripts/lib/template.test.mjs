@@ -129,3 +129,22 @@ test('two builds generate different MFA keys, and the MFA key differs from PRIVA
   assert.notEqual(read(first, 'MFA_ENCRYPTION_KEY'), read(second, 'MFA_ENCRYPTION_KEY'))
   assert.notEqual(read(first, 'MFA_ENCRYPTION_KEY'), read(first, 'PRIVACY_MASTER_KEY'))
 })
+
+// The dashboard build emits real files under /admin/, and Workers Assets answers an existing file before the
+// Worker runs, so the factory's security headers never reach it unless the route is handed to the Worker.
+const DASHBOARD_ENTRYPOINTS = ['/admin/', '/admin/index.html']
+const stripJsonComments = (source) => source.replace(/^\s*\/\/.*$/gm, '')
+
+test('the scaffolded Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
+  const config = JSON.parse(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', corsOrigins: 'http://localhost:5173', appUrl: '',
+  }))
+
+  assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
+})
+
+test('the monorepo API Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
+  const config = JSON.parse(stripJsonComments(readFileSync(join(ROOT, 'apps/api/wrangler.jsonc'), 'utf8')))
+
+  assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
+})

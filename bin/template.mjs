@@ -68,7 +68,8 @@ export function buildWranglerJsonc(cfg) {
 
   "assets": {
     "binding": "ASSETS",
-    "directory": "node_modules/@beechcms/api/assets/dashboard"
+    "directory": "node_modules/@beechcms/api/assets/dashboard",
+    "run_worker_first": ["/admin/", "/admin/index.html"]
   },
 
   "d1_databases": [

@@ -12,7 +12,6 @@
       ],
       "ignoreDependencies": [
         "@beechcms/api",
-        "@beechcms/cli",
         "@beechcms/core"
       ],
       "project": [
@@ -91,6 +90,10 @@
     "xdg-open"
   ],
   "ignoreIssues": {
+    "tests/k6/**": [
+      "unlisted",
+      "binaries"
+    ],
     "apps/dashboard/src/components/ui/**": [
       "exports",
       "types",
