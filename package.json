@@ -67,6 +67,7 @@
     "test:nocache": "node scripts/test-runner.mjs --nocache",
     "test:coverage": "node scripts/test-runner.mjs --coverage",
     "test:diff": "node scripts/test-coverage-diff.mjs",
+    "test:perf": "node tests/k6/run.mjs",
     "test:dev-cli": "vitest run --config scripts/dev-cli/vitest.config.ts",
     "test:dev-commands": "vitest run --config scripts/dev-cli/vitest.config.ts scripts/dev-cli/__tests__/commands",
     "pipeline": "node scripts/pipeline.mjs",

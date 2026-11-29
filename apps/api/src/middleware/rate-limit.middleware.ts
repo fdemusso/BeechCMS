@@ -7,6 +7,7 @@ import type { IRateLimiter } from '@beechcms/core'
 import { TokenBucketRateLimiter } from '@beechcms/core'
 import type { AppEnv, Env } from '../types'
 import { CloudflareRateLimiter } from '../rate-limit/cloudflare-rate-limiter'
+import { NoOpRateLimiter } from '../rate-limit/no-op-rate-limiter'
 
 export type RateLimiterName =
   | 'login'
@@ -32,7 +33,19 @@ export interface IRateLimiterRegistry {
   resetAll?(): void
 }
 
+/** Load-test switch (`tests/k6`): honoured only under `ENV=development`, so a leaked var cannot open a deployed Worker. */
+function rateLimitsDisabled(env?: Env): boolean {
+  return env?.DISABLE_RATE_LIMITS === 'true' && env.ENV === 'development'
+}
+
+function buildUnlimitedRegistry(): IRateLimiterRegistry {
+  const unlimited = new NoOpRateLimiter()
+  return { getLimiter: () => unlimited }
+}
+
 export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
+  if (rateLimitsDisabled(env)) return buildUnlimitedRegistry()
+
   const localLimiters: Record<RateLimiterName, IRateLimiter> = {
     login: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // IP burst: 10, 1 token/5s
     loginAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Account burst: 5, 1 token/10s

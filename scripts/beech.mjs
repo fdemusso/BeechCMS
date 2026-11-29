@@ -33,6 +33,7 @@ const COMMANDS = {
   'mailpit:clear': async () => (await load('mailpit-clear')).mailpitClear(),
   logs: async (rest) => (await load('logs')).logs({ service: rest[0] }),
   test: runTest,
+  'test:perf': runPerf,
   lint: async () => (await load('lint')).lint(),
   doctor: async () => (await load('doctor')).doctor(),
   reset: runReset,
@@ -58,6 +59,12 @@ async function runTest(rest) {
   const tierIdx = rest.indexOf('--tier')
   const tier = tierIdx !== -1 && rest[tierIdx + 1] && !rest[tierIdx + 1].startsWith('--') ? rest[tierIdx + 1] : undefined
   await (await load('test')).test({ coverage: rest.includes('--coverage'), diff: rest.includes('--diff'), tier })
+}
+
+/** k6 load suite (tests/k6). Not a Vitest tier: it needs k6 or Docker and boots its own Worker. */
+async function runPerf(rest) {
+  const run = spawnSync(process.execPath, [resolve(ROOT, 'tests/k6/run.mjs'), ...rest], { stdio: 'inherit' })
+  process.exit(run.status ?? 1)
 }
 
 async function runReset(rest) {
@@ -86,6 +93,12 @@ function contributorHelp() {
       --diff          Run test coverage only for files modified on the branch
       --tier <list>   Run one or more tiers: unit, flow, integration, e2e, scale (comma-separated)
                       e2e is Playwright-driven and is never selected by --diff
+    ${pc.cyan('test:perf')}       Run the k6 load suite against a throwaway local Worker (k6 or Docker)
+      [scenario]      smoke (default), read, auth, write, rate, spa or all
+      --profile <p>   smoke, load (default) or stress
+      --rows <n>      Rows seeded for the read scenarios
+      --target <url>  Skip the local Worker and load an already running stack
+      --keep          Keep the throwaway D1 under tests/k6/.wrangler-perf
     ${pc.cyan('lint')}            Run ESLint quality checks
     ${pc.cyan('doctor')}          Execute React diagnostics check on Dashboard
 `)

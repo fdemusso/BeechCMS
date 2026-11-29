@@ -119,6 +119,8 @@ export interface Env {
   SETUP_RATE_LIMITER?: RateLimit
   /** Deployment environment name (e.g. `development`, `production`). */
   ENV?: string
+  /** `'true'` replaces every rate limiter with a no-op. Honoured only when `ENV` is `development`; used by the k6 load suite. */
+  DISABLE_RATE_LIMITS?: string
   /** Default date format string used for display/formatting purposes. */
   DATE_FORMAT?: string
   /** Static assets binding, serving the dashboard SPA in production. */

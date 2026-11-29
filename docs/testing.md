@@ -72,6 +72,54 @@ the slice tree and `*.test.ts` out of `e2e/`.
 The tier never runs from `--diff` and never on a push: CI runs it on pull requests targeting `master`
 and nightly (`.github/workflows/e2e.yml`).
 
+## Running the load suite
+
+The k6 suite in `tests/k6/` measures latency and failure rate under concurrent load. It is **not a
+test tier**: it asserts on thresholds (p95 < 100 ms, under 1% failed requests), not behaviour, so it
+never runs from `pnpm beech test`, `--diff` or CI. It is also not the `scale` tier, which runs inside
+Vitest and measures volume (rows, chunks), not concurrent HTTP traffic.
+
+```bash
+pnpm beech test:perf                      # smoke scenario, load profile
+pnpm beech test:perf read --profile load  # one scenario
+pnpm beech test:perf all --profile smoke  # every scenario, ~1 min each
+```
+
+`tests/k6/run.mjs` boots a throwaway `wrangler dev` on port 8798 (its own D1 in `tests/k6/.wrangler-perf/`,
+removed afterwards; `--keep` retains it), provisions an administrator, two seeds and `--rows` published rows
+over HTTP, then runs k6. It uses a local `k6` binary when there is one and the `grafana/k6` image otherwise,
+so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touched.
+
+| Scenario | Alias | Measures |
+|----------|-------|----------|
+| `01_smoke.js` | `smoke` | Every surface the others load; run it first |
+| `02_public_read.js` | `read` | `GET /api/v1/public/:seed`: pagination, filters, sort, search, relation include, and a fixed warm URL |
+| `03_auth_cpu.js` | `auth` | `POST /auth/login` (bcrypt) and `/auth/refresh` under concurrency |
+| `04_write_contention.js` | `write` | Up to 20 authenticated plus 10 public writers on the single-writer D1 |
+| `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy |
+| `06_spa_assets.js` | `spa` | `/admin/*` served by Workers Assets, SPA fallback, security headers |
+
+| Profile | VUs | Duration | Use |
+|---------|-----|----------|-----|
+| `smoke` | 1–3 | ~1 min | Any environment |
+| `load` | 25 | ~4 min | Sized for Cloudflare's free tier |
+| `stress` | 200 | ~12 min | Local only |
+
+**Rate limiters.** The local limiters (login 5/min, public add 20/min) would turn almost every request into
+a 429. The runner therefore starts the Worker with `DISABLE_RATE_LIMITS=true`, which replaces every limiter
+with a no-op, and restarts it with the limiters on for `05_rate_limit.js`. The switch is honoured only when
+`ENV=development`; a deployed Worker ignores it.
+
+**What a local run cannot tell you.** `workerd` does not enforce Cloudflare's 10 ms CPU cap, so
+`03_auth_cpu.js` reports wall-clock latency and will never raise error 1101: a pass is necessary, not
+sufficient. D1's replication and network latency are also absent locally. To check either against a
+deployed Worker, point the runner at it with `--target <url> --profile smoke` (the admin, the `perfposts`
+seed and the variables in `tests/k6/lib/config.js` must exist there) and keep to the `smoke` or `load`
+profile so the run stays inside the free-tier quotas.
+
+Public reads may be answered by the edge cache. `02_public_read.js` varies page, filter and search so most
+requests reach D1, and keeps one fixed URL (`read_warm_ms`) to show the cached cost on its own.
+
 ---
 
 ## Integration testing with `@beechcms/testing`
