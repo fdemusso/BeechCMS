@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
+import { TOTP_DIGITS } from "@beechcms/core"
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { Eye, EyeOff } from '@/components/icons'
@@ -16,6 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { TotpCodeInput } from "@/components/ui/totp-code-input"
 import { useAuthFeatures } from "@/lib/use-auth-features"
 import { useLoginForm } from "./use-login-form"
 
@@ -47,6 +49,12 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
     handlePasswordChange,
     togglePasswordVisibility,
     handleSubmit,
+    step,
+    codeValue,
+    codeError,
+    handleCodeChange,
+    handleCodeSubmit,
+    startOver,
   } = useLoginForm()
 
   const emailRef = React.useRef<HTMLInputElement>(null)
@@ -82,97 +90,133 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
           />
           <form
             className="relative z-10 flex min-h-[36rem] flex-col justify-center p-6 md:p-8"
-            onSubmit={handleSubmit}
+            onSubmit={step === "code" ? handleCodeSubmit : handleSubmit}
             noValidate
           >
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
-              <FieldGroup className="w-full max-w-sm">
-                <div className="flex flex-col items-center gap-2 text-center">
-                  <h1 className="font-heading text-5xl font-bold">
-                    {t("login.title")}
-                  </h1>
-                  <p className="text-muted-foreground text-balance text-sm">
-                    {t("login.subtitle")}
-                  </p>
-                </div>
-                <Field>
-                  <FieldLabel htmlFor="email">{t("login.email")}</FieldLabel>
-                  <Input
-                    id="email"
-                    name="email"
-                    type="email"
-                    placeholder={t("login.emailPlaceholder")}
-                    autoComplete="username"
-                    inputMode="email"
-                    value={emailValue}
-                    className={cn(emailError ? "border-destructive" : "")}
-                    onChange={handleEmailChange}
-                    ref={emailRef}
-                    onKeyDown={focusEmptyFieldOnEnter(passwordRef, passwordValue)}
-                  />
-                </Field>
-                <Field>
-                  <div className="flex items-center">
-                    <FieldLabel htmlFor="password">{t("login.password")}</FieldLabel>
-                    {passwordReset && (
-                      <Link
-                        to="/forgot-password"
-                        className="ml-auto text-sm font-medium hover:opacity-80 transition-opacity"
-                      >
-                        {t("login.forgotPassword")}
-                      </Link>
-                    )}
+              {step === "code" ? (
+                <FieldGroup className="w-full max-w-sm">
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <h1 className="font-heading text-5xl font-bold">
+                      {t("login.mfa.title")}
+                    </h1>
+                    <p className="text-muted-foreground text-balance text-sm">
+                      {t("login.mfa.desc")}
+                    </p>
                   </div>
-                  <div className="relative">
-                    <Input
-                      id="password"
-                      name="password"
-                      type={isPasswordVisible ? "text" : "password"}
-                      autoComplete="current-password"
-                      value={passwordValue}
-                      className={cn(
-                        "pr-10",
-                        passwordError && "border-destructive"
-                      )}
-                      onChange={handlePasswordChange}
-                      ref={passwordRef}
-                      onKeyDown={focusEmptyFieldOnEnter(emailRef, emailValue)}
+                  <Field className="items-center text-center">
+                    <FieldLabel htmlFor="login-code" className="justify-center">{t("login.mfa.code")}</FieldLabel>
+                    <TotpCodeInput
+                      id="login-code"
+                      value={codeValue}
+                      onChange={handleCodeChange}
+                      onComplete={() => void handleCodeSubmit()}
+                      invalid={!!codeError}
+                      disabled={isLoading}
+                      autoFocus
+                      containerClassName="mx-auto"
+                      aria-describedby={codeError ? "login-code-error" : undefined}
                     />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="absolute right-1 top-1/2 -translate-y-1/2 hover:bg-transparent"
-                      onClick={togglePasswordVisibility}
-                      aria-label={isPasswordVisible ? t("login.hidePassword") : t("login.showPassword")}
-                    >
-                      <span
-                        key={isPasswordVisible ? "visible" : "hidden"}
-                        className="inline-flex origin-center animate-[icon-swap_var(--duration-enter)_ease-out]"
-                      >
-                        {isPasswordVisible ? (
-                          <EyeOff className="text-muted-foreground size-4" />
-                        ) : (
-                          <Eye className="text-muted-foreground size-4" />
-                        )}
-                      </span>
+                    {codeError && <FieldError id="login-code-error">{codeError}</FieldError>}
+                  </Field>
+                  <Field>
+                    <Button type="submit" disabled={codeValue.length !== TOTP_DIGITS || isLoading}>
+                      {isLoading ? t("login.mfa.verifying") : t("login.mfa.submit")}
                     </Button>
+                    <Button type="button" variant="ghost" onClick={startOver}>
+                      {t("login.mfa.startOver")}
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              ) : (
+                <FieldGroup className="w-full max-w-sm">
+                  <div className="flex flex-col items-center gap-2 text-center">
+                    <h1 className="font-heading text-5xl font-bold">
+                      {t("login.title")}
+                    </h1>
+                    <p className="text-muted-foreground text-balance text-sm">
+                      {t("login.subtitle")}
+                    </p>
                   </div>
-                  {(emailError || passwordError) && (
-                    <FieldError>
-                      {emailError || passwordError}
-                    </FieldError>
-                  )}
-                </Field>
-                <Field>
-                  <Button
-                    type="submit"
-                    disabled={!isFormValid || isLoading}
-                  >
-                    {isLoading ? t("login.signingIn") : t("login.submit")}
-                  </Button>
-                </Field>
-              </FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor="email">{t("login.email")}</FieldLabel>
+                    <Input
+                      id="email"
+                      name="email"
+                      type="email"
+                      placeholder={t("login.emailPlaceholder")}
+                      autoComplete="username"
+                      inputMode="email"
+                      value={emailValue}
+                      className={cn(emailError ? "border-destructive" : "")}
+                      onChange={handleEmailChange}
+                      ref={emailRef}
+                      onKeyDown={focusEmptyFieldOnEnter(passwordRef, passwordValue)}
+                    />
+                  </Field>
+                  <Field>
+                    <div className="flex items-center">
+                      <FieldLabel htmlFor="password">{t("login.password")}</FieldLabel>
+                      {passwordReset && (
+                        <Link
+                          to="/forgot-password"
+                          className="ml-auto text-sm font-medium hover:opacity-80 transition-opacity"
+                        >
+                          {t("login.forgotPassword")}
+                        </Link>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        id="password"
+                        name="password"
+                        type={isPasswordVisible ? "text" : "password"}
+                        autoComplete="current-password"
+                        value={passwordValue}
+                        className={cn(
+                          "pr-10",
+                          passwordError && "border-destructive"
+                        )}
+                        onChange={handlePasswordChange}
+                        ref={passwordRef}
+                        onKeyDown={focusEmptyFieldOnEnter(emailRef, emailValue)}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 hover:bg-transparent"
+                        onClick={togglePasswordVisibility}
+                        aria-label={isPasswordVisible ? t("login.hidePassword") : t("login.showPassword")}
+                      >
+                        <span
+                          key={isPasswordVisible ? "visible" : "hidden"}
+                          className="inline-flex origin-center animate-[icon-swap_var(--duration-enter)_ease-out]"
+                        >
+                          {isPasswordVisible ? (
+                            <EyeOff className="text-muted-foreground size-4" />
+                          ) : (
+                            <Eye className="text-muted-foreground size-4" />
+                          )}
+                        </span>
+                      </Button>
+                    </div>
+                    {(emailError || passwordError) && (
+                      <FieldError>
+                        {emailError || passwordError}
+                      </FieldError>
+                    )}
+                  </Field>
+                  <Field>
+                    <Button
+                      type="submit"
+                      disabled={!isFormValid || isLoading}
+                    >
+                      {isLoading ? t("login.signingIn") : t("login.submit")}
+                    </Button>
+                  </Field>
+                </FieldGroup>
+              )}
             </div>
           </form>
           <div className="relative hidden md:block md:min-h-[36rem] md:overflow-hidden">

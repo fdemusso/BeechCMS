@@ -22,6 +22,8 @@ export interface ApiErrorBody {
   status?: number
   error?: string
   error_description?: string
+  /** Machine code of the legacy `{ error, code }` bodies of `/auth/*` (`mfa_required`, `mfa_invalid`, `mfa_unavailable`). */
+  code?: string
   message?: string
   errors?: ApiErrorField[]
 }

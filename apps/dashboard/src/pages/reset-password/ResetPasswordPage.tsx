@@ -5,6 +5,7 @@
 import React, { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { TOTP_DIGITS } from "@beechcms/core"
 import { rpc } from "@/lib/rpc"
 import { isApiError } from "@/lib/http/api-error"
 import { Eye, EyeOff } from '@/components/icons'
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { TotpCodeInput } from "@/components/ui/totp-code-input"
 
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 128
@@ -30,6 +32,8 @@ export function ResetPasswordPage() {
   const [isConfirmVisible, setIsConfirmVisible] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [codeRequired, setCodeRequired] = useState(false)
+  const [mfaCode, setMfaCode] = useState("")
 
   if (!token) {
     return (
@@ -54,7 +58,8 @@ export function ResetPasswordPage() {
   const isFormValid =
     password.length >= MIN_PASSWORD_LENGTH &&
     password.length <= MAX_PASSWORD_LENGTH &&
-    password === confirm
+    password === confirm &&
+    (!codeRequired || mfaCode.length === TOTP_DIGITS)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -73,12 +78,25 @@ export function ResetPasswordPage() {
     setError(null)
     setIsLoading(true)
     try {
-      await rpc.auth["reset-password"].$post({ json: { token, password, locale: i18n.language } })
+      await rpc.auth["reset-password"].$post({
+        json: { token, password, locale: i18n.language, ...(codeRequired ? { mfaCode } : {}) },
+      })
       toast.success(t("resetPassword.success"))
       navigate("/login", { replace: true })
     } catch (err) {
-      if (isApiError(err) && err.status === 400) {
+      const code = isApiError(err) ? err.data?.code : undefined
+      if (isApiError(err) && err.status === 400 && code === "mfa_required") {
+        setCodeRequired(true)
+        setError(t("resetPassword.mfa.required"))
+      } else if (isApiError(err) && err.status === 400 && code === "mfa_invalid") {
+        setMfaCode("")
+        setError(t("resetPassword.mfa.invalid"))
+      } else if (isApiError(err) && err.status === 400) {
         setError(t("resetPassword.invalidToken"))
+      } else if (isApiError(err) && err.status === 429) {
+        setError(t("resetPassword.mfa.tooManyAttempts"))
+      } else if (isApiError(err) && err.status === 503 && code === "mfa_unavailable") {
+        setError(t("resetPassword.mfa.unavailable"))
       } else {
         setError(t("resetPassword.generic.error"))
       }
@@ -156,8 +174,23 @@ export function ResetPasswordPage() {
                       </span>
                     </Button>
                   </div>
-                  {error && <FieldError>{error}</FieldError>}
+                  {error && !codeRequired && <FieldError>{error}</FieldError>}
                 </Field>
+                {codeRequired && (
+                  <Field className="items-center text-center">
+                    <FieldLabel htmlFor="rp-code" className="justify-center">{t("resetPassword.mfa.code")}</FieldLabel>
+                    <TotpCodeInput
+                      id="rp-code"
+                      value={mfaCode}
+                      onChange={(value) => { setMfaCode(value); setError(null) }}
+                      invalid={!!error}
+                      aria-describedby={error ? "rp-error" : undefined}
+                      autoFocus
+                      containerClassName="mx-auto"
+                    />
+                    {error && <FieldError id="rp-error">{error}</FieldError>}
+                  </Field>
+                )}
                 <Field>
                   <Button
                     type="submit"

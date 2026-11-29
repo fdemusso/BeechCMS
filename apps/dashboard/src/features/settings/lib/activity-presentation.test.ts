@@ -124,6 +124,18 @@ describe("describeActivity", () => {
     const unknown = describeActivity(entry({ action: "frobnicate", entity_type: "gizmo", entity_id: "g1" }), t)
     expect(unknown).toMatchObject({ label: "frobnicate", title: "gizmo" })
   })
+
+  it("titles an account update by the two-factor operation it records", () => {
+    const view = describeActivity(entry({ action: "update", entity_type: "user" }, { op: "mfa-enabled" }), t)
+
+    expect(view.title).toBe("Two-factor authentication turned on")
+  })
+
+  it("shows both the reason and the operation of a refused re-authentication", () => {
+    const view = describeActivity(entry({ action: "security_alert", entity_type: "auth" }, { reason: "wrong-code", op: "reauth" }), t)
+
+    expect(view.detail).toBe("Wrong two-factor code · Password confirmed")
+  })
 })
 
 describe("describeUserAgent", () => {

@@ -16,6 +16,20 @@ export type StorageStats = InferResponseType<Settings['storage']['$get']>
 export type GeneralSettings = InferResponseType<Settings['$get']>
 export type UpdateGeneralSettingsPayload = InferRequestType<Settings['$put']>['json']
 
+export type { MfaStatus } from '@beechcms/core'
+
+/** Strong re-authentication: the password, plus the TOTP code when two-factor is active. */
+export interface StrongReauthPayload {
+  password: string
+  code?: string
+}
+
+/** The one-time answer of `POST /api/settings/mfa/enrolment`. Lives only in component state, never in a query. */
+export interface MfaEnrolment {
+  secret: string
+  otpauthUri: string
+}
+
 export type SettingsTab =
   | 'account' | 'notifications' | 'connected-apps'
   | 'appearance' | 'language'

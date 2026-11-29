@@ -81,10 +81,11 @@ export const PEOPLE_SECTIONS = [
 export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   {
     id: "account", groupId: "account", labelKey: "settings.tabs.account", defaultLabel: "My account", icon: User,
-    keywords: ["profilo", "profile", "account", "avatar", "nome", "name", "email", "password", "sicurezza", "security", "sessioni", "sessions", "attività", "activity"],
+    keywords: ["profilo", "profile", "account", "avatar", "nome", "name", "email", "password", "sicurezza", "security", "sessioni", "sessions", "attività", "activity", "2fa", "mfa", "totp"],
     sections: [
       section("profile", "settings.sections.profile", "Profile"),
       section("password", "settings.sections.password", "Password"),
+      section("two-factor", "settings.sections.twoFactor", "Two-factor authentication"),
       section("sessions", "settings.sections.sessions", "Active sessions"),
       section("activity", "settings.sections.activity", "Recent activity"),
     ],

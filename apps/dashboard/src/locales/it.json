@@ -532,7 +532,8 @@
       "usage": "Utilizzo",
       "orphans": "File orfani",
       "agentActions": "Azioni dell'agente in attesa",
-      "connectedApps": "App collegate"
+      "connectedApps": "App collegate",
+      "twoFactor": "Autenticazione a due fattori"
     },
     "search": "Cerca nelle impostazioni…",
     "clearSearch": "Cancella ricerca",
@@ -660,10 +661,14 @@
         "error": "Errore durante il salvataggio"
       },
       "passwordMismatch": "Le nuove password non coincidono",
+      "passwordSame": "La nuova password deve essere diversa da quella attuale.",
+      "mfaDialogTitle": "Autenticazione a due fattori",
+      "mfaDialogDesc": "Inserisci il codice attuale della tua app di autenticazione per cambiare la password.",
       "avatar": {
         "success": "Foto profilo aggiornata",
         "error": "Errore durante il caricamento della foto"
-      }
+      },
+      "mfaCode": "Codice a due fattori"
     },
     "general": {
       "siteDefaults": {
@@ -810,11 +815,15 @@
         "draft-saved": "Bozza salvata",
         "intent": "Richiesta da un agente",
         "approve": "Approvata",
-        "reject": "Rifiutata"
+        "reject": "Rifiutata",
+        "mfa-enabled": "Autenticazione a due fattori attivata",
+        "mfa-disabled": "Autenticazione a due fattori disattivata",
+        "reauth": "Password confermata"
       },
       "reasons": {
         "wrong-password": "Password errata",
-        "inactive": "Account disattivato"
+        "inactive": "Account disattivato",
+        "wrong-code": "Codice a due fattori errato"
       },
       "entries": "{{count}} voci",
       "orphans": "{{count}} file orfani",
@@ -847,7 +856,52 @@
         "title": "Attività recente"
       },
       "activityDesc": "Ultime azioni eseguite nel CMS con il tuo account.",
-      "noActivity": "Nessuna attività registrata"
+      "noActivity": "Nessuna attività registrata",
+      "twoFactor": {
+        "title": "Autenticazione a due fattori",
+        "desc": "Chiedi un codice da un'app di autenticazione a ogni accesso.",
+        "setUp": "Configura",
+        "turnOff": "Disattiva",
+        "app": {
+          "label": "App di autenticazione",
+          "on": "Attiva. L'accesso richiede un codice.",
+          "off": "Non configurata. L'accesso richiede solo la password."
+        },
+        "enrol": {
+          "title": "Configura l'autenticazione a due fattori",
+          "desc": "Inquadra il codice con la tua app di autenticazione, poi inserisci il codice che mostra. L'attivazione chiude le tue altre sessioni.",
+          "qrLabel": "Codice QR per la tua app di autenticazione",
+          "secretLabel": "Chiave di configurazione",
+          "copy": "Copia la chiave di configurazione",
+          "copied": "Chiave di configurazione copiata",
+          "openApp": "Apri in un'app di autenticazione su questo dispositivo",
+          "codeLabel": "Codice dell'app",
+          "activate": "Attiva",
+          "success": "L'autenticazione a due fattori è attiva"
+        },
+        "disable": {
+          "title": "Disattiva l'autenticazione a due fattori",
+          "desc": "Inserisci la password e un codice attuale. Le tue altre sessioni verranno chiuse.",
+          "submit": "Disattiva",
+          "success": "L'autenticazione a due fattori è disattivata"
+        },
+        "reauth": {
+          "title": "Conferma la tua identità",
+          "desc": "Inserisci la password per continuare."
+        },
+        "errors": {
+          "invalidCredentials": "Password o codice errati.",
+          "codeRequired": "Inserisci il codice della tua app di autenticazione.",
+          "reauthRequired": "Conferma la password per continuare.",
+          "sessionRequired": "Accedi di nuovo per continuare.",
+          "rateLimited": "Troppi tentativi. Attendi qualche minuto e riprova.",
+          "unavailable": "L'autenticazione a due fattori non è disponibile al momento. Riprova più tardi.",
+          "notConfigured": "L'autenticazione a due fattori non è configurata su questo server. Esegui `npx beech init`, oppure `wrangler secret put MFA_ENCRYPTION_KEY` in produzione.",
+          "stale": "Lo stato dell'autenticazione a due fattori è cambiato. Ricarica la pagina e riprova.",
+          "invalidCode": "Il codice non è corretto. Prova con quello attuale.",
+          "generic": "Qualcosa è andato storto. Riprova."
+        }
+      }
     },
     "interface": {
       "themeRow": {
@@ -1507,7 +1561,20 @@
     "hidePassword": "Nascondi password",
     "showPassword": "Mostra password",
     "signingIn": "Accesso in corso...",
-    "forgotPassword": "Password dimenticata?"
+    "forgotPassword": "Password dimenticata?",
+    "mfa": {
+      "title": "Codice a due fattori",
+      "desc": "Inserisci il codice di 6 cifre della tua app di autenticazione.",
+      "code": "Codice",
+      "submit": "Verifica",
+      "verifying": "Verifica in corso...",
+      "invalid": "Il codice non è corretto o l'accesso è scaduto. Riprova o ricomincia.",
+      "tooManyAttempts": "Troppi tentativi. Attendi qualche minuto, poi accedi di nuovo.",
+      "unavailable": "L'accesso a due fattori non è disponibile al momento. Riprova più tardi.",
+      "error": "Verifica non riuscita. Riprova più tardi.",
+      "connection": "Errore di connessione. Controlla la tua connessione a internet.",
+      "startOver": "Ricomincia"
+    }
   },
   "forgotPassword": {
     "title": "Password dimenticata",
@@ -1542,6 +1609,13 @@
     "success": "Password reimpostata con successo",
     "generic": {
       "error": "Qualcosa è andato storto. Riprova più tardi."
+    },
+    "mfa": {
+      "code": "Codice a due fattori",
+      "required": "Questo account usa l'autenticazione a due fattori. Inserisci il codice della tua app di autenticazione.",
+      "invalid": "Il codice non è corretto. Prova con quello attuale.",
+      "tooManyAttempts": "Troppi tentativi. Attendi qualche minuto e riprova.",
+      "unavailable": "La verifica a due fattori non è disponibile al momento. Riprova più tardi."
     }
   },
   "errorPage": {
