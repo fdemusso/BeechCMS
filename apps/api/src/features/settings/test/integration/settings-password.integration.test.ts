@@ -52,23 +52,25 @@ describe('settings slice — password change (real D1)', () => {
     return row?.revoked_at
   }
 
-  it('revokes the refresh sessions of the user and stores the new hash', async () => {
+  it('a token without a dashboard session answers 403 session-required and changes nothing', async () => {
     const response = await editor.put('/api/settings/password', {
       currentPassword: CANONICAL_USERS.editor.password,
       newPassword: 'a-brand-new-password',
     })
 
-    expect(response.status).toBe(200)
-    expect(await revokedAt('session-a')).not.toBeNull()
+    expect(response.status).toBe(403)
+    expect(await response.json<{ type: string }>()).toMatchObject({ type: 'session-required' })
+    expect(await revokedAt('session-a')).toBeNull()
     const user = await harness.db
       .prepare('SELECT password_hash FROM users WHERE id = ?')
       .bind(CANONICAL_USERS.editor.id)
       .first<{ password_hash: string }>()
-    expect(user?.password_hash).not.toBe(CANONICAL_USERS.editor.passwordHash)
+    expect(user?.password_hash).toBe(CANONICAL_USERS.editor.passwordHash)
   })
 
   it('leaves the sessions of other users active', async () => {
-    await editor.put('/api/settings/password', {
+    const sessionEditor = await harness.asUser('editor', { sessionId: 'session-a' })
+    await sessionEditor.put('/api/settings/password', {
       currentPassword: CANONICAL_USERS.editor.password,
       newPassword: 'a-brand-new-password',
     })

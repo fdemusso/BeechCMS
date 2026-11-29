@@ -204,10 +204,11 @@ describe('settings slice — strong re-auth (real D1)', () => {
       await editor.post('/api/settings/reauth', { password: editorUser.password })
       await editor.delete('/api/settings/sessions/session-current')
 
-      // Revocation closes the window: the row is only read while active.
+      // Revocation closes the window, and a token whose session is gone cannot change the password at all.
       const response = await editor.put('/api/settings/password', { newPassword: NEW_PASSWORD })
 
-      expect(response.status).toBe(400)
+      expect(response.status).toBe(403)
+      expect(await response.json<{ type: string }>()).toMatchObject({ type: 'session-required' })
       expect(await passwordHash()).toBe(editorUser.passwordHash)
     })
   })
