@@ -66,6 +66,8 @@ describe('buildDefaultRegistry', () => {
     'publicApiWrite',
     'mfaVerify',
     'mfaVerifyAccount',
+    'reauth',
+    'reauthAccount',
   ]
 
   it('provides a limiter for every configured name', () => {

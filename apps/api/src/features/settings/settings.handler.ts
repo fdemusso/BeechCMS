@@ -27,7 +27,7 @@ import {
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
-import { currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
+import { SECURITY_PROBLEMS, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
 import { settingsSecurityApp } from './security.router'
 
 
@@ -306,7 +306,9 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       return context.json({ error: 'User not found' }, 404)
     }
 
+    // Without a session there is no refresh token to keep, so the change would sign the caller out.
     const session = await currentSession(context)
+    if (!session) return context.json(SECURITY_PROBLEMS.sessionRequired, 403)
     if (!hasOpenConfirmationWindow(session, context.get('clock').nowSeconds())) {
       if (!currentPassword) {
         return context.json({ error: PASSWORDS_REQUIRED_MESSAGE }, 400)
@@ -317,7 +319,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
     const hashProvider = context.get('hashProvider')
     const hashedNewPassword = await hashProvider.hash(newPassword)
-    await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds(), session?.tokenHash ?? null)
+    await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds(), session.tokenHash)
     // Never the password itself: only that it changed, and that the other sessions were signed out.
     logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: 'password', sessionsRevoked: true } })
     return context.json({ success: true }, 200)

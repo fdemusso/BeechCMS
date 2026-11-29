@@ -13,6 +13,7 @@ import {
   type RefreshTokenRecord,
 } from '@beechcms/core'
 import type { AppEnv } from '../../types'
+import { buildDefaultRegistry } from '../../middleware/rate-limit.middleware'
 import { settingsSecurityApp } from './security.router'
 import { CONFIRMATION_WINDOW_SECONDS } from './strong-reauth'
 
@@ -55,15 +56,17 @@ describe('settingsSecurityApp', () => {
     findActiveById = vi.fn(async () => session)
   })
 
-  function buildApp(jwtPayload: Variables['jwtPayload'] = { sub: USER.id, sid: OPEN_WINDOW_SESSION.id }) {
-    const limiter = { checkLimit: async () => ({ isAllowed: true }) }
+  function buildApp(
+    jwtPayload: Variables['jwtPayload'] = { sub: USER.id, sid: OPEN_WINDOW_SESSION.id },
+    rateLimiters: Variables['rateLimiters'] = { getLimiter: () => ({ checkLimit: async () => ({ isAllowed: true }) }) } as unknown as Variables['rateLimiters'],
+  ) {
     const app = new Hono<AppEnv>()
     app.use('*', async (context, next) => {
       context.set('userRepository', { findById: async () => user } as unknown as Variables['userRepository'])
       context.set('hashProvider', { verify } as unknown as Variables['hashProvider'])
       context.set('mfaService', { getStatus, verifyCode, startEnrolment, confirmEnrolment, disable } as unknown as Variables['mfaService'])
       context.set('sessionRepository', { findActiveById, openConfirmationWindow } as unknown as Variables['sessionRepository'])
-      context.set('rateLimiters', { getLimiter: () => limiter } as unknown as Variables['rateLimiters'])
+      context.set('rateLimiters', rateLimiters)
       context.set('clock', { nowSeconds: () => NOW } as unknown as Variables['clock'])
       context.set('jwtPayload', jwtPayload)
       context.set('activityLogger', { log: async (entry: ActivityLogEntry) => { recorded.push(entry) } } as unknown as Variables['activityLogger'])
@@ -82,6 +85,20 @@ describe('settingsSecurityApp', () => {
   }
 
   describe('POST /reauth', () => {
+    it('repeated wrong passwords are refused with 429 and the password stops being checked', async () => {
+      passwordMatches = false
+      const app = buildApp({ sub: USER.id, sid: OPEN_WINDOW_SESSION.id }, buildDefaultRegistry())
+
+      const statuses: number[] = []
+      for (let attempt = 0; attempt < 6; attempt++) statuses.push((await post(app, '/reauth', { password: `guess-${attempt}` })).status)
+      const refused = await post(app, '/reauth', { password: 'right' })
+
+      expect(statuses).toEqual([403, 403, 403, 403, 403, 429])
+      expect(refused.status).toBe(429)
+      expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(0)
+      expect(verify).toHaveBeenCalledTimes(5)
+    })
+
     it('a token without a session answers 403 session-required and checks no password', async () => {
       const response = await post(buildApp({ sub: USER.id }), '/reauth', { password: 'right' })
 

@@ -5,6 +5,8 @@
 import type { Context } from 'hono'
 import type { ActivityActor, MfaStatus, RefreshTokenRecord, UserRecord } from '@beechcms/core'
 import type { AppEnv } from '../../types'
+import { checkDualKeyRateLimit } from '../../shared/utils/dual-key-rate-limiter'
+import { getClientIp } from '../../shared/utils/request-utils'
 import { verifySecondFactor } from '../../shared/services/second-factor/verify-second-factor'
 
 /** Fixed length of the confirmation window (brief §4); never extended by use. */
@@ -60,12 +62,25 @@ export function hasOpenConfirmationWindow(session: RefreshTokenRecord | null, no
   return session !== null && session.confirmedUntil !== null && session.confirmedUntil > nowSeconds
 }
 
-/** Brief rule 4: the password, plus a fresh TOTP code when MFA is active. Never opens the window itself. */
+/**
+ * Brief rule 4: the password, plus a fresh TOTP code when MFA is active. Never opens the window itself.
+ * Every password check spends a token first (per IP and per user id), as the login does: a stolen access token
+ * must not turn these routes into an unthrottled password oracle.
+ */
 export async function verifyStrongReauth(
   context: Context<AppEnv>,
   user: UserRecord,
   credentials: StrongReauthCredentials,
 ): Promise<StrongReauthResult> {
+  const limiters = context.get('rateLimiters')
+  const limit = await checkDualKeyRateLimit({
+    ipLimiter: limiters.getLimiter('reauth'),
+    accountLimiter: limiters.getLimiter('reauthAccount'),
+    clientIp: getClientIp(context.req),
+    accountKey: user.id,
+  })
+  if (!limit.isAllowed) return { outcome: 'rate-limited', retryAfterSeconds: limit.retryAfterSeconds ?? 1 }
+
   const passwordMatches = await context.get('hashProvider').verify(credentials.password, user.passwordHash)
   if (!passwordMatches) return { outcome: 'invalid' }
 

@@ -69,7 +69,7 @@ const requiredPassword = z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).min(1, 
 /** Body of `PUT /settings/password`. Each rule carries the message the endpoint answers with. */
 export const changePasswordRequestSchema = z.object({
   /** Omitted while a confirmation window is open; the handler then checks the credentials itself. */
-  currentPassword: z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).optional(),
+  currentPassword: z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).max(LOGIN_PASSWORD_MAX_LENGTH, 'Password is too long').optional(),
   mfaCode: totpCodeSchema.optional(),
   newPassword: requiredPassword
     .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`)
