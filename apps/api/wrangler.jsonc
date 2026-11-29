@@ -10,7 +10,9 @@
   "assets": {
     "binding": "ASSETS",
     "directory": "../dashboard/dist",
-    "not_found_handling": "none"
+    "not_found_handling": "none",
+    // /admin/ is a real file in the build: without this Assets answers it before the Worker adds the security headers
+    "run_worker_first": ["/admin/", "/admin/index.html"]
   },
 
   // Necessario per bcryptjs (usa Node.js crypto)
