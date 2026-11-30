@@ -174,6 +174,29 @@ known; one visit asks for 2 of 1,000 articles (20% of those spread uniformly), s
 distinct URLs that reach D1. The failing responses were plain-text `Internal Server Error`, not Beech's JSON
 problem body, so the exact D1 message is not confirmed for this run.
 
+**Acceptance run** (custom domain with the edge cache, 2026-11-30): 10 visits/s held for 10 minutes after a 30 s warm-up,
+which is about 6,300 visits and 25,200 requests, against a limit of p95 under 300 ms and under 1% failed requests.
+
+| Metric | Result | Limit |
+|--------|-------:|------:|
+| Requests in the 10 minute step | 24,000 | |
+| Failed requests | 0 (0.00%) | < 1% |
+| p95 | 90.7 ms | < 300 ms |
+| Median / p90 / max | 54 / 85 / 571 ms | |
+| Dropped iterations | 0 | 0 |
+| Visits with every request 200 | 6,300 of 6,300 | |
+
+```bash
+node tests/k6/cloud.mjs up --domain beech-perf.example.com
+STEP_RATES=10 STEP_SECONDS=600 pnpm beech test:perf capacity --target https://beech-perf.example.com --provision --rows 1000 --profile load
+node tests/k6/cloud.mjs down
+```
+
+10 visits/s is about 36,000 page views an hour, many times the peak of a small business site (5,000 visits a day with a
+10x peak is about 0.6 visits/s), and a quarter of the 40 visits/s where errors were still absent. It shows reads of one
+seed with about 1,000 rows from a single IP, with the rate limiters off, on the Cloudflare free plan: it does not cover
+writes, a large catalogue or distinct client IPs, and the p95 includes about 43 ms of network from the test machine.
+
 What the uncached table does not show: `caches.default` is a no-op on `workers.dev`, so it is the path without cache (see the cached table above); the limiters are off, as a single IP would be throttled where distinct visitors are not;
 and the table is 1,000 rows, not a large catalogue. The point between 40 and 80 visits/s is not narrowed.
 
