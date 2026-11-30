@@ -83,12 +83,12 @@ Vitest and measures volume (rows, chunks), not concurrent HTTP traffic.
 pnpm beech test:perf                      # smoke scenario, load profile
 pnpm beech test:perf read --profile load  # one scenario
 pnpm beech test:perf all --profile smoke  # every scenario, ~1 min each
-pnpm beech test:perf write --port 8797    # another port, for a second run at the same time
+pnpm beech test:perf write --port 8797    # another port, for a run in another worktree at the same time
 ```
 
 `tests/k6/run.mjs` boots a throwaway `wrangler dev` on port 8798 by default (`--port N` or `BEECH_PERF_PORT`
-change it, so two runs can coexist; its own D1 in `tests/k6/.wrangler-perf/`,
-removed afterwards; `--keep` retains it), provisions an administrator, two seeds and `--rows` published rows
+change it, so runs from different worktrees can coexist; its own D1 in `tests/k6/.wrangler-perf/` of that
+checkout, removed afterwards, so two runs in the same checkout would wipe each other's database; `--keep` retains it), provisions an administrator, two seeds and `--rows` published rows
 over HTTP, then runs k6. It uses a local `k6` binary when there is one and the `grafana/k6` image otherwise,
 so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touched.
 
