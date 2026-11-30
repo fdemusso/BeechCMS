@@ -42,20 +42,20 @@ export class D1RoleRepository implements IRoleRepository {
     if (roleIds.length === 0) return []
     const placeholders = roleIds.map(() => '?').join(', ')
 
-    const roleRows = await this.db
-      .prepare(
-        `SELECT id, name, description, icon, is_system, created_at, updated_at
-         FROM roles WHERE id IN (${placeholders}) ORDER BY name`
-      )
-      .bind(...roleIds)
-      .all<RoleRow>()
+    // One round trip: runs on every authorized request, and local D1 serialises round trips.
+    const [roleRows, permissionRows] = await this.db.batch<RoleRow | RolePermissionRow>([
+      this.db
+        .prepare(
+          `SELECT id, name, description, icon, is_system, created_at, updated_at
+           FROM roles WHERE id IN (${placeholders}) ORDER BY name`
+        )
+        .bind(...roleIds),
+      this.db
+        .prepare(`SELECT role_id, permission FROM role_permissions WHERE role_id IN (${placeholders})`)
+        .bind(...roleIds),
+    ])
 
-    const permissionRows = await this.db
-      .prepare(`SELECT role_id, permission FROM role_permissions WHERE role_id IN (${placeholders})`)
-      .bind(...roleIds)
-      .all<RolePermissionRow>()
-
-    return this.assemble(roleRows.results ?? [], permissionRows.results ?? [])
+    return this.assemble((roleRows.results ?? []) as RoleRow[], (permissionRows.results ?? []) as RolePermissionRow[])
   }
 
   async listAll(): Promise<RoleRecord[]> {

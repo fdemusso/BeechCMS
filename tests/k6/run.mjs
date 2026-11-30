@@ -4,7 +4,7 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * `pnpm beech test:perf [scenario] [--profile smoke|load|stress] [--rows N] [--target URL]`
+ * `pnpm beech test:perf [scenario] [--profile smoke|load|stress] [--rows N] [--port N] [--target URL]`
  *
  * Boots a throwaway API (`wrangler dev` on its own port, its own D1 under tests/k6/.wrangler-perf),
  * provisions an admin plus a seed with N rows through the HTTP surface, then runs k6 against it.
@@ -23,7 +23,9 @@ import { fileURLToPath } from 'node:url'
 const K6_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(K6_DIR, '../..')
 const PERSIST_DIR = join(K6_DIR, '.wrangler-perf')
-const PORT = 8798
+const DEFAULT_PORT = 8798
+/** The Worker's port: `--port`, else `BEECH_PERF_PORT`, else the default. Assigned once, right after the arguments are parsed. */
+let PORT = DEFAULT_PORT
 
 const ADMIN = { email: 'perf-admin@beech.local', password: 'Perf-Admin-Passw0rd!' }
 const SECRET_KEY = 'beech_sk_dev'
@@ -53,6 +55,7 @@ function parseArgs(argv) {
     const arg = argv[i]
     if (arg === '--profile') opts.profile = argv[++i]
     else if (arg === '--rows') opts.rows = Number(argv[++i])
+    else if (arg === '--port') opts.port = Number(argv[++i])
     else if (arg === '--target') opts.target = argv[++i]
     else if (arg === '--keep') opts.keep = true
     else if (arg === '--provision') opts.provision = true
@@ -62,6 +65,8 @@ function parseArgs(argv) {
   if (positional[0]) opts.scenario = positional[0]
   if (!ROWS_BY_PROFILE[opts.profile]) fail(`Unknown profile "${opts.profile}". Use: ${Object.keys(ROWS_BY_PROFILE).join(', ')}`)
   opts.rows ??= ROWS_BY_PROFILE[opts.profile]
+  opts.port ??= Number(process.env.BEECH_PERF_PORT ?? DEFAULT_PORT)
+  if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535) fail('--port must be an integer between 1 and 65535')
   if (!Number.isInteger(opts.rows) || opts.rows < 1) fail('--rows must be a positive integer')
   return opts
 }
@@ -310,6 +315,7 @@ function runK6(scenario, baseUrl, profile) {
 
 const opts = parseArgs(process.argv.slice(2))
 const scenarios = pickScenarios(opts.scenario)
+PORT = opts.port
 
 if (opts.target) {
   // A fresh deployed Worker (tests/k6/cloud.mjs up) has an empty database; seed it over HTTP like the local run does.
