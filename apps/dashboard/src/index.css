@@ -355,12 +355,13 @@ body {
   }
 }
 
-/* Equivalent squircles (~1.8x radius) where corner-shape is supported; unsupported browsers keep 10px/16px round. */
+/* Equivalent squircles where corner-shape is supported; unsupported browsers keep 10px/16px round. The control radius
+   stays under half of a 32px button (16px), otherwise buttons turn into pills. */
 @layer base {
   @supports (corner-shape: squircle) {
     :root {
       --radius: 1.5rem;
-      --radius-control: 18px;
+      --radius-control: 14px;
       --radius-lg: 28px;
     }
 

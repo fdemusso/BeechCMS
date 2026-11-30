@@ -31,12 +31,6 @@ import { clearLayoutDraft, fingerprintLayout, loadLayoutDraft, saveLayoutDraft }
 import { useLayoutBuilder } from './use-layout-builder'
 import { saveLayout, resetLayout } from '../api/layout.api'
 
-/**
- * Corner radius of the footer buttons. `rounded-lg` is 16px in this theme, which turns a 32px-high button
- * into a pill; the footer caps it at 10px, the radius of the smallest buttons. The same value is given to
- * the group (`--button-group-radius`), whose last button would otherwise be forced back to `rounded-lg`.
- */
-
 /** How long after the last change the draft is written; changes in quick succession share one write. */
 const DRAFT_SAVE_DELAY_MS = 400
 
@@ -268,7 +262,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
 
       {/* ── Footer — same layout as the form footer ── */}
       <div className="flex-shrink-0 flex items-center justify-end px-6 py-4 border-t">
-        <ButtonGroup className="[--button-group-radius:min(var(--radius-md),10px)]">
+        <ButtonGroup>
           <ButtonGroup>
             <Button
               type="button"
