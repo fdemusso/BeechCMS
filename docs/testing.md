@@ -159,9 +159,22 @@ Beech stays inside the limits up to about 40 visits/s and gives way before 80. E
 single D1 database, not the Worker CPU (no 1101/1102) and not a 429. 40 visits/s is about 144,000 page views
 an hour, tens of times the peak of a small business site.
 
-What this does not show: `caches.default` is a no-op on `workers.dev`, so this is the uncached path (on a
-custom domain the popular pages are served from the edge cache for 60 s and the ceiling should be higher, but
-that is not measured); the limiters are off, as a single IP would be throttled where distinct visitors are not;
+**With the edge cache** (custom domain on a Free zone, 30 s warm-up at 10 visits/s first, same catalogue, 2026-11-30):
+
+| Visits/s | Requests/s | p95 | Failed |
+|---------:|-----------:|----:|-------:|
+| 40 | 160 | 87 ms | 0% |
+| 80 | 320 | 98 ms | 6.7% |
+| 160 | 640 | 423 ms | 19.1% |
+
+The cache lowers latency (p95 at 40 visits/s goes from 120 to 87 ms, and at 80 from 433 to 98 ms) but does
+not move the point where errors start: they appear between 40 and 80 visits/s either way, at roughly the same
+rate. Only the 5xx count was recorded, not the hit ratio, so how much of the traffic the cache absorbed is not
+known; one visit asks for 2 of 1,000 articles (20% of those spread uniformly), so many requests are still
+distinct URLs that reach D1. The failing responses were plain-text `Internal Server Error`, not Beech's JSON
+problem body, so the exact D1 message is not confirmed for this run.
+
+What the uncached table does not show: `caches.default` is a no-op on `workers.dev`, so it is the path without cache (see the cached table above); the limiters are off, as a single IP would be throttled where distinct visitors are not;
 and the table is 1,000 rows, not a large catalogue. The point between 40 and 80 visits/s is not narrowed.
 
 Public reads may be answered by the edge cache. `02_public_read.js` varies page, filter and search so most

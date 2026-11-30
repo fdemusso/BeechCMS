@@ -51,7 +51,8 @@ function wrangler(args, { capture = false } = {}) {
 
 function databaseId() {
   const out = wrangler(['d1', 'list', '--json'], { capture: true })
-  const list = JSON.parse(out.slice(out.indexOf('[')))
+  // wrangler prints a banner (which may contain brackets) around the JSON array
+  const list = JSON.parse(out.match(/\[\s*\{[\s\S]*\}\s*\]|\[\s*\]/)?.[0] ?? '[]')
   return list.find((db) => db.name === DB_NAME)?.uuid
 }
 
