@@ -2,7 +2,7 @@
 
 ## Two-factor authentication — Unreleased
 
-An optional TOTP second factor for dashboard sign-in, password reset and account security. It ships with `core`, `api`, `cli`, `cms` and the dashboard: see [Two-Factor Authentication](/manage/two-factor-authentication).
+An optional TOTP second factor for dashboard sign-in, password reset and account security. It ships with `core`, `api`, `cli`, `client`, `cms` and the dashboard, together with the fixes below: see [Two-Factor Authentication](/manage/two-factor-authentication).
 
 ### Highlights
 
@@ -21,6 +21,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 - `PUT /api/settings/password` answers `403 invalid-credentials` for a wrong current password (was `401`), and now keeps the current session while signing out the others.
 - Dashboard access tokens carry `sid`, and account-security routes answer `403 session-required` to tokens without it (OAuth, agent intents, and tokens issued before the upgrade), so signed-in users sign in again once.
 - `POST /auth/login` can answer `200 { mfaRequired, challenge, expiresIn }` instead of a session, so a custom client must handle it: see [`POST /auth/login`](/reference/auth-endpoints#post-auth-login).
+- Webhook deliveries are signed over `${timestamp}.${rawBody}` and the `X-BeechCMS-Signature` header is now `t=<unix_sec>,v1=<hex>` (#1005). `verifyBeechWebhookSignature` in `@beechcms/client` rejects events outside a tolerance window (300 seconds by default), so a captured delivery can no longer be replayed. A receiver that checks an HMAC of the body alone must switch to the client helper or sign `timestamp.body` itself: see [Webhooks](/features/webhooks).
 
 ### Upgrading
 
@@ -28,6 +29,31 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 2. Run `npx beech init` to generate the local key.
 3. In production, set a fresh `npx wrangler secret put MFA_ENCRYPTION_KEY` before anyone turns two-factor on, and never change it.
 4. Without the key, everything except two-factor keeps working.
+
+### Fixed
+
+**API & Public API**
+- A public read answers `503 service-overloaded` with `Retry-After: 5` when D1 reports it is overloaded, instead of a `500` that looks like a bug (#1080). Writes keep their `500` path.
+- `/admin/` is served by the Worker first, so the dashboard carries the security headers (#1077).
+- Role lookups use one D1 round trip instead of two on every authorized request (#1076).
+
+**Client (`@beechcms/client`)**
+- Rich text rendering warns once per call on an unknown node and emits `thead` for tables (#1006).
+- The docs state which query-builder and config errors throw and which come back as a `BeechResult` (#1008).
+
+**Dashboard**
+- The login form is translated in all five languages and the auth screens follow the design system (#1031).
+- Button group corners line up, and the squircle control radius drops to 14 px.
+
+### Measured
+
+- **Public reads** (Cloudflare free plan, custom domain with the edge cache, about 1,000 rows): 10 visits/s held for 10 minutes with 0 failed of 24,000 requests and p95 90.7 ms. Errors start between 40 and 80 visits/s, where D1 sheds load (#430, #1081). Method and numbers in [`docs/testing.md`](https://github.com/fdemusso/BeechCMS/blob/devs/docs/testing.md).
+- **Password hashing CPU**: `bcryptjs` at 10 rounds costs 80 to 240 ms of CPU per login on a deployed Worker, and the free plan's documented 10 ms cap was not enforced in those runs. Pure-JS Argon2id exceeded the CPU budget, so the algorithm and the cost factor stay as they are (#1069).
+
+### Internal
+
+- A k6 load suite with `pnpm beech test:perf` and a throwaway Worker for runs against the real platform (`tests/k6/cloud.mjs`) (#430).
+- `test:diff` covers every vitest workspace and fails on an untracked source file (#1052).
 
 ## Bug fixes & hardening — 2026-11-25
 
