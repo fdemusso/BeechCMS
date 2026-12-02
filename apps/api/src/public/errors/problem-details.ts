@@ -103,6 +103,22 @@ function normalizeProblemType(type: string): string {
   return `https://beechcms.dev/problems/${type}`
 }
 
+/** D1 sheds load with this message when one database exceeds its resource budget in a 10 s window. */
+export function isD1OverloadError(error: unknown): boolean {
+  return error instanceof Error && /D1 DB is overloaded/i.test(error.message)
+}
+
+/** 503 + Retry-After so a client or CDN can tell transient overload from a bug. The raw D1 message stays out of the body. */
+export function serviceOverloadedProblem(c: Context) {
+  return publicProblem(c, {
+    type: 'service-overloaded',
+    title: 'Service Unavailable',
+    status: 503,
+    detail: 'The service is temporarily overloaded. Retry shortly.',
+    headers: { 'Retry-After': '5' },
+  })
+}
+
 const MESSAGE_EXPOSING_ENVS = new Set(['development', 'test'])
 
 /**
