@@ -7,7 +7,13 @@
       "delete": "Delete",
       "back": "Back",
       "close": "Close",
-      "confirm": "Confirm"
+      "confirm": "Confirm",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "increaseValue": "Increase value",
+      "decreaseValue": "Decrease value",
+      "moreActions": "More actions"
     },
     "saving": "Saving...",
     "deleting": "Deleting...",
@@ -27,7 +33,19 @@
     "previous": "Previous",
     "selectedOfTotal_one": "{{selected}} of {{total}} selected",
     "selectedOfTotal_other": "{{selected}} of {{total}} selected",
-    "next": "Next"
+    "next": "Next",
+    "pagination": {
+      "label": "Pagination",
+      "previous": "Previous",
+      "next": "Next",
+      "previousPage": "Go to previous page",
+      "nextPage": "Go to next page",
+      "morePages": "More pages"
+    },
+    "breadcrumb": {
+      "label": "Breadcrumb",
+      "more": "More"
+    }
   },
   "status": {
     "published": "Published",
@@ -496,7 +514,17 @@
     "blockCode": "Block code",
     "blockquote": "Blockquote",
     "divider": "Divider",
-    "listMenu": "List"
+    "listMenu": "List",
+    "link": "Link",
+    "insertLink": "Insert link",
+    "linkUrlPlaceholder": "Enter URL",
+    "linkTextLabel": "Display text (optional)",
+    "linkTextPlaceholder": "Enter display text",
+    "linkNewTab": "Open in new tab",
+    "image": "Image",
+    "insertImage": "Insert image",
+    "selectImage": "Select image",
+    "uploadImageDescription": "Upload an image from your computer"
   },
   "settings": {
     "title": "Settings",
@@ -1709,7 +1737,8 @@
         "variableNameReserved": "This name is reserved by the template engine",
         "webhookHttpsRequired": "Only HTTPS URLs are allowed",
         "webhookPrivateHostBlocked": "Private, loopback, and link-local hosts are not allowed"
-      }
+      },
+      "removeTrigger": "Remove trigger"
     },
     "triggers": {
       "create": "Entry created",
@@ -1778,7 +1807,8 @@
       "set_variable": "Set variable",
       "variableName": {
         "label": "Variable name",
-        "hint": "Letters, numbers and underscores only. E.g: customer, active_orders"
+        "hint": "Letters, numbers and underscores only. E.g: customer, active_orders",
+        "placeholder": "customer"
       },
       "source": {
         "label": "Source",
@@ -1798,7 +1828,11 @@
       "filterTemplateHint": "Values can use templates: {{this.field}}, {{variable.field}}",
       "templateHintTitle": "Template access",
       "hintCollection": "{{varname}}                          → rich object\n{{varname.firstone.field}}           → first record's field\n{{varname.count}}                    → row count\n{{varname.sum.field}}                → column sum\n{{varname.count.(status=active)}}    → filtered count",
-      "hintFixed": "{{varname}}                          → entire object (or null)\n{{varname.field}}                    → column value"
+      "hintFixed": "{{varname}}                          → entire object (or null)\n{{varname.field}}                    → column value",
+      "removeHeader": "Remove header",
+      "removeFilter": "Remove filter",
+      "removeFieldMap": "Remove mapping",
+      "removeAction": "Remove action"
     },
     "toast": {
       "created": "Automation created",
@@ -1840,7 +1874,8 @@
         "isempty": "is empty",
         "isnotempty": "is not empty",
         "matches": "matches regex"
-      }
+      },
+      "removeCondition": "Remove condition"
     }
   },
   "backrefs": {

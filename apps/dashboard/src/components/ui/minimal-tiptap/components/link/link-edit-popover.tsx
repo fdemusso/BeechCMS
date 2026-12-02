@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import type { Editor } from "@tiptap/react"
 import type { VariantProps } from "class-variance-authority"
 import type { toggleVariants } from "@/components/ui/toggle"
@@ -20,6 +21,7 @@ interface LinkEditPopoverProps extends VariantProps<typeof toggleVariants> {
 }
 
 const LinkEditPopover = ({ editor, size, variant }: LinkEditPopoverProps) => {
+  const { t } = useTranslation()
   const [open, setOpen] = React.useState(false)
 
   const { from, to } = editor.state.selection
@@ -57,8 +59,8 @@ const LinkEditPopover = ({ editor, size, variant }: LinkEditPopoverProps) => {
       <PopoverTrigger asChild>
         <ToolbarButton
           isActive={editor.isActive("link")}
-          tooltip="Link"
-          aria-label="Insert link"
+          tooltip={t("editor.link")}
+          aria-label={t("editor.insertLink")}
           disabled={editor.isActive("codeBlock")}
           size={size}
           variant={variant}

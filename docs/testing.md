@@ -210,6 +210,38 @@ and the table is 1,000 rows, not a large catalogue. The point between 40 and 80 
 Public reads may be answered by the edge cache. `02_public_read.js` varies page, filter and search so most
 requests reach D1, and keeps one fixed URL (`read_warm_ms`) to show the cached cost on its own.
 
+### Measured CPU cost of password hashing (Cloudflare free plan, 2026-12-02)
+
+Passwords are hashed with `bcryptjs` at 10 rounds (`BCRYPT_SALT_ROUNDS`). CPU time is the `cpuTime` that
+`wrangler tail --format json` reports for each request on a deployed Worker (`cloud.mjs up`, workers.dev, free plan).
+
+| Request | CPU time |
+| --- | ---: |
+| `POST /auth/login`, right password | 80-140 ms |
+| `POST /auth/login`, wrong password | 80-234 ms |
+| `POST /auth/setup` | 163 ms |
+| 40 concurrent logins | min 80, median 117, p95 191, max 239 ms, all `ok` |
+
+The documented 10 ms cap of the free plan was **not enforced** on any of these requests: none ended in error 1102 or
+`exceededCpu`. Cloudflare documents the cap, so treat this as observed behaviour on one account, not a guarantee.
+
+A throwaway probe Worker (not in the repo) timed the alternatives, 3 runs each:
+
+| Algorithm | CPU time | Outcome |
+| --- | ---: | --- |
+| bcryptjs, 4 / 6 / 8 rounds | 7-21 / 7-21 / 25-55 ms | ok |
+| bcryptjs, 10 rounds (current) | 88-127 ms | ok |
+| bcryptjs, 12 rounds | 323-346 ms | ok |
+| PBKDF2-SHA256, `crypto.subtle`, 100,000 iterations | 19-38 ms | ok |
+| Argon2id in pure JS (`@noble/hashes`), 19 MiB, t=2 | 640-1,380 ms | one of three `exceededCpu` (503) |
+| Argon2id in pure JS, 64 MiB, t=2 | 20-1,970 ms | three of three `exceededCpu` (503) |
+
+What follows from it: bcrypt cost grows with the rounds (about 2.5x per 2 rounds), so 10 rounds is a working
+default on the free plan and needs no change. Pure-JS Argon2id is not viable there. PBKDF2 through Web Crypto is cheap
+but the 100,000 iterations it is reported to be capped at on Workers are far below OWASP's 600,000, so it is not a
+drop-in replacement. Argon2id as WASM was not measured. Each hash is single-threaded on the isolate, so a burst of
+logins costs CPU time in proportion, not just latency.
+
 ---
 
 ## Integration testing with `@beechcms/testing`

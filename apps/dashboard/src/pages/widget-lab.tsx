@@ -59,7 +59,7 @@ function LabCell({ label, h = 120, children }: {
 }) {
   return (
     <div className="space-y-2">
-      <p className="text-xs font-mono text-muted-foreground/70">{label}</p>
+      <p className="text-xs font-mono text-muted-foreground">{label}</p>
       <div style={{ height: h }}>
         {children}
       </div>

@@ -4,6 +4,19 @@
 
 import type { RecentActivity } from "../types/dashboard.types"
 
+/** Actions after which the entry is gone from the live list, or that touch many entries at once: no single page to open. */
+const NO_DESTINATION_ACTIONS = new Set(["delete", "purge", "trash", "bulk_update"])
+
+/**
+ * Where an activity row's target lives, or null when there is nowhere to go: only a single, still-existing
+ * content entry has a page. Bulk operations name a count, not an entry.
+ */
+export function activityHref(activity: Pick<RecentActivity, "action" | "details" | "entity_type" | "entity_slug" | "entity_id">): string | null {
+  if (activity.entity_type !== "content" || !activity.entity_slug || !activity.entity_id) return null
+  if (NO_DESTINATION_ACTIONS.has(activity.action) || activity.details?.op === "bulk") return null
+  return `/content/${activity.entity_slug}/${activity.entity_id}`
+}
+
 /**
  * What an activity row is about. `details` is a free-form JSON blob that the API stores exactly as
  * it received it, so a title or name is only used when it really is text: anything else would

@@ -3,13 +3,45 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from "vitest"
-import { activityTarget } from "../../utils/activity-target"
+import { activityHref, activityTarget } from "../../utils/activity-target"
 
-type Activity = Parameters<typeof activityTarget>[0]
+type Activity = Parameters<typeof activityHref>[0]
 
 function activity(overrides: Partial<Activity> = {}): Activity {
-  return { details: null, entity_slug: "posts", entity_id: "0b8e7c1e-4f55-4c36-9f7a-5d3f7c1a2b10", ...overrides }
+  return { action: "update", entity_type: "content", details: null, entity_slug: "posts", entity_id: "0b8e7c1e-4f55-4c36-9f7a-5d3f7c1a2b10", ...overrides }
 }
+
+describe("activityHref", () => {
+  it("points a content entry at its page", () => {
+    const row = activity()
+
+    expect(activityHref(row)).toBe("/content/posts/0b8e7c1e-4f55-4c36-9f7a-5d3f7c1a2b10")
+  })
+
+  it.each(["delete", "purge", "trash", "bulk_update"] as const)("has no page after %s", (action) => {
+    const row = activity({ action })
+
+    expect(activityHref(row)).toBeNull()
+  })
+
+  it("has no page for a bulk operation reported as an update", () => {
+    const row = activity({ details: { op: "bulk", count: 3 } })
+
+    expect(activityHref(row)).toBeNull()
+  })
+
+  it("has no page for rows that are not content (media, users)", () => {
+    const row = activity({ entity_type: "media" })
+
+    expect(activityHref(row)).toBeNull()
+  })
+
+  it("has no page when the row names no seed", () => {
+    const row = activity({ entity_slug: null })
+
+    expect(activityHref(row)).toBeNull()
+  })
+})
 
 describe("activityTarget", () => {
   it("names the entry by its title when the details carry one", () => {

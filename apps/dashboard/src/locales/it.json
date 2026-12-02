@@ -7,7 +7,13 @@
       "delete": "Elimina",
       "back": "Indietro",
       "close": "Chiudi",
-      "confirm": "Conferma"
+      "confirm": "Conferma",
+      "moveUp": "Sposta su",
+      "moveDown": "Sposta giù",
+      "remove": "Rimuovi",
+      "increaseValue": "Aumenta valore",
+      "decreaseValue": "Riduci valore",
+      "moreActions": "Altre azioni"
     },
     "saving": "Salvataggio...",
     "deleting": "Eliminazione...",
@@ -27,7 +33,19 @@
     "previous": "Precedente",
     "selectedOfTotal_one": "{{selected}} di {{total}} selezionata",
     "selectedOfTotal_other": "{{selected}} di {{total}} selezionate",
-    "next": "Successivo"
+    "next": "Successivo",
+    "pagination": {
+      "label": "Paginazione",
+      "previous": "Precedente",
+      "next": "Successivo",
+      "previousPage": "Vai alla pagina precedente",
+      "nextPage": "Vai alla pagina successiva",
+      "morePages": "Altre pagine"
+    },
+    "breadcrumb": {
+      "label": "Percorso di navigazione",
+      "more": "Altro"
+    }
   },
   "status": {
     "published": "Pubblicato",
@@ -496,7 +514,17 @@
     "blockCode": "Blocco codice",
     "blockquote": "Citazione",
     "divider": "Divisore",
-    "listMenu": "Lista"
+    "listMenu": "Lista",
+    "link": "Link",
+    "insertLink": "Inserisci link",
+    "linkUrlPlaceholder": "Inserisci l'URL",
+    "linkTextLabel": "Testo visualizzato (facoltativo)",
+    "linkTextPlaceholder": "Inserisci il testo da mostrare",
+    "linkNewTab": "Apri in una nuova scheda",
+    "image": "Immagine",
+    "insertImage": "Inserisci immagine",
+    "selectImage": "Seleziona immagine",
+    "uploadImageDescription": "Carica un'immagine dal tuo computer"
   },
   "settings": {
     "title": "Impostazioni",
@@ -1709,7 +1737,8 @@
         "variableNameReserved": "Questo nome è riservato dal motore di template",
         "webhookHttpsRequired": "Sono consentiti solo URL HTTPS",
         "webhookPrivateHostBlocked": "Gli host privati, di loopback e link-local non sono consentiti"
-      }
+      },
+      "removeTrigger": "Rimuovi trigger"
     },
     "triggers": {
       "create": "Creazione contenuto",
@@ -1778,7 +1807,8 @@
       "set_variable": "Imposta variabile",
       "variableName": {
         "label": "Nome variabile",
-        "hint": "Solo lettere, numeri e underscore. Es: cliente, ordini_attivi"
+        "hint": "Solo lettere, numeri e underscore. Es: cliente, ordini_attivi",
+        "placeholder": "cliente"
       },
       "source": {
         "label": "Sorgente",
@@ -1798,7 +1828,11 @@
       "filterTemplateHint": "I valori possono usare template: {{this.field}}, {{variable.field}}",
       "templateHintTitle": "Accesso nel template",
       "hintCollection": "{{varname}}                          → oggetto ricco\n{{varname.firstone.field}}           → primo record\n{{varname.count}}                    → numero di record\n{{varname.sum.field}}                → somma colonna\n{{varname.count.(status=active)}}    → count filtrato",
-      "hintFixed": "{{varname}}                          → intero oggetto (o null)\n{{varname.field}}                    → valore colonna"
+      "hintFixed": "{{varname}}                          → intero oggetto (o null)\n{{varname.field}}                    → valore colonna",
+      "removeHeader": "Rimuovi intestazione",
+      "removeFilter": "Rimuovi filtro",
+      "removeFieldMap": "Rimuovi mappatura",
+      "removeAction": "Rimuovi azione"
     },
     "toast": {
       "created": "Automazione creata",
@@ -1840,7 +1874,8 @@
         "isempty": "è vuoto",
         "isnotempty": "non è vuoto",
         "matches": "corrisponde a regex"
-      }
+      },
+      "removeCondition": "Rimuovi condizione"
     }
   },
   "backrefs": {

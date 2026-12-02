@@ -40,7 +40,7 @@ export function SidebarPreview({ groupLabel, items, before, after, hidden }: Sid
               >
                 <Icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                <span className="font-mono text-xs tabular-nums opacity-70">{item.order}</span>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">{item.order}</span>
               </li>
             )
             // As in the sidebar, the description shows up when hovering the entry.

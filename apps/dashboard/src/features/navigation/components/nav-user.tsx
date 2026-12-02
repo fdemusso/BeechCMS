@@ -82,7 +82,10 @@ export function NavUser({
               </Avatar>
               <div className="grid min-w-0 flex-1 text-left text-sm leading-tight transition-opacity duration-(--duration-enter) group-data-[collapsible=icon]:opacity-0">
                 <span className="truncate font-medium">{user.name}</span>
-                <span className="truncate text-xs opacity-60">{user.email}</span>
+                {/* Same text twice answers nothing: the email shows only when the name says something else. */}
+                {user.email && user.email !== user.name && (
+                  <span className="truncate text-xs text-muted-foreground">{user.email}</span>
+                )}
               </div>
               <More className="ml-auto size-4 shrink-0 rotate-90 text-muted-foreground transition-opacity duration-(--duration-enter) group-data-[collapsible=icon]:opacity-0" />
             </SidebarMenuButton>

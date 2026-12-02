@@ -405,6 +405,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
                   size="icon"
                   className="size-8"
                   onClick={() => handleReorder(index, "up")}
+                  aria-label={t("common.action.moveUp")}
                   disabled={index === 0 || isBusy}
                 >
                   <ArrowUp className="size-4" />
@@ -415,6 +416,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
                   size="icon"
                   className="size-8"
                   onClick={() => handleReorder(index, "down")}
+                  aria-label={t("common.action.moveDown")}
                   disabled={index === assets.length - 1 || isBusy}
                 >
                   <ArrowDown className="size-4" />
@@ -425,6 +427,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
                   size="icon"
                   className="size-8"
                   onClick={() => handleRemoveAt(index)}
+                  aria-label={t("common.action.remove")}
                   disabled={isBusy}
                 >
                   <X className="size-4" />

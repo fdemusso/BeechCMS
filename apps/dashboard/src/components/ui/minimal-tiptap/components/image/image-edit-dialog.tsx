@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/react"
 import type { VariantProps } from "class-variance-authority"
 import type { toggleVariants } from "@/components/ui/toggle"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 import { Image as ImageIcon } from '@/components/icons'
 import { ToolbarButton } from "../toolbar-button"
 import {
@@ -23,6 +24,7 @@ interface ImageEditDialogProps extends VariantProps<typeof toggleVariants> {
 }
 
 const ImageEditDialog = ({ editor, size, variant }: ImageEditDialogProps) => {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
   return (
@@ -30,8 +32,8 @@ const ImageEditDialog = ({ editor, size, variant }: ImageEditDialogProps) => {
       <DialogTrigger asChild>
         <ToolbarButton
           isActive={editor.isActive("image")}
-          tooltip="Image"
-          aria-label="Insert image"
+          tooltip={t("editor.image")}
+          aria-label={t("editor.insertImage")}
           size={size}
           variant={variant}
         >
@@ -40,9 +42,9 @@ const ImageEditDialog = ({ editor, size, variant }: ImageEditDialogProps) => {
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Select image</DialogTitle>
+          <DialogTitle>{t("editor.selectImage")}</DialogTitle>
           <DialogDescription className="sr-only">
-            Upload an image from your computer
+            {t("editor.uploadImageDescription")}
           </DialogDescription>
         </DialogHeader>
         <ImageEditBlock editor={editor} close={() => setOpen(false)} />
