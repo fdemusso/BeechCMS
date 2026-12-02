@@ -95,7 +95,7 @@ export function PieChartWidget({ config, title }: { config: PieChartConfig; titl
             </li>
           ))}
           {moreCount > 0 && (
-            <li className="text-muted-foreground/70">{t("dashboard.widgets.chart.more", { count: moreCount })}</li>
+            <li className="text-muted-foreground">{t("dashboard.widgets.chart.more", { count: moreCount })}</li>
           )}
         </ul>
       </div>

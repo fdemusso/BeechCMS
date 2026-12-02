@@ -44,7 +44,7 @@ export function SetupChecklistWidget({ variant = "full" }: SetupChecklistWidgetP
         <button
           onClick={() => { localStorage.setItem(DISMISS_KEY, "1"); setDismissed(true) }}
           className="text-status-live-foreground hover:text-status-live-foreground"
-          aria-label="Dismiss"
+          aria-label={t("common.action.close")}
         >
           <X className="size-4" />
         </button>
@@ -141,7 +141,7 @@ function ChecklistItemFull({ done, label, hint, action }: {
     <li className="flex items-start gap-2.5">
       {done
         ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-live" />
-        : <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground/50" />
+        : <Circle className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       }
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm", done ? "text-muted-foreground line-through" : "text-foreground")}>

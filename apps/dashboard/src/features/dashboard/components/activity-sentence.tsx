@@ -3,6 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import { Trans } from "react-i18next"
+import { Link } from "react-router-dom"
+import { cn } from "@/lib/utils"
 
 interface ActivitySentenceProps {
   /** Backend action enum value (`create`, `discard_draft`, …): the last-but-one segment of the i18n key. */
@@ -12,13 +14,15 @@ interface ActivitySentenceProps {
   className?: string
   userClassName?: string
   targetClassName?: string
+  /** Where the target lives; when set, the target is a link (it needs a Router above), otherwise plain text. */
+  targetHref?: string | null
 }
 
 /**
  * One full, translatable sentence for an activity row ("{user} moved {target} to the Trash"). The verb
  * and the two highlighted parts live in a single string, so each locale decides word order.
  */
-export function ActivitySentence({ action, user, target, className, userClassName, targetClassName }: ActivitySentenceProps) {
+export function ActivitySentence({ action, user, target, className, userClassName, targetClassName, targetHref }: ActivitySentenceProps) {
   return (
     <span className={className}>
       <Trans
@@ -30,7 +34,9 @@ export function ActivitySentence({ action, user, target, className, userClassNam
         shouldUnescape
         components={{
           user: <span className={userClassName} />,
-          target: <span className={targetClassName} />,
+          target: targetHref
+            ? <Link to={targetHref} className={cn(targetClassName, "underline underline-offset-2")} />
+            : <span className={targetClassName} />,
         }}
       />
     </span>

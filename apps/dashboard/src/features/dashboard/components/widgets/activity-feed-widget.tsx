@@ -11,7 +11,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
 import { useRecentActivity } from "../../hooks/use-dashboard-stats"
-import { activityTarget } from "../../utils/activity-target"
+import { activityHref, activityTarget } from "../../utils/activity-target"
 import { ActivitySentence } from "../activity-sentence"
 import { cn } from "@/lib/utils"
 import { WidgetEmpty } from "./_parts/widget-empty"
@@ -98,10 +98,11 @@ export function ActivityFeedWidget({ seedSlug, variant = "feed", title }: Activi
                   action={log.action}
                   user={displayName(log.user_name, log.user_email)}
                   target={activityTarget(log)}
+                  targetHref={activityHref(log)}
                   userClassName="font-medium text-foreground"
                   targetClassName="font-medium text-foreground"
                 />
-                <span className="text-xs text-muted-foreground/60 shrink-0">{relativeTime(log.created_at)}</span>
+                <span className="text-xs text-muted-foreground shrink-0">{relativeTime(log.created_at)}</span>
               </li>
             ))}
           </ul>
@@ -139,11 +140,12 @@ export function ActivityFeedWidget({ seedSlug, variant = "feed", title }: Activi
                       action={log.action}
                       user={displayName(log.user_name, log.user_email)}
                       target={activityTarget(log)}
+                      targetHref={activityHref(log)}
                       userClassName="font-medium text-foreground"
                       targetClassName="font-medium text-foreground"
                     />
                   </p>
-                  <p className="text-xs text-muted-foreground/70">{relativeTime(log.created_at)}</p>
+                  <p className="text-xs text-muted-foreground">{relativeTime(log.created_at)}</p>
                 </div>
               </li>
             )

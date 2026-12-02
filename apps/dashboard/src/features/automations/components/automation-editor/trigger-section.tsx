@@ -77,6 +77,7 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
                     size="icon"
                     className="size-8 shrink-0 text-status-danger-foreground/60 hover:text-status-danger-foreground"
                     onClick={() => remove(index)}
+                    aria-label={t('automations.editor.removeTrigger')}
                   >
                     <X className="size-3.5" />
                   </Button>

@@ -84,7 +84,7 @@ const FieldItem = React.memo(function FieldItem({ tabId, sectionId, columnId, br
       <button
         type="button"
         aria-label={t('layoutBuilder.dragHandle')}
-        className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded-control text-muted-foreground/60 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded-control text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
         {...attributes}
         {...listeners}
       >
@@ -249,7 +249,7 @@ export const ColumnCard = React.memo(function ColumnCard({
       reorderable={reorderable}
       dragLabel={translate('layoutBuilder.drag.column')}
       // As small and quiet as the strip beside a field, and unrelated to the dashboard builder's handle.
-      handleClassName="-top-2 rounded-control px-2 text-muted-foreground/60 hover:bg-muted hover:text-muted-foreground"
+      handleClassName="-top-2 rounded-control px-2 text-muted-foreground hover:bg-muted hover:text-muted-foreground"
       handleIconClassName="size-4 rotate-90"
       gap={0.5}
       footer={

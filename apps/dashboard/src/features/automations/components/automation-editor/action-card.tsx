@@ -50,7 +50,7 @@ export function ActionCard({ index, total, seedBranches, seedSlug, onRemove, onM
             className="size-6"
             onClick={onMoveUp}
             disabled={index === 0}
-            aria-label="Move up"
+            aria-label={t('common.action.moveUp')}
           >
             <ChevronUp className="size-3.5" />
           </Button>
@@ -61,7 +61,7 @@ export function ActionCard({ index, total, seedBranches, seedSlug, onRemove, onM
             className="size-6"
             onClick={onMoveDown}
             disabled={index === total - 1}
-            aria-label="Move down"
+            aria-label={t('common.action.moveDown')}
           >
             <ChevronDown className="size-3.5" />
           </Button>
@@ -71,7 +71,7 @@ export function ActionCard({ index, total, seedBranches, seedSlug, onRemove, onM
             size="icon"
             className="size-6 text-status-danger-foreground hover:text-status-danger-foreground"
             onClick={onRemove}
-            aria-label="Remove action"
+            aria-label={t('automations.actions.removeAction')}
           >
             <X className="size-3.5" />
           </Button>

@@ -1,13 +1,15 @@
 import * as React from "react"
 import { Slot } from "radix-ui"
+import { useTranslation } from "react-i18next"
 
 import { cn } from "@/lib/utils"
 import { ChevronRight as ChevronRightIcon, More as MoreHorizontalIcon } from '@/components/icons'
 
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
+  const { t } = useTranslation()
   return (
     <nav
-      aria-label="breadcrumb"
+      aria-label={t("common.breadcrumb.label")}
       data-slot="breadcrumb"
       className={cn(className)}
       {...props}
@@ -93,6 +95,7 @@ function BreadcrumbEllipsis({
   className,
   ...props
 }: React.ComponentProps<"span">) {
+  const { t } = useTranslation()
   return (
     <span
       data-slot="breadcrumb-ellipsis"
@@ -106,7 +109,7 @@ function BreadcrumbEllipsis({
     >
       <MoreHorizontalIcon
       />
-      <span className="sr-only">More</span>
+      <span className="sr-only">{t("common.breadcrumb.more")}</span>
     </span>
   )
 }

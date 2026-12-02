@@ -69,7 +69,7 @@ export function LocaleSwitcher({ locales, defaultLocale, activeLocale, completio
             >
               <span className="font-medium">{locale.toUpperCase()}</span>
               {locale === defaultLocale && (
-                <span className="text-xs opacity-70 font-normal">
+                <span className="text-xs text-muted-foreground font-normal">
                   {t("content.editor.localization.default.badge")}
                 </span>
               )}

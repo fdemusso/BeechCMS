@@ -7,7 +7,13 @@
       "delete": "Löschen",
       "back": "Zurück",
       "close": "Schließen",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Entfernen",
+      "increaseValue": "Wert erhöhen",
+      "decreaseValue": "Wert verringern",
+      "moreActions": "Weitere Aktionen"
     },
     "saving": "Wird gespeichert...",
     "deleting": "Wird gelöscht...",
@@ -27,7 +33,19 @@
     "previous": "Zurück",
     "selectedOfTotal_one": "{{selected}} von {{total}} ausgewählt",
     "selectedOfTotal_other": "{{selected}} von {{total}} ausgewählt",
-    "next": "Weiter"
+    "next": "Weiter",
+    "pagination": {
+      "label": "Seitennavigation",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "previousPage": "Zur vorherigen Seite",
+      "nextPage": "Zur nächsten Seite",
+      "morePages": "Weitere Seiten"
+    },
+    "breadcrumb": {
+      "label": "Brotkrümelnavigation",
+      "more": "Mehr"
+    }
   },
   "status": {
     "published": "Veröffentlicht",
@@ -496,7 +514,17 @@
     "blockCode": "Codeblock",
     "blockquote": "Zitat",
     "divider": "Trennlinie",
-    "listMenu": "Liste"
+    "listMenu": "Liste",
+    "link": "Link",
+    "insertLink": "Link einfügen",
+    "linkUrlPlaceholder": "URL eingeben",
+    "linkTextLabel": "Anzeigetext (optional)",
+    "linkTextPlaceholder": "Anzeigetext eingeben",
+    "linkNewTab": "In neuem Tab öffnen",
+    "image": "Bild",
+    "insertImage": "Bild einfügen",
+    "selectImage": "Bild auswählen",
+    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1709,7 +1737,8 @@
         "variableNameReserved": "Dieser Name ist von der Template-Engine reserviert",
         "webhookHttpsRequired": "Nur HTTPS-URLs sind erlaubt",
         "webhookPrivateHostBlocked": "Private, Loopback- und Link-Local-Hosts sind nicht erlaubt"
-      }
+      },
+      "removeTrigger": "Trigger entfernen"
     },
     "triggers": {
       "create": "Eintrag erstellt",
@@ -1778,7 +1807,8 @@
       "set_variable": "Variable setzen",
       "variableName": {
         "label": "Variablenname",
-        "hint": "Nur Buchstaben, Zahlen und Unterstriche. Z. B.: kunde, aktive_bestellungen"
+        "hint": "Nur Buchstaben, Zahlen und Unterstriche. Z. B.: kunde, aktive_bestellungen",
+        "placeholder": "kunde"
       },
       "source": {
         "label": "Quelle",
@@ -1798,7 +1828,11 @@
       "filterTemplateHint": "Werte können Vorlagen verwenden: {{this.field}}, {{variable.field}}",
       "templateHintTitle": "Template-Zugriff",
       "hintCollection": "{{varname}}                          → vollständiges Objekt\n{{varname.firstone.field}}           → Feld des ersten Datensatzes\n{{varname.count}}                    → Zeilenanzahl\n{{varname.sum.field}}                → Spaltensumme\n{{varname.count.(status=active)}}    → gefilterte Anzahl",
-      "hintFixed": "{{varname}}                          → gesamtes Objekt (oder null)\n{{varname.field}}                    → Spaltenwert"
+      "hintFixed": "{{varname}}                          → gesamtes Objekt (oder null)\n{{varname.field}}                    → Spaltenwert",
+      "removeHeader": "Header entfernen",
+      "removeFilter": "Filter entfernen",
+      "removeFieldMap": "Zuordnung entfernen",
+      "removeAction": "Aktion entfernen"
     },
     "toast": {
       "created": "Automatisierung erstellt",
@@ -1840,7 +1874,8 @@
         "isempty": "ist leer",
         "isnotempty": "ist nicht leer",
         "matches": "entspricht Regex"
-      }
+      },
+      "removeCondition": "Bedingung entfernen"
     }
   },
   "backrefs": {

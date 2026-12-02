@@ -25,6 +25,9 @@
 //   D7  colour literal in code (style={{ color: "#fff" }})     -> a CSS variable
 //   D8  literal animation duration (duration-100)              -> duration-(--duration-enter / --duration-exit)
 //   D9  status tint by opacity (bg-status-danger/5)            -> bg-status-danger-soft
+//   D10 icon-only Button without an accessible name            -> aria-label={t("…")}
+//   D11 string literal in aria-label / placeholder             -> t("area.key")
+//   D12 opacity or alpha on text (text-xs opacity-60, text-muted-foreground/60) -> text-muted-foreground
 
 import { readFileSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -54,6 +57,9 @@ const RULES = {
   D7: { severity: 'error', title: 'colour literal in code' },
   D8: { severity: 'error', title: 'literal animation duration' },
   D9: { severity: 'error', title: 'status tint built from an opacity' },
+  D10: { severity: 'error', title: 'icon-only Button without a name' },
+  D11: { severity: 'error', title: 'string literal in an attribute' },
+  D12: { severity: 'error', title: 'opacity or alpha on text' },
 }
 
 const PALETTE = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone'
@@ -236,6 +242,23 @@ const lineOf = (text, index) => {
   return line
 }
 
+/** Reads a JSX opening tag from just after its name to its closing `>`, skipping braces and quotes. */
+function readOpeningTag(code, from) {
+  let i = from
+  let depth = 0
+  let quote = ''
+  while (i < code.length) {
+    const c = code[i]
+    if (quote) { if (c === quote) quote = ''; i++; continue }
+    if (c === '"' || c === "'" || (c === '`' && depth > 0)) quote = c
+    else if (c === '{') depth++
+    else if (c === '}') depth--
+    else if (c === '>' && depth === 0) break
+    i++
+  }
+  return { attrs: code.slice(from, i), end: i + 1, selfClosing: code[i - 1] === '/' }
+}
+
 function lint(file) {
   const original = readFileSync(file, 'utf8')
   const originalLines = original.split('\n')
@@ -344,6 +367,31 @@ function lint(file) {
       report('D4', at, token, { fix: `'${prefix}-${value}' is not a declared token. Declare --color-${value} in index.css or use an existing one.`, bucket: `${prefix}-${value}` })
     }
   }
+
+  // D10: a Button sized "icon" shows no text, so it needs aria-label, title or an sr-only child
+  for (const m of code.matchAll(/<(Button|button)\b/g)) {
+    const { attrs, end, selfClosing } = readOpeningTag(code, m.index + m[0].length)
+    if (!/\bsize=(?:"|\{\s*["'`])icon/.test(attrs) || /\{\s*\.\.\./.test(attrs)) continue
+    if (/\baria-label(?:ledby)?=|\btitle=/.test(attrs)) continue
+    const closing = selfClosing ? -1 : code.indexOf(`</${m[1]}>`, end)
+    if (closing !== -1 && /sr-only|aria-label/.test(code.slice(end, closing))) continue
+    report('D10', m.index, `<${m[1]} size="icon">`, { fix: 'An icon-only button has no text for a screen reader: add aria-label={t("…")}. See _config/design_system.html#rules (an icon means what it does).', bucket: 'icon-button' })
+  }
+
+  // D11: visible or announced text goes through t()
+  for (const m of code.matchAll(/\b(aria-label|placeholder)=(["'])([^"'{}\n]*[A-Za-z]{2,}[^"'{}\n]*)\2/g)) {
+    if (/^[\w.@:/#?=&%+-]+$/.test(m[3]) && /[./@:#]/.test(m[3])) continue // url, email, path
+    report('D11', m.index, `${m[1]}="${m[3].slice(0, 30)}"`, { fix: `Use ${m[1]}={t("area.key")} with the key in the locale files.`, bucket: m[1] })
+  }
+
+  // D12: secondary text is text-muted-foreground, not a thinned foreground
+  code.split('\n').forEach((text, i) => {
+    const thinned = /(^|[\s"'`])(opacity-\d+|(?:dark:)?text-(?:muted-)?foreground\/\d+)(?=[\s"'`]|$)/.test(text)
+    if (!thinned || !/(^|[\s"'`])text-(xs|sm|base)(?=[\s"'`]|$)/.test(text)) return
+    if (/disabled|pointer-events|data-\[|group-|peer-/.test(text)) return
+    const index = code.split('\n').slice(0, i).reduce((sum, row) => sum + row.length + 1, 0)
+    report('D12', index, text.trim().slice(0, 50), { fix: 'Use text-muted-foreground for secondary text; opacity lowers contrast unchecked. See _config/design_system.html#lookup.', bucket: 'opacity-text' })
+  })
 
   // var(--x) that nothing defines
   for (const m of code.matchAll(/var\(\s*(--[A-Za-z0-9_-]+)/g)) {

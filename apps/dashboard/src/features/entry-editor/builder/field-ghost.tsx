@@ -134,6 +134,7 @@ function TagsGhost() {
     <div className="flex items-center gap-1.5">
       <Skeleton className="h-6 w-16 rounded-full" />
       <Skeleton className="h-6 w-12 rounded-full" />
+      {/* design-ok: disabled skeleton placeholder, not interactive */}
       <Button type="button" variant="outline" size="icon-xs" disabled className="size-6 rounded-full">
         <Plus className="size-3.5" />
       </Button>
