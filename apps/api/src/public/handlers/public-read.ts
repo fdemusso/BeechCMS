@@ -5,7 +5,7 @@
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { checkPublicOperation } from '../validation/access-policy'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail } from '../errors/problem-details'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, isD1OverloadError, serviceOverloadedProblem } from '../errors/problem-details'
 import { resolveEdgeCache, withCachedResponse } from '../utils/cache-utils'
 import { readSingleEntry } from './read-single'
 import { readListEntries } from './read-list'
@@ -66,6 +66,7 @@ export async function publicReadHandler(context: Context<AppEnv>) {
     if (error instanceof Error && error.message.startsWith('Invalid include:')) {
       return publicProblem(context, { type: 'invalid-include', title: 'Invalid Include', status: 400, detail: error.message })
     }
+    if (isD1OverloadError(error)) return serviceOverloadedProblem(context)
     console.error('Public read error:', error)
     return publicProblem(context, { type: 'internal-server-error', title: 'Internal Server Error', status: 500, detail: internalErrorDetail(context.env, error) })
   }

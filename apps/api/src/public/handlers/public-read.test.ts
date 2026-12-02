@@ -396,5 +396,19 @@ describe('public-read module', () => {
       expect(body.type).toBe('https://beechcms.dev/problems/internal-server-error')
       expect(body.title).toBe('Internal Server Error')
     })
+
+    it('returns 503 with Retry-After when D1 reports it is overloaded', async () => {
+      const app = buildTestApp()
+      const overloaded = new Error('findById(posts, p-1): D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.')
+      vi.mocked(mockRepo.findById).mockRejectedValueOnce(overloaded)
+
+      const response = await app.request('/api/v1/public/posts?id=p-1', {}, { PUBLIC_PUBLISHED_ONLY: 'true' })
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('Retry-After')).toBe('5')
+      const body = await response.json<{ type: string; detail: string }>()
+      expect(body.type).toBe('https://beechcms.dev/problems/service-overloaded')
+      expect(body.detail).not.toContain('p-1')
+    })
   })
 })
