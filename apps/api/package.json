@@ -43,7 +43,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
-    "@aws-sdk/client-s3": "^3.1068.0",
+    "@aws-sdk/client-s3": "^3.1183.0",
     "@beechcms/search-client": "workspace:^0.4.0",
     "@beechcms/testing": "workspace:*",
     "@cloudflare/vitest-pool-workers": "^0.23.0",
