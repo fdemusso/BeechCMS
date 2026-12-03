@@ -42,5 +42,8 @@ export function createBeechBrowserClient<TRegistry = Record<string, unknown>>(
   }
 }
 
-/** Alias for createBeechBrowserClient */
+/**
+ * Alias for createBeechBrowserClient.
+ * @deprecated Same name as the read-and-write factory in `@beechcms/client/server`. Use `createBeechBrowserClient`.
+ */
 export const createBeechClient = createBeechBrowserClient

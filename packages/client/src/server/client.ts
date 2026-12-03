@@ -90,6 +90,9 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
   }
 }
 
-/** Alias for createBeechServerClient */
+/**
+ * Alias for createBeechServerClient.
+ * @deprecated Same name as the read-only factory in `@beechcms/client/browser`. Use `createBeechServerClient`.
+ */
 export const createBeechClient = createBeechServerClient
 

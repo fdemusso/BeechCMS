@@ -119,7 +119,10 @@ export interface SeedRegistryTypes {
   [key: string]: Record<string, unknown>
 }
 
-/** Browser Client Content Resource: Strictly Read-Only (no create/update). */
+/**
+ * Browser Client Content Resource: Strictly Read-Only (no create/update).
+ * @deprecated Unused: `BeechBrowserClient.collection()` returns a `FluentQuery`. Removed in the next breaking release.
+ */
 export interface BrowserContentResource<TRow> {
   list(query?: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<Listable<TRow>>>
   get(selector: { id: string } | { slug: string }, options?: RequestOptions): Promise<BeechResult<Single<TRow>>>
@@ -164,7 +167,10 @@ export interface BeechBrowserClient<TRegistry = SeedRegistryTypes> {
   collection<K extends keyof TRegistry & string>(seed: K): FluentQuery<TRegistry[K]>
 }
 
-/** Server Client Content Resource: Content mutation and query operations (create, update, list, get). */
+/**
+ * Server Client Content Resource: Content mutation and query operations (create, update, list, get).
+ * @deprecated Unused: `BeechServerClient.collection()` returns a `FluentQuery` with `create`/`update`. Removed in the next breaking release.
+ */
 export interface ServerContentResource<TRow> {
   list(query?: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<Listable<TRow>>>
   get(selector: { id: string } | { slug: string }, options?: RequestOptions): Promise<BeechResult<Single<TRow>>>
