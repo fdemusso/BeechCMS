@@ -317,7 +317,7 @@ The protected areas map to permissions an administrator can grant. Dashboard lay
 
 ### Content Not Visible
 - **Check the status badge**: Ensure the Fruit is truly **Published**, not saved as a **Draft** or **Scheduled** for a future date.
-- **Frontend caching**: Static website generators or CDNs may take 30–60 seconds to refresh cached pages. Try a hard refresh in your browser (`Cmd + Shift + R` or `Ctrl + F5`).
+- **Frontend caching**: BeechCMS shows a change on the very next read of the API, but a static website generator or a CDN in front of your site may keep serving the page it built earlier. Rebuild or revalidate the page, then try a hard refresh in your browser (`Cmd + Shift + R` or `Ctrl + F5`).
 - **Public Visibility**: Confirm with your admin that the Seed has `allowPublicRead` enabled.
 
 ### Upload Errors

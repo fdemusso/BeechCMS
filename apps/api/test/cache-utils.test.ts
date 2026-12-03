@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { resolveEdgeCache, withCachedResponse } from '../src/public/utils/cache-utils'
+import { resolveEdgeCache } from '../src/public/utils/cache-utils'
 import type { Context } from 'hono'
 
 describe('cache-utils', () => {
@@ -79,53 +79,6 @@ describe('cache-utils', () => {
       expect(result).not.toBeNull()
       expect(result?.cache).toBe(mockCache)
       expect(result?.executionCtx).toBe(mockCtx.executionCtx)
-    })
-  })
-
-  describe('withCachedResponse', () => {
-    it('returns response immediately if edgeCache is null', () => {
-      const response = new Response('ok')
-      const result = withCachedResponse(null, new Request('http://localhost'), response)
-      expect(result).toBe(response)
-    })
-
-    it('clones response, sets Cache-Control, and puts in cache via waitUntil', async () => {
-      const mockCache = {
-        put: vi.fn().mockResolvedValue(undefined)
-      }
-      const mockExecutionCtx = {
-        waitUntil: vi.fn()
-      }
-      const edgeCache = {
-        cache: mockCache as any,
-        executionCtx: mockExecutionCtx
-      }
-
-      const request = new Request('http://localhost')
-      const response = new Response('body text', {
-        status: 200,
-        headers: { 'X-Test': 'true' }
-      })
-
-      const result = withCachedResponse(edgeCache, request, response)
-      // The miss is served with the same Cache-Control as the cached copy (#1017), not the original response.
-      expect(result.headers.get('Cache-Control')).toBe('public, max-age=60')
-      expect(result.headers.get('X-Test')).toBe('true')
-      expect(mockExecutionCtx.waitUntil).toHaveBeenCalled()
-
-      // Extract the promise passed to waitUntil and wait for it
-      const cachedResponsePromise = mockExecutionCtx.waitUntil.mock.calls[0][0]
-      await cachedResponsePromise
-
-      expect(mockCache.put).toHaveBeenCalled()
-      const putArgs = mockCache.put.mock.calls[0]
-      expect(putArgs[0]).toBe(request)
-      
-      const cachedResponse = putArgs[1] as Response
-      expect(await cachedResponse.text()).toBe('body text')
-      expect(cachedResponse.status).toBe(200)
-      expect(cachedResponse.headers.get('Cache-Control')).toBe('public, max-age=60')
-      expect(cachedResponse.headers.get('X-Test')).toBe('true')
     })
   })
 })

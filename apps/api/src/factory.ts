@@ -24,7 +24,7 @@ import {
   publicRateLimitMiddleware,
   schemaRevisionMiddleware,
 } from './public'
-import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler } from '@beechcms/core'
+import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler, IContentRevisionRepository } from '@beechcms/core'
 import { repositoryMiddleware } from './middleware/repository.middleware'
 import { publicAuthRoutes, protectedRoutes } from './routes'
 import { seedRegistryMiddleware } from './middleware/seed-registry.middleware'
@@ -90,6 +90,8 @@ export interface BeechConfig {
   antivirusProvider?: IAntivirusProvider
   /** Test seam: replaces the waitUntil-backed scheduler. */
   scheduler?: IScheduler
+  /** Test seam: replaces the D1 reader of the revisions that key the public read cache. */
+  contentRevisionRepository?: IContentRevisionRepository
 }
 
 // --- Costanti e helper ---
@@ -128,6 +130,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     roleGuard: config.roleGuard,
     antivirusProvider: config.antivirusProvider,
     scheduler: config.scheduler,
+    contentRevisionRepository: config.contentRevisionRepository,
     bucket: config.bucket,
     clock: config.authProviders?.clock,
   }))
