@@ -8,7 +8,7 @@ that document, not a second copy of its rules.
 | Tier | What is real | What may be faked | Where it lives |
 |------|--------------|--------------------|-----------------|
 | **unit** | the module under test, its pure collaborators | anything crossing an I/O boundary (HTTP client, D1, R2, SMTP) | next to the source file, or `<slice>/test/unit/` |
-| **integration** | the full request path — Hono, every middleware, repositories, real D1 (`@cloudflare/vitest-pool-workers`) | `IClock`, `ITokenService` — nothing else | `<slice>/test/integration/` |
+| **integration** | the full request path — Hono, every middleware, repositories, real D1 (`@cloudflare/vitest-plugin`) | `IClock`, `ITokenService` — nothing else | `<slice>/test/integration/` |
 | **e2e** | everything, including a browser and a live API | nothing | top-level `e2e/` |
 
 ## Where a new test file goes
@@ -246,7 +246,7 @@ logins costs CPU time in proportion, not just latency.
 
 ## Integration testing with `@beechcms/testing`
 
-The `@beechcms/testing` package provides an in-process integration harness designed to run against real Cloudflare D1 databases inside `@cloudflare/vitest-pool-workers`. It eliminates repository mocks while keeping tests fast and deterministic.
+The `@beechcms/testing` package provides an in-process integration harness designed to run against real Cloudflare D1 databases inside `@cloudflare/vitest-plugin`. It eliminates repository mocks while keeping tests fast and deterministic.
 
 ### Core Principles
 
