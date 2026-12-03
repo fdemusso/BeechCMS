@@ -209,7 +209,7 @@ async function fetchPosts() {
     return
   }
 
-  const posts = result.data.data
+  const posts = result.data
   console.log('Published Posts:', posts)
 
   // Example: Convert TipTap richtext to HTML
@@ -238,7 +238,7 @@ const result = await client
   .page(1)
   .list()
 
-// A single entry by slug — .first() returns a 404 problem when nothing matches
+// A single entry by slug — .first() resolves null when nothing matches; .firstOrError() returns a 404 problem instead
 const post = await client.collection('posts').where({ slug: 'hello-world' }).first()
 
 // Pull related entries in the SAME request instead of an N+1 follow-up

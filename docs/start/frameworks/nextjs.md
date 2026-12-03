@@ -91,7 +91,7 @@ export default async function HomePage() {
     .limit(10)
     .list()
 
-  const articles = result.data ? result.data.data : []
+  const articles = result.data ?? []
 
   return (
     <main className="max-w-4xl mx-auto py-12 px-4">
@@ -151,7 +151,7 @@ interface ArticlePageProps {
 
 export async function generateStaticParams() {
   const result = await beech.collection('articles').limit(100).list()
-  const articles = result.data ? result.data.data : []
+  const articles = result.data ?? []
   return articles.map((article) => ({ slug: article.slug }))
 }
 
@@ -163,7 +163,7 @@ export default async function ArticleDetailPage({ params }: ArticlePageProps) {
     notFound()
   }
 
-  const article = result.data.data
+  const article = result.data
   const bodyHtml = renderRichText(article.body)
 
   return (

@@ -99,7 +99,7 @@ onMounted(async () => {
     if (result.error) {
       error.value = result.error.detail || 'Failed to load articles'
     } else if (result.data) {
-      articles.value = result.data.data
+      articles.value = result.data
     }
   } catch (err) {
     error.value = err instanceof Error ? err.message : 'Network error'

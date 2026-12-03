@@ -9,6 +9,7 @@ export type {
   RequestOptions,
   ListOptions,
   BeechResult,
+  BeechListResult,
   BeechProblem,
   BeechFilterOperator,
   FieldFilter,

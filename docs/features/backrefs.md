@@ -229,10 +229,10 @@ const result = await client
   .collection('articles')
   .where({ id: 'art_01' })
   .include(['author'])
-  .first()
+  .firstOrError()
 
 if (!result.error) {
-  const article = result.data.data as Article & { _includes?: { author?: Author } }
+  const article = result.data as Article & { _includes?: { author?: Author } }
   article.author              // the raw foreign key, unchanged
   article._includes?.author   // the expanded author entry
 }
