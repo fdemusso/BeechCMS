@@ -23,6 +23,10 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 - `POST /auth/login` can answer `200 { mfaRequired, challenge, expiresIn }` instead of a session, so a custom client must handle it: see [`POST /auth/login`](/reference/auth-endpoints#post-auth-login).
 - Webhook deliveries are signed over `${timestamp}.${rawBody}` and the `X-BeechCMS-Signature` header is now `t=<unix_sec>,v1=<hex>` (#1005). `verifyBeechWebhookSignature` in `@beechcms/client` rejects events outside a tolerance window (300 seconds by default), so a captured delivery can no longer be replayed. A receiver that checks an HMAC of the body alone must switch to the client helper or sign `timestamp.body` itself: see [Webhooks](/features/webhooks).
 
+### Deprecated
+
+- `@beechcms/client`: `createBeechClient` in `/browser` and `/server`, `BrowserContentResource` and `ServerContentResource` are deprecated and will be removed in the next breaking release (#1004). The alias meant a read-only client in one entrypoint and a read-and-write client in the other, and the two types were never used by either client. Use `createBeechBrowserClient` or `createBeechServerClient`: see [Client SDK](/reference/client-sdk).
+
 ### Upgrading
 
 1. Apply migrations `0047_user_mfa`, `0048_user_mfa_attempts` and `0049_refresh_token_confirmation_window`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.

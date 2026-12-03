@@ -34,11 +34,15 @@ npm install @beechcms/client
 
 | Entrypoint | Primary Purpose | Environment | Exposed Operations / Utilities |
 | :--- | :--- | :--- | :--- |
-| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `createBeechClient()`, `collection()` → `.list()` / `.first()` *(no mutation methods)* |
-| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `createBeechClient()`, `collection()` → `.list()` / `.first()` / `.create()` / `.update()` |
+| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.first()` *(no mutation methods)* |
+| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.first()` / `.create()` / `.update()` |
 | **`@beechcms/client/webhooks`** | Webhook Verification | Node.js, Edge Runtimes, Serverless | `verifyBeechWebhookSignature()`, `constructWebhookEvent<T>()`, `WebhookVerificationError`, `BEECH_SIGNATURE_HEADER` |
 | **`@beechcms/client/richtext`** | TipTap AST Rendering | Universal (Node, Edge, Browser) | `renderRichText()`, `renderRichTextHtml()`, `richTextToPlainText()`, `extractPlainText()`, `normalizeRichtextDocument()`, `escapeHtml()`, `isSafeUrl()` |
 | **`@beechcms/client`** | Core Types & Contracts | Universal | `buildSearchParams()`, `media()`, `mediaSrcSet()`, `BeechResult<T>`, `BeechProblem`, `RequestOptions`, `ListQuery`, `ListMeta`, Webhook utilities |
+
+::: tip Which entrypoint?
+The package root exports no client on purpose: the read-only and the read-and-write clients live in separate entrypoints so a secret key never ends up in a browser bundle. Import `createBeechBrowserClient` from `@beechcms/client/browser` or `createBeechServerClient` from `@beechcms/client/server`. The generic `createBeechClient` alias exists in both and is deprecated, because it means a different client in each.
+:::
 
 ---
 
@@ -72,7 +76,6 @@ The browser entrypoint is strictly read-only. It is designed for client-side web
 
 ```typescript
 import { createBeechBrowserClient } from '@beechcms/client/browser'
-// Alternatively: import { createBeechClient } from '@beechcms/client/browser'
 
 export const beech = createBeechBrowserClient({
   baseUrl: process.env.NEXT_PUBLIC_BEECH_API_URL || 'https://api.yourdomain.com',
@@ -310,7 +313,6 @@ The server entrypoint is intended for secure backend environments (Next.js Serve
 
 ```typescript
 import { createBeechServerClient } from '@beechcms/client/server'
-// Alternatively: import { createBeechClient } from '@beechcms/client/server'
 
 export const beechAdmin = createBeechServerClient({
   baseUrl: process.env.BEECH_API_URL || 'https://api.yourdomain.com',
