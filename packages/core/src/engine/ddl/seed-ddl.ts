@@ -17,6 +17,7 @@ import {
   generateEnableSoftDelete,
   indexableSearchBranches,
 } from './ddl.js'
+import { generateRevisionTable, generateRevisionTriggers } from './revision-ddl.js'
 
 /**
  * Full create-from-scratch statement set for a seed. Mirrors the CLI's buildStatements.
@@ -39,6 +40,8 @@ export function planCreateSeed(seed: Seed): string[] {
     const dj = generateJunctionDraftTable(seed, branch)
     if (dj) stmts.push(dj)
   }
+  // Last: the triggers name the content table and every junction table.
+  stmts.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
   return stmts
 }
 
@@ -103,6 +106,8 @@ export function planExtendSeed(
   }
   // CREATE INDEX IF NOT EXISTS — idempotent, safe to re-run
   statements.push(...generateIndexes(seed))
+  // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the revision cache existed.
+  statements.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
   return { statements, ftsRebuildNeeded }
 }
 
