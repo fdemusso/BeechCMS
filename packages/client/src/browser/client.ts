@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechBrowserClient, BeechBrowserClientConfig, Listable, ListQuery, Single, BeechProblem, BeechResult, RequestOptions } from '../types.js'
+import type { BeechBrowserClient, BeechBrowserClientConfig, Listable, ListQuery, RequestOptions } from '../types.js'
 import { FluentQueryBuilder, buildSearchParams } from '../query-builder.js'
 import { request, resolveBrowserConfig, verifySchemaFingerprint } from '../http.js'
+import { toFirstResult, toListResult } from '../result.js'
 
 export function createBeechBrowserClient<TRegistry = Record<string, unknown>>(
   config: BeechBrowserClientConfig,
@@ -21,7 +22,7 @@ export function createBeechBrowserClient<TRegistry = Record<string, unknown>>(
             params: buildSearchParams(q as ListQuery<Record<string, unknown>>),
             options,
           })
-          return verifySchemaFingerprint(httpConfig, res)
+          return toListResult(verifySchemaFingerprint(httpConfig, res))
         },
         first: async (q: ListQuery<TRow>, options?: RequestOptions) => {
           // to get first, we can just limit to 1
@@ -30,11 +31,7 @@ export function createBeechBrowserClient<TRegistry = Record<string, unknown>>(
             params: buildSearchParams(qFirst as ListQuery<Record<string, unknown>>),
             options,
           })
-          const checked = verifySchemaFingerprint(httpConfig, res)
-          if (checked.error) return checked as unknown as BeechResult<Single<TRow>>
-          const singleData = checked.data.data[0]
-          if (!singleData) return { data: null, error: { type: 'not_found', title: 'Not Found', status: 404, detail: 'No result' } as BeechProblem }
-          return { data: { data: singleData, meta: { seed: seed as string } }, error: null }
+          return toFirstResult(verifySchemaFingerprint(httpConfig, res))
         }
       }
       return new FluentQueryBuilder<TRow>(executor)

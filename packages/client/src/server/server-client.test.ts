@@ -54,7 +54,7 @@ describe('Server Client (@beechcms/client/server)', () => {
     const client = createBeechServerClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('articles').create({ title: 'New Article' })
     expect(res.error).toBeNull()
-    expect(res.data?.data.title).toBe('New Article')
+    expect(res.data?.title).toBe('New Article')
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.example.com/api/v1/public/articles/add',
       expect.objectContaining({
@@ -70,7 +70,7 @@ describe('Server Client (@beechcms/client/server)', () => {
     const client = createBeechServerClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('articles').update('p_1', { title: 'Updated' })
     expect(res.error).toBeNull()
-    expect(res.data?.data.title).toBe('Updated')
+    expect(res.data?.title).toBe('Updated')
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.example.com/api/v1/public/articles/edit/p_1',
       expect.objectContaining({
@@ -94,10 +94,22 @@ describe('Server Client (@beechcms/client/server)', () => {
     )
   })
 
-  it('first() returns a 404 BeechProblem when the list comes back empty', async () => {
+  it('first() returns data null and error null when the list comes back empty', async () => {
     const fetchMock = mockFetch(200, { data: [], meta: { seed: 'articles' } })
     const client = createBeechServerClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
     const res = await client.collection('articles').where({ id: 'missing' }).first()
+
+    expect(res.data).toBeNull()
+    expect(res.error).toBeNull()
+  })
+
+  it('firstOrError() returns a 404 not_found problem when the list comes back empty', async () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { seed: 'articles' } })
+    const client = createBeechServerClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
+    const res = await client.collection('articles').where({ id: 'missing' }).firstOrError()
+
     expect(res.data).toBeNull()
     expect(res.error).toEqual(expect.objectContaining({ status: 404, type: 'not_found' }))
   })
@@ -131,8 +143,7 @@ describe('Server Client (@beechcms/client/server)', () => {
     const client = createBeechServerClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('articles').create({ title: 'Legacy' })
     expect(res.error).toBeNull()
-    expect(res.data?.data).toEqual({ success: true, id: 'p_legacy', slug: 'legacy-entry' })
-    expect(res.data?.meta.seed).toBe('articles')
+    expect(res.data).toEqual({ success: true, id: 'p_legacy', slug: 'legacy-entry' })
   })
 
   it('forwards custom RequestOptions (headers, signal, next tags)', async () => {

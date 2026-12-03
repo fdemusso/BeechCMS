@@ -16,7 +16,7 @@ Every read goes through one entry point — `client.collection(seed)` — which 
 - **`@beechcms/client/server`**: Read and write client with mutation operations (`create`, `update`) merged onto the same fluent builder, secret-key authentication, and advanced fetch options (`next` cache tags, revalidation, AbortSignal). Deletion is intentionally omitted from public client scopes.
 - **`@beechcms/client/webhooks`**: Dedicated, zero-dependency submodule for HMAC-SHA256 signature verification (`verifyBeechWebhookSignature`), error handling (`WebhookVerificationError`), and strongly typed event deserialization (`constructWebhookEvent<T>`).
 - **`@beechcms/client/richtext`**: Isomorphic, zero-dependency TipTap AST HTML renderer (`renderRichText` / `renderRichTextHtml`), plain-text extractor (`richTextToPlainText` / `extractPlainText`), and AST normalizer/sanitizer utilities (`normalizeRichtextDocument`, `escapeHtml`, `isSafeUrl`).
-- **`@beechcms/client`**: Root entrypoint exporting shared contracts, TypeScript types (`BeechResult`, `BeechProblem`, `ListQuery`, `ListMeta`, `Listable`, `Single`, `RequestOptions`, `ListOptions`, `BeechClientBaseConfig`, `BeechBrowserClientConfig`, `BeechServerClientConfig`), query serializer (`buildSearchParams`), canonical media URL builders (`media`, `mediaSrcSet`), and re-exporting webhook signature utilities.
+- **`@beechcms/client`**: Root entrypoint exporting shared contracts, TypeScript types (`BeechResult`, `BeechListResult`, `BeechProblem`, `ListQuery`, `ListMeta`, `RequestOptions`, `ListOptions`, `BeechClientBaseConfig`, `BeechBrowserClientConfig`, `BeechServerClientConfig`), query serializer (`buildSearchParams`), canonical media URL builders (`media`, `mediaSrcSet`), and re-exporting webhook signature utilities.
 
 ---
 
@@ -34,11 +34,11 @@ npm install @beechcms/client
 
 | Entrypoint | Primary Purpose | Environment | Exposed Operations / Utilities |
 | :--- | :--- | :--- | :--- |
-| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.first()` *(no mutation methods)* |
-| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.first()` / `.create()` / `.update()` |
+| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.first()` / `.firstOrError()` *(no mutation methods)* |
+| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.first()` / `.firstOrError()` / `.create()` / `.update()` |
 | **`@beechcms/client/webhooks`** | Webhook Verification | Node.js, Edge Runtimes, Serverless | `verifyBeechWebhookSignature()`, `constructWebhookEvent<T>()`, `WebhookVerificationError`, `BEECH_SIGNATURE_HEADER` |
 | **`@beechcms/client/richtext`** | TipTap AST Rendering | Universal (Node, Edge, Browser) | `renderRichText()`, `renderRichTextHtml()`, `richTextToPlainText()`, `extractPlainText()`, `normalizeRichtextDocument()`, `escapeHtml()`, `isSafeUrl()` |
-| **`@beechcms/client`** | Core Types & Contracts | Universal | `buildSearchParams()`, `media()`, `mediaSrcSet()`, `BeechResult<T>`, `BeechProblem`, `RequestOptions`, `ListQuery`, `ListMeta`, Webhook utilities |
+| **`@beechcms/client`** | Core Types & Contracts | Universal | `buildSearchParams()`, `media()`, `mediaSrcSet()`, `BeechResult<T>`, `BeechListResult<T>`, `BeechProblem`, `RequestOptions`, `ListQuery`, `ListMeta`, Webhook utilities |
 
 ::: tip Which entrypoint?
 The package root exports no client on purpose: the read-only and the read-and-write clients live in separate entrypoints so a secret key never ends up in a browser bundle. Import `createBeechBrowserClient` from `@beechcms/client/browser` or `createBeechServerClient` from `@beechcms/client/server`. The generic `createBeechClient` alias exists in both and is deprecated, because it means a different client in each.
@@ -65,6 +65,60 @@ Server code that only reads can use the browser client with the publishable key.
 ### Migrating from `apiKey`
 
 `apiKey` was removed. Passing it throws `apiKey was removed: pass publishableKey to createBeechBrowserClient` (or `secretKey` / `createBeechServerClient`). For the Worker side, see [moving a 0.10.x project to publishable and secret keys](/build/cli-workflows#moving-a-0-10-x-project-to-publishable-and-secret-keys).
+
+---
+
+## Result Shape
+
+Every call resolves to `{ data, error }`, the same envelope as Supabase. `data` holds the thing you asked for, not a wrapper around it, so there is no `result.data.data`.
+
+| Call | `data` on success | `meta` on success | Nothing matched |
+| :--- | :--- | :--- | :--- |
+| `.list()` | `Row[]` | `ListMeta` (`total`, `page`, `limit`, `returned`, `seed`) | `data: []`, `error: null` |
+| `.first()` | `Row \| null` | none | `data: null`, `error: null` |
+| `.firstOrError()` | `Row` | none | `data: null`, `error:` a `404` `not_found` problem |
+| `.create()` / `.update()` | the stored `Row` | none | n/a |
+
+On failure `data` is `null` (and `meta` is `null` for `.list()`) and `error` is a [`BeechProblem`](#result-handling-rfc-9457-problem-details). Exactly one of `data` and `error` is set, except for `.first()` with no match, where both are `null`.
+
+```typescript
+const { data: posts, meta, error } = await beech.collection('articles').list()
+
+if (error) {
+  console.error(error.status, error.detail)
+} else {
+  console.log(`${posts.length} of ${meta.total} articles`) // posts: Article[], meta: ListMeta
+}
+```
+
+`.first()` treats "no match" as a normal answer, as Prisma's `findFirst` and Supabase's `maybeSingle()` do. Use `.firstOrError()` when a missing entry is a failure, for example a page that must render a 404:
+
+```typescript
+const { data: article, error } = await beech.collection('articles').where({ slug }).firstOrError()
+
+if (error?.status === 404) notFound()      // no entry with that slug
+if (error) throw new Error(error.detail)   // transport, authorization, schema drift
+article.title                              // Article, never null here
+```
+
+> [!NOTE]
+> The `404` from `.firstOrError()` is raised by the client when the list comes back empty. The server answered `200`. A `404` from the server itself, for example an unknown seed, also arrives in `error` with `status: 404`; the client-raised one carries `detail: 'No result'`.
+
+### Migrating from 0.11
+
+Results were `{ data: { data, meta }, error }`. They are now `{ data, meta, error }` for lists and `{ data, error }` for everything else.
+
+| Before (0.11) | Now |
+| :--- | :--- |
+| `result.data.data` after `.list()` | `result.data` |
+| `result.data.meta` after `.list()` | `result.meta` |
+| `result.data.data` after `.first()`, `.create()` or `.update()` | `result.data` |
+| `result.data.meta.seed` after a single read or a write | removed: you passed the seed to `collection()` |
+| `.first()` with no match: `error` is a `404` `not_found` problem | `data: null`, `error: null`. Use `.firstOrError()` to keep the `404` |
+| `BeechResult<Listable<T>>` | `BeechListResult<T>` |
+| `BeechResult<Single<T>>` | `BeechResult<T>` (or `BeechResult<T \| null>` for `.first()`) |
+
+`Listable<T>` and `Single<T>` still exist, but they describe the HTTP body of the [Public API](/reference/public-api), not what the client returns. The HTTP API itself did not change.
 
 ---
 
@@ -99,7 +153,7 @@ const result = await beech
   .list()
 
 if (!result.error) {
-  const { data: posts, meta } = result.data
+  const { data: posts, meta } = result
   console.log(`Loaded ${posts.length} of ${meta.total} posts:`, posts)
 } else {
   // Normalized RFC 9457 problem details
@@ -109,7 +163,7 @@ if (!result.error) {
 
 ### 2. Fetch a Single Entry by Slug or ID
 
-`.first()` applies `limit=1` and unwraps the list response into a `Single<T>`:
+`.first()` applies `limit=1` and resolves the row itself, or `null` when nothing matches:
 
 ```typescript
 // Lookup by URL slug
@@ -121,20 +175,23 @@ const idResult = await beech
   .where({ id: 'c7a82e9b-4321-4f8a-92bf-304918239012' })
   .first()
 
-if (!slugResult.error) {
-  const post = slugResult.data.data
-  console.log(post.title, post.body)
+if (slugResult.error) {
+  console.error(slugResult.error.detail)   // transport, authorization or validation failure
+} else if (slugResult.data === null) {
+  console.log('No article with that slug')  // not an error
+} else {
+  console.log(slugResult.data.title, slugResult.data.body)
 }
 ```
 
 > [!IMPORTANT]
-> An empty result is **not** `null`: `.first()` returns a `404` `BeechProblem` with `type: 'not_found'`. Branch on `result.error?.status === 404` to tell "no match" apart from a transport or authorization failure.
+> An empty result is **not** an error: `.first()` returns `data: null` with `error: null`. Use `.firstOrError()` when a missing entry should be a `404` `BeechProblem` with `type: 'not_found'`: see [Result Shape](#result-shape).
 
 ---
 
 ## Fluent Query Builder
 
-`collection(seed)` returns a `FluentQuery<TRow>`. Every method returns the same builder (chainable, mutating — one builder is one query), and nothing is sent until `.list()` or `.first()` is awaited.
+`collection(seed)` returns a `FluentQuery<TRow>`. Every method returns the same builder (chainable, mutating — one builder is one query), and nothing is sent until `.list()`, `.first()` or `.firstOrError()` is awaited.
 
 ### Method reference
 
@@ -150,8 +207,9 @@ if (!slugResult.error) {
 | `.limit(n)` | `limit` | Clamped to `100` by the serializer |
 | `.page(n)` | `page` | 1-based |
 | `.lang(code)` | `lang` | Response language for localized fields — a locale code or `'all'`. See [Localization](#localization-lang) |
-| `.list(options?)` | `GET /api/v1/public/:seed` | Resolves `BeechResult<Listable<TRow>>` |
-| `.first(options?)` | same, with `limit=1` | Resolves `BeechResult<Single<TRow>>` |
+| `.list(options?)` | `GET /api/v1/public/:seed` | Resolves `BeechListResult<TRow>`: rows at `data`, pagination at `meta` |
+| `.first(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow \| null>`: `null` when nothing matches |
+| `.firstOrError(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow>`: a `404` `not_found` problem in `error` when nothing matches |
 | `.build()` | — | Returns the `URLSearchParams` without issuing a request. Useful for debugging and cache keys |
 
 ```typescript
@@ -179,7 +237,7 @@ console.log(params.toString())
 > [!TIP]
 > **Scalar Equality Shorthand:** For simple equality filters, you can pass scalar values directly (e.g. `{ status: 'published' }` is automatically expanded to `{ status: { eq: 'published' } }` by the query builder).
 
-An invalid operator (`{ price: { bogus: 1 } }`) throws a `TypeError` at query serialization time — synchronously from `.build()` / `buildSearchParams()`, and as a rejected `Promise` from `.list()` / `.first()` — before any request leaves the process.
+An invalid operator (`{ price: { bogus: 1 } }`) throws a `TypeError` at query serialization time — synchronously from `.build()` / `buildSearchParams()`, and as a rejected `Promise` from `.list()` / `.first()` / `.firstOrError()` — before any request leaves the process.
 
 ```typescript
 // Combine several axes in one chain
@@ -202,10 +260,10 @@ const result = await beech
   .collection('posts')
   .where({ slug: 'my-first-post' })
   .include(['category_id', 'related_posts'])
-  .first()
+  .firstOrError()
 
 if (!result.error) {
-  const post = result.data.data as Post & {
+  const post = result.data as Post & {
     _includes?: { category_id?: Category; related_posts?: Post[] }
   }
 
@@ -232,10 +290,10 @@ const result = await beech
   .collection('products')
   .where({ slug: 'trail-shoe' })
   .lang('en')
-  .first()
+  .firstOrError()
 
 if (!result.error) {
-  result.data.data.name // 'Trail shoe' — or the default-locale value if no English translation exists
+  result.data.name // 'Trail shoe' — or the default-locale value if no English translation exists
 }
 ```
 
@@ -253,7 +311,7 @@ const list = await beechAdmin
 
 // Build a language switcher from every translation
 const all = await beech.collection('products').where({ slug: 'trail-shoe' }).lang('all').first()
-const names = (all.data?.data as unknown as { name: Record<string, string> } | undefined)?.name
+const names = (all.data as unknown as { name: Record<string, string> } | null)?.name
 // { it: 'Scarpa da trail', en: 'Trail shoe' }
 ```
 
@@ -345,7 +403,7 @@ const result = await beechAdmin.collection('articles').create({
 })
 
 if (!result.error) {
-  console.log('Created article with ID:', result.data.data.id)
+  console.log('Created article with ID:', result.data.id)
 } else {
   console.error('Validation or server error:', result.error.errors || result.error.detail)
 }
@@ -364,7 +422,7 @@ const result = await beechAdmin.collection('articles').update(
 )
 
 if (!result.error) {
-  console.log('Updated article successfully:', result.data.data)
+  console.log('Updated article successfully:', result.data)
 }
 ```
 
@@ -372,7 +430,7 @@ if (!result.error) {
 
 `RequestOptions` configures Next.js cache revalidation tags, fetch cache modes, abort signals, and custom HTTP headers. The query itself lives in the chain, so options are the **only** argument the terminal methods take:
 
-- `.list(options?)` and `.first(options?)` — options are the sole argument.
+- `.list(options?)`, `.first(options?)` and `.firstOrError(options?)` — options are the sole argument.
 - `.create(input, options?)` — **second** argument.
 - `.update(id, input, options?)` — **third** argument.
 
@@ -481,8 +539,8 @@ export const beech = createBeechBrowserClient<AppContentRegistry>({
 // Types are automatically inferred!
 const listRes = await beech.collection('articles').where({ status: 'published' }).list()
 if (!listRes.error) {
-  // listRes.data.data is typed as Article[]
-  const firstTitle = listRes.data.data[0].title
+  // listRes.data is typed as Article[]
+  const firstTitle = listRes.data[0].title
 }
 ```
 
@@ -591,10 +649,10 @@ import { renderRichText } from '@beechcms/client/richtext'
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const result = await beech.collection('articles').where({ slug }).first()
+  const result = await beech.collection('articles').where({ slug }).firstOrError()
   if (result.error) return <div>Post not found</div>
 
-  const post = result.data.data
+  const post = result.data
   const htmlContent = renderRichText(post.body)
 
   return (
@@ -623,13 +681,13 @@ console.log(plainSnippet)
 // Perfect for Next.js metadata:
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const result = await beech.collection('articles').where({ slug }).first()
+  const result = await beech.collection('articles').where({ slug }).firstOrError()
   if (result.error) return { title: 'Not Found' }
 
-  const snippet = richTextToPlainText(result.data.data.body).slice(0, 160)
+  const snippet = richTextToPlainText(result.data.body).slice(0, 160)
 
   return {
-    title: result.data.data.title,
+    title: result.data.title,
     description: snippet,
   }
 }
@@ -689,23 +747,23 @@ export function ArticleImage({ assetKey }: { assetKey: string }) {
 
 ## Result Handling & RFC 9457 Problem Details
 
-Both `@beechcms/client/browser` and `@beechcms/client/server` encapsulate network, HTTP (4xx/5xx), server validation, and schema-drift errors into a deterministic `BeechResult<T>` discriminated union (`{ data: T; error: null } | { data: null; error: BeechProblem }`). Requests **never throw on HTTP responses, server validation failures, or network errors**:
+Both `@beechcms/client/browser` and `@beechcms/client/server` encapsulate network, HTTP (4xx/5xx), server validation, and schema-drift errors into a deterministic discriminated union: `BeechResult<T>` (`{ data: T; error: null } | { data: null; error: BeechProblem }`), or `BeechListResult<T>` for `.list()`, which also carries `meta`. Requests **never throw on HTTP responses, server validation failures, or network errors**:
 
 > [!NOTE]
 > **Fail-fast programmer errors that throw/reject instead of returning `BeechResult`:**
 > - **Invalid client configuration** (`createBeechBrowserClient` / `createBeechServerClient`): throws `Error` / `TypeError` synchronously at creation.
 > - **Conflicting `.where()` operators** on the same field across chained calls: throws `Error` synchronously from `.where()`.
-> - **Unknown filter operators** (`{ price: { bogus: 1 } }`): throws `TypeError` at serialization time (synchronously from `.build()` / `buildSearchParams()`, or rejects the returned `Promise` from `.list()` / `.first()` before any HTTP request is sent).
+> - **Unknown filter operators** (`{ price: { bogus: 1 } }`): throws `TypeError` at serialization time (synchronously from `.build()` / `buildSearchParams()`, or rejects the returned `Promise` from `.list()` / `.first()` / `.firstOrError()` before any HTTP request is sent).
 > - **Invalid media helper arguments** (`media()` / `mediaSrcSet()`): throws `TypeError` synchronously.
 
 ```typescript
 const result = await beech.collection('articles').list()
 
 if (!result.error) {
-  // TypeScript narrows result to: { data: Listable<Article>, error: null }
-  console.log(result.data.data)
+  // TypeScript narrows result to: { data: Article[], meta: ListMeta, error: null }
+  console.log(result.data)
 } else {
-  // TypeScript narrows result to: { data: null, error: BeechProblem }
+  // TypeScript narrows result to: { data: null, meta: null, error: BeechProblem }
   console.error('HTTP Status:', result.error.status)
   console.error('Title:', result.error.title)
   console.error('Detail:', result.error.detail)
@@ -717,7 +775,7 @@ if (!result.error) {
 }
 ```
 
-Exactly one of `data` and `error` is set. Two client-side problem types complete the server's codes:
+Exactly one of `data` and `error` is set, except for `.first()` with no match, where both are `null`. Two client-side problem types complete the server's codes:
 
 | `type` | `status` | When |
 |---|---|---|

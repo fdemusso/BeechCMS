@@ -72,7 +72,7 @@ describe('request', () => {
 
     const res = await request({ ...baseConfig, fetch: fetchMock as unknown as typeof fetch }, 'GET', '/posts', {})
 
-    // BeechResult promises exactly one of data/error; { data: null, error: null } made callers crash on result.data.data.
+    // BeechResult promises exactly one of data/error; { data: null, error: null } made callers crash on the first property read of a null result.data.
     expect(res.data).toBeNull()
     expect(res.error).toMatchObject({ type: 'invalid-response', status: 200 })
     expect(res.error?.detail).toContain('baseUrl')

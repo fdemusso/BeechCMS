@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, Single, Listable, RelationSubquery } from './types.js'
+import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, BeechListResult, RelationSubquery } from './types.js'
+import { notFoundProblem } from './result.js'
 
 const OPERATORS = new Set<BeechFilterOperator>([
   'eq','neq','gt','gte','lt','lte','contains','not_contains','starts_with',
@@ -9,8 +10,8 @@ const OPERATORS = new Set<BeechFilterOperator>([
 ])
 
 export type QueryExecutor<TRow> = {
-  first(query: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<Single<TRow>>>
-  list(query: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<Listable<TRow>>>
+  first(query: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<TRow | null>>
+  list(query: ListQuery<TRow>, options?: RequestOptions): Promise<BeechListResult<TRow>>
 }
 
 function areFilterValuesEqual(a: unknown, b: unknown): boolean {
@@ -138,11 +139,18 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
     return this
   }
 
-  first(options?: RequestOptions): Promise<BeechResult<Single<TRow>>> {
+  first(options?: RequestOptions): Promise<BeechResult<TRow | null>> {
     return this.executor.first(this.query, options)
   }
 
-  list(options?: ListOptions): Promise<BeechResult<Listable<TRow>>> {
+  async firstOrError(options?: RequestOptions): Promise<BeechResult<TRow>> {
+    const res = await this.executor.first(this.query, options)
+    if (res.error) return res
+    if (res.data === null) return { data: null, error: notFoundProblem(), headers: res.headers }
+    return { data: res.data, error: null, headers: res.headers }
+  }
+
+  list(options?: ListOptions): Promise<BeechListResult<TRow>> {
     return this.executor.list(this.query, options)
   }
 

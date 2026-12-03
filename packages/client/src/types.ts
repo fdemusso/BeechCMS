@@ -61,7 +61,8 @@ export interface BeechProblem {
 }
 
 /**
- * Discriminated result returned by read and write operations.
+ * Discriminated result returned by `first()`, `firstOrError()`, `create()` and `update()`: the value is at
+ * `result.data`, errors at `result.error`. `list()` returns `BeechListResult`.
  *
  * Network failures, HTTP errors (4xx/5xx), server validation errors, and schema drift resolve to
  * `{ data: null, error: BeechProblem }` without throwing.
@@ -76,7 +77,17 @@ export type BeechResult<T> =
   | { data: T; error: null; headers?: Headers }
   | { data: null; error: BeechProblem; headers?: Headers }
 
+/**
+ * Discriminated result returned by `list()`: the rows are at `result.data` and the pagination metadata at
+ * `result.meta`. Both are `null` when `result.error` is set.
+ */
+export type BeechListResult<TRow> =
+  | { data: TRow[]; meta: ListMeta; error: null; headers?: Headers }
+  | { data: null; meta: null; error: BeechProblem; headers?: Headers }
+
+/** Wire body of a list response from the Public API. The client unwraps it: it is not what `list()` returns. */
 export type Listable<TRow> = { data: TRow[]; meta: ListMeta }
+/** Wire body of a create or update response from the Public API. The client unwraps it: it is not what `create()` returns. */
 export type Single<TRow>   = { data: TRow;   meta: { seed: string } }
 
 /** Ergonomic per-field comparator object → compiled to {field,op,value} server-side. */
@@ -158,8 +169,11 @@ export interface FluentQuery<TRow> {
    * sort compare in it. An unregistered code falls back to the project default; a malformed one is a 400.
    */
   lang(code: string): this
-  first(options?: RequestOptions): Promise<BeechResult<Single<TRow>>>
-  list(options?: ListOptions): Promise<BeechResult<Listable<TRow>>>
+  /** First matching row, or `data: null` with `error: null` when nothing matches. */
+  first(options?: RequestOptions): Promise<BeechResult<TRow | null>>
+  /** Like `first()`, but an empty match is a 404 `not_found` problem in `error` (raised by the client, no request fails). */
+  firstOrError(options?: RequestOptions): Promise<BeechResult<TRow>>
+  list(options?: ListOptions): Promise<BeechListResult<TRow>>
 }
 
 /** Browser Client Interface. */
@@ -181,7 +195,7 @@ export interface ServerContentResource<TRow> {
 /** Server Client Interface. */
 export interface BeechServerClient<TRegistry = SeedRegistryTypes> {
   collection<K extends keyof TRegistry & string>(seed: K): FluentQuery<TRegistry[K]> & {
-    create(input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<Single<TRegistry[K]>>>
-    update(id: string, input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<Single<TRegistry[K]>>>
+    create(input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
+    update(id: string, input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
   }
 }

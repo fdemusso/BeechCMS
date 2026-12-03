@@ -90,7 +90,7 @@ export const load: PageServerLoad = async () => {
     .list()
 
   return {
-    articles: result.data ? result.data.data : []
+    articles: result.data ?? []
   }
 }
 ```
