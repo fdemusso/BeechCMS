@@ -35,6 +35,7 @@ describe('MCP Server Integration & Operational Test', () => {
   let transport: StdioClientTransport
   let tokenCacheDir: string
   let tokenCachePath: string
+  let planStorePath: string
   let approveCalls = 0
 
   let registryVersion = 3
@@ -230,6 +231,7 @@ describe('MCP Server Integration & Operational Test', () => {
     // first request instead of opening a browser for the OAuth flow.
     tokenCacheDir = mkdtempSync(join(tmpdir(), 'beech-mcp-integration-'))
     tokenCachePath = join(tokenCacheDir, 'mcp-tokens.json')
+    planStorePath = join(tokenCacheDir, 'mcp-plans')
     process.env.BEECH_TOKEN_CACHE = tokenCachePath
     writeGrant(apiUrl, 'beech-mcp', {
       accessToken: 'test-valid-jwt',
@@ -246,6 +248,7 @@ describe('MCP Server Integration & Operational Test', () => {
         ...process.env,
         BEECH_API_URL: apiUrl,
         BEECH_TOKEN_CACHE: tokenCachePath,
+        BEECH_PLAN_STORE: planStorePath,
       },
     })
 
@@ -504,6 +507,68 @@ describe('MCP Server Integration & Operational Test', () => {
     expect(applyParsed.error).toContain('Re-run beech_schema_plan; the previous plan has been discarded.')
   })
 
+  describe('plan state across a server restart', () => {
+    const candidate = {
+      slug: 'articles',
+      label: 'Articles',
+      branches: [
+        { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+        { id: 'br_02', alias: 'content', label: 'Content', type: 'richtext' },
+        { alias: 'teaser', label: 'Teaser', type: 'text' },
+      ],
+    }
+
+    // A new process per call is the restart: the supervisor respawns the child on every rebuilt bundle.
+    async function withServerProcess<T>(run: (session: Client) => Promise<T>): Promise<T> {
+      const session = new Client({ name: 'restart-test-client', version: '1.0.0' }, { capabilities: {} })
+      await session.connect(new StdioClientTransport({
+        command: 'node',
+        args: [resolve(__dirname, '../dist/index.js')],
+        env: { ...process.env, BEECH_API_URL: apiUrl, BEECH_TOKEN_CACHE: tokenCachePath, BEECH_PLAN_STORE: planStorePath },
+      }))
+      try {
+        return await run(session)
+      } finally {
+        await session.close()
+      }
+    }
+
+    async function planCandidate(session: Client): Promise<string> {
+      const res = (await session.callTool({ name: 'beech_schema_plan', arguments: { slug: 'articles', candidate } })) as ToolPayload
+      return (JSON.parse(res.content[0].text) as { planId: string }).planId
+    }
+
+    it('a planId issued by one server process is applied by the next one', async () => {
+      const planId = await withServerProcess(planCandidate)
+      const versionBeforeApply = registryVersion
+
+      const res = await withServerProcess(session =>
+        session.callTool({ name: 'beech_schema_apply', arguments: { planId } }) as Promise<ToolPayload>,
+      )
+
+      expect(res.isError).toBeFalsy()
+      expect(JSON.parse(res.content[0].text)).toMatchObject({ slug: 'articles', newVersion: versionBeforeApply + 1 })
+      expect(registryVersion).toBe(versionBeforeApply + 1)
+    }, 30_000)
+
+    it('a plan applied before a restart is unknown after it', async () => {
+      const planId = await withServerProcess(async session => {
+        const id = await planCandidate(session)
+        await session.callTool({ name: 'beech_schema_apply', arguments: { planId: id } })
+        return id
+      })
+      const versionAfterFirstApply = registryVersion
+
+      const res = await withServerProcess(session =>
+        session.callTool({ name: 'beech_schema_apply', arguments: { planId } }) as Promise<ToolPayload>,
+      )
+
+      expect(res.isError).toBe(true)
+      expect((JSON.parse(res.content[0].text) as { error: string }).error).toContain('Unknown planId')
+      expect(registryVersion).toBe(versionAfterFirstApply)
+    }, 30_000)
+  })
+
   it('beech_confirm without elicitation support returns dashboard fallback naming the intentIds and beech_intents readback', async () => {
     approveCalls = 0
 
@@ -544,7 +609,7 @@ describe('MCP Server Integration & Operational Test', () => {
     const elicitingTransport = new StdioClientTransport({
       command: 'node',
       args: [resolve(__dirname, '../dist/index.js')],
-      env: { ...process.env, BEECH_API_URL: apiUrl, BEECH_TOKEN_CACHE: tokenCachePath },
+      env: { ...process.env, BEECH_API_URL: apiUrl, BEECH_TOKEN_CACHE: tokenCachePath, BEECH_PLAN_STORE: planStorePath },
     })
     await elicitingClient.connect(elicitingTransport)
 

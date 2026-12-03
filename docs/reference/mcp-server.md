@@ -112,6 +112,7 @@ Configure your MCP client (Claude Code, Claude Desktop, Cursor, Antigravity) to 
 | `BEECH_OAUTH_SCOPE` | No | `schema:read schema:write settings:read agent:read agent:approve` | Scopes requested at consent. Narrowing it disables the tools that need the dropped scope: without `agent:approve`, `beech_confirm` can only fall back to the dashboard. |
 | `BEECH_OAUTH_TIMEOUT_MS` | No | `180000` | Browser round-trip budget, in milliseconds. |
 | `BEECH_TOKEN_CACHE` | No | `~/.beechcms/mcp-tokens.json` | Token cache path override (tests, containers). |
+| `BEECH_PLAN_STORE` | No | `~/.beechcms/mcp-plans` | Directory holding open schema plans, one file per `planId`. Override for tests and containers. |
 
 > [!NOTE]
 > The server authenticates with the **OAuth 2.1 authorization-code flow with PKCE** (RFC 7636, no client secret) — there is no password-based configuration. On first use it starts a loopback listener and opens your system browser at `/oauth/authorize`; after login and consent, it exchanges the code against `POST /oauth/token` for an access token plus refresh token, cached at `~/.beechcms/mcp-tokens.json` (file mode `0600`, directory mode `0700`). Subsequent calls reuse the cached grant and refresh it transparently; a `401` triggers a single silent refresh-and-retry before failing. Revoke access from **Settings → Connected apps** in the dashboard.
@@ -139,7 +140,7 @@ A grant cached by a 1.x server lacks `agent:read`. On start, 2.0 drops that gran
 BeechCMS MCP 2.0 needs new permissions: your browser opens for consent on the next call.
 ```
 
-The next tool call opens the browser for **one new consent** with the 2.0 scopes. The schema tools behave as before. A `planId` still lives in the memory of the running server process: restarting the server discards open plans.
+The next tool call opens the browser for **one new consent** with the 2.0 scopes. The schema tools behave as before. Open plans are kept on disk, so a `planId` survives a restart of the server process.
 
 ---
 
@@ -360,7 +361,7 @@ Performs an offline structural and relational validation of a candidate seed def
 
 #### `beech_schema_plan`
 
-Computes a dry-run migration plan on the server against the physical D1 table structure. Stores the resulting plan in memory and returns a short-lived `planId`.
+Computes a dry-run migration plan on the server against the physical D1 table structure. Stores the resulting plan on disk (see [Plan Lifecycle & Security](#plan-lifecycle--security)) and returns a short-lived `planId`.
 
 - **Parameters**:
   - `slug` (string, required): Content type slug.
@@ -521,7 +522,7 @@ In addition to tools, `@beechcms/mcp` exposes a curated snapshot of `docs/` as M
 ## Plan Lifecycle & Security
 
 ```text
-[ Agent ] ──beech_schema_plan──► [ In-Memory Store ] ──(planId, TTL 10m)──► [ Agent ]
+[ Agent ] ──beech_schema_plan──► [ Plan Store (disk) ] ──(planId, TTL 10m)──► [ Agent ]
                                          │
                                    takePlan(planId)
                                   [Destructive Read]
@@ -530,10 +531,11 @@ In addition to tools, `@beechcms/mcp` exposes a curated snapshot of `docs/` as M
                                [ beech_schema_apply ]
 ```
 
-### In-Memory TTL & Single-Use Consumption
-Plans are stored in a process-local `Map<string, StoredPlan>` inside the running MCP server instance:
-- **10-Minute TTL**: Plans expire automatically after 600 seconds. Expired plans are purged lazily on subsequent plan requests.
-- **Replay Protection**: Reading a plan via `takePlan(planId)` is **destructive**. The plan is deleted from memory as soon as it is retrieved for application. It cannot be executed twice.
+### Persistent TTL & Single-Use Consumption
+Plans are stored as one `<planId>.json` file each in `~/.beechcms/mcp-plans` (override with `BEECH_PLAN_STORE`), directory mode `0700`, files `0600`. A restart or crash of the server process does not discard them:
+- **10-Minute TTL**: Plans expire after 600 seconds. Expired plans are purged lazily on subsequent plan requests.
+- **Replay Protection**: Reading a plan via `takePlan(planId)` is **destructive**. The plan file is deleted as soon as it is retrieved for application. It cannot be executed twice, even by two server processes racing for it.
+- **Per-API**: A plan records the API it was computed against. A server pointed at another `BEECH_API_URL` reports it as unknown and leaves the file alone.
 
 ### Optimistic Concurrency Control (OCC)
 The API prevents blind overwrites using a compare-and-swap primary key trick in Cloudflare D1:
