@@ -262,6 +262,7 @@ async function handleTool(name: string, args: Record<string, unknown>) {
       const candidate = args.candidate as Seed
       const { data } = await request<McpPlanResponse>('POST', `/api/seeds/${slug}/mcp-plan`, { candidate })
       const stored = savePlan({
+        apiUrl: apiUrls.apiUrl,
         slug,
         candidate,
         expectedVersion: data.expectedVersion,
@@ -274,7 +275,7 @@ async function handleTool(name: string, args: Record<string, unknown>) {
 
     case 'beech_schema_apply': {
       const planId = args.planId as string
-      const result = takePlan(planId)
+      const result = takePlan(planId, apiUrls.apiUrl)
       if (result.status === 'not_found') return errorResult(`Unknown planId '${planId}'.`)
       if (result.status === 'expired') return errorResult(`Plan ${planId} expired (10-minute TTL). Re-run beech_schema_plan.`)
 
