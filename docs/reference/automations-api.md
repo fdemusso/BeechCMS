@@ -129,7 +129,7 @@ For webhook bodies, place placeholders inside JSON string quotes. Substituted va
 
 ### Constraints & Limits
 - **Triggering entry scope**: `edit_field` only modifies the entry that fired the automation. Use [Lifecycle Hooks](/build/business-rules) (`ctx.repository.mutateField` / `runBatch`) to update a parent or related seed.
-- **No arithmetic in templates**: Expressions such as `{{this.stock - 1}}` are not evaluated. Use `mutateField` in a lifecycle hook or custom route for counters.
+- **No arithmetic in templates**: Expressions such as <span v-pre>`\{\{this.stock - 1\}\}`</span> are not evaluated. Use `mutateField` in a lifecycle hook or custom route for counters.
 - **No previous entry values in `WhenNode`**: Conditions evaluate the current state of the entry (`this.*`), `batch`, and literal seed-scoped refs; prior values before an update are not tracked.
 - **`set_variable` runs in `actions[]` only**: Variables declared by `set_variable` are not available during `trigger_conditions` evaluation.
 

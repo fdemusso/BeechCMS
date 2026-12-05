@@ -121,8 +121,8 @@ Automations react to `create`, `update`, `delete`, or `cron` schedules using rec
 - Writing automations via an agent script follows the approval policy (`publish` requires approval in `production`; `delete` is `destructive` in all environments).
 - **Important limits** (for rules that exceed these, use **Lifecycle hooks** or **Custom endpoints**):
   - `edit_field` only updates the **triggering entry** itself (cannot update a parent or sibling seed) and refuses localized fields.
-  - `send_mail.to` supports `{{...}}` placeholders (for example `{{this.email}}`), whereas `webhook.url` must be a static `https://` URL.
-  - `create_entry.field_map` maps field names or literal strings (no `{{...}}` template interpolation) and always creates entries with status `'draft'`.
+  - `send_mail.to` supports <span v-pre>`\{\{...\}\}`</span> placeholders (for example <span v-pre>`\{\{this.email\}\}`</span>), whereas `webhook.url` must be a static `https://` URL.
+  - `create_entry.field_map` maps field names or literal strings (no <span v-pre>`\{\{...\}\}`</span> template interpolation) and always creates entries with status `'draft'`.
   - Templates support field access and collection aggregates (`count`, `sum`, `avg`, `min`, `max`, `pluck`), **not** arithmetic (`+`, `-`, `*`, `/`).
   - `WhenNode` conditions cannot inspect previous field values (`old`/`prev`) or variables declared by `set_variable`.
 
