@@ -24,6 +24,8 @@ export default defineConfig({
           include: ['src/**/*.test.ts'],
           // Integration tier is owned by vitest.workers.config.ts (real D1 via workerd).
           exclude: [...SHARED_EXCLUDE, 'src/**/test/integration/**', 'src/**/test/scale/**', ...DOCKER_BOUND_SUITES],
+          // Tests that log in run bcrypt (about 100 ms alone) and can pass the 5s default when the whole suite runs in parallel.
+          testTimeout: 30_000,
         },
       },
       {
