@@ -18,6 +18,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 
 ### Breaking
 
+- Public reads send `Cache-Control: public, max-age=0, must-revalidate` and an `ETag`, instead of `public, max-age=60`, and answer `304` to a matching `If-None-Match`. A change is visible on the next read, so a client or CDN that relied on the 60-second window now revalidates on every use. Set `PUBLIC_READ_MAX_AGE` to keep a window: see [Response headers and caching](/reference/public-api#response-headers-and-caching) (#1050).
 - `PUT /api/settings/password` answers `403 invalid-credentials` for a wrong current password (was `401`), and now keeps the current session while signing out the others.
 - Dashboard access tokens carry `sid`, and account-security routes answer `403 session-required` to tokens without it (OAuth, agent intents, and tokens issued before the upgrade), so signed-in users sign in again once.
 - `POST /auth/login` can answer `200 { mfaRequired, challenge, expiresIn }` instead of a session, so a custom client must handle it: see [`POST /auth/login`](/reference/auth-endpoints#post-auth-login).
@@ -30,7 +31,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 
 ### Upgrading
 
-1. Apply migrations `0047_user_mfa`, `0048_user_mfa_attempts` and `0049_refresh_token_confirmation_window`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
+1. Apply migrations `0047_user_mfa`, `0048_user_mfa_attempts`, `0049_refresh_token_confirmation_window` and `0050_content_revisions`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
 2. Run `npx beech init` to generate the local key.
 3. In production, set a fresh `npx wrangler secret put MFA_ENCRYPTION_KEY` before anyone turns two-factor on, and never change it.
 4. Without the key, everything except two-factor keeps working.
@@ -38,6 +39,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 ### Fixed
 
 **API & Public API**
+- Publishing, editing, trashing or deleting an entry is visible on the next public read instead of up to 60 seconds later, in every Cloudflare location. Each seed has a revision, bumped by database triggers in the same transaction as the write, and the edge cache key includes it, so nothing needs purging. Seeds created before this release get their triggers on the first request after the migration (#1050).
 - A public read answers `503 service-overloaded` with `Retry-After: 5` when D1 reports it is overloaded, instead of a `500` that looks like a bug (#1080). Writes keep their `500` path.
 - `/admin/` is served by the Worker first, so the dashboard carries the security headers (#1077).
 - Role lookups use one D1 round trip instead of two on every authorized request (#1076).
@@ -57,6 +59,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 
 ### Internal
 
+- The Botanical Engine generates `rev_*` revision triggers beside the FTS ones, and `ensureRevisionTriggers` installs them on existing seeds (#1050).
 - A k6 load suite with `pnpm beech test:perf` and a throwaway Worker for runs against the real platform (`tests/k6/cloud.mjs`) (#430).
 - `test:diff` covers every vitest workspace and fails on an untracked source file (#1052).
 
