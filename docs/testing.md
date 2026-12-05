@@ -166,6 +166,9 @@ Beech stays inside the limits up to about 40 visits/s and gives way before 80. E
 single D1 database, not the Worker CPU (no 1101/1102) and not a 429. 40 visits/s is about 144,000 page views
 an hour, tens of times the peak of a small business site.
 
+These runs were made before #1080 (2026-12-02). Since then a public read that D1 sheds answers `503 service-overloaded` with
+`Retry-After: 5` instead of a 500, and writes keep the 500. The tables were not measured again.
+
 **With the edge cache** (custom domain on a Free zone, 30 s warm-up at 10 visits/s first, same catalogue, 2026-11-30):
 
 | Visits/s | Requests/s | p95 | Failed |
