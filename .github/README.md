@@ -15,7 +15,7 @@ BeechCMS runs entirely on Cloudflare: Workers for the API, D1 (SQLite at the edg
 >
 > It is still in Beta on the way to 1.0, but it is already a good fit for small content sites, such as a blog or a business site with a few editors. Pin a version, keep a D1 export, and update to pick up fixes. Some known security risks are still open, and there is no warranty. Found a security problem? Report it privately through the Security tab of this repository.
 >
-> Where the limits are, measured: past 40 visits a second D1 refuses requests and Beech answers with a plain 500 instead of a 503 ([#1080](https://github.com/fdemusso/BeechCMS/issues/1080)), a write costs about 10 D1 round trips and D1 serialises them, so Beech is built for read-heavy sites, and large catalogues are not measured yet.
+> Where the limits are, measured: past 40 visits a second D1 sheds load and public reads answer `503` with `Retry-After`, a write costs about 10 D1 round trips and D1 serialises them, so Beech is built for read-heavy sites, and large catalogues are not measured yet.
 
 ## Quick start
 
