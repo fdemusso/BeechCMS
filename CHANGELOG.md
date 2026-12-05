@@ -16,6 +16,11 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 - A per-project `MFA_ENCRYPTION_KEY` generated automatically.
 - The lost-authenticator procedure: see [Lost authenticator](/manage/two-factor-authentication#lost-authenticator).
 
+### Added
+
+- `@beechcms/mcp` 2.2.0 teaches the agent about business rules (#972). The new read-only tool `beech_automations` returns the automation rule schema (triggers, `WhenNode` conditions, action shapes, interpolated fields and limits) and, given a `seed`, lists the automations of that seed. Writing stays on `beech.automations.*` scripts behind the existing approval policy. `beech_search` now adds partial matches after the exact ones and finds the new [Business Rules, Hooks & Automations](/build/business-rules) page for queries such as "validation rule" or "custom endpoint". The agent skill and the generated agent templates say when to use hooks, automations or scripts, and state the limits: `after*` hooks cannot roll back, and `mutateField` and `runBatch` skip document hooks. Two tasks join the eval suite, which now has ten.
+- `npx beech hooks init [--force]` scaffolds a typed `hooks.ts` and wires it into an unmodified starter `worker.ts`. A customized `hooks.ts` is kept unless you pass `--force`, a customized `worker.ts` is never overwritten, and the command prints the import to add by hand instead: see [CLI workflows](/build/cli-workflows).
+
 ### Breaking
 
 - Public reads send `Cache-Control: public, max-age=0, must-revalidate` and an `ETag`, instead of `public, max-age=60`, and answer `304` to a matching `If-None-Match`. A change is visible on the next read, so a client or CDN that relied on the 60-second window now revalidates on every use. Set `PUBLIC_READ_MAX_AGE` to keep a window: see [Response headers and caching](/reference/public-api#response-headers-and-caching) (#1050).
@@ -35,6 +40,7 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 2. Run `npx beech init` to generate the local key.
 3. In production, set a fresh `npx wrangler secret put MFA_ENCRYPTION_KEY` before anyone turns two-factor on, and never change it.
 4. Without the key, everything except two-factor keeps working.
+5. If you use `@beechcms/mcp`, approve one new consent in the browser on the next call: the server now requests `automations:read`, and a grant cached by 2.1 is dropped once.
 
 ### Fixed
 
@@ -44,6 +50,9 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 - `/admin/` is served by the Worker first, so the dashboard carries the security headers (#1077).
 - Role lookups use one D1 round trip instead of two on every authorized request (#1076).
 
+**MCP (`@beechcms/mcp`)**
+- A plan from `beech_schema_plan` survives a restart of the MCP server. Plans are kept in `~/.beechcms/mcp-plans/`, one file per plan, single use, with a 10-minute lifetime and readable only by your user, and a plan is never applied to a different API than the one that produced it (#1025).
+
 **Client (`@beechcms/client`)**
 - Rich text rendering warns once per call on an unknown node and emits `thead` for tables (#1006).
 - The docs state which query-builder and config errors throw and which come back as a `BeechResult` (#1008).
@@ -51,6 +60,9 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 **Dashboard**
 - The login form is translated in all five languages and the auth screens follow the design system (#1031).
 - Button group corners line up, and the squircle control radius drops to 14 px.
+- Icon-only buttons have an accessible name, and `aria-label` and `placeholder` go through `t()`: 13 new keys in English, Italian, Spanish, German and French, plus the pagination, breadcrumb, sidebar and rich text link and image labels.
+- Secondary text and meaningful icons use solid colour tokens instead of alpha.
+- In the activity feed, the target of a content entry links to its page, and the account menu shows the email only when it differs from the name.
 
 ### Measured
 
@@ -62,6 +74,9 @@ An optional TOTP second factor for dashboard sign-in, password reset and account
 - The Botanical Engine generates `rev_*` revision triggers beside the FTS ones, and `ensureRevisionTriggers` installs them on existing seeds (#1050).
 - A k6 load suite with `pnpm beech test:perf` and a throwaway Worker for runs against the real platform (`tests/k6/cloud.mjs`) (#430).
 - `test:diff` covers every vitest workspace and fails on an untracked source file (#1052).
+- `apps/api` tests moved from the deprecated `@cloudflare/vitest-pool-workers` to `@cloudflare/vitest-plugin`, and the whole workspace runs on vitest 5 (#829).
+- The unit tier of `apps/api` has a 30-second test timeout, like the flow tier. Tests that log in take about 100 ms alone but can pass the 5-second default when the whole suite runs in parallel, because of the bcrypt cost.
+- `check-design-tokens` has three new error rules: an icon-only button without a name (D10), a string literal in `aria-label` or `placeholder` (D11), and opacity or alpha on text (D12). The dashboard has no violations.
 
 ## Bug fixes & hardening — 2026-11-25
 
