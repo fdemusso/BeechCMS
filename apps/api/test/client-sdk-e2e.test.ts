@@ -89,29 +89,32 @@ describe('End-to-End: @beechcms/client SDK with Real BeechCMS API Engine', () =>
         .list()
 
       expect(result.error).toBeNull()
-      expect(result.data).toBeDefined()
-      expect(result.data!.data).toHaveLength(1)
-      expect(result.data!.data[0].slug).toBe('intro-to-beech')
-      expect(result.data!.meta.seed).toBe('articles')
+      expect(result.data).toHaveLength(1)
+      expect(result.data![0].slug).toBe('intro-to-beech')
+      expect(result.meta!.seed).toBe('articles')
     })
 
     it('fetches a single article by slug', async () => {
       const result = await browserClient.collection('articles').where({ slug: 'advanced-patterns' }).first()
       expect(result.error).toBeNull()
-      expect(result.data).toBeDefined()
-      expect(result.data!.data.title).toBe('Advanced Edge Patterns')
-      expect(result.data!.data.views).toBe(320)
+      expect(result.data!.title).toBe('Advanced Edge Patterns')
+      expect(result.data!.views).toBe(320)
     })
 
     it('fetches a single article by UUID', async () => {
       const result = await browserClient.collection('articles').where({ id: 'a0000000-0000-4000-8000-000000000001' }).first()
       expect(result.error).toBeNull()
-      expect(result.data).toBeDefined()
-      expect(result.data!.data.slug).toBe('intro-to-beech')
+      expect(result.data!.slug).toBe('intro-to-beech')
     })
 
-    it('returns RFC 9457 problem on missing article without throwing', async () => {
+    it('returns data null and error null for a missing article on first()', async () => {
       const result = await browserClient.collection('articles').where({ slug: 'non-existent' }).first()
+      expect(result.data).toBeNull()
+      expect(result.error).toBeNull()
+    })
+
+    it('returns an RFC 9457 problem on missing article without throwing on firstOrError()', async () => {
+      const result = await browserClient.collection('articles').where({ slug: 'non-existent' }).firstOrError()
       expect(result.data).toBeNull()
       expect(result.error).toBeDefined()
       expect(result.error!.status).toBe(404)
@@ -135,14 +138,11 @@ describe('End-to-End: @beechcms/client SDK with Real BeechCMS API Engine', () =>
       })
 
       expect(result.error).toBeNull()
-      expect(result.data).toBeDefined()
-      // Verifies result.data.data.id and result.data.data.title work as documented
-      expect(result.data!.data.id).toBeDefined()
-      expect(result.data!.data.title).toBe('Brand New Post')
-      expect(result.data!.meta.seed).toBe('articles')
+      expect(result.data!.id).toBeDefined()
+      expect(result.data!.title).toBe('Brand New Post')
     })
 
-    it('updates content using flat payload and receives updated entity in result.data.data', async () => {
+    it('updates content using flat payload and receives the updated entity in result.data', async () => {
       const result = await serverClient.collection('articles').update(
         'a0000000-0000-4000-8000-000000000002',
         {
@@ -152,10 +152,8 @@ describe('End-to-End: @beechcms/client SDK with Real BeechCMS API Engine', () =>
       )
 
       expect(result.error).toBeNull()
-      expect(result.data).toBeDefined()
-      expect(result.data!.data.title).toBe('Advanced Edge Patterns (Updated Edition)')
-      expect(result.data!.data.views).toBe(999)
-      expect(result.data!.meta.seed).toBe('articles')
+      expect(result.data!.title).toBe('Advanced Edge Patterns (Updated Edition)')
+      expect(result.data!.views).toBe(999)
     })
 
     it('returns 401 Unauthorized when invalid API key is provided on server operations', async () => {

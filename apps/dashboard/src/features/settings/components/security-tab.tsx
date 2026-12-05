@@ -25,6 +25,7 @@ import { useSessions, useRevokeSession, useSettingsActivity } from '../hooks/use
 import type { ActivityEntry, Session } from '../types/settings.types'
 import { SETTINGS_VISIBLE_ROWS, SettingsScroll, SettingsSection } from '@/components/ui/settings-section'
 import { describeActivity } from '../lib/activity-presentation'
+import { TwoFactorSection } from './two-factor-section'
 
 // Rows share one fixed height, so "N rows visible" is exact: the lists below cap at N × this and scroll past it.
 // Tailwind only sees whole class names: keep `h-[4.5rem]` below in step with ROW_REM.
@@ -185,6 +186,7 @@ export function ActivitySection() {
 export function SecurityTab() {
   return (
     <>
+      <TwoFactorSection />
       <SessionsSection />
       <ActivitySection />
     </>

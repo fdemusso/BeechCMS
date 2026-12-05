@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, expect, it } from 'vitest'
-import { legacyVarNames } from '../lib/key-model.js'
+import { EXPOSED_SECRET_VARS, GENERATED_ENCRYPTION_KEYS, MIGRATED_PRODUCTION_SECRETS, legacyVarNames } from '../lib/key-model.js'
 
 describe('legacyVarNames', () => {
   it('returns the four legacy names of a 0.10.x vars object in constant order', () => {
@@ -31,5 +31,19 @@ describe('legacyVarNames', () => {
     const result = legacyVarNames({ JWT_SECRET: '' })
 
     expect(result).toEqual(['JWT_SECRET'])
+  })
+})
+
+describe('GENERATED_ENCRYPTION_KEYS', () => {
+  it('holds PRIVACY_MASTER_KEY and MFA_ENCRYPTION_KEY, none of which keys:migrate rotates or treats as exposed', () => {
+    const names = GENERATED_ENCRYPTION_KEYS.map((key) => key.name)
+
+    // Regression guard: keys-migrate.ts:97–108 writes a fresh value for every blank entry of MIGRATED_PRODUCTION_SECRETS.
+    const rotated = names.filter((name) => (MIGRATED_PRODUCTION_SECRETS as readonly string[]).includes(name))
+    const exposed = names.filter((name) => (EXPOSED_SECRET_VARS as readonly string[]).includes(name))
+
+    expect(names).toEqual(['PRIVACY_MASTER_KEY', 'MFA_ENCRYPTION_KEY'])
+    expect(rotated).toEqual([])
+    expect(exposed).toEqual([])
   })
 })

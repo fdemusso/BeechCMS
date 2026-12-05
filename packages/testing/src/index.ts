@@ -9,7 +9,7 @@ export type { TestClient } from './client/test-client'
 export { FixedClock } from './services/fixed-clock'
 export { FakeTokenService, TEST_TOKEN_PREFIX } from './services/fake-token.service'
 
-export { TEST_ENV, TEST_JWT_SECRET, TEST_PUBLISHABLE_KEY, TEST_SECRET_KEY } from './env'
+export { TEST_ENV, TEST_JWT_SECRET, TEST_MFA_ENCRYPTION_KEY, TEST_PUBLISHABLE_KEY, TEST_SECRET_KEY } from './env'
 export type { TestEnv } from './env'
 
 export { CANONICAL_SEEDS, CANONICAL_SEED_SLUGS } from './seeds/canonical.seeds'
@@ -22,6 +22,8 @@ export type { CanonicalUser, CanonicalUserKey, CanonicalEntry, CanonicalClaims }
 
 export { provisionSeeds, resetContentTables, seedUsers, seedCanonicalEntries } from './seeds/provision'
 export type { SeededCanonicalEntry } from './seeds/provision'
+
+export { TEST_MFA_SECRET, seedActiveMfaEnrolment, testTotpCode } from './seeds/mfa.provision'
 
 export { generateScaleEntries } from './seeds/scale.data'
 export { seedScaleEntries } from './seeds/scale.provision'

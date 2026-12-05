@@ -5,11 +5,13 @@
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { checkPublicOperation } from '../validation/access-policy'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail } from '../errors/problem-details'
-import { resolveEdgeCache, withCachedResponse } from '../utils/cache-utils'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, isD1OverloadError, serviceOverloadedProblem } from '../errors/problem-details'
+import { CACHE_STATUS_HEADER, publicReadCacheControl, resolveEdgeCache, serveAndStore, serveStored, withUncachedClientHeaders } from '../utils/cache-utils'
+import { matchesEtag } from '../cache/cache-token'
+import { resolvePublicReadCacheKey } from '../cache/resolve-cache-key'
 import { readSingleEntry } from './read-single'
 import { readListEntries } from './read-list'
-import { loadPublicLanguage, languageCacheKey, setLanguageHeaders } from '../localization/public-language'
+import { loadPublicLanguage, setLanguageHeaders } from '../localization/public-language'
 import { AppEnv } from '../../types'
 
 export async function publicReadHandler(context: Context<AppEnv>) {
@@ -31,18 +33,41 @@ export async function publicReadHandler(context: Context<AppEnv>) {
   }
   const language = negotiated.language
 
+  const publishedOnly = context.env.PUBLIC_PUBLISHED_ONLY !== 'false'
+  const cacheControl = publicReadCacheControl(context.env.PUBLIC_READ_MAX_AGE)
   const edgeCache = resolveEdgeCache(context)
-  const cacheKey = languageCacheKey(context.req.raw, language)
-  if (edgeCache) {
-    const hit = await edgeCache.cache.match(cacheKey)
-    if (hit) return hit
+  // The key carries the revision of every seed this read depends on, so a write moves the read to a new key.
+  const cacheEntry = edgeCache
+    ? await resolvePublicReadCacheKey({
+        request: context.req.raw,
+        language,
+        seed,
+        registry: context.get('seedRegistry'),
+        revisions: context.get('contentRevisionRepository'),
+        publishedOnly,
+      })
+    : null
+  if (edgeCache && cacheEntry) {
+    const clientHeaders = { etag: cacheEntry.etag, cacheControl }
+    if (matchesEtag(context.req.header('If-None-Match'), cacheEntry.etag)) {
+      setLanguageHeaders(context, language)
+      context.header('ETag', clientHeaders.etag)
+      context.header('Cache-Control', clientHeaders.cacheControl)
+      context.header(CACHE_STATUS_HEADER, 'REVALIDATED')
+      return context.body(null, 304)
+    }
+    const hit = await edgeCache.cache.match(cacheEntry.key)
+    if (hit) return serveStored(hit, clientHeaders)
   }
   setLanguageHeaders(context, language)
+
+  const respond = (response: Response): Response => edgeCache && cacheEntry
+    ? serveAndStore(edgeCache, cacheEntry.key, response, { etag: cacheEntry.etag, cacheControl })
+    : withUncachedClientHeaders(response, cacheControl, edgeCache !== null)
 
   const query = context.req.query()
   const id = cleanStr(query.id)
   const slug = cleanStr(query.slug)
-  const publishedOnly = context.env.PUBLIC_PUBLISHED_ONLY !== 'false'
   const repository = context.get('repository')
 
   try {
@@ -51,11 +76,11 @@ export async function publicReadHandler(context: Context<AppEnv>) {
       if (!result.ok) {
         return publicProblem(context, { type: 'entry-not-found', title: 'Not Found', status: 404, detail: result.detail })
       }
-      return withCachedResponse(edgeCache, cacheKey, context.json({ data: result.data, meta: result.meta }, 200))
+      return respond(context.json({ data: result.data, meta: result.meta }, 200))
     }
 
     const result = await readListEntries({ seed, seedSlug, repository, query, publishedOnly, getSeed: context.get('getSeed'), language })
-    return withCachedResponse(edgeCache, cacheKey, context.json(result, 200))
+    return respond(context.json(result, 200))
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('Invalid subquery:')) {
       return publicProblem(context, { type: 'invalid-subquery', title: 'Invalid Subquery', status: 400, detail: error.message })
@@ -66,6 +91,7 @@ export async function publicReadHandler(context: Context<AppEnv>) {
     if (error instanceof Error && error.message.startsWith('Invalid include:')) {
       return publicProblem(context, { type: 'invalid-include', title: 'Invalid Include', status: 400, detail: error.message })
     }
+    if (isD1OverloadError(error)) return serviceOverloadedProblem(context)
     console.error('Public read error:', error)
     return publicProblem(context, { type: 'internal-server-error', title: 'Internal Server Error', status: 500, detail: internalErrorDetail(context.env, error) })
   }

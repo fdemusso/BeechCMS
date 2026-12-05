@@ -13,7 +13,10 @@ Le istruzioni dettagliate, le regole architetturali, i comandi e le guide NON so
 - `_config/design_system.html`: Contratto UI del dashboard (ruoli del colore, token, tipografia, forma, uso dei componenti, pattern, lint di design). Obbligatorio per ogni modifica di UI in `apps/dashboard`; leggi `#rules` e `#lookup`, i valori dei token sono nel blocco JSON `#design-tokens`.
 - `_config/tooling_graphify.md`: Regole per interrogare e aggiornare il knowledge graph AST.
 - `_config/tooling_react_doctor.md`: Workflow di triage per React Doctor.
-- `docs/SYSTEM_MAP.md`: Mappa dettagliata del sistema e dei vincoli architetturali.
+- `_config/SYSTEM_MAP.md`: Mappa dettagliata del sistema e dei vincoli architetturali.
+- `_config/bug_fixer.md`, `_config/woodpecker_hunter.md`: Persone per la caccia ai bug (Woodpecker segnala, Bug Fixer corregge); si caricano solo su richiesta esplicita.
+- `_config/ponytail_arch.md`, `_config/caveman_coder.md`, `_config/sprint_template.md`, `_config/graph_router.md`: Persone e template della pipeline `stages/`; li richiamano i `CONTEXT.md` di stage.
+- `_config/release.md`: Flusso di rilascio.
 
 Non tentare mai di indovinare le regole di migrazione o i comandi di build; leggi sempre i file in `_config/` specificati nel contratto del tuo stage corrente.
 
@@ -30,7 +33,7 @@ Key commands:
 - `pnpm beech test [--diff]`   : Runs workspace tests
 
 ## TypeScript 7.0 & ESLint Workaround
-- **TypeScript 7.0.2**: The project uses TypeScript 7.0.2 (Go-based compiler).
+- **TypeScript 7.0.2**: `apps/dashboard` and the `packages/*` use TypeScript `~7.0.2` (Go-based compiler). The root `package.json` stays on `~5.9.3`.
 - **ESLint/TS-ESLint**: Since TS 7.0 lacks a public JS compiler API, `typescript-eslint` is temporarily bypassed using a custom `noopParser` for `.ts`/`.tsx` files inside `eslint.config.js` and `apps/dashboard/eslint.config.js` to prevent crashes during `pnpm lint`.
 
 ## Docker

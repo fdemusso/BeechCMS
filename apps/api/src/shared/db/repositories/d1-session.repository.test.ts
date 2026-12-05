@@ -2,9 +2,11 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { D1SessionRepository } from './d1-session.repository'
 import { FixedClock } from '@beechcms/testing'
+import { D1TestDatabase } from '../../../../test/helpers/d1-test-database'
+import { seedTestUsers } from '../../../../test/helpers/seed-fixtures'
 
 const FIXED_NOW_MS = 1700000000_000
 const NOW = Math.floor(FIXED_NOW_MS / 1000)
@@ -33,7 +35,7 @@ describe('D1SessionRepository', () => {
         id: 'rt-1', userId: 'u1', tokenHash: 'h', expiresAt: FUTURE,
       })
       expect(prepareMock).toHaveBeenCalledWith(expect.stringContaining('INSERT INTO refresh_tokens'))
-      expect(bindMock).toHaveBeenCalledWith('rt-1', 'u1', 'h', FUTURE, NOW)
+      expect(bindMock).toHaveBeenCalledWith('rt-1', 'u1', 'h', FUTURE, NOW, null)
     })
   })
 
@@ -41,13 +43,13 @@ describe('D1SessionRepository', () => {
     it('returns a RefreshTokenRecord with camelCase keys mapped from the snake_case row', async () => {
       const row = {
         id: 'rt-1', user_id: 'u1', token_hash: 'h',
-        expires_at: FUTURE, created_at: NOW, revoked_at: null,
+        expires_at: FUTURE, created_at: NOW, revoked_at: null, confirmed_until: null,
       }
       const { db } = makeMockDb({ firstResult: row })
       const result = await new D1SessionRepository(db, clock).findActiveByHash('h', NOW)
       expect(result).toEqual({
         id: 'rt-1', userId: 'u1', tokenHash: 'h',
-        expiresAt: FUTURE, createdAt: NOW, revokedAt: null,
+        expiresAt: FUTURE, createdAt: NOW, revokedAt: null, confirmedUntil: null,
       })
     })
 
@@ -121,5 +123,86 @@ describe('D1SessionRepository', () => {
       expect(args).toContain('my-session')
       expect(args).toContain('my-user')
     })
+  })
+})
+
+describe('D1SessionRepository confirmation window (D1TestDatabase)', () => {
+  const OWNER_ID = 'user_window_a'
+  const OTHER_ID = 'user_window_b'
+  const WINDOW_END = NOW + 300
+  let db: D1TestDatabase
+  let repository: D1SessionRepository
+
+  beforeEach(async () => {
+    db = new D1TestDatabase()
+    repository = new D1SessionRepository(db, clock)
+    await seedTestUsers(db, [
+      { id: OWNER_ID, email: 'window-a@beechcms.io', password_hash: 'x', grantSuperAdmin: false },
+      { id: OTHER_ID, email: 'window-b@beechcms.io', password_hash: 'x', grantSuperAdmin: false },
+    ])
+  })
+
+  async function windowOf(sessionId: string): Promise<number | null | undefined> {
+    const row = await db
+      .prepare('SELECT confirmed_until FROM refresh_tokens WHERE id = ?')
+      .bind(sessionId)
+      .first<{ confirmed_until: number | null }>()
+    return row?.confirmed_until
+  }
+
+  async function saveSessions(): Promise<void> {
+    await repository.saveRefreshToken({ id: 'rt_a', userId: OWNER_ID, tokenHash: 'hash_a', expiresAt: FUTURE })
+    await repository.saveRefreshToken({ id: 'rt_revoked', userId: OWNER_ID, tokenHash: 'hash_revoked', expiresAt: FUTURE })
+    await repository.revokeById('rt_revoked', OWNER_ID, NOW)
+    await repository.saveRefreshToken({ id: 'rt_expired', userId: OWNER_ID, tokenHash: 'hash_expired', expiresAt: NOW - 1 })
+  }
+
+  it('saveRefreshToken with confirmedUntil round-trips through findActiveByHash', async () => {
+    await repository.saveRefreshToken({ id: 'rt_a', userId: OWNER_ID, tokenHash: 'hash_a', expiresAt: FUTURE, confirmedUntil: WINDOW_END })
+
+    const found = await repository.findActiveByHash('hash_a', NOW)
+
+    expect(found?.confirmedUntil).toBe(WINDOW_END)
+  })
+
+  it('findActiveById returns the session for its owner', async () => {
+    await saveSessions()
+
+    const found = await repository.findActiveById('rt_a', OWNER_ID, NOW)
+
+    expect(found?.id).toBe('rt_a')
+  })
+
+  it.each([
+    ['another user id', 'rt_a', OTHER_ID],
+    ['a revoked row', 'rt_revoked', OWNER_ID],
+    ['an expired row', 'rt_expired', OWNER_ID],
+  ])('findActiveById returns null for %s', async (_label, sessionId, userId) => {
+    await saveSessions()
+
+    const found = await repository.findActiveById(sessionId, userId, NOW)
+
+    expect(found).toBeNull()
+  })
+
+  it('openConfirmationWindow sets confirmed_until on an active own session and returns true', async () => {
+    await saveSessions()
+
+    const opened = await repository.openConfirmationWindow('rt_a', OWNER_ID, WINDOW_END, NOW)
+
+    expect(opened).toBe(true)
+    expect(await windowOf('rt_a')).toBe(WINDOW_END)
+  })
+
+  it.each([
+    ['a revoked session', 'rt_revoked', OWNER_ID],
+    ['another user session', 'rt_a', OTHER_ID],
+  ])('openConfirmationWindow for %s returns false and changes no row', async (_label, sessionId, userId) => {
+    await saveSessions()
+
+    const opened = await repository.openConfirmationWindow(sessionId, userId, WINDOW_END, NOW)
+
+    expect(opened).toBe(false)
+    expect(await windowOf(sessionId)).toBeNull()
   })
 })

@@ -45,7 +45,8 @@ describe('Browser Client (@beechcms/client/browser)', () => {
     const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('posts').where({ title: 'hello' }).select(['id']).list()
     expect(res.error).toBeNull()
-    expect(res.data?.data).toHaveLength(1)
+    expect(res.data).toHaveLength(1)
+    expect(res.meta).toMatchObject({ total: 1, returned: 1, seed: 'posts' })
     const calledUrl: string = fetchMock.mock.calls[0][0]
     expect(calledUrl).toContain('filter=')
     expect(calledUrl).toContain('fields=id')
@@ -56,7 +57,7 @@ describe('Browser Client (@beechcms/client/browser)', () => {
     const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('posts').where({ id: 'p_123' }).first()
     expect(res.error).toBeNull()
-    expect(res.data?.data.id).toBe('p_123')
+    expect(res.data?.id).toBe('p_123')
     const calledUrl: string = fetchMock.mock.calls[0][0]
     expect(calledUrl).toContain('filter=')
     expect(calledUrl).toContain('limit=1')
@@ -67,18 +68,40 @@ describe('Browser Client (@beechcms/client/browser)', () => {
     const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('posts').where({ slug: 'my-slug' }).first()
     expect(res.error).toBeNull()
-    expect(res.data?.data.slug).toBe('my-slug')
+    expect(res.data?.slug).toBe('my-slug')
     const calledUrl: string = fetchMock.mock.calls[0][0]
     expect(calledUrl).toContain('filter=')
     expect(calledUrl).toContain('limit=1')
   })
 
-  it('first() returns a 404 BeechProblem when the list comes back empty', async () => {
+  it('first() returns data null and error null when the list comes back empty', async () => {
     const fetchMock = mockFetch(200, { data: [], meta: { seed: 'posts' } })
     const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
     const res = await client.collection('posts').where({ id: 'missing' }).first()
+
+    expect(res.data).toBeNull()
+    expect(res.error).toBeNull()
+  })
+
+  it('firstOrError() returns a 404 not_found problem when the list comes back empty', async () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { seed: 'posts' } })
+    const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
+    const res = await client.collection('posts').where({ id: 'missing' }).firstOrError()
+
     expect(res.data).toBeNull()
     expect(res.error).toEqual(expect.objectContaining({ status: 404, type: 'not_found' }))
+  })
+
+  it('firstOrError() returns the row itself when one matches', async () => {
+    const fetchMock = mockFetch(200, { data: [{ id: 'p_123', title: 'Post' }], meta: { seed: 'posts' } })
+    const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
+    const res = await client.collection('posts').where({ id: 'p_123' }).firstOrError()
+
+    expect(res.error).toBeNull()
+    expect(res.data).toEqual({ id: 'p_123', title: 'Post' })
   })
 
   it('list rejects the removed validate option at the type level', () => {
@@ -129,11 +152,35 @@ describe('Browser Client (@beechcms/client/browser)', () => {
     const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
     const res = await client.collection('posts').list()
     expect(res.data).toBeNull()
+    expect(res.meta).toBeNull()
     expect(res.error).toEqual(expect.objectContaining({ status: 0, detail: 'Failed to fetch' }))
   })
 
   it('alias createBeechClient works identically to createBeechBrowserClient', () => {
     expect(createBeechClient).toBe(createBeechBrowserClient)
+  })
+
+  it('throws synchronously on conflicting where() operators without calling fetch', () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { total: 0, returned: 0, seed: 'posts' } })
+    const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
+    expect(() =>
+      client.collection('posts').where({ title: 'first' }).where({ title: 'second' }),
+    ).toThrow(/Conflicting filter operator 'eq'/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects list() and first() with TypeError on unknown filter operators without calling fetch', async () => {
+    const fetchMock = mockFetch(200, { data: [], meta: { total: 0, returned: 0, seed: 'posts' } })
+    const client = createBeechBrowserClient<TestRegistry>({ ...baseConfig, fetch: fetchMock })
+
+    await expect(
+      client.collection('posts').where({ title: { bogus: 1 } as never }).list(),
+    ).rejects.toThrow(TypeError)
+    await expect(
+      client.collection('posts').where({ title: { bogus: 1 } as never }).first(),
+    ).rejects.toThrow(TypeError)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
 
@@ -165,7 +212,8 @@ describe('createBeechBrowserClient — schema fingerprint drift', () => {
     const res = await client.collection('posts').list()
 
     expect(res.error).toBeNull()
-    expect(res.data).toEqual({ data: [], meta: { total: 0, returned: 0, seed: 'posts' } })
+    expect(res.data).toEqual([])
+    expect(res.meta).toEqual({ total: 0, returned: 0, seed: 'posts' })
   })
 
   it('without schemaFingerprint the drift check stays off', async () => {

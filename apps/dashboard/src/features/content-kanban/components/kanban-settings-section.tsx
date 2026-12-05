@@ -123,7 +123,7 @@ export function KanbanSettingsSection({ seed, layout, onClose, onOpenConfigDialo
                         {!isHidden ? (
                           <Eye className="size-3.5 shrink-0 text-muted-foreground" />
                         ) : (
-                          <EyeOff className="size-3.5 shrink-0 text-muted-foreground/50" />
+                          <EyeOff className="size-3.5 shrink-0 text-muted-foreground" />
                         )}
                       </Button>
                     )

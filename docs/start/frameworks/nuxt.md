@@ -113,7 +113,7 @@ const { data: articles, pending, error } = await useAsyncData('articles', async 
     .orderBy('created_at', 'desc')
     .limit(10)
     .list()
-  return result.data ? result.data.data : []
+  return result.data ?? []
 })
 </script>
 

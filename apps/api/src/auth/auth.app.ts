@@ -10,7 +10,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { Hono, type Context } from 'hono'
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
-import { loginRequestSchema, sha256hex } from '@beechcms/core'
+import { loginRequestSchema, mfaVerifyRequestSchema, sha256hex, type ActivityActor, type UserRecord } from '@beechcms/core'
 import type { Env, Variables } from '../types'
 import { AUTH_ERRORS } from './constants'
 import { verifyPassword, DUMMY_PASSWORD_HASH } from './utils/login-helpers'
@@ -19,6 +19,8 @@ import { getClientIp } from '../shared/utils/request-utils'
 import { checkDualKeyRateLimit, normalizeAccountKey } from '../shared/utils/dual-key-rate-limiter'
 import { zodJson, type ZodJsonInput } from '../shared/utils/zod-json'
 import { logActivity, requestOrigin } from '../shared/services/activity-log/log-activity'
+import { verifySecondFactor } from '../shared/services/second-factor/verify-second-factor'
+import { JoseLoginChallengeService } from './providers/login-challenge'
 
 /** Refresh token expiration duration in days (7 days). */
 const REFRESH_TOKEN_EXPIRY_DAYS = 7
@@ -117,6 +119,51 @@ async function rejectInvalidLogin(context: AuthContext) {
   return context.json({ error: AUTH_ERRORS.INVALID_REQUEST }, 400)
 }
 
+/** Malformed second-step input. It still counts against the MFA IP limiter. */
+async function rejectInvalidMfaVerify(context: AuthContext) {
+  const ipLimit = await context.get('rateLimiters').getLimiter('mfaVerify').checkLimit(getClientIp(context.req))
+  if (!ipLimit.isAllowed) return createRateLimitResponse(context, ipLimit.retryAfterSeconds)
+  return context.json({ error: AUTH_ERRORS.INVALID_REQUEST }, 400)
+}
+
+/** The user as an activity actor. */
+function actorOf(user: UserRecord): ActivityActor {
+  return { id: user.id, email: user.email, name: [user.name, user.surname].filter(Boolean).join(' ') || null }
+}
+
+/**
+ * Opens a session for an authenticated user: access JWT, hashed refresh token row, refresh cookie and the
+ * `login` activity entry carrying `loginDetails`.
+ */
+async function startSession(context: AuthContext, user: UserRecord, loginDetails: Record<string, unknown>) {
+  const sessionId = context.get('idGenerator').uuid()
+  const accessToken = await context.get('tokenService').issue({
+    sub: user.id,
+    email: user.email,
+    name: user.name ?? undefined,
+    surname: user.surname ?? undefined,
+    sid: sessionId,
+  })
+  const refreshToken = generateOpaqueToken()
+  const refreshTokenHash = await sha256hex(refreshToken)
+  const nowSeconds = context.get('clock').nowSeconds()
+
+  await context.get('sessionRepository').saveRefreshToken({
+    id: sessionId,
+    userId: user.id,
+    tokenHash: refreshTokenHash,
+    expiresAt: nowSeconds + REFRESH_TOKEN_EXPIRY_DAYS * SECONDS_PER_DAY,
+  })
+
+  setCookie(context, 'refresh_token', refreshToken, getRefreshTokenCookieOptions(isRequestSecure(context.req.url)))
+  logActivity(context, {
+    action: 'login', entityType: 'auth', entityId: user.id,
+    details: loginDetails,
+    actor: actorOf(user),
+  })
+  return context.json({ token: accessToken, expiresIn: '15m' }, 200)
+}
+
 /**
  * POST /auth/login
  *
@@ -151,38 +198,59 @@ async function loginHandler(context: Context<AuthEnv, string, ZodJsonInput<typeo
         logActivity(context, {
           action: 'login_failed', entityType: 'auth', entityId: user.id,
           details: { ...requestOrigin(context), reason: isValid ? 'inactive' : 'wrong-password' },
-          actor: { id: user.id, email: user.email, name: [user.name, user.surname].filter(Boolean).join(' ') || null },
+          actor: actorOf(user),
         })
       }
       return context.json({ error: AUTH_ERRORS.INVALID_CREDENTIALS }, 401)
     }
 
-    const accessToken = await context.get('tokenService').issue({
-      sub: user.id,
-      email: user.email,
-      name: user.name ?? undefined,
-      surname: user.surname ?? undefined,
-    })
-    const refreshToken = generateOpaqueToken()
-    const refreshTokenHash = await sha256hex(refreshToken)
-    const nowSeconds = context.get('clock').nowSeconds()
+    // Read only after the password matched, so a wrong password costs the same for every account.
+    if ((await context.get('mfaService').getStatus(user.id)) === 'active') {
+      const challenge = await new JoseLoginChallengeService(context.env.JWT_SECRET, context.get('clock')).issue(user.id)
+      return context.json({ mfaRequired: true as const, challenge, expiresIn: '5m' }, 200)
+    }
 
-    await context.get('sessionRepository').saveRefreshToken({
-      id: context.get('idGenerator').uuid(),
-      userId: user.id,
-      tokenHash: refreshTokenHash,
-      expiresAt: nowSeconds + REFRESH_TOKEN_EXPIRY_DAYS * SECONDS_PER_DAY,
-    })
-
-    setCookie(context, 'refresh_token', refreshToken, getRefreshTokenCookieOptions(isRequestSecure(context.req.url)))
-    logActivity(context, {
-      action: 'login', entityType: 'auth', entityId: user.id,
-      details: requestOrigin(context),
-      actor: { id: user.id, email: user.email, name: [user.name, user.surname].filter(Boolean).join(' ') || null },
-    })
-    return context.json({ token: accessToken, expiresIn: '15m' }, 200)
+    return await startSession(context, user, requestOrigin(context))
   } catch (error) {
     return handleAuthError(context, error, 'Login')
+  }
+}
+
+/**
+ * POST /auth/mfa/verify
+ *
+ * Second step of a sign-in with an active second factor: a valid challenge plus a fresh TOTP code opens the
+ * session. Every refusal answers the same generic 401, so the response never names the failing element.
+ */
+async function mfaVerifyHandler(context: Context<AuthEnv, string, ZodJsonInput<typeof mfaVerifyRequestSchema>>) {
+  try {
+    const { challenge, code } = context.req.valid('json')
+
+    const refuseCredentials = async () => {
+      const ipLimit = await context.get('rateLimiters').getLimiter('mfaVerify').checkLimit(getClientIp(context.req))
+      if (!ipLimit.isAllowed) return createRateLimitResponse(context, ipLimit.retryAfterSeconds)
+      return context.json({ error: AUTH_ERRORS.INVALID_CREDENTIALS }, 401)
+    }
+
+    const userId = await new JoseLoginChallengeService(context.env.JWT_SECRET, context.get('clock')).verify(challenge)
+    if (!userId) return refuseCredentials()
+
+    const user = await context.get('userRepository').findById(userId)
+    if (!user || !user.isActive) return refuseCredentials()
+
+    const result = await verifySecondFactor(context, actorOf(user), code, 'login')
+    switch (result.outcome) {
+      case 'ok':
+        return await startSession(context, user, { ...requestOrigin(context), mfa: true })
+      case 'rate-limited':
+        return createRateLimitResponse(context, result.retryAfterSeconds)
+      case 'unavailable':
+        return context.json({ error: AUTH_ERRORS.MFA_UNAVAILABLE, code: 'mfa_unavailable' }, 503)
+      case 'invalid':
+        return context.json({ error: AUTH_ERRORS.INVALID_CREDENTIALS }, 401)
+    }
+  } catch (error) {
+    return handleAuthError(context, error, 'MFA verify')
   }
 }
 
@@ -219,20 +287,23 @@ async function refreshHandler(context: AuthContext) {
     }
 
     // Issue new tokens before revoking the old one to avoid lockout on persistence failure
+    const newSessionId = context.get('idGenerator').uuid()
     const newAccessToken = await context.get('tokenService').issue({
       sub: user.id,
       email: user.email,
       name: user.name ?? undefined,
       surname: user.surname ?? undefined,
+      sid: newSessionId,
     })
     const newRefreshToken = generateOpaqueToken()
     const newRefreshTokenHash = await sha256hex(newRefreshToken)
 
     await context.get('sessionRepository').saveRefreshToken({
-      id: context.get('idGenerator').uuid(),
+      id: newSessionId,
       userId: user.id,
       tokenHash: newRefreshTokenHash,
       expiresAt: nowSeconds + REFRESH_TOKEN_EXPIRY_DAYS * SECONDS_PER_DAY,
+      confirmedUntil: activeSession.confirmedUntil,
     })
 
     try {
@@ -271,7 +342,7 @@ async function logoutHandler(context: AuthContext) {
         logActivity(context, {
           action: 'logout', entityType: 'auth', entityId: signedOutUser.id,
           details: requestOrigin(context),
-          actor: { id: signedOutUser.id, email: signedOutUser.email, name: [signedOutUser.name, signedOutUser.surname].filter(Boolean).join(' ') || null },
+          actor: actorOf(signedOutUser),
         })
       }
     }
@@ -283,10 +354,11 @@ async function logoutHandler(context: AuthContext) {
 }
 
 /**
- * Hono router for all authentication endpoints (`/auth/login`, `/auth/refresh`, `/auth/logout`).
+ * Hono router for all authentication endpoints (`/auth/login`, `/auth/mfa/verify`, `/auth/refresh`, `/auth/logout`).
  * Registered as one chain so the route types reach `AppType` (see `../routes.ts`).
  */
 export const authApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .post('/auth/login', zodJson(loginRequestSchema, rejectInvalidLogin), loginHandler)
+  .post('/auth/mfa/verify', zodJson(mfaVerifyRequestSchema, rejectInvalidMfaVerify), mfaVerifyHandler)
   .post('/auth/refresh', refreshHandler)
   .post('/auth/logout', logoutHandler)

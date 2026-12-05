@@ -132,8 +132,9 @@ function WhenPredicateEditor({ pred, onChange, onRemove, onWrap, seedBranches }:
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-7 text-muted-foreground/50 hover:text-muted-foreground"
+                className="size-7 text-muted-foreground hover:text-muted-foreground"
                 onClick={onWrap}
+                aria-label={t('automations.when.wrapGroup')}
               >
                 <Layers className="size-3" />
               </Button>
@@ -149,6 +150,7 @@ function WhenPredicateEditor({ pred, onChange, onRemove, onWrap, seedBranches }:
           size="icon"
           className="size-7 text-status-danger-foreground/60 hover:text-status-danger-foreground"
           onClick={onRemove}
+          aria-label={t('automations.when.removeCondition')}
         >
           <Trash2 className="size-3" />
         </Button>
@@ -248,8 +250,9 @@ function WhenGroupEditor({ group, onChange, onRemove, onWrap, seedBranches, dept
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-6 shrink-0 text-muted-foreground/50 hover:text-muted-foreground"
+                      className="size-6 shrink-0 text-muted-foreground hover:text-muted-foreground"
                       onClick={onWrap}
+                      aria-label={t('automations.when.wrapGroup')}
                     >
                       <Layers className="size-3" />
                     </Button>

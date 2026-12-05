@@ -28,6 +28,7 @@ function buildApp() {
     c.set('passwordResetTokenRepository' as never, passwordResetTokenRepository)
     c.set('rateLimiters' as never, rateLimiters)
     c.set('clock' as never, new FixedClock(FIXED_NOW_MS))
+    c.set('mfaService' as never, { getStatus: vi.fn().mockResolvedValue('none') })
     c.set('hashProvider' as never, { hash: vi.fn().mockResolvedValue('hashed-password') })
     await next()
   })

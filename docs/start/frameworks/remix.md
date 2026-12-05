@@ -91,7 +91,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .list()
 
   return json({
-    articles: result.data ? result.data.data : []
+    articles: result.data ?? []
   })
 }
 

@@ -5,12 +5,13 @@
       "entry": [
         "bin/*.mjs",
         "scripts/**/*.{mjs,js,ts,tsx}",
+        "tests/k6/run.mjs",
+        "tests/k6/scenarios/*.js",
         "docs/.vitepress/config.mts",
         "docs/.vitepress/theme/index.ts"
       ],
       "ignoreDependencies": [
         "@beechcms/api",
-        "@beechcms/cli",
         "@beechcms/core"
       ],
       "project": [
@@ -89,6 +90,10 @@
     "xdg-open"
   ],
   "ignoreIssues": {
+    "tests/k6/**": [
+      "unlisted",
+      "binaries"
+    ],
     "apps/dashboard/src/components/ui/**": [
       "exports",
       "types",

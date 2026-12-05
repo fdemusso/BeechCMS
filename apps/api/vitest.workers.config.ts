@@ -5,7 +5,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
-import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-pool-workers'
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 
 const dirname = path.dirname(fileURLToPath(import.meta.url))
 const migrations = await readD1Migrations(path.join(dirname, 'migrations'))
@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     name: 'integration',
     // The integration tier lives inside its owning slice (VSA), never in apps/api/test/.
-    include: ['src/features/**/test/integration/**/*.test.ts', 'src/public/**/test/integration/**/*.test.ts'],
+    include: ['src/auth/**/test/integration/**/*.test.ts', 'src/features/**/test/integration/**/*.test.ts', 'src/public/**/test/integration/**/*.test.ts'],
     setupFiles: ['./test/harness/apply-migrations.ts'],
     reporters: ['verbose'],
     silent: 'passed-only',

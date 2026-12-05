@@ -7,6 +7,7 @@ import type { IRateLimiter } from '@beechcms/core'
 import { TokenBucketRateLimiter } from '@beechcms/core'
 import type { AppEnv, Env } from '../types'
 import { CloudflareRateLimiter } from '../rate-limit/cloudflare-rate-limiter'
+import { NoOpRateLimiter } from '../rate-limit/no-op-rate-limiter'
 
 export type RateLimiterName =
   | 'login'
@@ -22,13 +23,29 @@ export type RateLimiterName =
   | 'oauthToken'
   | 'oauthTokenAccount'
   | 'rotateFieldAttempt'
+  | 'mfaVerify'
+  | 'mfaVerifyAccount'
+  | 'reauth'
+  | 'reauthAccount'
 
 export interface IRateLimiterRegistry {
   getLimiter(name: RateLimiterName): IRateLimiter
   resetAll?(): void
 }
 
+/** Load-test switch (`tests/k6`): honoured only under `ENV=development`, so a leaked var cannot open a deployed Worker. */
+function rateLimitsDisabled(env?: Env): boolean {
+  return env?.DISABLE_RATE_LIMITS === 'true' && env.ENV === 'development'
+}
+
+function buildUnlimitedRegistry(): IRateLimiterRegistry {
+  const unlimited = new NoOpRateLimiter()
+  return { getLimiter: () => unlimited }
+}
+
 export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
+  if (rateLimitsDisabled(env)) return buildUnlimitedRegistry()
+
   const localLimiters: Record<RateLimiterName, IRateLimiter> = {
     login: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // IP burst: 10, 1 token/5s
     loginAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Account burst: 5, 1 token/10s
@@ -43,6 +60,10 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     oauthToken: new TokenBucketRateLimiter({ capacity: 20, refillRatePerSecond: 0.5 }), // IP burst: 20, 1 token/2s
     oauthTokenAccount: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // Per-credential burst: 10, 1 token/5s
     rotateFieldAttempt: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Per (actor, entry, field) burst: 5, 1 token/10s
+    mfaVerify: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.05 }), // IP burst: 5, 1 token/20s (login: 10, 1/5s)
+    mfaVerifyAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 1 / 60 }), // Per user id: 5, 1 token/60s (loginAccount: 5, 1/10s)
+    reauth: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // Password re-check, IP burst: 10, 1 token/5s (as login)
+    reauthAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Password re-check, per user id: 5, 1 token/10s (as loginAccount)
   }
 
   const wrapWithBinding = (
@@ -73,6 +94,10 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     oauthToken: localLimiters.oauthToken,
     oauthTokenAccount: localLimiters.oauthTokenAccount,
     rotateFieldAttempt: localLimiters.rotateFieldAttempt,
+    mfaVerify: localLimiters.mfaVerify,
+    mfaVerifyAccount: localLimiters.mfaVerifyAccount,
+    reauth: localLimiters.reauth,
+    reauthAccount: localLimiters.reauthAccount,
   }
 
   return {

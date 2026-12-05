@@ -1,5 +1,83 @@
 # Changelog
 
+## Two-factor authentication — Unreleased
+
+An optional TOTP second factor for dashboard sign-in, password reset and account security. It ships with `core`, `api`, `cli`, `client`, `cms` and the dashboard, together with the fixes below: see [Two-Factor Authentication](/manage/two-factor-authentication).
+
+### Highlights
+
+- Authenticator-app setup with a QR code drawn in the browser.
+- A code step at sign-in.
+- Reset by email requires the code.
+- The 5-minute confirmation.
+- Turning off always needs the password and a code.
+- Other sessions are signed out on activate, disable and password change.
+- Security events in the activity log: see [Security events](/manage/two-factor-authentication#security-events).
+- A per-project `MFA_ENCRYPTION_KEY` generated automatically.
+- The lost-authenticator procedure: see [Lost authenticator](/manage/two-factor-authentication#lost-authenticator).
+
+### Added
+
+- `@beechcms/mcp` 2.2.0 teaches the agent about business rules (#972). The new read-only tool `beech_automations` returns the automation rule schema (triggers, `WhenNode` conditions, action shapes, interpolated fields and limits) and, given a `seed`, lists the automations of that seed. Writing stays on `beech.automations.*` scripts behind the existing approval policy. `beech_search` now adds partial matches after the exact ones and finds the new [Business Rules, Hooks & Automations](/build/business-rules) page for queries such as "validation rule" or "custom endpoint". The agent skill and the generated agent templates say when to use hooks, automations or scripts, and state the limits: `after*` hooks cannot roll back, and `mutateField` and `runBatch` skip document hooks. Two tasks join the eval suite, which now has ten.
+- `npx beech hooks init [--force]` scaffolds a typed `hooks.ts` and wires it into an unmodified starter `worker.ts`. A customized `hooks.ts` is kept unless you pass `--force`, a customized `worker.ts` is never overwritten, and the command prints the import to add by hand instead: see [CLI workflows](/build/cli-workflows).
+
+### Breaking
+
+- Public reads send `Cache-Control: public, max-age=0, must-revalidate` and an `ETag`, instead of `public, max-age=60`, and answer `304` to a matching `If-None-Match`. A change is visible on the next read, so a client or CDN that relied on the 60-second window now revalidates on every use. Set `PUBLIC_READ_MAX_AGE` to keep a window: see [Response headers and caching](/reference/public-api#response-headers-and-caching) (#1050).
+- `PUT /api/settings/password` answers `403 invalid-credentials` for a wrong current password (was `401`), and now keeps the current session while signing out the others.
+- Dashboard access tokens carry `sid`, and account-security routes answer `403 session-required` to tokens without it (OAuth, agent intents, and tokens issued before the upgrade), so signed-in users sign in again once.
+- `POST /auth/login` can answer `200 { mfaRequired, challenge, expiresIn }` instead of a session, so a custom client must handle it: see [`POST /auth/login`](/reference/auth-endpoints#post-auth-login).
+- Webhook deliveries are signed over `${timestamp}.${rawBody}` and the `X-BeechCMS-Signature` header is now `t=<unix_sec>,v1=<hex>` (#1005). `verifyBeechWebhookSignature` in `@beechcms/client` rejects events outside a tolerance window (300 seconds by default), so a captured delivery can no longer be replayed. A receiver that checks an HMAC of the body alone must switch to the client helper or sign `timestamp.body` itself: see [Webhooks](/features/webhooks).
+- `@beechcms/client` results are flat (#1002), like Supabase: `.list()` resolves `{ data: Row[], meta, error }` and `.first()`, `.create()` and `.update()` resolve `{ data: Row, error }`. Replace `result.data.data` with `result.data` and `result.data.meta` with `result.meta`; `meta.seed` is gone from single reads and writes. `.first()` with no match now resolves `data: null` and `error: null` instead of a `404` problem: call the new `.firstOrError()` to keep the `404`. The types are `BeechListResult<T>` for `.list()` and `BeechResult<T>` for the rest; `Listable<T>` and `Single<T>` describe the HTTP body only. The HTTP API did not change: see [Result Shape](/reference/client-sdk#result-shape).
+
+### Deprecated
+
+- `@beechcms/client`: `createBeechClient` in `/browser` and `/server`, `BrowserContentResource` and `ServerContentResource` are deprecated and will be removed in the next breaking release (#1004). The alias meant a read-only client in one entrypoint and a read-and-write client in the other, and the two types were never used by either client. Use `createBeechBrowserClient` or `createBeechServerClient`: see [Client SDK](/reference/client-sdk).
+
+### Upgrading
+
+1. Apply migrations `0047_user_mfa`, `0048_user_mfa_attempts`, `0049_refresh_token_confirmation_window` and `0050_content_revisions`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
+2. Run `npx beech init` to generate the local key.
+3. In production, set a fresh `npx wrangler secret put MFA_ENCRYPTION_KEY` before anyone turns two-factor on, and never change it.
+4. Without the key, everything except two-factor keeps working.
+5. If you use `@beechcms/mcp`, approve one new consent in the browser on the next call: the server now requests `automations:read`, and a grant cached by 2.1 is dropped once.
+
+### Fixed
+
+**API & Public API**
+- Publishing, editing, trashing or deleting an entry is visible on the next public read instead of up to 60 seconds later, in every Cloudflare location. Each seed has a revision, bumped by database triggers in the same transaction as the write, and the edge cache key includes it, so nothing needs purging. Seeds created before this release get their triggers on the first request after the migration (#1050).
+- A public read answers `503 service-overloaded` with `Retry-After: 5` when D1 reports it is overloaded, instead of a `500` that looks like a bug (#1080). Writes keep their `500` path.
+- `/admin/` is served by the Worker first, so the dashboard carries the security headers (#1077).
+- Role lookups use one D1 round trip instead of two on every authorized request (#1076).
+
+**MCP (`@beechcms/mcp`)**
+- A plan from `beech_schema_plan` survives a restart of the MCP server. Plans are kept in `~/.beechcms/mcp-plans/`, one file per plan, single use, with a 10-minute lifetime and readable only by your user, and a plan is never applied to a different API than the one that produced it (#1025).
+
+**Client (`@beechcms/client`)**
+- Rich text rendering warns once per call on an unknown node and emits `thead` for tables (#1006).
+- The docs state which query-builder and config errors throw and which come back as a `BeechResult` (#1008).
+
+**Dashboard**
+- The login form is translated in all five languages and the auth screens follow the design system (#1031).
+- Button group corners line up, and the squircle control radius drops to 14 px.
+- Icon-only buttons have an accessible name, and `aria-label` and `placeholder` go through `t()`: 13 new keys in English, Italian, Spanish, German and French, plus the pagination, breadcrumb, sidebar and rich text link and image labels.
+- Secondary text and meaningful icons use solid colour tokens instead of alpha.
+- In the activity feed, the target of a content entry links to its page, and the account menu shows the email only when it differs from the name.
+
+### Measured
+
+- **Public reads** (Cloudflare free plan, custom domain with the edge cache, about 1,000 rows): 10 visits/s held for 10 minutes with 0 failed of 24,000 requests and p95 90.7 ms. Errors start between 40 and 80 visits/s, where D1 sheds load (#430, #1081). Method and numbers in [`docs/testing.md`](https://github.com/fdemusso/BeechCMS/blob/devs/docs/testing.md).
+- **Password hashing CPU**: `bcryptjs` at 10 rounds costs 80 to 240 ms of CPU per login on a deployed Worker, and the free plan's documented 10 ms cap was not enforced in those runs. Pure-JS Argon2id exceeded the CPU budget, so the algorithm and the cost factor stay as they are (#1069).
+
+### Internal
+
+- The Botanical Engine generates `rev_*` revision triggers beside the FTS ones, and `ensureRevisionTriggers` installs them on existing seeds (#1050).
+- A k6 load suite with `pnpm beech test:perf` and a throwaway Worker for runs against the real platform (`tests/k6/cloud.mjs`) (#430).
+- `test:diff` covers every vitest workspace and fails on an untracked source file (#1052).
+- `apps/api` tests moved from the deprecated `@cloudflare/vitest-pool-workers` to `@cloudflare/vitest-plugin`, and the whole workspace runs on vitest 5 (#829).
+- The unit tier of `apps/api` has a 30-second test timeout, like the flow tier. Tests that log in take about 100 ms alone but can pass the 5-second default when the whole suite runs in parallel, because of the bcrypt cost.
+- `check-design-tokens` has three new error rules: an icon-only button without a name (D10), a string literal in `aria-label` or `placeholder` (D11), and opacity or alpha on text (D12). The dashboard has no violations.
+
 ## Bug fixes & hardening — 2026-11-25
 
 Follow-up fixes and hardening across the Public API, client SDKs, forms, CLI, MCP, and dashboard.

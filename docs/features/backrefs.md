@@ -201,9 +201,9 @@ The `/backrefs` endpoint is an authenticated administrative endpoint for the CMS
 Because BeechCMS uses an edge-native relational data model (Cloudflare D1) rather than heavy nested ORM hydration, relations emit foreign key IDs. To query records by relationship or perform reverse lookups in frontend applications, query the referencing collection using `filter`:
 
 ```typescript
-import { createBeechClient } from '@beechcms/client/server' // browser: @beechcms/client/browser with publishableKey
+import { createBeechServerClient } from '@beechcms/client/server' // browser: createBeechBrowserClient from @beechcms/client/browser with publishableKey
 
-const client = createBeechClient({
+const client = createBeechServerClient({
   baseUrl: 'https://cms.example.com', // the SDK appends /api/v1/public itself
   secretKey: process.env.BEECH_SECRET_KEY!,
 })
@@ -229,10 +229,10 @@ const result = await client
   .collection('articles')
   .where({ id: 'art_01' })
   .include(['author'])
-  .first()
+  .firstOrError()
 
 if (!result.error) {
-  const article = result.data.data as Article & { _includes?: { author?: Author } }
+  const article = result.data as Article & { _includes?: { author?: Author } }
   article.author              // the raw foreign key, unchanged
   article._includes?.author   // the expanded author entry
 }

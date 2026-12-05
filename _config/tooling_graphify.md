@@ -4,7 +4,7 @@ BeechCMS uses a knowledge graph (`graphify-out/`) for architectural discovery (~
 Your sole purpose with this tool is structural and relational mapping across the Vertical Slice Architecture.
 
 ## Environment
-The `graphify` CLI is installed globally and available on PATH (macOS). No virtual environment activation is required.
+The `graphify` CLI is installed globally and available on PATH (macOS and Windows). No virtual environment activation is required.
 
 ## Maintenance & Regeneration
 - **Update Graph**: `graphify update . --force` (AST-only). Use `--force` when files are deleted/ignored.

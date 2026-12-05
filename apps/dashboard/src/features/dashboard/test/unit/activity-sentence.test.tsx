@@ -5,6 +5,7 @@
 import { describe, it, expect, afterEach } from "vitest"
 import { render, screen } from "@testing-library/react"
 import i18n from "i18next"
+import { MemoryRouter } from "react-router-dom"
 import { ActivitySentence } from "../../components/activity-sentence"
 
 afterEach(() => i18n.changeLanguage("en"))
@@ -15,6 +16,18 @@ describe("ActivitySentence", () => {
     expect(container.textContent).toBe("Ada moved Hello to the Trash")
     expect(screen.getByText("Ada")).toHaveClass("u")
     expect(screen.getByText("Hello")).toHaveClass("t")
+  })
+
+  it("turns the target into a link when it has a page", () => {
+    render(<MemoryRouter><ActivitySentence action="update" user="Ada" target="Hello" targetHref="/content/posts/1" /></MemoryRouter>)
+
+    expect(screen.getByRole("link", { name: "Hello" })).toHaveAttribute("href", "/content/posts/1")
+  })
+
+  it("keeps the target as plain text when it has no page", () => {
+    render(<ActivitySentence action="delete" user="Ada" target="Hello" targetHref={null} />)
+
+    expect(screen.queryByRole("link")).toBeNull()
   })
 
   it("follows the active language", async () => {

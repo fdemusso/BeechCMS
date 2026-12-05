@@ -9,6 +9,7 @@ export type {
   RequestOptions,
   ListOptions,
   BeechResult,
+  BeechListResult,
   BeechProblem,
   BeechFilterOperator,
   FieldFilter,
@@ -26,6 +27,7 @@ export type {
 
 export {
   BEECH_SIGNATURE_HEADER,
+  DEFAULT_WEBHOOK_TOLERANCE_SECONDS,
   WebhookVerificationError,
   verifyBeechWebhookSignature,
   constructWebhookEvent,

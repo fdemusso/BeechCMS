@@ -103,4 +103,40 @@ describe("settings api", () => {
       expect(init?.body).toBe(JSON.stringify({ avatarUrl: null }))
     })
   })
+
+  describe("two-factor members", () => {
+    const secretAnswer = { secret: "JBSWY3DPEHPK3PXP", otpauthUri: "otpauth://totp/Beech:ada?secret=JBSWY3DPEHPK3PXP" }
+    const members = [
+      { name: "getMfaStatus", call: () => settingsApi.getMfaStatus(), answer: { status: "active" }, url: "/api/settings/mfa", method: "GET", body: undefined, result: "active" },
+      { name: "startMfaEnrolment", call: () => settingsApi.startMfaEnrolment(), answer: secretAnswer, url: "/api/settings/mfa/enrolment", method: "POST", body: undefined, result: secretAnswer },
+      { name: "confirmMfaEnrolment", call: () => settingsApi.confirmMfaEnrolment("123456"), answer: { success: true }, url: "/api/settings/mfa/enrolment/confirm", method: "POST", body: JSON.stringify({ code: "123456" }), result: undefined },
+      { name: "disableMfa", call: () => settingsApi.disableMfa({ password: "pw", code: "123456" }), answer: { success: true }, url: "/api/settings/mfa/disable", method: "POST", body: JSON.stringify({ password: "pw", code: "123456" }), result: undefined },
+      { name: "reauth", call: () => settingsApi.reauth({ password: "pw" }), answer: { success: true }, url: "/api/settings/reauth", method: "POST", body: JSON.stringify({ password: "pw" }), result: undefined },
+    ]
+
+    it.each(members)("$name calls its route with the documented body", async ({ call, answer, url, method, body, result }) => {
+      fetchMock.mockResolvedValueOnce(json(200, answer))
+
+      const returned = await call()
+
+      const [calledUrl, init] = fetchMock.mock.calls[0]
+      expect(String(calledUrl)).toBe(url)
+      expect(init?.method).toBe(method)
+      expect(init?.body).toBe(body)
+      expect(returned).toEqual(result)
+    })
+  })
+
+  describe("changePassword", () => {
+    it("forwards the two-factor code when given", async () => {
+      fetchMock.mockResolvedValueOnce(json(200, { success: true }))
+
+      await settingsApi.changePassword({ currentPassword: "old", newPassword: "new-password-1", mfaCode: "123456" })
+
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(String(url)).toBe("/api/settings/password")
+      expect(init?.method).toBe("PUT")
+      expect(init?.body).toBe(JSON.stringify({ currentPassword: "old", newPassword: "new-password-1", mfaCode: "123456" }))
+    })
+  })
 })

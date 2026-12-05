@@ -102,6 +102,7 @@ export default defineConfig({
         {
           text: 'Extension & Customization',
           items: [
+            { text: 'Business Rules & Hooks', link: '/build/business-rules' },
             { text: 'Custom Widgets', link: '/build/custom-widgets' }
           ]
         },
@@ -161,6 +162,7 @@ export default defineConfig({
             { text: 'Overview', link: '/manage/' },
             { text: 'Content Editor', link: '/manage/content-editor' },
             { text: 'Roles & Permissions', link: '/manage/roles-permissions' },
+            { text: 'Two-Factor Authentication', link: '/manage/two-factor-authentication' },
             { text: 'Environments', link: '/manage/environments' }
           ]
         }

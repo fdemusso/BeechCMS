@@ -100,7 +100,7 @@ export default function App() {
         if (result.error) {
           setError(result.error.detail || 'Failed to load articles')
         } else if (result.data) {
-          setArticles(result.data.data)
+          setArticles(result.data)
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Network error')

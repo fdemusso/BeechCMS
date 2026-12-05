@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
@@ -23,6 +24,7 @@ export const LinkEditBlock = ({
   defaultText,
   className,
 }: LinkEditorProps) => {
+  const { t } = useTranslation()
   const formRef = React.useRef<HTMLDivElement>(null)
   const [url, setUrl] = React.useState(defaultUrl || "")
   const [text, setText] = React.useState(defaultText || "")
@@ -58,30 +60,30 @@ export const LinkEditBlock = ({
           <Input
             type="url"
             required
-            placeholder="Enter URL"
+            placeholder={t("editor.linkUrlPlaceholder")}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
         </div>
 
         <div className="space-y-1">
-          <Label>Display Text (optional)</Label>
+          <Label>{t("editor.linkTextLabel")}</Label>
           <Input
             type="text"
-            placeholder="Enter display text"
+            placeholder={t("editor.linkTextPlaceholder")}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
         </div>
 
         <div className="flex items-center space-x-2">
-          <Label>Open in New Tab</Label>
+          <Label>{t("editor.linkNewTab")}</Label>
           <Switch checked={isNewTab} onCheckedChange={setIsNewTab} />
         </div>
 
         <div className="flex justify-end space-x-2">
           <Button type="button" onClick={handleSave}>
-            Save
+            {t("common.action.save")}
           </Button>
         </div>
       </div>

@@ -105,3 +105,46 @@ test('the worker is type-checked against workers-types without the DOM lib that 
   assert.deepEqual(compilerOptions.lib, ['ES2022'])
   assert.deepEqual(compilerOptions.types, ['@cloudflare/workers-types'])
 })
+
+test('.dev.vars defines MFA_ENCRYPTION_KEY as 64 hex characters after PRIVACY_MASTER_KEY, with and without Cloudflare credentials', () => {
+  const cloudflareFixture = {
+    r2AccessKey: 'access', r2SecretKey: 'secret', r2Endpoint: 'https://acc.r2.cloudflarestorage.com', r2Bucket: 'demo-media',
+  }
+  for (const cloudflare of [null, cloudflareFixture]) {
+    const lines = buildDevVars(cloudflare).split('\n')
+
+    const mfaLines = lines.filter((line) => /^MFA_ENCRYPTION_KEY=[0-9a-f]{64}$/.test(line))
+
+    assert.equal(mfaLines.length, 1)
+    assert.ok(lines.indexOf(mfaLines[0]) > lines.findIndex((line) => line.startsWith('PRIVACY_MASTER_KEY=')))
+  }
+})
+
+test('two builds generate different MFA keys, and the MFA key differs from PRIVACY_MASTER_KEY', () => {
+  const read = (vars, name) => vars.match(new RegExp(`^${name}=(.+)$`, 'm'))[1]
+  const first = buildDevVars(null)
+  const second = buildDevVars(null)
+
+  // Regression guard: reusing another secret or a constant would pass every format check.
+  assert.notEqual(read(first, 'MFA_ENCRYPTION_KEY'), read(second, 'MFA_ENCRYPTION_KEY'))
+  assert.notEqual(read(first, 'MFA_ENCRYPTION_KEY'), read(first, 'PRIVACY_MASTER_KEY'))
+})
+
+// The dashboard build emits real files under /admin/, and Workers Assets answers an existing file before the
+// Worker runs, so the factory's security headers never reach it unless the route is handed to the Worker.
+const DASHBOARD_ENTRYPOINTS = ['/admin/', '/admin/index.html']
+const stripJsonComments = (source) => source.replace(/^\s*\/\/.*$/gm, '')
+
+test('the scaffolded Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
+  const config = JSON.parse(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', corsOrigins: 'http://localhost:5173', appUrl: '',
+  }))
+
+  assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
+})
+
+test('the monorepo API Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
+  const config = JSON.parse(stripJsonComments(readFileSync(join(ROOT, 'apps/api/wrangler.jsonc'), 'utf8')))
+
+  assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
+})

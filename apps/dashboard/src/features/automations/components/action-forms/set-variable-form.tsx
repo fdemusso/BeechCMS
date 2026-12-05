@@ -117,7 +117,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
         <Input
           id={nameId}
           {...register(`actions.${index}.name` as any)}
-          placeholder="cliente"
+          placeholder={t('automations.actions.variableName.placeholder')}
           className="h-8 text-sm font-mono"
         />
         {actionErrors?.name && (
@@ -315,6 +315,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
                   size="icon"
                   className="size-7 shrink-0"
                   onClick={() => remove(fIdx)}
+                  aria-label={t('automations.actions.removeFilter')}
                 >
                   <Trash2 className="size-3" />
                 </Button>

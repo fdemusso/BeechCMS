@@ -2,12 +2,13 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, expect, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { Hono } from 'hono'
-import { EntryNotFoundError, type ContentRepository, type Seed, type ISeedRegistry } from '@beechcms/core'
+import { EntryNotFoundError, revisionTriggerSentinelScope, type ContentRepository, type IContentRevisionRepository, type Seed, type ISeedRegistry } from '@beechcms/core'
 import { readListEntries } from './read-list'
 import { readSingleEntry } from './read-single'
 import { publicReadHandler } from './public-read'
+import { schemaFingerprintOf } from '../../shared/utils/schema-fingerprint'
 import type { AppEnv } from '../../types.js'
 
 function createMockRegistry(seeds: Seed[]): ISeedRegistry {
@@ -395,6 +396,150 @@ describe('public-read module', () => {
       const body = await response.json<{ type: string; title: string }>()
       expect(body.type).toBe('https://beechcms.dev/problems/internal-server-error')
       expect(body.title).toBe('Internal Server Error')
+    })
+
+    it('returns 503 with Retry-After when D1 reports it is overloaded', async () => {
+      const app = buildTestApp()
+      const overloaded = new Error('findById(posts, p-1): D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window.')
+      vi.mocked(mockRepo.findById).mockRejectedValueOnce(overloaded)
+
+      const response = await app.request('/api/v1/public/posts?id=p-1', {}, { PUBLIC_PUBLISHED_ONLY: 'true' })
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('Retry-After')).toBe('5')
+      const body = await response.json<{ type: string; detail: string }>()
+      expect(body.type).toBe('https://beechcms.dev/problems/service-overloaded')
+      expect(body.detail).not.toContain('p-1')
+    })
+  })
+  describe('publicReadHandler edge cache', () => {
+    /** Stand-in for the D1 reader: the unit tier may fake storage (Rule 0.1), the integration tier may not. */
+    class StaticRevisions implements IContentRevisionRepository {
+      constructor(public rows: Map<string, number>) {}
+      async read(scopes: readonly string[]): Promise<ReadonlyMap<string, number>> {
+        return new Map(scopes.filter((scope) => this.rows.has(scope)).map((scope) => [scope, this.rows.get(scope)!]))
+      }
+      async install(): Promise<void> {}
+    }
+
+    const stored = new Map<string, Response>()
+    let registry: ISeedRegistry
+    let revisions: StaticRevisions
+
+    function buildCachedApp() {
+      const app = new Hono<AppEnv>()
+      app.use('*', async (c, next) => {
+        c.set('seedRegistry', registry)
+        c.set('getSeed', getSeed)
+        c.set('repository', mockRepo)
+        c.set('contentRevisionRepository', revisions)
+        await next()
+      })
+      app.get('/api/v1/public/:seed', publicReadHandler)
+      return app
+    }
+
+    async function read(path: string, headers: Record<string, string> = {}): Promise<Response> {
+      const pending: Promise<unknown>[] = []
+      const executionCtx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise), passThroughOnException: () => {}, props: {} }
+      const response = await buildCachedApp().request(path, { headers }, { PUBLIC_PUBLISHED_ONLY: 'true' }, executionCtx)
+      await Promise.all(pending)
+      return response
+    }
+
+    beforeEach(async () => {
+      stored.clear()
+      vi.stubGlobal('caches', {
+        default: {
+          match: async (key: Request) => stored.get(key.url)?.clone(),
+          put: async (key: Request, response: Response) => void stored.set(key.url, response.clone()),
+        },
+      })
+      registry = createMockRegistry([testSeed])
+      const sentinel = revisionTriggerSentinelScope(await schemaFingerprintOf(registry))
+      revisions = new StaticRevisions(new Map([[sentinel, 1], ['seed:posts', 1]]))
+      vi.mocked(mockRepo.findMany).mockResolvedValue({ items: [{ id: 'p-1', title: 'First', slug: 'first', status: 'published' }], total: 1 })
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('serves the second identical read from the edge without querying the repository', async () => {
+      const first = await read('/api/v1/public/posts')
+
+      const second = await read('/api/v1/public/posts')
+
+      expect(first.headers.get('X-Beech-Cache')).toBe('MISS')
+      expect(second.headers.get('X-Beech-Cache')).toBe('HIT')
+      expect(second.headers.get('ETag')).toBe(first.headers.get('ETag'))
+      expect(mockRepo.findMany).toHaveBeenCalledTimes(1)
+      expect((await second.json<{ data: unknown[] }>()).data).toHaveLength(1)
+    })
+
+    it('reads through again once the seed revision moves', async () => {
+      const first = await read('/api/v1/public/posts')
+      revisions.rows.set('seed:posts', 2)
+
+      const second = await read('/api/v1/public/posts')
+
+      expect(second.headers.get('X-Beech-Cache')).toBe('MISS')
+      expect(second.headers.get('ETag')).not.toBe(first.headers.get('ETag'))
+      expect(mockRepo.findMany).toHaveBeenCalledTimes(2)
+    })
+
+    it('answers a matching If-None-Match with 304 and an empty body, without querying the repository', async () => {
+      const first = await read('/api/v1/public/posts')
+      vi.mocked(mockRepo.findMany).mockClear()
+
+      const response = await read('/api/v1/public/posts', { 'If-None-Match': first.headers.get('ETag') ?? '' })
+
+      expect(response.status).toBe(304)
+      expect(response.headers.get('X-Beech-Cache')).toBe('REVALIDATED')
+      expect(response.headers.get('ETag')).toBe(first.headers.get('ETag'))
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate')
+      expect(await response.text()).toBe('')
+      expect(mockRepo.findMany).not.toHaveBeenCalled()
+    })
+
+    it('answers 200 to a stale If-None-Match', async () => {
+      await read('/api/v1/public/posts')
+
+      const response = await read('/api/v1/public/posts', { 'If-None-Match': '"stale"' })
+
+      expect(response.status).toBe(200)
+    })
+
+    it('skips the edge cache and reads through while the revision triggers are not installed', async () => {
+      revisions.rows.delete(revisionTriggerSentinelScope(await schemaFingerprintOf(registry)))
+
+      const response = await read('/api/v1/public/posts')
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('X-Beech-Cache')).toBe('BYPASS')
+      expect(response.headers.get('ETag')).toBeNull()
+      expect(stored.size).toBe(0)
+    })
+
+    it('reports no cache status when the runtime has no edge cache', async () => {
+      vi.unstubAllGlobals()
+
+      const response = await buildCachedApp().request('/api/v1/public/posts', {}, { PUBLIC_PUBLISHED_ONLY: 'true' })
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('X-Beech-Cache')).toBeNull()
+    })
+
+    it('lets PUBLIC_READ_MAX_AGE set a client window while the ETag stays', async () => {
+      const response = await buildCachedApp().request(
+        '/api/v1/public/posts',
+        {},
+        { PUBLIC_PUBLISHED_ONLY: 'true', PUBLIC_READ_MAX_AGE: '120' },
+        { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
+      )
+
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=120')
+      expect(response.headers.get('ETag')).not.toBeNull()
     })
   })
 })

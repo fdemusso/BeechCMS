@@ -109,9 +109,10 @@ Configure your MCP client (Claude Code, Claude Desktop, Cursor, Antigravity) to 
 | `BEECH_API_URL` | No | `http://localhost:8789` | Target BeechCMS API origin (token endpoint + REST API). Matches the port `beech dev` runs Wrangler on. If unset and `.dev.vars` exists in `process.cwd()`, the server extracts `BEECH_API_URL` from that file. |
 | `BEECH_AUTH_URL` | No | `BEECH_API_URL` | Origin the *browser* opens for `/oauth/authorize`. In local dev the Worker does not serve the consent screen, so `/oauth/authorize` redirects the browser to the dashboard origin set by the API's `APP_URL` (`http://localhost:5173`); set `BEECH_AUTH_URL` to that origin to skip the redirect. |
 | `BEECH_OAUTH_CLIENT_ID` | No | `beech-mcp` | Must match the OAuth client seeded in D1 (`apps/api/migrations/0000_v040_base.sql`). |
-| `BEECH_OAUTH_SCOPE` | No | `schema:read schema:write settings:read agent:read agent:approve` | Scopes requested at consent. Narrowing it disables the tools that need the dropped scope: without `agent:approve`, `beech_confirm` can only fall back to the dashboard. |
+| `BEECH_OAUTH_SCOPE` | No | `schema:read schema:write settings:read automations:read agent:read agent:approve` | Scopes requested at consent. Narrowing it disables the tools that need the dropped scope: without `agent:approve`, `beech_confirm` can only fall back to the dashboard; without `automations:read`, `beech_automations({ seed })` still works schema-only without `seed`. |
 | `BEECH_OAUTH_TIMEOUT_MS` | No | `180000` | Browser round-trip budget, in milliseconds. |
 | `BEECH_TOKEN_CACHE` | No | `~/.beechcms/mcp-tokens.json` | Token cache path override (tests, containers). |
+| `BEECH_PLAN_STORE` | No | `~/.beechcms/mcp-plans` | Directory holding open schema plans, one file per `planId`. Override for tests and containers. |
 
 > [!NOTE]
 > The server authenticates with the **OAuth 2.1 authorization-code flow with PKCE** (RFC 7636, no client secret) — there is no password-based configuration. On first use it starts a loopback listener and opens your system browser at `/oauth/authorize`; after login and consent, it exchanges the code against `POST /oauth/token` for an access token plus refresh token, cached at `~/.beechcms/mcp-tokens.json` (file mode `0600`, directory mode `0700`). Subsequent calls reuse the cached grant and refresh it transparently; a `401` triggers a single silent refresh-and-retry before failing. Revoke access from **Settings → Connected apps** in the dashboard.
@@ -126,7 +127,7 @@ Two OAuth clients take part in the control plane. Each triggers its own browser 
 
 | Client id | Used by | Requested scopes | Can approve intents |
 |---|---|---|---|
-| `beech-mcp` | This MCP server | `schema:read schema:write settings:read agent:read agent:approve` | **Yes**: the only client granted `agent:approve` |
+| `beech-mcp` | This MCP server | `schema:read schema:write settings:read automations:read agent:read agent:approve` | **Yes**: the only client granted `agent:approve` |
 | `beech-mcp-cli` | `beech run` and the script SDK | Every scope except `agent:approve`: `schema:read schema:write content:read content:write content:delete media:read media:write automations:read automations:write users:read users:write settings:read settings:write analytics:read agent:read` | **Never** |
 
 The consent is **partial**: each requested scope is granted only if the account holds the authority behind it, and the rest are listed as `deniedScopes`. See [Permission Model](#permission-model-known-limitations).
@@ -139,19 +140,20 @@ A grant cached by a 1.x server lacks `agent:read`. On start, 2.0 drops that gran
 BeechCMS MCP 2.0 needs new permissions: your browser opens for consent on the next call.
 ```
 
-The next tool call opens the browser for **one new consent** with the 2.0 scopes. The schema tools behave as before. A `planId` still lives in the memory of the running server process: restarting the server discards open plans.
+The next tool call opens the browser for **one new consent** with the 2.0 scopes. The schema tools behave as before. Open plans are kept on disk, so a `planId` survives a restart of the server process.
 
 ---
 
 ## Tools Reference
 
-The server registers 13 tools prefixed with `beech_`:
+The server registers 14 tools prefixed with `beech_`:
 
 | Tool | Annotation | Purpose |
 |---|---|---|
 | `beech_whoami` | read-only | Who the agent acts as, its permissions, scopes, `ENV` and approval policy |
 | `beech_search` | read-only | Search the operation catalog and docs; returns the SDK method for each operation |
 | `beech_docs_search` | read-only | Full-text search over the bundled `beechcms-docs://` resources |
+| `beech_automations` | read-only | Inspect automation rule schemas, `WhenNode` / template rules, limits, and existing rules per seed |
 | `beech_intents` | read-only | List your pending intents |
 | `beech_confirm` | destructive | Ask the human to approve or reject pending intents in one dialog |
 | `beech_list_seeds` | read-only | List seed summaries and the schema version |
@@ -181,7 +183,7 @@ Reports who the agent acts as and what the server enforces for it. Call it once 
     "environment": "development",
     "confirmation": { "publish": false, "destructive": true },
     "schemaVersion": 12,
-    "mcp": { "clientId": "beech-mcp", "scopes": ["schema:read", "schema:write", "settings:read", "agent:read", "agent:approve"] },
+    "mcp": { "clientId": "beech-mcp", "scopes": ["schema:read", "schema:write", "settings:read", "automations:read", "agent:read", "agent:approve"] },
     "scripts": { "clientId": "beech-mcp-cli", "scopes": ["content:read", "content:write", "agent:read"] },
     "apiUrl": "http://localhost:8789",
     "pendingActionsUrl": "http://localhost:5173/admin/?settings=connected-apps&section=agent-actions"
@@ -234,7 +236,7 @@ Searches the operation catalog and the bundled docs, so an agent writes scripts 
 Full-text search over the bundled `beechcms-docs://` resources (API reference, field types, branch policies, guides). Cheaper than listing every resource and guessing a URI when the agent is unsure about a field type, policy, or workflow.
 
 - **Parameters**:
-  - `query` (string, required): Search terms. Tokenized on whitespace; a document must match **every** token (in its title, description, or body) to be returned.
+  - `query` (string, required): Search terms. Tokenized on whitespace; a document must match **every** token (in its title, keywords, description, or body) to be returned.
   - `limit` (number, optional): Maximum results. Defaults to `10`.
 - **Transport**: In-process search over the bundled resource manifest.
 - **Returns**:
@@ -252,6 +254,16 @@ Full-text search over the bundled `beechcms-docs://` resources (API reference, f
     ]
   }
   ```
+
+#### `beech_automations`
+
+Returns the authoritative schema for BeechCMS automation rules (`triggers`, `WhenNode` `trigger_conditions`, `actions`, template interpolation fields, and hard limits) and, when `seed` is passed, lists existing automations for that seed. Writing automations runs through `beech.automations.*` in a `beech run` script, subject to the intent approval policy (`publish` in `production`, `destructive` for delete).
+
+- **Parameters**:
+  - `seed` (string, optional): Seed slug to list existing automations for. Omit to inspect the rule schema and limits with zero API calls.
+- **Transport**: In-process schema reference; `GET /api/automations?seed=<slug>` (`automations:read`) when `seed` is set.
+- **Returns**: `{ schema }` or `{ seed, automations, schema }`.
+- **Errors**: `403 insufficient_scope` when `seed` is provided without `automations:read`.
 
 ### Approval
 
@@ -360,7 +372,7 @@ Performs an offline structural and relational validation of a candidate seed def
 
 #### `beech_schema_plan`
 
-Computes a dry-run migration plan on the server against the physical D1 table structure. Stores the resulting plan in memory and returns a short-lived `planId`.
+Computes a dry-run migration plan on the server against the physical D1 table structure. Stores the resulting plan on disk (see [Plan Lifecycle & Security](#plan-lifecycle--security)) and returns a short-lived `planId`.
 
 - **Parameters**:
   - `slug` (string, required): Content type slug.
@@ -521,7 +533,7 @@ In addition to tools, `@beechcms/mcp` exposes a curated snapshot of `docs/` as M
 ## Plan Lifecycle & Security
 
 ```text
-[ Agent ] ──beech_schema_plan──► [ In-Memory Store ] ──(planId, TTL 10m)──► [ Agent ]
+[ Agent ] ──beech_schema_plan──► [ Plan Store (disk) ] ──(planId, TTL 10m)──► [ Agent ]
                                          │
                                    takePlan(planId)
                                   [Destructive Read]
@@ -530,10 +542,11 @@ In addition to tools, `@beechcms/mcp` exposes a curated snapshot of `docs/` as M
                                [ beech_schema_apply ]
 ```
 
-### In-Memory TTL & Single-Use Consumption
-Plans are stored in a process-local `Map<string, StoredPlan>` inside the running MCP server instance:
-- **10-Minute TTL**: Plans expire automatically after 600 seconds. Expired plans are purged lazily on subsequent plan requests.
-- **Replay Protection**: Reading a plan via `takePlan(planId)` is **destructive**. The plan is deleted from memory as soon as it is retrieved for application. It cannot be executed twice.
+### Persistent TTL & Single-Use Consumption
+Plans are stored as one `<planId>.json` file each in `~/.beechcms/mcp-plans` (override with `BEECH_PLAN_STORE`), directory mode `0700`, files `0600`. A restart or crash of the server process does not discard them:
+- **10-Minute TTL**: Plans expire after 600 seconds. Expired plans are purged lazily on subsequent plan requests.
+- **Replay Protection**: Reading a plan via `takePlan(planId)` is **destructive**. The plan file is deleted as soon as it is retrieved for application. It cannot be executed twice, even by two server processes racing for it.
+- **Per-API**: A plan records the API it was computed against. A server pointed at another `BEECH_API_URL` reports it as unknown and leaves the file alone.
 
 ### Optimistic Concurrency Control (OCC)
 The API prevents blind overwrites using a compare-and-swap primary key trick in Cloudflare D1:
@@ -727,7 +740,8 @@ The schema tools follow the same shape. To create a `products` seed: `beech_sche
 ## Related Documentation
 
 - [Working with an Agent Locally](/build/local-agent) — Setup, scripts, approvals and troubleshooting.
-- [AI & MCP Setup Guide](/start/mcp) — Getting started with Claude Code, Claude Desktop, Cursor, and IDE assistants.
+- [Business Rules, Hooks & Automations](/build/business-rules) — Lifecycle hooks, `HookValidationError`, `mutateField`, `runBatch`, custom endpoints, and automation limits.
+- [AI & MCP Setup](/start/mcp) — Getting started with Claude Code, Claude Desktop, Cursor, and IDE assistants.
 - [CLI Workflows](/build/cli-workflows) — `beech run`, `beech agent setup` and the `RunReport` fields.
 - [Schema Modeling & Evolution](/build/schema-modeling) — Botanical Engine mental model and field specifications.
 - [Seed Builder & Schema Mutation API](/reference/seed-builder) — Low-level REST API contracts and endpoints.

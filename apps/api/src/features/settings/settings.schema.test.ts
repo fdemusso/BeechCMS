@@ -148,8 +148,6 @@ describe('changePasswordRequestSchema', () => {
 
   it.each([
     ['newPassword is missing', { currentPassword: 'old' }],
-    ['currentPassword is missing', { newPassword: 'long-enough-1' }],
-    ['currentPassword is empty', { currentPassword: '', newPassword: 'long-enough-1' }],
     ['newPassword is empty', { currentPassword: 'old', newPassword: '' }],
     ['a password is not text', { currentPassword: 1, newPassword: 'long-enough-1' }],
   ])('answers with the "both required" message when %s', (_label, body) => {

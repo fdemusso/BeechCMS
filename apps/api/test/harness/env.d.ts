@@ -1,5 +1,5 @@
-/// <reference types="@cloudflare/vitest-pool-workers/types" />
-import type { D1Migration } from '@cloudflare/vitest-pool-workers/config'
+/// <reference types="@cloudflare/vitest-plugin/types" />
+import type { D1Migration } from '@cloudflare/vitest-plugin'
 
 // `cloudflare:test`'s `env` export is typed as the global `Cloudflare.Env` namespace
 // (populated here by hand — the api worker has no wrangler-generated worker-configuration.d.ts).

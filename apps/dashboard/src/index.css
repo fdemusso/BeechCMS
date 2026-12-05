@@ -184,6 +184,7 @@
 
   --animate-collapsible-down: collapsible-down 180ms ease-out;
   --animate-collapsible-up: collapsible-up 160ms ease-out;
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
 
   /* Neutral */
   --color-background: var(--background);
@@ -354,12 +355,13 @@ body {
   }
 }
 
-/* Equivalent squircles (~1.8x radius) where corner-shape is supported; unsupported browsers keep 10px/16px round. */
+/* Equivalent squircles where corner-shape is supported; unsupported browsers keep 10px/16px round. The control radius
+   stays under half of a 32px button (16px), otherwise buttons turn into pills. */
 @layer base {
   @supports (corner-shape: squircle) {
     :root {
       --radius: 1.5rem;
-      --radius-control: 18px;
+      --radius-control: 14px;
       --radius-lg: 28px;
     }
 
@@ -465,6 +467,12 @@ input[type="search"]::-webkit-search-results-decoration {
 @keyframes collapsible-up {
   from { height: var(--radix-collapsible-content-height); overflow: hidden; }
   to { height: 0; overflow: hidden; }
+}
+
+/* OTP fake caret. */
+@keyframes caret-blink {
+  0%, 70%, 100% { opacity: 1; }
+  20%, 50% { opacity: 0; }
 }
 
 /* Sidebar group collapse: the group's menu slides closed over its measured height and fades, clipped while it runs,

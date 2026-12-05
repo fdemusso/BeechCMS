@@ -145,7 +145,7 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
       return {
         label, tone,
         title: place ?? ip ?? entityLabel,
-        detail: join([place ? ip : null, describeUserAgent(text(details.userAgent)), reasonLabel]),
+        detail: join([place ? ip : null, describeUserAgent(text(details.userAgent)), reasonLabel, opLabel]),
       }
     }
 

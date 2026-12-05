@@ -8,7 +8,7 @@ that document, not a second copy of its rules.
 | Tier | What is real | What may be faked | Where it lives |
 |------|--------------|--------------------|-----------------|
 | **unit** | the module under test, its pure collaborators | anything crossing an I/O boundary (HTTP client, D1, R2, SMTP) | next to the source file, or `<slice>/test/unit/` |
-| **integration** | the full request path — Hono, every middleware, repositories, real D1 (`@cloudflare/vitest-pool-workers`) | `IClock`, `ITokenService` — nothing else | `<slice>/test/integration/` |
+| **integration** | the full request path — Hono, every middleware, repositories, real D1 (`@cloudflare/vitest-plugin`) | `IClock`, `ITokenService` — nothing else | `<slice>/test/integration/` |
 | **e2e** | everything, including a browser and a live API | nothing | top-level `e2e/` |
 
 ## Where a new test file goes
@@ -72,11 +72,184 @@ the slice tree and `*.test.ts` out of `e2e/`.
 The tier never runs from `--diff` and never on a push: CI runs it on pull requests targeting `master`
 and nightly (`.github/workflows/e2e.yml`).
 
+## Running the load suite
+
+The k6 suite in `tests/k6/` measures latency and failure rate under concurrent load. It is **not a
+test tier**: it asserts on thresholds (p95 < 100 ms, under 1% failed requests), not behaviour, so it
+never runs from `pnpm beech test`, `--diff` or CI. It is also not the `scale` tier, which runs inside
+Vitest and measures volume (rows, chunks), not concurrent HTTP traffic.
+
+```bash
+pnpm beech test:perf                      # smoke scenario, load profile
+pnpm beech test:perf read --profile load  # one scenario
+pnpm beech test:perf all --profile smoke  # every scenario, ~1 min each
+pnpm beech test:perf write --port 8797    # another port, for a run in another worktree at the same time
+```
+
+`tests/k6/run.mjs` boots a throwaway `wrangler dev` on port 8798 by default (`--port N` or `BEECH_PERF_PORT`
+change it, so runs from different worktrees can coexist; its own D1 in `tests/k6/.wrangler-perf/` of that
+checkout, removed afterwards, so two runs in the same checkout would wipe each other's database; `--keep` retains it), provisions an administrator, two seeds and `--rows` published rows
+over HTTP, then runs k6. It uses a local `k6` binary when there is one and the `grafana/k6` image otherwise,
+so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touched.
+
+| Scenario | Alias | Measures |
+|----------|-------|----------|
+| `01_smoke.js` | `smoke` | Every surface the others load; run it first |
+| `02_public_read.js` | `read` | `GET /api/v1/public/:seed`: pagination, filters, sort, search, relation include, and a fixed warm URL |
+| `03_auth_cpu.js` | `auth` | `POST /auth/login` (bcrypt) and `/auth/refresh` under concurrency |
+| `04_write_contention.js` | `write` | Up to 3 authenticated plus 1 public writer: D1 serialises writes and Beech targets read-heavy sites |
+| `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy |
+| `06_spa_assets.js` | `spa` | `/admin/*` served by Workers Assets, SPA fallback, security headers |
+| `07_read_capacity.js` | `capacity` | Breakpoint of the public read API: visits per second climb in steps, each step has its own thresholds. Not part of `all` |
+
+| Profile | VUs | Duration | Use |
+|---------|-----|----------|-----|
+| `smoke` | 1–3 | ~1 min | Any environment |
+| `load` | 25 | ~4 min | Sized for Cloudflare's free tier |
+| `stress` | 200 | ~12 min | Local only |
+
+**Rate limiters.** The local limiters (login 5/min, public add 20/min) would turn almost every request into
+a 429. The runner therefore starts the Worker with `DISABLE_RATE_LIMITS=true`, which replaces every limiter
+with a no-op, and restarts it with the limiters on for `05_rate_limit.js`. The switch is honoured only when
+`ENV=development`; a deployed Worker ignores it.
+
+**k6 in Docker on Windows.** Through `host.docker.internal` a few requests per minute hang until k6's 60 s
+timeout, while the Worker answers the same load from plain Node with no request above 1.2 s (20 content plus
+10 public writers, 120 s). On Windows install a native `k6` so the runner does not fall back to the image;
+otherwise read `http_req_failed` and p99 with that artifact in mind.
+
+**What a local run cannot tell you.** `workerd` does not enforce Cloudflare's 10 ms CPU cap, so
+`03_auth_cpu.js` reports wall-clock latency and will never raise error 1101: a pass is necessary, not
+sufficient. D1's replication and network latency are also absent locally. To check either against a
+deployed Worker, point the runner at it with `--target <url> --provision` (see below) and keep to the `smoke`
+or `load` profile so the run stays inside the free-tier quotas.
+
+### Against a deployed Worker
+
+```bash
+node tests/k6/cloud.mjs up      # throwaway Worker `beech-perf` + D1 `beech-perf-db` on the logged-in account
+node tests/k6/cloud.mjs up --domain beech-perf.example.com   # also attach a custom domain of a zone on the account
+pnpm beech test:perf capacity --target https://beech-perf.<account>.workers.dev --provision --rows 900 --profile load
+node tests/k6/cloud.mjs down    # delete both
+```
+
+`cloud.mjs` names everything `beech-perf*`, so it never touches another Worker or database. It deploys with
+`ENV=development` and `DISABLE_RATE_LIMITS=true` and no queue, cron or rate-limit binding: a single k6 IP would
+otherwise be throttled like one very busy visitor. `--provision` creates the admin and seeds on an empty
+Worker, and adds `--rows` more rows to one that already has them. `STEP_RATES=40,80 STEP_SECONDS=20`
+replaces the steps of `07_read_capacity.js`.
+
+`caches.default` is a no-op on `workers.dev`, so the edge cache only shows on a custom domain (`--domain`). There the
+scenario first runs a 30 s warm-up at 10 visits/s (`STEP_WARMUP=0` turns it off), because a cold cache sends every
+first request to D1 at once and measures the stampede, not the steady state.
+
+**Mind the free plan.** 100,000 Worker requests a day, shared by everything on the account, and D1 rows read
+or written beyond the daily quota fail from 2026-09-01. One visit in `07` is 4 requests, so steps of
+`visits/s x 4 x seconds` add up quickly: the `load` profile is about 9,500 requests, `stress` about 86,000.
+
+### Measured capacity of public reads (Cloudflare free plan, 2026-11-29)
+
+One visit is a page view of a content site: the home list, a category list and two articles, 80% of the article
+reads on the 20 most popular entries. About 1,000 published rows, k6 on a home connection (about 43 ms of
+network to the nearest edge is part of every number), Worker and D1 deployed without cache.
+
+| Visits/s | Requests/s | p95 | Failed |
+|---------:|-----------:|----:|-------:|
+| 2 to 20 | 8 to 80 | 95 to 118 ms | 0% |
+| **40** | **160** | **120 ms** | **0%** |
+| 80 | 320 | 433 ms | 8.4% |
+| 120 | 480 | 1.79 s | 27.8% |
+| 160 | 640 | 2.07 s | 43.5% |
+
+Beech stays inside the limits up to about 40 visits/s and gives way before 80. Every failure is a 500 carrying
+`D1_ERROR: D1 DB is overloaded. Too many resources consumed within a 10 second window`: the limit is the
+single D1 database, not the Worker CPU (no 1101/1102) and not a 429. 40 visits/s is about 144,000 page views
+an hour, tens of times the peak of a small business site.
+
+These runs were made before #1080 (2026-12-02). Since then a public read that D1 sheds answers `503 service-overloaded` with
+`Retry-After: 5` instead of a 500, and writes keep the 500. The tables were not measured again.
+
+**With the edge cache** (custom domain on a Free zone, 30 s warm-up at 10 visits/s first, same catalogue, 2026-11-30):
+
+| Visits/s | Requests/s | p95 | Failed |
+|---------:|-----------:|----:|-------:|
+| 40 | 160 | 87 ms | 0% |
+| 80 | 320 | 98 ms | 6.7% |
+| 160 | 640 | 423 ms | 19.1% |
+
+The cache lowers latency (p95 at 40 visits/s goes from 120 to 87 ms, and at 80 from 433 to 98 ms) but does
+not move the point where errors start: they appear between 40 and 80 visits/s either way, at roughly the same
+rate. Only the 5xx count was recorded, not the hit ratio, so how much of the traffic the cache absorbed is not
+known; one visit asks for 2 of 1,000 articles (20% of those spread uniformly), so many requests are still
+distinct URLs that reach D1. The failing responses were plain-text `Internal Server Error`, not Beech's JSON
+problem body, so the exact D1 message is not confirmed for this run.
+
+**Acceptance run** (custom domain with the edge cache, 2026-11-30): 10 visits/s held for 10 minutes after a 30 s warm-up,
+which is about 6,300 visits and 25,200 requests, against a limit of p95 under 300 ms and under 1% failed requests.
+
+| Metric | Result | Limit |
+|--------|-------:|------:|
+| Requests in the 10 minute step | 24,000 | |
+| Failed requests | 0 (0.00%) | < 1% |
+| p95 | 90.7 ms | < 300 ms |
+| Median / p90 / max | 54 / 85 / 571 ms | |
+| Dropped iterations | 0 | 0 |
+| Visits with every request 200 | 6,300 of 6,300 | |
+
+```bash
+node tests/k6/cloud.mjs up --domain beech-perf.example.com
+STEP_RATES=10 STEP_SECONDS=600 pnpm beech test:perf capacity --target https://beech-perf.example.com --provision --rows 1000 --profile load
+node tests/k6/cloud.mjs down
+```
+
+10 visits/s is about 36,000 page views an hour, many times the peak of a small business site (5,000 visits a day with a
+10x peak is about 0.6 visits/s), and a quarter of the 40 visits/s where errors were still absent. It shows reads of one
+seed with about 1,000 rows from a single IP, with the rate limiters off, on the Cloudflare free plan: it does not cover
+writes, a large catalogue or distinct client IPs, and the p95 includes about 43 ms of network from the test machine.
+
+What the uncached table does not show: `caches.default` is a no-op on `workers.dev`, so it is the path without cache (see the cached table above); the limiters are off, as a single IP would be throttled where distinct visitors are not;
+and the table is 1,000 rows, not a large catalogue. The point between 40 and 80 visits/s is not narrowed.
+
+Public reads may be answered by the edge cache. `02_public_read.js` varies page, filter and search so most
+requests reach D1, and keeps one fixed URL (`read_warm_ms`) to show the cached cost on its own.
+
+### Measured CPU cost of password hashing (Cloudflare free plan, 2026-12-02)
+
+Passwords are hashed with `bcryptjs` at 10 rounds (`BCRYPT_SALT_ROUNDS`). CPU time is the `cpuTime` that
+`wrangler tail --format json` reports for each request on a deployed Worker (`cloud.mjs up`, workers.dev, free plan).
+
+| Request | CPU time |
+| --- | ---: |
+| `POST /auth/login`, right password | 80-140 ms |
+| `POST /auth/login`, wrong password | 80-234 ms |
+| `POST /auth/setup` | 163 ms |
+| 40 concurrent logins | min 80, median 117, p95 191, max 239 ms, all `ok` |
+
+The documented 10 ms cap of the free plan was **not enforced** on any of these requests: none ended in error 1102 or
+`exceededCpu`. Cloudflare documents the cap, so treat this as observed behaviour on one account, not a guarantee.
+
+A throwaway probe Worker (not in the repo) timed the alternatives, 3 runs each:
+
+| Algorithm | CPU time | Outcome |
+| --- | ---: | --- |
+| bcryptjs, 4 / 6 / 8 rounds | 7-21 / 7-21 / 25-55 ms | ok |
+| bcryptjs, 10 rounds (current) | 88-127 ms | ok |
+| bcryptjs, 12 rounds | 323-346 ms | ok |
+| PBKDF2-SHA256, `crypto.subtle`, 100,000 iterations | 19-38 ms | ok |
+| Argon2id in pure JS (`@noble/hashes`), 19 MiB, t=2 | 640-1,380 ms | one of three `exceededCpu` (503) |
+| Argon2id in pure JS, 64 MiB, t=2 | 20-1,970 ms | three of three `exceededCpu` (503) |
+
+What follows from it: bcrypt cost grows with the rounds (about 2.5x per 2 rounds), so 10 rounds is a working
+default on the free plan and needs no change. Pure-JS Argon2id is not viable there. PBKDF2 through Web Crypto is cheap
+but the 100,000 iterations it is reported to be capped at on Workers are far below OWASP's 600,000, so it is not a
+drop-in replacement. Argon2id as WASM was not measured. Each hash is single-threaded on the isolate, so a burst of
+logins costs CPU time in proportion, not just latency.
+
 ---
 
 ## Integration testing with `@beechcms/testing`
 
-The `@beechcms/testing` package provides an in-process integration harness designed to run against real Cloudflare D1 databases inside `@cloudflare/vitest-pool-workers`. It eliminates repository mocks while keeping tests fast and deterministic.
+The `@beechcms/testing` package provides an in-process integration harness designed to run against real Cloudflare D1 databases inside `@cloudflare/vitest-plugin`. It eliminates repository mocks while keeping tests fast and deterministic.
 
 ### Core Principles
 

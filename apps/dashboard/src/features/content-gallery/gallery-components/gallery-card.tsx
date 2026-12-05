@@ -58,7 +58,7 @@ function GalleryCardImage({ model }: { readonly model: GalleryCardDisplayModel }
           {imgError ? (
             <>
               <ImageOff className="size-7 text-muted-foreground/30" />
-              <span className="text-xs text-muted-foreground/50">
+              <span className="text-xs text-muted-foreground">
                 {t("gallery.imageUnavailable")}
               </span>
             </>

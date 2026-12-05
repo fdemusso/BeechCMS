@@ -88,7 +88,7 @@ const result = await beech
   .limit(10)
   .list()
 
-const articles = result.data ? result.data.data : []
+const articles = result.data ?? []
 ---
 
 <html lang="en">
@@ -132,7 +132,7 @@ import { renderRichText } from '@beechcms/client/richtext'
 
 export async function getStaticPaths() {
   const result = await beech.collection('articles').limit(100).list()
-  const articles = result.data ? result.data.data : []
+  const articles = result.data ?? []
   return articles.map((article) => ({
     params: { slug: article.slug },
     props: { article }

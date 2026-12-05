@@ -38,12 +38,12 @@ describe("NumberEdit Componenti (VSA)", () => {
     fireEvent.change(input, { target: { value: "8" } })
     expect(onChange).toHaveBeenCalledWith(8)
 
-    // Test bottoni (usando le label ARIA appena aggiunte)
-    const incButton = screen.getByLabelText("Aumenta valore")
+    // Buttons are found by their ARIA labels (the test locale is English)
+    const incButton = screen.getByLabelText("Increase value")
     fireEvent.click(incButton)
     expect(onChange).toHaveBeenCalledWith(6)
 
-    const decButton = screen.getByLabelText("Riduci valore")
+    const decButton = screen.getByLabelText("Decrease value")
     fireEvent.click(decButton)
     expect(onChange).toHaveBeenCalledWith(4)
   })

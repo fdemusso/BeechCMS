@@ -26,6 +26,11 @@ vi.mock("../hooks/use-settings", () => ({
   useSessions: () => ({ data: sessions, isLoading: false }),
   useRevokeSession: () => ({ mutateAsync: vi.fn() }),
   useSettingsActivity: () => ({ data: activity, isLoading: false }),
+  useMfaStatus: () => ({ data: "none", isLoading: false, refetch: vi.fn() }),
+  useStartMfaEnrolment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useConfirmMfaEnrolment: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDisableMfa: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReauth: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 import { AccountTab } from "./account-tab"
@@ -39,9 +44,9 @@ describe("My account markup", () => {
     render(<AccountTab />)
   })
 
-  it("is four named sections, each opened by one heading, in the order of the sidebar bookmarks", () => {
+  it("is five named sections, each opened by one heading, in the order of the sidebar bookmarks", () => {
     const headings = screen.getAllByRole("heading").map((h) => h.textContent)
-    expect(headings).toEqual(["Profile information", "Change password", "Active sessions", "Recent activity"])
+    expect(headings).toEqual(["Profile information", "Change password", "Two-factor authentication", "Active sessions", "Recent activity"])
     for (const name of headings) {
       const region = screen.getByRole("region", { name: name! })
       expect(region.tagName).toBe("SECTION")

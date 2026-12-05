@@ -193,6 +193,7 @@ export function BranchEditorForm({
               onChange={(e) =>
                 set("alias", e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))
               }
+              /* design-ok: example identifier, not prose */
               placeholder="field_name"
               pattern="^[a-z0-9_]+$"
             />

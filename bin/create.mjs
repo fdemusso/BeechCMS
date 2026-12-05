@@ -289,6 +289,7 @@ async function main() {
       `   Use fresh values, not the local ones.`,
       `   The secret key starts with beech_sk_live_; the API refuses the local development key outside development.`,
       `   Set PRIVACY_MASTER_KEY once and never change it after data is stored.`,
+      `   Set MFA_ENCRYPTION_KEY once and never change it: users with two-factor authentication could no longer sign in.`,
       `   Generate a value: ${pc.cyan(`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)}`,
       `   Set the R2 S3 secrets (direct uploads): ${pc.cyan('npx wrangler secret put R2_ACCESS_KEY_ID')}, R2_SECRET_ACCESS_KEY, R2_ENDPOINT, R2_BUCKET_NAME`,
       `   Guide: https://developers.cloudflare.com/r2/api/s3/tokens/`,

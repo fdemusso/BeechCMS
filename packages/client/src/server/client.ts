@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechServerClientConfig, BeechResult, BeechServerClient, Listable, ListQuery, Single, BeechProblem, RequestOptions } from '../types.js'
+import type { BeechServerClientConfig, BeechServerClient, Listable, ListQuery, Single, RequestOptions } from '../types.js'
 import { FluentQueryBuilder, buildSearchParams } from '../query-builder.js'
 import { request, resolveServerConfig, verifySchemaFingerprint } from '../http.js'
+import { toFirstResult, toListResult, toRowResult } from '../result.js'
 
 function normalizeInput(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -18,24 +19,6 @@ function normalizeInput(input: unknown): unknown {
     data: rest,
     ...(typeof slug === 'string' ? { slug } : {}),
     ...(typeof status === 'string' ? { status } : {}),
-  }
-}
-
-function normalizeSingleResult<T>(result: BeechResult<Single<T>>, seed: string): BeechResult<Single<T>> {
-  if (result.error || !result.data) {
-    return result
-  }
-  const raw = result.data as unknown as Record<string, unknown>
-  if ('data' in raw && raw.data !== undefined) {
-    return result
-  }
-  return {
-    error: null,
-    data: {
-      data: raw as unknown as T,
-      meta: { seed },
-      ...raw,
-    } as Single<T>,
   }
 }
 
@@ -55,7 +38,7 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
             params: buildSearchParams(q as ListQuery<Record<string, unknown>>),
             options,
           })
-          return verifySchemaFingerprint(httpConfig, res)
+          return toListResult(verifySchemaFingerprint(httpConfig, res))
         },
         first: async (q: ListQuery<TRow>, options?: RequestOptions) => {
           const qFirst = { ...q, limit: 1 }
@@ -63,11 +46,7 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
             params: buildSearchParams(qFirst as ListQuery<Record<string, unknown>>),
             options,
           })
-          const checked = verifySchemaFingerprint(httpConfig, res)
-          if (checked.error) return checked as unknown as BeechResult<Single<TRow>>
-          const singleData = checked.data.data[0]
-          if (!singleData) return { data: null, error: { type: 'not_found', title: 'Not Found', status: 404, detail: 'No result' } as BeechProblem }
-          return { data: { data: singleData, meta: { seed: seed as string } }, error: null }
+          return toFirstResult(verifySchemaFingerprint(httpConfig, res))
         }
       }
       
@@ -78,18 +57,21 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
         create: async (input: Partial<TRow>, options?: RequestOptions) => {
           const body = normalizeInput(input)
           const res = await request<Single<TRow>>(httpConfig, 'POST', `/${enc}/add`, { body, options })
-          return normalizeSingleResult<TRow>(verifySchemaFingerprint(httpConfig, res), seed as string)
+          return toRowResult(verifySchemaFingerprint(httpConfig, res))
         },
         update: async (id: string, input: Partial<TRow>, options?: RequestOptions) => {
           const body = normalizeInput(input)
           const res = await request<Single<TRow>>(httpConfig, 'PUT', `/${enc}/edit/${encodeURIComponent(id)}`, { body, options })
-          return normalizeSingleResult<TRow>(verifySchemaFingerprint(httpConfig, res), seed as string)
+          return toRowResult(verifySchemaFingerprint(httpConfig, res))
         },
       })
     },
   }
 }
 
-/** Alias for createBeechServerClient */
+/**
+ * Alias for createBeechServerClient.
+ * @deprecated Same name as the read-only factory in `@beechcms/client/browser`. Use `createBeechServerClient`.
+ */
 export const createBeechClient = createBeechServerClient
 

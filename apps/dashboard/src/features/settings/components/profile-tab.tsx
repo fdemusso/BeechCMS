@@ -13,6 +13,8 @@ import { PasswordStrengthIndicator } from '@/components/ui/password-strength-ind
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { isApiError } from '@/lib/http/api-error'
 import { useProfile, useUpdateProfile, useChangePassword, useUpdateAvatar, useRemoveAvatar } from '../hooks/use-settings'
+import { securityProblem, securityProblemMessageKey } from '../lib/security-problems'
+import { MfaCodeDialog } from './mfa-code-dialog'
 import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } from '@/components/ui/settings-section'
 import { sectionDescriptionDomId } from '@/components/ui/settings-section-ids'
 
@@ -205,6 +207,9 @@ function ProfileSection() {
  * A change-password form carries the account's email in a hidden `username` field, which is how a password manager
  * knows which saved login the new password replaces. The three password fields say which is which
  * (`current-password`, `new-password`) so it offers to fill the first and to generate the second.
+ *
+ * The form is sent without a code first. The server checks the password before it asks for a code, so a wrong
+ * password fails here and only a correct one opens the two-factor popup.
  */
 function PasswordSection() {
   const { t } = useTranslation()
@@ -212,10 +217,20 @@ function PasswordSection() {
   // The strength bar also weighs the password against who the user is (a name or email in it scores lower).
   const { data: profile } = useProfile()
   const [currentPassword, setCurrentPassword] = React.useState('')
+  const [formError, setFormError] = React.useState<string | null>(null)
   const [newPassword, setNewPassword] = React.useState('')
   const [confirmPassword, setConfirmPassword] = React.useState('')
   const [confirmMismatch, setConfirmMismatch] = React.useState(false)
+  const [codeOpen, setCodeOpen] = React.useState(false)
   const confirmRef = React.useRef<HTMLInputElement>(null)
+
+  const submitChange = async (mfaCode?: string) => {
+    await changePassword.mutateAsync({ currentPassword, newPassword, ...(mfaCode ? { mfaCode } : {}) })
+    toast.success(t('settings.profile.password.success'))
+    setCurrentPassword('')
+    setNewPassword('')
+    setConfirmPassword('')
+  }
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -225,15 +240,26 @@ function PasswordSection() {
       confirmRef.current?.focus()
       return
     }
+    if (newPassword === currentPassword) {
+      setFormError(t('settings.profile.passwordSame'))
+      return
+    }
+    setFormError(null)
     try {
-      await changePassword.mutateAsync({ currentPassword, newPassword })
-      toast.success(t('settings.profile.password.success'))
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
+      await submitChange()
     } catch (err) {
-      const detail = (isApiError(err) ? err.data?.detail : undefined) ?? t('settings.profile.password.error')
-      toast.error(detail)
+      const problem = securityProblem(err)
+      if (problem === 'mfa-code-required') {
+        setCodeOpen(true)
+        return
+      }
+      if (!problem) {
+        // Problem bodies carry `detail`; the settings validation refusals carry `error`.
+        const detail = (isApiError(err) ? (err.data?.detail ?? err.data?.error) : undefined) ?? t('settings.profile.password.error')
+        toast.error(detail)
+        return
+      }
+      setFormError(t(securityProblemMessageKey(err)))
     }
   }
 
@@ -253,7 +279,7 @@ function PasswordSection() {
             autoComplete="current-password"
             required
             value={currentPassword}
-            onChange={e => setCurrentPassword(e.target.value)}
+            onChange={e => { setCurrentPassword(e.target.value); setFormError(null) }}
           />
         </SettingsRow>
 
@@ -264,7 +290,7 @@ function PasswordSection() {
             autoComplete="new-password"
             required
             value={newPassword}
-            onChange={e => { setNewPassword(e.target.value); setConfirmMismatch(false) }}
+            onChange={e => { setNewPassword(e.target.value); setConfirmMismatch(false); setFormError(null) }}
             aria-describedby={newPassword ? 'new-password-strength' : undefined}
           />
           {newPassword && (
@@ -297,6 +323,8 @@ function PasswordSection() {
           )}
         </SettingsRow>
 
+        {formError && <SettingsFieldError id="password-form-error">{formError}</SettingsFieldError>}
+
         <SettingsActions>
           <Button type="submit" variant="outline" disabled={changePassword.isPending}>
             {changePassword.isPending && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
@@ -304,6 +332,14 @@ function PasswordSection() {
           </Button>
         </SettingsActions>
       </form>
+      <MfaCodeDialog
+        open={codeOpen}
+        onOpenChange={setCodeOpen}
+        title={t('settings.profile.mfaDialogTitle')}
+        description={t('settings.profile.mfaDialogDesc')}
+        submitLabel={t('settings.profile.updatePassword')}
+        onSubmit={submitChange}
+      />
     </SettingsSection>
   )
 }

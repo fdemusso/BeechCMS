@@ -18,8 +18,8 @@ const UPSERT_SEED_SQL = `
 `
 
 /**
- * Clears content rows left behind by a prior test. `@cloudflare/vitest-pool-workers`'s
- * pool architecture (0.22.x) isolates D1 storage per test *file*, not per test — with no
+ * Clears content rows left behind by a prior test. `@cloudflare/vitest-plugin`'s
+ * pool architecture (checked on 1.10.2) isolates D1 storage per test *file*, not per test — with no
  * config knob to change that — so two tests that both seed the same canonical slug in the
  * same file collide on `content_{slug}.slug`'s UNIQUE constraint. Physical table names
  * (`content_{slug}`, `content_{slug}_drafts`) are the documented convention (see

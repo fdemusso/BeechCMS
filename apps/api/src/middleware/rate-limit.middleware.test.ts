@@ -64,6 +64,10 @@ describe('buildDefaultRegistry', () => {
     'resetPassword',
     'publicApiRead',
     'publicApiWrite',
+    'mfaVerify',
+    'mfaVerifyAccount',
+    'reauth',
+    'reauthAccount',
   ]
 
   it('provides a limiter for every configured name', () => {
@@ -93,6 +97,17 @@ describe('buildDefaultRegistry', () => {
     expect(result.remaining).toBeDefined()
   })
 
+  it.each(['mfaVerify', 'mfaVerifyAccount'] as const)('%s refuses the sixth immediate request for one key', async (name) => {
+    const limiter = buildDefaultRegistry().getLimiter(name)
+
+    const results = []
+    for (let attempt = 0; attempt < 6; attempt++) {
+      results.push((await limiter.checkLimit('key')).isAllowed)
+    }
+
+    expect(results).toEqual([true, true, true, true, true, false])
+  })
+
   it('wraps login binding into CloudflareRateLimiter with periodSeconds: 60 and failClosed: true', async () => {
     const mockBinding = { limit: vi.fn().mockResolvedValue({ success: false }) }
     const registry = buildDefaultRegistry({ LOGIN_RATE_LIMITER: mockBinding as unknown as RateLimit } as unknown as Env)
@@ -114,5 +129,27 @@ describe('buildDefaultRegistry', () => {
 
     expect(result.isAllowed).toBe(true)
     warnSpy.mockRestore()
+  })
+
+  it('DISABLE_RATE_LIMITS=true under ENV=development lets every request through', async () => {
+    const limiter = buildDefaultRegistry({ ENV: 'development', DISABLE_RATE_LIMITS: 'true' } as Env).getLimiter('login')
+
+    const results = []
+    for (let attempt = 0; attempt < 50; attempt++) {
+      results.push((await limiter.checkLimit('1.2.3.4')).isAllowed)
+    }
+
+    expect(results.every(Boolean)).toBe(true)
+  })
+
+  it.each(['production', 'test', undefined])('ignores DISABLE_RATE_LIMITS when ENV is %s', async (envName) => {
+    const limiter = buildDefaultRegistry({ ENV: envName, DISABLE_RATE_LIMITS: 'true' } as Env).getLimiter('mfaVerify')
+
+    const results = []
+    for (let attempt = 0; attempt < 6; attempt++) {
+      results.push((await limiter.checkLimit('key')).isAllowed)
+    }
+
+    expect(results).toEqual([true, true, true, true, true, false])
   })
 })

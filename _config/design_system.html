@@ -114,7 +114,7 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 .btn{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:var(--radius-control);border:1px solid var(--border);background:transparent;color:var(--foreground);font:500 14px Geist,sans-serif;cursor:pointer}
 .comp{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px 16px;margin:12px 0}.comp h3{margin:0 0 4px}.comp ul{margin:6px 0;padding-left:20px}.comp li{margin:3px 0}
 @supports (corner-shape:squircle){
-  :root{--radius-control:18px;--radius-lg:28px}
+  :root{--radius-control:14px;--radius-lg:28px}
   code{border-radius:9px;corner-shape:squircle}
   pre,table{border-radius:22px;corner-shape:squircle}
   .rolebox,.comp{border-radius:28px;corner-shape:squircle}
@@ -163,6 +163,12 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
  <li><b>Headings are Lora, bold.</b> <code>font-heading font-bold</code>. Everything else is Geist.</li>
  <li><b>Radius has three levels, rendered as equivalent squircles.</b> <code>rounded-control</code> for controls, <code>rounded-lg</code> for surfaces, <code>rounded-full</code> for chips and avatars. NEVER <code>rounded-[7px]</code>. <code>index.css</code> uses <code>@supports (corner-shape: squircle)</code> to apply <code>corner-shape: squircle</code> with ~1.8× scaled radii (<code>18px</code> / <code>28px</code>, keeping <code>rounded-full</code> as <code>round</code>), falling back to <code>10px</code> / <code>16px</code> circular corners where unsupported.</li>
  <li><b>Text and icons.</b> Every user-visible string goes through <code>t("key")</code> and exists in both <code>locales/en.json</code> and <code>locales/it.json</code>. Icons are imported from <code>@/components/icons</code> only.</li>
+ <li><b>Every element answers a user question.</b> Before you add anything to a popover, menu, card or page, name the question it answers for this user in this product. No answer, no element. NEVER copy an element because another product has it, and NEVER repeat what is already on screen (an email under the name that already says who is signed in).</li>
+ <li><b>Menus list the user's tasks.</b> A menu or popover holds the actions this user takes from here, chosen for this product. NEVER duplicate an action a persistent control already offers (a help icon in the header does not also go in the account menu).</li>
+ <li><b>An icon means what it does.</b> A chevron points where the content goes: down for "opens below" or "expands", right for "goes deeper" or "opens beside", left for "back". It rotates to show an open state. NEVER an arrow that contradicts where the layer appears, and NEVER an icon-only control without an accessible name.</li>
+ <li><b>The system carries the complexity.</b> Pick the control that removes mental work from the user: a calendar over three selects, a preset over a free field, a sensible default over an empty input. NEVER simplify the build by moving work onto the user.</li>
+ <li><b>A named entity is a way in.</b> Wherever the UI shows an entity (a relation, an author, an owner, a project), its name opens it. NEVER build a hover preview of its fields: the content types are user-defined, so there is no right set of fields to show. NEVER leave a page that names an entity the user cannot reach, and NEVER make the sidebar the only route between pages.</li>
+ <li><b>Onboarding builds, it does not explain.</b> NEVER a modal or carousel of slides. Ask two or three questions that change what the product shows, create the first real thing from the answers, say that it stays editable, and let the user skip. See #patterns.</li>
  <li><b>Check your work.</b> After editing a file under <code>apps/dashboard/src</code>, run <code>node scripts/check-design-tokens.mjs --format agent &lt;file&gt;</code> and fix every line. A deliberate exception takes <code>// design-ok: &lt;reason&gt;</code> on the same or previous line.</li>
 </ol>
 </section>
@@ -181,7 +187,7 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 <tr><td>Selected row or item</td><td><code>bg-muted</code>; the checkbox is <code>bg-primary</code> when checked</td><td><code>bg-primary/10</code>, a category or signal tint</td></tr>
 <tr><td>Border</td><td><code>border-border</code>; form controls <code>border-input</code></td><td><code>border-gray-200</code></td></tr>
 <tr><td>Body text</td><td><code>text-foreground</code></td><td><code>text-black</code>, <code>text-gray-900</code></td></tr>
-<tr><td>Secondary text, placeholders, metadata</td><td><code>text-muted-foreground</code></td><td><code>text-gray-500</code>, <code>opacity-60</code> on text</td></tr>
+<tr><td>Secondary text, placeholders, metadata</td><td><code>text-muted-foreground</code></td><td><code>text-gray-500</code>, <code>opacity-60</code> or <code>text-muted-foreground/60</code> on text or on an icon that carries meaning. Alpha is allowed only on purely decorative graphics (empty-state illustrations, chart tracks, a disabled control)</td></tr>
 <tr><td>The one primary action</td><td><code>&lt;Button&gt;</code> (default variant)</td><td>a second default Button in the same view</td></tr>
 <tr><td>Secondary actions</td><td><code>&lt;Button variant="outline"&gt;</code> or <code>"ghost"</code></td><td><code>variant="default"</code> for everything</td></tr>
 <tr><td>Destructive action</td><td><code>&lt;Button variant="destructive"&gt;</code> inside a <code>ConfirmDialog</code></td><td><code>bg-red-500</code></td></tr>
@@ -393,13 +399,13 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 <section id="shape">
 <h2>Shape</h2>
 <table>
-<thead><tr><th>Level</th><th>Class</th><th>Fallback (<code>round</code>)</th><th>Squircle (<code>@supports</code>, ~1.8×)</th><th>Use for</th></tr></thead>
+<thead><tr><th>Level</th><th>Class</th><th>Fallback (<code>round</code>)</th><th>Squircle (<code>@supports</code>)</th><th>Use for</th></tr></thead>
 <tbody>
-<tr><td>Control</td><td><code>rounded-control</code></td><td>10px</td><td>18px (<code>squircle</code>)</td><td>buttons, inputs, textareas, selects, menu items</td></tr>
+<tr><td>Control</td><td><code>rounded-control</code></td><td>10px</td><td>14px (<code>squircle</code>)</td><td>buttons, inputs, textareas, selects, menu items</td></tr>
 <tr><td>Surface</td><td><code>rounded-lg</code></td><td>16px</td><td>28px (<code>squircle</code>)</td><td>card, dialog, popover, section, table container</td></tr>
 <tr><td>Chip</td><td><code>rounded-full</code></td><td>pill</td><td>pill (<code>round</code>)</td><td>badges, pills, status badges, avatars, counters</td></tr>
 </tbody></table>
-<p>Corners use <code>corner-shape: squircle</code> inside <code>@supports (corner-shape: squircle)</code> in <code>index.css</code>, scaling the radius by ~1.8× so the perceived corner roundness matches the classic circular arc while smoothing the straight-to-curve transition. Browsers without <code>corner-shape</code> support keep the <code>10px</code> / <code>16px</code> circular fallback; <code>rounded-full</code> keeps <code>corner-shape: round</code> so dots, avatars and pills stay circular. Elevation is expressed by surface level (<code>bg-card</code> on <code>bg-background</code>) and a <code>border-border</code> line, not by shadows. Change a radius level in <code>index.css</code>, never in a component.</p>
+<p>Corners use <code>corner-shape: squircle</code> inside <code>@supports (corner-shape: squircle)</code> in <code>index.css</code>, enlarging the radius so the perceived corner roundness matches the classic circular arc while smoothing the straight-to-curve transition. The control radius must stay below half the height of the smallest default button (a 32px button caps at 16px, so <code>14px</code>), otherwise buttons collapse into pills; surfaces are tall enough to take the full ~1.8× (<code>16px</code> to <code>28px</code>). Buttons in a <code>ButtonGroup</code> use the same control radius (<code>--radius-control</code>) on their outer corners; do not override it per group. Browsers without <code>corner-shape</code> support keep the <code>10px</code> / <code>16px</code> circular fallback; <code>rounded-full</code> keeps <code>corner-shape: round</code> so dots, avatars and pills stay circular. Elevation is expressed by surface level (<code>bg-card</code> on <code>bg-background</code>) and a <code>border-border</code> line, not by shadows. Change a radius level in <code>index.css</code>, never in a component.</p>
 
 <h3 id="motion">Motion</h3>
 <p>One rule: <b>entering takes 220ms, leaving takes 20% less (176ms)</b>. Things that appear are noticed; things that go are not waited for.</p>
@@ -491,6 +497,31 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
   &lt;FieldError&gt;{errors.title?.message}&lt;/FieldError&gt;
 &lt;/Field&gt;</code></pre></div>
 
+<div class="comp" data-availability="exists"><h3>InputOTP, TotpCodeInput <span class="tag exists">exists</span></h3>
+<p><code>import { TotpCodeInput } from "@/components/ui/totp-code-input"</code>; the slots come from <code>@/components/ui/input-otp</code> (<code>InputOTP</code>, <code>InputOTPGroup</code>, <code>InputOTPSlot</code>, <code>InputOTPSeparator</code>).</p>
+<ul>
+ <li>Use <code>TotpCodeInput</code> for every TOTP code. Never compose <code>InputOTP</code> slots by hand.</li>
+ <li>Digits only, paste is cleaned (<code>123 456</code> and <code>123-456</code> paste whole), <code>autoComplete="one-time-code"</code>. <code>onComplete</code> fires once at the last digit.</li>
+ <li><code>invalid</code> sets <code>aria-invalid</code> on the input. <code>id</code> goes on the real input, so a <code>FieldLabel htmlFor</code> or <code>SettingsRow htmlFor</code> labels it.</li>
+ <li>Styling: <code>rounded-control</code> on the outer slots, <code>border-input</code>, <code>text-base font-medium</code>. The parent owns <code>value</code>.</li>
+</ul></div>
+
+<div class="comp" data-availability="exists"><h3>QrCode <span class="tag exists">exists</span></h3>
+<p><code>import { QrCode } from "@/components/ui/qr-code"</code>: props <code>value</code>, <code>label</code>, <code>className</code>.</p>
+<ul>
+ <li>Encoded in the browser with <code>uqr</code>, never by a remote service. The value never leaves the page.</li>
+ <li>Dark on light in both themes, because a scannable code needs the contrast (the documented <code>design-ok</code>).</li>
+ <li>Always pair it with the same data as copyable text, for people who cannot scan.</li>
+</ul></div>
+
+<div class="comp" data-availability="exists"><h3>ConfirmCredentialsDialog <span class="tag exists">exists</span></h3>
+<p><code>import { ConfirmCredentialsDialog } from "@/features/settings/components/confirm-credentials-dialog"</code></p>
+<ul>
+ <li>A strong re-authentication form: the password, plus the code when two-factor is active (<code>codeExpected</code>).</li>
+ <li>The caller owns the action. <code>onSubmit</code> rejects to show an error inside the dialog and resolves to close it.</li>
+ <li>Use <code>submitVariant="destructive"</code> for irreversible actions. See "Sensitive operations".</li>
+</ul></div>
+
 <div class="comp" data-availability="exists"><h3>Card <span class="tag exists">exists</span></h3>
 <p><code>Card</code>, <code>CardHeader</code>, <code>CardTitle</code>, <code>CardDescription</code>, <code>CardAction</code>, <code>CardContent</code>, <code>CardFooter</code>. A raised surface (<code>bg-card rounded-lg border</code>). Never nest a card in a card. Settings pages do not use cards: see <code>SettingsSection</code>.</p></div>
 
@@ -576,8 +607,48 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
   &lt;EmptyContent&gt;&lt;Button onClick={create}&gt;{t("articles.create")}&lt;/Button&gt;&lt;/EmptyContent&gt;
 &lt;/Empty&gt;</code></pre>
 
+<h3>Before you design a screen</h3>
+<p>Answer these four in a line each, in the plan or the PR description, before writing the component. If you cannot, ask.</p>
+<ol>
+ <li>Why would someone open this?</li>
+ <li>How are they using it right now (what did they just do, what are they about to do)?</li>
+ <li>What will they want to know or do next?</li>
+ <li>What are you leaving out?</li>
+</ol>
+
+<h3>Popover and menu</h3>
+<ul>
+ <li>Content comes from the task (rule: menus list the user's tasks). Start from the actions, not from the layout of another product.</li>
+ <li>Identity (name, email, workspace) appears only when it answers "which account or workspace am I in?". One identity line is enough when the trigger already shows it.</li>
+ <li>The trigger's icon follows the icon rule: it points where the layer opens.</li>
+</ul>
+
+<h3>Entity link</h3>
+<ul>
+ <li>The name is a link: <code>text-foreground font-medium</code>, underline in running text. It opens the entity (a page or the entry dialog).</li>
+ <li>No hover preview of an entity's fields. BeechCMS is generic: the content types are defined by the user, so there is no right choice of fields to show, and making it configurable is not worth the cost. Open the entity instead.</li>
+ <li>A row that cannot lead anywhere (a deleted entry, a bulk operation) stays plain text.</li>
+</ul>
+
+<h3>Onboarding</h3>
+<ul>
+ <li>It is a flow that configures the product, not a tour. Allowed: a short set of questions (what will you use it for, who is in the team), a guided creation of the first real item, a setup checklist that reflects real state.</li>
+ <li>Each question changes something visible afterwards (the sidebar, the starting content, the defaults). A question that changes nothing is removed.</li>
+ <li>Always say that the answers are editable later (settings) and always offer skip. The user is never locked in.</li>
+ <li>NEVER a modal or carousel of slides that describes features. NEVER a step whose only content is text to read.</li>
+ <li>What to ask and what to prefill is a product decision: do not invent it, take it from the feature brief.</li>
+</ul>
+
 <h3>Permissions</h3>
 <p>A user without the permission does not see the action: hide the Button or show the state without the action (the empty state above omits <code>EmptyContent</code> when <code>onCreate</code> is absent). Hiding is cosmetic: the API enforces it.</p>
+
+<h3>Sensitive operations</h3>
+<ul>
+ <li>When the API answers <code>reauth-required</code>, confirm with <code>ConfirmCredentialsDialog</code>, then retry the action once.</li>
+ <li>Disabling a protection always asks for fresh credentials, never through a confirmation window.</li>
+ <li>A form-blocking error uses <code>SettingsFieldError</code> (or <code>FieldError</code>) next to the form, not a toast.</li>
+ <li>Never show a stored secret again: a one-time secret lives only in the props of the dialog that shows it.</li>
+</ul>
 </section>
 
 <!-- ============================================================ LINT -->
@@ -601,6 +672,9 @@ node scripts/check-design-tokens.mjs --json                   # machine-readable
 <tr><td><b>D7</b></td><td>colour literal in code: <code>style={{ color: "#fff" }}</code></td><td>a CSS variable</td></tr>
 <tr><td><b>D8</b></td><td>literal animation duration: <code>duration-100</code>, <code>duration-[300ms]</code></td><td><code>duration-(--duration-enter)</code> / <code>duration-(--duration-exit)</code>, or no class for hover and focus</td></tr>
 <tr><td><b>D9</b></td><td>status tint built from an opacity: <code>bg-status-danger/5</code></td><td><code>bg-status-danger-soft</code></td></tr>
+<tr><td><b>D10</b></td><td>icon-only <code>&lt;Button size="icon"&gt;</code> with no <code>aria-label</code>, <code>title</code> or <code>sr-only</code> child</td><td><code>aria-label={t("…")}</code></td></tr>
+<tr><td><b>D11</b></td><td>string literal in <code>aria-label</code> or <code>placeholder</code></td><td><code>t("area.key")</code></td></tr>
+<tr><td><b>D12</b></td><td>opacity or alpha on text: <code>text-xs opacity-60</code>, <code>text-muted-foreground/60</code></td><td><code>text-muted-foreground</code></td></tr>
 </tbody></table>
 <h3>Working loop</h3>
 <ol>
@@ -635,6 +709,10 @@ node scripts/check-design-tokens.mjs --json                   # machine-readable
  <li>Signal and category used only for the jobs above.</li>
  <li>Sizes and weights from the scale; headings are <code>font-heading font-bold</code>.</li>
  <li>Strings through <code>t()</code> in both locales; icons from <code>@/components/icons</code>.</li>
+ <li>Each new element in a popover, menu or card answers a named user question; nothing duplicates a persistent control or text already on screen.</li>
+ <li>Every chevron or arrow points where its content goes; every icon-only control has an accessible name.</li>
+ <li>Every entity name the screen shows is a link, and none has a hover preview.</li>
+ <li>No onboarding made of slides; skip is offered and the answers are editable later.</li>
  <li><code>node scripts/check-design-tokens.mjs --format agent &lt;changed files&gt;</code> prints nothing.</li>
  <li>If you changed a token, <code>index.css</code> and the <code>#design-tokens</code> block in this file changed in the same commit.</li>
 </ul>

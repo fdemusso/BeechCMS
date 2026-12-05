@@ -7,7 +7,13 @@
       "delete": "Supprimer",
       "back": "Retour",
       "close": "Fermer",
-      "confirm": "Confirmer"
+      "confirm": "Confirmer",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "remove": "Retirer",
+      "increaseValue": "Augmenter la valeur",
+      "decreaseValue": "Diminuer la valeur",
+      "moreActions": "Plus d'actions"
     },
     "saving": "Enregistrement...",
     "deleting": "Suppression...",
@@ -28,7 +34,19 @@
     "selectedOfTotal_one": "{{selected}} sur {{total}} sélectionné",
     "selectedOfTotal_many": "{{selected}} sur {{total}} sélectionnés",
     "selectedOfTotal_other": "{{selected}} sur {{total}} sélectionnés",
-    "next": "Suivant"
+    "next": "Suivant",
+    "pagination": {
+      "label": "Pagination",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "previousPage": "Aller à la page précédente",
+      "nextPage": "Aller à la page suivante",
+      "morePages": "Autres pages"
+    },
+    "breadcrumb": {
+      "label": "Fil d'Ariane",
+      "more": "Plus"
+    }
   },
   "status": {
     "published": "Publié",
@@ -499,7 +517,17 @@
     "blockCode": "Bloc de code",
     "blockquote": "Citation",
     "divider": "Séparateur",
-    "listMenu": "Liste"
+    "listMenu": "Liste",
+    "link": "Lien",
+    "insertLink": "Insérer un lien",
+    "linkUrlPlaceholder": "Saisissez l'URL",
+    "linkTextLabel": "Texte affiché (facultatif)",
+    "linkTextPlaceholder": "Saisissez le texte affiché",
+    "linkNewTab": "Ouvrir dans un nouvel onglet",
+    "image": "Image",
+    "insertImage": "Insérer une image",
+    "selectImage": "Sélectionner une image",
+    "uploadImageDescription": "Téléversez une image depuis votre ordinateur"
   },
   "settings": {
     "title": "Paramètres",
@@ -535,7 +563,8 @@
       "usage": "Utilisation",
       "orphans": "Fichiers orphelins",
       "agentActions": "Actions d'agent en attente",
-      "connectedApps": "Applications connectées"
+      "connectedApps": "Applications connectées",
+      "twoFactor": "Authentification à deux facteurs"
     },
     "search": "Rechercher des paramètres…",
     "clearSearch": "Effacer la recherche",
@@ -664,10 +693,14 @@
         "error": "Erreur lors de l’enregistrement"
       },
       "passwordMismatch": "Les nouveaux mots de passe ne correspondent pas",
+      "passwordSame": "Le nouveau mot de passe doit être différent de l'actuel.",
+      "mfaDialogTitle": "Authentification à deux facteurs",
+      "mfaDialogDesc": "Saisissez le code actuel de votre application d'authentification pour changer le mot de passe.",
       "avatar": {
         "success": "Photo de profil mise à jour",
         "error": "Erreur lors du téléversement de la photo"
-      }
+      },
+      "mfaCode": "Code à deux facteurs"
     },
     "general": {
       "siteDefaults": {
@@ -815,11 +848,15 @@
         "draft-saved": "Brouillon enregistré",
         "intent": "Demandée par un agent",
         "approve": "Approuvée",
-        "reject": "Rejetée"
+        "reject": "Rejetée",
+        "mfa-enabled": "Authentification à deux facteurs activée",
+        "mfa-disabled": "Authentification à deux facteurs désactivée",
+        "reauth": "Mot de passe confirmé"
       },
       "reasons": {
         "wrong-password": "Mot de passe incorrect",
-        "inactive": "Compte désactivé"
+        "inactive": "Compte désactivé",
+        "wrong-code": "Code à deux facteurs incorrect"
       },
       "entries": "{{count}} entrées",
       "orphans": "{{count}} fichiers orphelins",
@@ -852,7 +889,52 @@
         "title": "Activité récente"
       },
       "activityDesc": "Dernières actions effectuées dans le CMS avec votre compte.",
-      "noActivity": "Aucune activité enregistrée"
+      "noActivity": "Aucune activité enregistrée",
+      "twoFactor": {
+        "title": "Authentification à deux facteurs",
+        "desc": "Demandez un code d'une application d'authentification à chaque connexion.",
+        "setUp": "Configurer",
+        "turnOff": "Désactiver",
+        "app": {
+          "label": "Application d'authentification",
+          "on": "Activée. La connexion demande un code.",
+          "off": "Non configurée. La connexion ne demande que le mot de passe."
+        },
+        "enrol": {
+          "title": "Configurer l'authentification à deux facteurs",
+          "desc": "Scannez le code avec votre application d'authentification, puis saisissez le code qu'elle affiche. L'activation vous déconnecte de vos autres sessions.",
+          "qrLabel": "QR code pour votre application d'authentification",
+          "secretLabel": "Clé de configuration",
+          "copy": "Copier la clé de configuration",
+          "copied": "Clé de configuration copiée",
+          "openApp": "Ouvrir dans une application d'authentification sur cet appareil",
+          "codeLabel": "Code de l'application",
+          "activate": "Activer",
+          "success": "L'authentification à deux facteurs est activée"
+        },
+        "disable": {
+          "title": "Désactiver l'authentification à deux facteurs",
+          "desc": "Saisissez votre mot de passe et un code actuel. Vos autres sessions seront déconnectées.",
+          "submit": "Désactiver",
+          "success": "L'authentification à deux facteurs est désactivée"
+        },
+        "reauth": {
+          "title": "Confirmez que c'est vous",
+          "desc": "Saisissez votre mot de passe pour continuer."
+        },
+        "errors": {
+          "invalidCredentials": "Mot de passe ou code incorrect.",
+          "codeRequired": "Saisissez le code de votre application d'authentification.",
+          "reauthRequired": "Confirmez votre mot de passe pour continuer.",
+          "sessionRequired": "Reconnectez-vous pour continuer.",
+          "rateLimited": "Trop de tentatives. Patientez quelques minutes et réessayez.",
+          "unavailable": "L'authentification à deux facteurs est indisponible pour le moment. Réessayez plus tard.",
+          "notConfigured": "L'authentification à deux facteurs n'est pas configurée sur ce serveur. Exécutez `npx beech init`, ou `wrangler secret put MFA_ENCRYPTION_KEY` en production.",
+          "stale": "L'état de l'authentification à deux facteurs a changé. Rechargez la page et réessayez.",
+          "invalidCode": "Le code est incorrect. Essayez le code actuel.",
+          "generic": "Une erreur s'est produite. Veuillez réessayer."
+        }
+      }
     },
     "interface": {
       "themeRow": {
@@ -1509,10 +1591,29 @@
     "upload": "Téléverser un fichier"
   },
   "login": {
+    "title": "Bon retour",
+    "subtitle": "Connectez-vous à votre compte Beech CMS",
+    "email": "E-mail",
+    "emailPlaceholder": "m@example.com",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
     "hidePassword": "Masquer le mot de passe",
     "showPassword": "Afficher le mot de passe",
     "signingIn": "Connexion...",
-    "forgotPassword": "Mot de passe oublié ?"
+    "forgotPassword": "Mot de passe oublié ?",
+    "mfa": {
+      "title": "Code à deux facteurs",
+      "desc": "Saisissez le code à 6 chiffres de votre application d'authentification.",
+      "code": "Code",
+      "submit": "Vérifier",
+      "verifying": "Vérification...",
+      "invalid": "Le code est incorrect ou la connexion a expiré. Réessayez ou recommencez.",
+      "tooManyAttempts": "Trop de tentatives. Patientez quelques minutes, puis reconnectez-vous.",
+      "unavailable": "La connexion à deux facteurs est indisponible pour le moment. Réessayez plus tard.",
+      "error": "La vérification a échoué. Veuillez réessayer plus tard.",
+      "connection": "Erreur de connexion. Vérifiez votre connexion internet.",
+      "startOver": "Recommencer"
+    }
   },
   "forgotPassword": {
     "title": "Mot de passe oublié",
@@ -1547,6 +1648,13 @@
     "success": "Mot de passe réinitialisé avec succès",
     "generic": {
       "error": "Une erreur s’est produite. Veuillez réessayer."
+    },
+    "mfa": {
+      "code": "Code à deux facteurs",
+      "required": "Ce compte utilise l'authentification à deux facteurs. Saisissez le code de votre application d'authentification.",
+      "invalid": "Le code est incorrect. Essayez le code actuel.",
+      "tooManyAttempts": "Trop de tentatives. Patientez quelques minutes et réessayez.",
+      "unavailable": "La vérification à deux facteurs est indisponible pour le moment. Réessayez plus tard."
     }
   },
   "errorPage": {
@@ -1640,7 +1748,8 @@
         "variableNameReserved": "Ce nom est réservé par le moteur de modèles",
         "webhookHttpsRequired": "Seules les URL HTTPS sont autorisées",
         "webhookPrivateHostBlocked": "Les hôtes privés, loopback et link-local ne sont pas autorisés"
-      }
+      },
+      "removeTrigger": "Retirer le déclencheur"
     },
     "triggers": {
       "create": "Entrée créée",
@@ -1709,7 +1818,8 @@
       "set_variable": "Définir une variable",
       "variableName": {
         "label": "Nom de la variable",
-        "hint": "Lettres, chiffres et underscores uniquement. P. ex. : client, commandes_actives"
+        "hint": "Lettres, chiffres et underscores uniquement. P. ex. : client, commandes_actives",
+        "placeholder": "client"
       },
       "source": {
         "label": "Source",
@@ -1729,7 +1839,11 @@
       "filterTemplateHint": "Les valeurs peuvent utiliser des modèles : {{this.field}}, {{variable.field}}",
       "templateHintTitle": "Accès au modèle",
       "hintCollection": "{{varname}}                          → objet complet\n{{varname.firstone.field}}           → champ du premier enregistrement\n{{varname.count}}                    → nombre de lignes\n{{varname.sum.field}}                → somme de la colonne\n{{varname.count.(status=active)}}    → nombre filtré",
-      "hintFixed": "{{varname}}                          → objet entier (ou null)\n{{varname.field}}                    → valeur de la colonne"
+      "hintFixed": "{{varname}}                          → objet entier (ou null)\n{{varname.field}}                    → valeur de la colonne",
+      "removeHeader": "Retirer l'en-tête",
+      "removeFilter": "Retirer le filtre",
+      "removeFieldMap": "Retirer le mappage",
+      "removeAction": "Retirer l'action"
     },
     "toast": {
       "created": "Automatisation créée",
@@ -1771,7 +1885,8 @@
         "isempty": "est vide",
         "isnotempty": "n’est pas vide",
         "matches": "correspond à la regex"
-      }
+      },
+      "removeCondition": "Retirer la condition"
     }
   },
   "backrefs": {

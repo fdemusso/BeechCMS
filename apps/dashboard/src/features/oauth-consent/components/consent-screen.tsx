@@ -352,7 +352,7 @@ export function ConsentScreen({ metadata, params }: ConsentScreenProps) {
                                       'inline-flex size-7 items-center justify-center rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                       denied && 'cursor-not-allowed border-border bg-transparent text-muted-foreground/35',
                                       !denied && active && 'border-foreground/30 bg-muted text-foreground hover:bg-muted-strong',
-                                      !denied && !active && 'border-border bg-transparent text-muted-foreground/60 hover:bg-muted/50 hover:text-foreground',
+                                      !denied && !active && 'border-border bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground',
                                     )}
                                   >
                                     <Icon size={16} className="shrink-0" />

@@ -3,21 +3,16 @@
 // See LICENSE in the repository root for license terms.
 
 import type { MiddlewareHandler } from 'hono'
-import { computeSchemaFingerprint } from '@beechcms/core'
-import type { ISeedRegistry } from '@beechcms/core'
 import type { AppEnv } from '../../types.js'
+import { fingerprintCache, schemaFingerprintOf } from '../../shared/utils/schema-fingerprint.js'
 
-export const fingerprintCache = new WeakMap<ISeedRegistry, string>()
+export { fingerprintCache }
 
 export function schemaRevisionMiddleware(): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const registry = c.get('seedRegistry')
     if (registry) {
-      let fingerprint = fingerprintCache.get(registry)
-      if (!fingerprint) {
-        fingerprint = await computeSchemaFingerprint(registry.all())
-        fingerprintCache.set(registry, fingerprint)
-      }
+      const fingerprint = await schemaFingerprintOf(registry)
       await next()
       c.res.headers.set('X-Schema-Revision', fingerprint)
     } else {

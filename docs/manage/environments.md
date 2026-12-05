@@ -63,6 +63,7 @@ Declared in `wrangler.toml` and bound at runtime:
 | :--- | :---: | :--- |
 | `JWT_SECRET` | Yes | 256-bit secret key used to sign and verify HMAC-SHA256 JWT tokens. |
 | `PRIVACY_MASTER_KEY` | Required for protected fields | 256-bit key (64 hex chars) used for field encryption and blind indexes. Without it, reads and writes on seeds with protected fields fail. See [Field Policies](../build/field-policies.md#master-key-provisioning). |
+| `MFA_ENCRYPTION_KEY` | Required for two-factor | 256-bit key (64 hex chars) that encrypts stored TOTP secrets. Without it, users without two-factor sign in as before, starting a setup answers `mfa-not-configured`, and enrolled users cannot complete sign-in. See [Two-Factor Authentication](two-factor-authentication.md#the-encryption-key). |
 | `JWT_ISSUER` | Optional | Value validated against the `iss` claim (default: `beechcms`). |
 | `JWT_AUDIENCE` | Optional | Value validated against the `aud` claim (default: `beechcms-api`). |
 | `CORS_ORIGINS` | Optional | Comma-separated list of allowed origins (e.g. `https://my-site.com,https://admin.my-site.com`). |
@@ -98,6 +99,7 @@ During local development, Wrangler loads environment secrets from a `.dev.vars` 
 # .dev.vars (Never commit to version control)
 JWT_SECRET=super-secret-local-jwt-token-key-change-me
 PRIVACY_MASTER_KEY=4a2f8c9b... # 64 hex characters, see Field Policies
+MFA_ENCRYPTION_KEY=4a2f8c9b... # 64 hex characters, see Two-Factor Authentication
 RESEND_API_KEY=re_dev_123456789
 EMAIL_FROM="BeechCMS Dev <noreply@localhost>"
 BEECH_SECRET_KEY=beech_sk_dev
@@ -105,6 +107,8 @@ PUBLIC_TIME_TRAP_SECRET=local-time-trap-secret-change-me
 WEBHOOK_SECRET=whsec_dev_local_secret
 CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 ```
+
+`npx @beechcms/cms`, `npx beech init` and `pnpm beech dev` generate `PRIVACY_MASTER_KEY` and `MFA_ENCRYPTION_KEY` when they are missing or empty, and never overwrite a value. Each project gets its own random value, and no shared development value exists.
 
 The publishable key is not a secret and lives in `wrangler.jsonc` `vars` (`"BEECH_PUBLISHABLE_KEY": "beech_pk_dev"`).
 
@@ -142,9 +146,12 @@ npx wrangler secret put PUBLIC_TIME_TRAP_SECRET --env production
 
 # Set the field-policy master key (once, never replaced)
 npx wrangler secret put PRIVACY_MASTER_KEY --env production
+
+# Set the two-factor encryption key (once, never replaced)
+npx wrangler secret put MFA_ENCRYPTION_KEY --env production
 ```
 
-Projects created with `npx @beechcms/cms@latest` have no `env` block, so they drop `--env production`. The secret key value is `beech_sk_live_` + 32 hex characters (the same generator `beech keys:migrate` uses). `PRIVACY_MASTER_KEY` is set once and never replaced: see [master key provisioning](../build/field-policies.md#master-key-provisioning).
+Projects created with `npx @beechcms/cms@latest` have no `env` block, so they drop `--env production`. The secret key value is `beech_sk_live_` + 32 hex characters (the same generator `beech keys:migrate` uses). `PRIVACY_MASTER_KEY` is set once and never replaced: see [master key provisioning](../build/field-policies.md#master-key-provisioning). `MFA_ENCRYPTION_KEY` is also set once, with a fresh value (not the local one), and never replaced. Changing it locks out every user with two-factor on: see [Lost or changed key](two-factor-authentication.md#lost-or-changed-key).
 
 Wrangler prompts you interactively to enter each secret, ensuring they remain encrypted at rest.
 

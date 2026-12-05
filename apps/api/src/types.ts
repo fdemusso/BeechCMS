@@ -10,7 +10,7 @@
  */
 
 /// <reference types="@cloudflare/workers-types" />
-import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IBackrefRepository } from '@beechcms/core'
+import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IBackrefRepository, IContentRevisionRepository } from '@beechcms/core'
 import type { IRateLimiterRegistry } from './middleware/rate-limit.middleware'
 import type { IntentDispatcher } from './shared/agent-intents/replay'
 import type { ISetupChecklistRepository } from './shared/db/repositories/d1-setup-checklist.repository'
@@ -58,6 +58,8 @@ export interface Env {
   BEECH_SECRET_KEY?: string
   /** When set, restricts the public API to `published` status entries only. */
   PUBLIC_PUBLISHED_ONLY?: string
+  /** Seconds a client may reuse a public read without revalidating. Unset or 0: always revalidate (cheap `304`). */
+  PUBLIC_READ_MAX_AGE?: string
   /** TTL, in seconds, for public API idempotency keys. */
   PUBLIC_IDEMPOTENCY_TTL_SECONDS?: string
   /** Base URL used to build public media asset URLs. */
@@ -119,6 +121,8 @@ export interface Env {
   SETUP_RATE_LIMITER?: RateLimit
   /** Deployment environment name (e.g. `development`, `production`). */
   ENV?: string
+  /** `'true'` replaces every rate limiter with a no-op. Honoured only when `ENV` is `development`; used by the k6 load suite. */
+  DISABLE_RATE_LIMITS?: string
   /** Default date format string used for display/formatting purposes. */
   DATE_FORMAT?: string
   /** Static assets binding, serving the dashboard SPA in production. */
@@ -137,6 +141,8 @@ export interface Env {
   QSTASH_NEXT_SIGNING_KEY?: string
   /** Master key used for Application-Level Encryption (ALE). */
   PRIVACY_MASTER_KEY?: string
+  /** 64 hex chars (32 random bytes). Encrypts stored TOTP secrets; never stored in D1. Changing it makes every MFA enrolment unreadable. */
+  MFA_ENCRYPTION_KEY?: string
   /** API key for VirusTotal file/hash scanning. */
   VIRUSTOTAL_API_KEY?: string
   /** Secret used to sign and verify public form time-trap tokens. */
@@ -179,6 +185,8 @@ export interface Variables {
   oauthGrant: OAuthGrantContext | null
   /** Application-level privacy and encryption service. */
   privacyService: IPrivacyService
+  /** TOTP second-factor state machine (enrolment, verification, replay protection). */
+  mfaService: IMfaService
   /** Append-only GDPR erasure log, stored outside D1 so a restore cannot rewind it. */
   deletionLedger: IDeletionLedger
   /** Looks up a Seed definition by slug from the loaded schema. */
@@ -249,6 +257,8 @@ export interface Variables {
   seedLayoutRepository: ISeedLayoutRepository
   /** Repository for shared, ordered dashboard view instances (`seed_views`). */
   contentViewRepository: IContentViewRepository
+  /** Revisions that key the public read edge cache; written by triggers, read per public read. */
+  contentRevisionRepository: IContentRevisionRepository
   /** Repository for Seed (content type) definitions themselves. */
   seedRepository: ISeedRepository
   seedMediaPurgeRepository: ISeedMediaPurgeRepository

@@ -399,11 +399,20 @@ X-API-Key: beech_pk_dev
 | :--- | :--- | :--- |
 | `Content-Language` | Single-language responses | The locale the response resolved to (use it to detect a fallback) |
 | `Vary` | Every negotiated response | Includes `Accept-Language` |
-| `Cache-Control` | Successful reads (`200`) served through the edge cache | `public, max-age=60`, the same on a cache miss and a cache hit |
+| `Cache-Control` | Successful reads (`200`) | `public, max-age=0, must-revalidate`: a client may keep the response but asks again before reusing it. Set `PUBLIC_READ_MAX_AGE=<seconds>` (1 to 86400) to allow a window instead |
+| `ETag` | Successful reads (`200`) | Changes whenever anything the response depends on changes. Send it back as `If-None-Match` and an unchanged read answers `304 Not Modified` with no body |
+| `X-Beech-Cache` | Reads that reach the edge cache | `HIT`, `MISS`, `REVALIDATED` (the `304`) or `BYPASS` (the read skipped the cache, for example right after an upgrade) |
 
-The edge cache keys each read on the URL **plus** the resolved language, so two visitors sending different `Accept-Language` headers never share a cached response.
+**A write is visible on the next read.** Every seed has a revision that the database bumps in the same transaction as any write to it: create, edit, publish, trash, restore, delete, bulk edit, import, an automation or a change to a relation. The edge cache keys each read on the URL, the resolved language **and** that revision, so a cached response can never outlive the content it was built from. Nothing is purged and there is no window to plan for: after you press **Publish**, the next read of the same URL, from any location, is a miss that returns the new content.
 
-A cached read lives **60 seconds** at each Cloudflare location. Publishing, editing or deleting an entry does **not** purge it: after you press **Publish**, a read of the same URL can return the previous content for up to 60 seconds per location (browsers and CDNs in front of your site honour the same `max-age`). Plan for that window, for example by revalidating a static page after 60 seconds rather than right after publishing. Error responses are never cached.
+A read depends on its own seed and on every seed it can reach through relations, because `include` and relation filters pull their rows into the response. Writing to a seed no relation reaches leaves the read cached. A change to the site settings (the languages) or to the schema also moves the key.
+
+Details that matter in production:
+
+- The revision is one indexed D1 read per public read. If that read fails, the Worker serves the last revision it saw for that read, so a cached response keeps working through a D1 incident. A read with no known revision skips the cache and goes to D1, which answers `503 service-overloaded` when D1 is overloaded.
+- An entry stays at the edge for at most five minutes. That only bounds what the key cannot see, such as a changed Worker environment variable. Error responses are never cached.
+- Revalidating costs a Worker invocation and the revision read, but no query and no body. Set `PUBLIC_READ_MAX_AGE` when a frontend should not ask on every use, and accept that it then sees a change only after that many seconds.
+- `X-API-Key` is checked before the cache on every request, so a request without a valid key never receives a cached response.
 
 ### Writing localized fields
 

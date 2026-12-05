@@ -20,8 +20,8 @@ Commands marked **Monorepo** drive this repository's own tooling (Docker stack, 
 | Command | Scope | Description | Options & Aliases |
 | :--- | :--- | :--- | :--- |
 | `npx @beechcms/cms@latest` | Consumer | Interactive scaffolding wizard for new edge projects. | `--yes` (non-interactive starter) |
-| `npx beech init` | Consumer | Verifies project config (`worker.ts`, `wrangler.jsonc`, `.dev.vars`). Does not touch the database. | `--remote` |
-| `npx beech keys:migrate` (`beech keys migrate`) | Consumer | Moves a 0.10.x project to publishable and secret keys. Removes the 0.10.x key names and the committed secrets from `wrangler.jsonc`, writes fresh secrets to `.dev.vars`, never touches `PRIVACY_MASTER_KEY`, and prints the production commands. Idempotent. | None |
+| `npx beech init` | Consumer | Verifies project config (`worker.ts`, `wrangler.jsonc`, `.dev.vars`). Generates `PRIVACY_MASTER_KEY` and `MFA_ENCRYPTION_KEY` in `.dev.vars` when they are missing or empty, without overwriting a value. Does not touch the database. | `--remote` |
+| `npx beech keys:migrate` (`beech keys migrate`) | Consumer | Moves a 0.10.x project to publishable and secret keys. Removes the 0.10.x key names and the committed secrets from `wrangler.jsonc`, writes fresh secrets to `.dev.vars`, never touches `PRIVACY_MASTER_KEY`, prints the production commands. Idempotent. | None |
 | `npx beech db:migrate` | Consumer | Applies local D1 database migrations. | Runs the project's `npm run db:migrate:local` script |
 | `npx beech db:reset` | Consumer | Clears local Wrangler state and re-bootstraps fresh database. | Runs `npm run db:reset:local` or purges `.wrangler/state` |
 | `pnpm beech reset` | Monorepo | Comprehensive environment reset. | `--db`, `--docker`, `--all`, `--yes` |
@@ -35,6 +35,7 @@ Commands marked **Monorepo** drive this repository's own tooling (Docker stack, 
 | `npx beech schema apply` (`beech schema:apply`) | Consumer | Applies `beech.schema.ts` through the control plane (`mcp-plan` / `mcp-apply`). Additive only. Skips seeds whose definition already matches. | `--manifest <file>`, `--api-url <url>`, `-y`/`--yes` |
 | `npx beech run <name\|path>` (`beech run`) | Consumer | Runs `.beech/scripts/<name>.ts` through the typed `beech` SDK as the signed-in user and prints a `RunReport`. Exits 1 when the script fails; pending intents alone exit 0. | `--arg <k=v>` (repeatable), `--dry-run`, `--json`, `--out <file>`, `--api-url <url>` |
 | `npx beech agent setup` (`beech agent:setup`) | Consumer | Writes the `beechcms` entry in `.mcp.json`, the agent skill, `.beech/scripts/README.md`, an example script, and adds `@beechcms/cli` to `devDependencies`. Idempotent; never overwrites a differing file without `--force`. | `--force`, `--api-url <url>` |
+| `npx beech hooks init` (`beech hooks:init`) | Consumer | Scaffolds a typed `hooks.ts` (`BeechHooks`, `HookValidationError`) and wires it into `worker.ts` when unmodified (or prints the import snippet). | `--force` |
 | `npx beech forms` | Consumer | Interactive wizard generating React, Vue, Svelte, or Web Component forms. | `--seed <slug>`, `--framework <name>`, `--mode <create\|edit>`, `--out <path>`, `--yes`, `--json` (aliases: `form`, `forms:add`) |
 | `npx beech setup:cloudflare` | Consumer | 1-step Cloudflare edge provisioning (D1, R2, S3 secrets). | `--name <name>`, `--yes` (alias: `setup:cf`) |
 | `npx beech deploy` | Consumer | Deploys Worker and embedded admin dashboard to Cloudflare. | `--skip-check`, `--skip-seed` |
@@ -80,7 +81,7 @@ npx beech init
 npx beech keys:migrate
 ```
 
-Run it from the project root. It removes `PUBLIC_READ_API_KEY`, `PUBLIC_WRITE_API_KEY`, `JWT_SECRET` and `PUBLIC_TIME_TRAP_SECRET` from the `vars` of `wrangler.jsonc` and adds `BEECH_PUBLISHABLE_KEY` there. `JWT_SECRET`, `BEECH_SECRET_KEY` and `PUBLIC_TIME_TRAP_SECRET` go to `.dev.vars`; `PRIVACY_MASTER_KEY` is never touched.
+Run it from the project root. It removes `PUBLIC_READ_API_KEY`, `PUBLIC_WRITE_API_KEY`, `JWT_SECRET` and `PUBLIC_TIME_TRAP_SECRET` from the `vars` of `wrangler.jsonc` and adds `BEECH_PUBLISHABLE_KEY` there. `JWT_SECRET`, `BEECH_SECRET_KEY` and `PUBLIC_TIME_TRAP_SECRET` go to `.dev.vars`; `PRIVACY_MASTER_KEY` and `MFA_ENCRYPTION_KEY` are never touched.
 
 - The committed secrets get fresh values, because the old ones are in the git history. Sessions signed with the old `JWT_SECRET` end, so everyone signs in again.
 - It prints the production steps and runs none of them. Run `npm run deploy` first, then `npx wrangler secret put` for the three names: Cloudflare refuses a secret whose name is still a plain-text var.

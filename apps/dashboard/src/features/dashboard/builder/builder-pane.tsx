@@ -92,7 +92,7 @@ function BuilderFooter({
     {firstSaveBlocked && (
       <p className="mr-auto text-sm text-muted-foreground">{t('dashboard.builder.firstSaveNeedsRoles')}</p>
     )}
-    <ButtonGroup className="[--button-group-radius:min(var(--radius-md),10px)]">
+    <ButtonGroup>
       <ButtonGroup>
         <Button
           type="button"

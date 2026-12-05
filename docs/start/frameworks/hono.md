@@ -112,8 +112,8 @@ app.get('/api/articles', async (c) => {
   }
 
   return c.json({
-    count: result.data.data.length,
-    articles: result.data.data
+    count: result.data.length,
+    articles: result.data
   })
 })
 
@@ -127,7 +127,7 @@ app.get('/', async (c) => {
     .limit(10)
     .list()
 
-  const articles = result.data ? result.data.data : []
+  const articles = result.data ?? []
 
   const html = `
     <!DOCTYPE html>

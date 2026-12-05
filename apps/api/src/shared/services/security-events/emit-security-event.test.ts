@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
+// See LICENSE in the repository root for license terms.
+
+import { beforeEach, describe, expect, it } from 'vitest'
+import { Hono } from 'hono'
+import type { ActivityActor, ActivityLogEntry } from '@beechcms/core'
+import type { AppEnv } from '../../../types'
+import { emitSecurityEvent, type SecurityEvent } from './emit-security-event'
+
+const ACTOR: ActivityActor = { id: 'user-sec-1', email: 'ada@example.com', name: 'Ada Lovelace' }
+const CLIENT_IP = '203.0.113.7'
+
+describe('emitSecurityEvent', () => {
+  let recorded: ActivityLogEntry[]
+
+  beforeEach(() => {
+    recorded = []
+  })
+
+  async function emit(event: SecurityEvent): Promise<Response> {
+    const app = new Hono<AppEnv>()
+    app.use('*', async (context, next) => {
+      context.set('activityLogger', { log: async (entry: ActivityLogEntry) => { recorded.push(entry) } } as unknown as AppEnv['Variables']['activityLogger'])
+      await next()
+    })
+    app.get('/', (context) => {
+      emitSecurityEvent(context, event)
+      return context.json({ ok: true })
+    })
+    return app.request('/', { headers: { 'cf-connecting-ip': CLIENT_IP } })
+  }
+
+  it('mfa_verify_failed for login records login_failed with reason wrong-code and the request ip', async () => {
+    const response = await emit({ type: 'mfa_verify_failed', actor: ACTOR, flow: 'login' })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'login_failed',
+      entityType: 'auth',
+      entityId: ACTOR.id,
+      actor: ACTOR,
+      details: { ip: CLIENT_IP, reason: 'wrong-code' },
+    })
+  })
+
+  it('mfa_verify_failed for password-reset records security_alert with op password-reset', async () => {
+    const response = await emit({ type: 'mfa_verify_failed', actor: ACTOR, flow: 'password-reset' })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'security_alert',
+      entityType: 'auth',
+      entityId: ACTOR.id,
+      details: { reason: 'wrong-code', op: 'password-reset' },
+    })
+  })
+
+  it('password_reset_with_mfa records update on user with op password-reset, mfa and sessionsRevoked', async () => {
+    const response = await emit({ type: 'password_reset_with_mfa', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'password-reset', mfa: true, sessionsRevoked: true },
+    })
+  })
+
+  it('mfa_verify_failed for reauth records security_alert with op reauth', async () => {
+    const response = await emit({ type: 'mfa_verify_failed', actor: ACTOR, flow: 'reauth' })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'security_alert',
+      entityType: 'auth',
+      entityId: ACTOR.id,
+      details: { reason: 'wrong-code', op: 'reauth' },
+    })
+  })
+
+  it('mfa_enabled records update on user with op mfa-enabled and sessionsRevoked', async () => {
+    const response = await emit({ type: 'mfa_enabled', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'mfa-enabled', sessionsRevoked: true },
+    })
+  })
+
+  it('mfa_disabled records update on user with op mfa-disabled', async () => {
+    const response = await emit({ type: 'mfa_disabled', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'mfa-disabled' },
+    })
+  })
+})

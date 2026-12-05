@@ -110,6 +110,7 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
               size="icon"
               className="size-7 shrink-0"
               onClick={() => remove(fIdx)}
+              aria-label={t('automations.actions.removeFieldMap')}
             >
               <Trash2 className="size-3" />
             </Button>

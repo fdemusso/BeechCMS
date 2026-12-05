@@ -3,6 +3,7 @@
 
 /**
  * Corner radius of the buttons in a dialog footer (layout builder and entry dialog): the reference style
- * for rows of actions. Capped at 10px locally instead of changing the theme radius.
+ * for rows of actions. Uses the control radius (squircle where supported); ButtonGroup falls back to the
+ * same token for its outer corners, so no group override is needed.
  */
 export const FOOTER_RADIUS = 'rounded-control'

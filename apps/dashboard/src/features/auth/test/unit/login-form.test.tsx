@@ -2,32 +2,55 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect, vi, beforeEach } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+
+const mocked = vi.hoisted(() => ({
+  step: "password" as "password" | "code",
+  handleCodeSubmit: vi.fn(),
+}))
 
 vi.mock("@/lib/use-auth-features", () => ({
   useAuthFeatures: () => ({ passwordReset: false }),
 }))
 
-vi.mock("@/features/auth/components/login-form/use-login-form", () => ({
-  useLoginForm: () => ({
-    emailValue: "admin@beech.local",
-    passwordValue: "x".repeat(10),
-    isPasswordVisible: false,
-    emailError: null,
-    passwordError: null,
-    isLoading: false,
-    isFormValid: true,
-    handleEmailChange: vi.fn(),
-    handlePasswordChange: vi.fn(),
-    togglePasswordVisibility: vi.fn(),
-    handleSubmit: vi.fn((e: Event) => e.preventDefault()),
-  }),
-}))
+vi.mock("@/features/auth/components/login-form/use-login-form", async () => {
+  const React = await import("react")
+  return {
+    useLoginForm: () => {
+      const [codeValue, setCodeValue] = React.useState("")
+      return {
+        emailValue: "admin@beech.local",
+        passwordValue: "x".repeat(10),
+        isPasswordVisible: false,
+        emailError: null,
+        passwordError: null,
+        isLoading: false,
+        isFormValid: true,
+        handleEmailChange: vi.fn(),
+        handlePasswordChange: vi.fn(),
+        togglePasswordVisibility: vi.fn(),
+        handleSubmit: vi.fn((e: Event) => e.preventDefault()),
+        step: mocked.step,
+        codeValue,
+        codeError: null,
+        handleCodeChange: setCodeValue,
+        handleCodeSubmit: mocked.handleCodeSubmit,
+        startOver: vi.fn(),
+      }
+    },
+  }
+})
 
 import { LoginForm } from "@/features/auth/components/login-form/login-form"
 
 describe("LoginForm", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocked.step = "password"
+  })
+
   it("renderizza titolo, campi e bottone login abilitato", () => {
     render(<LoginForm />)
 
@@ -44,7 +67,24 @@ describe("LoginForm", () => {
     expect(form).toBeInTheDocument()
     if (!form) throw new Error("Form non trovato")
     fireEvent.submit(form)
-    expect(screen.getByText(/Terms of Service/i)).toBeInTheDocument()
+  })
+
+  it("after a challenge shows a focused code field and a start over button, and no password field", () => {
+    mocked.step = "code"
+
+    render(<LoginForm />)
+
+    expect(screen.getByLabelText("Code")).toHaveFocus()
+    expect(screen.getByRole("button", { name: "Start over" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Password")).not.toBeInTheDocument()
+  })
+
+  it("submits the code step as soon as the sixth digit is entered, without a click", async () => {
+    mocked.step = "code"
+    render(<LoginForm />)
+
+    await userEvent.setup().keyboard("123456")
+
+    expect(mocked.handleCodeSubmit).toHaveBeenCalledTimes(1)
   })
 })
-

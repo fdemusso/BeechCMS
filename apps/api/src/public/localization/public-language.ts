@@ -95,7 +95,7 @@ export function negotiatePublicLanguage(
 }
 
 /** True when some seed has a localized branch — the only case where a public read depends on language. */
-function registryUsesLocalization(registry: Pick<ISeedRegistry, 'all'>): boolean {
+export function registryUsesLocalization(registry: Pick<ISeedRegistry, 'all'>): boolean {
   return registry.all().some((seed) => seed.branches.some(isLocalizedBranch))
 }
 

@@ -8,7 +8,7 @@ import { formatDistanceToNow } from "date-fns"
 import { dateFnsLocaleFor } from "@/lib/date-locale"
 import { useTranslation } from "react-i18next"
 import { useRecentActivity } from "../hooks/use-dashboard-stats"
-import { activityTarget } from "../utils/activity-target"
+import { activityHref, activityTarget } from "../utils/activity-target"
 import { ActivitySentence } from "./activity-sentence"
 
 export function RecentActivity() {
@@ -45,11 +45,12 @@ export function RecentActivity() {
                       action={activity.action}
                       user={activity.user_name || activity.user_email}
                       target={activityTarget(activity)}
+                      targetHref={activityHref(activity)}
                       userClassName="font-bold text-foreground"
                       targetClassName="font-medium text-foreground"
                     />
                   </p>
-                  <p className="text-xs text-muted-foreground/70">
+                  <p className="text-xs text-muted-foreground">
                     {formatDistanceToNow(new Date(activity.created_at * 1000), {
                       addSuffix: true,
                       locale: dateLocale,

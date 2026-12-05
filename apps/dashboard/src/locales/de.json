@@ -7,7 +7,13 @@
       "delete": "Löschen",
       "back": "Zurück",
       "close": "Schließen",
-      "confirm": "Bestätigen"
+      "confirm": "Bestätigen",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Entfernen",
+      "increaseValue": "Wert erhöhen",
+      "decreaseValue": "Wert verringern",
+      "moreActions": "Weitere Aktionen"
     },
     "saving": "Wird gespeichert...",
     "deleting": "Wird gelöscht...",
@@ -27,7 +33,19 @@
     "previous": "Zurück",
     "selectedOfTotal_one": "{{selected}} von {{total}} ausgewählt",
     "selectedOfTotal_other": "{{selected}} von {{total}} ausgewählt",
-    "next": "Weiter"
+    "next": "Weiter",
+    "pagination": {
+      "label": "Seitennavigation",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "previousPage": "Zur vorherigen Seite",
+      "nextPage": "Zur nächsten Seite",
+      "morePages": "Weitere Seiten"
+    },
+    "breadcrumb": {
+      "label": "Brotkrümelnavigation",
+      "more": "Mehr"
+    }
   },
   "status": {
     "published": "Veröffentlicht",
@@ -496,7 +514,17 @@
     "blockCode": "Codeblock",
     "blockquote": "Zitat",
     "divider": "Trennlinie",
-    "listMenu": "Liste"
+    "listMenu": "Liste",
+    "link": "Link",
+    "insertLink": "Link einfügen",
+    "linkUrlPlaceholder": "URL eingeben",
+    "linkTextLabel": "Anzeigetext (optional)",
+    "linkTextPlaceholder": "Anzeigetext eingeben",
+    "linkNewTab": "In neuem Tab öffnen",
+    "image": "Bild",
+    "insertImage": "Bild einfügen",
+    "selectImage": "Bild auswählen",
+    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch"
   },
   "settings": {
     "title": "Einstellungen",
@@ -532,7 +560,8 @@
       "usage": "Nutzung",
       "orphans": "Verwaiste Dateien",
       "agentActions": "Ausstehende Agentenaktionen",
-      "connectedApps": "Verbundene Apps"
+      "connectedApps": "Verbundene Apps",
+      "twoFactor": "Zwei-Faktor-Authentifizierung"
     },
     "search": "Einstellungen durchsuchen…",
     "clearSearch": "Suche löschen",
@@ -660,10 +689,14 @@
         "error": "Fehler beim Speichern"
       },
       "passwordMismatch": "Die neuen Passwörter stimmen nicht überein",
+      "passwordSame": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
+      "mfaDialogTitle": "Zwei-Faktor-Authentifizierung",
+      "mfaDialogDesc": "Gib den aktuellen Code deiner Authenticator-App ein, um das Passwort zu ändern.",
       "avatar": {
         "success": "Profilfoto aktualisiert",
         "error": "Fehler beim Hochladen des Fotos"
-      }
+      },
+      "mfaCode": "Zwei-Faktor-Code"
     },
     "general": {
       "siteDefaults": {
@@ -810,11 +843,15 @@
         "draft-saved": "Entwurf gespeichert",
         "intent": "Von einem Agenten angefragt",
         "approve": "Genehmigt",
-        "reject": "Abgelehnt"
+        "reject": "Abgelehnt",
+        "mfa-enabled": "Zwei-Faktor-Authentifizierung eingeschaltet",
+        "mfa-disabled": "Zwei-Faktor-Authentifizierung ausgeschaltet",
+        "reauth": "Passwort bestätigt"
       },
       "reasons": {
         "wrong-password": "Falsches Passwort",
-        "inactive": "Konto deaktiviert"
+        "inactive": "Konto deaktiviert",
+        "wrong-code": "Falscher Zwei-Faktor-Code"
       },
       "entries": "{{count}} Einträge",
       "orphans": "{{count}} verwaiste Dateien",
@@ -847,7 +884,52 @@
         "title": "Letzte Aktivität"
       },
       "activityDesc": "Zuletzt mit Ihrem Konto im CMS ausgeführte Aktionen.",
-      "noActivity": "Keine Aktivität aufgezeichnet"
+      "noActivity": "Keine Aktivität aufgezeichnet",
+      "twoFactor": {
+        "title": "Zwei-Faktor-Authentifizierung",
+        "desc": "Bei jeder Anmeldung einen Code aus einer Authentifizierungs-App verlangen.",
+        "setUp": "Einrichten",
+        "turnOff": "Ausschalten",
+        "app": {
+          "label": "Authentifizierungs-App",
+          "on": "Aktiv. Die Anmeldung verlangt einen Code.",
+          "off": "Nicht eingerichtet. Die Anmeldung braucht nur dein Passwort."
+        },
+        "enrol": {
+          "title": "Zwei-Faktor-Authentifizierung einrichten",
+          "desc": "Scanne den Code mit deiner Authentifizierungs-App und gib dann den angezeigten Code ein. Die Aktivierung meldet dich von deinen anderen Sitzungen ab.",
+          "qrLabel": "QR-Code für deine Authentifizierungs-App",
+          "secretLabel": "Einrichtungsschlüssel",
+          "copy": "Einrichtungsschlüssel kopieren",
+          "copied": "Einrichtungsschlüssel kopiert",
+          "openApp": "In einer Authentifizierungs-App auf diesem Gerät öffnen",
+          "codeLabel": "Code aus der App",
+          "activate": "Aktivieren",
+          "success": "Die Zwei-Faktor-Authentifizierung ist aktiv"
+        },
+        "disable": {
+          "title": "Zwei-Faktor-Authentifizierung ausschalten",
+          "desc": "Gib dein Passwort und einen aktuellen Code ein. Deine anderen Sitzungen werden abgemeldet.",
+          "submit": "Ausschalten",
+          "success": "Die Zwei-Faktor-Authentifizierung ist ausgeschaltet"
+        },
+        "reauth": {
+          "title": "Bestätige, dass du es bist",
+          "desc": "Gib dein Passwort ein, um fortzufahren."
+        },
+        "errors": {
+          "invalidCredentials": "Falsches Passwort oder falscher Code.",
+          "codeRequired": "Gib den Code deiner Authentifizierungs-App ein.",
+          "reauthRequired": "Bestätige dein Passwort, um fortzufahren.",
+          "sessionRequired": "Melde dich erneut an, um fortzufahren.",
+          "rateLimited": "Zu viele Versuche. Warte ein paar Minuten und versuche es erneut.",
+          "unavailable": "Die Zwei-Faktor-Authentifizierung ist gerade nicht verfügbar. Versuche es später erneut.",
+          "notConfigured": "Die Zwei-Faktor-Authentifizierung ist auf diesem Server nicht eingerichtet. Führe `npx beech init` aus oder in der Produktion `wrangler secret put MFA_ENCRYPTION_KEY`.",
+          "stale": "Der Status der Zwei-Faktor-Authentifizierung hat sich geändert. Lade die Seite neu und versuche es erneut.",
+          "invalidCode": "Der Code ist falsch. Versuche den aktuellen.",
+          "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+        }
+      }
     },
     "interface": {
       "themeRow": {
@@ -1498,10 +1580,29 @@
     "upload": "Datei hochladen"
   },
   "login": {
+    "title": "Willkommen zurück",
+    "subtitle": "Melden Sie sich bei Ihrem Beech CMS-Konto an",
+    "email": "E-Mail",
+    "emailPlaceholder": "m@example.com",
+    "password": "Passwort",
+    "submit": "Anmelden",
     "hidePassword": "Passwort ausblenden",
     "showPassword": "Passwort anzeigen",
     "signingIn": "Anmeldung läuft...",
-    "forgotPassword": "Passwort vergessen?"
+    "forgotPassword": "Passwort vergessen?",
+    "mfa": {
+      "title": "Zwei-Faktor-Code",
+      "desc": "Gib den 6-stelligen Code deiner Authentifizierungs-App ein.",
+      "code": "Code",
+      "submit": "Prüfen",
+      "verifying": "Wird geprüft...",
+      "invalid": "Der Code ist falsch oder die Anmeldung ist abgelaufen. Versuche es erneut oder beginne von vorn.",
+      "tooManyAttempts": "Zu viele Versuche. Warte ein paar Minuten und melde dich dann erneut an.",
+      "unavailable": "Die Zwei-Faktor-Anmeldung ist gerade nicht verfügbar. Versuche es später erneut.",
+      "error": "Die Prüfung ist fehlgeschlagen. Bitte versuche es später erneut.",
+      "connection": "Verbindungsfehler. Bitte prüfe deine Internetverbindung.",
+      "startOver": "Von vorn beginnen"
+    }
   },
   "forgotPassword": {
     "title": "Passwort vergessen",
@@ -1536,6 +1637,13 @@
     "success": "Passwort erfolgreich zurückgesetzt",
     "generic": {
       "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+    },
+    "mfa": {
+      "code": "Zwei-Faktor-Code",
+      "required": "Dieses Konto nutzt die Zwei-Faktor-Authentifizierung. Gib den Code deiner Authentifizierungs-App ein.",
+      "invalid": "Der Code ist falsch. Versuche den aktuellen.",
+      "tooManyAttempts": "Zu viele Versuche. Warte ein paar Minuten und versuche es erneut.",
+      "unavailable": "Die Zwei-Faktor-Prüfung ist gerade nicht verfügbar. Versuche es später erneut."
     }
   },
   "errorPage": {
@@ -1629,7 +1737,8 @@
         "variableNameReserved": "Dieser Name ist von der Template-Engine reserviert",
         "webhookHttpsRequired": "Nur HTTPS-URLs sind erlaubt",
         "webhookPrivateHostBlocked": "Private, Loopback- und Link-Local-Hosts sind nicht erlaubt"
-      }
+      },
+      "removeTrigger": "Trigger entfernen"
     },
     "triggers": {
       "create": "Eintrag erstellt",
@@ -1698,7 +1807,8 @@
       "set_variable": "Variable setzen",
       "variableName": {
         "label": "Variablenname",
-        "hint": "Nur Buchstaben, Zahlen und Unterstriche. Z. B.: kunde, aktive_bestellungen"
+        "hint": "Nur Buchstaben, Zahlen und Unterstriche. Z. B.: kunde, aktive_bestellungen",
+        "placeholder": "kunde"
       },
       "source": {
         "label": "Quelle",
@@ -1718,7 +1828,11 @@
       "filterTemplateHint": "Werte können Vorlagen verwenden: {{this.field}}, {{variable.field}}",
       "templateHintTitle": "Template-Zugriff",
       "hintCollection": "{{varname}}                          → vollständiges Objekt\n{{varname.firstone.field}}           → Feld des ersten Datensatzes\n{{varname.count}}                    → Zeilenanzahl\n{{varname.sum.field}}                → Spaltensumme\n{{varname.count.(status=active)}}    → gefilterte Anzahl",
-      "hintFixed": "{{varname}}                          → gesamtes Objekt (oder null)\n{{varname.field}}                    → Spaltenwert"
+      "hintFixed": "{{varname}}                          → gesamtes Objekt (oder null)\n{{varname.field}}                    → Spaltenwert",
+      "removeHeader": "Header entfernen",
+      "removeFilter": "Filter entfernen",
+      "removeFieldMap": "Zuordnung entfernen",
+      "removeAction": "Aktion entfernen"
     },
     "toast": {
       "created": "Automatisierung erstellt",
@@ -1760,7 +1874,8 @@
         "isempty": "ist leer",
         "isnotempty": "ist nicht leer",
         "matches": "entspricht Regex"
-      }
+      },
+      "removeCondition": "Bedingung entfernen"
     }
   },
   "backrefs": {

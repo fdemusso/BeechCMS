@@ -117,6 +117,7 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
               size="icon"
               className="size-7 shrink-0"
               onClick={() => remove(hIdx)}
+              aria-label={t('automations.actions.removeHeader')}
             >
               <Trash2 className="size-3" />
             </Button>

@@ -10,8 +10,12 @@ BeechCMS runs entirely on Cloudflare: Workers for the API, D1 (SQLite at the edg
 
 **See it running:** [a construction company's website](https://impresa-edile-web.demusso1617.workers.dev). Its blog, photos and content are all managed through BeechCMS, on the free tier. A read-only guest login for the dashboard is in progress, so you will be able to look around the back office too.
 
-> [!WARNING]
-> **Beta.** BeechCMS runs one live client site today, but it is still in Beta. 1.0 is almost here, and I want it to be perfect. Until then, known security vulnerabilities and data-loss risks are still open, and there is no warranty or liability. The recommended use is evaluation and MVPs. Pin a version, keep a D1 export, and update to the latest release to pick up fixes. Found a security problem? Report it privately through the Security tab of this repository.
+> [!NOTE]
+> **Beta, and it holds up.** BeechCMS is solid enough to build on today. I load tested public reads on Cloudflare's free plan with k6: **10 visits a second for 10 minutes gave 0 failed requests out of 24,000, with a p95 of 91 ms.** It stays clean up to 40 visits a second, many times what a small business site sees. [Method and tables](../docs/testing.md).
+>
+> It is still in Beta on the way to 1.0, but it is already a good fit for small content sites, such as a blog or a business site with a few editors. Pin a version, keep a D1 export, and update to pick up fixes. Some known security risks are still open, and there is no warranty. Found a security problem? Report it privately through the Security tab of this repository.
+>
+> Where the limits are, measured: past 40 visits a second D1 sheds load and public reads answer `503` with `Retry-After`, a write costs about 10 D1 round trips and D1 serialises them, so Beech is built for read-heavy sites, and large catalogues are not measured yet.
 
 ## Quick start
 
