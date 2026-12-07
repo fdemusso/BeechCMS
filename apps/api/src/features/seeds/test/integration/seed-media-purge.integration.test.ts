@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
 import { defineSeed, generateSeedPurgeGuards, SystemIdGenerator } from '@beechcms/core'
-import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { CANONICAL_SEEDS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
@@ -37,7 +37,7 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     await env.DB.prepare("DELETE FROM media_objects WHERE key IN ('live.png', 'draft.png')").run()
     __resetSeedRegistryCache()
     harness = await createTestHarness({
-      db: env.DB, seeds: [mediaSeed],
+      db: env.DB, seeds: [mediaSeed, ...CANONICAL_SEEDS],
       env: { MEDIA_BUCKET: (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET },
       createApp: authProviders => createBeechApp({ seeds: [], authProviders }),
     })
@@ -140,6 +140,24 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     expect(layouts.results.map(row => row.slug)).toEqual(['other_seed'])
     const views = await env.DB.prepare('SELECT seed_slug FROM seed_views').all<{ seed_slug: string }>()
     expect(views.results.map(row => row.seed_slug)).toEqual(['other_seed'])
+  })
+
+  it("dropping a seed deletes its entry templates and keeps another seed's templates", async () => {
+    await arrangeMedia()
+    for (const slug of ['purge_articles', 'posts']) {
+      const created = await admin.post(`/api/content/${slug}/entry-templates`, { name: 'Weekly', values: { title: 'Digest' } })
+      if (created.status !== 201) throw new Error(`entry template create returned ${created.status}: ${await created.text()}`)
+    }
+    const accepted = await admin.delete('/api/seeds/purge_articles/hard', {
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'purge_articles' }),
+    })
+    if (accepted.status !== 202) throw new Error(`seed purge returned ${accepted.status}: ${await accepted.text()}`)
+    const { jobId } = await accepted.json<{ jobId: string }>()
+
+    await drainPurge(jobId)
+
+    const templates = await env.DB.prepare('SELECT seed_slug FROM entry_templates').all<{ seed_slug: string }>()
+    expect(templates.results.map(row => row.seed_slug)).toEqual(['posts'])
   })
 
   it('persists a row cursor after one page while later rows and media remain intact', async () => {

@@ -23,6 +23,7 @@ import { D1DemoDataRepository } from '../shared/db/repositories/demo-data.reposi
 import { D1SetupChecklistRepository } from '../shared/db/repositories/d1-setup-checklist.repository'
 import { D1SeedLayoutRepository } from '../shared/db/repositories/seed-layout.repository.d1'
 import { D1ContentViewRepository } from '../shared/db/repositories/content-view.repository.d1'
+import { D1EntryTemplateRepository } from '../shared/db/repositories/entry-template.repository.d1'
 import { contentRevisionRepositoryFor } from '../shared/db/repositories/content-revision.repository.d1'
 import { D1DashboardLayoutRepository } from '../shared/db/repositories/dashboard-layout.repository.d1'
 import { D1SeedRepository } from '../shared/db/repositories/seed.repository.d1'
@@ -40,7 +41,7 @@ import { D1InvitationRepository } from '../shared/db/repositories/d1-invitation.
 import { D1AgentIntentRepository } from '../shared/db/repositories/d1-agent-intent.repository'
 import { D1MfaEnrolmentRepository } from '../shared/db/repositories/d1-mfa-enrolment.repository'
 import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PrivacyService, UnconfiguredPrivacyService, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER } from '@beechcms/core'
-import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket } from '@beechcms/core'
+import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket } from '@beechcms/core'
 import { NoOpScheduler } from '@beechcms/core'
 import { AutomationRunner } from '../features/automations/engine/automation-runner'
 import { D1AutomationRepository } from '../shared/db/repositories/automations.repository.d1'
@@ -72,6 +73,7 @@ interface RepositoryOverrides {
   demoDataRepository?: IDemoDataRepository
   seedLayoutRepository?: ISeedLayoutRepository
   contentViewRepository?: IContentViewRepository
+  entryTemplateRepository?: IEntryTemplateRepository
   contentRevisionRepository?: IContentRevisionRepository
   seedRepository?: ISeedRepository
   seedMediaPurgeRepository?: ISeedMediaPurgeRepository
@@ -188,6 +190,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('setupChecklistRepository', new D1SetupChecklistRepository(database))
     context.set('seedLayoutRepository', overrides?.seedLayoutRepository ?? new D1SeedLayoutRepository(database, resolvedClock))
     context.set('contentViewRepository', overrides?.contentViewRepository ?? new D1ContentViewRepository(database, resolvedIdGenerator, resolvedClock))
+    context.set('entryTemplateRepository', overrides?.entryTemplateRepository ?? new D1EntryTemplateRepository(database, resolvedIdGenerator, resolvedClock))
     context.set('contentRevisionRepository', overrides?.contentRevisionRepository ?? contentRevisionRepositoryFor(database))
     context.set('seedRepository', overrides?.seedRepository ?? resolveD1SeedRepository(database))
     context.set('seedMediaPurgeRepository', overrides?.seedMediaPurgeRepository ?? new D1SeedMediaPurgeRepository(database))

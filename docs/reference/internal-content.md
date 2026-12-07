@@ -653,6 +653,78 @@ Authorization: Bearer eyJ...
 
 ---
 
+## Entry Templates {#entry-templates}
+
+An entry template is a shared, named set of pre-filled values for one content type. This page documents the storage and management API; prefill and create-from-template arrive later. Values are literal: a `{{…}}` inside a text value is stored as text.
+
+Entry templates are not Seed Builder seed templates: those scaffold a whole content type, an entry template only holds field values for entries of an existing one.
+
+| Route | Permission on the seed |
+|---|---|
+| `GET /api/content/:seed/entry-templates` | `content:read` |
+| `POST /api/content/:seed/entry-templates` | `content:update` |
+| `GET /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `PATCH /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `DELETE /api/content/:seed/entry-templates/:templateId` | `content:update` |
+
+**Request bodies**
+
+```json
+{ "name": "Weekly digest", "values": { "title": "Weekly digest", "view_count": 0 } }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | `string` | Trimmed, 1–80 characters, unique per seed (case-insensitive). On `PATCH`, optional |
+| `values` | `object` | Alias-keyed values, the shape of an entry write body without `slug` and `status`. Defaults to `{}`. On `PATCH`, optional and replaces the whole set |
+
+A `PATCH` must carry at least one of `name` and `values`. A content type holds at most 20 entry templates.
+
+**Responses**
+
+The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `201`, and `GET` and `PATCH` answer `200`, with an `EntryTemplate`. `DELETE` answers `204`.
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "seedSlug": "posts",
+  "name": "Weekly digest",
+  "values": { "title": "Weekly digest" },
+  "concealed": [],
+  "createdAt": 1767225600,
+  "updatedAt": 1767225600,
+  "updatedBy": "8e001bb7-f5f5-49cc-8eca-f985c14a6d90"
+}
+```
+
+`EntryTemplateSummary` is the same object without `values` and `concealed`. `concealed` lists the aliases of confidential values the caller may not see.
+
+**Rules**
+
+- A template may be partial, or empty: required fields are not enforced. Values are validated like an entry write.
+- Fields classified `restricted` (hashed) cannot be pre-filled. Aliases the content type lacks, including `slug` and `status`, are refused.
+- Confidential values are encrypted at rest. Only a caller holding `content:read` and `content:create` on the seed reads or writes them. Any other caller sees them in `concealed`, and a `PATCH` from such a caller leaves them untouched.
+- Values are stored against the field id, so renaming a field never breaks a template. The value of a deleted field disappears on read.
+- Hard-deleting a content type deletes its templates. Soft delete keeps them.
+
+**Error responses:**
+
+| Status | `type` | Cause |
+|---|---|---|
+| `400` | `content-invalid-body` | Body is not JSON |
+| `400` | `content-validation-failed` | A value does not fit its field type |
+| `403` | `content-entry-template-confidential-forbidden` | Confidential value sent without `content:read` and `content:create` |
+| `404` | `content-seed-not-found` | Seed slug not found |
+| `404` | `content-entry-template-not-found` | No such template for this seed |
+| `409` | `content-entry-template-name-taken` | Another template of the seed has this name |
+| `409` | `content-entry-template-limit-reached` | The seed already has 20 templates |
+| `422` | `content-invalid-entry-template` | Body fails the schema (name length, empty `PATCH`) |
+| `422` | `content-entry-template-unknown-field` | An alias the content type lacks |
+| `422` | `content-entry-template-restricted-field` | A restricted field |
+| `422` | `content-dangerous-content` | Dangerous markup in a value |
+
+---
+
 ## Rotate Hashed Field — `POST /api/content/:seed/:id/rotate-field`
 
 Updates the value of a field marked with `privacy: 'hash'`. The caller must supply the current plaintext value for verification. The API computes its SHA-256 digest, matches it against the stored value, and writes the SHA-256 digest of the new value.

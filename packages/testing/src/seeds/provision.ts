@@ -50,6 +50,15 @@ export async function resetSeedViews(db: D1Database): Promise<void> {
   }
 }
 
+/** Clears entry templates; D1 is isolated per test file, not per test. */
+export async function resetEntryTemplates(db: D1Database): Promise<void> {
+  try {
+    await db.prepare('DELETE FROM entry_templates').run()
+  } catch {
+    // Database migrated before 0051 (no entry_templates table): nothing to clear.
+  }
+}
+
 /**
  * Registers seeds in the `seeds` table (so seedRegistryMiddleware hydrates them from D1)
  * and materializes their physical storage via the engine's DDL planner.
