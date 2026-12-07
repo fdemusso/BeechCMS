@@ -53,7 +53,7 @@ describe('CardConfigDialog', () => {
     renderDialog()
     const branchLabels = ['Title', 'Cover', 'Category', 'Tags']
     const buttons = branchLabels.map(label =>
-      screen.getAllByRole('button').find(b => b.textContent === label)!,
+      screen.getAllByRole('button').find(b => b.textContent?.trim() === label)!,
     )
     // Click up to the cap
     for (let i = 0; i < METADATA_SLOT_CAP; i++) {
@@ -112,7 +112,7 @@ describe('CardConfigDialog', () => {
 
     function openSubtitleOptions() {
       fireEvent.click(screen.getAllByRole('combobox')[SUBTITLE_PICKER]!)
-      return screen.getAllByRole('option').map(o => o.textContent)
+      return screen.getAllByRole('option').map(o => o.textContent?.trim())
     }
 
     it('does not offer a branch already used as header in the subtitle picker', () => {
@@ -144,7 +144,7 @@ describe('CardConfigDialog', () => {
           config={{ version: 1, header: { branchId: 'br_01' }, metadata: [] }}
         />,
       )
-      const titleToggle = screen.getAllByRole('button').find(b => b.textContent === 'Title')!
+      const titleToggle = screen.getAllByRole('button').find(b => b.textContent?.trim() === 'Title')!
       expect(titleToggle).toBeDisabled()
     })
 

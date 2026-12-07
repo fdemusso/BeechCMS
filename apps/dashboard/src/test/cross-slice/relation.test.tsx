@@ -537,7 +537,7 @@ describe("RelationEdit (multiple: true)", () => {
 
     await waitFor(() => expect(screen.getByText("Grace Hopper")).toBeInTheDocument())
     const options = screen.getAllByRole("option")
-    expect(options.map((option) => [option.textContent, option.getAttribute("aria-selected")])).toEqual([
+    expect(options.map((option) => [option.textContent?.trim(), option.getAttribute("aria-selected")])).toEqual([
       ["Ada Lovelace", "true"],
       ["Grace Hopper", "false"],
     ])
