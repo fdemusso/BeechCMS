@@ -49,6 +49,7 @@ Commands marked **Monorepo** drive this repository's own tooling (Docker stack, 
 | `pnpm beech logs <service>` | Monorepo | Streams logs from Docker services. | Services: `mailpit`, `sqlite` (`db`), `tunnel`, `minio` (`storage`) |
 | `npx beech schema diff` (`beech schema:diff`) | Consumer | Reports manifest-vs-deployed drift and definition-vs-physical-table drift. Exits 1 on drift. | `--manifest <file>`, `--remote`, `--db <name>` |
 | `pnpm beech test` | Monorepo | Executes Turborepo test runner. | `--coverage`, `--diff`, `--tier <unit\|flow\|integration\|e2e>` |
+| `pnpm beech test:perf [scenario]` | Monorepo | Runs the k6 load suite against a throwaway local Worker (k6 or Docker). Scenarios: `smoke` (default), `read`, `auth`, `write`, `rate`, `spa`, `all`. See [Testing](../testing.md). | `--profile <smoke\|load\|stress>`, `--rows <n>`, `--port <n>`, `--target <url>`, `--keep` |
 | `pnpm beech lint` | Monorepo | Executes project linter checks via Turborepo. | None |
 
 ---
