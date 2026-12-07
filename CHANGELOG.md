@@ -1,6 +1,24 @@
 # Changelog
 
-## Two-factor authentication — Unreleased
+## 0.12.1 — 2026-12-07
+
+A maintenance release: refreshed dependencies and a docs fix, with no new features, no API changes and no migrations. It ships `@beechcms/dashboard` and `@beechcms/cms` 0.12.1 with the new dependencies built in. `@beechcms/api` 0.12.1 carries no code change and is versioned to stay in step with them. `core`, `client`, `cli`, `mcp`, `forms-react` and `widget-sdk` stay at 0.12.0.
+
+### Changed
+
+- The dashboard bundle takes the routine dependency updates: React Router 7.18.7 (the advisories against React Router below 7.18.5 no longer apply), Tiptap 3.35, Radix UI 1.8.2, i18next 26.7, Recharts 3.11 and `reicon-react` 1.2.7 (#1101).
+- `reicon-react` 1.2.7 formats each icon's SVG markup over several lines. Nothing changes on screen, but the `textContent` of an element that holds an icon now starts with whitespace, so eight dashboard tests compare it trimmed.
+
+### Fixed
+
+- The docs deploy failed its CLI check because `pnpm beech test:perf` was missing from [CLI workflows](/build/cli-workflows). It is documented now (#1100).
+
+### Internal
+
+- The pnpm overrides require the patched versions of `cross-spawn`, `nanoid`, `ws`, `react-router` and `minimatch`, so `pnpm audit` reports nothing for the workspace. Most of them reach only development tooling (ESLint, VitePress, the test runner), not the published packages (#1100).
+- The routine group is a lockfile-only update: no version range in any `package.json` changed.
+
+## Two-factor authentication — 2026-12-05
 
 An optional TOTP second factor for dashboard sign-in, password reset and account security. It ships with `core`, `api`, `cli`, `client`, `cms` and the dashboard, together with the fixes below: see [Two-Factor Authentication](/manage/two-factor-authentication).
 
