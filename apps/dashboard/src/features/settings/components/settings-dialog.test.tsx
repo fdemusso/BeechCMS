@@ -116,7 +116,7 @@ describe("SettingsDialog", () => {
   it("clicking the shown parent folds its bookmarks, clicking it again unfolds them", () => {
     const onTabChange = vi.fn()
     renderDialog("account", onTabChange)
-    const parent = screen.getAllByRole("button").filter((btn) => btn.textContent === "My account")[0]
+    const parent = screen.getAllByRole("button").filter((btn) => btn.textContent?.trim() === "My account")[0]
 
     fireEvent.click(parent)
     expect(isFolded("Password")).toBe(true)
@@ -143,7 +143,7 @@ describe("SettingsDialog", () => {
     const onTabChange = vi.fn()
     renderDialog("account", onTabChange)
 
-    fireEvent.click(screen.getAllByRole("button").filter((btn) => btn.textContent === "Site")[0])
+    fireEvent.click(screen.getAllByRole("button").filter((btn) => btn.textContent?.trim() === "Site")[0])
 
     expect(onTabChange).toHaveBeenCalledWith("site")
   })
@@ -217,15 +217,15 @@ describe("SettingsDialog", () => {
 
     it("says how many tabs a search found, and names the page it changes to", () => {
       renderDialog("account")
-      expect(screen.getAllByRole("status").some((status) => status.textContent === "My account")).toBe(true)
+      expect(screen.getAllByRole("status").some((status) => status.textContent?.trim() === "My account")).toBe(true)
 
       fireEvent.change(screen.getByRole("searchbox"), { target: { value: "password" } })
-      expect(screen.getAllByRole("status").some((status) => status.textContent === "1 setting found")).toBe(true)
+      expect(screen.getAllByRole("status").some((status) => status.textContent?.trim() === "1 setting found")).toBe(true)
     })
 
     it("ties each expandable entry to the submenu it opens", () => {
       renderDialog("account")
-      const parent = screen.getAllByRole("button").filter((btn) => btn.textContent === "My account")[0]
+      const parent = screen.getAllByRole("button").filter((btn) => btn.textContent?.trim() === "My account")[0]
       const submenu = document.getElementById(parent.getAttribute("aria-controls")!)
       expect(submenu).toContainElement(screen.getByRole("button", { name: "Password" }))
       expect(parent).toHaveAttribute("aria-current", "page")
