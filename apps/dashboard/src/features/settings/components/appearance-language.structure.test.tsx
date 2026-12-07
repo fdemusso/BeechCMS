@@ -35,7 +35,7 @@ describe("Appearance markup", () => {
     render(<AppearanceTab />)
     const group = screen.getByRole("radiogroup", { name: "Colour scheme" })
     const radios = screen.getAllByRole("radio")
-    expect(radios.map((radio) => radio.textContent)).toEqual(["Light", "Dark", "System"])
+    expect(radios.map((radio) => radio.textContent?.trim())).toEqual(["Light", "Dark", "System"])
     expect(radios).toHaveLength(3)
     for (const radio of radios) expect(group).toContainElement(radio)
     expect(screen.getByRole("radio", { name: "Dark" })).toBeChecked()
@@ -70,7 +70,7 @@ describe("Language markup", () => {
     render(<LanguageTab />)
     await userEvent.click(screen.getByRole("combobox", { name: "Interface language" }))
     const options = await screen.findAllByRole("option")
-    expect(options.map((option) => [option.textContent, option.getAttribute("lang")])).toEqual([
+    expect(options.map((option) => [option.textContent?.trim(), option.getAttribute("lang")])).toEqual([
       ["English (en)", "en"],
       ["Italiano (it)", "it"],
       ["Español (es)", "es"],

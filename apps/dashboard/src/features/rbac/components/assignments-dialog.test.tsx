@@ -38,7 +38,7 @@ describe("AssignmentsDialog", () => {
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled()
 
     const user = userEvent.setup()
-    const roleTrigger = screen.getAllByRole("combobox").find((el) => el.textContent === "Role")
+    const roleTrigger = screen.getAllByRole("combobox").find((el) => el.textContent?.trim() === "Role")
     await user.click(roleTrigger!)
     await user.click(await screen.findByRole("option", { name: "Manager" }))
 
