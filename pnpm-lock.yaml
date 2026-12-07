@@ -57,7 +57,7 @@ importers:
         version: 1.1.1
     devDependencies:
       '@beechcms/api':
-        specifier: workspace:^0.12.0
+        specifier: workspace:^0.12.1
         version: link:apps/api
       '@beechcms/cli':
         specifier: workspace:^0.12.0
@@ -341,7 +341,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@beechcms/api':
-        specifier: workspace:^0.12.0
+        specifier: workspace:^0.12.1
         version: link:../api
       '@beechcms/testing':
         specifier: workspace:*
