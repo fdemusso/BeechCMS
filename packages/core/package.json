@@ -37,24 +37,24 @@
     "test:coverage": "vitest run --coverage"
   },
   "devDependencies": {
-    "@types/node": "^26.5.1",
-    "@vitest/coverage-v8": "^5.0.5",
-    "vitest": "^5.0.5"
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@tiptap/core": "^3.31.3",
-    "@tiptap/extension-color": "^3.31.3",
-    "@tiptap/extension-highlight": "^3.31.3",
-    "@tiptap/extension-image": "^3.31.3",
-    "@tiptap/extension-link": "^3.31.3",
-    "@tiptap/extension-list": "^3.31.3",
-    "@tiptap/extension-subscript": "^3.31.3",
-    "@tiptap/extension-superscript": "^3.31.3",
-    "@tiptap/extension-table": "^3.31.3",
-    "@tiptap/extension-text-align": "^3.31.3",
-    "@tiptap/extension-text-style": "^3.31.3",
-    "@tiptap/html": "^3.31.3",
-    "@tiptap/starter-kit": "^3.31.3",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-color": "^3.35.1",
+    "@tiptap/extension-highlight": "^3.35.1",
+    "@tiptap/extension-image": "^3.35.1",
+    "@tiptap/extension-link": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extension-subscript": "^3.35.1",
+    "@tiptap/extension-superscript": "^3.35.1",
+    "@tiptap/extension-table": "^3.35.1",
+    "@tiptap/extension-text-align": "^3.35.1",
+    "@tiptap/extension-text-style": "^3.35.1",
+    "@tiptap/html": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "zod": "^4.3.6"
   },
   "license": "MIT"

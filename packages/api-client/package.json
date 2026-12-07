@@ -5,8 +5,12 @@
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": "./dist/index.js" },
-  "files": ["dist"],
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc && esbuild src/index.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/index.js",
     "dev": "esbuild src/index.ts --bundle --packages=external --platform=node --format=esm --outfile=dist/index.js --watch",
@@ -16,12 +20,14 @@
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
-  "dependencies": { "@beechcms/core": "workspace:^0.9.6" },
+  "dependencies": {
+    "@beechcms/core": "workspace:^"
+  },
   "devDependencies": {
-    "@types/node": "^26.5.1",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.1",
     "typescript": "~7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "license": "MIT"
 }

@@ -22,11 +22,11 @@
     "type-check": "tsc -p tsconfig.typecheck.json"
   },
   "dependencies": {
-    "@beechcms/core": "workspace:^0.9.6"
+    "@beechcms/core": "workspace:^"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20260911.1",
-    "@types/node": "^26.5.1",
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@types/node": "^26.6.11",
     "typescript": "~7.0.2"
   },
   "license": "BUSL-1.1"

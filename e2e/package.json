@@ -10,11 +10,11 @@
   },
   "devDependencies": {
     "@beechcms/api": "workspace:*",
-    "@beechcms/core": "workspace:^0.9.6",
+    "@beechcms/core": "workspace:^",
     "@beechcms/dashboard": "workspace:*",
     "@beechcms/testing": "workspace:*",
-    "@playwright/test": "^1.63.0",
-    "@types/node": "^26.5.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
     "typescript": "~7.0.2"
   },
   "license": "BUSL-1.1"
