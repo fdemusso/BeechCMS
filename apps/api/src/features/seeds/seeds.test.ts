@@ -76,6 +76,7 @@ function makePurgeRepo(overrides: Partial<ISeedMediaPurgeRepository> = {}): ISee
     abortDrop: vi.fn().mockResolvedValue(undefined),
     listKeys: vi.fn().mockResolvedValue([]),
     completeKey: vi.fn().mockResolvedValue(undefined),
+    unstageKey: vi.fn().mockResolvedValue(undefined),
     finish: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   }

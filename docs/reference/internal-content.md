@@ -417,7 +417,7 @@ Deletes a content entry. **Reversible**: stamps `deleted_at`, renames the slug t
 |---|---|---|---|
 | `purge` | `"true"` | — | Erases an entry that is already in the Trash: drops the row, cascades junction and draft rows, cleans up R2 media, and appends an event to the deletion ledger. Answers `404 content-not-found` on an entry that is not in the Trash. |
 
-**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, and `repeater` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A **soft** delete never touches the bucket.
+**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, and `repeater` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A key that an entry template still references is skipped, so the template and the entries created from it keep the file. A **soft** delete never touches the bucket.
 
 Both the move to the Trash and the purge run the `beforeDelete` / `afterDelete` lifecycle hooks.
 
@@ -613,7 +613,7 @@ Content-Type: application/json
 }
 ```
 
-R2 media for every successfully purged entry are deleted best-effort after the batch commits.
+R2 media for every successfully purged entry are deleted best-effort after the batch commits. A key that an entry template still references is skipped, so the template and the entries created from it keep the file.
 
 **Permission:** `content:delete` on the Seed scope.
 
@@ -791,6 +791,13 @@ Confidential values are applied decrypted. The caller holds `content:read` and `
 | `422` | `content-dangerous-content` | Dangerous markup in a value |
 
 Every create error of `POST /api/content/:seed` also applies to `POST …/entries`.
+
+### Media references
+
+- A file inside a template value counts as referenced. The storage report, the orphan cleanup (`409 settings-storage-orphan-referenced`) and the unused-media widget all treat it as in use.
+- Entry purges (single, bulk, and the retention sweep) and seed purges keep a file that an entry template references.
+- Sealed (confidential) values are not inspected.
+- A file used only by a purged seed's own templates stays in storage and shows in the storage report.
 
 ---
 

@@ -21,6 +21,7 @@ const ORPHAN_KEY = 'reviewed-orphan.png'
 const DRAFT_KEY = 'draft-only.png'
 const AVATAR_KEY = 'avatar-user.png'
 const RICHTEXT_KEY = 'richtext-img.png'
+const TEMPLATE_KEY = 'template-cover.png'
 const CONTENT_DELETER_ROLE_ID = 'c7d8e9f0-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
 
 describe('settings slice — storage (real D1)', () => {
@@ -55,6 +56,14 @@ describe('settings slice — storage (real D1)', () => {
     if (avatar.status !== 200) throw new Error(`avatar save returned ${avatar.status}: ${await avatar.text()}`)
   }
 
+  async function referenceFromEntryTemplate(key: string): Promise<void> {
+    const template = await admin.post('/api/content/posts/entry-templates', {
+      name: 'Cover template',
+      values: { image: `http://localhost/api/media/${key}` },
+    })
+    if (template.status !== 201) throw new Error(`template create returned ${template.status}: ${await template.text()}`)
+  }
+
   async function countTracked(keys: string[]): Promise<number> {
     const row = await harness.db.prepare(
       `SELECT COUNT(*) AS total FROM media_objects WHERE key IN (${keys.map(() => '?').join(', ')})`
@@ -78,7 +87,7 @@ describe('settings slice — storage (real D1)', () => {
     })
     admin = await harness.asUser('admin')
     await harness.db.prepare('DELETE FROM media_objects').run()
-    await env.MEDIA_BUCKET.delete([ORPHAN_KEY, DRAFT_KEY, AVATAR_KEY, RICHTEXT_KEY])
+    await env.MEDIA_BUCKET.delete([ORPHAN_KEY, DRAFT_KEY, AVATAR_KEY, RICHTEXT_KEY, TEMPLATE_KEY])
     await harness.db.prepare('UPDATE users SET avatar_url = NULL').run()
     await harness.db.prepare("UPDATE system_stats SET value = '1000' WHERE id = 'total_storage_bytes'").run()
     // The 51st upload lies beyond the old fixed 50-row scan.
@@ -176,6 +185,18 @@ describe('settings slice — storage (real D1)', () => {
       expect(body.orphanTotal).toBe(51)
       expect(body.orphans.map(file => file.key)).not.toContain(AVATAR_KEY)
     })
+
+    it('excludes a file referenced only by an entry template from the orphans', async () => {
+      await trackMedia(TEMPLATE_KEY, 5)
+      await referenceFromEntryTemplate(TEMPLATE_KEY)
+
+      const response = await admin.get('/api/settings/storage')
+
+      expect(response.status).toBe(200)
+      const body = await response.json<StorageBody>()
+      expect(body.orphanTotal).toBe(51)
+      expect(body.orphans.map(file => file.key)).not.toContain(TEMPLATE_KEY)
+    })
   })
 
   describe('POST /api/settings/storage/orphans/delete', () => {
@@ -219,6 +240,20 @@ describe('settings slice — storage (real D1)', () => {
       expect(body).toEqual({ type: 'settings-storage-orphan-referenced', keys: [AVATAR_KEY] })
       expect(await env.MEDIA_BUCKET.head(AVATAR_KEY)).not.toBeNull()
       expect(await countTracked([AVATAR_KEY])).toBe(1)
+      expect(await storageCounter()).toBe(1000)
+    })
+
+    it('refuses to delete a key an entry template references', async () => {
+      await trackMedia(TEMPLATE_KEY, 5)
+      await referenceFromEntryTemplate(TEMPLATE_KEY)
+
+      const response = await admin.post('/api/settings/storage/orphans/delete', { keys: [TEMPLATE_KEY] })
+
+      expect(response.status).toBe(409)
+      const body = await response.json<{ type: string; keys: string[] }>()
+      expect(body).toEqual({ type: 'settings-storage-orphan-referenced', keys: [TEMPLATE_KEY] })
+      expect(await env.MEDIA_BUCKET.head(TEMPLATE_KEY)).not.toBeNull()
+      expect(await countTracked([TEMPLATE_KEY])).toBe(1)
       expect(await storageCounter()).toBe(1000)
     })
 

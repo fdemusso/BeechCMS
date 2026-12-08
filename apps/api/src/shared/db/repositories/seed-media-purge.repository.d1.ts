@@ -198,6 +198,20 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
     await this.db.batch([guard, decrement, untrack, ack, update])
   }
 
+  async unstageKey(id: string, token: string, key: string, now: number): Promise<void> {
+    const guard = this.db.prepare(`INSERT INTO seed_meta (id, value)
+      SELECT 'registry_version', 'stale-purge-lease' WHERE NOT EXISTS (
+        SELECT 1 FROM seed_media_purge_jobs WHERE id = ? AND lease_token = ? AND phase = 'purging'
+      )`).bind(id, token)
+    const decrement = this.db.prepare(`UPDATE seed_media_purge_jobs SET staged_count = staged_count - 1, updated_at = ?
+      WHERE id = ? AND lease_token = ? AND EXISTS (
+        SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
+      )`).bind(now, id, token, id, key)
+    const release = this.db.prepare('DELETE FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?')
+      .bind(id, key)
+    await this.db.batch([guard, decrement, release])
+  }
+
   async finish(id: string, token: string, now: number): Promise<void> {
     await this.db.prepare(`UPDATE seed_media_purge_jobs SET phase = 'done', updated_at = ?,
       lease_token = NULL, lease_until = 0

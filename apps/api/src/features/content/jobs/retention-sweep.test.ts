@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineSeed, EntryNotFoundError, type ContentRepository, type ISiteSettingsRepository, type Seed, type SiteSettings } from '@beechcms/core'
+import { defineSeed, EntryNotFoundError, type ContentRepository, type IEntryTemplateRepository, type ISiteSettingsRepository, type Seed, type SiteSettings } from '@beechcms/core'
 import {
   isRetentionSweepTick,
   runRetentionSweep,
@@ -59,6 +59,7 @@ describe('runRetentionSweep', () => {
   const getByKey = vi.fn()
   const untrack = vi.fn()
   const decrementStorage = vi.fn()
+  const listAllStoredValues = vi.fn<IEntryTemplateRepository['listAllStoredValues']>()
   let deps: RetentionSweepDependencies
 
   function settingsWith(trashRetentionDays: number): SiteSettings {
@@ -88,6 +89,7 @@ describe('runRetentionSweep', () => {
     getByKey.mockResolvedValue({ size_bytes: 10 })
     untrack.mockResolvedValue(undefined)
     decrementStorage.mockResolvedValue(undefined)
+    listAllStoredValues.mockResolvedValue([])
     deps = {
       repository: { findExpiredByRetention, purge } as unknown as ContentRepository,
       siteSettingsRepository: { getAll } as unknown as ISiteSettingsRepository,
@@ -99,6 +101,7 @@ describe('runRetentionSweep', () => {
           systemStatsRepository: { decrementStorage },
         },
       } as unknown as RetentionSweepDependencies['media'],
+      entryTemplateRepository: { listAllStoredValues },
     }
   })
 
@@ -214,6 +217,35 @@ describe('runRetentionSweep', () => {
 
     expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
     expect(result.failed).toEqual([])
+  })
+
+  it("keeps a purged entry's file that an entry template references and deletes the other", async () => {
+    deps.seeds = [makeMediaSeed('gallery')]
+    findExpiredByRetention.mockResolvedValue(['g1'])
+    purge.mockResolvedValue({
+      row: { id: 'g1', photo: JSON.stringify(['/api/media/uploads/a.png', '/api/media/uploads/b.png']) },
+      ledgerWritten: true,
+    })
+    listAllStoredValues.mockResolvedValue([{ br_02: { v: '/api/media/uploads/a.png' } }])
+
+    const result = await runRetentionSweep(deps, NOW_SECONDS)
+
+    expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
+    expect(bucketDelete).toHaveBeenCalledTimes(1)
+    expect(bucketDelete).toHaveBeenCalledWith('uploads/b.png')
+  })
+
+  it('deletes no file and still reports the entry purged when templates cannot be read', async () => {
+    deps.seeds = [makeMediaSeed('gallery')]
+    findExpiredByRetention.mockResolvedValue(['g1'])
+    purge.mockResolvedValue({ row: { id: 'g1', photo: '/api/media/uploads/a.png' }, ledgerWritten: true })
+    listAllStoredValues.mockRejectedValue(new Error('d1 unavailable'))
+
+    const result = await runRetentionSweep(deps, NOW_SECONDS)
+
+    expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
+    expect(result.failed).toEqual([])
+    expect(bucketDelete).not.toHaveBeenCalled()
   })
 
   it('rejects on a settings read failure and purges nothing', async () => {

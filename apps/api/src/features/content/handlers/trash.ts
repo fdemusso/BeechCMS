@@ -7,6 +7,7 @@ import type { z } from 'zod'
 import { EntryNotFoundError, resolveRetentionDays, type ActorContext } from '@beechcms/core'
 import { toEntryEnvelope } from '../../../shared/policies/apply-policies'
 import { deleteR2Objects } from '../../../shared/storage/upload'
+import { withoutEntryTemplateMedia } from '../../../shared/storage/entry-template-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { parsePositiveInt } from '../../../shared/utils/query-utils'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
@@ -143,13 +144,17 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
   }
 
   const cdnUrl = context.env.MEDIA_CDN_URL
-  const allKeys = rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl))
-  if (allKeys.length > 0) {
-    await deleteR2Objects(context, allKeys).catch((error) => {
-      if (context.env.ENV !== 'production') {
-        console.warn('R2 cleanup on bulk purge failed (orphaned files):', error)
-      }
-    })
+  try {
+    const allKeys = await withoutEntryTemplateMedia(
+      rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl)),
+      context.get('entryTemplateRepository'),
+      cdnUrl,
+    )
+    if (allKeys.length > 0) await deleteR2Objects(context, allKeys)
+  } catch (error) {
+    if (context.env.ENV !== 'production') {
+      console.warn('R2 cleanup on bulk purge failed (orphaned files):', error)
+    }
   }
 
   const failedProblems = failed.map(({ id, reason }) => ({

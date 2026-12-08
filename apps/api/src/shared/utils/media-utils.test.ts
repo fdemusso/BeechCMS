@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from 'vitest'
-import { extractMediaKey, extractMediaKeysFromData } from './media-utils'
+import { extractMediaKey, extractMediaKeysFromData, extractMediaKeysFromValue } from './media-utils'
 import type { Seed } from '@beechcms/core'
 
 const CDN_URL = 'https://cdn.example.com'
@@ -200,3 +200,24 @@ describe('extractMediaKeysFromData', () => {
 })
 
 
+
+// ─── extractMediaKeysFromValue ──────────────────────────────────────────────
+
+describe('extractMediaKeysFromValue', () => {
+  it('collects keys from nested arrays, objects and JSON strings, deduplicated', () => {
+    const value = {
+      cover: '/api/media/a.png',
+      gallery: [{ src: '/api/media/b.png' }, '/api/media/a.png'],
+      blob: JSON.stringify({ inner: ['/api/media/c.png'] }),
+    }
+
+    const keys = extractMediaKeysFromValue(value)
+
+    expect([...keys].sort()).toEqual(['a.png', 'b.png', 'c.png'])
+  })
+
+  it('returns no keys for null and for strings without a media URL', () => {
+    expect(extractMediaKeysFromValue(null)).toEqual([])
+    expect(extractMediaKeysFromValue('plain text, no media')).toEqual([])
+  })
+})

@@ -213,7 +213,7 @@ Deletes the object from storage, removes its tracking row from `media_objects`, 
 
 ## Storage diagnostics — `GET /api/settings/storage`
 
-The authenticated settings route returns storage usage (`totalBytes`, `fileCount`), the allowance it is read against (`limitBytes`) and a page of tracked media files that are not referenced by content. Supply `offset` (default `0`) and `limit` (default `50`, maximum `50`) to browse orphan files. Both parameters must be non-negative safe integers, and `limit` must be at least `1`; invalid values return `400 settings-storage-invalid-pagination`.
+The authenticated settings route returns storage usage (`totalBytes`, `fileCount`), the allowance it is read against (`limitBytes`) and a page of tracked media files that are not referenced by content, entry templates or a user avatar. Supply `offset` (default `0`) and `limit` (default `50`, maximum `50`) to browse orphan files. Both parameters must be non-negative safe integers, and `limit` must be at least `1`; invalid values return `400 settings-storage-invalid-pagination`.
 
 ```json
 {
@@ -246,7 +246,7 @@ Deletes orphans selected from the storage report. Requires `content:delete` at g
 |---|---|---|
 | 404 | `settings-storage-orphan-not-found` | The key is not tracked media. |
 | 403 | `settings-storage-orphan-forbidden` | The caller did not upload the file and does not hold `manage_users` at `*`. |
-| 409 | `settings-storage-orphan-referenced` | A live or draft `file` field references the key again. |
+| 409 | `settings-storage-orphan-referenced` | A live or draft content field, an entry template or an active avatar references the key. |
 
 On success, each object is removed from the bucket and from `media_objects`. The storage counter is reduced by each file's tracked size, and the response returns the updated `totalBytes` and `fileCount`:
 

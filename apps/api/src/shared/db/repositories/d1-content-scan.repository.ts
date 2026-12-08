@@ -33,6 +33,11 @@ export class D1ContentScanRepository implements IContentScanRepository {
     const avatarRows = await this.readColumns('users', 'avatar_url')
     this.collectMediaKeys(avatarRows, referencedMediaKeys)
 
+    // Entry templates keep media URLs in a JSON blob with no content column, so like
+    // avatars they are scanned unconditionally.
+    const templateRows = await this.readColumns('entry_templates', 'field_values')
+    this.collectMediaKeys(templateRows, referencedMediaKeys)
+
     return referencedMediaKeys
   }
 

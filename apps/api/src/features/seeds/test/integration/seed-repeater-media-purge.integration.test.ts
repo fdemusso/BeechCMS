@@ -15,6 +15,7 @@ import { defineSeed, generateSeedPurgeGuards, SystemIdGenerator } from '@beechcm
 import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
+import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
 import { R2BucketAdapter } from '../../../../shared/storage/r2-bucket'
 import { runSeedMediaPurgeStep } from '../../seed-media-purge'
@@ -98,6 +99,7 @@ describe('seeds slice — repeater and json media purge (real D1 and R2)', () =>
       more = await runSeedMediaPurgeStep(jobId, {
         repository,
         bucket,
+        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
         clock: harness.clock,
         idGenerator: SystemIdGenerator,
       })

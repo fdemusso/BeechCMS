@@ -72,6 +72,11 @@ export class D1EntryTemplateRepository implements IEntryTemplateRepository {
     return (rs.results ?? []).map(toRecord)
   }
 
+  async listAllStoredValues(): Promise<StoredEntryTemplateValues[]> {
+    const rs = await this.db.prepare('SELECT field_values FROM entry_templates').all<{ field_values: string }>()
+    return (rs.results ?? []).map(row => parseValues(row.field_values))
+  }
+
   async get(seedSlug: string, id: string): Promise<EntryTemplateRecord | null> {
     const row = await this.db
       .prepare(`SELECT ${COLUMNS} FROM entry_templates WHERE seed_slug = ? AND id = ? LIMIT 1`)

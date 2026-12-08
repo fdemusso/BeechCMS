@@ -21,17 +21,31 @@ function makeMockDbPerQuery(resultsBySql: Record<string, unknown[]>) {
 }
 
 describe('D1ContentScanRepository', () => {
-  it('returns no seed-table keys for an empty seed list, but still scans users for avatars', async () => {
+  it('protects a file held only by an entry template from being reported as an orphan', async () => {
+    const { db } = makeMockDbPerQuery({
+      'SELECT field_values FROM entry_templates': [
+        { field_values: '{"br_06":{"v":"http://localhost/api/media/template-cover.png"},"br_02":{"enc":"v1:abc"}}' },
+      ],
+    })
+    const repo = new D1ContentScanRepository(db)
+
+    const result = await repo.getReferencedMediaKeys([])
+
+    expect(result).toEqual(new Set(['template-cover.png']))
+  })
+
+  it('returns no seed-table keys for an empty seed list, but still scans users for avatars and entry templates', async () => {
     const { db, prepareMock } = makeMockDb()
     const repo = new D1ContentScanRepository(db)
     const result = await repo.getReferencedMediaKeys([])
     expect(result.size).toBe(0)
     // `users` has no seed representation, so it is scanned unconditionally (#736).
     expect(prepareMock).toHaveBeenCalledWith('SELECT avatar_url FROM users')
-    expect(prepareMock).toHaveBeenCalledTimes(1)
+    expect(prepareMock).toHaveBeenCalledWith('SELECT field_values FROM entry_templates')
+    expect(prepareMock).toHaveBeenCalledTimes(2)
   })
 
-  it('skips seeds with no media-bearing branches, but still scans users for avatars', async () => {
+  it('skips seeds with no media-bearing branches, but still scans users for avatars and entry templates', async () => {
     const { db, prepareMock } = makeMockDb()
     const repo = new D1ContentScanRepository(db)
     const seedWithoutMedia: Seed = {
@@ -45,7 +59,8 @@ describe('D1ContentScanRepository', () => {
     const result = await repo.getReferencedMediaKeys([seedWithoutMedia])
     expect(result.size).toBe(0)
     expect(prepareMock).toHaveBeenCalledWith('SELECT avatar_url FROM users')
-    expect(prepareMock).toHaveBeenCalledTimes(1)
+    expect(prepareMock).toHaveBeenCalledWith('SELECT field_values FROM entry_templates')
+    expect(prepareMock).toHaveBeenCalledTimes(2)
   })
 
   it('extracts referenced media keys from file columns', async () => {

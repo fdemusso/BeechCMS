@@ -35,4 +35,9 @@ export interface IEntryTemplateRepository {
   update(seedSlug: string, id: string, patch: EntryTemplatePatch, updatedBy: string): Promise<EntryTemplateWriteResult>
   /** true when a row was deleted. Hard delete (brief rule 13). */
   remove(seedSlug: string, id: string): Promise<boolean>
+  /**
+   * The stored values of every template of every seed, including seeds that are soft-deleted (their templates are
+   * restorable with them). Used by media reference checks; order is unspecified.
+   */
+  listAllStoredValues(): Promise<StoredEntryTemplateValues[]>
 }

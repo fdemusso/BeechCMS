@@ -11,10 +11,11 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { defineSeed, type DeletionLedgerEvent } from '@beechcms/core'
+import { defineSeed, SystemIdGenerator, type DeletionLedgerEvent } from '@beechcms/core'
 import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { D1ContentRepository } from '../../../../shared/db/repositories/content.repository.d1'
+import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
 import { D1MediaRepository } from '../../../../shared/db/repositories/media.repository.d1'
 import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
 import { D1SystemStatsRepository } from '../../../../shared/db/repositories/system-stats.repository.d1'
@@ -95,6 +96,7 @@ describe('content slice — trash retention (real D1)', () => {
         repository: new D1ContentRepository(env.DB, undefined, undefined, undefined, new R2DeletionLedger(bucket), harness.clock),
         siteSettingsRepository: new D1SiteSettingsRepository(env.DB),
         seeds: SEEDS,
+        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
         media: {
           var: {
             bucket,

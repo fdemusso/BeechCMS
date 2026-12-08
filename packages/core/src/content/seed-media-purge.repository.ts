@@ -36,5 +36,10 @@ export interface ISeedMediaPurgeRepository {
   abortDrop(id: string, token: string, now: number): Promise<void>
   listKeys(id: string, limit: number): Promise<string[]>
   completeKey(id: string, token: string, key: string, now: number): Promise<void>
+  /**
+   * Releases a staged key without deleting its object: the key leaves the staging set and `stagedCount`, so
+   * `purgedCount` keeps counting deleted objects only. Idempotent; a no-op for a key that is no longer staged.
+   */
+  unstageKey(id: string, token: string, key: string, now: number): Promise<void>
   finish(id: string, token: string, now: number): Promise<void>
 }

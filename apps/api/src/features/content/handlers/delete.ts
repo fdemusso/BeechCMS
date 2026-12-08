@@ -6,6 +6,7 @@ import { Context } from 'hono'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
 import type { contentDeleteQuerySchema } from '../crud.schema'
 import { deleteR2Objects } from '../../../shared/storage/upload'
+import { withoutEntryTemplateMedia } from '../../../shared/storage/entry-template-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { publicProblem } from '../../../public/errors/problem-details'
 import {
@@ -58,13 +59,17 @@ export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQu
     // (feature brief §4). Only a purge from the Trash touches the bucket.
     if (forcePurge) {
       const cdnUrl = context.env.MEDIA_CDN_URL
-      const r2ObjectKeys = extractMediaKeysFromData(seed, row, cdnUrl)
-      if (r2ObjectKeys.length > 0) {
-        await deleteR2Objects(context, r2ObjectKeys).catch((error) => {
-          if (context.env.ENV !== 'production') {
-            console.warn('R2 cleanup on purge failed (orphaned files):', error)
-          }
-        })
+      try {
+        const r2ObjectKeys = await withoutEntryTemplateMedia(
+          extractMediaKeysFromData(seed, row, cdnUrl),
+          context.get('entryTemplateRepository'),
+          cdnUrl,
+        )
+        if (r2ObjectKeys.length > 0) await deleteR2Objects(context, r2ObjectKeys)
+      } catch (error) {
+        if (context.env.ENV !== 'production') {
+          console.warn('R2 cleanup on purge failed (orphaned files):', error)
+        }
       }
     }
 

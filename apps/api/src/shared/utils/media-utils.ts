@@ -135,3 +135,10 @@ export function extractMediaKeysFromData(
   }
   return [...r2Keys]
 }
+
+/** Every R2 key referenced anywhere inside `value` (strings, JSON strings, arrays, objects), deduplicated. */
+export function extractMediaKeysFromValue(value: unknown, cdnUrl?: string): string[] {
+  const r2Keys = new Set<string>()
+  collectMediaKeysRecursive(value, r2Keys, cdnUrl)
+  return [...r2Keys]
+}

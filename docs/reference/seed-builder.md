@@ -202,7 +202,7 @@ Content-Type: application/json
 }
 ```
 
-`GET /api/seeds/purges/<jobId>` reports `phase` (`live`, `drafts`, `purging`, `done`, or `failed`), `stagedCount`, and `purgedCount`. A transient staging or R2 failure stays pending and is retried by the queue or scheduled worker. If the table DROP fails, the D1 batch rolls back, the seed returns to the status it had when the purge started (`active` or `deleted`), and the job reports `failed`. Recreating the slug while cleanup is pending returns `409 seed-purge-pending`.
+`GET /api/seeds/purges/<jobId>` reports `phase` (`live`, `drafts`, `purging`, `done`, or `failed`), `stagedCount`, and `purgedCount`. A staged file that an entry template of another seed references is kept and leaves `stagedCount`. A transient staging or R2 failure stays pending and is retried by the queue or scheduled worker. If the table DROP fails, the D1 batch rolls back, the seed returns to the status it had when the purge started (`active` or `deleted`), and the job reports `failed`. Recreating the slug while cleanup is pending returns `409 seed-purge-pending`.
 
 ---
 

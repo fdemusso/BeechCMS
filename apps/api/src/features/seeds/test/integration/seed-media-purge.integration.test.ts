@@ -10,6 +10,7 @@ import { defineSeed, generateSeedPurgeGuards, SystemIdGenerator } from '@beechcm
 import { CANONICAL_SEEDS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
+import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
 import { R2BucketAdapter } from '../../../../shared/storage/r2-bucket'
 import { runSeedMediaPurgeStep } from '../../seed-media-purge'
@@ -68,6 +69,7 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     for (let step = 0; step < 10 && more; step++) {
       more = await runSeedMediaPurgeStep(jobId, {
         repository, bucket, clock: harness.clock, idGenerator: SystemIdGenerator,
+        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
       })
     }
     return more
@@ -160,6 +162,55 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     expect(templates.results.map(row => row.seed_slug)).toEqual(['posts'])
   })
 
+  async function purgeArticlesSeed(): Promise<string> {
+    const accepted = await admin.delete('/api/seeds/purge_articles/hard', {
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'purge_articles' }),
+    })
+    if (accepted.status !== 202) throw new Error(`seed purge returned ${accepted.status}: ${await accepted.text()}`)
+    const { jobId } = await accepted.json<{ jobId: string }>()
+    return jobId
+  }
+
+  async function createTemplate(slug: string, image: string): Promise<void> {
+    const created = await admin.post(`/api/content/${slug}/entry-templates`, { name: 'Cover', values: { image } })
+    if (created.status !== 201) throw new Error(`entry template create returned ${created.status}: ${await created.text()}`)
+  }
+
+  it("keeps a staged file that another seed's entry template references and counts only deleted files", async () => {
+    await arrangeMedia()
+    await createTemplate('posts', 'http://localhost/api/media/live.png')
+    const jobId = await purgeArticlesSeed()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    const job = await repository.get(jobId)
+    expect(job?.phase).toBe('done')
+    expect(job?.stagedCount).toBe(1)
+    expect(job?.purgedCount).toBe(1)
+    expect(await env.MEDIA_BUCKET.get('live.png')).not.toBeNull()
+    expect(await env.MEDIA_BUCKET.get('draft.png')).toBeNull()
+    const tracked = await env.DB.prepare("SELECT key FROM media_objects WHERE key IN ('live.png', 'draft.png')")
+      .all<{ key: string }>()
+    expect(tracked.results.map(row => row.key)).toEqual(['live.png'])
+  })
+
+  it("deletes a file referenced by the purged seed's own entry template along with the seed", async () => {
+    await arrangeMedia()
+    await createTemplate('purge_articles', 'http://localhost/api/media/live.png')
+    const jobId = await purgeArticlesSeed()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    const job = await repository.get(jobId)
+    expect(job?.phase).toBe('done')
+    expect(job?.stagedCount).toBe(2)
+    expect(job?.purgedCount).toBe(2)
+    expect(await env.MEDIA_BUCKET.get('live.png')).toBeNull()
+    expect(await env.MEDIA_BUCKET.get('draft.png')).toBeNull()
+  })
+
   it('persists a row cursor after one page while later rows and media remain intact', async () => {
     await arrangeMedia()
     for (let index = 0; index < 100; index++) {
@@ -175,7 +226,8 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     const { jobId } = await accepted.json<{ jobId: string }>()
 
     const more = await runSeedMediaPurgeStep(jobId, { repository, bucket, clock: harness.clock,
-      idGenerator: SystemIdGenerator })
+      idGenerator: SystemIdGenerator,
+      entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock) })
 
     expect(more).toBe(true)
     const job = await repository.get(jobId)

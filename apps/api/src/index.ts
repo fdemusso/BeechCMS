@@ -10,6 +10,7 @@ import { D1AutomationRepository } from './shared/db/repositories/automations.rep
 import { D1ContentRepository } from './shared/db/repositories/content.repository.d1'
 import { D1SeedRepository } from './shared/db/repositories/seed.repository.d1'
 import { warnQuarantinedSeeds } from './shared/services/cache/seed-registry-cache'
+import { D1EntryTemplateRepository } from './shared/db/repositories/entry-template.repository.d1'
 import { D1SeedMediaPurgeRepository } from './shared/db/repositories/seed-media-purge.repository.d1'
 import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
 import { createBucketProvider } from './shared/storage/factory'
@@ -89,6 +90,7 @@ export default {
         bucket: context.bucket,
         clock: context.clock,
         idGenerator: context.idGenerator,
+        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, context.idGenerator, context.clock),
         cdnUrl: env.MEDIA_CDN_URL,
       })
       if (more) await context.queue.enqueue(SEED_MEDIA_PURGE_JOB, payload)
@@ -114,6 +116,7 @@ export default {
     const getSeed = (slug: string) => registry.get(slug) ?? null
 
     const purgeRepository = new D1SeedMediaPurgeRepository(env.DB)
+    const entryTemplateRepository = new D1EntryTemplateRepository(env.DB, SystemIdGenerator, SystemClock)
     const pendingPurges = await purgeRepository.listPendingIds(10)
     const bucket = createBucketProvider(env, env.MEDIA_BASE_URL ?? '')
     const purgeQueue = env.QUEUE
@@ -124,7 +127,7 @@ export default {
         try {
           const more = await runSeedMediaPurgeStep(jobId, {
             repository: purgeRepository, bucket, clock: SystemClock,
-            idGenerator: SystemIdGenerator, cdnUrl: env.MEDIA_CDN_URL,
+            idGenerator: SystemIdGenerator, entryTemplateRepository, cdnUrl: env.MEDIA_CDN_URL,
           })
           if (more) await purgeQueue?.enqueue(SEED_MEDIA_PURGE_JOB, { jobId })
         } catch (error) {
@@ -149,6 +152,7 @@ export default {
                   systemStatsRepository: new D1SystemStatsRepository(env.DB),
                 },
               },
+              entryTemplateRepository,
               cdnUrl: env.MEDIA_CDN_URL,
             },
             Math.floor(scheduledTime / 1000),
