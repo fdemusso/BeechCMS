@@ -219,7 +219,7 @@ export function ConsentScreen({ metadata, params }: ConsentScreenProps) {
                       <TabsTrigger
                         key={template.id}
                         value={template.id}
-                        className="relative z-10 h-full cursor-pointer select-none text-muted-foreground transition-colors duration-(--duration-enter) after:hidden data-active:text-foreground data-active:bg-transparent data-active:shadow-none data-active:border-transparent focus-visible:border-transparent focus-visible:outline-0 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring dark:data-active:bg-transparent dark:data-active:border-transparent"
+                        className="relative z-10 h-full cursor-pointer select-none text-muted-foreground transition-colors duration-(--duration-enter) after:hidden data-active:text-foreground data-active:bg-transparent data-active:shadow-none data-active:border-transparent focus-visible:border-transparent focus-visible:outline-0 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring/30 dark:data-active:bg-transparent dark:data-active:border-transparent"
                       >
                         {t(`oauth.consent.template.${template.id}.label`)}
                       </TabsTrigger>
@@ -282,7 +282,7 @@ export function ConsentScreen({ metadata, params }: ConsentScreenProps) {
                           <span
                             tabIndex={0}
                             className={cn(
-                              'text-sm font-medium truncate cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                              'text-sm font-medium truncate cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-4 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
                               selectedCount > 0 ? 'text-foreground' : 'text-muted-foreground',
                             )}
                           >
@@ -349,7 +349,7 @@ export function ConsentScreen({ metadata, params }: ConsentScreenProps) {
                                     aria-label={`${t(`oauth.consent.domains.${domain}`)}: ${label}`}
                                     onClick={() => toggleScope(item.scope)}
                                     className={cn(
-                                      'inline-flex size-7 items-center justify-center rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                      'inline-flex size-7 items-center justify-center rounded-control border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
                                       denied && 'cursor-not-allowed border-border bg-transparent text-muted-foreground/35',
                                       !denied && active && 'border-foreground/30 bg-muted text-foreground hover:bg-muted-strong',
                                       !denied && !active && 'border-border bg-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground',

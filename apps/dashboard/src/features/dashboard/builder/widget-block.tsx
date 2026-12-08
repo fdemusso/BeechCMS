@@ -297,7 +297,7 @@ export const WidgetBlock = React.memo(function WidgetBlock({
           ref={setNodeRef}
           style={style}
           aria-label={label}
-          className="group/widget relative min-w-0 max-w-full cursor-grab touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/widget relative min-w-0 max-w-full cursor-grab touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
           onDoubleClick={startRename}
           onKeyDown={(e) => {
             if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -332,7 +332,7 @@ export const WidgetBlock = React.memo(function WidgetBlock({
               maxLength={DASHBOARD_WIDGET_TITLE_MAX}
               value={renameValue}
               placeholder={def ? t(def.labelKey) : widget.type}
-              className="absolute left-4 right-4 top-3.5 h-7 rounded-control bg-background px-2 text-sm focus-visible:ring-1 focus-visible:ring-ring/30"
+              className="absolute left-4 right-4 top-3.5 h-7 rounded-control bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring/30"
               onChange={(e) => setRenameValue(e.target.value)}
               onBlur={commitRename}
               onPointerDown={(e) => e.stopPropagation()}

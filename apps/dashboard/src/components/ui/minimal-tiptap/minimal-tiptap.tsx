@@ -129,7 +129,7 @@ const MainMinimalTiptapEditor = ({
       name="editor"
       className={cn(
         "border-input min-data-[orientation=vertical]:h-72 flex h-auto w-full min-w-0 flex-col rounded-control border shadow-xs",
-        "focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]",
+        "focus-within:border-ring focus-within:ring-ring/30 focus-within:ring-2",
         className
       )}
     >

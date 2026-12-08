@@ -293,7 +293,7 @@ function FieldOperationPanel({ branch, mode, onModeChange, slug, displayNameAlia
       value={op}
       disabled={blocked[op] !== undefined}
       className={cn(
-        "relative z-10 flex-1 rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40",
+        "relative z-10 flex-1 rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-40",
         mode === op && (op === "drop" ? "text-status-danger-foreground" : "text-foreground")
       )}
     >

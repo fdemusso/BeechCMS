@@ -89,7 +89,7 @@ export const KanbanColumn = React.memo(function KanbanColumn({
         <div className="flex min-w-0 items-center gap-1.5">
           <button
             type="button"
-            className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted-strong focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-foreground transition-colors hover:bg-muted-strong focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
             style={pillStyle}
             onClick={onToggleCollapse}
             aria-expanded={!collapsed}

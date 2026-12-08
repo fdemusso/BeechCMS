@@ -113,7 +113,7 @@ function ProfileSection() {
                 onClick={() => fileInputRef.current?.click()}
                 disabled={photoBusy}
                 aria-label={t('settings.profile.changePhoto')}
-                className="group relative block rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                className="group relative block rounded-full outline-hidden focus-visible:ring-2 focus-visible:ring-ring/30"
               >
                 <Avatar className="size-16">
                   {/* Decorative: the button around it already says what it does. */}
@@ -139,7 +139,7 @@ function ProfileSection() {
                   onClick={handleRemoveAvatar}
                   disabled={photoBusy}
                   aria-label={t('settings.profile.removePhoto')}
-                  className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs outline-hidden transition-colors hover:text-status-danger-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                  className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs outline-hidden transition-colors hover:text-status-danger-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50"
                 >
                   {removeAvatar.isPending ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Trash2 aria-hidden className="size-3.5" />}
                 </button>

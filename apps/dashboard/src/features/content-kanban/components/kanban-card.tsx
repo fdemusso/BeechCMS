@@ -87,7 +87,7 @@ export const KanbanCard = React.memo(function KanbanCard({
       disabled={model.isPending}
       className={cn(
         'flex w-full flex-col rounded-lg border border-border bg-card text-left select-none transition-colors',
-        'hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+        'hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none',
         compact ? 'gap-1 p-2.5' : 'gap-2 p-3',
         model.isPending && 'opacity-60',
         model.elementStyle && getConditionalFormatCardClass(model.elementStyle.tone, model.elementStyle.textStyles)

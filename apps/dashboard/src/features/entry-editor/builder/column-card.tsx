@@ -84,7 +84,7 @@ const FieldItem = React.memo(function FieldItem({ tabId, sectionId, columnId, br
       <button
         type="button"
         aria-label={t('layoutBuilder.dragHandle')}
-        className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded-control text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center self-stretch rounded-control text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         {...attributes}
         {...listeners}
       >
