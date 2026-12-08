@@ -5,74 +5,129 @@
 import { describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen } from "@testing-library/react"
 
-import { toast } from "sonner"
-
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { NewEntryButton } from "@/features/content-toolbar/toolbar-components/new-entry-button"
+import type { NewEntryTemplateMenu } from "@/features/content-toolbar"
 
-vi.mock("sonner", () => ({ toast: { info: vi.fn() } }))
+const WEEKLY_ID = "5c1e8a40-7d2b-4f63-9a0e-3b4d5c6e7f81"
+const LAUNCH_ID = "a9d3f7b2-1c48-4e65-8b0a-6f2e9d1c3a74"
 
 describe("NewEntryButton", () => {
-  it("creates an entry when the user clicks New", () => {
-    const onCreate = vi.fn()
-    render(
+  function menu(overrides: Partial<NewEntryTemplateMenu> = {}): NewEntryTemplateMenu {
+    return {
+      templates: [
+        { id: WEEKLY_ID, name: "Weekly digest" },
+        { id: LAUNCH_ID, name: "Product launch" },
+      ],
+      isError: false,
+      canManage: true,
+      onApply: vi.fn(),
+      onNewTemplate: vi.fn(),
+      ...overrides,
+    }
+  }
+
+  function renderButton(props: { templateMenu?: NewEntryTemplateMenu; onCreate?: () => void; canCreate?: boolean }) {
+    return render(
       <TooltipProvider>
-        <NewEntryButton canCreate onCreate={onCreate} seedLabel="Posts" />
+        <NewEntryButton
+          canCreate={props.canCreate ?? true}
+          onCreate={props.onCreate ?? vi.fn()}
+          seedLabel="Posts"
+          templateMenu={props.templateMenu}
+        />
       </TooltipProvider>
     )
+  }
+
+  async function openMenu() {
+    fireEvent.pointerDown(screen.getByRole("button", { name: /templates/i }))
+    await screen.findByText("Templates for Posts")
+  }
+
+  it("creates an entry when the user clicks New", () => {
+    const onCreate = vi.fn()
+    renderButton({ templateMenu: menu(), onCreate })
 
     fireEvent.click(screen.getByText("New"))
 
     expect(onCreate).toHaveBeenCalledTimes(1)
   })
 
-  it("opens a templates menu for the content type with a New template item", async () => {
-    render(
-      <TooltipProvider>
-        <NewEntryButton canCreate onCreate={vi.fn()} seedLabel="Posts" />
-      </TooltipProvider>
-    )
+  it("lists the content type's templates by name, in the given order, under Templates for Posts", async () => {
+    renderButton({ templateMenu: menu() })
 
-    fireEvent.pointerDown(screen.getByRole("button", { name: /templates/i }))
+    await openMenu()
 
-    expect(await screen.findByText("Templates for Posts")).toBeInTheDocument()
-    expect(screen.getByRole("menuitem", { name: /new template/i })).toBeInTheDocument()
+    const items = screen.getAllByRole("menuitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())
+    expect(items).toEqual(["Weekly digest", "Product launch", "New template"])
   })
 
-  it("notifies that templates are not implemented and creates nothing when New template is clicked", async () => {
+  it("calls onApply with the template's id, and not onCreate, when a template is picked", async () => {
     const onCreate = vi.fn()
-    render(
-      <TooltipProvider>
-        <NewEntryButton canCreate onCreate={onCreate} seedLabel="Posts" />
-      </TooltipProvider>
-    )
+    const templateMenu = menu()
+    renderButton({ templateMenu, onCreate })
+    await openMenu()
 
-    fireEvent.pointerDown(screen.getByRole("button", { name: /templates/i }))
-    const item = await screen.findByRole("menuitem", { name: /new template/i })
+    fireEvent.click(screen.getByRole("menuitem", { name: "Product launch" }))
 
-    fireEvent.click(item)
-
-    expect(toast.info).toHaveBeenCalledWith("Templates are not implemented yet.")
+    expect(templateMenu.onApply).toHaveBeenCalledWith(LAUNCH_ID)
     expect(onCreate).not.toHaveBeenCalled()
   })
 
+  it("shows the authoring description and a New template item to a content:update holder when there is no template", async () => {
+    renderButton({ templateMenu: menu({ templates: [] }) })
+
+    await openMenu()
+
+    expect(screen.getByText("Create a reusable entry template for this content type.")).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /new template/i })).toBeInTheDocument()
+  })
+
+  it("shows the read-only empty state and no New template item to a caller without content:update", async () => {
+    renderButton({ templateMenu: menu({ templates: [], canManage: false }) })
+
+    await openMenu()
+
+    expect(screen.getByText(/No templates yet/)).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /new template/i })).not.toBeInTheDocument()
+  })
+
+  it("calls onNewTemplate when New template is clicked", async () => {
+    const templateMenu = menu()
+    renderButton({ templateMenu })
+    await openMenu()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: /new template/i }))
+
+    expect(templateMenu.onNewTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows the load error, and no template item, when the list failed", async () => {
+    renderButton({ templateMenu: menu({ templates: undefined, isError: true, canManage: false }) })
+
+    await openMenu()
+
+    expect(screen.getByText("Could not load the templates")).toBeInTheDocument()
+    expect(screen.queryAllByRole("menuitem")).toHaveLength(0)
+  })
+
+  it("renders only the New button, with no templates trigger, when templateMenu is omitted", () => {
+    renderButton({})
+
+    expect(screen.getByText("New").closest("button")).toBeEnabled()
+    expect(screen.queryByRole("button", { name: /templates/i })).not.toBeInTheDocument()
+  })
+
   it("disables both buttons without content:create", () => {
-    render(
-      <TooltipProvider>
-        <NewEntryButton canCreate={false} onCreate={vi.fn()} seedLabel="Posts" />
-      </TooltipProvider>
-    )
+    renderButton({ templateMenu: menu(), canCreate: false })
 
     expect(screen.getByText("New").closest("button")).toBeDisabled()
     expect(screen.getByRole("button", { name: /templates/i })).toBeDisabled()
   })
 
   it("explains the missing permission in the active language", async () => {
-    render(
-      <TooltipProvider>
-        <NewEntryButton canCreate={false} onCreate={vi.fn()} seedLabel="Posts" />
-      </TooltipProvider>
-    )
+    renderButton({ templateMenu: menu(), canCreate: false })
 
     fireEvent.pointerMove(screen.getByText("New").closest("span")!, { pointerType: "mouse" })
 

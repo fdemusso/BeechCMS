@@ -166,6 +166,7 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
     case "role":
     case "automation":
     case "view":
+    case "entry_template":
       return { label, tone, title: text(details.name) ?? text(details.title) ?? entry.entity_id, detail: join([entityLabel, opLabel, entry.entity_slug]) }
 
     case "user":

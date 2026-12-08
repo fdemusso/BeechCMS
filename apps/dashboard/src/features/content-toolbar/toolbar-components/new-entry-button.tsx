@@ -3,7 +3,6 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 import { Plus, ChevronDown } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -15,48 +14,91 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import type { NewEntryTemplateMenu } from "../types"
 
 export interface NewEntryButtonProps {
   readonly canCreate: boolean
   readonly onCreate: () => void
   /** Content type name shown in the templates header (labelPlural ?? label). */
   readonly seedLabel: string
+  /** Omitted: no templates trigger, only the New button. */
+  readonly templateMenu?: NewEntryTemplateMenu
 }
 
-export function NewEntryButton({ canCreate, onCreate, seedLabel }: NewEntryButtonProps) {
+const MENU_NOTE_CLASS = "px-2 pb-2 text-sm text-muted-foreground"
+
+/** The body of the templates menu: loading, error, the template list or the empty state. */
+function TemplateMenuBody({ templateMenu }: { readonly templateMenu: NewEntryTemplateMenu }) {
+  const { t } = useTranslation()
+  const { templates, isError, canManage, onApply } = templateMenu
+
+  if (isError) {
+    return <p className="px-2 pb-2 text-sm text-status-danger-foreground">{t("toolbar.newEntry.templates.loadFailed")}</p>
+  }
+  if (templates === undefined) {
+    return <p className={MENU_NOTE_CLASS}>{t("common.loading")}</p>
+  }
+  if (templates.length > 0) {
+    return (
+      <>
+        {templates.map((template) => (
+          <DropdownMenuItem key={template.id} onSelect={() => onApply(template.id)}>
+            <span className="truncate">{template.name}</span>
+          </DropdownMenuItem>
+        ))}
+      </>
+    )
+  }
+  return (
+    <p className={MENU_NOTE_CLASS}>
+      {canManage ? t("toolbar.newEntry.templates.description") : t("toolbar.newEntry.templates.emptyReadOnly")}
+    </p>
+  )
+}
+
+export function NewEntryButton({ canCreate, onCreate, seedLabel, templateMenu }: NewEntryButtonProps) {
   const { t } = useTranslation()
 
   const group = (
     <div className="inline-flex">
-      <Button variant="default" size="sm" className="rounded-r-none gap-1.5 bg-clip-border" onClick={onCreate} disabled={!canCreate}>
+      <Button
+        variant="default"
+        size="sm"
+        className={templateMenu ? "rounded-r-none gap-1.5 bg-clip-border" : "gap-1.5"}
+        onClick={onCreate}
+        disabled={!canCreate}
+      >
         <Plus className="size-4" />
         {t("siteHeader.new")}
       </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="default"
-            size="sm"
-            className="rounded-l-none border-l-primary-foreground/20 bg-clip-border px-1.5"
-            aria-label={t("toolbar.newEntry.moreOptions")}
-            disabled={!canCreate}
-          >
-            <ChevronDown className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72">
-          <DropdownMenuLabel>{t("toolbar.newEntry.templates.title", { label: seedLabel })}</DropdownMenuLabel>
-          <p className="px-2 pb-2 text-sm text-muted-foreground">
-            {t("toolbar.newEntry.templates.description")}
-          </p>
-          <DropdownMenuSeparator />
-          {/* Templates are not implemented yet: the entry stays visible and only notifies the user. */}
-          <DropdownMenuItem onSelect={() => toast.info("Templates are not implemented yet.")}>
-            <Plus className="size-4" />
-            {t("toolbar.newEntry.newTemplate")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {templateMenu && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="default"
+              size="sm"
+              className="rounded-l-none border-l-primary-foreground/20 bg-clip-border px-1.5"
+              aria-label={t("toolbar.newEntry.moreOptions")}
+              disabled={!canCreate}
+            >
+              <ChevronDown className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-72">
+            <DropdownMenuLabel>{t("toolbar.newEntry.templates.title", { label: seedLabel })}</DropdownMenuLabel>
+            <TemplateMenuBody templateMenu={templateMenu} />
+            {templateMenu.canManage && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={templateMenu.onNewTemplate}>
+                  <Plus className="size-4" />
+                  {t("toolbar.newEntry.newTemplate")}
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
   )
 

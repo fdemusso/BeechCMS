@@ -67,6 +67,7 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
     onDeleteView,
     canDeleteView,
     onCreate,
+    templateMenu,
     onOpenAutomation,
     onOpenFilters,
     onOpenSort,
@@ -333,7 +334,12 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
             )}
 
             {isToolEnabled("create") && (
-              <NewEntryButton canCreate={canCreate} onCreate={onCreate} seedLabel={seed.labelPlural ?? seed.label} />
+              <NewEntryButton
+                canCreate={canCreate}
+                onCreate={onCreate}
+                seedLabel={seed.labelPlural ?? seed.label}
+                templateMenu={templateMenu}
+              />
             )}
           </div>
         </div>

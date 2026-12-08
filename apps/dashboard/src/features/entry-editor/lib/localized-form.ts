@@ -126,6 +126,20 @@ export function markTouched(touched: TouchedLocales, alias: string, locale: stri
 }
 
 /**
+ * The touched locales of values a create form opens with (an entry template, a Kanban column): every locale key of a
+ * localized branch's dictionary. Pre-filled translations count as edits, so `buildLocalizedPatch` sends them.
+ */
+export function touchedLocalesOf(branches: readonly Branch[], values: Record<string, unknown>): TouchedLocales {
+  const touched: Record<string, readonly string[]> = {}
+  for (const branch of localizedBranchesOf(branches)) {
+    if (!Object.hasOwn(values, branch.alias)) continue
+    const dictionary = values[branch.alias]
+    if (isRecord(dictionary)) touched[branch.alias] = Object.keys(dictionary)
+  }
+  return touched
+}
+
+/**
  * The localized half of a save payload: per localized branch, only the registered locales the editor touched, as
  * `{ [locale]: value }`, with a blank value sent as `null` (clears that locale only). A branch with no touched
  * locale is omitted: a top-level `null` would clear every locale, and an untouched blank default (empty doc, `{}`)

@@ -17,11 +17,13 @@ import {
   getGroupableColumns,
   isFormattableColumn,
   type ConditionalRuleEditRequest,
+  type NewEntryTemplateMenu,
   type UserViewInstance,
 } from "@/features/content-toolbar"
 import { useContentListQuery, useContentListModals, ContentListModals } from "@/features/content-management"
 import { toContentViewConfig, toViewToolbarState, useViewConfigAutosave, useViewLayoutState } from "@/features/content-views"
 import { FOLDER_PARAM, folderCreateDefaults } from "@/features/content-gallery"
+import { useApplyEntryTemplate, useEntryTemplates } from "@/features/entry-templates"
 import { downloadExport, readProblem } from "@/features/content-transfer"
 import { compileElementFormatter, type ConditionalFormatRule } from "@/lib/conditional-format"
 import { viewRegistry } from "./view-registry"
@@ -149,11 +151,46 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
   // Gallery con cartella aperta: "Nuovo" precompila il campo "Raggruppa per" con il valore della cartella.
   const [searchParams] = useSearchParams()
   const folderParam = searchParams.get(FOLDER_PARAM)
+  const folderDefaults = React.useMemo(
+    () => (view.type === "gallery" ? folderCreateDefaults(seed, query.data, layout.groupBy, folderParam) : undefined),
+    [view.type, seed, query.data, layout.groupBy, folderParam]
+  )
   const handleToolbarCreate = React.useCallback(() => {
-    const defaults =
-      view.type === "gallery" ? folderCreateDefaults(seed, query.data, layout.groupBy, folderParam) : undefined
-    modals.handleCreate(defaults)
-  }, [view.type, seed, query.data, layout.groupBy, folderParam, modals.handleCreate])
+    modals.handleCreate(folderDefaults)
+  }, [folderDefaults, modals.handleCreate])
+
+  const canReadTemplates = can("content:read", slug)
+  const canUseTemplates = canReadTemplates && can("content:create", slug)
+  const canManageTemplates = can("content:update", slug)
+  const templates = useEntryTemplates(slug, { enabled: canUseTemplates })
+  const applyTemplate = useApplyEntryTemplate(slug)
+  const handleApplyTemplate = React.useCallback(
+    (templateId: string) => {
+      if (applyTemplate.isPending) return
+      applyTemplate.mutate(templateId, {
+        onSuccess: (prefill) =>
+          modals.handleCreatePrefilled({
+            // Template values win over the folder default on the same alias.
+            defaultValues: { ...folderDefaults, ...prefill.values },
+            fieldErrors: prefill.issues,
+          }),
+      })
+    },
+    [applyTemplate, folderDefaults, modals.handleCreatePrefilled]
+  )
+  const templateMenu = React.useMemo<NewEntryTemplateMenu | undefined>(
+    () =>
+      canReadTemplates
+        ? {
+            templates: templates.data?.map(({ id, name }) => ({ id, name })),
+            isError: templates.isError,
+            canManage: canManageTemplates,
+            onApply: handleApplyTemplate,
+            onNewTemplate: () => toast.info(t("toolbar.newEntry.templates.authoringPending")),
+          }
+        : undefined,
+    [canReadTemplates, templates.data, templates.isError, canManageTemplates, handleApplyTemplate, t]
+  )
   const [configDialogOpen, setConfigDialogOpen] = React.useState(false)
 
   const savedListenersRef = React.useRef(new Set<(info: ViewEntrySavedInfo) => void>())
@@ -204,6 +241,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         onConditionalFormatsChange={handleConditionalFormatsChange}
         conditionalRuleEditRequest={ruleEditRequest}
         onCreate={handleToolbarCreate}
+          templateMenu={templateMenu}
         searchValue={query.tableSearch}
         onSearchChange={query.setTableSearch}
         searchDisabled={searchDisabled}
@@ -277,6 +315,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         dialogOpen={modals.dialogOpen}
         onCloseEntryEditor={modals.handleDialogClose}
         createDefaults={modals.createDefaults}
+          createFieldErrors={modals.createFieldErrors}
         readonly={!can("content:update", modals.target?.schemaSlug ?? "")}
         onSaved={handleSaved}
         importWizardOpen={modals.importWizardOpen}

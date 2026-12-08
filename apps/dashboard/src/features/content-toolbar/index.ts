@@ -12,7 +12,7 @@
  */
 export { ContentToolbar } from "./content-toolbar"
 export { useContentToolbar } from "./use-content-toolbar"
-export type { ContentToolbarProps } from "./types"
+export type { ContentToolbarProps, NewEntryTemplateItem, NewEntryTemplateMenu } from "./types"
 export type { ConditionalRuleEditRequest } from "./toolbar-hooks/use-conditional-formats"
 export type {
   UserViewInstance,

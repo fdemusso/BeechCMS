@@ -81,6 +81,11 @@ describe("describeActivity", () => {
     expect(profile).toMatchObject({ title: "Profile updated", detail: "Fields: name, email" })
   })
 
+  it("names an entry template change by the template's name", () => {
+    const created = describeActivity(entry({ action: "create", entity_type: "entry_template", entity_id: "t1", entity_slug: "posts" }, { name: "Weekly digest" }), t)
+    expect(created).toMatchObject({ title: "Weekly digest", detail: "Entry template · posts" })
+  })
+
   it("names who got which role, and where", () => {
     const assigned = describeActivity(entry({ action: "create", entity_type: "assignment", entity_id: "a1" }, { email: "ada@example.com", role: "Editor", scope: "*" }), t)
     expect(assigned).toMatchObject({ title: "ada@example.com · Editor", detail: "Role assignment · All content" })
@@ -99,7 +104,7 @@ describe("describeActivity", () => {
 
   it("covers every action and entity the API can write, in both languages", () => {
     const actions = ["create", "update", "delete", "upload", "bulk_update", "security_alert", "trash", "restore", "purge", "publish", "discard_draft", "import", "revoke", "accept", "authorize", "login", "login_failed", "logout"]
-    const entities = ["content", "media", "seed", "user", "role", "assignment", "invitation", "settings", "session", "auth", "app", "automation", "layout", "view", "intent"]
+    const entities = ["content", "media", "seed", "user", "role", "assignment", "invitation", "settings", "session", "auth", "app", "automation", "layout", "view", "entry_template", "intent"]
     for (const action of actions) {
       const key = `settings.activity.actions.${action}`
       expect(t(key), `en ${action}`).not.toBe(key)

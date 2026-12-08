@@ -811,6 +811,7 @@
         "automation": "Automatisierung",
         "layout": "Dashboard-Layout",
         "view": "Ansicht",
+        "entry_template": "Eintragsvorlage",
         "intent": "Agentenaktion"
       },
       "ops": {
@@ -1205,7 +1206,10 @@
       "moreOptions": "Vorlagen",
       "templates": {
         "title": "Vorlagen für {{label}}",
-        "description": "Erstellen Sie eine wiederverwendbare Eintragsvorlage für diesen Inhaltstyp."
+        "description": "Erstellen Sie eine wiederverwendbare Eintragsvorlage für diesen Inhaltstyp.",
+        "emptyReadOnly": "Noch keine Vorlagen. Wer diesen Inhaltstyp bearbeiten darf, kann welche erstellen.",
+        "loadFailed": "Die Vorlagen konnten nicht geladen werden",
+        "authoringPending": "Vorlagen lassen sich im Dashboard noch nicht erstellen."
       },
       "newTemplate": "Neue Vorlage",
       "missingPermission": "Sie haben keine Berechtigung, hier Einträge zu erstellen"
@@ -1329,6 +1333,15 @@
       "groupBy": "Gruppieren",
       "ungroup": "Gruppierung aufheben",
       "conditionalColor": "Bedingte Farbe"
+    }
+  },
+  "entryTemplates": {
+    "apply": {
+      "allValuesDiscarded": "Die Werte dieser Vorlage passen nicht mehr zu diesem Inhaltstyp, daher beginnt der Eintrag leer.",
+      "valuesLeftOut_one": "{{count}} Vorlagenwert passt nicht mehr zu seinem Feld und wurde ausgelassen",
+      "valuesLeftOut_other": "{{count}} Vorlagenwerte passen nicht mehr zu ihren Feldern und wurden ausgelassen",
+      "notFound": "Diese Vorlage existiert nicht mehr.",
+      "failed": "Die Vorlage konnte nicht angewendet werden"
     }
   },
   "notifications": {

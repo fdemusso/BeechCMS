@@ -811,6 +811,7 @@
         "automation": "Automazione",
         "layout": "Layout della dashboard",
         "view": "Vista",
+        "entry_template": "Template di entry",
         "intent": "Azione dell'agente"
       },
       "ops": {
@@ -1205,7 +1206,10 @@
       "moreOptions": "Template",
       "templates": {
         "title": "Template per {{label}}",
-        "description": "Crea un template riutilizzabile per le entry di questo tipo di contenuto."
+        "description": "Crea un template riutilizzabile per le entry di questo tipo di contenuto.",
+        "emptyReadOnly": "Ancora nessun template. Chi può modificare questo tipo di contenuto può crearne.",
+        "loadFailed": "Impossibile caricare i template",
+        "authoringPending": "La creazione dei template dalla dashboard non è ancora disponibile."
       },
       "newTemplate": "Nuovo template",
       "missingPermission": "Manca il permesso 'content:create'"
@@ -1329,6 +1333,15 @@
       "groupBy": "Raggruppa",
       "ungroup": "Separa",
       "conditionalColor": "Colore condizionale"
+    }
+  },
+  "entryTemplates": {
+    "apply": {
+      "allValuesDiscarded": "I valori di questo template non sono più validi per questo tipo di contenuto: la entry parte vuota.",
+      "valuesLeftOut_one": "{{count}} valore del template non è più valido per il suo campo ed è stato escluso",
+      "valuesLeftOut_other": "{{count}} valori del template non sono più validi per i loro campi e sono stati esclusi",
+      "notFound": "Questo template non esiste più.",
+      "failed": "Impossibile applicare il template"
     }
   },
   "notifications": {

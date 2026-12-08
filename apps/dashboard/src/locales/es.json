@@ -816,6 +816,7 @@
         "automation": "Automatización",
         "layout": "Diseño del panel",
         "view": "Vista",
+        "entry_template": "Plantilla de entrada",
         "intent": "Acción de agente"
       },
       "ops": {
@@ -1216,7 +1217,10 @@
       "moreOptions": "Plantillas",
       "templates": {
         "title": "Plantillas de {{label}}",
-        "description": "Crea una plantilla de entrada reutilizable para este tipo de contenido."
+        "description": "Crea una plantilla de entrada reutilizable para este tipo de contenido.",
+        "emptyReadOnly": "Aún no hay plantillas. Quienes pueden editar este tipo de contenido pueden crearlas.",
+        "loadFailed": "No se pudieron cargar las plantillas",
+        "authoringPending": "La creación de plantillas desde el panel aún no está disponible."
       },
       "newTemplate": "Nueva plantilla",
       "missingPermission": "No tienes permiso para crear entradas aquí"
@@ -1340,6 +1344,16 @@
       "groupBy": "Agrupar",
       "ungroup": "Desagrupar",
       "conditionalColor": "Color condicional"
+    }
+  },
+  "entryTemplates": {
+    "apply": {
+      "allValuesDiscarded": "Los valores de esta plantilla ya no encajan en este tipo de contenido, así que la entrada empieza vacía.",
+      "valuesLeftOut_one": "{{count}} valor de la plantilla ya no encaja en su campo y se omitió",
+      "valuesLeftOut_many": "{{count}} de valores de la plantilla ya no encajan en sus campos y se omitieron",
+      "valuesLeftOut_other": "{{count}} valores de la plantilla ya no encajan en sus campos y se omitieron",
+      "notFound": "Esta plantilla ya no existe.",
+      "failed": "No se pudo aplicar la plantilla"
     }
   },
   "notifications": {

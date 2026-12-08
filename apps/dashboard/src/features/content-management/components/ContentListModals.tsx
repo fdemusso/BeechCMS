@@ -28,6 +28,7 @@ export interface ContentListModalsProps {
   dialogOpen: boolean
   onCloseEntryEditor: () => void
   createDefaults?: Record<string, unknown>
+  createFieldErrors?: readonly { field: string; message: string }[]
   readonly: boolean
   onSaved?: (info: ViewEntrySavedInfo) => void
   importWizardOpen: boolean
@@ -50,6 +51,7 @@ export function ContentListModals({
   dialogOpen,
   onCloseEntryEditor,
   createDefaults,
+  createFieldErrors,
   readonly,
   onSaved,
   importWizardOpen,
@@ -107,6 +109,7 @@ export function ContentListModals({
           open={dialogOpen}
           onClose={onCloseEntryEditor}
           defaultValues={createDefaults}
+          initialFieldErrors={createFieldErrors}
           readonly={readonly}
           onSaved={onSaved}
         />

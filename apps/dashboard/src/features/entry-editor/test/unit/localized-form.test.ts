@@ -14,6 +14,7 @@ import {
   localizedFieldStates,
   markTouched,
   projectLocale,
+  touchedLocalesOf,
   withLocaleValue,
 } from "../../lib/localized-form"
 
@@ -77,6 +78,24 @@ describe("markTouched", () => {
     const result = markTouched({}, "title", "en")
 
     expect(result).toEqual({ title: ["en"] })
+  })
+})
+
+describe("touchedLocalesOf", () => {
+  it("records every locale key of a pre-filled localized dictionary, per alias", () => {
+    const values = { title: { it: "Scarpa", en: "Shoe" }, body: { en: EMPTY_DOC } }
+
+    const touched = touchedLocalesOf([TITLE, BODY], values)
+
+    expect(touched).toEqual({ title: ["it", "en"], body: ["en"] })
+  })
+
+  it("ignores non-localized aliases, absent aliases and non-dictionary values", () => {
+    const values = { sku: { it: "S-1" }, title: "Scarpa" }
+
+    const touched = touchedLocalesOf([TITLE, BODY, SKU], values)
+
+    expect(touched).toEqual({})
   })
 })
 

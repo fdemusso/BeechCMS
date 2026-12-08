@@ -43,6 +43,7 @@ import {
   localizedFieldStates,
   markTouched,
   projectLocale,
+  touchedLocalesOf,
   withLocaleValue,
   type ApiFieldError,
   type TouchedLocales,
@@ -59,6 +60,8 @@ export interface UseEntryEditorDialogProps {
   onSaved?: (info: { entryId?: string; data: Record<string, unknown>; isCreate: boolean }) => void
   /** Pre-seed values for CREATE mode (e.g. kanban column axis value). Ignored in edit mode. */
   defaultValues?: Record<string, unknown>
+  /** Field errors shown when CREATE mode opens (values the server could not pre-fill). Ignored in edit mode. */
+  initialFieldErrors?: readonly ApiFieldError[]
   /** While true the editor publishes its actions to the command palette. Omitted: never published. */
   open?: boolean
 }
@@ -193,6 +196,7 @@ export function useEntryEditorDialog({
   readonly,
   onSaved,
   defaultValues,
+  initialFieldErrors,
   open,
 }: UseEntryEditorDialogProps): SchemaFormViewModel {
   const { t } = useTranslation()
@@ -430,25 +434,31 @@ export function useEntryEditorDialog({
   const [prevIsCreate, setPrevIsCreate] = React.useState<boolean | undefined>(undefined)
   const [prevBranches, setPrevBranches] = React.useState<EditorBranch[] | undefined>(undefined)
   const [prevDefaultValues, setPrevDefaultValues] = React.useState<Record<string, unknown> | undefined>(undefined)
+  const [prevInitialFieldErrors, setPrevInitialFieldErrors] = React.useState<readonly ApiFieldError[] | undefined>(
+    undefined
+  )
   const [prevIsDraftContext, setPrevIsDraftContext] = React.useState<boolean | undefined>(undefined)
   if (
     seed !== prevSeed ||
     isCreate !== prevIsCreate ||
     branches !== prevBranches ||
     defaultValues !== prevDefaultValues ||
+    initialFieldErrors !== prevInitialFieldErrors ||
     isDraftContext !== prevIsDraftContext
   ) {
     setPrevSeed(seed)
     setPrevIsCreate(isCreate)
     setPrevBranches(branches)
     setPrevDefaultValues(defaultValues)
+    setPrevInitialFieldErrors(initialFieldErrors)
     setPrevIsDraftContext(isDraftContext)
     if (seed && isCreate) {
       setFormData({ ...createInitialFormData(branches), ...(defaultValues ?? {}) })
       setStatus(getInitialStatus(defaultValues, isDraftContext))
       setSlug("")
       setSlugTouched(false)
-      setTouchedLocales({})
+      setTouchedLocales(touchedLocalesOf(seedBranches, defaultValues ?? {}))
+      setFieldErrors(foldFieldErrors(initialFieldErrors ?? [], seedBranches))
     }
   }
 

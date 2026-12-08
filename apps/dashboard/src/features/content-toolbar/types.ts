@@ -10,6 +10,24 @@ import type { UserViewInstance, ToolbarFiltersState } from "./shared"
 import type { ConditionalRuleEditRequest } from "./toolbar-hooks/use-conditional-formats"
 import type { TableDensity } from "@/lib/density"
 
+/** One entry template as the "New" menu lists it. */
+export interface NewEntryTemplateItem {
+  readonly id: string
+  readonly name: string
+}
+
+/** The template half of the "New" split button. Omitted: the caller cannot read this content type's templates, so there is no menu. */
+export interface NewEntryTemplateMenu {
+  /** In the order to show them (creation order); `undefined` while loading. */
+  readonly templates: readonly NewEntryTemplateItem[] | undefined
+  readonly isError: boolean
+  /** content:update on the seed: the "New template" item and the authoring empty state. */
+  readonly canManage: boolean
+  /** Pre-fills a new entry from the template. */
+  readonly onApply: (templateId: string) => void
+  readonly onNewTemplate: () => void
+}
+
 export interface ContentToolbarProps {
   seed: Seed
   views: UserViewInstance[]
@@ -33,6 +51,8 @@ export interface ContentToolbarProps {
   /** false when the active view is the content type's only Table instance. */
   canDeleteView?: boolean
   onCreate: () => void
+  /** Present only on a single content type's views. Omitted (drafts list): no template menu. */
+  templateMenu?: NewEntryTemplateMenu
   onOpenFilters?: () => void
   onOpenSort?: () => void
   onOpenAutomation?: () => void

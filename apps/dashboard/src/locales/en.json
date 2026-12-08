@@ -811,6 +811,7 @@
         "automation": "Automation",
         "layout": "Dashboard layout",
         "view": "View",
+        "entry_template": "Entry template",
         "intent": "Agent action"
       },
       "ops": {
@@ -1205,7 +1206,10 @@
       "moreOptions": "Templates",
       "templates": {
         "title": "Templates for {{label}}",
-        "description": "Create a reusable entry template for this content type."
+        "description": "Create a reusable entry template for this content type.",
+        "emptyReadOnly": "No templates yet. People who can edit this content type can create them.",
+        "loadFailed": "Could not load the templates",
+        "authoringPending": "Creating templates from the dashboard is not available yet."
       },
       "newTemplate": "New template",
       "missingPermission": "You don't have permission to create entries here"
@@ -1329,6 +1333,15 @@
       "groupBy": "Group",
       "ungroup": "Ungroup",
       "conditionalColor": "Conditional color"
+    }
+  },
+  "entryTemplates": {
+    "apply": {
+      "allValuesDiscarded": "This template's values no longer fit this content type, so the entry starts empty.",
+      "valuesLeftOut_one": "{{count}} template value no longer fits its field and was left out",
+      "valuesLeftOut_other": "{{count}} template values no longer fit their fields and were left out",
+      "notFound": "This template no longer exists.",
+      "failed": "Could not apply the template"
     }
   },
   "notifications": {

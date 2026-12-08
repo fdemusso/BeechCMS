@@ -96,7 +96,10 @@ function routeApi(settings: LocaleSettings) {
   mocked.settings.mockResolvedValue({ json: async () => settings })
 }
 
-function renderEditor(entryId?: string): RenderResult {
+function renderEditor(
+  entryId?: string,
+  createProps: { defaultValues?: Record<string, unknown>; initialFieldErrors?: { field: string; message: string }[] } = {},
+): RenderResult {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     createElement(
@@ -108,6 +111,7 @@ function renderEditor(entryId?: string): RenderResult {
         isDraftContext: false,
         open: true,
         onClose: vi.fn(),
+        ...createProps,
       }),
     ),
   )
@@ -228,5 +232,26 @@ describe("EntryEditorDialog — content localization", () => {
     expect(payload.title).toEqual({ it: "Scarpa Rossa" })
     expect(payload.slug).toBe("scarpa-rossa")
     expect(payload).not.toHaveProperty("summary")
+  })
+
+  it("creating with a pre-filled translated title sends both locales untouched and omits the summary", async () => {
+    renderEditor(undefined, { defaultValues: { title: { it: "Scarpa", en: "Shoe" } } })
+    await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue("Scarpa"))
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+
+    // Regression guard: the create form used to reset the touched locales and drop pre-filled translations.
+    await waitFor(() => expect(mocked.entryPost).toHaveBeenCalledTimes(1))
+    const payload = payloadOf(mocked.entryPost)
+    expect(payload.title).toEqual({ it: "Scarpa", en: "Shoe" })
+    expect(payload).not.toHaveProperty("summary")
+  })
+
+  it("opening create with an initial error on a translation shows it on that field", async () => {
+    renderEditor(undefined, { initialFieldErrors: [{ field: "summary.en", message: "Expected text" }] })
+
+    const message = await screen.findByText("EN: Expected text")
+
+    expect(message).toBeInTheDocument()
   })
 })
