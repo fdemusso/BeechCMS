@@ -187,6 +187,24 @@ describe("useEntryEditorDialog", () => {
     expect(getPageActionDeclarations()[0].actions.map((action) => action.id)).toEqual(["save", "publish-draft", "discard-draft", "copy-id"])
   })
 
+  it("does not publish page actions in template mode", async () => {
+    // The palette's entry actions (publish, delete) do not apply to a template.
+    const templateMode = { name: "Weekly", values: {}, isExisting: false, showsConfidential: true, onSubmit: vi.fn() }
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <RouterProvider router={createMemoryRouter([{ path: "/", element: children }])} />
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(
+      () => useEntryEditorDialog({ schemaSlug: "posts", entryId: undefined, isDraftContext: false, onClose, open: true, templateMode }),
+      { wrapper }
+    )
+
+    await waitFor(() => expect(result.current.seed).toBeDefined())
+
+    expect(getPageActionDeclarations()).toEqual([])
+  })
+
   it("editing a field keeps the published declaration object", async () => {
     // Regression guard: re-publishing per keystroke re-renders the palette on every edit.
     const { result } = await openEditor()

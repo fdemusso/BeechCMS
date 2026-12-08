@@ -1025,6 +1025,15 @@
       "placeholder": "Écrivez votre contenu ici...",
       "writeField": "Écrire {{field}}...",
       "selectDate": "Sélectionner une date",
+      "templateMode": {
+        "newTitle": "Nouveau modèle de {{label}}",
+        "editTitle": "Modifier le modèle de {{label}}",
+        "nameLabel": "Nom du modèle",
+        "nameRequired": "Donnez un nom au modèle",
+        "expressionsHint": "Les champs texte et date acceptent {{today}}, {{offset}} et {{now}}, remplis à l’utilisation du modèle.",
+        "datePlaceholder": "Une date, ou {{example}}",
+        "save": "Enregistrer le modèle"
+      },
       "pendingDraftNotice": "Cette entrée a un brouillon en attente.",
       "draftModeNotice": "Modification du brouillon en attente : les changements ne seront en ligne qu’après publication.",
       "saveDraft": "Enregistrer le brouillon",
@@ -1220,7 +1229,10 @@
         "description": "Créez un modèle d’entrée réutilisable pour ce type de contenu.",
         "emptyReadOnly": "Aucun modèle pour l’instant. Les personnes qui peuvent modifier ce type de contenu peuvent en créer.",
         "loadFailed": "Impossible de charger les modèles",
-        "authoringPending": "La création de modèles depuis le tableau de bord n’est pas encore disponible."
+        "actions": "Actions pour {{name}}",
+        "edit": "Modifier le modèle",
+        "delete": "Supprimer le modèle",
+        "limitReached": "Ce type de contenu a déjà le maximum de {{max}} modèles."
       },
       "newTemplate": "Nouveau modèle",
       "missingPermission": "Vous n’avez pas la permission de créer des entrées ici"
@@ -1354,6 +1366,22 @@
       "valuesLeftOut_other": "{{count}} valeurs du modèle ne correspondent plus à leurs champs et ont été ignorées",
       "notFound": "Ce modèle n’existe plus.",
       "failed": "Impossible d’appliquer le modèle"
+    },
+    "editor": {
+      "created": "Modèle créé",
+      "saved": "Modèle enregistré",
+      "nameTaken": "Un autre modèle de ce type de contenu porte déjà ce nom",
+      "nameInvalid": "Utilisez de 1 à {{max}} caractères",
+      "limitReached": "Ce type de contenu a déjà {{max}} modèles. Supprimez-en un pour en ajouter un autre.",
+      "dangerousContent": "Un champ contient du balisage non autorisé",
+      "saveFailed": "Impossible d’enregistrer le modèle",
+      "loadFailed": "Impossible d’ouvrir le modèle"
+    },
+    "delete": {
+      "confirmTitle": "Supprimer ce modèle ?",
+      "confirmDescription": "« {{name}} » est supprimé pour tout le monde. Les entrées créées à partir de lui restent telles quelles.",
+      "done": "Modèle supprimé",
+      "failed": "Impossible de supprimer le modèle"
     }
   },
   "notifications": {

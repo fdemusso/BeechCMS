@@ -659,7 +659,7 @@ An entry template is a shared, named set of pre-filled values for one content ty
 
 Entry templates are not Seed Builder seed templates: those scaffold a whole content type, an entry template only holds field values for entries of an existing one.
 
-The dashboard lists a content type's templates in the menu next to **New** for users with `content:read` and `content:create`. Picking one calls `…/prefill` and opens the entry dialog pre-filled. Values listed in `issues` show as field errors, and nothing is created until the user saves. Creating and editing templates from the dashboard is not available yet, so templates are authored through the API or MCP.
+The dashboard lists a content type's templates in the menu next to **New** for users with `content:read` and `content:create`. Picking one calls `…/prefill` and opens the entry dialog pre-filled. Values listed in `issues` show as field errors, and nothing is created until the user saves. Users with `content:update` also create, edit and delete templates from the same menu. Editing opens the entry dialog in template mode: a name, no required fields, and date fields that also take a typed expression. Confidential fields are shown only to users with `content:read` and `content:create`. Deleting asks for confirmation and is permanent.
 
 | Route | Permission on the seed |
 |---|---|

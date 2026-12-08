@@ -23,6 +23,8 @@ describe("NewEntryButton", () => {
       canManage: true,
       onApply: vi.fn(),
       onNewTemplate: vi.fn(),
+      onEdit: vi.fn(),
+      onDelete: vi.fn(),
       ...overrides,
     }
   }
@@ -55,17 +57,17 @@ describe("NewEntryButton", () => {
   })
 
   it("lists the content type's templates by name, in the given order, under Templates for Posts", async () => {
-    renderButton({ templateMenu: menu() })
+    renderButton({ templateMenu: menu({ canManage: false }) })
 
     await openMenu()
 
     const items = screen.getAllByRole("menuitem").map((item) => item.textContent?.replace(/\s+/g, " ").trim())
-    expect(items).toEqual(["Weekly digest", "Product launch", "New template"])
+    expect(items).toEqual(["Weekly digest", "Product launch"])
   })
 
   it("calls onApply with the template's id, and not onCreate, when a template is picked", async () => {
     const onCreate = vi.fn()
-    const templateMenu = menu()
+    const templateMenu = menu({ canManage: false })
     renderButton({ templateMenu, onCreate })
     await openMenu()
 
@@ -101,6 +103,69 @@ describe("NewEntryButton", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /new template/i }))
 
     expect(templateMenu.onNewTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it("gives a content:update holder one actions control per template, named Actions for <name>", async () => {
+    renderButton({ templateMenu: menu() })
+
+    await openMenu()
+
+    expect(screen.getByRole("menuitem", { name: "Actions for Weekly digest" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "Actions for Product launch" })).toBeInTheDocument()
+  })
+
+  it("applies a template on one click when its name is picked by a content:update holder", async () => {
+    const templateMenu = menu()
+    renderButton({ templateMenu })
+    await openMenu()
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Weekly digest" }))
+
+    expect(templateMenu.onApply).toHaveBeenCalledWith(WEEKLY_ID)
+    expect(templateMenu.onEdit).not.toHaveBeenCalled()
+  })
+
+  it("calls onEdit with the template's id when Edit template is picked", async () => {
+    const templateMenu = menu()
+    renderButton({ templateMenu })
+    await openMenu()
+    const actions = screen.getByRole("menuitem", { name: "Actions for Product launch" })
+    actions.focus()
+    fireEvent.keyDown(actions, { key: "ArrowRight" })
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Edit template" }))
+
+    expect(templateMenu.onEdit).toHaveBeenCalledWith(LAUNCH_ID)
+    expect(templateMenu.onApply).not.toHaveBeenCalled()
+  })
+
+  it("calls onDelete with the template's id and nothing else when Delete template is picked", async () => {
+    const templateMenu = menu()
+    renderButton({ templateMenu })
+    await openMenu()
+    const actions = screen.getByRole("menuitem", { name: "Actions for Weekly digest" })
+    actions.focus()
+    fireEvent.keyDown(actions, { key: "ArrowRight" })
+
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete template" }))
+
+    expect(templateMenu.onDelete).toHaveBeenCalledWith(WEEKLY_ID)
+    expect(templateMenu.onEdit).not.toHaveBeenCalled()
+    expect(templateMenu.onApply).not.toHaveBeenCalled()
+  })
+
+  it("shows the limit note, and no New template item, when the content type has 20 templates", async () => {
+    // 20 is MAX_ENTRY_TEMPLATES_PER_SEED in @beechcms/core.
+    const templates = Array.from({ length: 20 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      name: `Template ${index + 1}`,
+    }))
+    renderButton({ templateMenu: menu({ templates }) })
+
+    await openMenu()
+
+    expect(screen.getByText("This content type has the maximum of 20 templates.")).toBeInTheDocument()
+    expect(screen.queryByRole("menuitem", { name: /new template/i })).not.toBeInTheDocument()
   })
 
   it("shows the load error, and no template item, when the list failed", async () => {

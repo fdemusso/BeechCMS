@@ -142,6 +142,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
     entryId,
     headerSlot,
     localization,
+    formLeadSlot,
   } = vm
 
   const modeHeightRef = useAnimatedModeHeight(builderMode)
@@ -293,6 +294,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
         >
           <ScrollArea className="flex-1 max-h-[calc(100vh-12rem)]">
             <div className="px-6 pt-4 pb-4 space-y-4">
+            {formLeadSlot}
 
             {capabilities.drafts && (effectiveDraftContext || (isCreate && isDraftContext)) && (
               <div className="flex items-center gap-3 rounded-control border border-status-warning/30 bg-status-warning-soft px-4 py-3 text-sm text-status-warning-foreground">

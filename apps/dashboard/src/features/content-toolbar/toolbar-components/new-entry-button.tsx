@@ -2,8 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { Plus, ChevronDown } from "@/components/icons"
+import { MAX_ENTRY_TEMPLATES_PER_SEED } from "@beechcms/core"
+import { Plus, ChevronDown, Edit, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
@@ -11,7 +13,11 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import type { NewEntryTemplateMenu } from "../types"
@@ -30,7 +36,7 @@ const MENU_NOTE_CLASS = "px-2 pb-2 text-sm text-muted-foreground"
 /** The body of the templates menu: loading, error, the template list or the empty state. */
 function TemplateMenuBody({ templateMenu }: { readonly templateMenu: NewEntryTemplateMenu }) {
   const { t } = useTranslation()
-  const { templates, isError, canManage, onApply } = templateMenu
+  const { templates, isError, canManage, onApply, onEdit, onDelete } = templateMenu
 
   if (isError) {
     return <p className="px-2 pb-2 text-sm text-status-danger-foreground">{t("toolbar.newEntry.templates.loadFailed")}</p>
@@ -41,11 +47,40 @@ function TemplateMenuBody({ templateMenu }: { readonly templateMenu: NewEntryTem
   if (templates.length > 0) {
     return (
       <>
-        {templates.map((template) => (
-          <DropdownMenuItem key={template.id} onSelect={() => onApply(template.id)}>
-            <span className="truncate">{template.name}</span>
-          </DropdownMenuItem>
-        ))}
+        {templates.map((template) => {
+          const applyItem = (
+            <DropdownMenuItem
+              className={canManage ? "min-w-0 flex-1" : undefined}
+              onSelect={() => onApply(template.id)}
+            >
+              <span className="truncate">{template.name}</span>
+            </DropdownMenuItem>
+          )
+          if (!canManage) return <React.Fragment key={template.id}>{applyItem}</React.Fragment>
+          return (
+            <div key={template.id} className="flex items-center">
+              {applyItem}
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger
+                  className="shrink-0 px-1.5"
+                  aria-label={t("toolbar.newEntry.templates.actions", { name: template.name })}
+                />
+                <DropdownMenuPortal>
+                  <DropdownMenuSubContent className="w-48">
+                    <DropdownMenuItem onSelect={() => onEdit(template.id)}>
+                      <Edit className="size-4" />
+                      {t("toolbar.newEntry.templates.edit")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onSelect={() => onDelete(template.id)}>
+                      <Trash2 className="size-4" />
+                      {t("toolbar.newEntry.templates.delete")}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuPortal>
+              </DropdownMenuSub>
+            </div>
+          )
+        })}
       </>
     )
   }
@@ -90,10 +125,16 @@ export function NewEntryButton({ canCreate, onCreate, seedLabel, templateMenu }:
             {templateMenu.canManage && (
               <>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={templateMenu.onNewTemplate}>
-                  <Plus className="size-4" />
-                  {t("toolbar.newEntry.newTemplate")}
-                </DropdownMenuItem>
+                {(templateMenu.templates?.length ?? 0) >= MAX_ENTRY_TEMPLATES_PER_SEED ? (
+                  <p className={MENU_NOTE_CLASS}>
+                    {t("toolbar.newEntry.templates.limitReached", { max: MAX_ENTRY_TEMPLATES_PER_SEED })}
+                  </p>
+                ) : (
+                  <DropdownMenuItem onSelect={templateMenu.onNewTemplate}>
+                    <Plus className="size-4" />
+                    {t("toolbar.newEntry.newTemplate")}
+                  </DropdownMenuItem>
+                )}
               </>
             )}
           </DropdownMenuContent>

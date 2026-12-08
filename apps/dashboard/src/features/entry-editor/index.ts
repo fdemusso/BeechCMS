@@ -9,3 +9,4 @@ export type {
 } from "./renderer/schema-form-view-model"
 export { LayoutRenderer } from "./renderer/layout-renderer"
 export type { RendererBranchMap, RendererProps } from "./renderer/layout-renderer"
+export type { EntryDialogTemplateMode, TemplateModeSubmission, TemplateModeSubmitResult } from "./lib/template-values"

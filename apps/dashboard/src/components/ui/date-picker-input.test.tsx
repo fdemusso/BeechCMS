@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
+// See LICENSE in the repository root for license terms.
+
+import { describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen } from "@testing-library/react"
+import { DatePickerInput } from "./date-picker-input"
+
+describe("DatePickerInput", () => {
+  it("shows a stored date expression as written when acceptsExpression is set", () => {
+    render(<DatePickerInput id="when" value="{{today+7}}" onChange={vi.fn()} acceptsExpression />)
+
+    expect(screen.getByRole("textbox")).toHaveValue("{{today+7}}")
+  })
+
+  it("emits a typed expression unchanged on blur when acceptsExpression is set", () => {
+    const onChange = vi.fn()
+    render(<DatePickerInput id="when" value={null} onChange={onChange} acceptsExpression />)
+    const input = screen.getByRole("textbox")
+
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: "{{today-3}}" } })
+    fireEvent.blur(input)
+
+    expect(onChange).toHaveBeenCalledWith("{{today-3}}")
+  })
+
+  it("reverts typed text that is not a date when acceptsExpression is not set", () => {
+    // Regression guard for the automations and filter callers, which must never receive free text.
+    const onChange = vi.fn()
+    render(<DatePickerInput id="when" value={null} onChange={onChange} />)
+    const input = screen.getByRole("textbox")
+
+    fireEvent.focus(input)
+    fireEvent.change(input, { target: { value: "{{today+7}}" } })
+    fireEvent.blur(input)
+
+    expect(onChange).not.toHaveBeenCalled()
+    expect(input).toHaveValue("")
+  })
+})

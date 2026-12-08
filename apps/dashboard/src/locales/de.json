@@ -1020,6 +1020,15 @@
       "placeholder": "Schreiben Sie hier Ihren Inhalt...",
       "writeField": "{{field}} schreiben...",
       "selectDate": "Datum auswählen",
+      "templateMode": {
+        "newTitle": "Neue Vorlage für {{label}}",
+        "editTitle": "Vorlage für {{label}} bearbeiten",
+        "nameLabel": "Name der Vorlage",
+        "nameRequired": "Gib der Vorlage einen Namen",
+        "expressionsHint": "Text- und Datumsfelder akzeptieren {{today}}, {{offset}} und {{now}}, die beim Verwenden der Vorlage ausgefüllt werden.",
+        "datePlaceholder": "Ein Datum oder {{example}}",
+        "save": "Vorlage speichern"
+      },
       "pendingDraftNotice": "Dieser Eintrag hat einen ausstehenden Entwurf.",
       "draftModeNotice": "Ausstehender Entwurf wird bearbeitet – Änderungen gehen erst nach der Veröffentlichung live.",
       "saveDraft": "Entwurf speichern",
@@ -1209,7 +1218,10 @@
         "description": "Erstellen Sie eine wiederverwendbare Eintragsvorlage für diesen Inhaltstyp.",
         "emptyReadOnly": "Noch keine Vorlagen. Wer diesen Inhaltstyp bearbeiten darf, kann welche erstellen.",
         "loadFailed": "Die Vorlagen konnten nicht geladen werden",
-        "authoringPending": "Vorlagen lassen sich im Dashboard noch nicht erstellen."
+        "actions": "Aktionen für {{name}}",
+        "edit": "Vorlage bearbeiten",
+        "delete": "Vorlage löschen",
+        "limitReached": "Dieser Inhaltstyp hat bereits die maximale Anzahl von {{max}} Vorlagen."
       },
       "newTemplate": "Neue Vorlage",
       "missingPermission": "Sie haben keine Berechtigung, hier Einträge zu erstellen"
@@ -1342,6 +1354,22 @@
       "valuesLeftOut_other": "{{count}} Vorlagenwerte passen nicht mehr zu ihren Feldern und wurden ausgelassen",
       "notFound": "Diese Vorlage existiert nicht mehr.",
       "failed": "Die Vorlage konnte nicht angewendet werden"
+    },
+    "editor": {
+      "created": "Vorlage erstellt",
+      "saved": "Vorlage gespeichert",
+      "nameTaken": "Eine andere Vorlage dieses Inhaltstyps hat bereits diesen Namen",
+      "nameInvalid": "Verwende 1 bis {{max}} Zeichen",
+      "limitReached": "Dieser Inhaltstyp hat bereits {{max}} Vorlagen. Lösche eine, um eine weitere hinzuzufügen.",
+      "dangerousContent": "Ein Feld enthält nicht erlaubtes Markup",
+      "saveFailed": "Die Vorlage konnte nicht gespeichert werden",
+      "loadFailed": "Die Vorlage konnte nicht geöffnet werden"
+    },
+    "delete": {
+      "confirmTitle": "Diese Vorlage löschen?",
+      "confirmDescription": "„{{name}}“ wird für alle gelöscht. Daraus erstellte Einträge bleiben unverändert.",
+      "done": "Vorlage gelöscht",
+      "failed": "Die Vorlage konnte nicht gelöscht werden"
     }
   },
   "notifications": {

@@ -22,5 +22,6 @@ describe("barrel exports", () => {
     expect(ContentToolbarIndex.DEFAULT_ENABLED_TOOLS).toBeDefined()
     expect(ContentTransferIndex.ImportWizardDialog).toBeTypeOf("function")
     expect(EntryTemplatesIndex.useEntryTemplates).toBeTypeOf("function")
+expect(EntryTemplatesIndex.useEntryTemplateEditorRoute).toBeTypeOf("function")
   })
 })

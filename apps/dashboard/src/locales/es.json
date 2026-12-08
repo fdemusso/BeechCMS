@@ -1025,6 +1025,15 @@
       "placeholder": "Escribe tu contenido aquí...",
       "writeField": "Escribe {{field}}...",
       "selectDate": "Selecciona una fecha",
+      "templateMode": {
+        "newTitle": "Nueva plantilla de {{label}}",
+        "editTitle": "Editar plantilla de {{label}}",
+        "nameLabel": "Nombre de la plantilla",
+        "nameRequired": "Ponle un nombre a la plantilla",
+        "expressionsHint": "Los campos de texto y de fecha aceptan {{today}}, {{offset}} y {{now}}, que se rellenan al usar la plantilla.",
+        "datePlaceholder": "Una fecha, o {{example}}",
+        "save": "Guardar plantilla"
+      },
       "pendingDraftNotice": "Esta entrada tiene un borrador pendiente.",
       "draftModeNotice": "Editando el borrador pendiente: los cambios no se publicarán hasta que lo publiques.",
       "saveDraft": "Guardar borrador",
@@ -1220,7 +1229,10 @@
         "description": "Crea una plantilla de entrada reutilizable para este tipo de contenido.",
         "emptyReadOnly": "Aún no hay plantillas. Quienes pueden editar este tipo de contenido pueden crearlas.",
         "loadFailed": "No se pudieron cargar las plantillas",
-        "authoringPending": "La creación de plantillas desde el panel aún no está disponible."
+        "actions": "Acciones para {{name}}",
+        "edit": "Editar plantilla",
+        "delete": "Eliminar plantilla",
+        "limitReached": "Este tipo de contenido ya tiene el máximo de {{max}} plantillas."
       },
       "newTemplate": "Nueva plantilla",
       "missingPermission": "No tienes permiso para crear entradas aquí"
@@ -1354,6 +1366,22 @@
       "valuesLeftOut_other": "{{count}} valores de la plantilla ya no encajan en sus campos y se omitieron",
       "notFound": "Esta plantilla ya no existe.",
       "failed": "No se pudo aplicar la plantilla"
+    },
+    "editor": {
+      "created": "Plantilla creada",
+      "saved": "Plantilla guardada",
+      "nameTaken": "Otra plantilla de este tipo de contenido ya tiene este nombre",
+      "nameInvalid": "Usa de 1 a {{max}} caracteres",
+      "limitReached": "Este tipo de contenido ya tiene {{max}} plantillas. Elimina una para añadir otra.",
+      "dangerousContent": "Un campo contiene marcado que no está permitido",
+      "saveFailed": "No se pudo guardar la plantilla",
+      "loadFailed": "No se pudo abrir la plantilla"
+    },
+    "delete": {
+      "confirmTitle": "¿Eliminar esta plantilla?",
+      "confirmDescription": "“{{name}}” se elimina para todos. Las entradas creadas con ella se quedan como están.",
+      "done": "Plantilla eliminada",
+      "failed": "No se pudo eliminar la plantilla"
     }
   },
   "notifications": {

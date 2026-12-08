@@ -253,6 +253,14 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "/content/:slug/entry-templates/:templateId",
+        element: (
+          <ProtectedRoute>
+            <ContentListPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: "/content/:slug/trash",
         loader: prefetchLoader,
         element: (

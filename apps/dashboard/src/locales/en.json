@@ -1020,6 +1020,15 @@
       "placeholder": "Write your content here...",
       "writeField": "Write {{field}}...",
       "selectDate": "Select a date",
+      "templateMode": {
+        "newTitle": "New {{label}} template",
+        "editTitle": "Edit {{label}} template",
+        "nameLabel": "Template name",
+        "nameRequired": "Give the template a name",
+        "expressionsHint": "Text and date fields accept {{today}}, {{offset}} and {{now}}, filled in when the template is used.",
+        "datePlaceholder": "A date, or {{example}}",
+        "save": "Save template"
+      },
       "pendingDraftNotice": "This entry has a pending draft.",
       "draftModeNotice": "Editing pending draft — changes will not go live until published.",
       "saveDraft": "Save draft",
@@ -1209,7 +1218,10 @@
         "description": "Create a reusable entry template for this content type.",
         "emptyReadOnly": "No templates yet. People who can edit this content type can create them.",
         "loadFailed": "Could not load the templates",
-        "authoringPending": "Creating templates from the dashboard is not available yet."
+        "actions": "Actions for {{name}}",
+        "edit": "Edit template",
+        "delete": "Delete template",
+        "limitReached": "This content type has the maximum of {{max}} templates."
       },
       "newTemplate": "New template",
       "missingPermission": "You don't have permission to create entries here"
@@ -1342,6 +1354,22 @@
       "valuesLeftOut_other": "{{count}} template values no longer fit their fields and were left out",
       "notFound": "This template no longer exists.",
       "failed": "Could not apply the template"
+    },
+    "editor": {
+      "created": "Template created",
+      "saved": "Template saved",
+      "nameTaken": "Another template of this content type already has this name",
+      "nameInvalid": "Use 1 to {{max}} characters",
+      "limitReached": "This content type already has {{max}} templates. Delete one to add another.",
+      "dangerousContent": "A field holds markup that is not allowed",
+      "saveFailed": "Could not save the template",
+      "loadFailed": "Could not open the template"
+    },
+    "delete": {
+      "confirmTitle": "Delete this template?",
+      "confirmDescription": "“{{name}}” is deleted for everyone. Entries created from it stay as they are.",
+      "done": "Template deleted",
+      "failed": "Could not delete the template"
     }
   },
   "notifications": {

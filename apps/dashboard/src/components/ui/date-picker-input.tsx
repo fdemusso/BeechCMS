@@ -51,6 +51,12 @@ function parseInputDate(text: string, displayFormat: string): Date | undefined {
   return isValid(parsed) ? parsed : undefined
 }
 
+const EXPRESSION_MARKER = "{{"
+
+function isDateExpression(externalValue: unknown): externalValue is string {
+  return typeof externalValue === "string" && externalValue.includes(EXPRESSION_MARKER)
+}
+
 function parseExternalDate(externalValue: string | number | null | undefined): Date | undefined {
   if (!externalValue) return undefined
   const rawNum = typeof externalValue === "number" ? externalValue : (typeof externalValue === "string" && !isNaN(Number(externalValue)) && externalValue.trim() !== "" ? Number(externalValue) : NaN)
@@ -66,6 +72,7 @@ export function DatePickerInput({
   id,
   label,
   dateFormat,
+  acceptsExpression = false,
 }: {
   value?: string | number | null
   onChange?: (value: string | null) => void
@@ -74,6 +81,8 @@ export function DatePickerInput({
   label?: string
   /** Config-style date format string (e.g. "DD-MM-YYYY"). Caller should read this from useGeneralSettings. Defaults to DEFAULT_DATE_FORMAT when omitted. */
   dateFormat?: string
+  /** Also takes a typed date expression (text holding `{{`), kept and emitted as typed; the server checks it. Off by default. */
+  acceptsExpression?: boolean
 }) {
   const { t } = useTranslation()
   const displayFormat = getDisplayFormat(dateFormat ?? DEFAULT_DATE_FORMAT)
@@ -85,7 +94,9 @@ export function DatePickerInput({
   const [month, setMonth] = React.useState<Date | undefined>(date)
   
   // Text value used in the input field
-  const [textValue, setTextValue] = React.useState(() => formatDate(date, displayFormat))
+  const [textValue, setTextValue] = React.useState(() =>
+    acceptsExpression && isDateExpression(externalValue) ? externalValue : formatDate(date, displayFormat)
+  )
 
   const [isFocused, setIsFocused] = React.useState(false)
 
@@ -100,7 +111,10 @@ export function DatePickerInput({
     setSyncedInputs({ externalValue, isFocused, displayFormat })
     if (!isFocused) {
       const d = parseExternalDate(externalValue)
-      if (!d) {
+      if (acceptsExpression && isDateExpression(externalValue)) {
+        setDate(undefined)
+        setTextValue(externalValue)
+      } else if (!d) {
         setDate(undefined)
         setTextValue("")
       } else {
@@ -125,6 +139,13 @@ export function DatePickerInput({
   }
 
   const commitValue = (currentText: string) => {
+    if (acceptsExpression && currentText.includes(EXPRESSION_MARKER)) {
+      const expression = currentText.trim()
+      setDate(undefined)
+      setTextValue(expression)
+      externalOnChange?.(expression)
+      return
+    }
     const parsedDate = parseInputDate(currentText, displayFormat)
     if (parsedDate) {
       setDate(parsedDate)

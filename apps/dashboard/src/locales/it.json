@@ -1020,6 +1020,15 @@
       "placeholder": "Scrivi qui il tuo contenuto...",
       "writeField": "Scrivi {{field}}...",
       "selectDate": "Seleziona una data",
+      "templateMode": {
+        "newTitle": "Nuovo template di {{label}}",
+        "editTitle": "Modifica template di {{label}}",
+        "nameLabel": "Nome del template",
+        "nameRequired": "Dai un nome al template",
+        "expressionsHint": "I campi di testo e data accettano {{today}}, {{offset}} e {{now}}, compilati quando il template viene usato.",
+        "datePlaceholder": "Una data, oppure {{example}}",
+        "save": "Salva template"
+      },
       "pendingDraftNotice": "Questa entry ha una bozza in sospeso.",
       "draftModeNotice": "Stai modificando la bozza in sospeso — le modifiche non saranno live finché non viene pubblicata.",
       "saveDraft": "Salva bozza",
@@ -1209,7 +1218,10 @@
         "description": "Crea un template riutilizzabile per le entry di questo tipo di contenuto.",
         "emptyReadOnly": "Ancora nessun template. Chi può modificare questo tipo di contenuto può crearne.",
         "loadFailed": "Impossibile caricare i template",
-        "authoringPending": "La creazione dei template dalla dashboard non è ancora disponibile."
+        "actions": "Azioni per {{name}}",
+        "edit": "Modifica template",
+        "delete": "Elimina template",
+        "limitReached": "Questo tipo di contenuto ha già il massimo di {{max}} template."
       },
       "newTemplate": "Nuovo template",
       "missingPermission": "Manca il permesso 'content:create'"
@@ -1342,6 +1354,22 @@
       "valuesLeftOut_other": "{{count}} valori del template non sono più validi per i loro campi e sono stati esclusi",
       "notFound": "Questo template non esiste più.",
       "failed": "Impossibile applicare il template"
+    },
+    "editor": {
+      "created": "Template creato",
+      "saved": "Template salvato",
+      "nameTaken": "Un altro template di questo tipo di contenuto ha già questo nome",
+      "nameInvalid": "Usa da 1 a {{max}} caratteri",
+      "limitReached": "Questo tipo di contenuto ha già {{max}} template. Eliminane uno per aggiungerne un altro.",
+      "dangerousContent": "Un campo contiene markup non consentito",
+      "saveFailed": "Impossibile salvare il template",
+      "loadFailed": "Impossibile aprire il template"
+    },
+    "delete": {
+      "confirmTitle": "Eliminare questo template?",
+      "confirmDescription": "“{{name}}” viene eliminato per tutti. Le entry create da questo template restano come sono.",
+      "done": "Template eliminato",
+      "failed": "Impossibile eliminare il template"
     }
   },
   "notifications": {

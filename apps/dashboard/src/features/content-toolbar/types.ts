@@ -26,6 +26,10 @@ export interface NewEntryTemplateMenu {
   /** Pre-fills a new entry from the template. */
   readonly onApply: (templateId: string) => void
   readonly onNewTemplate: () => void
+  /** content:update only: opens the template in the entry dialog's template mode (its name and values). */
+  readonly onEdit: (templateId: string) => void
+  /** content:update only: asks to delete the template. The caller confirms; deletion is permanent. */
+  readonly onDelete: (templateId: string) => void
 }
 
 export interface ContentToolbarProps {
