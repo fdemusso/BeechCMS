@@ -29,6 +29,10 @@ import {
  */
 const DEFAULT_DATE_FORMAT = "DD-MM-YYYY"
 
+// Year range offered by the month/year dropdowns; typing a date outside it still works.
+const PICKER_START_MONTH = new Date(1900, 0)
+const PICKER_END_MONTH = new Date(new Date().getFullYear() + 100, 11)
+
 // Maps config-style format tokens (DD, YYYY) to date-fns tokens (dd, yyyy).
 function getDisplayFormat(configFormat: string | undefined): string {
   if (!configFormat) return "dd-MM-yyyy"
@@ -213,6 +217,9 @@ export function DatePickerInput({
                 selected={date}
                 month={month}
                 onMonthChange={setMonth}
+                captionLayout="dropdown"
+                startMonth={PICKER_START_MONTH}
+                endMonth={PICKER_END_MONTH}
                 onSelect={(selectedDate) => {
                   setDate(selectedDate)
                   setTextValue(formatDate(selectedDate, displayFormat))
