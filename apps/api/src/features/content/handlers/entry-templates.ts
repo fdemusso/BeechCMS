@@ -22,16 +22,19 @@ import {
   type LocaleConfig,
   type Seed,
   type StoredEntryTemplateValues,
+  type ValidationDetail,
 } from '@beechcms/core'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { resolveEffectivePermissions } from '../../../shared/rbac/effective-permissions'
 import { loadLocaleConfig } from '../../../shared/localization/locale-config'
 import { logActivity } from '../../../shared/services/activity-log/log-activity'
+import type { DateExpressionClock } from '../../../shared/template-grammar/date-expressions'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import { CONTENT_ERRORS } from '../constants'
 import type { AppEnv } from '../../../types'
 import type { contentEntryBodySchema } from '../crud.schema'
 import { createEntry } from './create'
+import { resolveEntryTemplateExpressions } from './entry-template-expressions'
 import { contentValidationProblem, normalizeBody } from './helpers'
 
 type AppContext = Context<AppEnv>
@@ -93,7 +96,16 @@ type PreparedValues =
   | { ok: true; stored: StoredEntryTemplateValues }
   | { ok: false; response: Response }
 
-/** Validates alias-keyed values like an entry write (required checks off) and seals them keyed by Branch ID. */
+/** The instant and zone every date expression of one request resolves against. */
+async function expressionClock(context: AppContext): Promise<DateExpressionClock> {
+  const { timezone } = await context.get('siteSettingsRepository').getAll()
+  return { nowMs: context.get('clock').now(), timeZone: timezone }
+}
+
+/**
+ * Validates alias-keyed values like an entry write (required checks off) and seals them keyed by Branch ID.
+ * Date expressions are checked on a resolved copy but stored as sent.
+ */
 async function prepareValues(
   context: AppContext,
   seed: Seed,
@@ -115,8 +127,13 @@ async function prepareValues(
     }
   }
 
+  const resolution = resolveEntryTemplateExpressions(seed, values, await expressionClock(context))
+  if (resolution.issues.length > 0) {
+    return { ok: false, response: contentValidationProblem(context, resolution.issues) }
+  }
+
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
-  const validation = validateAndSanitizeSeedPayload(seed, values, {
+  const validation = validateAndSanitizeSeedPayload(seed, resolution.values, {
     operation: 'update',
     allowNull: false,
     requireAtLeastOneValidField: false,
@@ -129,7 +146,9 @@ async function prepareValues(
   }
   if (validation.details.length > 0) return { ok: false, response: contentValidationProblem(context, validation.details) }
 
-  return { ok: true, stored: await sealEntryTemplateValues(seed, validation.data, context.get('privacyService')) }
+  const rewrittenAsSent = Object.fromEntries(resolution.rewritten.map((alias) => [alias, values[alias]]))
+  const toStore = { ...validation.data, ...rewrittenAsSent }
+  return { ok: true, stored: await sealEntryTemplateValues(seed, toStore, context.get('privacyService')) }
 }
 
 /** Projects a record into the alias-keyed shape the authoring caller is allowed to see. */
@@ -159,18 +178,21 @@ function confidentialEntriesOf(seed: Seed, stored: StoredEntryTemplateValues): S
 
 /**
  * The one place a stored template becomes values for an actor who may use it (content:read AND content:create,
- * already enforced by the route). Sprint 3 resolves dynamic expressions here, and nowhere else.
+ * already enforced by the route). Date expressions resolve here, and nowhere else. `issues` can only come from
+ * a field whose type or format changed after save, since save refuses every other unresolvable expression.
  */
 async function openEntryTemplateForUse(context: AppContext, seed: Seed, record: EntryTemplateRecord): Promise<{
   values: Record<string, unknown>
+  issues: ValidationDetail[]
   localeConfig: LocaleConfig | undefined
 }> {
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
-  const { values } = await openEntryTemplateValues(seed, record.values, context.get('privacyService'), {
+  const opened = await openEntryTemplateValues(seed, record.values, context.get('privacyService'), {
     canReadConfidential: true,
     localeConfig,
   })
-  return { values, localeConfig }
+  const { values, issues } = resolveEntryTemplateExpressions(seed, opened.values, await expressionClock(context))
+  return { values, issues, localeConfig }
 }
 
 export async function listEntryTemplatesHandler(context: Context<AppEnv, '/:slug/entry-templates'>) {
@@ -258,7 +280,7 @@ export async function prefillEntryTemplateHandler(context: Context<AppEnv, '/:sl
   })
   const prefill: EntryTemplatePrefill = {
     values: check.values,
-    issues: check.issues,
+    issues: [...opened.issues, ...check.issues],
     allValuesDiscarded: Object.keys(record.values).length > 0 && Object.keys(check.values).length === 0,
   }
   return context.json(prefill, 200)
@@ -275,7 +297,11 @@ export async function createEntryFromTemplateHandler(
   if (!record) return templateNotFound(context)
 
   const opened = await openEntryTemplateForUse(context, seed, record)
-  return createEntry(context, seed, { ...opened.values, ...normalizeBody(context.req.valid('json')) })
+  const body = normalizeBody(context.req.valid('json'))
+  const blocking = opened.issues.filter((issue) => !(issue.field.split('.')[0]! in body))
+  if (blocking.length > 0) return contentValidationProblem(context, blocking)
+
+  return createEntry(context, seed, { ...opened.values, ...body })
 }
 
 export async function deleteEntryTemplateHandler(context: Context<AppEnv, '/:slug/entry-templates/:templateId'>) {

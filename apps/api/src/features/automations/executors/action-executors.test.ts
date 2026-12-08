@@ -16,7 +16,7 @@ function makeCtx(overrides: Partial<ActionContext> = {}): ActionContext {
   const entry: Record<string, unknown> = entryOverride ?? { id: 'entry-1', title: 'Test Entry', status: 'published' }
   const context = contextOverride ?? {
     triggerEntry: entry,
-    lookup(parsed: import('../evaluator/template-grammar').ParsedKey, onMissing?: (f: string) => void) {
+    lookup(parsed: import('../../../shared/template-grammar/template-grammar').ParsedKey, onMissing?: (f: string) => void) {
       if (parsed.kind === 'simple') {
         const val = entry[parsed.path]
         if (val == null && onMissing) onMissing(parsed.path)

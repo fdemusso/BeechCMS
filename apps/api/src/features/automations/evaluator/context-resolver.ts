@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { Automation } from '@beechcms/core'
-import type { AutomationContextSelector, ParsedKey } from './template-grammar'
+import type { AutomationContextSelector, ParsedKey } from '../../../shared/template-grammar/template-grammar'
 import { resolvePath } from '../engine/automation-runner.utils'
 import { resolveVarAccess } from './var-access-resolver'
 import { numericValue } from './numeric'

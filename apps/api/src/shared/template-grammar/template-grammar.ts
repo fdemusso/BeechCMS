@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Pure template-key parser for the automation template engine.
+ * Pure template-key parser shared by the automation engine and entry template date expressions.
  *
  * Grammar (Sprint 6):
  *   simple:  {{title}}, {{author.name}}

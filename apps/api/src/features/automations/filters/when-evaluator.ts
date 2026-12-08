@@ -4,7 +4,7 @@
 
 import type { WhenNode, WhenPredicate, WhenGroup, WhenOperand } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
-import { parseTemplateKey } from '../evaluator/template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 import { numericValue } from '../evaluator/numeric'
 
 export function evaluateWhen(

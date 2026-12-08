@@ -655,7 +655,7 @@ Authorization: Bearer eyJ...
 
 ## Entry Templates {#entry-templates}
 
-An entry template is a shared, named set of pre-filled values for one content type. Templates are used through the prefill and create-from-template routes below. Values are literal: a `{{…}}` inside a text value is stored as text.
+An entry template is a shared, named set of pre-filled values for one content type. Templates are used through the prefill and create-from-template routes below. Text and date values may hold date expressions, resolved when the template is used (see **Date expressions**).
 
 Entry templates are not Seed Builder seed templates: those scaffold a whole content type, an entry template only holds field values for entries of an existing one.
 
@@ -720,6 +720,50 @@ The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `
 
 Confidential values are applied decrypted. The caller holds `content:read` and `content:create` by construction.
 
+**Date expressions**
+
+| Token | Resolves to |
+|---|---|
+| `{{today}}` | The calendar date in the site timezone, `YYYY-MM-DD` |
+| `{{today+N}}`, `{{today-N}}` | The same date shifted by `N` calendar days (`N` ≤ 9999) |
+| `{{now}}` | The current instant in UTC, `YYYY-MM-DDTHH:mm:ssZ` |
+
+- **Where they are allowed:** in a `date` field the expression must be the whole value; in a `text` field it may sit inside other text, and each locale of a localized text resolves on its own. Any other field type refuses them, including inside JSON, rich text and repeater values.
+- **Precision:**
+
+  | Field | `{{today}}` / `{{today±N}}` | `{{now}}` |
+  |---|---|---|
+  | `text` | date | instant |
+  | `date` with `format: 'datetime'` | date | instant |
+  | other `date` | date | date |
+
+- **Timezone:** `today` uses `site_settings.timezone` and falls back to UTC when the zone is unknown. `now` is always UTC. Offsets are calendar days, so a daylight-saving change never shifts them.
+- **Escape:** `\{{` is a literal `{{`. In JSON it is written `"\\{{"`. It is the only escape. Any other `{{` in a text or date value that is not a date expression is refused.
+- **When they resolve:** authoring reads (`GET`, `POST` and `PATCH` responses) return expressions as written. `prefill` and `POST …/entries` resolve them at the moment of the call. Save checks them against the field, so a result that cannot fit (too long, wrong type) is refused with `400`.
+- **Errors:** a refused save answers `400 content-validation-failed`, and `errors[].expected` is one of:
+
+  | `expected` | Meaning |
+  |---|---|
+  | `entry-template-expression` | Malformed placeholder, or a key that is not a date expression. `received` is the offending fragment |
+  | `entry-template-expression-field` | A date expression in a field type that takes none. `received` is the field type |
+  | `entry-template-expression-whole-value` | A date field holding an expression plus other text |
+
+  If a field changes type after save, `prefill` leaves the value out and lists it in `issues` with the same tokens; `POST …/entries` answers `400` unless the body overrides that field.
+
+```json
+{ "name": "Weekly report", "values": { "title": "Weekly report {{today}}", "publish_on": "{{today+7}}" } }
+```
+
+`GET …/prefill` on 2026-03-29, site timezone `Europe/Rome`:
+
+```json
+{
+  "values": { "title": "Weekly report 2026-03-29", "publish_on": "2026-04-05" },
+  "issues": [],
+  "allValuesDiscarded": false
+}
+```
+
 **Rules**
 
 - A template may be partial, or empty: required fields are not enforced. Values are validated like an entry write.
@@ -734,7 +778,7 @@ Confidential values are applied decrypted. The caller holds `content:read` and `
 |---|---|---|
 | `400` | `content-invalid-body` | Body is not JSON |
 | `400` | `content-invalid-json` | Body of `POST …/entries` is not JSON |
-| `400` | `content-validation-failed` | A value does not fit its field type |
+| `400` | `content-validation-failed` | A value does not fit its field type, or a date expression is invalid or misplaced |
 | `403` | `forbidden` (`error`) | Caller lacks `content:create` or `content:read` on the seed (use routes) |
 | `403` | `content-entry-template-confidential-forbidden` | Confidential value sent without `content:read` and `content:create` |
 | `404` | `content-seed-not-found` | Seed slug not found |

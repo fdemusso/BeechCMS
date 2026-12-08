@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { ResolvedContext } from '../evaluator/context-resolver'
-import { parseTemplateKey } from '../evaluator/template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 
 /** `html` for mail markup; `json` for webhook string values; `none` for plain-text and data sinks. */
 type InterpolateEscape = 'html' | 'json' | 'none'
