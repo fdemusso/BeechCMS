@@ -8,11 +8,21 @@
  *
  * @see docs/media-engine.md
  */
-import type { Seed } from '@beechcms/core'
+import type { Branch, Seed } from '@beechcms/core'
+
+/**
+ * Branch types that can hold a media URL. A rich text body or a JSON value can embed a media URL as freely as a
+ * file branch, and a repeater stores its items as JSON.
+ */
+export const MEDIA_BEARING_BRANCH_TYPES: ReadonlySet<Branch['type']> = new Set(['file', 'richtext', 'json', 'repeater'])
+
+// Storage keys never contain these characters, so they end a key inside JSON escapes and comma lists.
+// `?` and `#` end it too: a transform URL (`/api/media/KEY?w=320`) maps to KEY.
+const MEDIA_KEY_CLASS = '[^?#\\s"\'`<>()[\\\\\\]{},]+'
 
 /** Pattern per estrarre la chiave R2 da URL in formato /api/media/KEY */
-const MEDIA_URL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/
-const MEDIA_URL_GLOBAL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/g
+const MEDIA_URL_PATTERN = new RegExp(`/api/media/(${MEDIA_KEY_CLASS})`)
+const MEDIA_URL_GLOBAL_PATTERN = new RegExp(`/api/media/(${MEDIA_KEY_CLASS})`, 'g')
 
 function safeDecodeKey(rawKey: string): string | null {
   try {
@@ -40,7 +50,7 @@ export function extractMediaKey(mediaUrl: string, cdnUrl?: string): string | nul
       const cdnPathPrefix = cdnParsed.pathname.replace(/\/+$/, '')
       const cdnPrefix = `${cdnOrigin}${cdnPathPrefix}/`
       const escapedPrefix = cdnPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const cdnRegex = new RegExp(`${escapedPrefix}+([^?#\\s"'\`<>()[\\\\\\]{}]+)`)
+      const cdnRegex = new RegExp(`${escapedPrefix}+(${MEDIA_KEY_CLASS})`)
       const match = cdnRegex.exec(urlStr)
       if (match) {
         const key = match[1].replace(/^\/+/, '')
@@ -79,7 +89,7 @@ function collectMediaKeysRecursive(value: unknown, collectedKeys: Set<string>, c
         const cdnPathPrefix = cdnParsed.pathname.replace(/\/+$/, '')
         const cdnPrefix = `${cdnOrigin}${cdnPathPrefix}/`
         const escapedPrefix = cdnPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        const cdnRegex = new RegExp(`${escapedPrefix}+([^?#\\s"'\`<>()[\\\\\\]{}]+)`, 'g')
+        const cdnRegex = new RegExp(`${escapedPrefix}+(${MEDIA_KEY_CLASS})`, 'g')
         for (const match of value.matchAll(cdnRegex)) {
           const key = safeDecodeKey(match[1].replace(/^\/+/, ''))
           if (key) collectedKeys.add(key)
@@ -113,7 +123,7 @@ function collectMediaKeysRecursive(value: unknown, collectedKeys: Set<string>, c
 
 /**
  * Estrae tutte le chiavi R2 dal data di un'entry.
- * Cerca nei campi `file` (stringa URL), `json` (array/oggetto con URL) e `repeater` (array di record).
+ * Cerca nei campi `file` (stringa URL), `richtext` (corpo con URL incorporati), `json` (array/oggetto con URL) e `repeater` (array di record).
  * Il data è in formato DB o deserializzato (chiavi = branch alias).
  *
  * @param seed - Schema del tipo di contenuto
@@ -128,7 +138,7 @@ export function extractMediaKeysFromData(
 ): string[] {
   const r2Keys = new Set<string>()
   for (const branch of seed.branches) {
-    if (branch.type !== 'file' && branch.type !== 'json' && branch.type !== 'repeater') continue
+    if (!MEDIA_BEARING_BRANCH_TYPES.has(branch.type)) continue
     const fieldValue = Object.hasOwn(entryData, branch.alias) ? entryData[branch.alias] : undefined
     if (fieldValue == null) continue
     collectMediaKeysRecursive(fieldValue, r2Keys, cdnUrl)

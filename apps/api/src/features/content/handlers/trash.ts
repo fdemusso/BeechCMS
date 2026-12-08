@@ -7,7 +7,7 @@ import type { z } from 'zod'
 import { EntryNotFoundError, resolveRetentionDays, type ActorContext } from '@beechcms/core'
 import { toEntryEnvelope } from '../../../shared/policies/apply-policies'
 import { deleteR2Objects } from '../../../shared/storage/upload'
-import { withoutEntryTemplateMedia } from '../../../shared/storage/entry-template-media'
+import { withoutReferencedMedia } from '../../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { parsePositiveInt } from '../../../shared/utils/query-utils'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
@@ -145,10 +145,10 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
 
   const cdnUrl = context.env.MEDIA_CDN_URL
   try {
-    const allKeys = await withoutEntryTemplateMedia(
+    // The guard scans after bulkPurge committed, so a file shared only among the purged rows is deleted.
+    const allKeys = await withoutReferencedMedia(
       rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl)),
-      context.get('entryTemplateRepository'),
-      cdnUrl,
+      context.get('mediaUsageRepository'),
     )
     if (allKeys.length > 0) await deleteR2Objects(context, allKeys)
   } catch (error) {

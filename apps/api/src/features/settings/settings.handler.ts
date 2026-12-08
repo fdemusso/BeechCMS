@@ -420,8 +420,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const totalStorageUsedBytes = await statsRepo.getStorageUsage()
     const totalFileCount = await mediaRepo.count()
 
-    const registeredSeeds = context.get('seedRegistry').all()
-    const referencedMediaKeys = await context.get('contentScanRepository').getReferencedMediaKeys(registeredSeeds)
+    const { references } = await context.get('mediaUsageRepository').scan()
 
     const orphans: Awaited<ReturnType<typeof mediaRepo.list>>['items'] = []
     let orphanTotal = 0
@@ -429,7 +428,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     for (let mediaOffset = 0; mediaOffset < totalFileCount; mediaOffset += STORAGE_MEDIA_SCAN_BATCH) {
       const { items } = await mediaRepo.list({ limit: STORAGE_MEDIA_SCAN_BATCH, offset: mediaOffset })
       for (const mediaFile of items) {
-        if (referencedMediaKeys.has(mediaFile.key)) continue
+        if (references.has(mediaFile.key)) continue
         if (orphanTotal >= offset && orphans.length < limit) orphans.push(mediaFile)
         orphanTotal++
         orphanBytes += mediaFile.size_bytes
@@ -473,8 +472,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       return context.json({ type: 'settings-storage-orphan-forbidden', keys: foreignKeys }, 403)
     }
 
-    const referencedMediaKeys = await context.get('contentScanRepository').getReferencedMediaKeys(context.get('seedRegistry').all(), { fresh: true })
-    const referencedKeys = selectedKeys.filter(key => referencedMediaKeys.has(key))
+    const { references } = await context.get('mediaUsageRepository').scan({ fresh: true })
+    const referencedKeys = selectedKeys.filter(key => references.has(key))
     if (referencedKeys.length > 0) {
       return context.json({ type: 'settings-storage-orphan-referenced', keys: referencedKeys }, 409)
     }

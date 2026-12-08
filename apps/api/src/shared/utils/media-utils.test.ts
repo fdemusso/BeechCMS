@@ -201,6 +201,21 @@ describe('extractMediaKeysFromData', () => {
 
 
 
+describe('extractMediaKeysFromData with a rich text branch', () => {
+  it('collects a key from a rich text branch', () => {
+    const seed: Seed = {
+      slug: 'posts',
+      label: 'Post',
+      displayNameAlias: 'title',
+      branches: [{ id: 'br_01', alias: 'body', type: 'richtext', label: 'Body' }],
+    }
+
+    const keys = extractMediaKeysFromData(seed, { body: '<p><img src="/api/media/embedded.png?w=320"></p>' })
+
+    expect(keys).toEqual(['embedded.png'])
+  })
+})
+
 // ─── extractMediaKeysFromValue ──────────────────────────────────────────────
 
 describe('extractMediaKeysFromValue', () => {
@@ -219,5 +234,15 @@ describe('extractMediaKeysFromValue', () => {
   it('returns no keys for null and for strings without a media URL', () => {
     expect(extractMediaKeysFromValue(null)).toEqual([])
     expect(extractMediaKeysFromValue('plain text, no media')).toEqual([])
+  })
+
+  it('stops a key at a backslash and at a comma', () => {
+    // A JSON-escaped string ends in `\"` and a list is comma-separated: neither may glue onto the key.
+    const escaped = '{\\"src\\":\\"/api/media/escaped.png\\"}'
+    const list = '/api/media/first.png,/api/media/second.png'
+
+    const keys = [...extractMediaKeysFromValue(escaped), ...extractMediaKeysFromValue(list)]
+
+    expect(keys).toEqual(['escaped.png', 'first.png', 'second.png'])
   })
 })

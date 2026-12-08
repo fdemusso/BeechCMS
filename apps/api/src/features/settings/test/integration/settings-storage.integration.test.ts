@@ -4,7 +4,8 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { CANONICAL_USERS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { defineSeed } from '@beechcms/core'
+import { CANONICAL_SEEDS, CANONICAL_USERS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -22,7 +23,50 @@ const DRAFT_KEY = 'draft-only.png'
 const AVATAR_KEY = 'avatar-user.png'
 const RICHTEXT_KEY = 'richtext-img.png'
 const TEMPLATE_KEY = 'template-cover.png'
+const REPEATER_KEY = 'repeater-slide.png'
+const ARCHIVED_KEY = 'archived-entry.png'
+const CDN_KEY = 'cdn-form.png'
+const VAULT_KEY = 'vault-file.png'
+const CDN_URL = 'https://cdn.example.com/media'
+const PRIVACY_MASTER_KEY = 'test-master-key-32-chars-long!!'
 const CONTENT_DELETER_ROLE_ID = 'c7d8e9f0-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
+
+// The canonical set has no repeater or confidential file field, so the suite declares its own.
+const galleryUnderTest = defineSeed({
+  slug: 'storage_gallery',
+  label: 'Storage Gallery',
+  displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    {
+      id: 'br_02',
+      alias: 'slides',
+      label: 'Slides',
+      type: 'repeater',
+      fields: [{ id: 'br_03', alias: 'image_url', label: 'Image URL', type: 'text' }],
+    },
+  ],
+})
+
+const vaultUnderTest = defineSeed({
+  slug: 'storage_vault',
+  label: 'Storage Vault',
+  displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'secret_file', label: 'Secret file', type: 'file', policies: { classification: 'confidential' } },
+  ],
+})
+
+const archiveUnderTest = defineSeed({
+  slug: 'storage_archive',
+  label: 'Storage Archive',
+  displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'image', label: 'Image', type: 'file' },
+  ],
+})
 
 describe('settings slice — storage (real D1)', () => {
   let harness: TestHarness
@@ -64,6 +108,11 @@ describe('settings slice — storage (real D1)', () => {
     if (template.status !== 201) throw new Error(`template create returned ${template.status}: ${await template.text()}`)
   }
 
+  async function createEntryIn(seedSlug: string, fields: Record<string, unknown>): Promise<void> {
+    const created = await admin.post(`/api/content/${seedSlug}`, { title: 'Holder', ...fields })
+    if (created.status !== 201) throw new Error(`content create returned ${created.status}: ${await created.text()}`)
+  }
+
   async function countTracked(keys: string[]): Promise<number> {
     const row = await harness.db.prepare(
       `SELECT COUNT(*) AS total FROM media_objects WHERE key IN (${keys.map(() => '?').join(', ')})`
@@ -82,12 +131,13 @@ describe('settings slice — storage (real D1)', () => {
     await env.DB.prepare('DELETE FROM roles WHERE is_system = 0').run()
     harness = await createTestHarness({
       db: env.DB,
-      env: { MEDIA_BUCKET: env.MEDIA_BUCKET },
+      seeds: [...CANONICAL_SEEDS, galleryUnderTest, vaultUnderTest, archiveUnderTest],
+      env: { MEDIA_BUCKET: env.MEDIA_BUCKET, MEDIA_CDN_URL: CDN_URL, PRIVACY_MASTER_KEY },
       createApp: authProviders => createBeechApp({ seeds: [], authProviders }),
     })
     admin = await harness.asUser('admin')
     await harness.db.prepare('DELETE FROM media_objects').run()
-    await env.MEDIA_BUCKET.delete([ORPHAN_KEY, DRAFT_KEY, AVATAR_KEY, RICHTEXT_KEY, TEMPLATE_KEY])
+    await env.MEDIA_BUCKET.delete([ORPHAN_KEY, DRAFT_KEY, AVATAR_KEY, RICHTEXT_KEY, TEMPLATE_KEY, REPEATER_KEY, ARCHIVED_KEY, CDN_KEY, VAULT_KEY])
     await harness.db.prepare('UPDATE users SET avatar_url = NULL').run()
     await harness.db.prepare("UPDATE system_stats SET value = '1000' WHERE id = 'total_storage_bytes'").run()
     // The 51st upload lies beyond the old fixed 50-row scan.
@@ -197,6 +247,48 @@ describe('settings slice — storage (real D1)', () => {
       expect(body.orphanTotal).toBe(51)
       expect(body.orphans.map(file => file.key)).not.toContain(TEMPLATE_KEY)
     })
+
+    it('excludes a file referenced only inside a repeater field from the orphans', async () => {
+      await trackMedia(REPEATER_KEY, 5)
+      // The old scan read file, richtext and json columns only, so a repeater column hid its files.
+      await createEntryIn('storage_gallery', { slides: [{ image_url: `http://localhost/api/media/${REPEATER_KEY}` }] })
+
+      const response = await admin.get('/api/settings/storage')
+
+      expect(response.status).toBe(200)
+      const body = await response.json<StorageBody>()
+      expect(body.orphanTotal).toBe(51)
+      expect(body.orphans.map(file => file.key)).not.toContain(REPEATER_KEY)
+    })
+
+    it('excludes a file referenced only by an entry of a soft-deleted seed from the orphans', async () => {
+      // The old scan listed active seeds only, so a soft-deleted seed's file showed as an orphan and could be deleted for good.
+      await trackMedia(ARCHIVED_KEY, 5)
+      await createEntryIn('storage_archive', { image: `http://localhost/api/media/${ARCHIVED_KEY}` })
+      await harness.db.prepare("UPDATE seeds SET source = 'runtime' WHERE slug = 'storage_archive'").run()
+      const softDeleted = await admin.delete('/api/seeds/storage_archive')
+      if (softDeleted.status !== 200) throw new Error(`seed soft delete returned ${softDeleted.status}: ${await softDeleted.text()}`)
+
+      const response = await admin.get('/api/settings/storage')
+
+      expect(response.status).toBe(200)
+      const body = await response.json<StorageBody>()
+      expect(body.orphanTotal).toBe(51)
+      expect(body.orphans.map(file => file.key)).not.toContain(ARCHIVED_KEY)
+    })
+
+    it('excludes a file referenced only in CDN form from the orphans', async () => {
+      // The old matcher only recognised `/api/media/` URLs, so a reference written with `MEDIA_CDN_URL` showed its file as an orphan.
+      await trackMedia(CDN_KEY, 5)
+      await createEntryIn('posts', { image: `${CDN_URL}/${CDN_KEY}` })
+
+      const response = await admin.get('/api/settings/storage')
+
+      expect(response.status).toBe(200)
+      const body = await response.json<StorageBody>()
+      expect(body.orphanTotal).toBe(51)
+      expect(body.orphans.map(file => file.key)).not.toContain(CDN_KEY)
+    })
   })
 
   describe('POST /api/settings/storage/orphans/delete', () => {
@@ -268,6 +360,21 @@ describe('settings slice — storage (real D1)', () => {
       expect(body).toEqual({ type: 'settings-storage-orphan-referenced', keys: [RICHTEXT_KEY] })
       expect(await env.MEDIA_BUCKET.head(RICHTEXT_KEY)).not.toBeNull()
       expect(await countTracked([RICHTEXT_KEY])).toBe(1)
+      expect(await storageCounter()).toBe(1000)
+    })
+
+    it('refuses to delete a key held only by a confidential file field', async () => {
+      await trackMedia(VAULT_KEY, 5)
+      // Confidential values are stored encrypted, so the old scan could not see a URL inside them.
+      await createEntryIn('storage_vault', { secret_file: `http://localhost/api/media/${VAULT_KEY}` })
+
+      const response = await admin.post('/api/settings/storage/orphans/delete', { keys: [VAULT_KEY] })
+
+      expect(response.status).toBe(409)
+      const body = await response.json<{ type: string; keys: string[] }>()
+      expect(body).toEqual({ type: 'settings-storage-orphan-referenced', keys: [VAULT_KEY] })
+      expect(await env.MEDIA_BUCKET.head(VAULT_KEY)).not.toBeNull()
+      expect(await countTracked([VAULT_KEY])).toBe(1)
       expect(await storageCounter()).toBe(1000)
     })
 

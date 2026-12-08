@@ -89,7 +89,7 @@ const statsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * GET /stats/media-library - Lists all files present in R2:
-   * combines media_objects (tracked uploads) + /api/media/ URLs found in file columns of each seed
+   * combines media_objects (tracked uploads) + every key the media usage scan references
    */
   .get('/stats/media-library', zodQuery(mediaLibraryQuerySchema), async (context) => {
     try {
@@ -111,12 +111,10 @@ const statsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
             allItems.push({ ...mediaRow, url: mediaUrl(mediaBaseUrl, mediaRow.key) })
         }
 
-        // 2. /api/media/ URLs in the file columns of each seed (v0.4.0 — real columns)
-        const seeds = context.get('seedRegistry').all()
-        const contentScanRepository = context.get('contentScanRepository')
-        const referencedKeysFromContent = await contentScanRepository.getReferencedMediaKeys(seeds)
+        // 2. Keys the usage index references that the library does not track
+        const usageIndex = await context.get('mediaUsageRepository').scan()
 
-        for (const key of referencedKeysFromContent) {
+        for (const key of usageIndex.references.keys()) {
             if (trackedKeys.has(key)) continue
             trackedKeys.add(key)
             const filename = key.replace(/^\d+-/, '')
@@ -150,7 +148,6 @@ const statsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .get('/stats/unused-media', async (context) => {
     try {
         const mediaRepository = context.get('mediaRepository')
-        const seeds = context.get('seedRegistry').all()
 
         // All tracked media keys
         const mediaRows = await listAllTrackedMedia(mediaRepository)
@@ -159,14 +156,12 @@ const statsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
             return context.json({ items: [] }, 200)
         }
 
-        // Collect all referenced keys in the file columns of each seed
-        const contentScanRepository = context.get('contentScanRepository')
-        const referencedKeys = await contentScanRepository.getReferencedMediaKeys(seeds)
+        const usageIndex = await context.get('mediaUsageRepository').scan()
 
         // Every item carries the url it is served from, like media-library: the widget renders it as an <img src>.
         const mediaBaseUrl = resolveMediaBaseUrl(context)
         const unusedMedia = mediaRows
-            .filter(mediaItem => !referencedKeys.has(mediaItem.key))
+            .filter(mediaItem => !usageIndex.references.has(mediaItem.key))
             .map(mediaItem => ({ ...mediaItem, url: mediaUrl(mediaBaseUrl, mediaItem.key) }))
         return context.json({ items: unusedMedia }, 200)
     } catch (error) {

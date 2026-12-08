@@ -96,8 +96,8 @@ function buildApp(mocks: any = {}) {
       all: vi.fn().mockReturnValue([{ slug: 'posts' }]),
     })
 
-    c.set('contentScanRepository', mocks.contentScanRepository ?? {
-      getReferencedMediaKeys: vi.fn().mockResolvedValue(new Set(['media/img1.png'])),
+    c.set('mediaUsageRepository', mocks.mediaUsageRepository ?? {
+      scan: vi.fn().mockResolvedValue({ references: new Map([['media/img1.png', []]]) }),
     })
 
     c.set('hashProvider', mocks.hashProvider ?? {

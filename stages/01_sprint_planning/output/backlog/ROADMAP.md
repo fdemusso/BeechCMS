@@ -1,0 +1,145 @@
+# ROADMAP — Media Library
+
+Source brief: `stages/00_ideation/output/feature_brief.md` (a file explorer over every tracked file: folders,
+search, "used by", safe single and bulk deletion, a picker in the media field, granular global media permissions,
+agent parity). Planned: 2026-12-08. Graph state at planning time: 34 803 nodes, 51 214 edges, 3 296 communities.
+
+The feature crosses boundaries that must merge in order. First, one usage detection that every read, delete and
+purge path shares. Then the media permissions that every new route is gated by. Then the folders and listing API,
+then the "used by" and single deletion path. Then the library page, its detail and cleanup surfaces, and the
+picker. Only the sprint marked **NEXT** has a detailed plan. The others stay roadmap entries until their turn, and
+their Task Details will be written against the codebase that exists then.
+
+Rollout invariant across the whole series: until Sprint 5 ships, no dashboard surface changes except the role editor
+(Sprint 2). The API sprints add routes with no dashboard consumer, so a half-shipped state is invisible to editors.
+The routes the dashboard uses today (`/api/upload/*`, `/api/settings/storage*`, `/api/content/stats/media-library`,
+`/api/content/stats/unused-media`) keep their URLs and response shapes until the sprint that migrates their consumers
+retires them (Sprint 6).
+
+---
+
+## 1. `MediaUsageDetection` — **NEXT** (planned 2026-12-08: `output/MediaUsageDetection.md`)
+
+- **Goal:** one usage detection, with the source of every reference, shared by the storage report, the media stats
+  and every purge path; purges never delete a file that anything else still uses.
+- **Deliverables summary:** core `IMediaUsageRepository` + `MediaReference` / `MediaUsageIndex` (replace
+  `IContentScanRepository`); `D1MediaUsageRepository` scanning live and draft tables of active and soft-deleted seeds,
+  with confidential values and sealed template values decrypted, repeater columns included, CDN and transform URLs
+  understood, and references attributed (entry + fields + live/draft/trash, template, avatar); cached wrapper keyed
+  on the seed registry version; shared purge guard `withoutReferencedMedia` replacing `withoutEntryTemplateMedia` in
+  the single purge, bulk purge, retention sweep and seed purge; one extractor and one media-bearing branch-type set;
+  settings storage report, orphan delete and media stats moved onto the new contract with unchanged responses;
+  `listAllStoredValues` removed; media engine reference doc corrected.
+- **Depends on:** nothing.
+
+## 2. `MediaPermissions`
+
+- **Goal:** media is its own global-only permission surface; nobody loses access they have today.
+- **Deliverables summary:** five permissions in the closed vocabulary (`media:read`, `media:upload`,
+  `media:organize`, `media:delete`, `media:delete_any`), evaluated at the global scope only; migration widening the
+  `role_permissions` CHECK and backfilling every role (global `content:read/create/update/delete` →
+  `media:read/upload/organize/delete`; roles holding global `manage_users` also get `media:delete_any`; SuperAdmin
+  gets all five); the existing media routes re-gated (`/api/upload` presign/confirm/dev upload → `media:upload`,
+  download URL → `media:read`, delete → `media:delete` with the handler's owner check lifted by `media:delete_any`
+  instead of `manage_users`, orphan delete idem, media stats → `media:read`); `SCOPE_GRANT_REQUIREMENTS` for
+  `media:read` / `media:write` remapped (the OAuth scopes stay); anti-escalation unchanged; role editor permission
+  matrix + translations in the five locales; dashboard gates of the home media widgets; RBAC docs and catalog
+  summaries. The existing permission matrix tests are extended.
+- **Depends on:** Sprint 1 (ordered first because it fixes live data loss; no code dependency).
+
+## 3. `MediaFoldersApi`
+
+- **Goal:** files can be listed, searched, filtered, sorted, renamed and organized in virtual folders through the
+  API and MCP, without any key, object or URL changing.
+- **Deliverables summary:** migration adding `media_folders` (name 1..80, unique among siblings case-insensitive,
+  parent, bounded depth and count) and `media_objects.display_name` / `folder_id` (existing rows at the root,
+  keys untouched); core contracts for folders and the library listing (cursor pagination, ties broken by key, every
+  sort; search on display name and original file name across folders with folder path; type filter; per-folder
+  direct file count); routes for list, folder create/rename/move/delete (empty only, cycle refusal, the file wins a
+  concurrent delete), file rename and atomic bulk move; RBAC rows (`media:read`, `media:organize`), catalog entries,
+  activity under `media` (bulk logged once with a count), docs.
+- **Depends on:** Sprint 2 (route gates).
+
+## 4. `MediaUsageAndDeleteApi`
+
+- **Goal:** the API answers "where is this file used" and owns one deletion path with one set of checks.
+- **Deliverables summary:** "used by" for one file and usage counts for a listing page from Sprint 1's index,
+  with entry titles, field, live/draft/trash, templates and avatars, and sources in seeds the actor cannot read
+  reported as a count only; the `unused` listing filter with exact total count and size; one deletion path for
+  single and bulk (bounded count, validated as a whole: existence, ownership by `media:delete` / `media:delete_any`,
+  usage; refused with the usage list unless confirmed; usage re-read fresh before deleting and reported if it
+  changed; per-file outcome with tracking rows and the storage counter consistent); `DELETE /api/upload/:key` and
+  the orphan delete delegate to it (their URLs stay until Sprint 6); catalog entries (destructive operations use the
+  catalog's confirmation), activity, docs.
+- **Depends on:** Sprints 1, 2 and 3.
+
+## 5. `MediaLibraryDashboard`
+
+- **Goal:** an editor browses, searches, uploads to and organizes the library from a sidebar page.
+- **Deliverables summary:** lazily loaded page and route, sidebar entry and command palette entry gated by
+  `media:read`; folder tree + breadcrumb; grid (image transform thumbnails, type icons) and list views with the
+  per-viewer choice in browser storage; search, type filter and sort; drag-and-drop presigned upload to the current
+  folder with per-file progress and per-file refusal; folder create/rename/move/delete; multi-select and move,
+  including dragging files onto a tree folder; display-name rename; every empty, loading and error state; i18n in
+  the five locales; design system contract in full.
+- **Depends on:** Sprint 3.
+
+## 6. `MediaLibraryCleanupDashboard`
+
+- **Goal:** the library is the one place to inspect, delete and clean up files, and the old storage surfaces
+  converge on it.
+- **Deliverables summary:** detail panel (preview of image, video, audio and PDF; metadata; copy URL; download;
+  "used by"); single and bulk delete with the in-use warning and the permanent-deletion confirmation; the `Unused`
+  filter with total size; the storage meter in the library; the Settings storage section keeps the meter and points
+  to the library; the home media widgets rebuilt on library data; the retired routes (`/api/settings/storage/orphans/delete`,
+  `/api/content/stats/media-library`, `/api/content/stats/unused-media`, and the old delete URL if nothing else uses
+  it) removed from the API, the permission table and the catalog in the same change, with their tests migrated.
+- **Depends on:** Sprints 4 and 5.
+
+## 7. `MediaPickerDashboard`
+
+- **Goal:** an editor chooses existing files from the library inside the media field of the entry editor.
+- **Deliverables summary:** "Choose from library" next to the field's URL and upload paths, gated by `media:read`;
+  the library component embedded without page chrome in single or multiple selection; filter by what the field
+  accepts (same acceptance check as the field, widenable only within it); upload inside the picker gated by
+  `media:upload`, selecting the confirmed file; list fields only append; the stored value keeps today's URL form;
+  a file deleted meanwhile fails gracefully.
+- **Depends on:** Sprint 5.
+
+---
+
+## Decisions recorded at planning time (apply to every sprint)
+
+- **Usage is detected by reading stored values, not recorded at write time** (decided 2026-12-08, Sprint 1).
+  - Entries are written by create, update, drafts, publish, import, restore, bulk update, automations, field rotation,
+    schema mutations and `runBatch`. A reference table would need every one of those paths plus a backfill, and one
+    missed path would under-report, which is data loss.
+  - A scan reads the values where they land, so it is correct by construction.
+  - Cost: one scan of the media-bearing columns per fresh decision. Reads use a 60 s per-isolate cache.
+  - If scale ever demands it, a prefiltered query can replace the full read behind the same contract.
+- **The detection covers, and only covers** (Sprint 1):
+  - live, draft and trashed entries of active and soft-deleted seeds (soft-deleted seeds are restorable);
+  - entry templates, sealed values included;
+  - users' profile pictures.
+  - It reads `file`, `richtext`, `json` and `repeater` branches (`MEDIA_BEARING_BRANCH_TYPES`).
+  - Content revisions are history, not references, the same as the deletion ledger. Counting them would keep every
+    replaced file "used" forever.
+- **Encrypted values are decrypted for the check; undecryptable means "unknown", never "unused"** (Sprint 1).
+  Confidential columns and sealed template values go through `IPrivacyService.decrypt`. Any failure, a missing key
+  included, rejects the scan, so no destructive decision proceeds. Restricted (hashed) branches are not read: a hash
+  cannot be turned back into a URL, so nothing can reach the file through it.
+- **One extractor, one branch-type set** (Sprint 1): `extractMediaKeysFromValue` understands `/api/media/<key>`,
+  the CDN form, and stops at `?`, so a transform URL maps to its file. The scan, the purge candidates and the seed
+  purge staging all use it with `MEDIA_BEARING_BRANCH_TYPES`. Purges therefore also delete unshared files embedded in
+  the purged entry's rich text, which leaked before.
+- **A reference names its source** (Sprint 1): one line per entry, with its fields and a state (`trash` if the row
+  is trashed, else `live` if the row holds the file, else `draft`); one per template; one per avatar. Sprint 4 adds
+  titles and the read-permission filter on top. The index itself is never sent to a client.
+- **Purges check usage after the purge and always fresh** (Sprint 1). The purged rows no longer exist, so a file
+  shared only among the rows of the same purge is deleted. The retention sweep checks once per run.
+- **Field rotation and key rotation do not interact with detection** (Sprint 1): the scan reads values when it runs.
+  Entry keys are never rotated (`packages/cli/src/lib/key-model.ts:24`).
+- **Media permissions are named `media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`**
+  (proposed 2026-12-08 for Sprint 2; the OAuth scopes `media:read` / `media:write` keep their names).
+- **Old routes are retired by the sprint that migrates their consumers** (Sprint 6). Sprint 4 routes them through
+  the single deletion path first, so there is never a second set of delete checks.

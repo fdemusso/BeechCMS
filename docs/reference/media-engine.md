@@ -230,7 +230,16 @@ The authenticated settings route returns storage usage (`totalBytes`, `fileCount
 
 `limitBytes` is not a capacity: R2 has no size cap of its own. It is the monthly free allowance of the Cloudflare plan (10 GB), the one reference the dashboard storage widget, the health check and the Storage settings share. `totalBytes` is the sum of the files the CMS tracks, not a measurement of the bucket. `orphanTotal` and `orphanBytes` cover the full tracked media library, while `orphans` contains only the requested page. Request the next page with `offset + orphanLimit` while that value is less than `orphanTotal`. The route scans tracked media to compute exact totals on each request; its response size remains bounded by `limit`.
 
-A file counts as referenced when a `file` field of any registered seed points to it, in a live entry or in an unpublished draft. References outside `file` fields (for example rich text embeds or external sites) are not detected. The report is therefore a list of candidates to review, and nothing is deleted automatically.
+A file counts as referenced when any of these holds its key:
+
+- a `file`, rich text, JSON or repeater field of an entry, in a live entry, an unpublished draft or a trashed entry, of an active or a soft-deleted seed;
+- a confidential field, which is decrypted for the check;
+- an entry template, including its sealed values;
+- a user's profile picture.
+
+Both the `/api/media/<key>` URL and the CDN URL form match, and a query string such as `?w=320` is ignored. Restricted fields, content revisions and external sites are not checked. If a confidential value cannot be decrypted, the check fails instead of reporting its file as unused. The report is therefore a list of candidates to review, and nothing is deleted automatically.
+
+Every purge (single, bulk, retention sweep and seed purge) deletes only the files that nothing else references. The check runs after the purge, so the purged entries no longer count; a file shared only among the purged entries is deleted with them.
 
 ## Reviewed orphan cleanup — `POST /api/settings/storage/orphans/delete`
 
@@ -246,7 +255,7 @@ Deletes orphans selected from the storage report. Requires `content:delete` at g
 |---|---|---|
 | 404 | `settings-storage-orphan-not-found` | The key is not tracked media. |
 | 403 | `settings-storage-orphan-forbidden` | The caller did not upload the file and does not hold `manage_users` at `*`. |
-| 409 | `settings-storage-orphan-referenced` | A live or draft content field, an entry template or an active avatar references the key. |
+| 409 | `settings-storage-orphan-referenced` | An entry (live, draft or trashed), an entry template or an active avatar references the key. |
 
 On success, each object is removed from the bucket and from `media_objects`. The storage counter is reduced by each file's tracked size, and the response returns the updated `totalBytes` and `fileCount`:
 

@@ -9,7 +9,7 @@ import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
 // `users` is read by exactly one query: the content scan, which scans it on every run (avatars).
-const CONTENT_SCAN_SQL = 'SELECT avatar_url FROM users'
+const CONTENT_SCAN_SQL = 'SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL'
 const REFERENCED_KEY = 'avatar-reviewed.png'
 
 describe('settings slice — storage content scan cache (real D1)', () => {
