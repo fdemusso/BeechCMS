@@ -6,6 +6,7 @@ import type { Context, MiddlewareHandler } from 'hono'
 import type { z } from 'zod'
 import {
   checkEntryTemplateFields,
+  checkEntryTemplateValuesForUse,
   createEntryTemplateInputSchema,
   hasPermission,
   isConfidentialBranch,
@@ -15,8 +16,10 @@ import {
   updateEntryTemplateInputSchema,
   validateAndSanitizeSeedPayload,
   type EntryTemplate,
+  type EntryTemplatePrefill,
   type EntryTemplateRecord,
   type EntryTemplateWriteResult,
+  type LocaleConfig,
   type Seed,
   type StoredEntryTemplateValues,
 } from '@beechcms/core'
@@ -27,7 +30,9 @@ import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import { CONTENT_ERRORS } from '../constants'
 import type { AppEnv } from '../../../types'
-import { contentValidationProblem } from './helpers'
+import type { contentEntryBodySchema } from '../crud.schema'
+import { createEntry } from './create'
+import { contentValidationProblem, normalizeBody } from './helpers'
 
 type AppContext = Context<AppEnv>
 type EntryTemplateJsonContext<S extends z.ZodType, P extends string = string> = Context<AppEnv, P, ZodJsonInput<S>>
@@ -152,6 +157,22 @@ function confidentialEntriesOf(seed: Seed, stored: StoredEntryTemplateValues): S
   )
 }
 
+/**
+ * The one place a stored template becomes values for an actor who may use it (content:read AND content:create,
+ * already enforced by the route). Sprint 3 resolves dynamic expressions here, and nowhere else.
+ */
+async function openEntryTemplateForUse(context: AppContext, seed: Seed, record: EntryTemplateRecord): Promise<{
+  values: Record<string, unknown>
+  localeConfig: LocaleConfig | undefined
+}> {
+  const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
+  const { values } = await openEntryTemplateValues(seed, record.values, context.get('privacyService'), {
+    canReadConfidential: true,
+    localeConfig,
+  })
+  return { values, localeConfig }
+}
+
 export async function listEntryTemplatesHandler(context: Context<AppEnv, '/:slug/entry-templates'>) {
   const slug = context.req.param('slug')
   const records = await context.get('entryTemplateRepository').listBySeed(slug)
@@ -220,6 +241,41 @@ export async function updateEntryTemplateHandler(
 
   logActivity(context, { action: 'update', entityType: 'entry_template', entityId: templateId, entitySlug: slug, details: { name: result.record.name } })
   return context.json(await openTemplate(context, seed, result.record, mayReadConfidential), 200)
+}
+
+export async function prefillEntryTemplateHandler(context: Context<AppEnv, '/:slug/entry-templates/:templateId/prefill'>) {
+  const slug = context.req.param('slug')
+  const seed = context.get('getSeed')(slug)
+  if (!seed) return seedNotFound(context)
+
+  const record = await context.get('entryTemplateRepository').get(slug, context.req.param('templateId'))
+  if (!record) return templateNotFound(context)
+
+  const opened = await openEntryTemplateForUse(context, seed, record)
+  const check = checkEntryTemplateValuesForUse(seed, opened.values, {
+    idGenerator: context.get('idGenerator'),
+    localeConfig: opened.localeConfig,
+  })
+  const prefill: EntryTemplatePrefill = {
+    values: check.values,
+    issues: check.issues,
+    allValuesDiscarded: Object.keys(record.values).length > 0 && Object.keys(check.values).length === 0,
+  }
+  return context.json(prefill, 200)
+}
+
+export async function createEntryFromTemplateHandler(
+  context: Context<AppEnv, '/:slug/entry-templates/:templateId/entries', ZodJsonInput<typeof contentEntryBodySchema>>,
+) {
+  const slug = context.req.param('slug')
+  const seed = context.get('getSeed')(slug)
+  if (!seed) return seedNotFound(context)
+
+  const record = await context.get('entryTemplateRepository').get(slug, context.req.param('templateId'))
+  if (!record) return templateNotFound(context)
+
+  const opened = await openEntryTemplateForUse(context, seed, record)
+  return createEntry(context, seed, { ...opened.values, ...normalizeBody(context.req.valid('json')) })
 }
 
 export async function deleteEntryTemplateHandler(context: Context<AppEnv, '/:slug/entry-templates/:templateId'>) {

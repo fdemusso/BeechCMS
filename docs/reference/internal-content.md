@@ -655,7 +655,7 @@ Authorization: Bearer eyJ...
 
 ## Entry Templates {#entry-templates}
 
-An entry template is a shared, named set of pre-filled values for one content type. This page documents the storage and management API; prefill and create-from-template arrive later. Values are literal: a `{{…}}` inside a text value is stored as text.
+An entry template is a shared, named set of pre-filled values for one content type. Templates are used through the prefill and create-from-template routes below. Values are literal: a `{{…}}` inside a text value is stored as text.
 
 Entry templates are not Seed Builder seed templates: those scaffold a whole content type, an entry template only holds field values for entries of an existing one.
 
@@ -666,6 +666,8 @@ Entry templates are not Seed Builder seed templates: those scaffold a whole cont
 | `GET /api/content/:seed/entry-templates/:templateId` | `content:update` |
 | `PATCH /api/content/:seed/entry-templates/:templateId` | `content:update` |
 | `DELETE /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `GET /api/content/:seed/entry-templates/:templateId/prefill` | `content:create` and `content:read` |
+| `POST /api/content/:seed/entry-templates/:templateId/entries` | `content:create` and `content:read` |
 
 **Request bodies**
 
@@ -699,6 +701,25 @@ The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `
 
 `EntryTemplateSummary` is the same object without `values` and `concealed`. `concealed` lists the aliases of confidential values the caller may not see.
 
+**Using a template**
+
+`GET …/prefill` answers `200` `{ values, issues, allValuesDiscarded }`. Nothing is created.
+
+```json
+{
+  "values": { "title": "Weekly digest" },
+  "issues": [{ "field": "view_count", "expected": "number", "received": "string", "message": "Expected number" }],
+  "allValuesDiscarded": false
+}
+```
+
+- `issues` items have the shape of `content-validation-failed.errors`. Values that no longer fit their field are left out and listed in `issues`. Values of deleted fields are dropped silently.
+- `allValuesDiscarded` is true when the template stored values and none survived.
+
+`POST …/entries` takes an entry write body (alias-keyed fields plus optional `slug`, `status`); send `{}` for no overrides. A body key replaces the template value for that field, all locales included. The result is validated and created exactly like `POST /api/content/:seed` and answers `201 { id }`. Required fields and stale template values not overridden fail with `400 content-validation-failed`.
+
+Confidential values are applied decrypted. The caller holds `content:read` and `content:create` by construction.
+
 **Rules**
 
 - A template may be partial, or empty: required fields are not enforced. Values are validated like an entry write.
@@ -712,7 +733,9 @@ The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `
 | Status | `type` | Cause |
 |---|---|---|
 | `400` | `content-invalid-body` | Body is not JSON |
+| `400` | `content-invalid-json` | Body of `POST …/entries` is not JSON |
 | `400` | `content-validation-failed` | A value does not fit its field type |
+| `403` | `forbidden` (`error`) | Caller lacks `content:create` or `content:read` on the seed (use routes) |
 | `403` | `content-entry-template-confidential-forbidden` | Confidential value sent without `content:read` and `content:create` |
 | `404` | `content-seed-not-found` | Seed slug not found |
 | `404` | `content-entry-template-not-found` | No such template for this seed |
@@ -722,6 +745,8 @@ The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `
 | `422` | `content-entry-template-unknown-field` | An alias the content type lacks |
 | `422` | `content-entry-template-restricted-field` | A restricted field |
 | `422` | `content-dangerous-content` | Dangerous markup in a value |
+
+Every create error of `POST /api/content/:seed` also applies to `POST …/entries`.
 
 ---
 

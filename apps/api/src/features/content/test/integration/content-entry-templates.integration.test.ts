@@ -3,8 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Content slice — integration tier. Entry templates: the five management routes against real D1 through
- * the full middleware chain. Prefill and create-from-template are out of this suite's scope.
+ * Content slice — integration tier. Entry templates: the five management routes and the two use routes
+ * (`prefill`, create-from-template) against real D1 through the full middleware chain.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -391,6 +391,248 @@ describe('content slice — entry templates (real D1)', () => {
 
       expect(response.status).toBe(404)
       expect(await countTemplates('posts')).toBe(1)
+    })
+  })
+
+  /**
+   * Overwrites the stored blob with hand-written `br_` entries. Deliberately malformed input: a field whose
+   * type changed or that was deleted after the template was saved cannot be reached through the API.
+   */
+  async function overwriteStoredValues(templateId: string, stored: Record<string, unknown>): Promise<void> {
+    await harness.db
+      .prepare('UPDATE entry_templates SET field_values = ? WHERE id = ?')
+      .bind(JSON.stringify(stored), templateId)
+      .run()
+  }
+
+  async function countPosts(): Promise<number> {
+    const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM content_posts').first<{ n: number }>()
+    return row?.n ?? -1
+  }
+
+  interface PrefillBody {
+    values: Record<string, unknown>
+    issues: Array<{ field: string }>
+    allValuesDiscarded: boolean
+  }
+  interface ValidationFailedBody { type: string; errors: Array<{ field: string }> }
+
+  describe('GET /api/content/:slug/entry-templates/:templateId/prefill', () => {
+    it('answers 200 with the template alias-keyed values, no issues and allValuesDiscarded false for an admin', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest', view_count: 7 })
+
+      const response = await admin.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<PrefillBody>()
+      expect(body).toEqual({ values: { title: 'Digest', view_count: 7 }, issues: [], allValuesDiscarded: false })
+    })
+
+    it('returns a confidential value decrypted to a holder of exactly content:read and content:create', async () => {
+      const created = await createTemplate(admin, 'et_contacts', 'Lead', { name: 'Ada', email: 'ada@example.com' })
+      const editor = await assignEditor('et_contacts', ['content:read', 'content:create'])
+
+      const response = await editor.get(`/api/content/et_contacts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<PrefillBody>()
+      expect(body.values).toEqual({ name: 'Ada', email: 'ada@example.com' })
+    })
+
+    it('leaves out a stored value that no longer fits its field, lists an issue for it and still returns the title', async () => {
+      const created = await createTemplate(admin, 'posts', 'Stale', { title: 'Kept' })
+      await overwriteStoredValues(created.id, { br_01: { v: 'Kept' }, br_05: { v: 'many' } })
+
+      const response = await admin.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<PrefillBody>()
+      expect(body.values).toEqual({ title: 'Kept' })
+      expect(body.issues.map((issue) => issue.field)).toEqual(['view_count'])
+      expect(body.allValuesDiscarded).toBe(false)
+    })
+
+    it('answers allValuesDiscarded true with empty values when every stored branch id left the seed', async () => {
+      const created = await createTemplate(admin, 'posts', 'Ghost', { title: 'Gone' })
+      await overwriteStoredValues(created.id, { br_98: { v: 'ghost' }, br_99: { v: 'ghost' } })
+
+      const response = await admin.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<PrefillBody>()
+      expect(body).toEqual({ values: {}, issues: [], allValuesDiscarded: true })
+    })
+
+    it('answers allValuesDiscarded false with empty values for a template saved empty', async () => {
+      const created = await createTemplate(admin, 'posts', 'Empty')
+
+      const response = await admin.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<PrefillBody>()
+      expect(body).toEqual({ values: {}, issues: [], allValuesDiscarded: false })
+    })
+
+    it('refuses a holder of content:create without content:read with 403 forbidden', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest' })
+      const creator = await assignEditor('posts', ['content:create'])
+
+      const response = await creator.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(403)
+      expect((await response.json<{ error: string }>()).error).toBe('forbidden')
+    })
+
+    it('refuses a holder of content:read and content:update without content:create with 403 forbidden', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest' })
+      const editor = await assignEditor('posts', ['content:read', 'content:update'])
+
+      const response = await editor.get(`/api/content/posts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(403)
+      expect((await response.json<{ error: string }>()).error).toBe('forbidden')
+    })
+
+    it('answers 404 content-entry-template-not-found for a template id of another seed', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly')
+
+      const response = await admin.get(`/api/content/et_contacts/entry-templates/${created.id}/prefill`)
+
+      expect(response.status).toBe(404)
+      expect(await problemSlug(response)).toBe('content-entry-template-not-found')
+    })
+  })
+
+  describe('POST /api/content/:slug/entry-templates/:templateId/entries', () => {
+    interface PostRow { slug: string; status: string; title: string | null; view_count: number | null }
+
+    async function postRow(id: string): Promise<PostRow | null> {
+      return harness.db
+        .prepare('SELECT slug, status, title, view_count FROM content_posts WHERE id = ?')
+        .bind(id)
+        .first<PostRow>()
+    }
+
+    it('creates an entry from the template values and answers 201 with a UUIDv4 id', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest', view_count: 7 })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      expect(body.id).toMatch(UUID_V4_PATTERN)
+      const row = await postRow(body.id)
+      expect(row?.title).toBe('Digest')
+      expect(row?.view_count).toBe(7)
+    })
+
+    it('lets a body value replace the template value for the same alias and keeps the other template values', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest', view_count: 7 })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, { title: 'Override' })
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      const row = await postRow(body.id)
+      expect(row?.title).toBe('Override')
+      expect(row?.view_count).toBe(7)
+    })
+
+    it('applies slug and status from the body', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest' })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, { slug: 'from-template', status: 'review' })
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      const row = await postRow(body.id)
+      expect(row?.slug).toBe('from-template')
+      expect(row?.status).toBe('review')
+    })
+
+    it('refuses with 400 content-validation-failed when the required title is in neither the template nor the body', async () => {
+      const created = await createTemplate(admin, 'posts', 'No title', { view_count: 1 })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(400)
+      const body = await response.json<ValidationFailedBody>()
+      expect(body.errors.map((error) => error.field)).toContain('title')
+      expect(await countPosts()).toBe(0)
+    })
+
+    it('refuses with 400 content-validation-failed naming view_count when a stale template value is not overridden', async () => {
+      const created = await createTemplate(admin, 'posts', 'Stale', { title: 'Kept' })
+      await overwriteStoredValues(created.id, { br_01: { v: 'Kept' }, br_05: { v: 'many' } })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(400)
+      const body = await response.json<ValidationFailedBody>()
+      expect(body.errors.map((error) => error.field)).toContain('view_count')
+      expect(await countPosts()).toBe(0)
+    })
+
+    it('creates the entry when the body overrides the stale value', async () => {
+      const created = await createTemplate(admin, 'posts', 'Stale', { title: 'Kept' })
+      await overwriteStoredValues(created.id, { br_01: { v: 'Kept' }, br_05: { v: 'many' } })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, { view_count: 4 })
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      const row = await postRow(body.id)
+      expect(row?.title).toBe('Kept')
+      expect(row?.view_count).toBe(4)
+    })
+
+    it('applies a confidential template value for a holder of exactly content:read and content:create', async () => {
+      const created = await createTemplate(admin, 'et_contacts', 'Lead', { name: 'Ada', email: 'ada@example.com' })
+      const editor = await assignEditor('et_contacts', ['content:read', 'content:create'])
+
+      const response = await editor.post(`/api/content/et_contacts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      const entry = await admin.get(`/api/content/et_contacts/${body.id}`)
+      expect((await entry.json<{ data: { email: string } }>()).data.email).toBe('ada@example.com')
+    })
+
+    it('refuses a holder of content:create without content:read with 403 forbidden and creates no entry', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest' })
+      const creator = await assignEditor('posts', ['content:create'])
+
+      const response = await creator.post(`/api/content/posts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(403)
+      expect((await response.json<{ error: string }>()).error).toBe('forbidden')
+      expect(await countPosts()).toBe(0)
+    })
+
+    it('answers 404 for an unknown template before reading a non-JSON body and creates no entry', async () => {
+      const response = await admin.request('/api/content/posts/entry-templates/00000000-0000-4000-8000-000000000000/entries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'not json',
+      })
+
+      expect(response.status).toBe(404)
+      expect(await problemSlug(response)).toBe('content-entry-template-not-found')
+      expect(await countPosts()).toBe(0)
+    })
+
+    it('records one content create activity entry for the new entry id, as a direct create does', async () => {
+      const created = await createTemplate(admin, 'posts', 'Weekly', { title: 'Digest' })
+
+      const response = await admin.post(`/api/content/posts/entry-templates/${created.id}/entries`, {})
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ id: string }>()
+      const rows = await harness.db
+        .prepare('SELECT entity_type FROM activity_logs WHERE entity_id = ? AND action = ?')
+        .bind(body.id, 'create')
+        .all<{ entity_type: string }>()
+      expect(rows.results.map((row) => row.entity_type)).toEqual(['content'])
     })
   })
 

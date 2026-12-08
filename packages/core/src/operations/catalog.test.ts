@@ -105,7 +105,7 @@ describe('OPERATION_CATALOG', () => {
     expect(risks).toEqual(grantIds.map(id => [id, 'destructive']))
   })
 
-  it('keeps the three request-dependent risk rules on content.create, content.update and content.delete only', () => {
+  it('keeps the request-dependent risk rules on content.create, content.update, content.delete and entrytemplates.createEntry only', () => {
     const ruleOperations = agentOperations.filter(operation => typeof operation.risk === 'function')
 
     const ruleNamesById = Object.fromEntries(
@@ -116,6 +116,7 @@ describe('OPERATION_CATALOG', () => {
       'content.create': 'publishWhenStatusPublished',
       'content.update': 'publishWhenStatusPublished',
       'content.delete': 'destructiveWhenPurge',
+      'entrytemplates.createEntry': 'publishWhenStatusPublished',
     })
   })
 

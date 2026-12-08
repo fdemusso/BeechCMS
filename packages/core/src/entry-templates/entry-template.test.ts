@@ -8,6 +8,7 @@ import type { Branch } from '../engine/types.js'
 import type { LocaleConfig } from '../engine/localization/localization.js'
 import {
   checkEntryTemplateFields,
+  checkEntryTemplateValuesForUse,
   createEntryTemplateInputSchema,
   openEntryTemplateValues,
   parseStoredEntryTemplateValues,
@@ -202,6 +203,37 @@ describe('openEntryTemplateValues', () => {
     const opened = await openEntryTemplateValues(RENAMED_CONTACTS, stored, privacy, ADMIN_VIEW)
 
     expect(opened.values).toEqual({ headline: 'Weekly' })
+  })
+})
+
+describe('checkEntryTemplateValuesForUse', () => {
+  const USE_OPTIONS = { idGenerator: undefined, localeConfig: LOCALES }
+
+  it('keeps every value that fits its field and reports no issue', () => {
+    const values = { title: 'Weekly', count: 3 }
+
+    const check = checkEntryTemplateValuesForUse(CONTACTS, values, USE_OPTIONS)
+
+    expect(check.values).toEqual(values)
+    expect(check.issues).toEqual([])
+  })
+
+  it('leaves out a value that no longer fits its field type and keeps the others', () => {
+    const values = { title: 'Weekly', count: 'many' }
+
+    const check = checkEntryTemplateValuesForUse(CONTACTS, values, USE_OPTIONS)
+
+    expect(check.values).toEqual({ title: 'Weekly' })
+    expect(check.issues.map((issue) => issue.field)).toEqual(['count'])
+  })
+
+  it('returns a kept localized dictionary unchanged rather than the engine sanitized patch', () => {
+    const summary = { en: 'Hi', it: 'Ciao' }
+
+    const check = checkEntryTemplateValuesForUse(CONTACTS, { summary }, USE_OPTIONS)
+
+    expect(check.values.summary).toBe(summary)
+    expect(check.issues).toEqual([])
   })
 })
 

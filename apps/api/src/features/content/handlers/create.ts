@@ -10,7 +10,8 @@ import {
   isValidContentStatus,
   validateAndSanitizeSeedPayload,
   mergeLocalizedFields,
-  resolveLocalizedFields
+  resolveLocalizedFields,
+  type Seed
 } from '@beechcms/core'
 import { applyPrivacy, PrivacyPolicyError } from '../../../shared/policies/apply-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
@@ -41,8 +42,15 @@ export async function createHandler(context: Context<AppEnv, '/:slug', ZodJsonIn
     })
   }
 
-  const body = normalizeBody(context.req.valid('json'))
+  return createEntry(context, seed, normalizeBody(context.req.valid('json')))
+}
 
+/**
+ * Creates one entry of `seed` from an entry write body (alias-keyed fields plus the envelope keys `slug`
+ * and `status`): validation, privacy, localization, persistence, activity and automation. The one path
+ * behind `POST /:slug` and `POST /:slug/entry-templates/:templateId/entries`.
+ */
+export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Record<string, unknown>): Promise<Response> {
   const entrySlug = body.slug ? slugify(String(body.slug)) : null
   const status = cleanStr(body.status) ?? 'draft'
   if (!isValidContentStatus(status)) {
@@ -115,8 +123,8 @@ export async function createHandler(context: Context<AppEnv, '/:slug', ZodJsonIn
 
     const title = displayData.title || displayData.name || finalSlug
 
-    logContentActivity(context, 'create', id, slug, String(title))
-    dispatchContentAutomation(context, slug, 'create', { id, slug: finalSlug, status, ...privacyData })
+    logContentActivity(context, 'create', id, seed.slug, String(title))
+    dispatchContentAutomation(context, seed.slug, 'create', { id, slug: finalSlug, status, ...privacyData })
 
     return context.json({ id }, 201)
   } catch (error) {

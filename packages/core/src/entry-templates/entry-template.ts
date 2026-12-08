@@ -3,6 +3,8 @@
 
 import { z } from 'zod'
 import type { Branch, Seed } from '../engine/types.js'
+import type { IIdGenerator } from '../common/id-generator.js'
+import { validateAndSanitizeSeedPayload, type ValidationDetail } from '../engine/validation/index.js'
 import { resolveClassification } from '../engine/privacy/policies.js'
 import type { IPrivacyService } from '../engine/privacy/privacy.service.js'
 import { isLocaleDictionary, isLocalizedBranch, type LocaleConfig } from '../engine/localization/localization.js'
@@ -175,6 +177,57 @@ export async function openEntryTemplateValues(
   }
 
   return { values, concealed }
+}
+
+/** Values of a template checked against the seed's current field types. */
+export interface EntryTemplateUseCheck {
+  /** Alias-keyed values that still fit their field, unchanged (the opened shape, not the sanitized output). */
+  values: Record<string, unknown>
+  /** The engine's validation details for every value left out; `field` is the engine's path (`count`, `summary.en`). */
+  issues: ValidationDetail[]
+}
+
+/** The answer of `GET /api/content/:slug/entry-templates/:templateId/prefill`. */
+export interface EntryTemplatePrefill {
+  values: Record<string, unknown>
+  issues: ValidationDetail[]
+  /** The template stored at least one value and none survived (deleted fields, incompatible values). */
+  allValuesDiscarded: boolean
+}
+
+export interface CheckEntryTemplateValuesForUseOptions {
+  idGenerator: IIdGenerator | undefined
+  localeConfig: LocaleConfig | undefined
+}
+
+/**
+ * Checks opened template values against the seed's current fields, one alias at a time: a failed parse
+ * empties the engine's `data` for the whole payload, so one bad value must not hide the others.
+ * The options are those used when a template is saved, so "fits" means the same at use as at save.
+ * Never throws; does not decrypt, resolve or filter permissions.
+ */
+export function checkEntryTemplateValuesForUse(
+  seed: Seed,
+  values: Record<string, unknown>,
+  options: CheckEntryTemplateValuesForUseOptions,
+): EntryTemplateUseCheck {
+  const fitting: Record<string, unknown> = {}
+  const issues: ValidationDetail[] = []
+
+  for (const [alias, value] of Object.entries(values)) {
+    const validation = validateAndSanitizeSeedPayload(seed, { [alias]: value }, {
+      operation: 'update',
+      allowNull: false,
+      requireAtLeastOneValidField: false,
+      enforceRequiredFields: false,
+      idGenerator: options.idGenerator,
+      localeConfig: options.localeConfig,
+    })
+    if (validation.details.length === 0) fitting[alias] = value
+    else issues.push(...validation.details)
+  }
+
+  return { values: fitting, issues }
 }
 
 /** Tolerant parse of the persisted column: anything that is not a well-formed `br_` entry is dropped. */

@@ -227,6 +227,8 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('entrytemplates.get', 'GET', '/api/content/:slug/entry-templates/:templateId', 'content:read', 'read', 'Read an entry template with its values', DOCS_CONTENT),
   agent('entrytemplates.update', 'PATCH', '/api/content/:slug/entry-templates/:templateId', 'content:write', 'write', 'Rename an entry template or replace its values', DOCS_CONTENT),
   agent('entrytemplates.delete', 'DELETE', '/api/content/:slug/entry-templates/:templateId', 'content:write', 'write', 'Permanently delete an entry template', DOCS_CONTENT),
+  agent('entrytemplates.prefill', 'GET', '/api/content/:slug/entry-templates/:templateId/prefill', 'content:read', 'read', 'Read the values an entry template pre-fills, checked against the current fields', DOCS_CONTENT),
+  agent('entrytemplates.createEntry', 'POST', '/api/content/:slug/entry-templates/:templateId/entries', 'content:write', publishWhenStatusPublished, 'Create an entry from an entry template, with optional overriding values', DOCS_CONTENT),
   agent('trash.list', 'GET', '/api/content/:slug/trash', 'content:read', 'read', 'List the trashed entries of a seed', DOCS_CONTENT),
   agent('trash.bulkRestore', 'POST', '/api/content/:slug/trash/bulk-restore', 'content:write', 'write', 'Restore several trashed entries', DOCS_CONTENT),
   agent('trash.bulkPurge', 'POST', '/api/content/:slug/trash/bulk-purge', 'content:delete', 'destructive', 'Permanently delete several trashed entries', DOCS_CONTENT),

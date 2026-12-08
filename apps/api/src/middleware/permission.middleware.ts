@@ -3,10 +3,10 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { Context, Next } from 'hono'
+import type { Context, MiddlewareHandler, Next } from 'hono'
 import { GLOBAL_SCOPE, hasPermission, hasPermissionAnywhere, type Permission } from '@beechcms/core'
 import { resolveEffectivePermissions } from '../shared/rbac/effective-permissions'
-import type { Env, Variables } from '../types'
+import type { AppEnv, Env, Variables } from '../types'
 
 /** Frozen error-code map for this gate, per the `auth/constants.ts` convention. */
 const PERMISSION_ERRORS = {
@@ -151,6 +151,8 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'GET',    pattern: /^\/api\/content\/([^/]+)\/entry-templates\/[^/]+$/, requirement: perm('content:update', 'capture1') },
   { method: 'PATCH',  pattern: /^\/api\/content\/([^/]+)\/entry-templates\/[^/]+$/, requirement: perm('content:update', 'capture1') },
   { method: 'DELETE', pattern: /^\/api\/content\/([^/]+)\/entry-templates\/[^/]+$/, requirement: perm('content:update', 'capture1') },
+  { method: 'GET',    pattern: /^\/api\/content\/([^/]+)\/entry-templates\/[^/]+\/prefill$/, requirement: perm('content:create', 'capture1') },
+  { method: 'POST',   pattern: /^\/api\/content\/([^/]+)\/entry-templates\/[^/]+\/entries$/, requirement: perm('content:create', 'capture1') },
   { method: 'GET',    pattern: /^\/api\/content\/([^/]+)\/facets$/,        requirement: perm('content:read',   'capture1') },
   { method: 'GET',    pattern: /^\/api\/content\/([^/]+)\/export$/,        requirement: perm('content:read',   'capture1') },
   { method: 'POST',   pattern: /^\/api\/content\/([^/]+)\/import$/,        requirement: perm('content:create', 'capture1') },
@@ -278,6 +280,21 @@ export function requireActiveAccount() {
   return async (c: Context<{ Bindings: Env; Variables: Variables }>, next: Next): Promise<Response | void> => {
     const active = await resolveActiveAccount(c)
     if (!active.ok) return active.response
+    await next()
+  }
+}
+
+/**
+ * A second per-seed permission for a route whose PROTECTED_ROUTES row can name only one. The scope is the
+ * `:slug` route param; the refusal is this gate's own 403 `forbidden`, so a caller cannot tell which check failed.
+ * Registered in a slice router after `requireSeed`.
+ */
+export function requireSeedPermission(permission: Permission): MiddlewareHandler<AppEnv> {
+  return async (c, next) => {
+    const scope = c.req.param('slug') ?? GLOBAL_SCOPE
+    if (!hasPermission(await resolveEffectivePermissions(c), permission, scope)) {
+      return forbidden(PERMISSION_ERRORS.FORBIDDEN, `This endpoint requires '${permission}' on scope '${scope}'.`)
+    }
     await next()
   }
 }
