@@ -2917,5 +2917,21 @@
         "unknown": "Failed to load the job"
       }
     }
+  },
+  "calendar": {
+    "chooseMonthYear": "Choose month and year",
+    "chooseYear": "Choose year",
+    "backToCalendar": "Back to the calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "previousYears": "Previous years",
+    "nextYears": "Next years",
+    "months": "Months",
+    "years": "Years",
+    "presetToday": "Today",
+    "presetTomorrow": "Tomorrow",
+    "presetInSevenDays": "In 7 days"
   }
 }

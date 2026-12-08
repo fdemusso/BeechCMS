@@ -2932,5 +2932,21 @@
         "unknown": "No se pudo cargar el trabajo"
       }
     }
+  },
+  "calendar": {
+    "chooseMonthYear": "Elegir mes y año",
+    "chooseYear": "Elegir año",
+    "backToCalendar": "Volver al calendario",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "previousYear": "Año anterior",
+    "nextYear": "Año siguiente",
+    "previousYears": "Años anteriores",
+    "nextYears": "Años siguientes",
+    "months": "Meses",
+    "years": "Años",
+    "presetToday": "Hoy",
+    "presetTomorrow": "Mañana",
+    "presetInSevenDays": "En 7 días"
   }
 }

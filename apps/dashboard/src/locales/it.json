@@ -2917,5 +2917,21 @@
         "unknown": "Impossibile caricare il job"
       }
     }
+  },
+  "calendar": {
+    "chooseMonthYear": "Scegli mese e anno",
+    "chooseYear": "Scegli l'anno",
+    "backToCalendar": "Torna al calendario",
+    "previousMonth": "Mese precedente",
+    "nextMonth": "Mese successivo",
+    "previousYear": "Anno precedente",
+    "nextYear": "Anno successivo",
+    "previousYears": "Anni precedenti",
+    "nextYears": "Anni successivi",
+    "months": "Mesi",
+    "years": "Anni",
+    "presetToday": "Oggi",
+    "presetTomorrow": "Domani",
+    "presetInSevenDays": "Tra 7 giorni"
   }
 }

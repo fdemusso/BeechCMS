@@ -2932,5 +2932,21 @@
         "unknown": "Impossible de charger la tâche"
       }
     }
+  },
+  "calendar": {
+    "chooseMonthYear": "Choisir le mois et l'année",
+    "chooseYear": "Choisir l'année",
+    "backToCalendar": "Retour au calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "previousYears": "Années précédentes",
+    "nextYears": "Années suivantes",
+    "months": "Mois",
+    "years": "Années",
+    "presetToday": "Aujourd'hui",
+    "presetTomorrow": "Demain",
+    "presetInSevenDays": "Dans 7 jours"
   }
 }

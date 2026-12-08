@@ -2917,5 +2917,21 @@
         "unknown": "Der Job konnte nicht geladen werden"
       }
     }
+  },
+  "calendar": {
+    "chooseMonthYear": "Monat und Jahr wählen",
+    "chooseYear": "Jahr wählen",
+    "backToCalendar": "Zurück zum Kalender",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "previousYear": "Vorheriges Jahr",
+    "nextYear": "Nächstes Jahr",
+    "previousYears": "Vorherige Jahre",
+    "nextYears": "Nächste Jahre",
+    "months": "Monate",
+    "years": "Jahre",
+    "presetToday": "Heute",
+    "presetTomorrow": "Morgen",
+    "presetInSevenDays": "In 7 Tagen"
   }
 }
