@@ -47,7 +47,7 @@ retires them (Sprint 6).
   summaries. The existing permission matrix tests are extended.
 - **Depends on:** Sprint 1 (ordered first because it fixes live data loss; no code dependency).
 
-## 3. `MediaFoldersApi` — **SHIPPED** (plan archived in `docs/Sprints/MediaFoldersApi.md`)
+## 3. `MediaFoldersApi` — **SHIPPED** (`ca33c9ba`; plan archived in `docs/Sprints/MediaFoldersApi/`)
 
 - **Goal:** files can be listed, searched, filtered, sorted, renamed and organized in virtual folders through the
   API and MCP, without any key, object or URL changing.
@@ -60,7 +60,7 @@ retires them (Sprint 6).
   activity under `media` (bulk logged once with a count), docs.
 - **Depends on:** Sprint 2 (route gates).
 
-## 4. `MediaUsageAndDeleteApi`
+## 4. `MediaUsageAndDeleteApi` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaUsageAndDeleteApi.md`)
 
 - **Goal:** the API answers "where is this file used" and owns one deletion path with one set of checks.
 - **Deliverables summary:** "used by" for one file and usage counts for a listing page from Sprint 1's index,
@@ -172,3 +172,28 @@ retires them (Sprint 6).
   `op: 'move'` and a count; folders are `create` / `update` / `delete` on `media` with `op: 'folder_*'`. The activity
   feed labels for these ops are dashboard work (Sprint 5).
 - **`SCOPE_GRANT_REQUIREMENTS['media:write']` gains `media:organize`** in Sprint 3, as planned above.
+- **One deletion path, in shared infrastructure** (decided 2026-12-09, Sprint 4). `deleteMediaFiles` in
+  `apps/api/src/shared/storage/media-deletion.ts` checks existence, then ownership, then usage with a fresh scan, and
+  only then deletes. Every refusal deletes nothing. The library route `POST /api/media-library/files/delete`,
+  `DELETE /api/upload/:key` and the orphan cleanup all call it. Storage deletion reports the outcome of each file
+  (`deleteMediaObjects`). `deleteR2Objects` keeps throwing for the purge paths.
+- **Deleting a file in use needs a usage token** (Sprint 4). The 409 `media_file_in_use` refusal returns
+  `usageToken`, a SHA-256 of the selection's references (kind, ids, state; fields excluded).
+  - The confirmation sends it back as `confirmUsage`, and the server re-scans fresh and compares.
+  - A different usage means a new 409. A selection that became unused proceeds.
+  - There is no server state. Sprint 6's dialog shows the refusal's report and confirms with its token.
+- **The old delete route never deletes a file in use** (Sprint 4). `DELETE /api/upload/:key` has no confirmation path.
+  The home widget and rich text cleanup ignore its response until Sprint 6.
+- **"Used by" visibility** (Sprint 4).
+  - Entry and template sources are named only in seeds where the actor holds `content:read`. Other sources count in
+    `hiddenCount`.
+  - Avatar sources are always listed. The user's name is filled only for that user or a `manage_users@*` holder.
+  - Titles follow the backrefs rules (decrypt, localize, mask by visibility).
+- **Usage reads are cached, decisions are fresh** (Sprint 4).
+  - `usageCount` on every library file, the `unused` filter and `GET /files/:key/usage` use the 60 s cached scan.
+  - Deletion always scans fresh.
+  - An unavailable scan gives `usageCount: null`, never 0, and a 503 for `unused=true`, usage and delete.
+- **`unused=true` spans every folder** (Sprint 4), like search. It combines with `q` and `type`, and returns the exact
+  `{ files, bytes }` of the whole filtered set.
+- **Media deletion activity** (Sprint 4). One file → `delete`/`media` with `forced`. Several → one `purge`/`media`,
+  `entityId: 'bulk'`, `op: 'bulk_delete'`, with a count. Nothing is logged when nothing was deleted.
