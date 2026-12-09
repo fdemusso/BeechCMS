@@ -1,58 +1,49 @@
 # Verdict
 PASS
 
-Second review, after the rework of the first `REWORK_CODE` report. One caveat needs the human's explicit acceptance (Finding 1 below): `pnpm beech test --diff` still exits 1 because of a test-selection heuristic on type-only core files. No behaviour is affected.
-
 # Findings
 
-1. **Accepted tool limitation, not a code defect (needs human acceptance).** `pnpm beech test --diff` exits 1. Its `packages/core` unit tier reports "no tests were run for the changed files" for 2 changed source files, `media-usage.repository.ts` and `entry-template.repository.ts`. Both are type-only: interfaces and types with no runtime code. A test could not assert anything about them. Every other tier passes. Record this in the sprint archive.
-
-Non-blocking observations:
-- `D1MediaUsageRepository.scan()` is declared without the `options` parameter that Task 3 shows (`scan(options?: { fresh?: boolean })`). TypeScript accepts it against `IMediaUsageRepository`, and the plan states that `fresh` is ignored there. It is not a deviation.
-- The scan reads `content_{slug}_drafts` even when `allowDrafts` is false. `generateAddColumn` (`packages/core/src/engine/ddl/ddl.ts:246`) adds new branch columns to the live table only. A seed that once had drafts, turned them off and later gained a media-bearing branch makes the scan reject with `no such column`. The storage report and stats then fail and every purge deletes nothing. It fails safe, and the same failure already existed for seeds with `allowDrafts` on.
-- Unrelated working-tree changes ride on this branch: `docs/ci/github-actions-migrations.yml` was deleted and `apps/dashboard/ci/` added, and `docs/Sprints/EntryTemplateAuthoringDashboard/` is untracked. Keep them out of this sprint's commit.
-- Nothing is committed and `devs` equals HEAD, so I reviewed the working tree against `devs`.
+None. Review round 2: the only finding of round 1 (Rule 5.4, error identity not asserted in `media-permissions.integration.test.ts`) is fixed. Everything else was clean in round 1 and the code under review has not changed since, so it stands.
 
 # Verification Evidence
 
-Commands I ran myself, not taken from `execution_log.md`:
-- `packages/core`: `pnpm run build` → exit 0. `npx tsc --noEmit` → "TypeScript: No errors found".
-- `apps/api`: `npx tsc --noEmit` → "TypeScript: No errors found".
-- `apps/api`: `npx vitest run src/shared src/features/content src/features/seeds src/features/settings src/features/stats src/factory.docs-parity.test.ts src/factory.operations-parity.test.ts` → JSON report: 90 files, 1295 / 1295 passed, 0 failed, success true.
-- `apps/api`: `npx vitest run --config vitest.workers.config.ts src/features/content src/features/seeds src/features/settings src/features/stats` (real D1 and R2) → 55 files, 533 / 533 passed, exit 0.
-- `pnpm lint` → 20 / 20 tasks successful, exit 0.
-- `pnpm beech test --diff` → exit 1:
-  - `[packages/core] unit`: "no tests were run for the changed files" (2 source files, 0 tests), FAIL. This is the sole failure.
-  - `[apps/api] unit`: 13 source + 12 test files, PASS.
-  - `[apps/api] integration`: 116 files, 965 / 965 passed, PASS.
-  - Changed-line coverage: 8 / 8 files meet 80%. `delete.ts`, `trash.ts` and `seed-media-purge.ts` are "NOT MEASURED" (workerd tier). Their behaviour is covered by the passing integration suites `content-media-purge`, `trash-retention` and `seed-media-purge`.
-- `git grep "IContentScanRepository\|contentScanRepository\|getReferencedMediaKeys\|withoutEntryTemplateMedia\|listAllStoredValues\|CONTENT_SCAN_TTL_MS" -- apps packages docs/reference docs/features` → no matches (exit 1).
-- Media-URL patterns: `MEDIA_KEY_CLASS` and the three patterns live only in `apps/api/src/shared/utils/media-utils.ts`. The scan, the purge candidates and the seed purge staging all use `extractMediaKeysFromValue` / `extractMediaKeysFromData` and `MEDIA_BEARING_BRANCH_TYPES`.
+Working tree is uncommitted on `feature/media-permissions` (stacked on `06b5e4e6`; `git diff devs...HEAD` is therefore empty of this work). I reviewed `git diff HEAD` plus the untracked files. Every command below was run by me, not taken from `execution_log.md`.
 
-Re-check of the three findings from the first report:
-- **Regression-guard comments (Rule 6.2.4): fixed.** Each new regression case now carries a "why" line naming the old gap. I checked every new case in `content-media-purge` (live, draft, trash, avatar, rich text `?w=320`, CDN, own rich text, bulk shared), `seed-media-purge` (other seed, soft-deleted seed, rich text), `settings-storage` (repeater, soft-deleted seed, CDN, confidential) and `trash-retention` (sweep keeps a live post's file).
-- **Cause of the `pnpm beech test --diff` failure: confirmed.** The captured output shows the `packages/core` unit tier as the only failing tier (see above).
-- **Canonical fixtures: fixed.** `d1-media-usage.repository.test.ts` takes `posts` from `CANONICAL_SEEDS` for the file, rich text, CDN, draft, trash and soft-deleted cases. The json, repeater, confidential, restricted and no-media cases use a local seed built through `defineSeed` (`seedOf`, line 41). The `br_01` / `br_02` mismatch is gone.
+**Rework check (finding 1).** Read `apps/api/src/features/upload/test/integration/media-permissions.integration.test.ts` in full:
+- The matrix test collects `{ status, error }` per route and compares it with `attempts.map(() => ({ status: 403, error: 'forbidden' }))`, then asserts the tracked row and the R2 object stay.
+- The upload refusal, the media-library refusals (media:upload holder, seed-scoped holder) assert `error === 'forbidden'`.
+- The owner-check refusal (`media:delete` holder, another user's file) asserts `error === 'Forbidden'`, row and object stay.
+- A deleted `PROTECTED_ROUTES` row now yields `route_not_registered`, which no longer matches. The failure scenario of round 1 is closed.
 
-Code review and invariant audit (files read in full: `d1-media-usage.repository.ts`, `referenced-media.ts`, `retention-sweep.ts`, the middleware and `index.ts` wiring, the `media-utils.ts` diff):
-- The contract matches Task 1. `withoutReferencedMedia` matches Task 5: an empty input returns `[]` without scanning, and the scan is always `{ fresh: true }`.
-- State precedence is trash, then live, then draft. One reference per entry, with `fields` in seed order. Templates and avatars get one reference each. Restricted branches are skipped, and `content_revisions` is not read.
-- A decrypt failure for a confidential value or a sealed template value rejects the scan. In the retention sweep, one scan runs after the seed loop, inside a single try/catch, and a cleanup failure never moves an id out of `purged`.
-- Wiring: `types.ts:235`, `repository.middleware.ts:126–169` (cached D1 usage repository, per isolate) and `index.ts:97`, `124`, `135`, `160` (plain D1 usage repository for the queue, cron and sweep). No `entryTemplateRepository` remains in the purge paths.
-- Invariants: SQL stays in `D1MediaUsageRepository`, driven by seed aliases and `resolveClassification`. No feature slice imports another: the only non-`shared` imports in these slices are `middleware/` and `public/errors`, as before. No schema change, route or dashboard edit, and nothing from SECTION 7.
-- Docs: `docs/reference/media-engine.md` lists what counts as a reference, what does not, the decrypt-or-fail rule and the post-purge check. The old "not detected" sentence is gone. The 409 row in the same file and one line in `docs/features/media-engine.md` are updated.
+**Section 5 validation, re-run:**
+- `pnpm --filter @beechcms/core run build` → tsc, no errors.
+- `npx tsc --noEmit` in `packages/core`, `apps/api`, `apps/dashboard` → "No errors found" x3.
+- `pnpm beech db:reset` → "Local database reset completed."
+- `pnpm beech test --diff` → integration tier 972 passed; final line `PASS Tests: every selected test run passed` and `PASS Coverage: all 16 changed file(s) meet the changed-line threshold`. 3 files NOT MEASURED (`delete.ts`, `trash.ts`, `seed-media-purge.ts`; MediaUsageDetection files, not this sprint's).
+- `vitest run src/factory.operations-parity.test.ts src/middleware/permission.middleware.test.ts` (apps/api) → 2 files, 24 passed.
+- `vitest run test/flow/flow-rbac-upgrade flow-rbac-projections flow-oauth-resource-server flow-media-assets` (apps/api, Docker/MinIO up) → 4 files, 66 passed.
+- `vitest run --config vitest.workers.config.ts media-permissions.integration.test.ts` → 7 passed.
+- `node scripts/check-design-tokens.mjs --format agent role-form-dialog.tsx import-wizard-dialog.tsx` → no output, exit 0.
+- `pnpm lint` → "ESLint: No issues found".
 
-Runtime verification: I did not run `pnpm beech dev`. The sprint changes no response shape, and the real-D1 and R2 integration suites above drive the Hono app and middleware through single purge, bulk purge, retention sweep, seed purge, the storage report and the orphan delete. I treat that as the runtime evidence.
+**Carried over from round 1 (unchanged code, audited then):**
+- Building blocks (T1 vocabulary order, T2 CHECK list and backfill statements, T3 seven route rows, T5 `SCOPE_GRANT_REQUIREMENTS`, T6 widget row, T8 group/metadata/label regex): verbatim.
+- Decisions (`media:delete_any` stands alone via `anyGlobal`; no owner check on download; import wizard on `media:upload`; no seed-scoped refusal; no new route or error code): honoured.
+- `grep manage_users` in `upload/index.ts` → 0 matches; in `settings.handler.ts` only the unrelated assignable-scopes docblock. Download handler has no owner check.
+- Section 7 out-of-scope: untouched (no route added, `PermissionRoleGuard` logic unchanged, stats activity rows unchanged, `docs/api/**` and `packages/mcp/**` untouched).
+- Invariants: no D1 access outside the migration, no Branch IDs, no cross-slice imports added.
+- Test Audit §8: every new and modified test file passes; the Rule 5.4 violation is resolved.
+- Locales: all five carry `groupMedia`, the five `rbac.permissions.media:*` labels and the reworded `presignPermissionWarning`.
+- Two tests outside the plan list (`stats-scope-isolation.integration.test.ts`, `dashboard-layout.test.ts`) changed only their arrangement, forced by the new gates. Not deviations.
+
+**Runtime verification:** no browser session; the user prefers to inspect UI changes themselves. Behaviour is covered at runtime level by the workerd integration tier and the forks flow tier, which drive the real middleware chain, real D1 and R2/MinIO for every re-gated route. The Media group and import warning are covered by RTL tests.
+
+**Housekeeping for the human:** `stages/01_sprint_planning/output/MediaUsageDetection.md` shows as deleted and `docs/Sprints/MediaUsageDetection/` as untracked: the entry 1 archive, already done. Nothing is committed yet.
 
 # Sprint Documentation
 
-- Media usage is now detected in one place: `IMediaUsageRepository.scan()` in core, implemented by `D1MediaUsageRepository`. `CachedMediaUsageRepository` serves the readers (60 s TTL, keyed on the seed registry version). The old `IContentScanRepository` and `listAllStoredValues` are gone.
-- A reference is any `file`, `richtext`, `json` or `repeater` value in a live, draft or trashed entry of an active or soft-deleted seed. Confidential values are decrypted for the check. Sealed entry template values and profile pictures count too. Restricted fields and content revisions do not. A value that cannot be decrypted rejects the whole scan, so unknown is never treated as unused.
-- Every reference is attributed (entry with fields and `live` / `draft` / `trash` state, template, avatar). This is the contract the "Used by" API of a later sprint consumes.
-- Single purge, bulk purge, retention sweep and seed purge now delete only keys absent from a fresh scan taken after the purge. A file shared only among the rows of one bulk purge is deleted. The retention sweep scans once per run.
-- One extractor and one branch set (`MEDIA_BEARING_BRANCH_TYPES`) serve the scan, the purge candidates and the seed purge staging. Rich text is now a purge candidate, and keys end at `\` and `,` as well as `?` and `#`.
-- Deviations from the plan: `settings-storage-scan-cache.integration.test.ts` was updated because its SQL constant counted scans by the old avatar query. Local seeds were added to four integration suites (`trash-retention`, `seed-media-purge`, `settings-storage`, plus the repeater and confidential cases).
-- Known limitations: the retention sweep's repository has no privacy service, so confidential files of a purged row stay in the bucket (clutter, never data loss). A drafts table that lacks a newer branch column makes the scan reject, which fails safe. `pnpm beech test --diff` fails on the `packages/core` unit tier because the only changed core files are type-only.
-
-# Next step
-Human gate. If you accept the `pnpm beech test --diff` limitation (Finding 1), merge the branch. This is sprint 1 of 7, so run `pnpm pipeline next` afterwards. Keep the unrelated working-tree changes out of the commit. Nothing was merged or archived.
+MediaPermissions (ROADMAP entry 2) makes media its own global-only permission surface. Five permissions join the closed vocabulary (`media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`). Migration `0052_media_permissions.sql` rebuilds the `role_permissions` CHECK and backfills each role from the content permission it held (read→read, create→upload, update→organize, delete→delete, `manage_users`→delete any; SuperAdmin gets all five), so nobody lost access.
+The seven media routes, the OAuth `media:read`/`media:write` scope mapping, the home media-gallery widget and the import wizard gate now read `media:*` at `*`. The role editor gained a Media group. Docs and the five locales follow.
+Decisions: `media:delete_any` works on its own (gate is `anyGlobal('media:delete','media:delete_any')`); the download URL has no owner check, because every tracked file is already served by key; the import file stage needs `media:upload` since it shares `POST /api/upload/presign` with library uploads (the avatar and rich text uploads move with it).
+Deviations from the plan: none in production code; two extra tests (`stats-scope-isolation`, `dashboard-layout`) needed an arrangement change for the new gates. Review round 1 found one test-quality defect (refusals asserted status only); fixed so every refusal also asserts the error code.
+Known limitations: `media:organize` gates no route until entry 3; seed-scoped `media:*` assignments are representable but confer nothing; the gallery widget's delete buttons are not hidden (entry 6); the delete ownership rule is duplicated in two handlers until entry 4 replaces both.

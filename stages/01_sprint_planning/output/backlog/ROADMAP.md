@@ -18,7 +18,7 @@ retires them (Sprint 6).
 
 ---
 
-## 1. `MediaUsageDetection` — **NEXT** (planned 2026-12-08: `output/MediaUsageDetection.md`)
+## 1. `MediaUsageDetection` — **SHIPPED** (`06b5e4e6`; plan archived in `docs/Sprints/MediaUsageDetection/`)
 
 - **Goal:** one usage detection, with the source of every reference, shared by the storage report, the media stats
   and every purge path; purges never delete a file that anything else still uses.
@@ -32,7 +32,7 @@ retires them (Sprint 6).
   `listAllStoredValues` removed; media engine reference doc corrected.
 - **Depends on:** nothing.
 
-## 2. `MediaPermissions`
+## 2. `MediaPermissions` — **NEXT** (planned 2026-12-09: `output/MediaPermissions.md`)
 
 - **Goal:** media is its own global-only permission surface; nobody loses access they have today.
 - **Deliverables summary:** five permissions in the closed vocabulary (`media:read`, `media:upload`,
@@ -141,5 +141,15 @@ retires them (Sprint 6).
   Entry keys are never rotated (`packages/cli/src/lib/key-model.ts:24`).
 - **Media permissions are named `media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`**
   (proposed 2026-12-08 for Sprint 2; the OAuth scopes `media:read` / `media:write` keep their names).
+- **`media:delete_any` stands alone** (decided 2026-12-09, Sprint 2). Delete gates admit `media:delete` or
+  `media:delete_any` at `*`; the handler then allows the owner or a `media:delete_any` holder. A cleanup role with
+  read plus delete any, without delete, works. Sprint 4's single deletion path keeps this rule.
+- **Download needs `media:read` only** (decided 2026-12-09, Sprint 2). The owner check on the download URL is gone:
+  every tracked file is already public by key.
+- **The import file stage needs `media:upload`** (decided 2026-12-09, Sprint 2). Import files go through the same
+  presign route as library uploads, so the import wizard gate follows it. So do the avatar and rich text uploads.
+- **`SCOPE_GRANT_REQUIREMENTS` after Sprint 2**: `media:read` → `['media:read']`, `media:write` →
+  `['media:delete', 'media:delete_any', 'media:upload']`. Sprint 3 adds `media:organize` to `media:write` when its
+  write routes land; the parity test will demand it.
 - **Old routes are retired by the sprint that migrates their consumers** (Sprint 6). Sprint 4 routes them through
   the single deletion path first, so there is never a second set of delete checks.
