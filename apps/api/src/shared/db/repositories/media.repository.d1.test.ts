@@ -40,8 +40,19 @@ describe('D1MediaRepository', () => {
       expect(registered).toBe(true)
       expect(prepareMock).toHaveBeenNthCalledWith(1, expect.stringContaining('UPDATE system_stats'))
       expect(prepareMock).toHaveBeenNthCalledWith(2, expect.stringContaining('INSERT OR IGNORE INTO media_objects'))
-      expect(bindMock).toHaveBeenNthCalledWith(1, 1024, 'k1')
-      expect(bindMock).toHaveBeenNthCalledWith(2, 'k1', 'img.png', 'image/png', 1024, 'user-1')
+      expect(bindMock).toHaveBeenNthCalledWith(1, 1024, 'k1', null, null)
+      expect(bindMock).toHaveBeenNthCalledWith(2, 'k1', 'img.png', 'image/png', 1024, 'user-1', null, null, null)
+    })
+
+    it('binds the folder id on both statements when one is given', async () => {
+      const { db, bindMock } = makeMockDb()
+      db.batch = vi.fn().mockResolvedValue([{ meta: { changes: 1 } }, { meta: { changes: 1 } }])
+      const obj = { key: 'k1', filename: 'img.png', mime_type: 'image/png', size_bytes: 1024, uploaded_by: 'user-1' }
+
+      await new D1MediaRepository(db).registerUpload(obj, 'folder-1')
+
+      expect(bindMock).toHaveBeenNthCalledWith(1, 1024, 'k1', 'folder-1', 'folder-1')
+      expect(bindMock).toHaveBeenNthCalledWith(2, 'k1', 'img.png', 'image/png', 1024, 'user-1', 'folder-1', 'folder-1', 'folder-1')
     })
 
     it('returns false when the key was already registered', async () => {
@@ -50,6 +61,14 @@ describe('D1MediaRepository', () => {
       const obj = { key: 'k1', filename: 'img.png', mime_type: 'image/png', size_bytes: 1024, uploaded_by: 'user-1' }
 
       expect(await new D1MediaRepository(db).registerUpload(obj)).toBe(false)
+    })
+
+    it('returns false when the guarded insert changes nothing because the folder is missing', async () => {
+      const { db } = makeMockDb()
+      db.batch = vi.fn().mockResolvedValue([{ meta: { changes: 0 } }, { meta: { changes: 0 } }])
+      const obj = { key: 'k1', filename: 'img.png', mime_type: 'image/png', size_bytes: 1024, uploaded_by: 'user-1' }
+
+      expect(await new D1MediaRepository(db).registerUpload(obj, 'ghost-folder')).toBe(false)
     })
   })
 

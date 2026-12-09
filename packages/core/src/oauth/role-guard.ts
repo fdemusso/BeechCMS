@@ -61,7 +61,7 @@ export const SCOPE_GRANT_REQUIREMENTS: Readonly<Record<OAuthScope, readonly Perm
   'content:write': 'authenticated',
   'content:delete': ['content:delete'],
   'media:read': ['media:read'],
-  'media:write': ['media:delete', 'media:delete_any', 'media:upload'],
+  'media:write': ['media:delete', 'media:delete_any', 'media:organize', 'media:upload'],
   'automations:read': ['content:read'],
   'automations:write': ['content:delete', 'content:update'],
   'users:read': ['manage_roles', 'manage_users'],

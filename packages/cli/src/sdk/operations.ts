@@ -158,6 +158,13 @@ export const SDK_OPERATIONS = {
     confirm: 'media.confirm',
     downloadUrl: 'media.downloadUrl',
     delete: 'media.delete',
+    list: 'media.list',
+    move: 'media.move',
+    rename: 'media.rename',
+    listFolders: 'media.listFolders',
+    createFolder: 'media.createFolder',
+    updateFolder: 'media.updateFolder',
+    deleteFolder: 'media.deleteFolder',
   },
   intents: {
     list: 'intents.list',

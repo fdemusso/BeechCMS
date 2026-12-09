@@ -32,7 +32,7 @@ retires them (Sprint 6).
   `listAllStoredValues` removed; media engine reference doc corrected.
 - **Depends on:** nothing.
 
-## 2. `MediaPermissions` — **NEXT** (planned 2026-12-09: `output/MediaPermissions.md`)
+## 2. `MediaPermissions` — **SHIPPED** (`3e35e45b`; plan archived in `docs/Sprints/MediaPermissions/`)
 
 - **Goal:** media is its own global-only permission surface; nobody loses access they have today.
 - **Deliverables summary:** five permissions in the closed vocabulary (`media:read`, `media:upload`,
@@ -47,7 +47,7 @@ retires them (Sprint 6).
   summaries. The existing permission matrix tests are extended.
 - **Depends on:** Sprint 1 (ordered first because it fixes live data loss; no code dependency).
 
-## 3. `MediaFoldersApi`
+## 3. `MediaFoldersApi` — **SHIPPED** (plan archived in `docs/Sprints/MediaFoldersApi.md`)
 
 - **Goal:** files can be listed, searched, filtered, sorted, renamed and organized in virtual folders through the
   API and MCP, without any key, object or URL changing.
@@ -153,3 +153,22 @@ retires them (Sprint 6).
   write routes land; the parity test will demand it.
 - **Old routes are retired by the sprint that migrates their consumers** (Sprint 6). Sprint 4 routes them through
   the single deletion path first, so there is never a second set of delete checks.
+- **The library lives at `/api/media-library/*`** (decided 2026-12-09, Sprint 3). `GET /api/media/:key{.+}` is the
+  public serve route, mounted before the protected API (`factory.ts:L259`), so any `GET /api/media/...` would be
+  served as a file. Sprints 4 and 6 add their routes under the same prefix, in the slice
+  `apps/api/src/features/media-library/`.
+- **A file enters a folder at confirm** (Sprint 3). `POST /api/upload/confirm` takes an optional `folderId`. The
+  presign is unchanged, and the dev-only multipart `POST /api/upload` stays root-only. Re-confirming a registered
+  key never moves it.
+- **Folder rules** (Sprint 3): name trimmed 1..80, no `/`, no control characters; unique among siblings,
+  case-insensitive for ASCII letters (`COLLATE NOCASE`, as `entry_templates`); depth at most 8 (a root folder has
+  depth 1); at most 1000 folders. Rename and move are one `PATCH`. Search is case-insensitive for ASCII letters
+  (SQLite `LIKE`).
+- **Bulk operations take at most 50 keys** (`MEDIA_BULK_LIMIT`, same as the orphan cleanup). Sprint 4's bulk delete
+  reuses the constant.
+- **Library errors are `{ error: '<code>' }`** with `media_*` codes (Sprint 3 T4). Sprint 4 adds its codes to the
+  same table.
+- **Activity:** a file rename is `update`/`media` with `op: 'rename'`; a move is one `bulk_update`/`media` row with
+  `op: 'move'` and a count; folders are `create` / `update` / `delete` on `media` with `op: 'folder_*'`. The activity
+  feed labels for these ops are dashboard work (Sprint 5).
+- **`SCOPE_GRANT_REQUIREMENTS['media:write']` gains `media:organize`** in Sprint 3, as planned above.

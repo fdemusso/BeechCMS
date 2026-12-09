@@ -98,8 +98,10 @@ POST /api/upload/confirm
 Authorization: Bearer eyJ...
 Content-Type: application/json
 
-{ "key": "1717000000-a1b2c3d4-photo.jpg" }
+{ "key": "1717000000-a1b2c3d4-photo.jpg", "folderId": null }
 ```
+
+`folderId` is optional: a folder id files the upload there, `null` or absent files it at the root. Re-confirming a registered key answers 200 and never moves it.
 
 **Response `200 OK`**
 
@@ -116,6 +118,7 @@ Content-Type: application/json
 | `400` | `{ "error": "File too large. Max <N> bytes" }` | Storage HEAD size exceeds cap |
 | `400` | `{ "error": "File type not allowed" }` | Storage HEAD MIME type disallowed |
 | `404` | `{ "error": "Object not found in storage" }` | Object missing from bucket |
+| `404` | `{ "error": "media_folder_not_found" }` | `folderId` names no folder. Nothing is registered or counted, and the object stays in storage so the client can confirm again elsewhere. |
 
 ---
 
@@ -208,6 +211,107 @@ Deletes the object from storage, removes its tracking row from `media_objects`, 
 ```json
 { "success": true }
 ```
+
+---
+
+## Media library — `/api/media-library`
+
+A folder is a database row, never a storage prefix. **Keys, stored objects and public URLs never change**: moving a file, renaming it or renaming a folder touches only `media_objects.folder_id`, `media_objects.display_name` or `media_folders`. Every route needs a global (`*`) grant; a seed-scoped grant confers nothing.
+
+| Route | Permission |
+|---|---|
+| `GET /api/media-library/files` | `media:read` |
+| `POST /api/media-library/files/move` | `media:organize` |
+| `PATCH /api/media-library/files/:key` | `media:organize` |
+| `GET /api/media-library/folders` | `media:read` |
+| `POST /api/media-library/folders` | `media:organize` |
+| `PATCH /api/media-library/folders/:folderId` | `media:organize` |
+| `DELETE /api/media-library/folders/:folderId` | `media:organize` |
+
+Organizing is not limited to the uploader. The `media:write` OAuth scope covers all four writes.
+
+### Listing files — `GET /api/media-library/files`
+
+| Query | Default | Meaning |
+|---|---|---|
+| `folder` | `root` | Folder id, or `root`. Ignored when `q` is set: a search spans every folder. |
+| `q` | none | Case-insensitive match on display name and file name (ASCII), at most 100 characters. `%` and `_` match themselves. |
+| `type` | none | `image`, `video`, `audio`, `document` or `other` (archives are `other`). |
+| `sort` | `date` | `date`, `name` or `size`. |
+| `order` | `desc` for `date` and `size`, `asc` for `name` | `asc` or `desc`. |
+| `limit` | `50` | 1 to 100. |
+| `cursor` | none | The `nextCursor` of the previous page. |
+
+The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null }`. Ties on the sort value break on the key, so a file uploaded or deleted between two pages never makes another file skip or repeat. The cursor is opaque and bound to its `sort` and `order`: one minted for another pair is refused with `400 media_invalid_request` (`field: "cursor"`).
+
+```json
+{
+  "key": "1717000000-a1b2c3d4-photo.jpg",
+  "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg",
+  "name": "Hero photo",
+  "displayName": "Hero photo",
+  "filename": "photo.jpg",
+  "mimeType": "image/jpeg",
+  "type": "image",
+  "sizeBytes": 48211,
+  "uploadedBy": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+  "createdAt": 1717000000,
+  "folderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "folderPath": [{ "id": "0f8fad5b-d9cb-469f-a165-70867728950e", "name": "Brand" }]
+}
+```
+
+`name` is `displayName` when set, else `filename`. `folderPath` runs from the root down to the containing folder and is empty at the root.
+
+### Renaming and moving files
+
+- `PATCH /api/media-library/files/:key` with `{ "displayName": "New name" }` sets the label (1 to 255 characters). `{ "displayName": null }` resets it to the file name. It answers the updated `MediaLibraryFile`.
+- `POST /api/media-library/files/move` with `{ "keys": [...], "folderId": "<id>" | null }` moves up to 50 distinct keys, or to the root with `null`. It is all or nothing and answers `{ "moved": n }`. A move into the current folder answers `200` with `moved: 0`.
+
+### Folders
+
+`GET /api/media-library/folders` answers `{ "folders": MediaFolder[] }`, flat, ordered by name. A `MediaFolder` is `{ id, name, parentId, fileCount, createdAt, updatedAt }`; `fileCount` counts files directly inside, not in subfolders.
+
+- `POST /api/media-library/folders` with `{ "name": "Brand", "parentId": null }` answers `201`.
+- `PATCH /api/media-library/folders/:folderId` with `name`, `parentId` or both renames and moves it in one step. An empty body is refused.
+- `DELETE /api/media-library/folders/:folderId` answers `204`, and only for an empty folder.
+
+Rules and limits:
+
+- A name is 1 to 80 characters after trimming, with no `/` and no control character.
+- Names are unique among siblings, ASCII case-insensitively.
+- A folder tree is at most 8 levels deep (a root folder is level 1) and holds at most 1000 folders.
+- A folder cannot move into itself or one of its descendants.
+- These rules hold under concurrent requests. A file confirmed or moved into a folder wins over the deletion of that folder.
+
+### Errors
+
+The body is `{ "error": "<code>" }` plus the extra fields shown. Messages are not part of the contract.
+
+| Status | `error` | Extra fields | When |
+|---|---|---|---|
+| `400` | `media_invalid_request` | `field` | Query or body refused, or a cursor that does not decode or belongs to another `sort`/`order`. `field` is the first offending path, `body` for non-JSON. |
+| `404` | `media_file_not_found` | `keys` (move only) | Rename of an untracked key, or a move naming untracked keys. |
+| `404` | `media_folder_not_found` | none | Unknown `folder`, move target, `parentId` or `folderId`. |
+| `409` | `media_folder_name_taken` | none | A sibling already has that name. |
+| `409` | `media_folder_not_empty` | `files`, `folders` | Delete of a folder that still holds something. |
+| `409` | `media_folder_limit_reached` | none | 1000 folders already exist. |
+| `422` | `media_folder_cycle` | none | Move into itself or a descendant. |
+| `422` | `media_folder_too_deep` | none | Create or move beyond 8 levels. |
+
+### Activity
+
+Every successful write logs one entry with entity type `media`:
+
+| Route | `action` | `entityId` | `details` |
+|---|---|---|---|
+| `PATCH …/files/:key` | `update` | the key | `{ op: "rename", name, previous }` |
+| `POST …/files/move` (only when `moved > 0`) | `bulk_update` | the folder id, or `root` | `{ op: "move", count, folderId, name }` |
+| `POST …/folders` | `create` | the folder id | `{ op: "folder_create", name, parentId }` |
+| `PATCH …/folders/:folderId` | `update` | the folder id | `{ op: "folder_update", name, parentId }` |
+| `DELETE …/folders/:folderId` | `delete` | the folder id | `{ op: "folder_delete", name }` |
+
+A bulk move is logged once, with its count.
 
 ---
 

@@ -12,7 +12,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { CANONICAL_USERS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { CANONICAL_USERS, createTestHarness, grantCustomRole, trackMediaFile, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -24,28 +24,15 @@ const CONTENT_PERMISSIONS = ['content:read', 'content:create', 'content:update',
 describe('upload slice — media permissions (real D1 + R2)', () => {
   let harness: TestHarness
   let editor: TestClient
-  let roleCounter = 0
 
   /** Gives the canonical editor a custom role holding exactly `permissions` at `scope`. */
   async function grantEditor(permissions: readonly string[], scope = '*'): Promise<void> {
-    roleCounter += 1
-    const roleId = `media-perm-role-${roleCounter}`
-    await env.DB.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(roleId, `Media test ${roleCounter}`).run()
-    for (const permission of permissions) {
-      await env.DB.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, permission).run()
-    }
-    await env.DB
-      .prepare('INSERT INTO user_role_assignments (id, user_id, role_id, scope) VALUES (?, ?, ?, ?)')
-      .bind(`media-perm-ura-${roleCounter}`, CANONICAL_USERS.editor.id, roleId, scope)
-      .run()
+    await grantCustomRole(env.DB, CANONICAL_USERS.editor.id, permissions, scope)
   }
 
   async function trackFile(key: string, uploadedBy: string): Promise<void> {
     await bucket.put(key, new Uint8Array(16).fill(1))
-    await env.DB
-      .prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-      .bind(key, key, 'image/png', 16, uploadedBy, 100)
-      .run()
+    await trackMediaFile(env.DB, { key, uploadedBy })
   }
 
   const trackedRows = async (key: string) =>

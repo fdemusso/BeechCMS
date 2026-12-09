@@ -193,6 +193,14 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'POST',   pattern: /^\/api\/upload(\/(presign|confirm))?$/,    requirement: perm('media:upload', 'global') },
   { method: 'GET',    pattern: /^\/api\/upload\/download-url\/.+$/,        requirement: perm('media:read',   'global') },
   { method: 'DELETE', pattern: /^\/api\/upload\/.+$/,                      requirement: anyGlobal('media:delete', 'media:delete_any') },
+  // --- media library: global scope only. `files/move` is POST-only, so it never meets PATCH `files/:key`.
+  { method: 'GET',    pattern: /^\/api\/media-library\/files$/,              requirement: perm('media:read',     'global') },
+  { method: 'POST',   pattern: /^\/api\/media-library\/files\/move$/,        requirement: perm('media:organize', 'global') },
+  { method: 'PATCH',  pattern: /^\/api\/media-library\/files\/[^/]+$/,       requirement: perm('media:organize', 'global') },
+  { method: 'GET',    pattern: /^\/api\/media-library\/folders$/,            requirement: perm('media:read',     'global') },
+  { method: 'POST',   pattern: /^\/api\/media-library\/folders$/,            requirement: perm('media:organize', 'global') },
+  { method: 'PATCH',  pattern: /^\/api\/media-library\/folders\/[^/]+$/,     requirement: perm('media:organize', 'global') },
+  { method: 'DELETE', pattern: /^\/api\/media-library\/folders\/[^/]+$/,     requirement: perm('media:organize', 'global') },
 
   // --- RBAC administration: coarse gate here, exact scope decided inside the slice ---
   { method: 'GET',    pattern: /^\/api\/rbac\/users$/,                     requirement: anyScope('manage_users') },

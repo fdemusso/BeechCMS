@@ -9,7 +9,7 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { GLOBAL_SCOPE, getFileTypeByMime, hasPermission, isMimeAccepted, parseMediaTransformQuery, verifyMagicBytes, type BeechBucket, type IClock } from '@beechcms/core'
+import { GLOBAL_SCOPE, MEDIA_LIBRARY_ERRORS, getFileTypeByMime, hasPermission, isMimeAccepted, parseMediaTransformQuery, verifyMagicBytes, type BeechBucket, type IClock } from '@beechcms/core'
 import { AppEnv } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { deleteR2Objects } from '../../shared/storage/upload'
@@ -214,7 +214,7 @@ export const uploadRoutes = new Hono<AppEnv>()
   /** POST /upload/confirm — Verify R2 object and record metadata. Idempotent on key. */
   .post('/upload/confirm', zodJson(confirmRequestSchema, rejectInvalidBody), async (c) => {
     const { bucket, mediaRepository: mediaRepo } = c.var
-    const { key } = c.req.valid('json')
+    const { key, folderId } = c.req.valid('json')
 
     const decoded = safeDecodeKey(key)
     if (!decoded) {
@@ -266,8 +266,12 @@ export const uploadRoutes = new Hono<AppEnv>()
       mime_type: mime,
       size_bytes: size,
       uploaded_by: uploadedBy,
-    })
-    if (!registered) return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
+    }, folderId ?? null)
+    if (!registered) {
+      // The object stays in storage so the client can confirm again into another folder.
+      if (!(await mediaRepo.getByKey(sanitizedKey))) return c.json({ error: MEDIA_LIBRARY_ERRORS.FOLDER_NOT_FOUND }, 404)
+      return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
+    }
 
     const jwtPayload = c.get('jwtPayload')
     if (jwtPayload) {

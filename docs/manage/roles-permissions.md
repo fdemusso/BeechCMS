@@ -81,6 +81,8 @@ The route gate in `PROTECTED_ROUTES` decides; the dashboard only hides what the 
 | Media upload | `POST /api/upload`, `/presign`, `/confirm` | `media:upload` at `*`. |
 | Media download | `GET /api/upload/download-url/:key` | `media:read` at `*`. No ownership check. |
 | Media delete | `DELETE /api/upload/:key`, `POST /api/settings/storage/orphans/delete` | `media:delete` or `media:delete_any` at `*`, plus: the uploader, or a holder of `media:delete_any` at `*`. `media:delete_any` alone is enough to delete anyone's file. |
+| Media library browse | `GET /api/media-library/files`, `/folders` | `media:read` at `*`. |
+| Media organize | `POST /files/move`, `PATCH /files/:key`, `POST`/`PATCH`/`DELETE /folders…` under `/api/media-library` | `media:organize` at `*`. Not limited to the uploader. |
 | Seed schema | `/api/seeds/*`, `PUT`/`DELETE /api/schema/{slug}/layout` | `manage_seeds` at `*`. |
 | Dashboard layout | `/api/dashboard-layout` | See the next subsection. |
 

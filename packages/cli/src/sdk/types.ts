@@ -152,9 +152,16 @@ export interface TrashNamespace<R> {
 
 export interface MediaNamespace {
   presign(body: { filename: string; mimeType: string; sizeBytes: number; purpose?: 'import' }): Promise<WriteOutcome<{ uploadUrl: string; key: string; expiresIn: number }>>
-  confirm(body: { key: string }): Promise<WriteOutcome<{ url: string }>>
+  confirm(body: { key: string; folderId?: string | null }): Promise<WriteOutcome<{ url: string }>>
   downloadUrl(key: string): Promise<SdkJson>
   delete(key: string): Promise<WriteOutcome<SdkJson>>
+  list(query?: SdkQuery): Promise<SdkJson>
+  move(body: { keys: string[]; folderId: string | null }): Promise<WriteOutcome<SdkJson>>
+  rename(key: string, body: { displayName: string | null }): Promise<WriteOutcome<SdkJson>>
+  listFolders(): Promise<SdkJson>
+  createFolder(body: { name: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  updateFolder(folderId: string, body: { name?: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  deleteFolder(folderId: string): Promise<WriteOutcome<SdkJson>>
   // helper
   uploadFile(input: UploadFileInput): Promise<WriteOutcome<{ key: string; url: string }>>
 }

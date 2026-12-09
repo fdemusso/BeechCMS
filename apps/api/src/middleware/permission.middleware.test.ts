@@ -13,7 +13,7 @@ import { TEST_SEEDS, TEST_ENV } from '../../test/fixtures'
 describe('resolveRouteRule', () => {
   it('every route Hono mounts under /api resolves to a rule (fail-closed regression guard)', () => {
     const app = createBeechApp({ seeds: TEST_SEEDS })
-    const EXCLUDED = /^\/api\/(v1\/public|custom|webhooks|media)\b/
+    const EXCLUDED = /^\/api\/(v1\/public|custom|webhooks|media)(\/|$)/
     const unmapped = app.routes
       .filter(r => r.path.startsWith('/api') && !EXCLUDED.test(r.path) && r.method !== 'ALL')
       .filter(r => resolveRouteRule(r.method, r.path.replace(/:([^/]+)/g, 'x')) === null)
@@ -73,6 +73,26 @@ describe('resolveRouteRule — media routes', () => {
     const resolved = MEDIA_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
 
     expect(resolved).toEqual(MEDIA_REQUIREMENTS.map(({ requirement }) => requirement))
+  })
+})
+
+describe('resolveRouteRule — media library routes', () => {
+  const readGate = { kind: 'permission', permission: 'media:read', scope: 'global' }
+  const organizeGate = { kind: 'permission', permission: 'media:organize', scope: 'global' }
+  const LIBRARY_REQUIREMENTS = [
+    { method: 'GET', path: '/api/media-library/files', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/files/move', requirement: organizeGate },
+    { method: 'PATCH', path: '/api/media-library/files/some-key.png', requirement: organizeGate },
+    { method: 'GET', path: '/api/media-library/folders', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/folders', requirement: organizeGate },
+    { method: 'PATCH', path: '/api/media-library/folders/f1', requirement: organizeGate },
+    { method: 'DELETE', path: '/api/media-library/folders/f1', requirement: organizeGate },
+  ] as const
+
+  it('every media library route resolves to its own requirement', () => {
+    const resolved = LIBRARY_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
+
+    expect(resolved).toEqual(LIBRARY_REQUIREMENTS.map(({ requirement }) => requirement))
   })
 })
 

@@ -20,10 +20,11 @@ export interface MediaRepository {
   trackUpload(media: Omit<MediaObject, 'created_at'>): Promise<void>;
 
   /**
-   * Registers a file and counts its bytes toward total storage in one atomic step.
-   * Returns false, counting nothing, when the key is already registered.
+   * Registers a file and counts its bytes toward total storage in one atomic step, in `folderId`
+   * (null or omitted = root). Returns false, counting nothing, when the key is already registered
+   * or `folderId` names no folder.
    */
-  registerUpload(media: Omit<MediaObject, 'created_at'>): Promise<boolean>;
+  registerUpload(media: Omit<MediaObject, 'created_at'>, folderId?: string | null): Promise<boolean>;
 
   /**
    * Retrieves tracking info for a file by its key.
