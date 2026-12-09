@@ -54,10 +54,19 @@ describe("Role dialog", () => {
     render(<RoleFormDialog open onOpenChange={vi.fn()} />)
 
     const hint = screen.getByText(/Greyed-out permissions are ones you do not hold/)
-    const create = screen.getByRole("checkbox", { name: "create" })
+    const content = screen.getByRole("group", { name: "Content" })
+    const create = within(content).getByRole("checkbox", { name: "create" })
     expect(create).toBeDisabled()
     expect(create.getAttribute("aria-describedby")).toBe(hint.id)
-    expect(screen.getByRole("checkbox", { name: "read" })).not.toHaveAttribute("aria-describedby")
+    expect(within(content).getByRole("checkbox", { name: "read" })).not.toHaveAttribute("aria-describedby")
+  })
+
+  it("lists the five media permissions in their own group", () => {
+    render(<RoleFormDialog open onOpenChange={vi.fn()} />)
+
+    const media = screen.getByRole("group", { name: "Media" })
+    const names = within(media).getAllByRole("checkbox").map(checkbox => checkbox.closest("label")?.textContent)
+    expect(names).toEqual(["read", "upload", "organize", "delete", "delete any"])
   })
 
   it("keeps autofill out of the role name", () => {

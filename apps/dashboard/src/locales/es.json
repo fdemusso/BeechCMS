@@ -2785,7 +2785,8 @@
       "morePermissions": "+{{count}} más",
       "moreRoles": "+{{count}} más",
       "groupContent": "Contenido",
-      "groupSystem": "Sistema"
+      "groupSystem": "Sistema",
+      "groupMedia": "Multimedia"
     },
     "invitations": {
       "description": "Invitaciones enviadas hasta ahora y si se han aceptado.",
@@ -2835,6 +2836,11 @@
       "manage_roles": "Gestionar roles",
       "manage_layout": "Gestionar el diseño del panel",
       "manage_seeds": "Gestionar tipos de contenido",
+      "media:read": "Leer multimedia",
+      "media:upload": "Subir multimedia",
+      "media:organize": "Organizar multimedia",
+      "media:delete": "Eliminar multimedia propia",
+      "media:delete_any": "Eliminar cualquier multimedia",
       "view_analytics": "Ver analíticas"
     },
     "errors": {
@@ -2899,7 +2905,7 @@
       "startUpload": "Subir e iniciar la importación",
       "uploading": "Subiendo e iniciando el trabajo de importación…",
       "openJobPage": "Abrir la página completa del trabajo",
-      "presignPermissionWarning": "Subir un archivo de importación requiere actualmente el permiso global de creación de contenido.",
+      "presignPermissionWarning": "Subir un archivo de importación requiere actualmente el permiso global «Subir multimedia».",
       "errors": {
         "unknown": "La importación ha fallado",
         "storageNotConfigured": "La subida directa no está configurada en este despliegue. Pide a un administrador que configure las credenciales de la API S3 de R2."

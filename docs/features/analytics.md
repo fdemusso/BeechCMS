@@ -36,8 +36,8 @@ The Stats slice is mounted at `/api/content`:
 | `GET` | `/api/content/stats/total` | Authenticated | Entry totals (all time, today, week, month) |
 | `GET` | `/api/content/stats/breakdown` | Authenticated | Content distribution per seed for the "Content Pulse" widget |
 | `GET` | `/api/content/stats/recent-activity` | Authenticated | Recent activity feed |
-| `GET` | `/api/content/stats/media-library` | `content:read` at `*` | Unified media catalog with cross-seed references |
-| `GET` | `/api/content/stats/unused-media` | `content:read` at `*` | Scans for orphaned files in R2 not referenced in any Fruit |
+| `GET` | `/api/content/stats/media-library` | `media:read` at `*` | Unified media catalog with cross-seed references |
+| `GET` | `/api/content/stats/unused-media` | `media:read` at `*` | Scans for orphaned files in R2 not referenced in any Fruit |
 | `GET` | `/api/content/stats/setup-checklist` | `manage_users` at `*` | System health check (tables, seeds, admin status) |
 | `GET` | `/api/content/stats/health` | `view_analytics` at `*` | System health status and Cloudflare quotas |
 | `GET` | `/api/content/stats/cloudflare` | `view_analytics` at `*` | Visitors, requests and bandwidth over the last 30 days |

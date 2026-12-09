@@ -2785,7 +2785,8 @@
       "morePermissions": "+{{count}} de plus",
       "moreRoles": "+{{count}} de plus",
       "groupContent": "Contenu",
-      "groupSystem": "Système"
+      "groupSystem": "Système",
+      "groupMedia": "Médias"
     },
     "invitations": {
       "description": "Invitations envoyées jusqu’ici et si elles ont été acceptées.",
@@ -2835,6 +2836,11 @@
       "manage_roles": "Gérer les rôles",
       "manage_layout": "Gérer la mise en page du tableau de bord",
       "manage_seeds": "Gérer les types de contenu",
+      "media:read": "Lire les médias",
+      "media:upload": "Téléverser des médias",
+      "media:organize": "Organiser les médias",
+      "media:delete": "Supprimer ses propres médias",
+      "media:delete_any": "Supprimer tous les médias",
       "view_analytics": "Voir les analyses"
     },
     "errors": {
@@ -2899,7 +2905,7 @@
       "startUpload": "Téléverser et lancer l’import",
       "uploading": "Téléversement et lancement de la tâche d’import…",
       "openJobPage": "Ouvrir la page complète de la tâche",
-      "presignPermissionWarning": "Le téléversement d’un fichier d’import nécessite actuellement la permission globale de création de contenu.",
+      "presignPermissionWarning": "Le téléversement d’un fichier d’import nécessite actuellement la permission globale « Téléverser des médias ».",
       "errors": {
         "unknown": "Échec de l’import",
         "storageNotConfigured": "Le téléversement direct n’est pas configuré sur ce déploiement. Demandez à un administrateur de configurer les identifiants de l’API S3 de R2."

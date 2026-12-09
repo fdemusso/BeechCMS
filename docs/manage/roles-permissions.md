@@ -27,20 +27,29 @@ The vocabulary is **closed by design**. It is defined once in `packages/core/src
 | `view_analytics` | See the analytics surface |
 | `manage_layout` | Edit the content (sections, columns, widgets) of every dashboard tab. Global scope only |
 | `manage_seeds` | Change the seed schema (Seed Builder, `/api/seeds/*`, entry-editor form layouts) and delegate schema access to OAuth/MCP clients. Global scope only |
+| `media:read` | Browse the media library, see what is unused, copy a URL and download. Global scope only |
+| `media:upload` | Add files to the media library, including the file an import stages. Global scope only |
+| `media:organize` | Handle folders, moves and display names. Global scope only |
+| `media:delete` | Delete your own uploads. Global scope only |
+| `media:delete_any` | Delete anyone's file, on its own as well. Global scope only |
 
 Adding a permission is a developer code change **plus** a migration widening the `CHECK` list — never a runtime write.
 
 ### Global-only permissions
 
-`manage_layout` and `manage_seeds` are evaluated only at `*`. A seed-scoped grant of either is representable but confers nothing, because the gates check `*` exactly.
+`manage_layout`, `manage_seeds` and the five `media:*` permissions are evaluated only at `*`. A seed-scoped grant of any of them is representable but confers nothing, because the gates check `*` exactly.
 
 `manage_seeds` is a deliberate decision. Schema mutation used to be reserved to the instance owner through a separate account flag. That flag no longer exists, and whoever holds `manage_seeds` (SuperAdmin by default) may change the schema. Anti-escalation still applies: nobody can grant a role carrying it without holding it at that scope.
 
 There is one authorization model. Authority comes only from active assignments. Neither the account record nor the access token carries a role.
 
+### Upgrading
+
+The migration that adds the media permissions gives each role the one matching the content permission it holds: `content:read` → `media:read`, `content:create` → `media:upload`, `content:update` → `media:organize`, `content:delete` → `media:delete`, and `manage_users` → `media:delete_any`. Nobody loses the media access they had.
+
 ### One surface, one permission
 
-Each non-CRUD dashboard surface owns one dedicated permission (`view_analytics` being the first). Absence of the permission hides the surface. There is no default-visible exception. `manage_layout` follows the same rule for dashboard editing.
+Each non-CRUD dashboard surface owns one dedicated permission (`view_analytics` being the first). Absence of the permission hides the surface. There is no default-visible exception. `manage_layout` follows the same rule for dashboard editing, and media follows it with its own five permissions: each is independent of the others and of `content:*`.
 
 ### The Trash reuses the CRUD vocabulary
 
@@ -66,10 +75,12 @@ The route gate in `PROTECTED_ROUTES` decides; the dashboard only hides what the 
 | Surface | Route(s) | Requirement |
 |---|---|---|
 | Dashboard totals, breakdown, recent activity | `GET /api/content/stats/total`, `/breakdown`, `/recent-activity` | Any authenticated account. Counts and activity cover only seeds the caller may `content:read`. Activity not tied to a seed (media, schema, security) also needs `manage_users` at `*`. A caller with no read scope gets zeros and an empty feed, never an error. |
-| Media library, unused media | `GET /api/content/stats/media-library`, `/unused-media` | `content:read` at `*`. A seed-scoped `content:read` is not enough. |
+| Media library, unused media | `GET /api/content/stats/media-library`, `/unused-media` | `media:read` at `*`. A seed-scoped grant is not enough. |
 | Setup checklist | `GET /api/content/stats/setup-checklist` | `manage_users` at `*`. |
 | Health, Cloudflare usage, storage resync | `GET …/stats/health`, `GET …/stats/cloudflare`, `POST …/stats/storage/sync` | `view_analytics` at `*`. |
-| Media download and delete | `GET /api/upload/download-url/:key`, `DELETE /api/upload/:key`, `POST /api/settings/storage/orphans/delete` | The route permission at `*` (`content:read` / `content:delete`), plus: the uploader, or a holder of `manage_users` at `*`. |
+| Media upload | `POST /api/upload`, `/presign`, `/confirm` | `media:upload` at `*`. |
+| Media download | `GET /api/upload/download-url/:key` | `media:read` at `*`. No ownership check. |
+| Media delete | `DELETE /api/upload/:key`, `POST /api/settings/storage/orphans/delete` | `media:delete` or `media:delete_any` at `*`, plus: the uploader, or a holder of `media:delete_any` at `*`. `media:delete_any` alone is enough to delete anyone's file. |
 | Seed schema | `/api/seeds/*`, `PUT`/`DELETE /api/schema/{slug}/layout` | `manage_seeds` at `*`. |
 | Dashboard layout | `/api/dashboard-layout` | See the next subsection. |
 
@@ -244,7 +255,7 @@ A table of every administrable account: email, name, role badges, and actions. T
 
 Name (with its icon), description, permission badges, and edit/delete actions — the actions column only renders for `manage_roles` holders.
 
-The role form offers a searchable **icon picker** and permission checkboxes split into **Content** and **System** groups. The System group lists `manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `view_analytics`. Permissions you do not hold anywhere (`permissionsHeldAnywhere`) are disabled, so the form cannot submit an escalation. System roles have edit and delete permanently disabled, and deletion warns that every assignment through the role is cascaded away.
+The role form offers a searchable **icon picker** and permission checkboxes split into **Content**, **Media** and **System** groups. The Media group lists `media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`. The System group lists `manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `view_analytics`. Permissions you do not hold anywhere (`permissionsHeldAnywhere`) are disabled, so the form cannot submit an escalation. System roles have edit and delete permanently disabled, and deletion warns that every assignment through the role is cascaded away.
 
 ### Invitations tab
 

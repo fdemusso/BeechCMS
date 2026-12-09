@@ -29,7 +29,7 @@ const CDN_KEY = 'cdn-form.png'
 const VAULT_KEY = 'vault-file.png'
 const CDN_URL = 'https://cdn.example.com/media'
 const PRIVACY_MASTER_KEY = 'test-master-key-32-chars-long!!'
-const CONTENT_DELETER_ROLE_ID = 'c7d8e9f0-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
+const MEDIA_DELETER_ROLE_ID = 'c7d8e9f0-1a2b-4c3d-8e4f-5a6b7c8d9e0f'
 
 // The canonical set has no repeater or confidential file field, so the suite declares its own.
 const galleryUnderTest = defineSeed({
@@ -391,14 +391,14 @@ describe('settings slice — storage (real D1)', () => {
       expect(await storageCounter()).toBe(1000)
     })
 
-    it("refuses another user's orphan to a holder of global content:delete without manage_users", async () => {
-      // Same owner-or-manage_users@* rule as DELETE /api/upload/:key; the RBAC gate alone admits this editor.
+    it("refuses another user's orphan to a holder of global media:delete without media:delete_any", async () => {
+      // Same owner-or-media:delete_any@* rule as DELETE /api/upload/:key; the RBAC gate alone admits this editor.
       await harness.db.batch([
-        harness.db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(CONTENT_DELETER_ROLE_ID, 'Content deleter'),
-        harness.db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(CONTENT_DELETER_ROLE_ID, 'content:delete'),
+        harness.db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(MEDIA_DELETER_ROLE_ID, 'Media deleter'),
+        harness.db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(MEDIA_DELETER_ROLE_ID, 'media:delete'),
         harness.db
           .prepare('INSERT INTO user_role_assignments (id, user_id, role_id, scope) VALUES (?, ?, ?, ?)')
-          .bind('ura_storage_editor', CANONICAL_USERS.editor.id, CONTENT_DELETER_ROLE_ID, '*'),
+          .bind('ura_storage_editor', CANONICAL_USERS.editor.id, MEDIA_DELETER_ROLE_ID, '*'),
       ])
       await trackMedia(ORPHAN_KEY, 12)
       const editor = await harness.asUser('editor')
@@ -412,7 +412,7 @@ describe('settings slice — storage (real D1)', () => {
       expect(await countTracked([ORPHAN_KEY])).toBe(1)
     })
 
-    it("a manage_users@* holder deletes another user's orphan", async () => {
+    it("a media:delete_any@* holder deletes another user's orphan", async () => {
       await trackMedia(ORPHAN_KEY, 12, CANONICAL_USERS.editor.id)
 
       const response = await admin.post('/api/settings/storage/orphans/delete', { keys: [ORPHAN_KEY] })

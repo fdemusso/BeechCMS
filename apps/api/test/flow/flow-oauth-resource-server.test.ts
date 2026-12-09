@@ -302,8 +302,9 @@ describe('Flow: OAuth 2.1 Resource Server (scope enforcement)', () => {
       const seedsRes = await app.request('/api/seeds', { headers: auth }, { ...TEST_ENV, DB: db })
       const settingsRes = await app.request('/api/settings', { method: 'PUT', headers: auth, body: '{}' }, { ...TEST_ENV, DB: db })
 
+      // A seed-scoped reader cannot use media, which is global only: media:read is not granted.
       expect(token.scope.split(' ').sort()).toEqual([
-        'agent:read', 'analytics:read', 'automations:read', 'content:read', 'content:write', 'media:read',
+        'agent:read', 'analytics:read', 'automations:read', 'content:read', 'content:write',
         'schema:read', 'settings:read', 'settings:write',
       ])
       expect(seedsRes.status).toBe(403)

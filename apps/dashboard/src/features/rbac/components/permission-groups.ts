@@ -15,6 +15,18 @@ export const PERMISSION_GROUPS = [
     ] as const,
   },
   {
+    id: "media",
+    titleKey: "rbac.roles.groupMedia",
+    defaultTitle: "Media",
+    permissions: [
+      "media:read",
+      "media:upload",
+      "media:organize",
+      "media:delete",
+      "media:delete_any",
+    ] as const,
+  },
+  {
     id: "system",
     titleKey: "rbac.roles.groupSystem",
     defaultTitle: "System",

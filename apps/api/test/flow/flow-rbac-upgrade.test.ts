@@ -64,8 +64,8 @@ describe('Flow: RBAC upgrade from legacy accounts', () => {
     expect(assignments.results[0].id).toMatch(UUID_V4_PATTERN)
     const permissions = await db.prepare(`SELECT p.permission FROM role_permissions p JOIN roles r ON r.id = p.role_id WHERE r.name = ? ORDER BY p.permission`).bind(expectedRole).all<{ permission: string }>()
     expect(permissions.results.map(row => row.permission)).toEqual(role === 'admin'
-      ? ['content:create', 'content:delete', 'content:read', 'content:update', 'manage_layout', 'manage_roles', 'manage_seeds', 'manage_users', 'view_analytics']
-      : ['content:create', 'content:delete', 'content:read', 'content:update'])
+      ? ['content:create', 'content:delete', 'content:read', 'content:update', 'manage_layout', 'manage_roles', 'manage_seeds', 'manage_users', 'media:delete', 'media:delete_any', 'media:organize', 'media:read', 'media:upload', 'view_analytics']
+      : ['content:create', 'content:delete', 'content:read', 'content:update', 'media:delete', 'media:organize', 'media:read', 'media:upload'])
   })
 
   it('preserves scoped assignments and excludes post-RBAC accounts when replayed', async () => {
@@ -91,6 +91,35 @@ describe('Flow: RBAC upgrade from legacy accounts', () => {
     ]))
     expect(await db.prepare('SELECT count(*) AS count FROM user_role_assignments WHERE user_id = ?').bind(newUserId).first<{ count: number }>()).toEqual({ count: 0 })
     expect(await db.prepare("SELECT count(*) AS count FROM roles WHERE name = 'LegacyEditor'").first<{ count: number }>()).toEqual({ count: 0 })
+  })
+
+  it('the media migration gives each role the media permission matching what it holds, and is idempotent', async () => {
+    const db = new D1TestDatabase({ applyMigrations: false })
+    databases.push(db)
+    const migrationFile = '0052_media_permissions.sql'
+    for (const file of files.filter(file => file < migrationFile)) await db.exec(readMigration(file))
+    const customRoles = [
+      { id: 'media-mig-reader', name: 'Reader only', permissions: ['content:read'] },
+      { id: 'media-mig-writer', name: 'Writer deleter', permissions: ['content:create', 'content:delete'] },
+      { id: 'media-mig-admin', name: 'User admin', permissions: ['manage_users'] },
+    ]
+    for (const role of customRoles) {
+      await db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(role.id, role.name).run()
+      for (const permission of role.permissions) {
+        await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(role.id, permission).run()
+      }
+    }
+
+    await db.exec(readMigration(migrationFile))
+    await db.exec(readMigration(migrationFile))
+
+    const permissionsOf = async (roleId: string) => {
+      const rows = await db.prepare('SELECT permission FROM role_permissions WHERE role_id = ? ORDER BY permission').bind(roleId).all<{ permission: string }>()
+      return rows.results.map(row => row.permission)
+    }
+    expect(await permissionsOf('media-mig-reader')).toEqual(['content:read', 'media:read'])
+    expect(await permissionsOf('media-mig-writer')).toEqual(['content:create', 'content:delete', 'media:delete', 'media:upload'])
+    expect(await permissionsOf('media-mig-admin')).toEqual(['manage_users', 'media:delete_any'])
   })
 
   it('leaves a fresh database without assignments or a legacy editor role', async () => {

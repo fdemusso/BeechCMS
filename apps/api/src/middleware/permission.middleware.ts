@@ -84,8 +84,8 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'PUT',    pattern: /^\/api\/settings\/ui-preferences$/,        requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/activity$/,              requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/storage$/,               requirement: perm('view_analytics', 'global') },
-  // Same gate as DELETE /api/upload/:key; the handler adds the owner-or-`manage_users@*` check.
-  { method: 'POST',   pattern: /^\/api\/settings\/storage\/orphans\/delete$/, requirement: perm('content:delete', 'global') },
+  // Owner, or a holder of media:delete_any at the global scope; the handler makes that decision.
+  { method: 'POST',   pattern: /^\/api\/settings\/storage\/orphans\/delete$/, requirement: anyGlobal('media:delete', 'media:delete_any') },
   { method: 'GET',    pattern: /^\/api\/settings\/?$/,                     requirement: AUTHED },
   { method: 'PUT',    pattern: /^\/api\/settings\/?$/,                     requirement: perm('manage_users', 'global') },
 
@@ -126,9 +126,9 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'GET',    pattern: /^\/api\/content\/stats\/total$/,           requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/content\/stats\/breakdown$/,       requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/content\/stats\/recent-activity$/, requirement: AUTHED },
-  // Media belongs to no seed: only a global reader may list it; one seed-scoped grant is not enough.
-  { method: 'GET',    pattern: /^\/api\/content\/stats\/media-library$/,   requirement: perm('content:read', 'global') },
-  { method: 'GET',    pattern: /^\/api\/content\/stats\/unused-media$/,    requirement: perm('content:read', 'global') },
+  // Media belongs to no seed: media:read at the global scope only.
+  { method: 'GET',    pattern: /^\/api\/content\/stats\/media-library$/,   requirement: perm('media:read', 'global') },
+  { method: 'GET',    pattern: /^\/api\/content\/stats\/unused-media$/,    requirement: perm('media:read', 'global') },
   // Exposes seed slugs and system state: administration only.
   { method: 'GET',    pattern: /^\/api\/content\/stats\/setup-checklist$/, requirement: perm('manage_users', 'global') },
   // Infrastructure, not seed data.
@@ -179,7 +179,7 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   // --- widgets: last path segment is the seed ---------------------------------
   { method: 'GET',    pattern: /^\/api\/widget\/(?:aggregate|growth|leaderboard|list|timeseries|distribution)\/([^/]+)$/, requirement: perm('content:read', 'capture1') },
 
-  // --- automations, search, uploads: global scope ------------------------------
+  // --- automations, search: global scope ------------------------------
   { method: 'GET',    pattern: /^\/api\/automations(\/.*)?$/,              requirement: perm('content:read',   'global') },
   { method: 'POST',   pattern: /^\/api\/automations\/?$/,                  requirement: perm('content:update', 'global') },
   { method: 'PUT',    pattern: /^\/api\/automations\/[^/]+$/,              requirement: perm('content:update', 'global') },
@@ -189,9 +189,10 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   // strictly narrower than a global `content:read` gate — a caller with no readable seed
   // receives an empty list, a seed-scoped caller receives their own subset.
   { method: 'GET',    pattern: /^\/api\/search\/?$/,                       requirement: AUTHED },
-  { method: 'POST',   pattern: /^\/api\/upload(\/(presign|confirm))?$/,    requirement: perm('content:create', 'global') },
-  { method: 'GET',    pattern: /^\/api\/upload\/download-url\/.+$/,        requirement: perm('content:read',   'global') },
-  { method: 'DELETE', pattern: /^\/api\/upload\/.+$/,                      requirement: perm('content:delete', 'global') },
+  // --- media: global scope only
+  { method: 'POST',   pattern: /^\/api\/upload(\/(presign|confirm))?$/,    requirement: perm('media:upload', 'global') },
+  { method: 'GET',    pattern: /^\/api\/upload\/download-url\/.+$/,        requirement: perm('media:read',   'global') },
+  { method: 'DELETE', pattern: /^\/api\/upload\/.+$/,                      requirement: anyGlobal('media:delete', 'media:delete_any') },
 
   // --- RBAC administration: coarse gate here, exact scope decided inside the slice ---
   { method: 'GET',    pattern: /^\/api\/rbac\/users$/,                     requirement: anyScope('manage_users') },

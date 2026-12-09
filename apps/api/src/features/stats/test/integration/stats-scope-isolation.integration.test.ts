@@ -232,9 +232,11 @@ describe('stats slice — scope isolation (real D1)', () => {
       }
     })
 
-    it('media-library serves a global content:read holder without view_analytics', async () => {
+    it('media-library serves a global media:read holder without view_analytics', async () => {
       await harness.db.prepare('DELETE FROM user_role_assignments WHERE user_id = ?').bind(CANONICAL_USERS.viewer.id).run()
-      await assignViewer('stats-viewer-global-read', 'stats-seed-reader', '*')
+      await harness.db.prepare("INSERT OR IGNORE INTO roles (id, name) VALUES ('stats-media-reader', 'Stats Media Reader')").run()
+      await harness.db.prepare("INSERT OR IGNORE INTO role_permissions (role_id, permission) VALUES ('stats-media-reader', 'media:read')").run()
+      await assignViewer('stats-viewer-media-read', 'stats-media-reader', '*')
 
       const response = await viewer.get(`${STATS}/media-library`)
 

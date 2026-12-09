@@ -2770,7 +2770,8 @@
       "morePermissions": "+{{count}} altri",
       "moreRoles": "+{{count}} altri",
       "groupContent": "Contenuto",
-      "groupSystem": "Sistema"
+      "groupSystem": "Sistema",
+      "groupMedia": "Media"
     },
     "invitations": {
       "description": "Gli inviti inviati finora e se sono stati accettati.",
@@ -2820,6 +2821,11 @@
       "manage_roles": "Gestisci ruoli",
       "manage_layout": "Gestisci layout dashboard",
       "manage_seeds": "Gestisci tipi di contenuto",
+      "media:read": "Leggi media",
+      "media:upload": "Carica media",
+      "media:organize": "Organizza media",
+      "media:delete": "Elimina i propri media",
+      "media:delete_any": "Elimina qualsiasi media",
       "view_analytics": "Visualizza analitiche"
     },
     "errors": {
@@ -2884,7 +2890,7 @@
       "startUpload": "Carica e avvia l'importazione",
       "uploading": "Caricamento e avvio del job di importazione…",
       "openJobPage": "Apri la pagina completa del job",
-      "presignPermissionWarning": "Il caricamento di un file di importazione richiede attualmente il permesso globale content-create.",
+      "presignPermissionWarning": "Il caricamento di un file di importazione richiede attualmente il permesso globale \"Carica media\".",
       "errors": {
         "unknown": "Importazione fallita",
         "storageNotConfigured": "Il caricamento diretto non è configurato su questo deployment. Chiedi a un amministratore di configurare le credenziali S3 API di R2."

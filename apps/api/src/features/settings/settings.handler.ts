@@ -464,10 +464,10 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       return context.json({ type: 'settings-storage-orphan-not-found', keys: untrackedKeys }, 404)
     }
 
-    // Same owner-or-`manage_users@*` rule as DELETE /api/upload/:key.
+    // Same owner-or-`media:delete_any@*` rule as DELETE /api/upload/:key.
     const { sub: userId } = context.get('jwtPayload')
-    const isGlobalAdministrator = hasPermission(await resolveEffectivePermissions(context), 'manage_users', GLOBAL_SCOPE)
-    const foreignKeys = isGlobalAdministrator ? [] : selectedKeys.filter((_, index) => mediaFiles[index]?.uploaded_by !== userId)
+    const canDeleteAnyMedia = hasPermission(await resolveEffectivePermissions(context), 'media:delete_any', GLOBAL_SCOPE)
+    const foreignKeys = canDeleteAnyMedia ? [] : selectedKeys.filter((_, index) => mediaFiles[index]?.uploaded_by !== userId)
     if (foreignKeys.length > 0) {
       return context.json({ type: 'settings-storage-orphan-forbidden', keys: foreignKeys }, 403)
     }

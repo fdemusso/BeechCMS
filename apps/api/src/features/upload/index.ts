@@ -287,7 +287,7 @@ export const uploadRoutes = new Hono<AppEnv>()
     return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
   })
 
-  /** GET /upload/download-url/:key — Presigned read URL for private assets. */
+  /** GET /upload/download-url/:key — Presigned read URL for a tracked file. `media:read@*` (route gate) is the whole decision. */
   .get('/upload/download-url/:key', async (c) => {
     const rawKey = c.req.param('key')
     if (!rawKey) return c.json({ error: 'Missing key' }, 400)
@@ -299,17 +299,10 @@ export const uploadRoutes = new Hono<AppEnv>()
     const key = sanitizeStorageKey(decoded)
     if (!key) return c.json({ error: 'Invalid key' }, 400)
 
-    // Retrieve the file metadata to check existence and ownership
+    // Retrieve the file metadata to check existence
     const media = await c.var.mediaRepository.getByKey(key).catch(() => null)
     if (!media) {
       return c.json({ error: 'Media not found' }, 404)
-    }
-
-    // Access Control: owner (uploaded_by) or a global administrator (`manage_users@*`).
-    // The RBAC side is evaluated only for a non-owner, so owners pay no extra read.
-    const isOwner = c.var.jwtPayload?.sub === media.uploaded_by
-    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'manage_users', GLOBAL_SCOPE)) {
-      return c.json({ error: 'Forbidden' }, 403)
     }
 
     const head = await c.var.bucket.head(key)
@@ -337,10 +330,10 @@ export const uploadRoutes = new Hono<AppEnv>()
       return c.json({ error: 'Media not found' }, 404)
     }
 
-    // Access Control: owner (uploaded_by) or a global administrator (`manage_users@*`).
+    // Access Control: owner (uploaded_by) or a holder of `media:delete_any@*`.
     // The RBAC side is evaluated only for a non-owner, so owners pay no extra read.
     const isOwner = c.var.jwtPayload?.sub === media.uploaded_by
-    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'manage_users', GLOBAL_SCOPE)) {
+    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'media:delete_any', GLOBAL_SCOPE)) {
       return c.json({ error: 'Forbidden' }, 403)
     }
 

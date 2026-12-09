@@ -2770,7 +2770,8 @@
       "morePermissions": "+{{count}} weitere",
       "moreRoles": "+{{count}} weitere",
       "groupContent": "Inhalt",
-      "groupSystem": "System"
+      "groupSystem": "System",
+      "groupMedia": "Medien"
     },
     "invitations": {
       "description": "Bisher gesendete Einladungen und ob sie angenommen wurden.",
@@ -2820,6 +2821,11 @@
       "manage_roles": "Rollen verwalten",
       "manage_layout": "Dashboard-Layout verwalten",
       "manage_seeds": "Inhaltstypen verwalten",
+      "media:read": "Medien lesen",
+      "media:upload": "Medien hochladen",
+      "media:organize": "Medien organisieren",
+      "media:delete": "Eigene Medien löschen",
+      "media:delete_any": "Beliebige Medien löschen",
       "view_analytics": "Analysen ansehen"
     },
     "errors": {
@@ -2884,7 +2890,7 @@
       "startUpload": "Hochladen und Import starten",
       "uploading": "Import-Job wird hochgeladen und gestartet…",
       "openJobPage": "Vollständige Job-Seite öffnen",
-      "presignPermissionWarning": "Das Hochladen einer Importdatei erfordert derzeit die globale Berechtigung zum Erstellen von Inhalten.",
+      "presignPermissionWarning": "Das Hochladen einer Importdatei erfordert derzeit die globale Berechtigung „Medien hochladen“.",
       "errors": {
         "unknown": "Import fehlgeschlagen",
         "storageNotConfigured": "Der direkte Upload ist in dieser Bereitstellung nicht konfiguriert. Bitten Sie einen Administrator, die R2-S3-API-Zugangsdaten einzurichten."

@@ -53,7 +53,19 @@ describe('PermissionRoleGuard', () => {
 
     const decision = await new PermissionRoleGuard().arbitrate(scopedReader, ['media:read', 'automations:read', 'content:delete'])
 
-    expect(decision).toEqual({ grantedScopes: ['media:read', 'automations:read'], deniedScopes: ['content:delete'] })
+    expect(decision).toEqual({ grantedScopes: ['automations:read'], deniedScopes: ['media:read', 'content:delete'] })
+  })
+
+  it('grants media:read and denies media:write to a media:read holder at the global scope', async () => {
+    const decision = await new PermissionRoleGuard().arbitrate(globalHolder('media:read'), ['media:read', 'media:write'])
+
+    expect(decision).toEqual({ grantedScopes: ['media:read'], deniedScopes: ['media:write'] })
+  })
+
+  it('grants media:write to a media:delete_any holder at the global scope', async () => {
+    const decision = await new PermissionRoleGuard().arbitrate(globalHolder('media:delete_any'), ['media:write'])
+
+    expect(decision).toEqual({ grantedScopes: ['media:write'], deniedScopes: [] })
   })
 
   it('never grants a scope that was not requested', async () => {

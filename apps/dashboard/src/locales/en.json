@@ -2770,7 +2770,8 @@
       "morePermissions": "+{{count}} more",
       "moreRoles": "+{{count}} more",
       "groupContent": "Content",
-      "groupSystem": "System"
+      "groupSystem": "System",
+      "groupMedia": "Media"
     },
     "invitations": {
       "description": "Invitations sent so far, and whether they were taken up.",
@@ -2820,6 +2821,11 @@
       "manage_roles": "Manage roles",
       "manage_layout": "Manage dashboard layout",
       "manage_seeds": "Manage content types",
+      "media:read": "Read media",
+      "media:upload": "Upload media",
+      "media:organize": "Organize media",
+      "media:delete": "Delete own media",
+      "media:delete_any": "Delete any media",
       "view_analytics": "View analytics"
     },
     "errors": {
@@ -2884,7 +2890,7 @@
       "startUpload": "Upload and start import",
       "uploading": "Uploading and starting the import job…",
       "openJobPage": "Open the full job page",
-      "presignPermissionWarning": "Uploading an import file currently requires the global content-create permission.",
+      "presignPermissionWarning": "Uploading an import file currently requires the global \"Upload media\" permission.",
       "errors": {
         "unknown": "Import failed",
         "storageNotConfigured": "Direct upload is not configured on this deployment. Ask an administrator to set up R2 S3 API credentials."
