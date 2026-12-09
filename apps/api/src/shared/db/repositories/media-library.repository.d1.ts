@@ -16,9 +16,11 @@ import {
   type MediaFolderRecord,
   type MediaFolderWriteResult,
   type MediaLibraryFileRecord,
+  type MediaLibraryFilter,
   type MediaLibraryPage,
   type MediaLibraryQuery,
   type MediaLibrarySort,
+  type MediaLibrarySummary,
   type NewMediaFolder,
 } from '@beechcms/core'
 
@@ -134,33 +136,44 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
     return Math.floor(this.clock.now() / 1000)
   }
 
-  async listFiles(query: MediaLibraryQuery): Promise<MediaLibraryPage> {
+  /** WHERE conditions shared by the listing and its summary, so the two can never disagree. */
+  private filterConditions(filter: MediaLibraryFilter): { conditions: string[]; params: unknown[] } {
     const conditions: string[] = []
     const params: unknown[] = []
 
-    if (query.search !== null) {
-      const pattern = `%${escapeLike(query.search)}%`
+    if (filter.search !== null) {
+      const pattern = `%${escapeLike(filter.search)}%`
       conditions.push("(display_name LIKE ? ESCAPE '\\' OR filename LIKE ? ESCAPE '\\')")
       params.push(pattern, pattern)
-    } else {
+    }
+    if (filter.search === null && filter.excludeKeys === null) {
       conditions.push('folder_id IS ?')
-      params.push(query.folderId)
+      params.push(filter.folderId)
+    }
+    if (filter.excludeKeys !== null) {
+      conditions.push('key NOT IN (SELECT value FROM json_each(?))')
+      params.push(JSON.stringify(filter.excludeKeys))
     }
 
-    if (query.type !== null) {
+    if (filter.type !== null) {
       const documentFilter = `${BASE_MIME} IN (${DOCUMENT_PLACEHOLDERS})`
       const mediaPrefixes = ['image/', 'video/', 'audio/']
       const prefixFilter = (prefix: string): string => `SUBSTR(${BASE_MIME}, 1, ${prefix.length}) = '${prefix}'`
-      if (query.type === 'document') {
+      if (filter.type === 'document') {
         conditions.push(documentFilter)
         params.push(...DOCUMENT_MIME_TYPES)
-      } else if (query.type === 'other') {
+      } else if (filter.type === 'other') {
         conditions.push(...mediaPrefixes.map((prefix) => `NOT ${prefixFilter(prefix)}`), `NOT ${documentFilter}`)
         params.push(...DOCUMENT_MIME_TYPES)
       } else {
-        conditions.push(prefixFilter(`${query.type}/`))
+        conditions.push(prefixFilter(`${filter.type}/`))
       }
     }
+    return { conditions, params }
+  }
+
+  async listFiles(query: MediaLibraryQuery): Promise<MediaLibraryPage> {
+    const { conditions, params } = this.filterConditions(query)
 
     const sortExpression = SORT_EXPRESSIONS[query.sort]
     const direction = query.order === 'asc' ? 'ASC' : 'DESC'
@@ -189,6 +202,25 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
       .bind(key)
       .first<MediaFileRow>()
     return row ? toFileRecord(row) : null
+  }
+
+  async getFiles(keys: readonly string[]): Promise<MediaLibraryFileRecord[]> {
+    if (keys.length === 0) return []
+    const rs = await this.db
+      .prepare(`SELECT ${FILE_COLUMNS} FROM media_objects WHERE key IN (SELECT value FROM json_each(?))`)
+      .bind(JSON.stringify(keys))
+      .all<MediaFileRow>()
+    return (rs.results ?? []).map(toFileRecord)
+  }
+
+  async summarizeFiles(filter: MediaLibraryFilter): Promise<MediaLibrarySummary> {
+    const { conditions, params } = this.filterConditions(filter)
+    const where = conditions.length > 0 ? conditions.join(' AND ') : '1 = 1'
+    const row = await this.db
+      .prepare(`SELECT COUNT(*) AS files, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_objects WHERE ${where}`)
+      .bind(...params)
+      .first<MediaLibrarySummary>()
+    return { files: row?.files ?? 0, bytes: row?.bytes ?? 0 }
   }
 
   async renameFile(key: string, displayName: string | null): Promise<MediaLibraryFileRecord | null> {

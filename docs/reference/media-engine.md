@@ -212,6 +212,8 @@ Deletes the object from storage, removes its tracking row from `media_objects`, 
 { "success": true }
 ```
 
+This route runs the same deletion path as `POST /api/media-library/files/delete`, but has no confirmation: a file that an entry, an entry template or an avatar still uses is refused with `409 media_file_in_use`. Other refusals: `503 media_usage_unavailable` when usage cannot be read, and `500 media_delete_failed` (with `reason`) when the storage delete failed. The route is superseded by `POST /api/media-library/files/delete` and will be retired in a later release.
+
 ---
 
 ## Media library — `/api/media-library`
@@ -234,15 +236,16 @@ Organizing is not limited to the uploader. The `media:write` OAuth scope covers 
 
 | Query | Default | Meaning |
 |---|---|---|
-| `folder` | `root` | Folder id, or `root`. Ignored when `q` is set: a search spans every folder. |
+| `folder` | `root` | Folder id, or `root`. Ignored when `q` or `unused=true` is set: both span every folder. |
 | `q` | none | Case-insensitive match on display name and file name (ASCII), at most 100 characters. `%` and `_` match themselves. |
 | `type` | none | `image`, `video`, `audio`, `document` or `other` (archives are `other`). |
+| `unused` | `false` | `true` lists only files nothing references, across every folder, and adds the `unused` summary. |
 | `sort` | `date` | `date`, `name` or `size`. |
 | `order` | `desc` for `date` and `size`, `asc` for `name` | `asc` or `desc`. |
 | `limit` | `50` | 1 to 100. |
 | `cursor` | none | The `nextCursor` of the previous page. |
 
-The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null }`. Ties on the sort value break on the key, so a file uploaded or deleted between two pages never makes another file skip or repeat. The cursor is opaque and bound to its `sort` and `order`: one minted for another pair is refused with `400 media_invalid_request` (`field: "cursor"`).
+The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null, "unused": { "files": number, "bytes": number } | null }`. `unused` is the exact count and byte total of every file the filter matches (not just the page), and is `null` without `unused=true`. Ties on the sort value break on the key, so a file uploaded or deleted between two pages never makes another file skip or repeat. The cursor is opaque and bound to its `sort` and `order`: one minted for another pair is refused with `400 media_invalid_request` (`field: "cursor"`).
 
 ```json
 {
@@ -257,11 +260,59 @@ The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null }`. 
   "uploadedBy": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
   "createdAt": 1717000000,
   "folderId": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "folderPath": [{ "id": "0f8fad5b-d9cb-469f-a165-70867728950e", "name": "Brand" }]
+  "folderPath": [{ "id": "0f8fad5b-d9cb-469f-a165-70867728950e", "name": "Brand" }],
+  "usageCount": 2
 }
 ```
 
-`name` is `displayName` when set, else `filename`. `folderPath` runs from the root down to the containing folder and is empty at the root.
+`name` is `displayName` when set, else `filename`. `folderPath` runs from the root down to the containing folder and is empty at the root. `usageCount` is the number of references to the file, readable or not, from a scan at most 60 seconds old. It is `null` (never `0`) when usage cannot be read, and `unused=true` then answers `503 media_usage_unavailable`: unknown is never unused.
+
+### Where a file is used — `GET /api/media-library/files/:key/usage`
+
+Requires `media:read`. Returns one report:
+
+```json
+{
+  "key": "1717000000-a1b2c3d4-photo.jpg",
+  "total": 3,
+  "hiddenCount": 1,
+  "sources": [
+    { "kind": "entry", "seedSlug": "posts", "seedLabel": "Posts", "entryId": "…", "title": "Hello", "fields": [{ "alias": "image", "label": "Featured Image" }], "state": "live" },
+    { "kind": "entry_template", "seedSlug": "posts", "seedLabel": "Posts", "templateId": "…", "name": "Cover template" },
+    { "kind": "avatar", "userId": "…", "name": null }
+  ]
+}
+```
+
+- `state` is `live`, `draft` (only the unpublished draft holds the file) or `trash`.
+- Entries and templates in a seed the caller cannot read (`content:read` at that seed) are counted in `hiddenCount` and never named. `total` is `sources.length + hiddenCount`.
+- An entry `title` is the display name as the dashboard shows it: `null` when hidden, `••••••••` when masked.
+- An avatar line is always listed. The user's `name` is filled only for that user or a holder of `manage_users` at `*`.
+- The report may be up to 60 seconds stale. Every delete re-reads usage fresh.
+- `404 media_file_not_found` for an untracked key; `503 media_usage_unavailable` when usage cannot be read.
+
+### Deleting files — `POST /api/media-library/files/delete`
+
+Requires `media:delete` or `media:delete_any` at `*`. Body: `{ "keys": string[], "confirmUsage"?: string | null }`, 1–50 distinct keys. Deletion is permanent: there is no trash. Checks run in this order over the whole selection, and a refusal deletes nothing:
+
+1. Every key is tracked, else `404 media_file_not_found` with `keys`.
+2. Every file is the caller's own upload, or the caller holds `media:delete_any` at `*`, else `403 media_delete_forbidden` with `keys`.
+3. Usage is scanned fresh, else `503 media_usage_unavailable`.
+4. A file in use is refused with `409`:
+
+```json
+{ "error": "media_file_in_use", "files": [ /* usage reports of the used files */ ], "usageToken": "<64 hex>" }
+```
+
+Repeat the request with `"confirmUsage": "<usageToken>"` to delete anyway. The token digests the exact usage of the selection, so any source added or removed since the refusal (or a state change) produces a new `409` with a new token. A selection that is no longer used is deleted whatever the token.
+
+On success the response is `200`:
+
+```json
+{ "deleted": ["a.png"], "failed": [{ "key": "b.png", "reason": "storage" }], "totalBytes": 498, "fileCount": 50 }
+```
+
+`reason` is `not_tracked`, `lookup` (the row read failed), `storage` (the object delete failed; row and counter unchanged) or `tracking` (the object is gone but the row or counter update failed; retrying converges). Failed files stay listed.
 
 ### Renaming and moving files
 
@@ -291,7 +342,10 @@ The body is `{ "error": "<code>" }` plus the extra fields shown. Messages are no
 | Status | `error` | Extra fields | When |
 |---|---|---|---|
 | `400` | `media_invalid_request` | `field` | Query or body refused, or a cursor that does not decode or belongs to another `sort`/`order`. `field` is the first offending path, `body` for non-JSON. |
-| `404` | `media_file_not_found` | `keys` (move only) | Rename of an untracked key, or a move naming untracked keys. |
+| `404` | `media_file_not_found` | `keys` (move and delete) | Rename, usage or delete of an untracked key, or a move naming untracked keys. |
+| `403` | `media_delete_forbidden` | `keys` | Delete naming files the caller did not upload, without `media:delete_any` at `*`. |
+| `409` | `media_file_in_use` | `files`, `usageToken` | Delete of files still in use without a matching `confirmUsage`. |
+| `503` | `media_usage_unavailable` | none | Usage cannot be read, so a delete or `unused=true` is refused. |
 | `404` | `media_folder_not_found` | none | Unknown `folder`, move target, `parentId` or `folderId`. |
 | `409` | `media_folder_name_taken` | none | A sibling already has that name. |
 | `409` | `media_folder_not_empty` | `files`, `folders` | Delete of a folder that still holds something. |
@@ -310,8 +364,10 @@ Every successful write logs one entry with entity type `media`:
 | `POST …/folders` | `create` | the folder id | `{ op: "folder_create", name, parentId }` |
 | `PATCH …/folders/:folderId` | `update` | the folder id | `{ op: "folder_update", name, parentId }` |
 | `DELETE …/folders/:folderId` | `delete` | the folder id | `{ op: "folder_delete", name }` |
+| `POST …/files/delete` (one file deleted) | `delete` | the key | `{ name, size, type, forced }` |
+| `POST …/files/delete` (several deleted) | `purge` | `bulk` | `{ op: "bulk_delete", count, forced }` (`forced` is the number deleted while in use) |
 
-A bulk move is logged once, with its count.
+A bulk move or delete is logged once, with its count. Nothing is logged when no file was deleted.
 
 ---
 
@@ -347,7 +403,7 @@ Every purge (single, bulk, retention sweep and seed purge) deletes only the file
 
 ## Reviewed orphan cleanup — `POST /api/settings/storage/orphans/delete`
 
-Deletes orphans selected from the storage report. Requires `media:delete` or `media:delete_any` at global scope. A caller without `media:delete_any` at `*` may delete only their own uploads, which is the same rule as `DELETE /api/upload/:key`.
+Deletes orphans selected from the storage report, through the same deletion path as `POST /api/media-library/files/delete`. Requires `media:delete` or `media:delete_any` at global scope. A caller without `media:delete_any` at `*` may delete only their own uploads, which is the same rule as `DELETE /api/upload/:key`.
 
 ```json
 { "keys": ["media/example.png"] }
@@ -360,12 +416,15 @@ Deletes orphans selected from the storage report. Requires `media:delete` or `me
 | 404 | `settings-storage-orphan-not-found` | The key is not tracked media. |
 | 403 | `settings-storage-orphan-forbidden` | The caller did not upload the file and does not hold `media:delete_any` at `*`. |
 | 409 | `settings-storage-orphan-referenced` | An entry (live, draft or trashed), an entry template or an active avatar references the key. |
+| 503 | `settings-storage-usage-unavailable` | Usage could not be read. |
 
 On success, each object is removed from the bucket and from `media_objects`. The storage counter is reduced by each file's tracked size, and the response returns the updated `totalBytes` and `fileCount`:
 
 ```json
-{ "deleted": ["media/example.png"], "totalBytes": 498, "fileCount": 50 }
+{ "deleted": ["media/example.png"], "failed": [], "totalBytes": 498, "fileCount": 50 }
 ```
+
+`failed` lists `{ key, reason }` for files whose storage delete did not complete (same reasons as the library delete).
 
 Use `POST /api/content/stats/storage/sync` to recompute the counter from the bucket contents when it has drifted for other reasons.
 

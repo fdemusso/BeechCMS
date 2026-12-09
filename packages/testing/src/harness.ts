@@ -53,8 +53,13 @@ export interface TestHarness {
   /**
    * Authenticated client. Injects `Authorization: Bearer <fake token>` on every request.
    * `sessionId` stamps `sid`; seed the matching `refresh_tokens` row yourself.
+   * `env` is merged over the harness bindings for this client only. It gets its own app instance (same D1,
+   * clock and token service), because the app caches `env`-derived services per instance.
    */
-  asUser(user: CanonicalUserKey | CanonicalUser, options?: { ttlSeconds?: number; sessionId?: string }): Promise<TestClient>
+  asUser(
+    user: CanonicalUserKey | CanonicalUser,
+    options?: { ttlSeconds?: number; sessionId?: string; env?: Record<string, unknown> },
+  ): Promise<TestClient>
   /** Unauthenticated client — for public-API and 401 assertions. */
   anonymous(): TestClient
 }
@@ -89,7 +94,10 @@ export async function createTestHarness(options: HarnessOptions): Promise<TestHa
         { sub: resolved.id, email: resolved.email, name: resolved.name, ...(tokenOptions?.sessionId === undefined ? {} : { sid: tokenOptions.sessionId }) },
         tokenOptions?.ttlSeconds === undefined ? undefined : { ttlSeconds: tokenOptions.ttlSeconds },
       )
-      return createTestClient(app, env, { Authorization: `Bearer ${token}` })
+      const envOverride = tokenOptions?.env
+      return envOverride === undefined
+        ? createTestClient(app, env, { Authorization: `Bearer ${token}` })
+        : createTestClient(options.createApp({ clock, tokenService }), { ...env, ...envOverride }, { Authorization: `Bearer ${token}` })
     },
   }
 }

@@ -270,6 +270,8 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('media.createFolder', 'POST', '/api/media-library/folders', 'media:write', 'write', 'Create a media library folder', DOCS_MEDIA),
   agent('media.updateFolder', 'PATCH', '/api/media-library/folders/:folderId', 'media:write', 'write', 'Rename or move a media library folder', DOCS_MEDIA),
   agent('media.deleteFolder', 'DELETE', '/api/media-library/folders/:folderId', 'media:write', 'write', 'Delete an empty media library folder', DOCS_MEDIA),
+  agent('media.usage', 'GET', '/api/media-library/files/:key/usage', 'media:read', 'read', 'Show where a media file is used', DOCS_MEDIA),
+  agent('media.deleteFiles', 'POST', '/api/media-library/files/delete', 'media:write', 'destructive', 'Delete media files; files in use need the usage token of a previous refusal', DOCS_MEDIA),
 
   // --- Agent intents -----------------------------------------------------------
   agent('intents.list', 'GET', '/api/agent/intents', 'agent:read', 'read', 'List your pending agent intents', DOCS_MCP),

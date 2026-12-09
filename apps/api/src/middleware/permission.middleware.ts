@@ -197,6 +197,9 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'GET',    pattern: /^\/api\/media-library\/files$/,              requirement: perm('media:read',     'global') },
   { method: 'POST',   pattern: /^\/api\/media-library\/files\/move$/,        requirement: perm('media:organize', 'global') },
   { method: 'PATCH',  pattern: /^\/api\/media-library\/files\/[^/]+$/,       requirement: perm('media:organize', 'global') },
+  { method: 'GET',    pattern: /^\/api\/media-library\/files\/[^/]+\/usage$/, requirement: perm('media:read', 'global') },
+  // Owner, or a holder of media:delete_any at the global scope; the deletion path makes that decision.
+  { method: 'POST',   pattern: /^\/api\/media-library\/files\/delete$/,      requirement: anyGlobal('media:delete', 'media:delete_any') },
   { method: 'GET',    pattern: /^\/api\/media-library\/folders$/,            requirement: perm('media:read',     'global') },
   { method: 'POST',   pattern: /^\/api\/media-library\/folders$/,            requirement: perm('media:organize', 'global') },
   { method: 'PATCH',  pattern: /^\/api\/media-library\/folders\/[^/]+$/,     requirement: perm('media:organize', 'global') },

@@ -7,11 +7,11 @@ import { R2_FREE_ALLOWANCE_BYTES } from '../../shared/storage/limits'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { GLOBAL_SCOPE, hasPermission, MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
+import { MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
-import { deleteR2Objects } from '../../shared/storage/upload'
+import { deleteMediaFiles } from '../../shared/storage/media-deletion'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import { zodQuery } from '../../shared/utils/zod-query'
 import {
@@ -457,35 +457,31 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .post('/storage/orphans/delete', zodJson(deleteOrphansRequestSchema, rejectInvalidOrphanKeys), async (context) => {
     const { keys: selectedKeys } = context.req.valid('json')
 
-    const mediaRepo = context.get('mediaRepository')
-    const mediaFiles = await Promise.all(selectedKeys.map(key => mediaRepo.getByKey(key)))
-    const untrackedKeys = selectedKeys.filter((_, index) => !mediaFiles[index])
-    if (untrackedKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-not-found', keys: untrackedKeys }, 404)
+    const result = await deleteMediaFiles(context, selectedKeys, null)
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'not-found':
+          return context.json({ type: 'settings-storage-orphan-not-found', keys: result.keys }, 404)
+        case 'forbidden':
+          return context.json({ type: 'settings-storage-orphan-forbidden', keys: result.keys }, 403)
+        case 'in-use':
+          return context.json({ type: 'settings-storage-orphan-referenced', keys: result.files.map(file => file.key) }, 409)
+        case 'usage-unavailable':
+          return context.json({ type: 'settings-storage-usage-unavailable' }, 503)
+      }
     }
 
-    // Same owner-or-`media:delete_any@*` rule as DELETE /api/upload/:key.
-    const { sub: userId } = context.get('jwtPayload')
-    const canDeleteAnyMedia = hasPermission(await resolveEffectivePermissions(context), 'media:delete_any', GLOBAL_SCOPE)
-    const foreignKeys = canDeleteAnyMedia ? [] : selectedKeys.filter((_, index) => mediaFiles[index]?.uploaded_by !== userId)
-    if (foreignKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-forbidden', keys: foreignKeys }, 403)
+    const deleted = result.outcomes.filter(outcome => outcome.status === 'deleted').map(outcome => outcome.key)
+    const failed = result.outcomes.flatMap(outcome => outcome.status === 'failed' ? [{ key: outcome.key, reason: outcome.reason }] : [])
+    if (deleted.length > 0) {
+      logActivity(context, { action: 'purge', entityType: 'media', entityId: 'orphans', details: { op: 'orphans', count: deleted.length } })
     }
-
-    const { references } = await context.get('mediaUsageRepository').scan({ fresh: true })
-    const referencedKeys = selectedKeys.filter(key => references.has(key))
-    if (referencedKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-referenced', keys: referencedKeys }, 409)
-    }
-
-    // Decrements the storage counter by each deleted file's tracked size.
-    await deleteR2Objects(context, selectedKeys)
-    logActivity(context, { action: 'purge', entityType: 'media', entityId: 'orphans', details: { op: 'orphans', count: selectedKeys.length } })
 
     return context.json({
-      deleted: selectedKeys,
+      deleted,
+      failed,
       totalBytes: await context.get('systemStatsRepository').getStorageUsage(),
-      fileCount: await mediaRepo.count(),
+      fileCount: await context.get('mediaRepository').count(),
     }, 200)
   })
 

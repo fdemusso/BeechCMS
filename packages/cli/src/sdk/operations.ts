@@ -165,6 +165,8 @@ export const SDK_OPERATIONS = {
     createFolder: 'media.createFolder',
     updateFolder: 'media.updateFolder',
     deleteFolder: 'media.deleteFolder',
+    usage: 'media.usage',
+    deleteFiles: 'media.deleteFiles',
   },
   intents: {
     list: 'intents.list',

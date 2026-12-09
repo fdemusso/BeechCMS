@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import type { Seed } from '../engine/types.js'
+
 /** Where an entry holds a file. `trash`: the entry row is trashed. `draft`: only its unpublished draft holds it. */
 export type MediaEntryReferenceState = 'live' | 'draft' | 'trash'
 
@@ -34,4 +36,12 @@ export interface IMediaUsageRepository {
    * destructive decision.
    */
   scan(options?: { fresh?: boolean }): Promise<MediaUsageIndex>
+
+  /**
+   * Display-name values of the given entries of `seed`, keyed by entry id. Live and trashed rows are read.
+   * Values are decoded: decrypted when the display branch is `encrypt`-classified. An entry is absent when its
+   * row does not exist, when the display branch is hash-classified or missing, or when its value cannot be
+   * decrypted. Titles are labels, never a usage decision, so this method never rejects for a value. Never cached.
+   */
+  readEntryTitles(seed: Seed, entryIds: readonly string[]): Promise<ReadonlyMap<string, unknown>>
 }

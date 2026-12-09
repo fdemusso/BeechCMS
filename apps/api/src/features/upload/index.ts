@@ -9,10 +9,9 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { GLOBAL_SCOPE, MEDIA_LIBRARY_ERRORS, getFileTypeByMime, hasPermission, isMimeAccepted, parseMediaTransformQuery, verifyMagicBytes, type BeechBucket, type IClock } from '@beechcms/core'
+import { MEDIA_LIBRARY_ERRORS, getFileTypeByMime, isMimeAccepted, parseMediaTransformQuery, verifyMagicBytes, type BeechBucket, type IClock } from '@beechcms/core'
 import { AppEnv } from '../../types'
-import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { deleteR2Objects } from '../../shared/storage/upload'
+import { deleteMediaFiles } from '../../shared/storage/media-deletion'
 import { importObjectKeyPrefix } from '../../shared/storage/import-object-key'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import { mediaTransformError, serveTransformedMedia } from './media-transform'
@@ -328,21 +327,29 @@ export const uploadRoutes = new Hono<AppEnv>()
     const key = sanitizeStorageKey(decoded)
     if (!key) return c.json({ error: 'Invalid key' }, 400)
 
-    // Retrieve the file metadata to check existence
+    // Read before the delete: the activity entry keeps the file's name, size and type.
     const media = await c.var.mediaRepository.getByKey(key).catch(() => null)
-    if (!media) {
-      return c.json({ error: 'Media not found' }, 404)
+
+    // No acknowledgement path here: a file in use is deleted only through POST /api/media-library/files/delete.
+    const result = await deleteMediaFiles(c, [key], null)
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'not-found':
+          return c.json({ error: 'Media not found' }, 404)
+        case 'forbidden':
+          return c.json({ error: 'Forbidden' }, 403)
+        case 'in-use':
+          return c.json({ error: MEDIA_LIBRARY_ERRORS.FILE_IN_USE }, 409)
+        case 'usage-unavailable':
+          return c.json({ error: MEDIA_LIBRARY_ERRORS.USAGE_UNAVAILABLE }, 503)
+      }
     }
 
-    // Access Control: owner (uploaded_by) or a holder of `media:delete_any@*`.
-    // The RBAC side is evaluated only for a non-owner, so owners pay no extra read.
-    const isOwner = c.var.jwtPayload?.sub === media.uploaded_by
-    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'media:delete_any', GLOBAL_SCOPE)) {
-      return c.json({ error: 'Forbidden' }, 403)
+    const [outcome] = result.outcomes
+    if (outcome.status === 'failed') {
+      return c.json({ error: MEDIA_LIBRARY_ERRORS.DELETE_FAILED, reason: outcome.reason }, 500)
     }
-
-    await deleteR2Objects(c, [key])
-    logActivity(c, { action: 'delete', entityType: 'media', entityId: key, details: { name: media.filename, size: media.size_bytes, type: media.mime_type } })
+    logActivity(c, { action: 'delete', entityType: 'media', entityId: key, details: { name: media?.filename, size: media?.size_bytes, type: media?.mime_type } })
     return c.json({ success: true }, 200)
   })
 

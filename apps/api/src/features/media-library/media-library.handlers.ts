@@ -11,17 +11,24 @@ import {
   mediaLibraryTypeOf,
   resolveMediaFolderPaths,
   type createMediaFolderInputSchema,
+  type deleteMediaFilesInputSchema,
+  type MediaFilesDeleteResponse,
+  type MediaFilesInUseResponse,
   type MediaFolder,
   type MediaFolderRecord,
   type MediaFolderWriteResult,
   type MediaLibraryFile,
   type MediaLibraryFileRecord,
+  type MediaLibraryFilesResponse,
   type mediaLibraryListQuerySchema,
+  type MediaUsageIndex,
   type moveMediaFilesInputSchema,
   type renameMediaFileInputSchema,
   type updateMediaFolderInputSchema,
 } from '@beechcms/core'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
+import { deleteMediaFiles } from '../../shared/storage/media-deletion'
+import { buildMediaUsageReports } from '../../shared/storage/media-usage-report'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../shared/utils/zod-json'
 import type { ZodQueryInput } from '../../shared/utils/zod-query'
 import type { AppEnv } from '../../types'
@@ -63,7 +70,21 @@ function toMediaFolder(record: MediaFolderRecord): MediaFolder {
   }
 }
 
-async function projectFiles(context: AppContext, records: readonly MediaLibraryFileRecord[]): Promise<MediaLibraryFile[]> {
+/** The cached usage index, or null when it cannot be read: callers then report usage as unavailable. */
+async function readUsage(context: AppContext): Promise<MediaUsageIndex | null> {
+  try {
+    return await context.get('mediaUsageRepository').scan()
+  } catch (error) {
+    console.error('Media usage scan failed', error)
+    return null
+  }
+}
+
+async function projectFiles(
+  context: AppContext,
+  records: readonly MediaLibraryFileRecord[],
+  usage: MediaUsageIndex | null,
+): Promise<MediaLibraryFile[]> {
   const folderPaths = resolveMediaFolderPaths(await context.get('mediaLibraryRepository').listFolders())
   const bucket = context.get('bucket')
   return records.map((record) => ({
@@ -79,6 +100,7 @@ async function projectFiles(context: AppContext, records: readonly MediaLibraryF
     createdAt: record.createdAt,
     folderId: record.folderId,
     folderPath: record.folderId === null ? [] : (folderPaths.get(record.folderId) ?? []),
+    usageCount: usage ? (usage.references.get(record.key)?.length ?? 0) : null,
   }))
 }
 
@@ -105,9 +127,10 @@ export async function listFilesHandler(
   const query = context.req.valid('query')
   const repository = context.get('mediaLibraryRepository')
 
-  const folders = await repository.listFolders()
-  if (query.q === null && query.folder !== null && !folders.some((folder) => folder.id === query.folder)) {
-    return folderNotFound(context)
+  // The unused view spans every folder, like a search, so the folder is neither read nor validated.
+  if (query.q === null && !query.unused && query.folder !== null) {
+    const folders = await repository.listFolders()
+    if (!folders.some((folder) => folder.id === query.folder)) return folderNotFound(context)
   }
 
   let cursor = null
@@ -115,6 +138,11 @@ export async function listFilesHandler(
     cursor = decodeMediaLibraryCursor(query.cursor)
     if (!cursor || cursor.sort !== query.sort || cursor.order !== query.order) return invalidRequest(context, 'cursor')
   }
+
+  const usage = await readUsage(context)
+  // Unknown is never unused.
+  if (query.unused && !usage) return context.json({ error: MEDIA_LIBRARY_ERRORS.USAGE_UNAVAILABLE }, 503)
+  const excludeKeys = query.unused && usage ? [...usage.references.keys()] : null
 
   const page = await repository.listFiles({
     folderId: query.folder,
@@ -124,14 +152,88 @@ export async function listFilesHandler(
     order: query.order,
     cursor,
     limit: query.limit,
+    excludeKeys,
   })
-  return context.json(
-    {
-      items: await projectFiles(context, page.items),
-      nextCursor: page.nextCursor ? encodeMediaLibraryCursor(page.nextCursor) : null,
-    },
-    200,
+  const unused = query.unused
+    ? await repository.summarizeFiles({ folderId: query.folder, search: query.q, type: query.type, excludeKeys })
+    : null
+  const response: MediaLibraryFilesResponse = {
+    items: await projectFiles(context, page.items, usage),
+    nextCursor: page.nextCursor ? encodeMediaLibraryCursor(page.nextCursor) : null,
+    unused,
+  }
+  return context.json(response, 200)
+}
+
+export async function fileUsageHandler(context: Context<AppEnv, '/files/:key/usage'>) {
+  const key = context.req.param('key')
+
+  if (!(await context.get('mediaLibraryRepository').getFile(key))) return fileNotFound(context)
+  // Reads may be up to 60 s stale; every destructive decision re-reads fresh.
+  const usage = await readUsage(context)
+  if (!usage) return context.json({ error: MEDIA_LIBRARY_ERRORS.USAGE_UNAVAILABLE }, 503)
+
+  const [report] = await buildMediaUsageReports(context, usage, [key])
+  return context.json(report, 200)
+}
+
+export async function deleteFilesHandler(
+  context: JsonContext<typeof deleteMediaFilesInputSchema, '/files/delete'>,
+) {
+  const { keys, confirmUsage } = context.req.valid('json')
+  const filesBefore = await context.get('mediaLibraryRepository').getFiles(keys)
+
+  const result = await deleteMediaFiles(context, keys, confirmUsage)
+  if (!result.ok) {
+    switch (result.reason) {
+      case 'not-found':
+        return context.json({ error: MEDIA_LIBRARY_ERRORS.FILE_NOT_FOUND, keys: result.keys }, 404)
+      case 'forbidden':
+        return context.json({ error: MEDIA_LIBRARY_ERRORS.DELETE_FORBIDDEN, keys: result.keys }, 403)
+      case 'usage-unavailable':
+        return context.json({ error: MEDIA_LIBRARY_ERRORS.USAGE_UNAVAILABLE }, 503)
+      case 'in-use': {
+        const refusal: MediaFilesInUseResponse = { error: 'media_file_in_use', files: result.files, usageToken: result.usageToken }
+        return context.json(refusal, 409)
+      }
+    }
+  }
+
+  const deleted = result.outcomes.filter((outcome) => outcome.status === 'deleted').map((outcome) => outcome.key)
+  const failed = result.outcomes.flatMap((outcome) =>
+    outcome.status === 'failed' ? [{ key: outcome.key, reason: outcome.reason }] : [],
   )
+  const forcedDeleted = deleted.filter((key) => result.forcedKeys.includes(key))
+
+  if (deleted.length === 1) {
+    const record = filesBefore.find((file) => file.key === deleted[0])
+    logActivity(context, {
+      action: 'delete',
+      entityType: 'media',
+      entityId: deleted[0],
+      details: {
+        name: record ? (record.displayName ?? record.filename) : deleted[0],
+        size: record?.sizeBytes,
+        type: record?.mimeType,
+        forced: forcedDeleted.length === 1,
+      },
+    })
+  } else if (deleted.length > 1) {
+    logActivity(context, {
+      action: 'purge',
+      entityType: 'media',
+      entityId: 'bulk',
+      details: { op: 'bulk_delete', count: deleted.length, forced: forcedDeleted.length },
+    })
+  }
+
+  const response: MediaFilesDeleteResponse = {
+    deleted,
+    failed,
+    totalBytes: await context.get('systemStatsRepository').getStorageUsage(),
+    fileCount: await context.get('mediaRepository').count(),
+  }
+  return context.json(response, 200)
 }
 
 export async function renameFileHandler(
@@ -152,7 +254,7 @@ export async function renameFileHandler(
     entityId: key,
     details: { op: 'rename', name: renamed.displayName ?? renamed.filename, previous: before.displayName ?? before.filename },
   })
-  const [file] = await projectFiles(context, [renamed])
+  const [file] = await projectFiles(context, [renamed], await readUsage(context))
   return context.json(file, 200)
 }
 

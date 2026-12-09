@@ -8,6 +8,7 @@ import {
   MEDIA_FOLDER_NAME_MAX,
   createMediaFolderInputSchema,
   decodeMediaLibraryCursor,
+  deleteMediaFilesInputSchema,
   encodeMediaLibraryCursor,
   mediaFolderNameSchema,
   mediaLibraryListQuerySchema,
@@ -123,6 +124,12 @@ describe('mediaLibraryListQuerySchema', () => {
     expect(byName).toMatchObject({ sort: 'name', order: 'asc' })
   })
 
+  it('parses unused=true to true and an absent or false value to false', () => {
+    const flags = [{ unused: 'true' }, {}, { unused: 'false' }].map((query) => mediaLibraryListQuerySchema.parse(query).unused)
+
+    expect(flags).toEqual([true, false, false])
+  })
+
   it('refuses limit 0 and 101', () => {
     const results = ['0', '101', 'abc'].map((limit) => mediaLibraryListQuerySchema.safeParse({ limit }).success)
 
@@ -138,6 +145,33 @@ describe('moveMediaFilesInputSchema', () => {
     const results = bodies.map((body) => moveMediaFilesInputSchema.safeParse(body).success)
 
     expect(results).toEqual([false, false, false])
+  })
+})
+
+describe('deleteMediaFilesInputSchema', () => {
+  it('accepts 1 to 50 distinct keys and defaults confirmUsage to null', () => {
+    const fifty = Array.from({ length: 50 }, (_, index) => `k${index}.png`)
+
+    const single = deleteMediaFilesInputSchema.parse({ keys: ['a.png'] })
+    const maximum = deleteMediaFilesInputSchema.parse({ keys: fifty })
+
+    expect(single).toEqual({ keys: ['a.png'], confirmUsage: null })
+    expect(maximum.keys).toHaveLength(50)
+  })
+
+  it('refuses 0 keys, 51 keys, duplicate keys and a token that is not 64 hex characters', () => {
+    const fiftyOne = Array.from({ length: 51 }, (_, index) => `k${index}.png`)
+    const bodies = [
+      { keys: [] },
+      { keys: fiftyOne },
+      { keys: ['a.png', 'a.png'] },
+      { keys: ['a.png'], confirmUsage: 'abc' },
+      { keys: ['a.png'], confirmUsage: 'G'.repeat(64) },
+    ]
+
+    const results = bodies.map((body) => deleteMediaFilesInputSchema.safeParse(body).success)
+
+    expect(results).toEqual([false, false, false, false, false])
   })
 })
 

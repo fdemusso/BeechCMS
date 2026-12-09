@@ -4,6 +4,7 @@
 import { z } from 'zod'
 import { DOCUMENT_MIME_TYPES } from './file-types.js'
 import type { MediaFolderRecord } from './media-library.repository.js'
+import { MEDIA_USAGE_TOKEN_PATTERN } from './media-usage.js'
 
 export const MEDIA_FOLDER_NAME_MAX = 80
 export const MEDIA_DISPLAY_NAME_MAX = 255
@@ -31,6 +32,10 @@ export const MEDIA_LIBRARY_ERRORS = {
   FOLDER_CYCLE: 'media_folder_cycle',
   FOLDER_TOO_DEEP: 'media_folder_too_deep',
   FOLDER_LIMIT_REACHED: 'media_folder_limit_reached',
+  FILE_IN_USE: 'media_file_in_use',
+  DELETE_FORBIDDEN: 'media_delete_forbidden',
+  USAGE_UNAVAILABLE: 'media_usage_unavailable',
+  DELETE_FAILED: 'media_delete_failed',
 } as const
 
 // ---------------------------------------------------------------------------
@@ -52,6 +57,15 @@ export interface MediaLibraryFile {
   createdAt: number                 // unix seconds
   folderId: string | null
   folderPath: readonly MediaFolderPathSegment[]   // root → containing folder; [] at the root
+  /** References to the file from a recent scan (≤ 60 s old), readable or not; null when usage is unavailable. */
+  usageCount: number | null
+}
+
+export interface MediaLibraryFilesResponse {
+  items: MediaLibraryFile[]
+  nextCursor: string | null
+  /** Count and bytes of every file matching the filter, across all folders; only with `unused=true`. */
+  unused: { files: number; bytes: number } | null
 }
 
 export interface MediaFolder {
@@ -154,6 +168,7 @@ export const mediaLibraryListQuerySchema = z
     folder: folderIdSchema.optional().transform((folder) => (folder === undefined || folder === 'root' ? null : folder)),
     q: z.string().trim().max(MEDIA_LIBRARY_SEARCH_MAX).optional().transform((term) => term || null),
     type: z.enum(MEDIA_LIBRARY_TYPES).optional().transform((type) => type ?? null),
+    unused: z.enum(['true', 'false']).optional().transform((flag) => flag === 'true'),
     sort: z.enum(MEDIA_LIBRARY_SORTS).default('date'),
     order: z.enum(['asc', 'desc']).optional(),
     cursor: z.string().optional().transform((cursor) => cursor ?? null),
@@ -173,13 +188,21 @@ export const renameMediaFileInputSchema = z.object({
   displayName: z.string().trim().min(1).max(MEDIA_DISPLAY_NAME_MAX).nullable(),
 })
 
+export const mediaKeysSchema = z
+  .array(z.string().min(1))
+  .min(1)
+  .max(MEDIA_BULK_LIMIT)
+  .refine((keys) => new Set(keys).size === keys.length, 'Keys must be distinct')
+
 export const moveMediaFilesInputSchema = z.object({
-  keys: z
-    .array(z.string().min(1))
-    .min(1)
-    .max(MEDIA_BULK_LIMIT)
-    .refine((keys) => new Set(keys).size === keys.length, 'Keys must be distinct'),
+  keys: mediaKeysSchema,
   folderId: folderIdSchema.nullable(),
+})
+
+export const deleteMediaFilesInputSchema = z.object({
+  keys: mediaKeysSchema,
+  /** The `usageToken` of a previous `media_file_in_use` refusal; required to delete files in use. */
+  confirmUsage: z.string().regex(MEDIA_USAGE_TOKEN_PATTERN).nullable().default(null),
 })
 
 export const createMediaFolderInputSchema = z.object({

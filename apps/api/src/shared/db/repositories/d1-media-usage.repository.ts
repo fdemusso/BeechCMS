@@ -11,6 +11,7 @@ import type {
   ISeedRepository,
   MediaReference,
   MediaUsageIndex,
+  Seed,
 } from '@beechcms/core'
 import { extractMediaKeysFromValue, MEDIA_BEARING_BRANCH_TYPES } from '../../utils/media-utils'
 
@@ -72,6 +73,29 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     await this.collectAvatarReferences(addReference)
 
     return { references }
+  }
+
+  async readEntryTitles(seed: Seed, entryIds: readonly string[]): Promise<ReadonlyMap<string, unknown>> {
+    const titles = new Map<string, unknown>()
+    const displayBranch = seed.branches.find(branch => branch.alias === seed.displayNameAlias)
+    if (entryIds.length === 0 || !displayBranch) return titles
+    const { storage } = resolveClassification(displayBranch)
+    if (storage === 'hash') return titles
+
+    // Trashed entries are references too, so no deleted_at filter.
+    const rows = await this.readRows(
+      `SELECT id, ${displayBranch.alias} AS title FROM content_${seed.slug} WHERE id IN (SELECT value FROM json_each(?))`,
+      JSON.stringify(entryIds),
+    )
+    for (const row of rows) {
+      if (row.title == null) continue
+      try {
+        titles.set(String(row.id), storage === 'encrypt' ? await this.privacy.decrypt(row.title) : row.title)
+      } catch {
+        // A title is a label, never a usage decision: leave it out.
+      }
+    }
+    return titles
   }
 
   private async readEntryHoldings(seedSlug: string, branches: Branch[]): Promise<Map<string, EntryHoldings>> {
@@ -144,9 +168,10 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     }
   }
 
-  private async readRows(sql: string): Promise<ColumnRow[]> {
+  private async readRows(sql: string, boundJson?: string): Promise<ColumnRow[]> {
     try {
-      const result = await this.db.prepare(sql).all<ColumnRow>()
+      const statement = this.db.prepare(sql)
+      const result = await (boundJson === undefined ? statement : statement.bind(boundJson)).all<ColumnRow>()
       return result.results ?? []
     } catch (error) {
       // Table not yet created (seed:load not run). Any other failure must surface: a skipped

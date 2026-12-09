@@ -25,7 +25,7 @@ export interface MediaFolderRecord {
 }
 
 export interface MediaLibraryQuery {
-  /** null = root. Ignored when `search` is set: a search spans every folder. */
+  /** null = root. Ignored when `search` or `excludeKeys` is set. */
   folderId: string | null
   search: string | null
   type: MediaLibraryType | null
@@ -33,7 +33,12 @@ export interface MediaLibraryQuery {
   order: MediaLibraryOrder
   cursor: MediaLibraryCursor | null
   limit: number
+  /** Keys never listed. When set, `folderId` is ignored: the result spans every folder (as a search does). */
+  excludeKeys: readonly string[] | null
 }
+
+export type MediaLibraryFilter = Pick<MediaLibraryQuery, 'folderId' | 'search' | 'type' | 'excludeKeys'>
+export interface MediaLibrarySummary { files: number; bytes: number }
 
 export interface MediaLibraryPage {
   items: MediaLibraryFileRecord[]
@@ -67,6 +72,10 @@ export type MediaFilesMoveResult =
 export interface IMediaLibraryRepository {
   listFiles(query: MediaLibraryQuery): Promise<MediaLibraryPage>
   getFile(key: string): Promise<MediaLibraryFileRecord | null>
+  /** Tracked rows among `keys`; untracked keys are absent. Order not guaranteed. */
+  getFiles(keys: readonly string[]): Promise<MediaLibraryFileRecord[]>
+  /** Count and total size of every file the filter matches (no cursor, no limit). */
+  summarizeFiles(filter: MediaLibraryFilter): Promise<MediaLibrarySummary>
   /** null resets to the file name. Returns null when the key is not tracked. */
   renameFile(key: string, displayName: string | null): Promise<MediaLibraryFileRecord | null>
   /** All or nothing. `moved` counts the files whose folder actually changed. */

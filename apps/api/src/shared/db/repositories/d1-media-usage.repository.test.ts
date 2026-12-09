@@ -25,13 +25,12 @@ function makeDb(resultsBySql: Record<string, Row[] | Error | null> = {}) {
   const db = {
     prepare: (sql: string) => {
       prepared.push(sql)
-      return {
-        all: async () => {
-          const answer = resultsBySql[sql]
-          if (answer instanceof Error) throw answer
-          return { results: answer === undefined ? [] : answer }
-        },
+      const all = async () => {
+        const answer = resultsBySql[sql]
+        if (answer instanceof Error) throw answer
+        return { results: answer === undefined ? [] : answer }
       }
+      return { all, bind: () => ({ all }) }
     },
   } as unknown as D1Database
   return { db, prepared }
@@ -381,5 +380,68 @@ describe('D1MediaUsageRepository', () => {
     expect(index.references.get('trashed.png')).toEqual([
       { kind: 'entry', seedSlug: 'posts', entryId: 'e1', fields: ['image'], state: 'trash' },
     ])
+  })
+
+  describe('readEntryTitles', () => {
+    const titleSql = 'SELECT id, title AS title FROM content_notes WHERE id IN (SELECT value FROM json_each(?))'
+    const plainSeed = seedOf('notes', [{ id: 'br_01', alias: 'title', type: 'text', label: 'Title' }])
+    const confidentialTitleSeed = seedOf('notes', [
+      { id: 'br_01', alias: 'title', type: 'text', label: 'Title', policies: { classification: 'confidential' } },
+    ])
+    const restrictedTitleSeed = seedOf('notes', [
+      { id: 'br_01', alias: 'title', type: 'text', label: 'Title', policies: { classification: 'restricted' } },
+    ])
+
+    it('maps ids to the display column and queries without a deleted_at filter, so trashed entries keep a title', async () => {
+      const { db, prepared } = makeDb({ [titleSql]: [{ id: 'e1', title: 'Live' }, { id: 'e2', title: 'Trashed' }] })
+      const repo = new D1MediaUsageRepository(db, seedSource(), privacy)
+
+      const titles = await repo.readEntryTitles(plainSeed, ['e1', 'e2'])
+
+      expect(Object.fromEntries(titles)).toEqual({ e1: 'Live', e2: 'Trashed' })
+      expect(prepared).toEqual([titleSql])
+      expect(prepared[0]).not.toContain('deleted_at')
+    })
+
+    it('decrypts an encrypt-classified display branch', async () => {
+      const sealed = await privacy.encrypt('Secret title')
+      const { db } = makeDb({ [titleSql]: [{ id: 'e1', title: sealed }] })
+      const repo = new D1MediaUsageRepository(db, seedSource(), privacy)
+
+      const titles = await repo.readEntryTitles(confidentialTitleSeed, ['e1'])
+
+      expect(titles.get('e1')).toBe('Secret title')
+    })
+
+    it('leaves out an entry whose value fails to decrypt and still resolves', async () => {
+      const sealed = await privacy.encrypt('Secret title')
+      const { db } = makeDb({ [titleSql]: [{ id: 'e1', title: sealed }, { id: 'e2', title: null }] })
+      const repo = new D1MediaUsageRepository(db, seedSource(), unconfiguredPrivacy)
+
+      const titles = await repo.readEntryTitles(confidentialTitleSeed, ['e1', 'e2'])
+
+      expect(titles.size).toBe(0)
+    })
+
+    it('runs no query for empty ids or a hash-classified display branch', async () => {
+      const { db, prepared } = makeDb()
+      const repo = new D1MediaUsageRepository(db, seedSource(), privacy)
+
+      const forEmptyIds = await repo.readEntryTitles(plainSeed, [])
+      const forHashBranch = await repo.readEntryTitles(restrictedTitleSeed, ['e1'])
+
+      expect(forEmptyIds.size).toBe(0)
+      expect(forHashBranch.size).toBe(0)
+      expect(prepared).toEqual([])
+    })
+
+    it('returns an empty map when the table does not exist', async () => {
+      const { db } = makeDb({ [titleSql]: new Error('D1_ERROR: no such table: content_notes: SQLITE_ERROR') })
+      const repo = new D1MediaUsageRepository(db, seedSource(), privacy)
+
+      const titles = await repo.readEntryTitles(plainSeed, ['e1'])
+
+      expect(titles.size).toBe(0)
+    })
   })
 })

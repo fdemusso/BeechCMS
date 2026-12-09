@@ -162,6 +162,8 @@ export interface MediaNamespace {
   createFolder(body: { name: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
   updateFolder(folderId: string, body: { name?: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
   deleteFolder(folderId: string): Promise<WriteOutcome<SdkJson>>
+  usage(key: string): Promise<SdkJson>
+  deleteFiles(body: { keys: string[]; confirmUsage?: string | null }): Promise<WriteOutcome<SdkJson>>
   // helper
   uploadFile(input: UploadFileInput): Promise<WriteOutcome<{ key: string; url: string }>>
 }

@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { IClock, IMediaUsageRepository, ISeedRepository, MediaUsageIndex } from '@beechcms/core'
+import type { IClock, IMediaUsageRepository, ISeedRepository, MediaUsageIndex, Seed } from '@beechcms/core'
 
 /** How long readers may reuse one scan of every table that can reference media. */
 export const MEDIA_USAGE_TTL_MS = 60_000
@@ -44,5 +44,10 @@ export class CachedMediaUsageRepository implements IMediaUsageRepository {
       if (this.cached === entry) this.cached = undefined
     })
     return entry.index
+  }
+
+  /** Titles are labels read per request; never cached. */
+  readEntryTitles(seed: Seed, entryIds: readonly string[]): Promise<ReadonlyMap<string, unknown>> {
+    return this.inner.readEntryTitles(seed, entryIds)
   }
 }

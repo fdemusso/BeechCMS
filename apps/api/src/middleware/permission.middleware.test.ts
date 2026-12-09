@@ -79,10 +79,13 @@ describe('resolveRouteRule — media routes', () => {
 describe('resolveRouteRule — media library routes', () => {
   const readGate = { kind: 'permission', permission: 'media:read', scope: 'global' }
   const organizeGate = { kind: 'permission', permission: 'media:organize', scope: 'global' }
+  const deleteGate = { kind: 'permission-any-global', permissions: ['media:delete', 'media:delete_any'] }
   const LIBRARY_REQUIREMENTS = [
     { method: 'GET', path: '/api/media-library/files', requirement: readGate },
     { method: 'POST', path: '/api/media-library/files/move', requirement: organizeGate },
     { method: 'PATCH', path: '/api/media-library/files/some-key.png', requirement: organizeGate },
+    { method: 'GET', path: '/api/media-library/files/some-key.png/usage', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/files/delete', requirement: deleteGate },
     { method: 'GET', path: '/api/media-library/folders', requirement: readGate },
     { method: 'POST', path: '/api/media-library/folders', requirement: organizeGate },
     { method: 'PATCH', path: '/api/media-library/folders/f1', requirement: organizeGate },

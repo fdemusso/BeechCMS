@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
-import type { IMediaUsageRepository, ISeedRepository, MediaUsageIndex } from '@beechcms/core'
+import type { IMediaUsageRepository, ISeedRepository, MediaUsageIndex, Seed } from '@beechcms/core'
 import { FixedClock } from '@beechcms/testing'
 import { CachedMediaUsageRepository, MEDIA_USAGE_TTL_MS } from './cached-media-usage.repository'
 
@@ -13,6 +13,7 @@ function indexOf(...keys: string[]): MediaUsageIndex {
 
 describe('CachedMediaUsageRepository', () => {
   let scan: Mock<IMediaUsageRepository['scan']>
+  let readEntryTitles: Mock<IMediaUsageRepository['readEntryTitles']>
   let registryVersion: number
   let seeds: Pick<ISeedRepository, 'getRegistryVersion'>
   let clock: FixedClock
@@ -20,10 +21,11 @@ describe('CachedMediaUsageRepository', () => {
 
   beforeEach(() => {
     scan = vi.fn<IMediaUsageRepository['scan']>().mockImplementation(async () => indexOf('a.png'))
+    readEntryTitles = vi.fn<IMediaUsageRepository['readEntryTitles']>().mockResolvedValue(new Map([['e1', 'Title']]))
     registryVersion = 1
     seeds = { getRegistryVersion: async () => registryVersion }
     clock = new FixedClock(1_000_000)
-    cached = new CachedMediaUsageRepository({ scan }, clock, seeds)
+    cached = new CachedMediaUsageRepository({ scan, readEntryTitles }, clock, seeds)
   })
 
   it('serves repeated reads inside the TTL from one scan', async () => {
@@ -76,5 +78,16 @@ describe('CachedMediaUsageRepository', () => {
 
     expect([...retry.references.keys()]).toEqual(['a.png'])
     expect(scan).toHaveBeenCalledTimes(2)
+  })
+
+  it('delegates readEntryTitles on every call and never caches it', async () => {
+    const seed = { slug: 'posts' } as Seed
+
+    const first = await cached.readEntryTitles(seed, ['e1'])
+    await cached.readEntryTitles(seed, ['e1'])
+
+    expect(first.get('e1')).toBe('Title')
+    expect(readEntryTitles).toHaveBeenCalledTimes(2)
+    expect(readEntryTitles).toHaveBeenCalledWith(seed, ['e1'])
   })
 })

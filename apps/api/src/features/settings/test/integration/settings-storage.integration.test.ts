@@ -298,8 +298,8 @@ describe('settings slice — storage (real D1)', () => {
       const response = await admin.post('/api/settings/storage/orphans/delete', { keys: [ORPHAN_KEY] })
 
       expect(response.status).toBe(200)
-      const body = await response.json<{ deleted: string[]; totalBytes: number; fileCount: number }>()
-      expect(body).toEqual({ deleted: [ORPHAN_KEY], totalBytes: 988, fileCount: 51 })
+      const body = await response.json<{ deleted: string[]; failed: unknown[]; totalBytes: number; fileCount: number }>()
+      expect(body).toEqual({ deleted: [ORPHAN_KEY], failed: [], totalBytes: 988, fileCount: 51 })
       expect(await env.MEDIA_BUCKET.head(ORPHAN_KEY)).toBeNull()
       expect(await countTracked([ORPHAN_KEY])).toBe(0)
       expect(await storageCounter()).toBe(988)
@@ -418,8 +418,8 @@ describe('settings slice — storage (real D1)', () => {
       const response = await admin.post('/api/settings/storage/orphans/delete', { keys: [ORPHAN_KEY] })
 
       expect(response.status).toBe(200)
-      const body = await response.json<{ deleted: string[]; totalBytes: number; fileCount: number }>()
-      expect(body).toEqual({ deleted: [ORPHAN_KEY], totalBytes: 988, fileCount: 51 })
+      const body = await response.json<{ deleted: string[]; failed: unknown[]; totalBytes: number; fileCount: number }>()
+      expect(body).toEqual({ deleted: [ORPHAN_KEY], failed: [], totalBytes: 988, fileCount: 51 })
       expect(await env.MEDIA_BUCKET.head(ORPHAN_KEY)).toBeNull()
       expect(await countTracked([ORPHAN_KEY])).toBe(0)
       expect(await storageCounter()).toBe(988)
