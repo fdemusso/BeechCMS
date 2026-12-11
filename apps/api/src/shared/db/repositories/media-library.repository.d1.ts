@@ -146,7 +146,7 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
       conditions.push("(display_name LIKE ? ESCAPE '\\' OR filename LIKE ? ESCAPE '\\')")
       params.push(pattern, pattern)
     }
-    if (filter.search === null && filter.excludeKeys === null) {
+    if (filter.search === null && filter.type === null && filter.excludeKeys === null) {
       conditions.push('folder_id IS ?')
       params.push(filter.folderId)
     }

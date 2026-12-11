@@ -8,6 +8,7 @@ export const MEDIA_LIBRARY_QUERY_KEYS = {
   all: ["media-library"] as const,
   folders: () => [...MEDIA_LIBRARY_QUERY_KEYS.all, "folders"] as const,
   files: (location: MediaLibraryLocation) => [...MEDIA_LIBRARY_QUERY_KEYS.all, "files", location] as const,
+  usage: (key: string) => [...MEDIA_LIBRARY_QUERY_KEYS.all, "usage", key] as const,
 } as const
 
 /** Files per listing page; the server default and the bulk limit. */

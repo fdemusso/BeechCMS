@@ -8,7 +8,7 @@ import { Document, DocumentText, Gallery, Music, VideoPlay } from "@/components/
 import { cn } from "@/lib/utils"
 import { mediaThumbnailUrl } from "../lib/media-file-display"
 
-const TYPE_ICONS: Record<MediaLibraryType, typeof Gallery> = {
+export const MEDIA_TYPE_ICONS: Record<MediaLibraryType, typeof Gallery> = {
   image: Gallery,
   video: VideoPlay,
   audio: Music,
@@ -25,7 +25,7 @@ export interface MediaFileThumbnailProps {
 export function MediaFileThumbnail({ file, className }: MediaFileThumbnailProps) {
   const [failed, setFailed] = useState(false)
   const thumbnailUrl = mediaThumbnailUrl(file)
-  const Icon = TYPE_ICONS[file.type]
+  const Icon = MEDIA_TYPE_ICONS[file.type]
 
   return (
     <div className={cn("flex items-center justify-center overflow-hidden bg-muted", className)}>

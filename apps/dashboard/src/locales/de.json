@@ -3020,7 +3020,9 @@
         "label": "Ansicht",
         "grid": "Raster",
         "list": "Liste"
-      }
+      },
+      "unused": "Ungenutzt",
+      "unusedHint": "Dateien, die nichts verwendet: kein Eintrag, keine Vorlage, kein Profilbild"
     },
     "search": {
       "scope": "Ergebnisse aus allen Ordnern"
@@ -3031,15 +3033,21 @@
         "type": "Typ",
         "size": "Größe",
         "uploaded": "Hochgeladen",
-        "folder": "Ordner"
-      }
+        "folder": "Ordner",
+        "usage": "Nutzung"
+      },
+      "unused": "Ungenutzt",
+      "usageUnknown": "Unbekannt",
+      "usageCount_one": "{{count}} Verwendung",
+      "usageCount_other": "{{count}} Verwendungen"
     },
     "file": {
       "select": "{{name}} auswählen"
     },
     "actions": {
       "rename": "Umbenennen…",
-      "moveTo": "Verschieben nach…"
+      "moveTo": "Verschieben nach…",
+      "delete": "Löschen…"
     },
     "folder": {
       "fileCount_one": "{{count}} Datei",
@@ -3065,6 +3073,11 @@
         "title": "Keine passenden Dateien",
         "description": "Versuche einen anderen Namen oder Typ.",
         "clear": "Suche und Filter zurücksetzen"
+      },
+      "unused": {
+        "title": "Nichts aufzuräumen",
+        "description": "Jede Datei wird irgendwo verwendet.",
+        "showAll": "Alle Dateien anzeigen"
       }
     },
     "error": {
@@ -3072,7 +3085,8 @@
       "folderGone": {
         "title": "Dieser Ordner existiert nicht mehr",
         "action": "Wurzel der Bibliothek öffnen"
-      }
+      },
+      "usageUnavailable": "Die Nutzung lässt sich gerade nicht prüfen, daher können ungenutzte Dateien nicht aufgelistet werden."
     },
     "loadMore": "Mehr laden",
     "dialogs": {
@@ -3119,7 +3133,63 @@
       "renamed": "Umbenannt",
       "folderCreated": "Ordner erstellt",
       "folderRenamed": "Ordner umbenannt",
-      "folderDeleted": "Ordner gelöscht"
+      "folderDeleted": "Ordner gelöscht",
+      "deleted_one": "Datei gelöscht",
+      "deleted_other": "{{count}} Dateien gelöscht",
+      "deleteFailed_one": "{{count}} Datei konnte nicht gelöscht werden. Sie bleibt ausgewählt, damit du es erneut versuchen kannst.",
+      "deleteFailed_other": "{{count}} Dateien konnten nicht gelöscht werden. Sie bleiben ausgewählt, damit du es erneut versuchen kannst."
+    },
+    "unused": {
+      "summary_one": "{{count}} ungenutzte Datei in allen Ordnern · {{size}}",
+      "summary_other": "{{count}} ungenutzte Dateien in allen Ordnern · {{size}}"
+    },
+    "details": {
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "copyFailed": "Der Link konnte nicht kopiert werden",
+      "download": "Herunterladen",
+      "facts": {
+        "type": "Typ",
+        "size": "Größe",
+        "uploaded": "Hochgeladen",
+        "uploadedBy": "Hochgeladen von",
+        "folder": "Ordner",
+        "originalName": "Originalname"
+      },
+      "uploader": {
+        "you": "Du",
+        "other": "Ein anderer Nutzer",
+        "unknown": "Unbekannter Nutzer"
+      },
+      "usedBy": "Verwendet in",
+      "usageUnavailable": "Die Nutzung lässt sich gerade nicht prüfen."
+    },
+    "usage": {
+      "untitled": "Eintrag ohne Titel",
+      "untitledTemplate": "Vorlage ohne Titel",
+      "inTrash": "Im Papierkorb",
+      "template": "Vorlage · {{seed}}",
+      "avatar": "Profilbild eines Nutzers",
+      "avatarOf": "Profilbild von {{name}}",
+      "none": "Wird nirgends verwendet",
+      "hidden_one": "An {{count}} weiteren Ort verwendet, den du nicht öffnen kannst",
+      "hidden_other": "An {{count}} weiteren Orten verwendet, die du nicht öffnen kannst"
+    },
+    "delete": {
+      "title": "„{{name}}“ löschen?",
+      "titleMany_one": "{{count}} Datei löschen?",
+      "titleMany_other": "{{count}} Dateien löschen?",
+      "permanent": "Dateien werden endgültig gelöscht. Für Medien gibt es keinen Papierkorb.",
+      "inUseTitle_one": "Diese Datei wird verwendet",
+      "inUseTitle_other": "{{count}} dieser Dateien werden verwendet",
+      "consequence": "Einträge, die diese Dateien verwenden, behalten einen Link, der sich nicht mehr öffnen lässt. Das lässt sich nicht rückgängig machen.",
+      "anyway": "Trotzdem löschen",
+      "usageChanged": "Die Nutzung hat sich geändert, seit du nachgesehen hast. Prüfe sie erneut.",
+      "forbidden": "Du kannst nur Dateien löschen, die du hochgeladen hast:",
+      "unavailable": "Die Nutzung lässt sich gerade nicht prüfen, daher wurde nichts gelöscht.",
+      "tooMany": "Lösche bis zu {{max}} Dateien auf einmal",
+      "notYours_one": "{{count}} ausgewählte Datei wurde von jemand anderem hochgeladen",
+      "notYours_other": "{{count}} ausgewählte Dateien wurden von jemand anderem hochgeladen"
     }
   }
 }

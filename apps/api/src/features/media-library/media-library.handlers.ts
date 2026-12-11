@@ -127,8 +127,8 @@ export async function listFilesHandler(
   const query = context.req.valid('query')
   const repository = context.get('mediaLibraryRepository')
 
-  // The unused view spans every folder, like a search, so the folder is neither read nor validated.
-  if (query.q === null && !query.unused && query.folder !== null) {
+  // A search, a type and the unused view span every folder, so the folder is neither read nor validated.
+  if (query.q === null && query.type === null && !query.unused && query.folder !== null) {
     const folders = await repository.listFolders()
     if (!folders.some((folder) => folder.id === query.folder)) return folderNotFound(context)
   }

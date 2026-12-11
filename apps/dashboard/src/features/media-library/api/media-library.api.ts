@@ -3,7 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import { rpc } from "@/lib/rpc"
-import type { MediaFolder, MediaLibraryFile, MediaLibraryFilesResponse } from "@beechcms/core"
+import type {
+  MediaFilesDeleteResponse,
+  MediaFolder,
+  MediaLibraryFile,
+  MediaLibraryFilesResponse,
+  MediaUsageReport,
+} from "@beechcms/core"
 import { MEDIA_LIBRARY_PAGE_SIZE } from "../consts/media-library.keys"
 import type { MediaLibraryLocation } from "../lib/media-library-location"
 
@@ -23,6 +29,7 @@ export async function fetchMediaFiles(
       folder: location.folderId ?? "root",
       ...(location.search !== "" && { q: location.search }),
       ...(location.type !== null && { type: location.type }),
+      ...(location.unused && { unused: "true" }),
       sort: location.sort,
       order: location.order,
       limit: String(MEDIA_LIBRARY_PAGE_SIZE),
@@ -58,4 +65,15 @@ export async function renameMediaFile(key: string, displayName: string | null): 
 export async function moveMediaFiles(keys: readonly string[], folderId: string | null): Promise<{ moved: number }> {
   const response = await media().files.move.$post({ json: { keys: [...keys], folderId } })
   return response.json()
+}
+
+export async function fetchMediaFileUsage(key: string): Promise<MediaUsageReport> {
+  const response = await media().files[":key"].usage.$get({ param: { key: encodeURIComponent(key) } })
+  return (await response.json()) as MediaUsageReport
+}
+
+/** Throws ApiError on refusal; a 409 carries MediaFilesInUseResponse in `error.data`. */
+export async function deleteMediaFiles(keys: readonly string[], confirmUsage: string | null): Promise<MediaFilesDeleteResponse> {
+  const response = await media().files.delete.$post({ json: { keys: [...keys], confirmUsage } })
+  return (await response.json()) as MediaFilesDeleteResponse
 }

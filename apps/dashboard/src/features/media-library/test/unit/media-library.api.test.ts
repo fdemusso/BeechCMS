@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "@/lib/http/api-error"
 import {
   createMediaFolder,
+  deleteMediaFiles,
   deleteMediaFolder,
+  fetchMediaFileUsage,
   fetchMediaFiles,
   fetchMediaFolders,
   moveMediaFiles,
@@ -65,6 +67,58 @@ describe("media library api", () => {
         limit: "50",
         cursor: "cursor-1",
       })
+    })
+  })
+
+  describe("fetchMediaFiles unused", () => {
+    it("sends unused=true only for an unused location", async () => {
+      fetchMock.mockResolvedValueOnce(json(200, { items: [], nextCursor: null, unused: { files: 0, bytes: 0 } }))
+      fetchMock.mockResolvedValueOnce(json(200, { items: [], nextCursor: null, unused: null }))
+
+      await fetchMediaFiles({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, unused: true }, null)
+      await fetchMediaFiles(DEFAULT_MEDIA_LIBRARY_LOCATION, null)
+
+      const unusedQuery = new URL(String(fetchMock.mock.calls[0][0]), "http://localhost").searchParams
+      const plainQuery = new URL(String(fetchMock.mock.calls[1][0]), "http://localhost").searchParams
+      expect(unusedQuery.get("unused")).toBe("true")
+      expect(plainQuery.has("unused")).toBe(false)
+    })
+  })
+
+  describe("fetchMediaFileUsage", () => {
+    it("requests the usage of a key containing / as one percent-encoded segment", async () => {
+      const report = { key: "folder/photo.png", total: 0, sources: [], hiddenCount: 0 }
+      fetchMock.mockResolvedValueOnce(json(200, report))
+
+      const result = await fetchMediaFileUsage("folder/photo.png")
+
+      expect(result).toEqual(report)
+      expect(String(fetchMock.mock.calls[0][0])).toBe("/api/media-library/files/folder%2Fphoto.png/usage")
+    })
+  })
+
+  describe("deleteMediaFiles", () => {
+    it("POSTs { keys, confirmUsage } to /files/delete and returns the 200 body", async () => {
+      const body = { deleted: [FILE_KEY], failed: [], totalBytes: 10, fileCount: 1 }
+      fetchMock.mockResolvedValueOnce(json(200, body))
+
+      const result = await deleteMediaFiles([FILE_KEY], null)
+
+      expect(result).toEqual(body)
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(String(url)).toBe("/api/media-library/files/delete")
+      expect(init?.method).toBe("POST")
+      expect(init?.body).toBe(JSON.stringify({ keys: [FILE_KEY], confirmUsage: null }))
+    })
+
+    it("rejects a 409 with an ApiError whose data carries the server's usageToken", async () => {
+      const usageToken = "a".repeat(64)
+      fetchMock.mockResolvedValueOnce(json(409, { error: "media_file_in_use", files: [], usageToken }))
+
+      const rejection = deleteMediaFiles([FILE_KEY], null)
+
+      await expect(rejection).rejects.toBeInstanceOf(ApiError)
+      await expect(rejection).rejects.toMatchObject({ status: 409, data: { usageToken } })
     })
   })
 

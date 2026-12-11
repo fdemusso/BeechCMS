@@ -3038,7 +3038,9 @@
         "label": "Vista",
         "grid": "Cuadrícula",
         "list": "Lista"
-      }
+      },
+      "unused": "Sin usar",
+      "unusedHint": "Archivos que nadie usa: ninguna entrada, plantilla ni foto de perfil"
     },
     "search": {
       "scope": "Resultados de todas las carpetas"
@@ -3049,15 +3051,22 @@
         "type": "Tipo",
         "size": "Tamaño",
         "uploaded": "Subido",
-        "folder": "Carpeta"
-      }
+        "folder": "Carpeta",
+        "usage": "Uso"
+      },
+      "unused": "Sin usar",
+      "usageUnknown": "Desconocido",
+      "usageCount_one": "{{count}} uso",
+      "usageCount_other": "{{count}} usos",
+      "usageCount_many": "{{count}} usos"
     },
     "file": {
       "select": "Seleccionar {{name}}"
     },
     "actions": {
       "rename": "Renombrar…",
-      "moveTo": "Mover a…"
+      "moveTo": "Mover a…",
+      "delete": "Eliminar…"
     },
     "folder": {
       "fileCount_one": "{{count}} archivo",
@@ -3085,6 +3094,11 @@
         "title": "Ningún archivo coincide",
         "description": "Prueba con otro nombre o tipo.",
         "clear": "Borrar búsqueda y filtros"
+      },
+      "unused": {
+        "title": "Nada que limpiar",
+        "description": "Todos los archivos se usan en algún sitio.",
+        "showAll": "Mostrar todos los archivos"
       }
     },
     "error": {
@@ -3092,7 +3106,8 @@
       "folderGone": {
         "title": "Esta carpeta ya no existe",
         "action": "Abrir la raíz de la biblioteca"
-      }
+      },
+      "usageUnavailable": "Ahora mismo no se puede comprobar el uso, así que no se pueden listar los archivos sin usar."
     },
     "loadMore": "Cargar más",
     "dialogs": {
@@ -3141,7 +3156,70 @@
       "renamed": "Renombrado",
       "folderCreated": "Carpeta creada",
       "folderRenamed": "Carpeta renombrada",
-      "folderDeleted": "Carpeta eliminada"
+      "folderDeleted": "Carpeta eliminada",
+      "deleted_one": "Archivo eliminado",
+      "deleted_other": "{{count}} archivos eliminados",
+      "deleted_many": "{{count}} archivos eliminados",
+      "deleteFailed_one": "No se pudo eliminar {{count}} archivo. Sigue seleccionado para que puedas intentarlo de nuevo.",
+      "deleteFailed_other": "No se pudieron eliminar {{count}} archivos. Siguen seleccionados para que puedas intentarlo de nuevo.",
+      "deleteFailed_many": "No se pudieron eliminar {{count}} archivos. Siguen seleccionados para que puedas intentarlo de nuevo."
+    },
+    "unused": {
+      "summary_one": "{{count}} archivo sin usar en todas las carpetas · {{size}}",
+      "summary_other": "{{count}} archivos sin usar en todas las carpetas · {{size}}",
+      "summary_many": "{{count}} archivos sin usar en todas las carpetas · {{size}}"
+    },
+    "details": {
+      "copyLink": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "copyFailed": "No se pudo copiar el enlace",
+      "download": "Descargar",
+      "facts": {
+        "type": "Tipo",
+        "size": "Tamaño",
+        "uploaded": "Subido",
+        "uploadedBy": "Subido por",
+        "folder": "Carpeta",
+        "originalName": "Nombre original"
+      },
+      "uploader": {
+        "you": "Tú",
+        "other": "Otro usuario",
+        "unknown": "Usuario desconocido"
+      },
+      "usedBy": "Usado en",
+      "usageUnavailable": "Ahora mismo no se puede comprobar el uso."
+    },
+    "usage": {
+      "untitled": "Entrada sin título",
+      "untitledTemplate": "Plantilla sin título",
+      "inTrash": "En la papelera",
+      "template": "Plantilla · {{seed}}",
+      "avatar": "Foto de perfil de un usuario",
+      "avatarOf": "Foto de perfil de {{name}}",
+      "none": "No se usa en ningún sitio",
+      "hidden_one": "Se usa en {{count}} lugar más que no puedes abrir",
+      "hidden_other": "Se usa en {{count}} lugares más que no puedes abrir",
+      "hidden_many": "Se usa en {{count}} lugares más que no puedes abrir"
+    },
+    "delete": {
+      "title": "¿Eliminar \"{{name}}\"?",
+      "titleMany_one": "¿Eliminar {{count}} archivo?",
+      "titleMany_other": "¿Eliminar {{count}} archivos?",
+      "titleMany_many": "¿Eliminar {{count}} archivos?",
+      "permanent": "Los archivos se eliminan para siempre. Los medios no tienen papelera.",
+      "inUseTitle_one": "Este archivo está en uso",
+      "inUseTitle_other": "{{count}} de estos archivos están en uso",
+      "inUseTitle_many": "{{count}} de estos archivos están en uso",
+      "consequence": "Las entradas que usan estos archivos conservarán un enlace que ya no se abrirá. No se puede deshacer.",
+      "anyway": "Eliminar de todos modos",
+      "usageChanged": "El uso ha cambiado desde que lo miraste. Compruébalo de nuevo.",
+      "forbidden": "Solo puedes eliminar los archivos que subiste:",
+      "unavailable": "Ahora mismo no se puede comprobar el uso, así que no se eliminó nada.",
+      "tooMany": "Elimina hasta {{max}} archivos a la vez",
+      "notYours_one": "{{count}} archivo seleccionado lo subió otra persona",
+      "notYours_other": "{{count}} archivos seleccionados los subió otra persona",
+      "notYours_many": "{{count}} archivos seleccionados los subió otra persona"
     }
   }
 }

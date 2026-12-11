@@ -5,10 +5,11 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { MAX_MEDIA_FOLDER_DEPTH, MEDIA_LIBRARY_SEARCH_MAX, MEDIA_LIBRARY_TYPES, type MediaLibraryType } from "@beechcms/core"
-import { FolderAdd, Grid, RowVertical, Search } from "@/components/icons"
+import { Broom, FolderAdd, Grid, RowVertical, Search } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Toggle } from "@/components/ui/toggle"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MEDIA_LIBRARY_SORT_OPTIONS, type MediaLibraryLocation } from "../lib/media-library-location"
@@ -110,6 +111,20 @@ export function MediaLibraryToolbar({
           ))}
         </SelectContent>
       </Select>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Toggle
+            variant="outline"
+            pressed={location.unused}
+            onPressedChange={(unused) => onLocationChange({ ...location, unused })}
+          >
+            <Broom className="size-4" />
+            {t("mediaLibrary.toolbar.unused")}
+          </Toggle>
+        </TooltipTrigger>
+        <TooltipContent>{t("mediaLibrary.toolbar.unusedHint")}</TooltipContent>
+      </Tooltip>
 
       <Select
         value={sortKey(location.sort, location.order)}

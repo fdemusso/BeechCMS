@@ -25,7 +25,7 @@ export interface MediaFolderRecord {
 }
 
 export interface MediaLibraryQuery {
-  /** null = root. Ignored when `search` or `excludeKeys` is set. */
+  /** null = root. Ignored when `search`, `type` or `excludeKeys` is set. */
   folderId: string | null
   search: string | null
   type: MediaLibraryType | null
@@ -33,7 +33,7 @@ export interface MediaLibraryQuery {
   order: MediaLibraryOrder
   cursor: MediaLibraryCursor | null
   limit: number
-  /** Keys never listed. When set, `folderId` is ignored: the result spans every folder (as a search does). */
+  /** Keys never listed. When set, `folderId` is ignored: the result spans every folder (as a search or a type does). */
   excludeKeys: readonly string[] | null
 }
 

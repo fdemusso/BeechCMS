@@ -98,6 +98,7 @@ describe("MediaLibraryPage", () => {
       type: null,
       sort: "date",
       order: "desc",
+      unused: false,
     })
   })
 })

@@ -10,17 +10,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 
 export interface MediaItemMenuProps {
-  readonly onRename: () => void
-  readonly onMove: () => void
-  /** Folders only: absent for files. */
+  readonly onRename?: () => void
+  readonly onMove?: () => void
   readonly onDelete?: () => void
-  /** Why delete is unavailable (the folder is not empty); the item is disabled while this is set. */
+  /** Why delete is unavailable (a folder that is not empty); the item is disabled while this is set. */
   readonly deleteDisabledReason?: string
+  /** Label of the delete item; a file's delete opens a dialog, so it reads "Delete…". Defaults to the generic verb. */
+  readonly deleteLabel?: string
   readonly className?: string
 }
 
-/** Rename, move and (folders) delete. Shown only to viewers holding media:organize. */
-export function MediaItemMenu({ onRename, onMove, onDelete, deleteDisabledReason, className }: MediaItemMenuProps) {
+/** Rename, move and delete; each item renders only when its handler is given. */
+export function MediaItemMenu({ onRename, onMove, onDelete, deleteDisabledReason, deleteLabel, className }: MediaItemMenuProps) {
   const { t } = useTranslation()
 
   return (
@@ -38,21 +39,25 @@ export function MediaItemMenu({ onRename, onMove, onDelete, deleteDisabledReason
           <TooltipContent>{t("common.action.moreActions")}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onRename}>
-            <Edit className="size-4" />
-            {t("mediaLibrary.actions.rename")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onMove}>
-            <FolderMove className="size-4" />
-            {t("mediaLibrary.actions.moveTo")}
-          </DropdownMenuItem>
+          {onRename && (
+            <DropdownMenuItem onSelect={onRename}>
+              <Edit className="size-4" />
+              {t("mediaLibrary.actions.rename")}
+            </DropdownMenuItem>
+          )}
+          {onMove && (
+            <DropdownMenuItem onSelect={onMove}>
+              <FolderMove className="size-4" />
+              {t("mediaLibrary.actions.moveTo")}
+            </DropdownMenuItem>
+          )}
           {onDelete && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="block">
                   <DropdownMenuItem variant="destructive" disabled={deleteDisabledReason !== undefined} onSelect={onDelete}>
                     <Trash2 className="size-4" />
-                    {t("common.action.delete")}
+                    {deleteLabel ?? t("common.action.delete")}
                   </DropdownMenuItem>
                 </span>
               </TooltipTrigger>

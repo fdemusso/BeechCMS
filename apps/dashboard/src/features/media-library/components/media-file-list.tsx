@@ -80,11 +80,13 @@ export function MediaFileList({
   onMoveFolder,
   onDeleteFolder,
   onDropKeys,
+  onOpenFile,
+  deleteHandlerFor,
 }: MediaContentViewProps) {
   const { t, i18n } = useTranslation()
   const folderPathLabel = useFolderPathLabel()
-  // checkbox, name, type, size, uploaded, [folder], menu
-  const columnCount = filtered ? 7 : 6
+  // checkbox, name, type, size, usage, uploaded, [folder], menu
+  const columnCount = filtered ? 8 : 7
 
   return (
     <Table>
@@ -94,6 +96,7 @@ export function MediaFileList({
           <TableHead>{t("mediaLibrary.list.columns.name")}</TableHead>
           <TableHead>{t("mediaLibrary.list.columns.type")}</TableHead>
           <TableHead>{t("mediaLibrary.list.columns.size")}</TableHead>
+          <TableHead>{t("mediaLibrary.list.columns.usage")}</TableHead>
           <TableHead>{t("mediaLibrary.list.columns.uploaded")}</TableHead>
           {filtered && <TableHead>{t("mediaLibrary.list.columns.folder")}</TableHead>}
           <TableHead className="w-10" />
@@ -116,6 +119,7 @@ export function MediaFileList({
         ))}
         {files.map((file) => {
           const selected = selection.selected.has(file.key)
+          const onDelete = deleteHandlerFor(file)
           return (
             <TableRow
               key={file.key}
@@ -137,19 +141,32 @@ export function MediaFileList({
               <TableCell>
                 <div className="flex items-center gap-3">
                   <MediaFileThumbnail file={file} className="size-8 shrink-0 rounded-control" />
-                  <a
-                    href={file.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => event.stopPropagation()}
-                    className="truncate text-sm font-medium hover:underline"
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      onOpenFile(file)
+                    }}
+                    className="cursor-pointer truncate text-left text-sm font-medium hover:underline"
                   >
                     {file.name}
-                  </a>
+                  </button>
                 </div>
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">{t(`mediaLibrary.toolbar.type.${file.type}`)}</TableCell>
               <TableCell className="text-sm text-muted-foreground">{formatMediaBytes(file.sizeBytes, i18n.language)}</TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {file.usageCount === null ? (
+                  <>
+                    <span aria-hidden>—</span>
+                    <span className="sr-only">{t("mediaLibrary.list.usageUnknown")}</span>
+                  </>
+                ) : file.usageCount === 0 ? (
+                  t("mediaLibrary.list.unused")
+                ) : (
+                  t("mediaLibrary.list.usageCount", { count: file.usageCount })
+                )}
+              </TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 <RelativeTime value={file.createdAt} />
               </TableCell>
@@ -168,11 +185,13 @@ export function MediaFileList({
                 </TableCell>
               )}
               <TableCell>
-                {organize && (
+                {(organize || onDelete) && (
                   <MediaItemMenu
                     className="opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-                    onRename={() => onRenameFile(file)}
-                    onMove={() => onMoveFile(file)}
+                    onRename={organize ? () => onRenameFile(file) : undefined}
+                    onMove={organize ? () => onMoveFile(file) : undefined}
+                    onDelete={onDelete}
+                    deleteLabel={t("mediaLibrary.actions.delete")}
                   />
                 )}
               </TableCell>

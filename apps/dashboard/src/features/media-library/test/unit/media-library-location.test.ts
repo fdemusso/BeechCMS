@@ -41,6 +41,14 @@ describe("parseMediaLibraryLocation", () => {
     expect(bySize.order).toBe("desc")
   })
 
+  it("reads unused=true as true and unused=1 or its absence as false", () => {
+    const unused = parseMediaLibraryLocation(new URLSearchParams("unused=true"))
+    const numeric = parseMediaLibraryLocation(new URLSearchParams("unused=1"))
+    const absent = parseMediaLibraryLocation(new URLSearchParams())
+
+    expect([unused.unused, numeric.unused, absent.unused]).toEqual([true, false, false])
+  })
+
   it("reads folder=root and an empty folder as the library root", () => {
     const root = parseMediaLibraryLocation(new URLSearchParams("folder=root"))
     const empty = parseMediaLibraryLocation(new URLSearchParams("folder="))
@@ -63,8 +71,16 @@ describe("toMediaLibrarySearchParams", () => {
     expect(params.toString()).toBe("")
   })
 
+  it("writes unused=true only when it is set", () => {
+    const unused = toMediaLibrarySearchParams({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, unused: true })
+    const plain = toMediaLibrarySearchParams(DEFAULT_MEDIA_LIBRARY_LOCATION)
+
+    expect(unused.toString()).toBe("unused=true")
+    expect(plain.has("unused")).toBe(false)
+  })
+
   it("parse(serialize(location)) returns the same location for a folder, search, type and non-default sort", () => {
-    const location: MediaLibraryLocation = { folderId: FOLDER_ID, search: "logo", type: "image", sort: "size", order: "asc" }
+    const location: MediaLibraryLocation = { folderId: FOLDER_ID, search: "logo", type: "image", sort: "size", order: "asc", unused: false }
 
     const roundTripped = parseMediaLibraryLocation(toMediaLibrarySearchParams(location))
 
@@ -77,5 +93,11 @@ describe("isFilteredLocation", () => {
     expect(isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, search: "logo" })).toBe(true)
     expect(isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, type: "video" })).toBe(true)
     expect(isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: FOLDER_ID })).toBe(false)
+  })
+
+  it("is true for unused alone", () => {
+    const filtered = isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, unused: true })
+
+    expect(filtered).toBe(true)
   })
 })

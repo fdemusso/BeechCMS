@@ -39,6 +39,16 @@ describe('Admin Dashboard CSP Security Headers (#302)', () => {
     expect(csp).toContain("img-src 'self' data: blob: http: https:")
   })
 
+  it('returns a media-src directive letting video and audio previews play from a storage origin', async () => {
+    const app = buildApp()
+    const env = buildEnv()
+
+    const res = await app.request('/admin/dashboard', {}, env)
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Security-Policy')).toContain("media-src 'self' http: https:")
+  })
+
   it('safely rejects dynamic lookups with reserved prototype keys (e.g. constructor, toString)', () => {
     const rawInput: Record<string, unknown> = JSON.parse('{"constructor": "hacked", "toString": 123, "validField": "ok"}')
 

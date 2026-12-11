@@ -3038,7 +3038,9 @@
         "label": "Affichage",
         "grid": "Grille",
         "list": "Liste"
-      }
+      },
+      "unused": "Inutilisés",
+      "unusedHint": "Fichiers que rien n'utilise : aucune entrée, aucun modèle, aucune photo de profil"
     },
     "search": {
       "scope": "Résultats de tous les dossiers"
@@ -3049,15 +3051,22 @@
         "type": "Type",
         "size": "Taille",
         "uploaded": "Importé",
-        "folder": "Dossier"
-      }
+        "folder": "Dossier",
+        "usage": "Utilisation"
+      },
+      "unused": "Inutilisé",
+      "usageUnknown": "Inconnue",
+      "usageCount_one": "{{count}} utilisation",
+      "usageCount_other": "{{count}} utilisations",
+      "usageCount_many": "{{count}} utilisations"
     },
     "file": {
       "select": "Sélectionner {{name}}"
     },
     "actions": {
       "rename": "Renommer…",
-      "moveTo": "Déplacer vers…"
+      "moveTo": "Déplacer vers…",
+      "delete": "Supprimer…"
     },
     "folder": {
       "fileCount_one": "{{count}} fichier",
@@ -3085,6 +3094,11 @@
         "title": "Aucun fichier ne correspond",
         "description": "Essayez un autre nom ou type.",
         "clear": "Effacer la recherche et les filtres"
+      },
+      "unused": {
+        "title": "Rien à nettoyer",
+        "description": "Chaque fichier est utilisé quelque part.",
+        "showAll": "Afficher tous les fichiers"
       }
     },
     "error": {
@@ -3092,7 +3106,8 @@
       "folderGone": {
         "title": "Ce dossier n'existe plus",
         "action": "Ouvrir la racine de la médiathèque"
-      }
+      },
+      "usageUnavailable": "L'utilisation ne peut pas être vérifiée pour le moment, les fichiers inutilisés ne peuvent donc pas être listés."
     },
     "loadMore": "Charger plus",
     "dialogs": {
@@ -3141,7 +3156,70 @@
       "renamed": "Renommé",
       "folderCreated": "Dossier créé",
       "folderRenamed": "Dossier renommé",
-      "folderDeleted": "Dossier supprimé"
+      "folderDeleted": "Dossier supprimé",
+      "deleted_one": "Fichier supprimé",
+      "deleted_other": "{{count}} fichiers supprimés",
+      "deleted_many": "{{count}} fichiers supprimés",
+      "deleteFailed_one": "{{count}} fichier n'a pas pu être supprimé. Il reste sélectionné pour que vous puissiez réessayer.",
+      "deleteFailed_other": "{{count}} fichiers n'ont pas pu être supprimés. Ils restent sélectionnés pour que vous puissiez réessayer.",
+      "deleteFailed_many": "{{count}} fichiers n'ont pas pu être supprimés. Ils restent sélectionnés pour que vous puissiez réessayer."
+    },
+    "unused": {
+      "summary_one": "{{count}} fichier inutilisé dans tous les dossiers · {{size}}",
+      "summary_other": "{{count}} fichiers inutilisés dans tous les dossiers · {{size}}",
+      "summary_many": "{{count}} fichiers inutilisés dans tous les dossiers · {{size}}"
+    },
+    "details": {
+      "copyLink": "Copier le lien",
+      "copied": "Lien copié",
+      "copyFailed": "Impossible de copier le lien",
+      "download": "Télécharger",
+      "facts": {
+        "type": "Type",
+        "size": "Taille",
+        "uploaded": "Importé",
+        "uploadedBy": "Importé par",
+        "folder": "Dossier",
+        "originalName": "Nom d'origine"
+      },
+      "uploader": {
+        "you": "Vous",
+        "other": "Un autre utilisateur",
+        "unknown": "Utilisateur inconnu"
+      },
+      "usedBy": "Utilisé par",
+      "usageUnavailable": "L'utilisation ne peut pas être vérifiée pour le moment."
+    },
+    "usage": {
+      "untitled": "Entrée sans titre",
+      "untitledTemplate": "Modèle sans titre",
+      "inTrash": "Dans la corbeille",
+      "template": "Modèle · {{seed}}",
+      "avatar": "Photo de profil d'un utilisateur",
+      "avatarOf": "Photo de profil de {{name}}",
+      "none": "Utilisé nulle part",
+      "hidden_one": "Utilisé à {{count}} autre endroit que vous ne pouvez pas ouvrir",
+      "hidden_other": "Utilisé à {{count}} autres endroits que vous ne pouvez pas ouvrir",
+      "hidden_many": "Utilisé à {{count}} autres endroits que vous ne pouvez pas ouvrir"
+    },
+    "delete": {
+      "title": "Supprimer « {{name}} » ?",
+      "titleMany_one": "Supprimer {{count}} fichier ?",
+      "titleMany_other": "Supprimer {{count}} fichiers ?",
+      "titleMany_many": "Supprimer {{count}} fichiers ?",
+      "permanent": "Les fichiers sont supprimés définitivement. Il n'y a pas de corbeille pour les médias.",
+      "inUseTitle_one": "Ce fichier est utilisé",
+      "inUseTitle_other": "{{count}} de ces fichiers sont utilisés",
+      "inUseTitle_many": "{{count}} de ces fichiers sont utilisés",
+      "consequence": "Les entrées qui utilisent ces fichiers garderont un lien qui ne s'ouvrira plus. Cette action est irréversible.",
+      "anyway": "Supprimer quand même",
+      "usageChanged": "L'utilisation a changé depuis votre consultation. Vérifiez-la à nouveau.",
+      "forbidden": "Vous ne pouvez supprimer que les fichiers que vous avez importés :",
+      "unavailable": "L'utilisation ne peut pas être vérifiée pour le moment, rien n'a donc été supprimé.",
+      "tooMany": "Supprimez jusqu'à {{max}} fichiers à la fois",
+      "notYours_one": "{{count}} fichier sélectionné a été importé par quelqu'un d'autre",
+      "notYours_other": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre",
+      "notYours_many": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre"
     }
   }
 }

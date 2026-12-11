@@ -3020,7 +3020,9 @@
         "label": "Vista",
         "grid": "Griglia",
         "list": "Elenco"
-      }
+      },
+      "unused": "Inutilizzati",
+      "unusedHint": "File che nessuno usa: nessun contenuto, template o immagine del profilo"
     },
     "search": {
       "scope": "Risultati da tutte le cartelle"
@@ -3031,15 +3033,21 @@
         "type": "Tipo",
         "size": "Dimensione",
         "uploaded": "Caricato",
-        "folder": "Cartella"
-      }
+        "folder": "Cartella",
+        "usage": "Utilizzo"
+      },
+      "unused": "Inutilizzato",
+      "usageUnknown": "Sconosciuto",
+      "usageCount_one": "{{count}} utilizzo",
+      "usageCount_other": "{{count}} utilizzi"
     },
     "file": {
       "select": "Seleziona {{name}}"
     },
     "actions": {
       "rename": "Rinomina…",
-      "moveTo": "Sposta in…"
+      "moveTo": "Sposta in…",
+      "delete": "Elimina…"
     },
     "folder": {
       "fileCount_one": "{{count}} file",
@@ -3065,6 +3073,11 @@
         "title": "Nessun file corrisponde",
         "description": "Prova un altro nome o tipo.",
         "clear": "Azzera ricerca e filtri"
+      },
+      "unused": {
+        "title": "Niente da ripulire",
+        "description": "Ogni file è usato da qualche parte.",
+        "showAll": "Mostra tutti i file"
       }
     },
     "error": {
@@ -3072,7 +3085,8 @@
       "folderGone": {
         "title": "Questa cartella non esiste più",
         "action": "Apri la radice della libreria"
-      }
+      },
+      "usageUnavailable": "Al momento non è possibile verificare l'utilizzo, quindi i file inutilizzati non possono essere elencati."
     },
     "loadMore": "Carica altri",
     "dialogs": {
@@ -3119,7 +3133,63 @@
       "renamed": "Rinominato",
       "folderCreated": "Cartella creata",
       "folderRenamed": "Cartella rinominata",
-      "folderDeleted": "Cartella eliminata"
+      "folderDeleted": "Cartella eliminata",
+      "deleted_one": "File eliminato",
+      "deleted_other": "{{count}} file eliminati",
+      "deleteFailed_one": "{{count}} file non è stato eliminato. Resta selezionato così puoi riprovare.",
+      "deleteFailed_other": "{{count}} file non sono stati eliminati. Restano selezionati così puoi riprovare."
+    },
+    "unused": {
+      "summary_one": "{{count}} file inutilizzato in tutte le cartelle · {{size}}",
+      "summary_other": "{{count}} file inutilizzati in tutte le cartelle · {{size}}"
+    },
+    "details": {
+      "copyLink": "Copia link",
+      "copied": "Link copiato",
+      "copyFailed": "Impossibile copiare il link",
+      "download": "Scarica",
+      "facts": {
+        "type": "Tipo",
+        "size": "Dimensione",
+        "uploaded": "Caricato",
+        "uploadedBy": "Caricato da",
+        "folder": "Cartella",
+        "originalName": "Nome originale"
+      },
+      "uploader": {
+        "you": "Tu",
+        "other": "Un altro utente",
+        "unknown": "Utente sconosciuto"
+      },
+      "usedBy": "Usato da",
+      "usageUnavailable": "Al momento non è possibile verificare l'utilizzo."
+    },
+    "usage": {
+      "untitled": "Contenuto senza titolo",
+      "untitledTemplate": "Template senza titolo",
+      "inTrash": "Nel cestino",
+      "template": "Template · {{seed}}",
+      "avatar": "Immagine del profilo di un utente",
+      "avatarOf": "Immagine del profilo di {{name}}",
+      "none": "Non usato da nessuna parte",
+      "hidden_one": "Usato in {{count}} altro posto che non puoi aprire",
+      "hidden_other": "Usato in altri {{count}} posti che non puoi aprire"
+    },
+    "delete": {
+      "title": "Eliminare \"{{name}}\"?",
+      "titleMany_one": "Eliminare {{count}} file?",
+      "titleMany_other": "Eliminare {{count}} file?",
+      "permanent": "I file vengono eliminati definitivamente. Per i media non esiste il cestino.",
+      "inUseTitle_one": "Questo file è in uso",
+      "inUseTitle_other": "{{count}} di questi file sono in uso",
+      "consequence": "I contenuti che usano questi file manterranno un link che non si aprirà più. L'operazione non può essere annullata.",
+      "anyway": "Elimina comunque",
+      "usageChanged": "L'utilizzo è cambiato da quando hai guardato. Controllalo di nuovo.",
+      "forbidden": "Puoi eliminare solo i file che hai caricato:",
+      "unavailable": "Al momento non è possibile verificare l'utilizzo, quindi non è stato eliminato nulla.",
+      "tooMany": "Elimina fino a {{max}} file alla volta",
+      "notYours_one": "{{count}} file selezionato è stato caricato da un altro utente",
+      "notYours_other": "{{count}} file selezionati sono stati caricati da un altro utente"
     }
   }
 }

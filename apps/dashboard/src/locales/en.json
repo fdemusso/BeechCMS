@@ -3020,7 +3020,9 @@
         "label": "View",
         "grid": "Grid",
         "list": "List"
-      }
+      },
+      "unused": "Unused",
+      "unusedHint": "Files nothing uses: no entry, template or profile picture"
     },
     "search": {
       "scope": "Results from all folders"
@@ -3031,15 +3033,21 @@
         "type": "Type",
         "size": "Size",
         "uploaded": "Uploaded",
-        "folder": "Folder"
-      }
+        "folder": "Folder",
+        "usage": "Usage"
+      },
+      "unused": "Unused",
+      "usageUnknown": "Unknown",
+      "usageCount_one": "{{count}} use",
+      "usageCount_other": "{{count}} uses"
     },
     "file": {
       "select": "Select {{name}}"
     },
     "actions": {
       "rename": "Rename…",
-      "moveTo": "Move to…"
+      "moveTo": "Move to…",
+      "delete": "Delete…"
     },
     "folder": {
       "fileCount_one": "{{count}} file",
@@ -3065,6 +3073,11 @@
         "title": "No files match",
         "description": "Try another name or type.",
         "clear": "Clear search and filters"
+      },
+      "unused": {
+        "title": "Nothing to clean up",
+        "description": "Every file is used somewhere.",
+        "showAll": "Show all files"
       }
     },
     "error": {
@@ -3072,7 +3085,8 @@
       "folderGone": {
         "title": "This folder no longer exists",
         "action": "Open the library root"
-      }
+      },
+      "usageUnavailable": "Usage can't be checked right now, so unused files can't be listed."
     },
     "loadMore": "Load more",
     "dialogs": {
@@ -3119,7 +3133,63 @@
       "renamed": "Renamed",
       "folderCreated": "Folder created",
       "folderRenamed": "Folder renamed",
-      "folderDeleted": "Folder deleted"
+      "folderDeleted": "Folder deleted",
+      "deleted_one": "File deleted",
+      "deleted_other": "{{count}} files deleted",
+      "deleteFailed_one": "{{count}} file could not be deleted. It stays selected so you can try again.",
+      "deleteFailed_other": "{{count}} files could not be deleted. They stay selected so you can try again."
+    },
+    "unused": {
+      "summary_one": "{{count}} unused file across all folders · {{size}}",
+      "summary_other": "{{count}} unused files across all folders · {{size}}"
+    },
+    "details": {
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link",
+      "download": "Download",
+      "facts": {
+        "type": "Type",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "uploadedBy": "Uploaded by",
+        "folder": "Folder",
+        "originalName": "Original name"
+      },
+      "uploader": {
+        "you": "You",
+        "other": "Another user",
+        "unknown": "Unknown user"
+      },
+      "usedBy": "Used by",
+      "usageUnavailable": "Usage can't be checked right now."
+    },
+    "usage": {
+      "untitled": "Untitled entry",
+      "untitledTemplate": "Untitled template",
+      "inTrash": "In trash",
+      "template": "Template · {{seed}}",
+      "avatar": "A user's profile picture",
+      "avatarOf": "Profile picture of {{name}}",
+      "none": "Not used anywhere",
+      "hidden_one": "Used in {{count}} more place you can't open",
+      "hidden_other": "Used in {{count}} more places you can't open"
+    },
+    "delete": {
+      "title": "Delete \"{{name}}\"?",
+      "titleMany_one": "Delete {{count}} file?",
+      "titleMany_other": "Delete {{count}} files?",
+      "permanent": "Files are deleted for good. There is no trash for media.",
+      "inUseTitle_one": "This file is in use",
+      "inUseTitle_other": "{{count}} of these files are in use",
+      "consequence": "Entries that use these files keep a link that will no longer open. This cannot be undone.",
+      "anyway": "Delete anyway",
+      "usageChanged": "The usage changed since you looked. Check it again.",
+      "forbidden": "You can only delete files you uploaded:",
+      "unavailable": "Usage can't be checked right now, so nothing was deleted.",
+      "tooMany": "Delete up to {{max}} files at a time",
+      "notYours_one": "{{count}} selected file was uploaded by someone else",
+      "notYours_other": "{{count}} selected files were uploaded by someone else"
     }
   }
 }

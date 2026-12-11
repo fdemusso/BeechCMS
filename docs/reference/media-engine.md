@@ -236,7 +236,7 @@ Organizing is not limited to the uploader. The `media:write` OAuth scope covers 
 
 | Query | Default | Meaning |
 |---|---|---|
-| `folder` | `root` | Folder id, or `root`. Ignored when `q` or `unused=true` is set: both span every folder. |
+| `folder` | `root` | Folder id, or `root`. Ignored when `q`, `type` or `unused=true` is set: each spans every folder. |
 | `q` | none | Case-insensitive match on display name and file name (ASCII), at most 100 characters. `%` and `_` match themselves. |
 | `type` | none | `image`, `video`, `audio`, `document` or `other` (archives are `other`). |
 | `unused` | `false` | `true` lists only files nothing references, across every folder, and adds the `unused` summary. |

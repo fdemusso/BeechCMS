@@ -6,7 +6,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { isApiError } from "@/lib/http/api-error"
 import {
   createMediaFolder,
+  deleteMediaFiles,
   deleteMediaFolder,
+  fetchMediaFileUsage,
   fetchMediaFiles,
   fetchMediaFolders,
   moveMediaFiles,
@@ -39,6 +41,18 @@ export function useMediaFiles(location: MediaLibraryLocation) {
   })
 }
 
+/** Where a file is used. A gone file (404), a denial (403) or an unreadable scan (503) is not worth retrying. */
+export function useMediaFileUsage(key: string | null) {
+  return useQuery({
+    queryKey: MEDIA_LIBRARY_QUERY_KEYS.usage(key ?? ""),
+    queryFn: () => fetchMediaFileUsage(key as string),
+    enabled: key !== null,
+    staleTime: 30_000,
+    retry: (failureCount, error) =>
+      !(isApiError(error) && [403, 404, 503].includes(error.status)) && failureCount < MAX_RETRIES,
+  })
+}
+
 /** Folder counts and listings change together, so every write refreshes the whole library cache. */
 function useLibraryMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
   const queryClient = useQueryClient()
@@ -66,6 +80,12 @@ export function useDeleteMediaFolder() {
 export function useRenameMediaFile() {
   return useLibraryMutation(({ key, displayName }: { key: string; displayName: string | null }) =>
     renameMediaFile(key, displayName),
+  )
+}
+
+export function useDeleteMediaFiles() {
+  return useLibraryMutation(({ keys, confirmUsage }: { keys: readonly string[]; confirmUsage: string | null }) =>
+    deleteMediaFiles(keys, confirmUsage),
   )
 }
 

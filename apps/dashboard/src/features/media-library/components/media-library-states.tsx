@@ -55,12 +55,14 @@ export function MediaLibraryDenied() {
 }
 
 interface MediaLibraryEmptyProps {
-  readonly kind: "library" | "folder"
+  readonly kind: "library" | "folder" | "unused"
   /** Present when the viewer may upload: the empty state then offers the upload button. */
   readonly onUploadFiles?: (files: readonly File[]) => void
+  /** The unused state offers this instead of the upload button: it leaves the unused view. */
+  readonly onShowAll?: () => void
 }
 
-export function MediaLibraryEmpty({ kind, onUploadFiles }: MediaLibraryEmptyProps) {
+export function MediaLibraryEmpty({ kind, onUploadFiles, onShowAll }: MediaLibraryEmptyProps) {
   const { t } = useTranslation()
   return (
     <Empty>
@@ -68,7 +70,14 @@ export function MediaLibraryEmpty({ kind, onUploadFiles }: MediaLibraryEmptyProp
         <EmptyTitle>{t(`mediaLibrary.empty.${kind}.title`)}</EmptyTitle>
         <EmptyDescription>{t(`mediaLibrary.empty.${kind}.description`)}</EmptyDescription>
       </EmptyHeader>
-      {onUploadFiles && (
+      {kind === "unused" && onShowAll && (
+        <EmptyContent>
+          <Button variant="ghost" onClick={onShowAll}>
+            {t("mediaLibrary.empty.unused.showAll")}
+          </Button>
+        </EmptyContent>
+      )}
+      {kind !== "unused" && onUploadFiles && (
         <EmptyContent>
           <UploadFilesButton variant="outline" onFiles={onUploadFiles} />
         </EmptyContent>
@@ -119,6 +128,22 @@ export function MediaFilesError({ onRetry }: { readonly onRetry: () => void }) {
       </EmptyHeader>
       <EmptyContent>
         <Button variant="outline" onClick={onRetry}>
+          {t("common.retry")}
+        </Button>
+      </EmptyContent>
+    </Empty>
+  )
+}
+
+export function MediaUsageUnavailable({ onRetry }: { readonly onRetry: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{t("mediaLibrary.error.usageUnavailable")}</EmptyTitle>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="ghost" onClick={onRetry}>
           {t("common.retry")}
         </Button>
       </EmptyContent>

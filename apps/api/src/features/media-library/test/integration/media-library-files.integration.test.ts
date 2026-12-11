@@ -206,6 +206,48 @@ describe('media-library slice — files (real D1)', () => {
       }
     })
 
+    it('type with no folder lists the images of the root and of a nested folder, each with its folderPath', async () => {
+      const parentId = await createFolder('Brand')
+      const childId = await createFolder('Logos', parentId)
+      await trackMediaFile(env.DB, { key: 'a-root.png', mimeType: 'image/png' })
+      await trackMediaFile(env.DB, { key: 'b-nested.png', mimeType: 'image/png', folderId: childId })
+      await trackMediaFile(env.DB, { key: 'c-paper.pdf', mimeType: 'application/pdf', folderId: childId })
+
+      const response = await editor.get(`${FILES}?type=image&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['a-root.png', 'b-nested.png'])
+      expect(page.items.map((item) => item.folderPath)).toEqual([[], [{ id: parentId, name: 'Brand' }, { id: childId, name: 'Logos' }]])
+    })
+
+    it('type with an unknown folder answers 200 with the same items because the folder is ignored', async () => {
+      const folderId = await createFolder('Brand')
+      await trackMediaFile(env.DB, { key: 'a-root.png', mimeType: 'image/png' })
+      await trackMediaFile(env.DB, { key: 'b-nested.png', mimeType: 'image/png', folderId })
+
+      const response = await editor.get(`${FILES}?type=image&folder=ghost&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['a-root.png', 'b-nested.png'])
+    })
+
+    // Regression guard: `type` now makes the listing span folders, so the folder condition must stay
+    // for the unfiltered path or every folder would list the files of all the others.
+    it('folder without type still lists only the direct files of that folder', async () => {
+      const folderId = await createFolder('Brand')
+      await trackMediaFile(env.DB, { key: 'root.png', mimeType: 'image/png' })
+      await trackMediaFile(env.DB, { key: 'inside.png', mimeType: 'image/png', folderId })
+      await trackMediaFile(env.DB, { key: 'inside.pdf', mimeType: 'application/pdf', folderId })
+
+      const response = await editor.get(`${FILES}?folder=${folderId}&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['inside.pdf', 'inside.png'])
+    })
+
     it('a cursor minted for another sort and a malformed cursor answer 400 media_invalid_request on cursor', async () => {
       await trackMediaFile(env.DB, { key: 'a.png' })
       await trackMediaFile(env.DB, { key: 'b.png', createdAt: 200 })

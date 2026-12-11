@@ -31,6 +31,9 @@ export interface MediaContentViewProps {
   readonly onMoveFolder: (folder: MediaFolder) => void
   readonly onDeleteFolder: (folder: MediaFolder) => void
   readonly onDropKeys: (keys: readonly string[], folderId: string | null) => void
+  readonly onOpenFile: (file: MediaLibraryFile) => void
+  /** Present for the files the viewer may delete; the item menu then offers Delete. */
+  readonly deleteHandlerFor: (file: MediaLibraryFile) => (() => void) | undefined
 }
 
 /** The dragged file carries the whole selection when it is part of it, else only itself. */
@@ -102,16 +105,20 @@ function FileTile({
   organize,
   filtered,
   onOpenFolder,
+  onOpen,
   onRename,
   onMove,
+  onDelete,
 }: {
   readonly file: MediaLibraryFile
   readonly selection: FileSelection
   readonly organize: boolean
   readonly filtered: boolean
   readonly onOpenFolder: (folderId: string | null) => void
+  readonly onOpen: () => void
   readonly onRename: () => void
   readonly onMove: () => void
+  readonly onDelete: (() => void) | undefined
 }) {
   const { t, i18n } = useTranslation()
   const folderPathLabel = useFolderPathLabel()
@@ -139,24 +146,27 @@ function FileTile({
             selecting || selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
           )}
         />
-        {organize && (
+        {(organize || onDelete) && (
           <MediaItemMenu
             className="absolute right-1 top-1 rounded-control bg-background opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-            onRename={onRename}
-            onMove={onMove}
+            onRename={organize ? onRename : undefined}
+            onMove={organize ? onMove : undefined}
+            onDelete={onDelete}
+            deleteLabel={t("mediaLibrary.actions.delete")}
           />
         )}
       </div>
       <div className="min-w-0">
-        <a
-          href={file.url}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(event) => event.stopPropagation()}
-          className="block truncate text-sm font-medium hover:underline"
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation()
+            onOpen()
+          }}
+          className="block max-w-full cursor-pointer truncate text-left text-sm font-medium hover:underline"
         >
           {file.name}
-        </a>
+        </button>
         <p className="truncate text-xs text-muted-foreground">
           {formatMediaBytes(file.sizeBytes, i18n.language)} · {t(`mediaLibrary.toolbar.type.${file.type}`)}
         </p>
@@ -191,6 +201,8 @@ export function MediaFileGrid({
   onMoveFolder,
   onDeleteFolder,
   onDropKeys,
+  onOpenFile,
+  deleteHandlerFor,
 }: MediaContentViewProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -221,8 +233,10 @@ export function MediaFileGrid({
               organize={organize}
               filtered={filtered}
               onOpenFolder={onOpenFolder}
+              onOpen={() => onOpenFile(file)}
               onRename={() => onRenameFile(file)}
               onMove={() => onMoveFile(file)}
+              onDelete={deleteHandlerFor(file)}
             />
           ))}
         </div>
