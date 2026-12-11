@@ -14,7 +14,7 @@ Rollout invariant across the whole series: until Sprint 5 ships, no dashboard su
 (Sprint 2). The API sprints add routes with no dashboard consumer, so a half-shipped state is invisible to editors.
 The routes the dashboard uses today (`/api/upload/*`, `/api/settings/storage*`, `/api/content/stats/media-library`,
 `/api/content/stats/unused-media`) keep their URLs and response shapes until the sprint that migrates their consumers
-retires them (Sprint 6).
+retires them (Sprint 7 since the 2026-12-11 re-scope).
 
 ---
 
@@ -69,11 +69,11 @@ retires them (Sprint 6).
   single and bulk (bounded count, validated as a whole: existence, ownership by `media:delete` / `media:delete_any`,
   usage; refused with the usage list unless confirmed; usage re-read fresh before deleting and reported if it
   changed; per-file outcome with tracking rows and the storage counter consistent); `DELETE /api/upload/:key` and
-  the orphan delete delegate to it (their URLs stay until Sprint 6); catalog entries (destructive operations use the
+  the orphan delete delegate to it (their URLs stay until Sprint 7); catalog entries (destructive operations use the
   catalog's confirmation), activity, docs.
 - **Depends on:** Sprints 1, 2 and 3.
 
-## 5. `MediaLibraryDashboard` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaLibraryDashboard.md`)
+## 5. `MediaLibraryDashboard` — **SHIPPED** (`83329fd4`; plan archived in `docs/Sprints/MediaLibraryDashboard/`)
 
 - **Goal:** an editor browses, searches, uploads to and organizes the library from a sidebar page.
 - **Deliverables summary:** lazily loaded page and route, sidebar entry and command palette entry gated by
@@ -84,19 +84,43 @@ retires them (Sprint 6).
   the five locales; design system contract in full.
 - **Depends on:** Sprint 3.
 
-## 6. `MediaLibraryCleanupDashboard`
+## 6. `MediaLibraryCleanupDashboard` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaLibraryCleanupDashboard.md`)
 
-- **Goal:** the library is the one place to inspect, delete and clean up files, and the old storage surfaces
-  converge on it.
-- **Deliverables summary:** detail panel (preview of image, video, audio and PDF; metadata; copy URL; download;
-  "used by"); single and bulk delete with the in-use warning and the permanent-deletion confirmation; the `Unused`
-  filter with total size; the storage meter in the library; the Settings storage section keeps the meter and points
-  to the library; the home media widgets rebuilt on library data; the retired routes (`/api/settings/storage/orphans/delete`,
-  `/api/content/stats/media-library`, `/api/content/stats/unused-media`, and the old delete URL if nothing else uses
-  it) removed from the API, the permission table and the catalog in the same change, with their tests migrated.
+- **Goal:** the library is the place to inspect, delete and clean up files.
+- **Deliverables summary:**
+  - detail panel: preview of image, video and audio, the type icon otherwise; facts; copy link; download; "used by";
+  - single and bulk delete with the permanent-deletion confirmation, then the in-use warning and its usage token;
+  - the `Unused` filter with exact count and size, and a usage column in the list view;
+  - a type filter spans every folder (API fix);
+  - `media-src` in the dashboard CSP.
 - **Depends on:** Sprints 4 and 5.
+- **Re-scoped 2026-12-11.** The storage meter and the convergence of the old surfaces moved to entry 7. Together with
+  them, the plan would have exceeded the 1000-line budget. They also cross other boundaries (API retirements, catalog,
+  script SDK, settings and home slices), which are best validated apart from the library UI.
 
-## 7. `MediaPickerDashboard`
+## 7. `MediaStorageConvergence`
+
+- **Goal:** Settings and the home use the library's data and delete path. The old storage routes are gone.
+- **Deliverables summary:**
+  - `GET /api/settings/storage` reduced to the meter facts (`totalBytes`, `limitBytes`, `fileCount`), with no orphan
+    scan;
+  - the storage meter in the library page, for `view_analytics@*` holders (that route's gate);
+  - the Settings storage section keeps the meter and links to `/media-library?unused=true`;
+  - the home media widget rebuilt on `/api/media-library/files`, deleting through `POST /api/media-library/files/delete`
+    with the in-use refusal handled. Its native `confirm()` and hard-coded strings go.
+  - `/api/settings/storage/orphans/delete`, `/api/content/stats/media-library` and `/api/content/stats/unused-media`
+    removed in one change from the API, the permission table, the operation catalog and the script SDK
+    (`settings.storageOrphansDelete`, `stats.mediaLibrary`, `stats.unusedMedia`).
+  - Their tests migrated: settings-storage, the scan-cache test, stats-media, stats-scope-isolation,
+    media-permissions and the permission matrix.
+  - Docs updated: `reference/media-engine.md`, `manage/roles-permissions.md`, `features/analytics.md`,
+    `features/media-engine.md` and `reference/internal-content.md`.
+  - `DELETE /api/upload/:key` stays.
+- **Open at planning time:** the widget's "All" view shows recent uploads across folders. An unfiltered listing is per
+  folder, so the API needs a cross-folder mode, or the view changes.
+- **Depends on:** Sprint 6 (the `unused=true` library URL that Settings and the widget point to).
+
+## 8. `MediaPickerDashboard`
 
 - **Goal:** an editor chooses existing files from the library inside the media field of the entry editor.
 - **Deliverables summary:** "Choose from library" next to the field's URL and upload paths, gated by `media:read`;
@@ -151,7 +175,7 @@ retires them (Sprint 6).
 - **`SCOPE_GRANT_REQUIREMENTS` after Sprint 2**: `media:read` → `['media:read']`, `media:write` →
   `['media:delete', 'media:delete_any', 'media:upload']`. Sprint 3 adds `media:organize` to `media:write` when its
   write routes land; the parity test will demand it.
-- **Old routes are retired by the sprint that migrates their consumers** (Sprint 6). Sprint 4 routes them through
+- **Old routes are retired by the sprint that migrates their consumers** (Sprint 7). Sprint 4 routes them through
   the single deletion path first, so there is never a second set of delete checks.
 - **The library lives at `/api/media-library/*`** (decided 2026-12-09, Sprint 3). `GET /api/media/:key{.+}` is the
   public serve route, mounted before the protected API (`factory.ts:L259`), so any `GET /api/media/...` would be
@@ -183,7 +207,7 @@ retires them (Sprint 6).
   - A different usage means a new 409. A selection that became unused proceeds.
   - There is no server state. Sprint 6's dialog shows the refusal's report and confirms with its token.
 - **The old delete route never deletes a file in use** (Sprint 4). `DELETE /api/upload/:key` has no confirmation path.
-  The home widget and rich text cleanup ignore its response until Sprint 6.
+  The home widget ignores its response until Sprint 7 moves it to the library delete. Rich text cleanup keeps using it.
 - **"Used by" visibility** (Sprint 4).
   - Entry and template sources are named only in seeds where the actor holds `content:read`. Other sources count in
     `hiddenCount`.
@@ -201,14 +225,14 @@ retires them (Sprint 6).
   - `MediaLibraryBrowser` takes `location` (folder, search, type, sort, order) and `onLocationChange` as props, plus
     an optional `onUploadFiles`.
   - The page binds the location to the URL (`/media-library?folder&q&type&sort&order`) and owns the header and the
-    upload queue. Sprint 7's picker binds it to local state and adds its selection mode.
+    upload queue. Sprint 8's picker binds it to local state and adds its selection mode.
   - Sprint 6 adds the detail panel and delete to this same component. Until then, a file's name opens its URL in a
     new tab.
 - **Dashboard route `/media-library`** (Sprint 5), matching the API prefix. The sidebar item sits in the Content group,
   gated by `media:read@*` independently of `content:read`. The command palette entry comes from the same menu builder.
 - **Library uploads use `uploadMediaFile`** in `lib/upload.ts` (Sprint 5).
   - The PUT goes through XHR for per-file progress, the confirm sends `folderId`, and the result is `{ key, url }`.
-  - `uploadFile` stays as it is for the media field, rich text and avatar. Sprint 7 may move the field onto
+  - `uploadFile` stays as it is for the media field, rich text and avatar. Sprint 8 may move the field onto
     `uploadMediaFile`.
   - Failures are classified by stage and status, never by the API's English message.
 - **Drag and drop is native HTML5** (Sprint 5). Desktop files dropped on the file area upload into the current folder.
@@ -217,3 +241,28 @@ retires them (Sprint 6).
 - **Permission denied is a page state, not a redirect** (Sprint 5): the brief lists it as a designed state.
 - **Media activity labels** are in `features/settings/lib/activity-presentation.ts` (Sprint 5), for `move`, `rename`,
   `folder_*`, `bulk_delete` and `forced`.
+- **A type filter spans every folder** (decided 2026-12-11, Sprint 6), like `q` and `unused=true`.
+  - Sprint 5's dashboard already showed type results as "Results from all folders", but the API filtered inside the
+    current folder.
+  - Sprint 6 fixes the API (`filterConditions`, `listFilesHandler`). An unfiltered listing is still one folder.
+- **Delete is confirmed first, then decided by the server** (Sprint 6).
+  - The dialog confirms "deleted for good" and sends `confirmUsage: null`.
+  - A 409 turns it into the in-use step: the report, the consequence, and "Delete anyway" with the token.
+  - The cached `usageCount` never decides anything.
+  - Files that failed in storage stay selected for a retry.
+  - The `Delete` key only opens the dialog.
+- **The location gains `unused`** (Sprint 6). It is bound to `unused=true` in the page URL, which is the link target
+  for Settings and the home widget in Sprint 7. Opening a folder clears search, type and `unused`.
+- **No uploader names** (Sprint 6). The panel says "You", "Another user" or "Unknown user". Sprint 4 limits other
+  users' names to `manage_users@*` holders, and no route sends them for a file.
+- **Previews** (Sprint 6): image, video and audio use native elements, and any failure falls back to the type icon.
+  - There is no PDF frame: `/api/media/*` answers `X-Frame-Options: DENY`, and public delivery does not change.
+  - The `/admin/*` CSP gains `media-src 'self' http: https:` so previews play from a CDN origin.
+- **Download is an anchor with `download` on the file URL** (Sprint 6). The download-url route stays for agents. It
+  needs S3 credentials and sets no attachment header.
+- **"Used by" links** (Sprint 6): a live or draft entry goes to `/content/:slug/:id`, a trashed entry to
+  `/content/:slug/trash`, and a template to `/content/:slug/entry-templates/:id`. Avatars are text.
+- **`DELETE /api/upload/:key` is kept** (decided 2026-12-11). The rich text session cleanup (`deleteUpload`) and the
+  script SDK's `media.delete` use it, and it already runs the single deletion path.
+- **The library storage meter reads `GET /api/settings/storage`** (proposed for Sprint 7). It is shown to
+  `view_analytics@*` holders (that route's gate) once the route stops scanning orphans.
