@@ -60,7 +60,7 @@ retires them (Sprint 6).
   activity under `media` (bulk logged once with a count), docs.
 - **Depends on:** Sprint 2 (route gates).
 
-## 4. `MediaUsageAndDeleteApi` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaUsageAndDeleteApi.md`)
+## 4. `MediaUsageAndDeleteApi` — **SHIPPED** (`0c9b99da`; plan archived in `docs/Sprints/MediaUsageAndDeleteApi/`)
 
 - **Goal:** the API answers "where is this file used" and owns one deletion path with one set of checks.
 - **Deliverables summary:** "used by" for one file and usage counts for a listing page from Sprint 1's index,
@@ -73,7 +73,7 @@ retires them (Sprint 6).
   catalog's confirmation), activity, docs.
 - **Depends on:** Sprints 1, 2 and 3.
 
-## 5. `MediaLibraryDashboard`
+## 5. `MediaLibraryDashboard` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaLibraryDashboard.md`)
 
 - **Goal:** an editor browses, searches, uploads to and organizes the library from a sidebar page.
 - **Deliverables summary:** lazily loaded page and route, sidebar entry and command palette entry gated by
@@ -197,3 +197,23 @@ retires them (Sprint 6).
   `{ files, bytes }` of the whole filtered set.
 - **Media deletion activity** (Sprint 4). One file → `delete`/`media` with `forced`. Several → one `purge`/`media`,
   `entityId: 'bulk'`, `op: 'bulk_delete'`, with a count. Nothing is logged when nothing was deleted.
+- **The browser is controlled and chrome-free** (decided 2026-12-09, Sprint 5).
+  - `MediaLibraryBrowser` takes `location` (folder, search, type, sort, order) and `onLocationChange` as props, plus
+    an optional `onUploadFiles`.
+  - The page binds the location to the URL (`/media-library?folder&q&type&sort&order`) and owns the header and the
+    upload queue. Sprint 7's picker binds it to local state and adds its selection mode.
+  - Sprint 6 adds the detail panel and delete to this same component. Until then, a file's name opens its URL in a
+    new tab.
+- **Dashboard route `/media-library`** (Sprint 5), matching the API prefix. The sidebar item sits in the Content group,
+  gated by `media:read@*` independently of `content:read`. The command palette entry comes from the same menu builder.
+- **Library uploads use `uploadMediaFile`** in `lib/upload.ts` (Sprint 5).
+  - The PUT goes through XHR for per-file progress, the confirm sends `folderId`, and the result is `{ key, url }`.
+  - `uploadFile` stays as it is for the media field, rich text and avatar. Sprint 7 may move the field onto
+    `uploadMediaFile`.
+  - Failures are classified by stage and status, never by the API's English message.
+- **Drag and drop is native HTML5** (Sprint 5). Desktop files dropped on the file area upload into the current folder.
+  Library files dragged onto a folder (tree or entry) move there, as the whole selection when the dragged file is
+  selected. Moves above `MEDIA_BULK_LIMIT` are refused client-side, never split.
+- **Permission denied is a page state, not a redirect** (Sprint 5): the brief lists it as a designed state.
+- **Media activity labels** are in `features/settings/lib/activity-presentation.ts` (Sprint 5), for `move`, `rename`,
+  `folder_*`, `bulk_delete` and `forced`.
