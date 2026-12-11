@@ -27,6 +27,7 @@ export function createNavigationProvider(deps: { t: TFunction }): PaletteProvide
       readContent: permissions.canAnywhere("content:read"),
       createContent: permissions.canAnywhere("content:create"),
       manageSeeds: permissions.canGlobally("manage_seeds"),
+      readMedia: permissions.canGlobally("media:read"),
     }
     const menuItems: NavItem[] = [
       ...getStaticMenu(translate, gates),

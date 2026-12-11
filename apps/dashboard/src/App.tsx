@@ -13,6 +13,7 @@ import {
   CreateNewPage,
   DraftsListPage,
   ImportJobDetailPage,
+  MediaLibraryPage,
   ScheduledPage,
   SchemaPage,
   TestFieldsPage,
@@ -206,6 +207,15 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <AnalyticsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/media-library",
+        loader: prefetchLoader,
+        element: (
+          <ProtectedRoute>
+            <MediaLibraryPage />
           </ProtectedRoute>
         ),
       },

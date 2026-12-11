@@ -852,7 +852,13 @@
         "reject": "Rejetée",
         "mfa-enabled": "Authentification à deux facteurs activée",
         "mfa-disabled": "Authentification à deux facteurs désactivée",
-        "reauth": "Mot de passe confirmé"
+        "reauth": "Mot de passe confirmé",
+        "rename": "Renommé",
+        "move": "Déplacé",
+        "bulk_delete": "Fichiers supprimés",
+        "folder_create": "Dossier créé",
+        "folder_update": "Dossier modifié",
+        "folder_delete": "Dossier supprimé"
       },
       "reasons": {
         "wrong-password": "Mot de passe incorrect",
@@ -863,12 +869,24 @@
       "orphans": "{{count}} fichiers orphelins",
       "detail": {
         "fields": "Champs : {{fields}}",
-        "resultStatus": "Résultat : HTTP {{status}}"
+        "resultStatus": "Résultat : HTTP {{status}}",
+        "renamedFrom": "Renommé depuis {{name}}",
+        "wasInUse": "était utilisé",
+        "mediaForced_one": "{{count}} était utilisé",
+        "mediaForced_other": "{{count}} étaient utilisés",
+        "mediaForced_many": "{{count}} étaient utilisés"
       },
       "sessionsRevoked": "autres sessions déconnectées",
       "scope": {
         "all": "Tout le contenu"
-      }
+      },
+      "mediaMoved_one": "{{count}} fichier déplacé",
+      "mediaMoved_other": "{{count}} fichiers déplacés",
+      "mediaMoved_many": "{{count}} fichiers déplacés",
+      "mediaDeleted_one": "{{count}} fichier supprimé",
+      "mediaDeleted_other": "{{count}} fichiers supprimés",
+      "mediaDeleted_many": "{{count}} fichiers supprimés",
+      "mediaRoot": "Racine de la médiathèque"
     },
     "security": {
       "sessions": {
@@ -1600,7 +1618,8 @@
     "toggle": "Afficher/masquer la barre latérale",
     "disabled": {
       "createContent": "Vous ne pouvez pas créer de contenu ici"
-    }
+    },
+    "mediaLibrary": "Médiathèque"
   },
   "drafts": {
     "title": "Brouillons",
@@ -2954,5 +2973,175 @@
     "presetToday": "Aujourd'hui",
     "presetTomorrow": "Demain",
     "presetInSevenDays": "Dans 7 jours"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Médiathèque",
+      "description": "Tous les fichiers que vous avez importés, rangés en dossiers.",
+      "denied": {
+        "title": "Vous ne pouvez pas ouvrir la médiathèque",
+        "description": "Demandez à un administrateur l'autorisation Lire les médias."
+      }
+    },
+    "upload": {
+      "button": "Importer",
+      "dropHint": "Déposez des fichiers pour les importer ici",
+      "panelTitle": "Imports",
+      "clearFinished": "Effacer les terminés",
+      "dismiss": "Masquer",
+      "status": {
+        "queued": "En attente",
+        "uploading": "Import en cours",
+        "done": "Importé"
+      },
+      "failure": {
+        "empty": "Le fichier est vide",
+        "typeNotAllowed": "Ce type de fichier n'est pas autorisé",
+        "tooLarge": "Le fichier est trop volumineux",
+        "contentRefused": "Le contenu du fichier ne correspond pas à son type",
+        "folderGone": "Le dossier n'existe plus",
+        "storage": "Le fichier n'a pas pu être enregistré",
+        "unknown": "L'import a échoué"
+      }
+    },
+    "tree": {
+      "label": "Dossiers",
+      "root": "Médiathèque",
+      "expand": "Afficher les sous-dossiers de {{name}}",
+      "collapse": "Masquer les sous-dossiers de {{name}}",
+      "loadFailed": "Impossible de charger les dossiers"
+    },
+    "toolbar": {
+      "search": "Rechercher des fichiers",
+      "folders": "Dossiers",
+      "newFolder": "Nouveau dossier",
+      "tooDeep": "Les dossiers peuvent être imbriqués sur {{max}} niveaux",
+      "type": {
+        "label": "Type de fichier",
+        "all": "Tous les types",
+        "image": "Images",
+        "video": "Vidéo",
+        "audio": "Audio",
+        "document": "Documents",
+        "other": "Autres"
+      },
+      "sort": {
+        "label": "Trier",
+        "dateDesc": "Plus récents d'abord",
+        "dateAsc": "Plus anciens d'abord",
+        "nameAsc": "Nom A–Z",
+        "nameDesc": "Nom Z–A",
+        "sizeDesc": "Plus volumineux d'abord",
+        "sizeAsc": "Moins volumineux d'abord"
+      },
+      "view": {
+        "label": "Affichage",
+        "grid": "Grille",
+        "list": "Liste"
+      }
+    },
+    "search": {
+      "scope": "Résultats de tous les dossiers"
+    },
+    "list": {
+      "columns": {
+        "name": "Nom",
+        "type": "Type",
+        "size": "Taille",
+        "uploaded": "Importé",
+        "folder": "Dossier"
+      }
+    },
+    "file": {
+      "select": "Sélectionner {{name}}"
+    },
+    "actions": {
+      "rename": "Renommer…",
+      "moveTo": "Déplacer vers…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} fichier",
+      "fileCount_other": "{{count}} fichiers",
+      "fileCount_many": "{{count}} fichiers",
+      "notEmpty": "Seuls les dossiers vides peuvent être supprimés"
+    },
+    "selection": {
+      "count_one": "{{count}} sélectionné",
+      "count_other": "{{count}} sélectionnés",
+      "count_many": "{{count}} sélectionnés",
+      "clear": "Désélectionner",
+      "tooMany": "Déplacez jusqu'à {{max}} fichiers à la fois"
+    },
+    "empty": {
+      "library": {
+        "title": "Aucun fichier pour l'instant",
+        "description": "Importez des fichiers ou déposez-les ici."
+      },
+      "folder": {
+        "title": "Ce dossier est vide",
+        "description": "Importez des fichiers ou déposez-les ici."
+      },
+      "results": {
+        "title": "Aucun fichier ne correspond",
+        "description": "Essayez un autre nom ou type.",
+        "clear": "Effacer la recherche et les filtres"
+      }
+    },
+    "error": {
+      "files": "Impossible de charger les fichiers",
+      "folderGone": {
+        "title": "Ce dossier n'existe plus",
+        "action": "Ouvrir la racine de la médiathèque"
+      }
+    },
+    "loadMore": "Charger plus",
+    "dialogs": {
+      "newFolder": {
+        "title": "Nouveau dossier"
+      },
+      "renameFolder": {
+        "title": "Renommer le dossier"
+      },
+      "folderName": "Nom",
+      "renameFile": {
+        "title": "Renommer le fichier",
+        "name": "Nom affiché",
+        "original": "Nom d'origine : {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Déplacer {{count}} fichier",
+        "filesTitle_other": "Déplacer {{count}} fichiers",
+        "filesTitle_many": "Déplacer {{count}} fichiers",
+        "folderTitle": "Déplacer {{name}}",
+        "submit": "Déplacer ici"
+      },
+      "deleteFolder": {
+        "title": "Supprimer {{name}} ?",
+        "description": "Le dossier est vide. Aucun fichier n'est touché."
+      }
+    },
+    "errors": {
+      "nameRequired": "Saisissez un nom",
+      "nameTooLong": "Utilisez {{max}} caractères au maximum",
+      "nameInvalid": "Les noms ne peuvent pas contenir / ni de caractères de contrôle",
+      "nameTaken": "Un dossier portant ce nom existe déjà ici",
+      "tooDeep": "Les dossiers peuvent être imbriqués sur {{max}} niveaux",
+      "limitReached": "La médiathèque a atteint sa limite de dossiers",
+      "cycle": "Un dossier ne peut pas être déplacé dans lui-même ni dans ses sous-dossiers",
+      "folderGone": "Ce dossier n'existe plus",
+      "fileGone": "Ce fichier n'existe plus",
+      "filesGone": "Certains fichiers n'existent plus",
+      "notEmpty": "Le dossier n'est plus vide",
+      "failed": "Une erreur s'est produite. Réessayez."
+    },
+    "toast": {
+      "moved_one": "{{count}} fichier déplacé",
+      "moved_other": "{{count}} fichiers déplacés",
+      "moved_many": "{{count}} fichiers déplacés",
+      "renamed": "Renommé",
+      "folderCreated": "Dossier créé",
+      "folderRenamed": "Dossier renommé",
+      "folderDeleted": "Dossier supprimé"
+    }
   }
 }

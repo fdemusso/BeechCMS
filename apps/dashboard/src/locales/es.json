@@ -852,7 +852,13 @@
         "reject": "Rechazada",
         "mfa-enabled": "Autenticación de dos factores activada",
         "mfa-disabled": "Autenticación de dos factores desactivada",
-        "reauth": "Contraseña confirmada"
+        "reauth": "Contraseña confirmada",
+        "rename": "Renombrado",
+        "move": "Movido",
+        "bulk_delete": "Archivos eliminados",
+        "folder_create": "Carpeta creada",
+        "folder_update": "Carpeta modificada",
+        "folder_delete": "Carpeta eliminada"
       },
       "reasons": {
         "wrong-password": "Contraseña incorrecta",
@@ -863,12 +869,24 @@
       "orphans": "{{count}} archivos huérfanos",
       "detail": {
         "fields": "Campos: {{fields}}",
-        "resultStatus": "Resultado: HTTP {{status}}"
+        "resultStatus": "Resultado: HTTP {{status}}",
+        "renamedFrom": "Renombrado desde {{name}}",
+        "wasInUse": "estaba en uso",
+        "mediaForced_one": "{{count}} estaba en uso",
+        "mediaForced_other": "{{count}} estaban en uso",
+        "mediaForced_many": "{{count}} estaban en uso"
       },
       "sessionsRevoked": "otras sesiones cerradas",
       "scope": {
         "all": "Todo el contenido"
-      }
+      },
+      "mediaMoved_one": "{{count}} archivo movido",
+      "mediaMoved_other": "{{count}} archivos movidos",
+      "mediaMoved_many": "{{count}} archivos movidos",
+      "mediaDeleted_one": "{{count}} archivo eliminado",
+      "mediaDeleted_other": "{{count}} archivos eliminados",
+      "mediaDeleted_many": "{{count}} archivos eliminados",
+      "mediaRoot": "Raíz de la biblioteca"
     },
     "security": {
       "sessions": {
@@ -1600,7 +1618,8 @@
     "toggle": "Mostrar/ocultar barra lateral",
     "disabled": {
       "createContent": "No puedes crear contenido aquí"
-    }
+    },
+    "mediaLibrary": "Biblioteca multimedia"
   },
   "drafts": {
     "title": "Borradores",
@@ -2954,5 +2973,175 @@
     "presetToday": "Hoy",
     "presetTomorrow": "Mañana",
     "presetInSevenDays": "En 7 días"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Biblioteca multimedia",
+      "description": "Todos los archivos que has subido, en carpetas.",
+      "denied": {
+        "title": "No puedes abrir la biblioteca multimedia",
+        "description": "Pide a un administrador el permiso Leer multimedia."
+      }
+    },
+    "upload": {
+      "button": "Subir",
+      "dropHint": "Suelta los archivos para subirlos aquí",
+      "panelTitle": "Subidas",
+      "clearFinished": "Quitar terminadas",
+      "dismiss": "Descartar",
+      "status": {
+        "queued": "En espera",
+        "uploading": "Subiendo",
+        "done": "Subido"
+      },
+      "failure": {
+        "empty": "El archivo está vacío",
+        "typeNotAllowed": "Este tipo de archivo no está permitido",
+        "tooLarge": "El archivo es demasiado grande",
+        "contentRefused": "El contenido del archivo no coincide con su tipo",
+        "folderGone": "La carpeta ya no existe",
+        "storage": "No se pudo guardar el archivo",
+        "unknown": "La subida ha fallado"
+      }
+    },
+    "tree": {
+      "label": "Carpetas",
+      "root": "Biblioteca",
+      "expand": "Mostrar subcarpetas de {{name}}",
+      "collapse": "Ocultar subcarpetas de {{name}}",
+      "loadFailed": "No se pudieron cargar las carpetas"
+    },
+    "toolbar": {
+      "search": "Buscar archivos",
+      "folders": "Carpetas",
+      "newFolder": "Nueva carpeta",
+      "tooDeep": "Las carpetas pueden anidarse hasta {{max}} niveles",
+      "type": {
+        "label": "Tipo de archivo",
+        "all": "Todos los tipos",
+        "image": "Imágenes",
+        "video": "Vídeo",
+        "audio": "Audio",
+        "document": "Documentos",
+        "other": "Otros"
+      },
+      "sort": {
+        "label": "Ordenar",
+        "dateDesc": "Más recientes primero",
+        "dateAsc": "Más antiguos primero",
+        "nameAsc": "Nombre A–Z",
+        "nameDesc": "Nombre Z–A",
+        "sizeDesc": "Más grandes primero",
+        "sizeAsc": "Más pequeños primero"
+      },
+      "view": {
+        "label": "Vista",
+        "grid": "Cuadrícula",
+        "list": "Lista"
+      }
+    },
+    "search": {
+      "scope": "Resultados de todas las carpetas"
+    },
+    "list": {
+      "columns": {
+        "name": "Nombre",
+        "type": "Tipo",
+        "size": "Tamaño",
+        "uploaded": "Subido",
+        "folder": "Carpeta"
+      }
+    },
+    "file": {
+      "select": "Seleccionar {{name}}"
+    },
+    "actions": {
+      "rename": "Renombrar…",
+      "moveTo": "Mover a…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} archivo",
+      "fileCount_other": "{{count}} archivos",
+      "fileCount_many": "{{count}} archivos",
+      "notEmpty": "Solo se pueden eliminar carpetas vacías"
+    },
+    "selection": {
+      "count_one": "{{count}} seleccionado",
+      "count_other": "{{count}} seleccionados",
+      "count_many": "{{count}} seleccionados",
+      "clear": "Quitar selección",
+      "tooMany": "Mueve hasta {{max}} archivos a la vez"
+    },
+    "empty": {
+      "library": {
+        "title": "Aún no hay archivos",
+        "description": "Sube archivos o suéltalos aquí."
+      },
+      "folder": {
+        "title": "Esta carpeta está vacía",
+        "description": "Sube archivos o suéltalos aquí."
+      },
+      "results": {
+        "title": "Ningún archivo coincide",
+        "description": "Prueba con otro nombre o tipo.",
+        "clear": "Borrar búsqueda y filtros"
+      }
+    },
+    "error": {
+      "files": "No se pudieron cargar los archivos",
+      "folderGone": {
+        "title": "Esta carpeta ya no existe",
+        "action": "Abrir la raíz de la biblioteca"
+      }
+    },
+    "loadMore": "Cargar más",
+    "dialogs": {
+      "newFolder": {
+        "title": "Nueva carpeta"
+      },
+      "renameFolder": {
+        "title": "Renombrar carpeta"
+      },
+      "folderName": "Nombre",
+      "renameFile": {
+        "title": "Renombrar archivo",
+        "name": "Nombre visible",
+        "original": "Nombre original: {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Mover {{count}} archivo",
+        "filesTitle_other": "Mover {{count}} archivos",
+        "filesTitle_many": "Mover {{count}} archivos",
+        "folderTitle": "Mover {{name}}",
+        "submit": "Mover aquí"
+      },
+      "deleteFolder": {
+        "title": "¿Eliminar {{name}}?",
+        "description": "La carpeta está vacía. Ningún archivo se ve afectado."
+      }
+    },
+    "errors": {
+      "nameRequired": "Introduce un nombre",
+      "nameTooLong": "Usa como máximo {{max}} caracteres",
+      "nameInvalid": "Los nombres no pueden contener / ni caracteres de control",
+      "nameTaken": "Ya existe una carpeta con este nombre aquí",
+      "tooDeep": "Las carpetas pueden anidarse hasta {{max}} niveles",
+      "limitReached": "La biblioteca ha alcanzado su límite de carpetas",
+      "cycle": "Una carpeta no se puede mover a sí misma ni a sus subcarpetas",
+      "folderGone": "Esa carpeta ya no existe",
+      "fileGone": "Este archivo ya no existe",
+      "filesGone": "Algunos archivos ya no existen",
+      "notEmpty": "La carpeta ya no está vacía",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "toast": {
+      "moved_one": "Movido {{count}} archivo",
+      "moved_other": "Movidos {{count}} archivos",
+      "moved_many": "Movidos {{count}} archivos",
+      "renamed": "Renombrado",
+      "folderCreated": "Carpeta creada",
+      "folderRenamed": "Carpeta renombrada",
+      "folderDeleted": "Carpeta eliminada"
+    }
   }
 }

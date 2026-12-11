@@ -1,0 +1,306 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
+// See LICENSE in the repository root for license terms.
+
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import type { MediaFolder, MediaLibraryFile } from "@beechcms/core"
+
+const granted = vi.hoisted(() => ({ permissions: new Set<string>() }))
+
+vi.mock("../../api/media-library.api", () => ({
+  fetchMediaFiles: vi.fn(),
+  fetchMediaFolders: vi.fn(),
+  createMediaFolder: vi.fn(),
+  updateMediaFolder: vi.fn(),
+  deleteMediaFolder: vi.fn(),
+  renameMediaFile: vi.fn(),
+  moveMediaFiles: vi.fn(),
+}))
+vi.mock("@/features/shared", () => ({
+  usePermissions: () => ({ canGlobally: (permission: string) => granted.permissions.has(permission) }),
+}))
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+}))
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }))
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { ApiError } from "@/lib/http/api-error"
+import { fetchMediaFiles, fetchMediaFolders, moveMediaFiles } from "../../api/media-library.api"
+import { MediaLibraryBrowser, type MediaLibraryBrowserProps } from "../../components/media-library-browser"
+import { MEDIA_KEYS_DRAG_TYPE } from "../../lib/media-file-display"
+import { DEFAULT_MEDIA_LIBRARY_LOCATION, type MediaLibraryLocation } from "../../lib/media-library-location"
+
+const PRESS_ID = "11111111-1111-4111-8111-111111111111"
+const LOGOS_ID = "22222222-2222-4222-8222-222222222222"
+
+function folder(id: string, name: string, parentId: string | null, fileCount = 0): MediaFolder {
+  return { id, name, parentId, fileCount, createdAt: 1700000000, updatedAt: 1700000000 }
+}
+
+function file(name: string, overrides: Partial<MediaLibraryFile> = {}): MediaLibraryFile {
+  const mimeType = overrides.mimeType ?? "image/png"
+  return {
+    key: `1700000000-ab12cd34-${name}`,
+    url: `/api/media/1700000000-ab12cd34-${name}`,
+    name,
+    displayName: null,
+    filename: name,
+    mimeType,
+    type: mimeType === "application/pdf" ? "document" : "image",
+    sizeBytes: 2048,
+    uploadedBy: "",
+    createdAt: 1700000000,
+    folderId: null,
+    folderPath: [],
+    usageCount: null,
+    ...overrides,
+  }
+}
+
+function listing(items: MediaLibraryFile[]) {
+  return { items, nextCursor: null, unused: null }
+}
+
+function renderBrowser(props: Partial<MediaLibraryBrowserProps> = {}) {
+  const onLocationChange = vi.fn<(next: MediaLibraryLocation) => void>()
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <MediaLibraryBrowser location={DEFAULT_MEDIA_LIBRARY_LOCATION} onLocationChange={onLocationChange} {...props} />
+      </TooltipProvider>
+    </QueryClientProvider>,
+  )
+  return { onLocationChange }
+}
+
+describe("MediaLibraryBrowser", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+    granted.permissions = new Set(["media:read"])
+    vi.mocked(fetchMediaFolders).mockResolvedValue([])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([]))
+    vi.mocked(moveMediaFiles).mockResolvedValue({ moved: 2 })
+  })
+
+  it("shows a thumbnail image for a PNG and the type icon, with no image, for a PDF", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png"), file("brief.pdf", { mimeType: "application/pdf" })]))
+
+    const { onLocationChange } = renderBrowser()
+
+    await screen.findByRole("link", { name: "photo.png" })
+    const images = document.querySelectorAll("img")
+    expect(images).toHaveLength(1)
+    expect(images[0].getAttribute("src")).toBe("/api/media/1700000000-ab12cd34-photo.png?preset=thumbnail")
+    expect(onLocationChange).not.toHaveBeenCalled()
+  })
+
+  it("switches to a table and stores list when the list view is chosen", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    renderBrowser()
+    await screen.findByRole("link", { name: "photo.png" })
+
+    fireEvent.click(screen.getByRole("radio", { name: "mediaLibrary.toolbar.view.list" }))
+
+    expect(await screen.findByRole("table")).toBeInTheDocument()
+    expect(localStorage.getItem("beech_media_library_view")).toBe("list")
+  })
+
+  it("lists child folders with their file count before the files when not filtered", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+
+    renderBrowser()
+
+    const count = await screen.findByText("mediaLibrary.folder.fileCount")
+    const link = await screen.findByRole("link", { name: "photo.png" })
+    expect(count.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it("hides the folder entries while a search is active", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+
+    renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, search: "photo" } })
+
+    await screen.findByRole("link", { name: "photo.png" })
+    expect(screen.queryByText("mediaLibrary.folder.fileCount")).not.toBeInTheDocument()
+  })
+
+  it("shows each file's folder path while searching and opens that folder when the path is activated", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null), folder(LOGOS_ID, "Logos", PRESS_ID)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(
+      listing([
+        file("logo.png", {
+          folderId: LOGOS_ID,
+          folderPath: [
+            { id: PRESS_ID, name: "Press" },
+            { id: LOGOS_ID, name: "Logos" },
+          ],
+        }),
+      ]),
+    )
+    const { onLocationChange } = renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, search: "logo" } })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Press / Logos" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ folderId: LOGOS_ID }))
+  })
+
+  it("shows the empty-library state with an upload button only when onUploadFiles is given", async () => {
+    const withoutUpload = renderBrowser()
+    await screen.findByText("mediaLibrary.empty.library.title")
+    expect(screen.queryByRole("button", { name: "mediaLibrary.upload.button" })).not.toBeInTheDocument()
+    expect(withoutUpload.onLocationChange).not.toHaveBeenCalled()
+  })
+
+  it("offers the upload button in the empty-library state when onUploadFiles is given", async () => {
+    renderBrowser({ onUploadFiles: vi.fn() })
+
+    await screen.findByText("mediaLibrary.empty.library.title")
+
+    expect(screen.getByRole("button", { name: "mediaLibrary.upload.button" })).toBeInTheDocument()
+  })
+
+  it("shows the no-results state and resets search and type with Clear search and filters", async () => {
+    const { onLocationChange } = renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, search: "zzz", type: "image" } })
+    await screen.findByText("mediaLibrary.empty.results.title")
+
+    fireEvent.click(screen.getByRole("button", { name: "mediaLibrary.empty.results.clear" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ search: "", type: null }))
+  })
+
+  it("shows the folder-gone state on a 404 media_folder_not_found and its action navigates to the root", async () => {
+    vi.mocked(fetchMediaFiles).mockRejectedValue(new ApiError(404, { error: "media_folder_not_found" }))
+    const { onLocationChange } = renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID } })
+    await screen.findByText("mediaLibrary.error.folderGone.title")
+
+    fireEvent.click(screen.getByRole("button", { name: "mediaLibrary.error.folderGone.action" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ folderId: null }))
+  })
+
+  it("shows the error state on a 500 and Retry requests the files again", async () => {
+    vi.mocked(fetchMediaFiles).mockRejectedValue(new ApiError(500, null))
+    renderBrowser()
+    // The files query keeps its one retry for a 500, so the error state arrives after the retry delay.
+    await screen.findByText("mediaLibrary.error.files", undefined, { timeout: 4000 })
+    const requestsBeforeRetry = vi.mocked(fetchMediaFiles).mock.calls.length
+
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }))
+
+    await waitFor(() => expect(fetchMediaFiles).toHaveBeenCalledTimes(requestsBeforeRetry + 1))
+  })
+
+  it("offers no item menu, New folder, Move to… or drag source without media:organize", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    renderBrowser()
+    const link = await screen.findByRole("link", { name: "photo.png" })
+    fireEvent.click(screen.getByRole("checkbox", { name: "mediaLibrary.file.select" }))
+
+    expect(screen.queryByRole("button", { name: "common.action.moreActions" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.toolbar.newFolder" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.actions.moveTo" })).not.toBeInTheDocument()
+    expect(link.closest("[draggable]")?.getAttribute("draggable")).toBe("false")
+  })
+
+  it("disables Delete on a folder entry that holds no files but has a subfolder", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 0), folder(LOGOS_ID, "Logos", PRESS_ID, 0)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    renderBrowser()
+    const entry = (await screen.findByRole("button", { name: "Press" })).closest("div.group") as HTMLElement
+
+    fireEvent.keyDown(within(entry).getByRole("button", { name: "common.action.moreActions" }), { key: "Enter" })
+
+    const deleteItem = await screen.findByRole("menuitem", { name: "common.action.delete" })
+    expect(deleteItem).toHaveAttribute("data-disabled")
+  })
+
+  it("shows the error state instead of the empty library when the folder list fails to load", async () => {
+    vi.mocked(fetchMediaFolders).mockRejectedValue(new ApiError(500, {}))
+
+    renderBrowser()
+
+    expect(await screen.findByText("mediaLibrary.error.files")).toBeInTheDocument()
+    expect(screen.queryByText("mediaLibrary.empty.library.title")).not.toBeInTheDocument()
+  })
+
+  it("selects every loaded file on Ctrl+A and clears the selection on Escape", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png"), file("b.png")]))
+    renderBrowser()
+    const link = await screen.findByRole("link", { name: "a.png" })
+
+    fireEvent.keyDown(link, { key: "a", ctrlKey: true })
+
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(2))
+    fireEvent.keyDown(link, { key: "Escape" })
+    await waitFor(() => expect(screen.queryAllByRole("checkbox", { checked: true })).toHaveLength(0))
+  })
+
+  it("selects the range between two files on Shift-click", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png"), file("b.png"), file("c.png")]))
+    renderBrowser()
+    await screen.findByRole("link", { name: "a.png" })
+    const [first, , last] = screen.getAllByRole("checkbox")
+
+    fireEvent.click(first)
+    fireEvent.click(last, { shiftKey: true })
+
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(3))
+  })
+
+  it("disables Move to… with 51 files selected", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(
+      listing(Array.from({ length: 51 }, (_unused, index) => file(`photo-${String(index).padStart(2, "0")}.png`))),
+    )
+    renderBrowser()
+    const link = await screen.findByRole("link", { name: "photo-00.png" })
+
+    fireEvent.keyDown(link, { key: "a", ctrlKey: true })
+
+    expect(await screen.findByRole("button", { name: "mediaLibrary.actions.moveTo" })).toBeDisabled()
+  })
+
+  it("moves every selected key to the folder a selected, dragged file is dropped on", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null)])
+    const files = [file("a.png"), file("b.png")]
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing(files))
+    renderBrowser()
+    const link = await screen.findByRole("link", { name: "a.png" })
+    fireEvent.keyDown(link, { key: "a", ctrlKey: true })
+    await waitFor(() => expect(screen.getAllByRole("checkbox", { checked: true })).toHaveLength(2))
+    const dragged = new Map<string, string>()
+    const dataTransfer = {
+      types: [MEDIA_KEYS_DRAG_TYPE],
+      effectAllowed: "",
+      dropEffect: "",
+      setData: (type: string, value: string) => dragged.set(type, value),
+      getData: (type: string) => dragged.get(type) ?? "",
+    }
+    const treeRow = within(screen.getByRole("navigation", { name: "mediaLibrary.tree.label" })).getByRole("button", { name: "Press" }).parentElement as HTMLElement
+
+    fireEvent.dragStart(link.closest("[draggable]") as HTMLElement, { dataTransfer })
+    fireEvent.drop(treeRow, { dataTransfer })
+
+    await waitFor(() => expect(moveMediaFiles).toHaveBeenCalledWith(files.map((entry) => entry.key), PRESS_ID))
+  })
+
+  it("passes dropped desktop files and the current folder to onUploadFiles", async () => {
+    const onUploadFiles = vi.fn()
+    const dropped = new File(["data"], "new.png", { type: "image/png" })
+    renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID }, onUploadFiles })
+    const search = await screen.findByRole("textbox", { name: "mediaLibrary.toolbar.search" })
+
+    fireEvent.drop(search, { dataTransfer: { types: ["Files"], files: [dropped] } })
+
+    expect(onUploadFiles).toHaveBeenCalledWith([dropped], PRESS_ID)
+  })
+})

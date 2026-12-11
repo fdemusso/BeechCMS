@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({ toast: { info: vi.fn() } }))
 const t = (key: string) => key
 
 function gates(overrides: Partial<MenuGates> = {}): MenuGates {
-  return { viewAnalytics: false, readContent: false, createContent: false, manageSeeds: false, ...overrides }
+  return { viewAnalytics: false, readContent: false, createContent: false, manageSeeds: false, readMedia: false, ...overrides }
 }
 
 describe("getContentCategoryMenu (HIDE/DISABLE split)", () => {
@@ -37,6 +37,19 @@ describe("getContentCategoryMenu (HIDE/DISABLE split)", () => {
     const items = getContentCategoryMenu(t, gates({ readContent: true, createContent: true }))
     expect(items).toHaveLength(3)
     expect(items.every((i) => !i.disabled)).toBe(true)
+  })
+
+  it("readMedia: true without readContent ⇒ only the Media library item, linking to /media-library", () => {
+    const items = getContentCategoryMenu(t, gates({ readMedia: true, readContent: false }))
+
+    expect(items.map((i) => i.url)).toEqual(["/media-library"])
+  })
+
+  it("readMedia: true with readContent: true ⇒ Media library after the three content items", () => {
+    const items = getContentCategoryMenu(t, gates({ readMedia: true, readContent: true }))
+
+    expect(items).toHaveLength(4)
+    expect(items[3].url).toBe("/media-library")
   })
 })
 

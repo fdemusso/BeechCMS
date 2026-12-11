@@ -847,7 +847,13 @@
         "reject": "Rejected",
         "mfa-enabled": "Two-factor authentication turned on",
         "mfa-disabled": "Two-factor authentication turned off",
-        "reauth": "Password confirmed"
+        "reauth": "Password confirmed",
+        "rename": "Renamed",
+        "move": "Moved",
+        "bulk_delete": "Files deleted",
+        "folder_create": "Folder created",
+        "folder_update": "Folder changed",
+        "folder_delete": "Folder deleted"
       },
       "reasons": {
         "wrong-password": "Wrong password",
@@ -858,12 +864,21 @@
       "orphans": "{{count}} orphan files",
       "detail": {
         "fields": "Fields: {{fields}}",
-        "resultStatus": "Result: HTTP {{status}}"
+        "resultStatus": "Result: HTTP {{status}}",
+        "renamedFrom": "Renamed from {{name}}",
+        "wasInUse": "was in use",
+        "mediaForced_one": "{{count}} was in use",
+        "mediaForced_other": "{{count}} were in use"
       },
       "sessionsRevoked": "other sessions signed out",
       "scope": {
         "all": "All content"
-      }
+      },
+      "mediaMoved_one": "{{count}} file moved",
+      "mediaMoved_other": "{{count}} files moved",
+      "mediaDeleted_one": "{{count}} file deleted",
+      "mediaDeleted_other": "{{count}} files deleted",
+      "mediaRoot": "Library root"
     },
     "security": {
       "sessions": {
@@ -1588,7 +1603,8 @@
     "toggle": "Toggle sidebar",
     "disabled": {
       "createContent": "You cannot create content here"
-    }
+    },
+    "mediaLibrary": "Media library"
   },
   "drafts": {
     "title": "Drafts",
@@ -2939,5 +2955,171 @@
     "presetToday": "Today",
     "presetTomorrow": "Tomorrow",
     "presetInSevenDays": "In 7 days"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Media library",
+      "description": "Every file you have uploaded, in folders.",
+      "denied": {
+        "title": "You can't open the media library",
+        "description": "Ask an administrator for the Read media permission."
+      }
+    },
+    "upload": {
+      "button": "Upload",
+      "dropHint": "Drop files to upload them here",
+      "panelTitle": "Uploads",
+      "clearFinished": "Clear finished",
+      "dismiss": "Dismiss",
+      "status": {
+        "queued": "Waiting",
+        "uploading": "Uploading",
+        "done": "Uploaded"
+      },
+      "failure": {
+        "empty": "The file is empty",
+        "typeNotAllowed": "This file type is not allowed",
+        "tooLarge": "The file is too large",
+        "contentRefused": "The file content does not match its type",
+        "folderGone": "The folder no longer exists",
+        "storage": "The file could not be stored",
+        "unknown": "The upload failed"
+      }
+    },
+    "tree": {
+      "label": "Folders",
+      "root": "Library",
+      "expand": "Show subfolders of {{name}}",
+      "collapse": "Hide subfolders of {{name}}",
+      "loadFailed": "Folders could not be loaded"
+    },
+    "toolbar": {
+      "search": "Search files",
+      "folders": "Folders",
+      "newFolder": "New folder",
+      "tooDeep": "Folders can be nested {{max}} levels deep",
+      "type": {
+        "label": "File type",
+        "all": "All types",
+        "image": "Images",
+        "video": "Video",
+        "audio": "Audio",
+        "document": "Documents",
+        "other": "Other"
+      },
+      "sort": {
+        "label": "Sort",
+        "dateDesc": "Newest first",
+        "dateAsc": "Oldest first",
+        "nameAsc": "Name A–Z",
+        "nameDesc": "Name Z–A",
+        "sizeDesc": "Largest first",
+        "sizeAsc": "Smallest first"
+      },
+      "view": {
+        "label": "View",
+        "grid": "Grid",
+        "list": "List"
+      }
+    },
+    "search": {
+      "scope": "Results from all folders"
+    },
+    "list": {
+      "columns": {
+        "name": "Name",
+        "type": "Type",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "folder": "Folder"
+      }
+    },
+    "file": {
+      "select": "Select {{name}}"
+    },
+    "actions": {
+      "rename": "Rename…",
+      "moveTo": "Move to…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} file",
+      "fileCount_other": "{{count}} files",
+      "notEmpty": "Only empty folders can be deleted"
+    },
+    "selection": {
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "clear": "Clear selection",
+      "tooMany": "Move up to {{max}} files at a time"
+    },
+    "empty": {
+      "library": {
+        "title": "No files yet",
+        "description": "Upload files, or drop them here."
+      },
+      "folder": {
+        "title": "This folder is empty",
+        "description": "Upload files, or drop them here."
+      },
+      "results": {
+        "title": "No files match",
+        "description": "Try another name or type.",
+        "clear": "Clear search and filters"
+      }
+    },
+    "error": {
+      "files": "Files could not be loaded",
+      "folderGone": {
+        "title": "This folder no longer exists",
+        "action": "Open the library root"
+      }
+    },
+    "loadMore": "Load more",
+    "dialogs": {
+      "newFolder": {
+        "title": "New folder"
+      },
+      "renameFolder": {
+        "title": "Rename folder"
+      },
+      "folderName": "Name",
+      "renameFile": {
+        "title": "Rename file",
+        "name": "Display name",
+        "original": "Original name: {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Move {{count}} file",
+        "filesTitle_other": "Move {{count}} files",
+        "folderTitle": "Move {{name}}",
+        "submit": "Move here"
+      },
+      "deleteFolder": {
+        "title": "Delete {{name}}?",
+        "description": "The folder is empty. No file is affected."
+      }
+    },
+    "errors": {
+      "nameRequired": "Enter a name",
+      "nameTooLong": "Use at most {{max}} characters",
+      "nameInvalid": "Names cannot contain / or control characters",
+      "nameTaken": "A folder with this name already exists here",
+      "tooDeep": "Folders can be nested {{max}} levels deep",
+      "limitReached": "The library has reached its folder limit",
+      "cycle": "A folder cannot move into itself or its subfolders",
+      "folderGone": "That folder no longer exists",
+      "fileGone": "This file no longer exists",
+      "filesGone": "Some files no longer exist",
+      "notEmpty": "The folder is not empty any more",
+      "failed": "Something went wrong. Try again."
+    },
+    "toast": {
+      "moved_one": "Moved {{count}} file",
+      "moved_other": "Moved {{count}} files",
+      "renamed": "Renamed",
+      "folderCreated": "Folder created",
+      "folderRenamed": "Folder renamed",
+      "folderDeleted": "Folder deleted"
+    }
   }
 }
