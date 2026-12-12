@@ -75,6 +75,8 @@ function listing(items: MediaLibraryFile[]) {
   return { items, nextCursor: null, unused: null }
 }
 
+const ALL_FILES_LOCATION: MediaLibraryLocation = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
+
 function renderBrowser(props: Partial<MediaLibraryBrowserProps> = {}) {
   const onLocationChange = vi.fn<(next: MediaLibraryLocation) => void>()
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -404,6 +406,88 @@ describe("MediaLibraryBrowser", () => {
     expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: true }))
   })
 
+  it("selecting All files in the tree sets allFolders and clears folder, search, type and unused", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null)])
+    const { onLocationChange } = renderBrowser({
+      location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID, search: "logo", type: "image", unused: true },
+    })
+
+    fireEvent.click(await screen.findByRole("button", { name: "mediaLibrary.tree.allFiles" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith({
+      ...DEFAULT_MEDIA_LIBRARY_LOCATION,
+      folderId: null,
+      allFolders: true,
+      search: "",
+      type: null,
+      unused: false,
+    })
+  })
+
+  it("at an All files location marks All files as the current tree row and not Library, and shows All files as the breadcrumb", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+
+    renderBrowser({ location: ALL_FILES_LOCATION })
+
+    await screen.findByRole("button", { name: "photo.png" })
+    const tree = within(screen.getByRole("navigation", { name: "mediaLibrary.tree.label" }))
+    expect(tree.getByRole("button", { name: "mediaLibrary.tree.allFiles" })).toHaveAttribute("aria-current", "page")
+    expect(tree.getByRole("button", { name: "mediaLibrary.tree.root" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("link", { name: "mediaLibrary.tree.allFiles" })).toHaveAttribute("aria-current", "page")
+  })
+
+  it("at an All files location hides folder entries and shows each file's folder path", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3), folder(LOGOS_ID, "Logos", PRESS_ID)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(
+      listing([file("logo.png", { folderId: LOGOS_ID, folderPath: [{ id: PRESS_ID, name: "Press" }, { id: LOGOS_ID, name: "Logos" }] })]),
+    )
+
+    renderBrowser({ location: ALL_FILES_LOCATION })
+
+    expect(await screen.findByRole("button", { name: "Press / Logos" })).toBeInTheDocument()
+    expect(screen.queryByText("mediaLibrary.folder.fileCount")).not.toBeInTheDocument()
+  })
+
+  it("offers no New folder at an All files location to a media:organize holder", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+
+    renderBrowser({ location: ALL_FILES_LOCATION })
+
+    await screen.findByRole("button", { name: "photo.png" })
+    expect(screen.queryByRole("button", { name: "mediaLibrary.toolbar.newFolder" })).not.toBeInTheDocument()
+  })
+
+  it("shows the empty-library state, not no-results, for an empty All files listing", async () => {
+    renderBrowser({ location: ALL_FILES_LOCATION })
+
+    expect(await screen.findByText("mediaLibrary.empty.library.title")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.empty.results.clear" })).not.toBeInTheDocument()
+  })
+
+  it("passes dropped desktop files with a null folder to onUploadFiles at an All files location", async () => {
+    const onUploadFiles = vi.fn()
+    const dropped = new File(["data"], "new.png", { type: "image/png" })
+    renderBrowser({ location: ALL_FILES_LOCATION, onUploadFiles })
+    const search = await screen.findByRole("textbox", { name: "mediaLibrary.toolbar.search" })
+
+    fireEvent.drop(search, { dataTransfer: { types: ["Files"], files: [dropped] } })
+
+    expect(onUploadFiles).toHaveBeenCalledWith([dropped], null)
+  })
+
+  it("clears allFolders when a folder path is opened from the All files view", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null), folder(LOGOS_ID, "Logos", PRESS_ID)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(
+      listing([file("logo.png", { folderId: LOGOS_ID, folderPath: [{ id: PRESS_ID, name: "Press" }, { id: LOGOS_ID, name: "Logos" }] })]),
+    )
+    const { onLocationChange } = renderBrowser({ location: ALL_FILES_LOCATION })
+
+    fireEvent.click(await screen.findByRole("button", { name: "Press / Logos" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ folderId: LOGOS_ID, allFolders: false }))
+  })
+
   it("shows the unused count and size of the first page in place of the breadcrumb at an unused location", async () => {
     vi.mocked(fetchMediaFiles).mockResolvedValue({ items: [file("a.png")], nextCursor: null, unused: { files: 12, bytes: 4096 } })
 
@@ -420,13 +504,13 @@ describe("MediaLibraryBrowser", () => {
     expect(await screen.findByText("mediaLibrary.error.usageUnavailable", undefined, { timeout: 4000 })).toBeInTheDocument()
   })
 
-  it("shows empty.unused for an empty unused listing and Show all files clears unused", async () => {
+  it("shows empty.unused for an empty unused listing and Show all files opens All files", async () => {
     const { onLocationChange } = renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, unused: true } })
     await screen.findByText("mediaLibrary.empty.unused.title")
 
     fireEvent.click(screen.getByRole("button", { name: "mediaLibrary.empty.unused.showAll" }))
 
-    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: false }))
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: false, allFolders: true, folderId: null }))
   })
 
   it("resets unused when a folder is opened from an unused location", async () => {

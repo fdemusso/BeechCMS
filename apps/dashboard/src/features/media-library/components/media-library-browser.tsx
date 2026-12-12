@@ -17,7 +17,7 @@ import { useMediaFiles, useMediaFolders, useMoveMediaFiles } from "../hooks/use-
 import { mediaFolderPath } from "../lib/folder-tree"
 import { canDeleteAnyFile, canDeleteFile, filesNotDeletable } from "../lib/media-delete-access"
 import { mediaErrorCode } from "../lib/media-error"
-import { isFilteredLocation, type MediaLibraryLocation } from "../lib/media-library-location"
+import { isAllFilesLocation, isFilteredLocation, type MediaLibraryLocation } from "../lib/media-library-location"
 import { readMediaLibraryViewMode, writeMediaLibraryViewMode, type MediaLibraryViewMode } from "../lib/view-mode-storage"
 import { MediaDeleteDialog } from "./media-delete-dialog"
 import { MediaDeleteFolderDialog } from "./media-delete-folder-dialog"
@@ -117,7 +117,12 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
 
   const openFolder = (folderId: string | null) => {
     setFoldersSheetOpen(false)
-    onLocationChange({ ...location, folderId, search: "", type: null, unused: false })
+    onLocationChange({ ...location, folderId, allFolders: false, search: "", type: null, unused: false })
+  }
+
+  const openAllFiles = () => {
+    setFoldersSheetOpen(false)
+    onLocationChange({ ...location, folderId: null, allFolders: true, search: "", type: null, unused: false })
   }
 
   const detailFile = detailSnapshot && (files.find((file) => file.key === detailSnapshot.key) ?? detailSnapshot)
@@ -218,6 +223,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
         folders={folders}
         selectedFolderId={location.folderId}
         onSelect={openFolder}
+        allFiles={{ selected: isAllFilesLocation(location), onSelect: openAllFiles }}
         organize={treeOrganize}
       />
     )
@@ -238,12 +244,13 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
       // Without the folder list an empty listing may hide subfolders, so it is not "empty".
       if (!filtered && foldersQuery.isError) return <MediaFilesError onRetry={() => void foldersQuery.refetch()} />
       if (location.unused && location.search === "" && location.type === null) {
-        return <MediaLibraryEmpty kind="unused" onShowAll={() => onLocationChange({ ...location, unused: false })} />
+        return <MediaLibraryEmpty kind="unused" onShowAll={openAllFiles} />
       }
+      const uploadHere = onUploadFiles && ((picked: readonly File[]) => onUploadFiles(picked, location.folderId))
+      if (isAllFilesLocation(location)) return <MediaLibraryEmpty kind="library" onUploadFiles={uploadHere} />
       if (filtered) {
         return <MediaNoResults onClear={() => onLocationChange({ ...location, search: "", type: null, unused: false })} />
       }
-      const uploadHere = onUploadFiles && ((picked: readonly File[]) => onUploadFiles(picked, location.folderId))
       return <MediaLibraryEmpty kind={location.folderId === null ? "library" : "folder"} onUploadFiles={uploadHere} />
     }
 
@@ -299,7 +306,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
           onLocationChange={onLocationChange}
           viewMode={viewMode}
           onViewModeChange={changeViewMode}
-          organize={organize}
+          organize={organize && !location.allFolders}
           folderDepthReached={mediaFolderPath(folders, location.folderId).length >= MAX_MEDIA_FOLDER_DEPTH}
           onNewFolder={() => setDialog({ kind: "newFolder" })}
           onOpenFolders={() => setFoldersSheetOpen(true)}
@@ -307,7 +314,13 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
         {location.unused ? (
           <MediaUnusedSummary summary={unusedSummary} />
         ) : (
-          <MediaLibraryBreadcrumb folders={folders} folderId={location.folderId} filtered={filtered} onNavigate={openFolder} />
+          <MediaLibraryBreadcrumb
+            folders={folders}
+            folderId={location.folderId}
+            filtered={filtered}
+            allFiles={isAllFilesLocation(location)}
+            onNavigate={openFolder}
+          />
         )}
         {selection.selected.size > 0 && (
           <MediaSelectionBar
@@ -332,7 +345,9 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
 
         {isDraggingDesktopFiles && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-lg bg-muted/80 text-sm font-medium text-foreground">
-            {t("mediaLibrary.upload.dropHint")}
+            {location.allFolders
+              ? t("mediaLibrary.upload.dropHintTo", { folder: t("mediaLibrary.tree.root") })
+              : t("mediaLibrary.upload.dropHint")}
           </div>
         )}
       </div>

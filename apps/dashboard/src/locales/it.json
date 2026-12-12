@@ -2968,6 +2968,7 @@
     "upload": {
       "button": "Carica",
       "dropHint": "Rilascia i file per caricarli qui",
+      "dropHintTo": "Rilascia i file per caricarli in {{folder}}",
       "panelTitle": "Caricamenti",
       "clearFinished": "Rimuovi completati",
       "dismiss": "Nascondi",
@@ -2989,6 +2990,7 @@
     "tree": {
       "label": "Cartelle",
       "root": "Libreria",
+      "allFiles": "Tutti i file",
       "expand": "Mostra le sottocartelle di {{name}}",
       "collapse": "Nascondi le sottocartelle di {{name}}",
       "loadFailed": "Impossibile caricare le cartelle"

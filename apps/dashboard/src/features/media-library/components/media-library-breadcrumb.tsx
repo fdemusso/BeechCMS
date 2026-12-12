@@ -18,13 +18,27 @@ import { mediaFolderPath } from "../lib/folder-tree"
 export interface MediaLibraryBreadcrumbProps {
   readonly folders: readonly MediaFolder[]
   readonly folderId: string | null
-  /** A search or type filter spans every folder, so the path gives way to the scope line. */
+  /** A search, type or unused filter spans every folder, so the path gives way to the scope line. */
   readonly filtered: boolean
+  /** The All files view with nothing else on top: one current crumb, "All files", instead of a path. */
+  readonly allFiles: boolean
   readonly onNavigate: (folderId: string | null) => void
 }
 
-export function MediaLibraryBreadcrumb({ folders, folderId, filtered, onNavigate }: MediaLibraryBreadcrumbProps) {
+export function MediaLibraryBreadcrumb({ folders, folderId, filtered, allFiles, onNavigate }: MediaLibraryBreadcrumbProps) {
   const { t } = useTranslation()
+
+  if (allFiles) {
+    return (
+      <Breadcrumb>
+        <BreadcrumbList>
+          <BreadcrumbItem>
+            <BreadcrumbPage className="font-medium">{t("mediaLibrary.tree.allFiles")}</BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
+    )
+  }
 
   if (filtered) return <p className="text-sm text-muted-foreground">{t("mediaLibrary.search.scope")}</p>
 

@@ -25,8 +25,10 @@ export interface MediaFolderRecord {
 }
 
 export interface MediaLibraryQuery {
-  /** null = root. Ignored when `search`, `type` or `excludeKeys` is set. */
+  /** null = root. Ignored when `allFolders`, `search`, `type` or `excludeKeys` is set. */
   folderId: string | null
+  /** Every folder at once; `folderId` is ignored. */
+  allFolders: boolean
   search: string | null
   type: MediaLibraryType | null
   sort: MediaLibrarySort
@@ -37,7 +39,7 @@ export interface MediaLibraryQuery {
   excludeKeys: readonly string[] | null
 }
 
-export type MediaLibraryFilter = Pick<MediaLibraryQuery, 'folderId' | 'search' | 'type' | 'excludeKeys'>
+export type MediaLibraryFilter = Pick<MediaLibraryQuery, 'folderId' | 'allFolders' | 'search' | 'type' | 'excludeKeys'>
 export interface MediaLibrarySummary { files: number; bytes: number }
 
 export interface MediaLibraryPage {

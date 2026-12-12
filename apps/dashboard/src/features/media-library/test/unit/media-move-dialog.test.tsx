@@ -63,6 +63,14 @@ describe("MediaMoveDialog", () => {
     expect(archive).not.toHaveAttribute("aria-disabled")
   })
 
+  it("offers no All files entry in the destination tree", async () => {
+    renderDialog({ kind: "files", keys: [FILE_KEY] })
+
+    await screen.findByRole("button", { name: "mediaLibrary.tree.root" })
+
+    expect(screen.queryByRole("button", { name: "mediaLibrary.tree.allFiles" })).not.toBeInTheDocument()
+  })
+
   it("shows the cycle error in the dialog on a 422 media_folder_cycle", async () => {
     vi.mocked(updateMediaFolder).mockRejectedValue(new ApiError(422, { error: "media_folder_cycle" }))
     renderDialog({ kind: "folder", folder: PRESS })

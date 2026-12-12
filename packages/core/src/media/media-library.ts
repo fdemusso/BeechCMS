@@ -16,6 +16,8 @@ export const MEDIA_BULK_LIMIT = 50
 export const MEDIA_LIBRARY_PAGE_DEFAULT = 50
 export const MEDIA_LIBRARY_PAGE_MAX = 100
 export const MEDIA_LIBRARY_SEARCH_MAX = 100
+/** Reserved `folder` value of the listing: every folder at once. Folder ids are UUIDs, so it never names a folder. */
+export const MEDIA_LIBRARY_ALL_FOLDERS = 'all'
 
 export const MEDIA_LIBRARY_TYPES = ['image', 'video', 'audio', 'document', 'other'] as const
 export type MediaLibraryType = (typeof MEDIA_LIBRARY_TYPES)[number]
@@ -165,7 +167,7 @@ const folderIdSchema = z.string().min(1)
 
 export const mediaLibraryListQuerySchema = z
   .object({
-    folder: folderIdSchema.optional().transform((folder) => (folder === undefined || folder === 'root' ? null : folder)),
+    folder: folderIdSchema.optional(),
     q: z.string().trim().max(MEDIA_LIBRARY_SEARCH_MAX).optional().transform((term) => term || null),
     type: z.enum(MEDIA_LIBRARY_TYPES).optional().transform((type) => type ?? null),
     unused: z.enum(['true', 'false']).optional().transform((flag) => flag === 'true'),
@@ -179,10 +181,16 @@ export const mediaLibraryListQuerySchema = z
       .pipe(z.number().int().min(1).max(MEDIA_LIBRARY_PAGE_MAX))
       .default(MEDIA_LIBRARY_PAGE_DEFAULT),
   })
-  .transform((query) => ({
-    ...query,
-    order: query.order ?? ((query.sort === 'name' ? 'asc' : 'desc') as MediaLibraryOrder),
-  }))
+  .transform((query) => {
+    const allFolders = query.folder === MEDIA_LIBRARY_ALL_FOLDERS
+    const isRoot = query.folder === undefined || query.folder === 'root'
+    return {
+      ...query,
+      folder: allFolders || isRoot ? null : (query.folder ?? null),
+      allFolders,
+      order: query.order ?? ((query.sort === 'name' ? 'asc' : 'desc') as MediaLibraryOrder),
+    }
+  })
 
 export const renameMediaFileInputSchema = z.object({
   displayName: z.string().trim().min(1).max(MEDIA_DISPLAY_NAME_MAX).nullable(),

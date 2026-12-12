@@ -2,10 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ComponentType, type DragEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { MediaFolder } from "@beechcms/core"
-import { ArrowRight2, Folder, FolderOpen } from "@/components/icons"
+import { ArrowRight2, Folder, FolderFiles, FolderOpen } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import { buildMediaFolderTree, mediaFolderPath, type MediaFolderNode } from "../lib/folder-tree"
 import { hasDraggedMediaKeys, readDraggedMediaKeys } from "../lib/media-file-display"
@@ -15,6 +15,8 @@ export interface MediaFolderTreeProps {
   readonly folders: readonly MediaFolder[]
   readonly selectedFolderId: string | null
   readonly onSelect: (folderId: string | null) => void
+  /** The page tree only: the All files entry above the library root. */
+  readonly allFiles?: { readonly selected: boolean; readonly onSelect: () => void }
   /** Folders that cannot be chosen: the moved folder and its descendants, in the move dialog. */
   readonly disabledIds?: ReadonlySet<string>
   /** The page tree only, for viewers holding media:organize: folder menus and file drops. */
@@ -62,9 +64,11 @@ interface RowProps {
   readonly onDropKeys?: (keys: readonly string[]) => void
   readonly leading: ReactNode
   readonly trailing?: ReactNode
+  /** Replaces the folder icon pair. */
+  readonly icon?: ComponentType<{ className?: string }>
 }
 
-function TreeRow({ selected, disabled, depth, label, onSelect, onDropKeys, leading, trailing }: RowProps) {
+function TreeRow({ selected, disabled, depth, label, onSelect, onDropKeys, leading, trailing, icon: Icon }: RowProps) {
   const drop = useMediaKeysDropTarget(onDropKeys)
   return (
     <div
@@ -90,7 +94,13 @@ function TreeRow({ selected, disabled, depth, label, onSelect, onDropKeys, leadi
           disabled && "cursor-not-allowed text-muted-foreground",
         )}
       >
-        {selected ? <FolderOpen className="size-4 shrink-0" /> : <Folder className="size-4 shrink-0" />}
+        {Icon ? (
+          <Icon className="size-4 shrink-0" />
+        ) : selected ? (
+          <FolderOpen className="size-4 shrink-0" />
+        ) : (
+          <Folder className="size-4 shrink-0" />
+        )}
         <span className="truncate">{label}</span>
       </button>
       {trailing}
@@ -99,7 +109,7 @@ function TreeRow({ selected, disabled, depth, label, onSelect, onDropKeys, leadi
 }
 
 /** Disclosure list of the library's folders: one component for the page and for the move dialog. */
-export function MediaFolderTree({ folders, selectedFolderId, onSelect, disabledIds, organize }: MediaFolderTreeProps) {
+export function MediaFolderTree({ folders, selectedFolderId, onSelect, allFiles, disabledIds, organize }: MediaFolderTreeProps) {
   const { t } = useTranslation()
   const tree = useMemo(() => buildMediaFolderTree(folders), [folders])
   const ancestorIds = useMemo(
@@ -170,9 +180,22 @@ export function MediaFolderTree({ folders, selectedFolderId, onSelect, disabledI
   return (
     <nav aria-label={t("mediaLibrary.tree.label")}>
       <ul>
+        {allFiles && (
+          <li>
+            <TreeRow
+              selected={allFiles.selected}
+              disabled={false}
+              depth={0}
+              label={t("mediaLibrary.tree.allFiles")}
+              onSelect={allFiles.onSelect}
+              icon={FolderFiles}
+              leading={<span className="size-6 shrink-0" aria-hidden />}
+            />
+          </li>
+        )}
         <li>
           <TreeRow
-            selected={selectedFolderId === null}
+            selected={selectedFolderId === null && !allFiles?.selected}
             disabled={false}
             depth={0}
             label={t("mediaLibrary.tree.root")}

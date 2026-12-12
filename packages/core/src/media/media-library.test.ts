@@ -130,6 +130,26 @@ describe('mediaLibraryListQuerySchema', () => {
     expect(flags).toEqual([true, false, false])
   })
 
+  it('maps folder=all to allFolders true with folder null, and root or an absent folder to allFolders false', () => {
+    const parsed = [{ folder: 'all' }, { folder: 'root' }, {}].map((query) => {
+      const { folder, allFolders } = mediaLibraryListQuerySchema.parse(query)
+      return { folder, allFolders }
+    })
+
+    expect(parsed).toEqual([
+      { folder: null, allFolders: true },
+      { folder: null, allFolders: false },
+      { folder: null, allFolders: false },
+    ])
+  })
+
+  it('keeps ALL as a folder id because the reserved value is case-sensitive', () => {
+    const { folder, allFolders } = mediaLibraryListQuerySchema.parse({ folder: 'ALL' })
+
+    expect(folder).toBe('ALL')
+    expect(allFolders).toBe(false)
+  })
+
   it('refuses limit 0 and 101', () => {
     const results = ['0', '101', 'abc'].map((limit) => mediaLibraryListQuerySchema.safeParse({ limit }).success)
 

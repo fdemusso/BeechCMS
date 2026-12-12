@@ -51,6 +51,15 @@ describe("media library api", () => {
       expect(String(fetchMock.mock.calls[0][0])).toBe("/api/media-library/files?folder=root&sort=date&order=desc&limit=50")
     })
 
+    it("sends folder=all for an All files location", async () => {
+      fetchMock.mockResolvedValueOnce(json(200, { items: [], nextCursor: null, unused: null }))
+      const location = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
+
+      await fetchMediaFiles(location, null)
+
+      expect(String(fetchMock.mock.calls[0][0])).toBe("/api/media-library/files?folder=all&sort=date&order=desc&limit=50")
+    })
+
     it("adds q, type and cursor only when they are set", async () => {
       fetchMock.mockResolvedValueOnce(json(200, { items: [], nextCursor: null, unused: null }))
       const location = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: FOLDER_ID, search: "logo", type: "image" as const }

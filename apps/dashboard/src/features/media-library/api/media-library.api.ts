@@ -3,12 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import { rpc } from "@/lib/rpc"
-import type {
-  MediaFilesDeleteResponse,
-  MediaFolder,
-  MediaLibraryFile,
-  MediaLibraryFilesResponse,
-  MediaUsageReport,
+import {
+  MEDIA_LIBRARY_ALL_FOLDERS,
+  type MediaFilesDeleteResponse,
+  type MediaFolder,
+  type MediaLibraryFile,
+  type MediaLibraryFilesResponse,
+  type MediaUsageReport,
 } from "@beechcms/core"
 import { MEDIA_LIBRARY_PAGE_SIZE } from "../consts/media-library.keys"
 import type { MediaLibraryLocation } from "../lib/media-library-location"
@@ -26,7 +27,7 @@ export async function fetchMediaFiles(
 ): Promise<MediaLibraryFilesResponse> {
   const response = await media().files.$get({
     query: {
-      folder: location.folderId ?? "root",
+      folder: location.allFolders ? MEDIA_LIBRARY_ALL_FOLDERS : (location.folderId ?? "root"),
       ...(location.search !== "" && { q: location.search }),
       ...(location.type !== null && { type: location.type }),
       ...(location.unused && { unused: "true" }),

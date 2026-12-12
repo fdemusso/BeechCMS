@@ -263,7 +263,7 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('media.confirm', 'POST', '/api/upload/confirm', 'media:write', 'write', 'Confirm a presigned upload', DOCS_MEDIA),
   agent('media.downloadUrl', 'GET', '/api/upload/download-url/:key', 'media:read', 'read', 'Get a download URL for a media object', DOCS_MEDIA),
   agent('media.delete', 'DELETE', '/api/upload/:key', 'media:write', 'destructive', 'Delete a media object', DOCS_MEDIA),
-  agent('media.list', 'GET', '/api/media-library/files', 'media:read', 'read', 'List, search and filter the files of the media library', DOCS_MEDIA),
+  agent('media.list', 'GET', '/api/media-library/files', 'media:read', 'read', 'List, search and filter the files of one folder or of every folder (folder=all)', DOCS_MEDIA),
   agent('media.move', 'POST', '/api/media-library/files/move', 'media:write', 'write', 'Move media files to a folder or to the root', DOCS_MEDIA),
   agent('media.rename', 'PATCH', '/api/media-library/files/:key', 'media:write', 'write', "Set or clear a media file's display name", DOCS_MEDIA),
   agent('media.listFolders', 'GET', '/api/media-library/folders', 'media:read', 'read', 'List the folders of the media library', DOCS_MEDIA),

@@ -94,6 +94,7 @@ describe("MediaLibraryPage", () => {
 
     expect(state.browserProps?.location).toEqual({
       folderId: FOLDER_ID,
+      allFolders: false,
       search: "logo",
       type: null,
       sort: "date",

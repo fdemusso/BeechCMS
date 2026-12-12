@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   DEFAULT_MEDIA_LIBRARY_LOCATION,
+  isAllFilesLocation,
   isFilteredLocation,
   parseMediaLibraryLocation,
   toMediaLibrarySearchParams,
@@ -57,6 +58,13 @@ describe("parseMediaLibraryLocation", () => {
     expect(empty.folderId).toBeNull()
   })
 
+  it("reads folder=all as allFolders with a null folderId", () => {
+    const location = parseMediaLibraryLocation(new URLSearchParams("folder=all"))
+
+    expect(location.allFolders).toBe(true)
+    expect(location.folderId).toBeNull()
+  })
+
   it("trims the search term and cuts it to the server's maximum", () => {
     const location = parseMediaLibraryLocation(new URLSearchParams({ q: `  ${"a".repeat(150)}  ` }))
 
@@ -79,8 +87,17 @@ describe("toMediaLibrarySearchParams", () => {
     expect(plain.has("unused")).toBe(false)
   })
 
+  it("writes folder=all for an All files location and parse(serialize) returns it unchanged", () => {
+    const location: MediaLibraryLocation = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
+
+    const params = toMediaLibrarySearchParams(location)
+
+    expect(params.toString()).toBe("folder=all")
+    expect(parseMediaLibraryLocation(params)).toEqual(location)
+  })
+
   it("parse(serialize(location)) returns the same location for a folder, search, type and non-default sort", () => {
-    const location: MediaLibraryLocation = { folderId: FOLDER_ID, search: "logo", type: "image", sort: "size", order: "asc", unused: false }
+    const location: MediaLibraryLocation = { folderId: FOLDER_ID, allFolders: false, search: "logo", type: "image", sort: "size", order: "asc", unused: false }
 
     const roundTripped = parseMediaLibraryLocation(toMediaLibrarySearchParams(location))
 
@@ -99,5 +116,23 @@ describe("isFilteredLocation", () => {
     const filtered = isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, unused: true })
 
     expect(filtered).toBe(true)
+  })
+
+  it("is true for allFolders alone", () => {
+    const filtered = isFilteredLocation({ ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true })
+
+    expect(filtered).toBe(true)
+  })
+})
+
+describe("isAllFilesLocation", () => {
+  it("is true for allFolders alone and false once a search, a type or unused is added", () => {
+    const allFiles = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
+
+    expect(isAllFilesLocation(allFiles)).toBe(true)
+    expect(isAllFilesLocation({ ...allFiles, search: "logo" })).toBe(false)
+    expect(isAllFilesLocation({ ...allFiles, type: "video" })).toBe(false)
+    expect(isAllFilesLocation({ ...allFiles, unused: true })).toBe(false)
+    expect(isAllFilesLocation(DEFAULT_MEDIA_LIBRARY_LOCATION)).toBe(false)
   })
 })

@@ -250,6 +250,23 @@ describe('media-library slice — usage (real D1)', () => {
       expect(page.unused).toEqual({ files: 2, bytes: 30 })
     })
 
+    it('folder=all&unused=true returns the same items and summary as unused=true', async () => {
+      const folderId = (await (await admin.post('/api/media-library/folders', { name: 'Brand' })).json<{ id: string }>()).id
+      await trackMediaFile(env.DB, { key: 'used.png', sizeBytes: 5 })
+      await trackMediaFile(env.DB, { key: 'root-free.png', sizeBytes: 10 })
+      await trackMediaFile(env.DB, { key: 'nested-free.png', sizeBytes: 20, folderId })
+      await createEntryWith(admin, 'posts', { title: 'Holder', image: localMediaUrl('used.png') })
+      const unusedAlone = await (await editor.get(`${FILES}?unused=true&sort=name`)).json<MediaLibraryFilesResponse>()
+
+      const response = await editor.get(`${FILES}?folder=all&unused=true&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<MediaLibraryFilesResponse>()
+      expect(page.items.map((item) => item.key)).toEqual(['nested-free.png', 'root-free.png'])
+      expect(page.items).toEqual(unusedAlone.items)
+      expect(page.unused).toEqual({ files: 2, bytes: 30 })
+    })
+
     it('unused=true&type=document narrows both the items and the summary', async () => {
       await trackMediaFile(env.DB, { key: 'free.png', sizeBytes: 10 })
       await trackMediaFile(env.DB, { key: 'free.pdf', sizeBytes: 40, mimeType: 'application/pdf' })

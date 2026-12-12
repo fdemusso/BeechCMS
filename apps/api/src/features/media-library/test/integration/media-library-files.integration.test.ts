@@ -233,8 +233,67 @@ describe('media-library slice — files (real D1)', () => {
       expect(page.items.map((item) => item.key)).toEqual(['a-root.png', 'b-nested.png'])
     })
 
-    // Regression guard: `type` now makes the listing span folders, so the folder condition must stay
-    // for the unfiltered path or every folder would list the files of all the others.
+    // Regression guard: with `folder=all` and no other filter, `filterConditions` returns no condition,
+    // and `listFiles` must still build a valid WHERE instead of `WHERE  ORDER BY`.
+    it('folder=all lists the files of the root and of a nested folder in one sequence, each with its folderPath', async () => {
+      const parentId = await createFolder('Brand')
+      const childId = await createFolder('Logos', parentId)
+      await trackMediaFile(env.DB, { key: 'a-root.png' })
+      await trackMediaFile(env.DB, { key: 'b-brand.png', folderId: parentId })
+      await trackMediaFile(env.DB, { key: 'c-logo.png', folderId: childId })
+
+      const response = await editor.get(`${FILES}?folder=all&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['a-root.png', 'b-brand.png', 'c-logo.png'])
+      expect(page.items.map((item) => item.folderPath)).toEqual([
+        [],
+        [{ id: parentId, name: 'Brand' }],
+        [{ id: parentId, name: 'Brand' }, { id: childId, name: 'Logos' }],
+      ])
+    })
+
+    it('folder=all read two at a time by size yields every file of every folder once, largest first', async () => {
+      const brandId = await createFolder('Brand')
+      const logosId = await createFolder('Logos')
+      const fixtures = [
+        { key: 'a.png', sizeBytes: 10 },
+        { key: 'b.png', sizeBytes: 50, folderId: brandId },
+        { key: 'c.png', sizeBytes: 30, folderId: logosId },
+        { key: 'd.png', sizeBytes: 40 },
+        { key: 'e.png', sizeBytes: 20, folderId: brandId },
+        { key: 'f.png', sizeBytes: 60, folderId: logosId },
+      ]
+      for (const fixture of fixtures) await trackMediaFile(env.DB, fixture)
+
+      const keys = await readAllPages('folder=all&sort=size', 2)
+
+      expect(keys).toEqual([...fixtures].sort((left, right) => right.sizeBytes - left.sizeBytes).map((fixture) => fixture.key))
+    })
+
+    it('folder=all with q equals q alone', async () => {
+      const folderId = await createFolder('Campaigns')
+      await trackMediaFile(env.DB, { key: 'k1.png', filename: 'Summer-BRAND.png' })
+      await trackMediaFile(env.DB, { key: 'k2.png', filename: 'other.png', displayName: 'brand kit', folderId })
+      await trackMediaFile(env.DB, { key: 'k3.png', filename: 'unrelated.png' })
+
+      const withAll = await listKeys('folder=all&q=brand&sort=name')
+      const searchAlone = await listKeys('q=brand&sort=name')
+
+      expect(withAll).toEqual(['k2.png', 'k1.png'])
+      expect(withAll).toEqual(searchAlone)
+    })
+
+    it('folder=ALL answers 404 media_folder_not_found because only the lowercase value is reserved', async () => {
+      const response = await editor.get(`${FILES}?folder=ALL`)
+
+      expect(response.status).toBe(404)
+      expect((await response.json<ErrorBody>()).error).toBe('media_folder_not_found')
+    })
+
+    // Regression guard: `type` now makes the listing span folders, and so does `allFolders`, so the folder
+    // condition must stay for the unfiltered path or every folder would list the files of all the others.
     it('folder without type still lists only the direct files of that folder', async () => {
       const folderId = await createFolder('Brand')
       await trackMediaFile(env.DB, { key: 'root.png', mimeType: 'image/png' })

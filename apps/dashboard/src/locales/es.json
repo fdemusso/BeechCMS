@@ -2986,6 +2986,7 @@
     "upload": {
       "button": "Subir",
       "dropHint": "Suelta los archivos para subirlos aquí",
+      "dropHintTo": "Suelta los archivos para subirlos a {{folder}}",
       "panelTitle": "Subidas",
       "clearFinished": "Quitar terminadas",
       "dismiss": "Descartar",
@@ -3007,6 +3008,7 @@
     "tree": {
       "label": "Carpetas",
       "root": "Biblioteca",
+      "allFiles": "Todos los archivos",
       "expand": "Mostrar subcarpetas de {{name}}",
       "collapse": "Ocultar subcarpetas de {{name}}",
       "loadFailed": "No se pudieron cargar las carpetas"

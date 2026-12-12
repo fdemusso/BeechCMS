@@ -2968,6 +2968,7 @@
     "upload": {
       "button": "Hochladen",
       "dropHint": "Dateien hier ablegen, um sie hochzuladen",
+      "dropHintTo": "Dateien ablegen, um sie in {{folder}} hochzuladen",
       "panelTitle": "Uploads",
       "clearFinished": "Abgeschlossene entfernen",
       "dismiss": "Ausblenden",
@@ -2989,6 +2990,7 @@
     "tree": {
       "label": "Ordner",
       "root": "Bibliothek",
+      "allFiles": "Alle Dateien",
       "expand": "Unterordner von {{name}} anzeigen",
       "collapse": "Unterordner von {{name}} ausblenden",
       "loadFailed": "Die Ordner konnten nicht geladen werden"

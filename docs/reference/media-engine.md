@@ -236,7 +236,7 @@ Organizing is not limited to the uploader. The `media:write` OAuth scope covers 
 
 | Query | Default | Meaning |
 |---|---|---|
-| `folder` | `root` | Folder id, or `root`. Ignored when `q`, `type` or `unused=true` is set: each spans every folder. |
+| `folder` | `root` | Folder id, `root`, or `all` for every folder at once. Ignored when `q`, `type` or `unused=true` is set: each spans every folder. |
 | `q` | none | Case-insensitive match on display name and file name (ASCII), at most 100 characters. `%` and `_` match themselves. |
 | `type` | none | `image`, `video`, `audio`, `document` or `other` (archives are `other`). |
 | `unused` | `false` | `true` lists only files nothing references, across every folder, and adds the `unused` summary. |
@@ -244,6 +244,8 @@ Organizing is not limited to the uploader. The `media:write` OAuth scope covers 
 | `order` | `desc` for `date` and `size`, `asc` for `name` | `asc` or `desc`. |
 | `limit` | `50` | 1 to 100. |
 | `cursor` | none | The `nextCursor` of the previous page. |
+
+With `folder=all` the items of every folder come in one sequence, so `sort=size` lists the largest files of the whole library first.
 
 The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null, "unused": { "files": number, "bytes": number } | null }`. `unused` is the exact count and byte total of every file the filter matches (not just the page), and is `null` without `unused=true`. Ties on the sort value break on the key, so a file uploaded or deleted between two pages never makes another file skip or repeat. The cursor is opaque and bound to its `sort` and `order`: one minted for another pair is refused with `400 media_invalid_request` (`field: "cursor"`).
 

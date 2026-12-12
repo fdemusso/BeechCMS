@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import {
+  MEDIA_LIBRARY_ALL_FOLDERS,
   MEDIA_LIBRARY_SEARCH_MAX,
   MEDIA_LIBRARY_SORTS,
   MEDIA_LIBRARY_TYPES,
@@ -11,9 +12,12 @@ import {
   type MediaLibraryType,
 } from "@beechcms/core"
 
-/** Where the browser is: the page binds it to the URL, the picker (Sprint 7) to local state. */
+/** Where the browser is: the page binds it to the URL, the picker (ROADMAP entry 9) to local state. */
 export interface MediaLibraryLocation {
+  /** null = root. Ignored while `allFolders` is set. */
   readonly folderId: string | null
+  /** The All files view: every folder at once. */
+  readonly allFolders: boolean
   /** Trimmed search term; "" = no search. A search spans every folder. */
   readonly search: string
   readonly type: MediaLibraryType | null
@@ -24,7 +28,7 @@ export interface MediaLibraryLocation {
 }
 
 export const DEFAULT_MEDIA_LIBRARY_LOCATION: MediaLibraryLocation = {
-  folderId: null, search: "", type: null, sort: "date", order: "desc", unused: false,
+  folderId: null, allFolders: false, search: "", type: null, sort: "date", order: "desc", unused: false,
 }
 
 /** The six sort choices of the toolbar, in display order. */
@@ -46,8 +50,10 @@ export function parseMediaLibraryLocation(params: URLSearchParams): MediaLibrary
   const sort = params.get("sort")
   const order = params.get("order")
   const resolvedSort = MEDIA_LIBRARY_SORTS.find((candidate) => candidate === sort) ?? DEFAULT_MEDIA_LIBRARY_LOCATION.sort
+  const allFolders = folder === MEDIA_LIBRARY_ALL_FOLDERS
   return {
-    folderId: folder === null || folder === "" || folder === "root" ? null : folder,
+    folderId: allFolders || folder === null || folder === "" || folder === "root" ? null : folder,
+    allFolders,
     search: (params.get("q") ?? "").trim().slice(0, MEDIA_LIBRARY_SEARCH_MAX),
     type: MEDIA_LIBRARY_TYPES.find((candidate) => candidate === type) ?? null,
     sort: resolvedSort,
@@ -59,7 +65,8 @@ export function parseMediaLibraryLocation(params: URLSearchParams): MediaLibrary
 /** The inverse; values equal to the default are omitted, so the bare page URL is the root. */
 export function toMediaLibrarySearchParams(location: MediaLibraryLocation): URLSearchParams {
   const params = new URLSearchParams()
-  if (location.folderId !== null) params.set("folder", location.folderId)
+  if (location.allFolders) params.set("folder", MEDIA_LIBRARY_ALL_FOLDERS)
+  else if (location.folderId !== null) params.set("folder", location.folderId)
   if (location.search !== "") params.set("q", location.search)
   if (location.type !== null) params.set("type", location.type)
   if (location.unused) params.set("unused", "true")
@@ -68,7 +75,12 @@ export function toMediaLibrarySearchParams(location: MediaLibraryLocation): URLS
   return params
 }
 
-/** True when a search, a type or `unused` is active: the listing then spans folders and hides folder entries. */
+/** True when the listing spans folders (All files, a search, a type or `unused`): folder entries are hidden. */
 export function isFilteredLocation(location: MediaLibraryLocation): boolean {
-  return location.search !== "" || location.type !== null || location.unused
+  return location.allFolders || location.search !== "" || location.type !== null || location.unused
+}
+
+/** The All files view with no search, type or `unused` on top of it. */
+export function isAllFilesLocation(location: MediaLibraryLocation): boolean {
+  return location.allFolders && location.search === "" && location.type === null && !location.unused
 }

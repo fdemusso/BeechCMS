@@ -2986,6 +2986,7 @@
     "upload": {
       "button": "Importer",
       "dropHint": "Déposez des fichiers pour les importer ici",
+      "dropHintTo": "Déposez des fichiers pour les importer dans {{folder}}",
       "panelTitle": "Imports",
       "clearFinished": "Effacer les terminés",
       "dismiss": "Masquer",
@@ -3007,6 +3008,7 @@
     "tree": {
       "label": "Dossiers",
       "root": "Médiathèque",
+      "allFiles": "Tous les fichiers",
       "expand": "Afficher les sous-dossiers de {{name}}",
       "collapse": "Masquer les sous-dossiers de {{name}}",
       "loadFailed": "Impossible de charger les dossiers"

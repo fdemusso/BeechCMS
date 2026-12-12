@@ -127,7 +127,7 @@ export async function listFilesHandler(
   const query = context.req.valid('query')
   const repository = context.get('mediaLibraryRepository')
 
-  // A search, a type and the unused view span every folder, so the folder is neither read nor validated.
+  // A search, a type, the unused view and `folder=all` span every folder, so the folder is neither read nor validated.
   if (query.q === null && query.type === null && !query.unused && query.folder !== null) {
     const folders = await repository.listFolders()
     if (!folders.some((folder) => folder.id === query.folder)) return folderNotFound(context)
@@ -146,6 +146,7 @@ export async function listFilesHandler(
 
   const page = await repository.listFiles({
     folderId: query.folder,
+    allFolders: query.allFolders,
     search: query.q,
     type: query.type,
     sort: query.sort,
@@ -155,7 +156,13 @@ export async function listFilesHandler(
     excludeKeys,
   })
   const unused = query.unused
-    ? await repository.summarizeFiles({ folderId: query.folder, search: query.q, type: query.type, excludeKeys })
+    ? await repository.summarizeFiles({
+        folderId: query.folder,
+        allFolders: query.allFolders,
+        search: query.q,
+        type: query.type,
+        excludeKeys,
+      })
     : null
   const response: MediaLibraryFilesResponse = {
     items: await projectFiles(context, page.items, usage),

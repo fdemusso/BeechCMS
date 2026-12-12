@@ -2968,6 +2968,7 @@
     "upload": {
       "button": "Upload",
       "dropHint": "Drop files to upload them here",
+      "dropHintTo": "Drop files to upload them to {{folder}}",
       "panelTitle": "Uploads",
       "clearFinished": "Clear finished",
       "dismiss": "Dismiss",
@@ -2989,6 +2990,7 @@
     "tree": {
       "label": "Folders",
       "root": "Library",
+      "allFiles": "All files",
       "expand": "Show subfolders of {{name}}",
       "collapse": "Hide subfolders of {{name}}",
       "loadFailed": "Folders could not be loaded"

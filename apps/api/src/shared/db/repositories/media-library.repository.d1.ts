@@ -146,7 +146,7 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
       conditions.push("(display_name LIKE ? ESCAPE '\\' OR filename LIKE ? ESCAPE '\\')")
       params.push(pattern, pattern)
     }
-    if (filter.search === null && filter.type === null && filter.excludeKeys === null) {
+    if (!filter.allFolders && filter.search === null && filter.type === null && filter.excludeKeys === null) {
       conditions.push('folder_id IS ?')
       params.push(filter.folderId)
     }
@@ -183,7 +183,8 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
       params.push(query.cursor.value, query.cursor.value, query.cursor.key)
     }
 
-    const sql = `SELECT ${FILE_COLUMNS} FROM media_objects WHERE ${conditions.join(' AND ')}
+    const where = conditions.length > 0 ? conditions.join(' AND ') : '1 = 1'
+    const sql = `SELECT ${FILE_COLUMNS} FROM media_objects WHERE ${where}
       ORDER BY ${sortExpression} ${direction}, key ${direction} LIMIT ?`
     const rs = await this.db.prepare(sql).bind(...params, query.limit + 1).all<MediaFileRow>()
 
