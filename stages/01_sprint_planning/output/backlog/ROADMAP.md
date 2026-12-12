@@ -115,7 +115,7 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
   user in favour of a real cross-folder mode. With the convergence in the same sprint, the plan would have exceeded the
   1000-line budget, and the listing change is best validated apart from the route retirements.
 
-## 8. `MediaStorageConvergence` — **NEXT**
+## 8. `MediaStorageConvergence` — **NEXT** (detailed plan: `stages/01_sprint_planning/output/MediaStorageConvergence.md`, 2026-12-12)
 
 - **Goal:** Settings and the home use the library's data and delete path. The old storage routes are gone.
 - **Deliverables summary:**
@@ -303,3 +303,21 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
     will be reviewed separately, outside this series.
   - Sprint 8 migrates the media widget off the retired routes so no code depends on them. It does not re-enable the
     widget or polish it beyond that.
+- **The library storage meter is a page element** (decided 2026-12-12, Sprint 8).
+  - `pages/media-library.tsx` renders `MediaStorageMeter` between the header and the browser, for `view_analytics@*`
+    holders only.
+  - The browser stays chrome-free, so the picker (Sprint 9) never shows it.
+  - Its query key sits under the library prefix, so every library write refreshes it.
+  - A failed read renders nothing: the meter is a readout, and Settings reports the error.
+- **Settings links, it does not count** (decided 2026-12-12, Sprint 8).
+  - The Storage tab keeps Space used, Files stored and the bar.
+  - For `media:read@*` holders, an "Unused files" section links to `/media-library?unused=true`.
+  - There is no unused count: it would bring back the scan that this sprint removes from `GET /api/settings/storage`.
+- **The home widget never forces a delete** (decided 2026-12-12, Sprint 8). It confirms with `ConfirmDialog` and sends
+  `confirmUsage: null`. A `409 media_file_in_use` is reported and the list refreshes. Deleting a file in use on
+  purpose is done in the library dialog.
+- **Retired paths fail as unknown paths** (Sprint 8).
+  - `POST /api/settings/storage/orphans/delete` answers `403 route_not_registered`.
+  - The two stats paths fall through to `GET /api/content/:slug/:id` and answer `404 content-seed-not-found`.
+  - The script SDK loses `settings.storageOrphansDelete`, `stats.mediaLibrary` and `stats.unusedMedia`. Their
+    replacements are `media.list` and `media.deleteFiles`, and the release notes must say so.
