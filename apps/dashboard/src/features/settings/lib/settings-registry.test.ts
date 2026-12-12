@@ -55,6 +55,14 @@ describe("settings registry", () => {
     expect(sectionIds("people", gates)).toEqual(["users", "roles", "invitations"])
   })
 
+  it("lists the unused bookmark of Storage only to a global media:read holder", () => {
+    const analyticsOnly: SettingsGates = { canGlobally: (p) => p === "view_analytics", canAnywhere: () => false }
+    const analyticsAndMedia: SettingsGates = { canGlobally: (p) => p === "view_analytics" || p === "media:read", canAnywhere: () => false }
+
+    expect(sectionIds("storage", analyticsOnly)).toEqual(["usage"])
+    expect(sectionIds("storage", analyticsAndMedia)).toEqual(["usage", "unused"])
+  })
+
   it("Connected apps bookmarks pending agent actions, then the apps, for every caller", () => {
     expect(sectionIds("connected-apps", none)).toEqual(["agent-actions", "connected-apps"])
   })

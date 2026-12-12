@@ -75,13 +75,12 @@ The route gate in `PROTECTED_ROUTES` decides; the dashboard only hides what the 
 | Surface | Route(s) | Requirement |
 |---|---|---|
 | Dashboard totals, breakdown, recent activity | `GET /api/content/stats/total`, `/breakdown`, `/recent-activity` | Any authenticated account. Counts and activity cover only seeds the caller may `content:read`. Activity not tied to a seed (media, schema, security) also needs `manage_users` at `*`. A caller with no read scope gets zeros and an empty feed, never an error. |
-| Media library, unused media | `GET /api/content/stats/media-library`, `/unused-media` | `media:read` at `*`. A seed-scoped grant is not enough. |
 | Setup checklist | `GET /api/content/stats/setup-checklist` | `manage_users` at `*`. |
-| Health, Cloudflare usage, storage resync | `GET …/stats/health`, `GET …/stats/cloudflare`, `POST …/stats/storage/sync` | `view_analytics` at `*`. |
+| Health, Cloudflare usage, storage resync | `GET …/stats/health`, `GET …/stats/cloudflare`, `POST …/stats/storage/sync`, `GET /api/settings/storage` (storage meter) | `view_analytics` at `*`. |
 | Media upload | `POST /api/upload`, `/presign`, `/confirm` | `media:upload` at `*`. |
 | Media download | `GET /api/upload/download-url/:key` | `media:read` at `*`. No ownership check. |
-| Media delete | `DELETE /api/upload/:key`, `POST /api/settings/storage/orphans/delete` | `media:delete` or `media:delete_any` at `*`, plus: the uploader, or a holder of `media:delete_any` at `*`. `media:delete_any` alone is enough to delete anyone's file. |
-| Media library browse | `GET /api/media-library/files`, `/folders` | `media:read` at `*`. |
+| Media delete | `DELETE /api/upload/:key`, `POST /api/media-library/files/delete` | `media:delete` or `media:delete_any` at `*`, plus: the uploader, or a holder of `media:delete_any` at `*`. `media:delete_any` alone is enough to delete anyone's file. |
+| Media library browse | `GET /api/media-library/files`, `GET /files/:key/usage`, `GET /folders` | `media:read` at `*`. |
 | Media organize | `POST /files/move`, `PATCH /files/:key`, `POST`/`PATCH`/`DELETE /folders…` under `/api/media-library` | `media:organize` at `*`. Not limited to the uploader. |
 | Seed schema | `/api/seeds/*`, `PUT`/`DELETE /api/schema/{slug}/layout` | `manage_seeds` at `*`. |
 | Dashboard layout | `/api/dashboard-layout` | See the next subsection. |

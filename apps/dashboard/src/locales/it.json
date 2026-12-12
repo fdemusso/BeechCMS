@@ -221,7 +221,14 @@
         "empty": {
           "title": "Nessun media"
         },
-        "emptyDesc": "Carica file per vederli qui"
+        "emptyDesc": "Carica file per vederli qui",
+        "deleteConfirm": {
+          "title": "Eliminare {{name}} definitivamente?"
+        },
+        "deleteConfirmDesc": "Il file viene rimosso dallo storage e non si può recuperare.",
+        "deleted": "{{name}} eliminato",
+        "inUse": "{{name}} ora è in uso e non è stato eliminato.",
+        "deleteFailed": "Impossibile eliminare il file. Riprova."
       }
     },
     "widgetRegistry": {
@@ -558,7 +565,7 @@
       "invitations": "Inviti",
       "roles": "Ruoli",
       "usage": "Utilizzo",
-      "orphans": "File orfani",
+      "unused": "File inutilizzati",
       "agentActions": "Azioni dell'agente in attesa",
       "connectedApps": "App collegate",
       "twoFactor": "Autenticazione a due fattori"
@@ -602,50 +609,21 @@
       "files": {
         "label": "File archiviati"
       },
-      "orphans": {
-        "label": "File orfani",
-        "title": "File orfani"
-      },
       "progress": {
         "label": "Quota della soglia gratuita ({{limit}})"
-      },
-      "file": {
-        "column": "File"
-      },
-      "type": {
-        "column": "Tipo"
-      },
-      "size": {
-        "column": "Dimensione"
-      },
-      "select": {
-        "column": "Seleziona"
-      },
-      "pages": {
-        "label": "Pagine dei file orfani"
-      },
-      "orphansList": {
-        "label": "File orfani"
       },
       "usage": {
         "title": "Utilizzo storage"
       },
       "usageDesc": "Spazio occupato dai file caricati su R2.",
-      "orphansDesc": "File caricati ma non referenziati da nessun campo file, pubblicato o in bozza. Verifica prima di eliminare: un file potrebbe essere usato altrove.",
       "fileCount": "{{count}} file totali",
       "referenceVisual": "Cloudflare R2 non ha un limite di dimensione: {{limit}} è la soglia gratuita mensile del piano, usata qui come riferimento. Oltre quella soglia l'archiviazione è a pagamento.",
-      "noOrphans": "Nessun file orfano trovato",
-      "orphanCount": "{{count}} file orfani",
-      "pageRange": "{{start}}–{{end}} di {{total}}",
       "loadFailed": "Impossibile caricare le informazioni sullo storage",
-      "selectOrphan": "Seleziona {{filename}}",
-      "deleteSelected": "Elimina {{count}} selezionati",
-      "delete": {
-        "title": "Eliminare definitivamente {{count}} file?"
+      "unused": {
+        "title": "File inutilizzati",
+        "open": "Rivedi i file inutilizzati"
       },
-      "deleteDesc": "I file vengono rimossi dallo storage e non sono recuperabili. Se un file selezionato è di nuovo referenziato o non è più tracciato, non viene eliminato nulla.",
-      "deleted": "{{count}} file eliminati",
-      "deleteFailed": "Impossibile eliminare i file selezionati. L'elenco è stato aggiornato: verificalo e riprova."
+      "unusedDesc": "I file che niente usa si controllano ed eliminano nella libreria media, con gli stessi controlli di ogni altra eliminazione."
     },
     "profile": {
       "info": {
@@ -3192,6 +3170,12 @@
       "tooMany": "Elimina fino a {{max}} file alla volta",
       "notYours_one": "{{count}} file selezionato è stato caricato da un altro utente",
       "notYours_other": "{{count}} file selezionati sono stati caricati da un altro utente"
+    },
+    "storage": {
+      "usage": "{{used}} di {{limit}} gratuiti",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} file",
+      "meter": "Quota della soglia gratuita ({{limit}})"
     }
   }
 }

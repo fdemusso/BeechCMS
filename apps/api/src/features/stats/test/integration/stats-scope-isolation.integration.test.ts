@@ -221,28 +221,17 @@ describe('stats slice — scope isolation (real D1)', () => {
   })
 
   describe('routes that need a global grant', () => {
-    it('media-library and unused-media refuse a seed-scoped reader with 403 forbidden', async () => {
+    it('the retired media-library and unused-media paths answer 404 to an administrator', async () => {
+      // They fall through to the content routes, and no seed is named `stats`.
       const paths = [`${STATS}/media-library`, `${STATS}/unused-media`]
+      const responses: Response[] = []
 
-      // Media belongs to no seed, so one seed-scoped grant is not enough, unlike `total` which answers 200.
-      for (const path of paths) {
-        const response = await viewer.get(path)
-        expect(response.status).toBe(403)
-        expect((await response.json<{ error: string }>()).error).toBe('forbidden')
+      for (const path of paths) responses.push(await admin.get(path))
+
+      expect(responses.map((response) => response.status)).toEqual([404, 404])
+      for (const response of responses) {
+        expect((await response.json<{ type: string }>()).type).toBe('https://beechcms.dev/problems/content-seed-not-found')
       }
-    })
-
-    it('media-library serves a global media:read holder without view_analytics', async () => {
-      await harness.db.prepare('DELETE FROM user_role_assignments WHERE user_id = ?').bind(CANONICAL_USERS.viewer.id).run()
-      await harness.db.prepare("INSERT OR IGNORE INTO roles (id, name) VALUES ('stats-media-reader', 'Stats Media Reader')").run()
-      await harness.db.prepare("INSERT OR IGNORE INTO role_permissions (role_id, permission) VALUES ('stats-media-reader', 'media:read')").run()
-      await assignViewer('stats-viewer-media-read', 'stats-media-reader', '*')
-
-      const response = await viewer.get(`${STATS}/media-library`)
-
-      expect(response.status).toBe(200)
-      const body = await response.json<{ items: unknown[]; total: number }>()
-      expect(body.items).toEqual([])
     })
 
     it('setup-checklist refuses viewer with 403 forbidden', async () => {

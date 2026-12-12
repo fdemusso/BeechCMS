@@ -796,10 +796,10 @@ Every create error of `POST /api/content/:seed` also applies to `POST …/entrie
 
 ### Media references
 
-- A file inside a template value counts as referenced. The storage report, the orphan cleanup (`409 settings-storage-orphan-referenced`) and the unused-media widget all treat it as in use.
+- A file inside a template value counts as referenced. The library's `Unused` filter and every delete path treat it as in use (`409 media_file_in_use`).
 - Entry purges (single, bulk, and the retention sweep) and seed purges keep a file that an entry template references.
-- Sealed (confidential) values are not inspected.
-- A file used only by a purged seed's own templates stays in storage and shows in the storage report.
+- Sealed (confidential) values are decrypted for the check; a value that cannot be decrypted fails the check instead of reporting its file unused.
+- A file used only by a purged seed's own templates stays in storage and is listed by the library's `Unused` filter.
 
 ---
 

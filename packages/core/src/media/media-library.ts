@@ -11,7 +11,7 @@ export const MEDIA_DISPLAY_NAME_MAX = 255
 /** A root folder has depth 1. */
 export const MAX_MEDIA_FOLDER_DEPTH = 8
 export const MAX_MEDIA_FOLDERS = 1000
-/** Keys per bulk request; same bound as the reviewed orphan cleanup (`STORAGE_ORPHAN_PAGE_LIMIT`). */
+/** Keys per bulk request (move, delete). */
 export const MEDIA_BULK_LIMIT = 50
 export const MEDIA_LIBRARY_PAGE_DEFAULT = 50
 export const MEDIA_LIBRARY_PAGE_MAX = 100

@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import type { InferResponseType } from "hono/client"
 import { rpc } from "@/lib/rpc"
 import {
   MEDIA_LIBRARY_ALL_FOLDERS,
@@ -77,4 +78,12 @@ export async function fetchMediaFileUsage(key: string): Promise<MediaUsageReport
 export async function deleteMediaFiles(keys: readonly string[], confirmUsage: string | null): Promise<MediaFilesDeleteResponse> {
   const response = await media().files.delete.$post({ json: { keys: [...keys], confirmUsage } })
   return (await response.json()) as MediaFilesDeleteResponse
+}
+
+export type StorageUsage = InferResponseType<typeof rpc.api.settings.storage.$get>
+
+/** The meter facts of GET /api/settings/storage (view_analytics@*). */
+export async function fetchStorageUsage(): Promise<StorageUsage> {
+  const response = await rpc.api.settings.storage.$get()
+  return response.json()
 }

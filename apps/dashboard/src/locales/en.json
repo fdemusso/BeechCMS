@@ -221,7 +221,14 @@
         "empty": {
           "title": "No media"
         },
-        "emptyDesc": "Upload files to see them here"
+        "emptyDesc": "Upload files to see them here",
+        "deleteConfirm": {
+          "title": "Delete {{name}} permanently?"
+        },
+        "deleteConfirmDesc": "The file is removed from storage and cannot be recovered.",
+        "deleted": "{{name}} deleted",
+        "inUse": "{{name}} is in use now and was not deleted.",
+        "deleteFailed": "Could not delete the file. Try again."
       }
     },
     "widgetRegistry": {
@@ -558,7 +565,7 @@
       "invitations": "Invitations",
       "roles": "Roles",
       "usage": "Usage",
-      "orphans": "Orphan files",
+      "unused": "Unused files",
       "agentActions": "Pending agent actions",
       "connectedApps": "Connected apps",
       "twoFactor": "Two-factor authentication"
@@ -602,50 +609,21 @@
       "files": {
         "label": "Files stored"
       },
-      "orphans": {
-        "label": "Orphan files",
-        "title": "Orphan files"
-      },
       "progress": {
         "label": "Share of the free allowance ({{limit}})"
-      },
-      "file": {
-        "column": "File"
-      },
-      "type": {
-        "column": "Type"
-      },
-      "size": {
-        "column": "Size"
-      },
-      "select": {
-        "column": "Select"
-      },
-      "pages": {
-        "label": "Pages of orphan files"
-      },
-      "orphansList": {
-        "label": "Orphan files"
       },
       "usage": {
         "title": "Storage usage"
       },
       "usageDesc": "Space used by files uploaded to R2.",
-      "orphansDesc": "Files uploaded but not referenced by any content file field, live or draft. Review before deleting: a file may still be used elsewhere.",
       "fileCount": "{{count}} total files",
       "referenceVisual": "Cloudflare R2 has no size cap of its own: {{limit}} is the monthly free allowance of the plan, used here as the reference. Beyond it the storage is billed.",
-      "noOrphans": "No orphan files found",
-      "orphanCount": "{{count}} orphan files",
-      "pageRange": "{{start}}–{{end}} of {{total}}",
       "loadFailed": "Could not load storage information",
-      "selectOrphan": "Select {{filename}}",
-      "deleteSelected": "Delete {{count}} selected",
-      "delete": {
-        "title": "Delete {{count}} files permanently?"
+      "unused": {
+        "title": "Unused files",
+        "open": "Review unused files"
       },
-      "deleteDesc": "The files are removed from storage and cannot be recovered. If any selected file is referenced again or no longer tracked, nothing is deleted.",
-      "deleted": "{{count}} files deleted",
-      "deleteFailed": "Could not delete the selected files. The list has been refreshed: review it and try again."
+      "unusedDesc": "Files nothing uses are reviewed and deleted in the media library, with the same checks as every other delete."
     },
     "profile": {
       "info": {
@@ -3192,6 +3170,12 @@
       "tooMany": "Delete up to {{max}} files at a time",
       "notYours_one": "{{count}} selected file was uploaded by someone else",
       "notYours_other": "{{count}} selected files were uploaded by someone else"
+    },
+    "storage": {
+      "usage": "{{used}} of {{limit}} free allowance",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "meter": "Share of the free allowance ({{limit}})"
     }
   }
 }

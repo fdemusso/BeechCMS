@@ -221,7 +221,14 @@
         "empty": {
           "title": "Keine Medien"
         },
-        "emptyDesc": "Laden Sie Dateien hoch, um sie hier zu sehen"
+        "emptyDesc": "Laden Sie Dateien hoch, um sie hier zu sehen",
+        "deleteConfirm": {
+          "title": "{{name}} endgültig löschen?"
+        },
+        "deleteConfirmDesc": "Die Datei wird aus dem Speicher entfernt und lässt sich nicht wiederherstellen.",
+        "deleted": "{{name}} gelöscht",
+        "inUse": "{{name}} wird jetzt verwendet und wurde nicht gelöscht.",
+        "deleteFailed": "Die Datei konnte nicht gelöscht werden. Versuche es erneut."
       }
     },
     "widgetRegistry": {
@@ -558,7 +565,7 @@
       "invitations": "Einladungen",
       "roles": "Rollen",
       "usage": "Nutzung",
-      "orphans": "Verwaiste Dateien",
+      "unused": "Ungenutzte Dateien",
       "agentActions": "Ausstehende Agentenaktionen",
       "connectedApps": "Verbundene Apps",
       "twoFactor": "Zwei-Faktor-Authentifizierung"
@@ -602,50 +609,21 @@
       "files": {
         "label": "Gespeicherte Dateien"
       },
-      "orphans": {
-        "label": "Verwaiste Dateien",
-        "title": "Verwaiste Dateien"
-      },
       "progress": {
         "label": "Anteil am kostenlosen Kontingent ({{limit}})"
-      },
-      "file": {
-        "column": "Datei"
-      },
-      "type": {
-        "column": "Typ"
-      },
-      "size": {
-        "column": "Größe"
-      },
-      "select": {
-        "column": "Auswahl"
-      },
-      "pages": {
-        "label": "Seiten verwaister Dateien"
-      },
-      "orphansList": {
-        "label": "Verwaiste Dateien"
       },
       "usage": {
         "title": "Speichernutzung"
       },
       "usageDesc": "Von auf R2 hochgeladenen Dateien belegter Speicherplatz.",
-      "orphansDesc": "Hochgeladene Dateien, die von keinem Dateifeld eines Inhalts referenziert werden, weder live noch als Entwurf. Prüfen Sie vor dem Löschen: Eine Datei kann noch anderswo verwendet werden.",
       "fileCount": "{{count}} Dateien insgesamt",
       "referenceVisual": "Cloudflare R2 hat keine eigene Größenbegrenzung: {{limit}} ist das monatliche Gratiskontingent des Tarifs und dient hier als Referenz. Darüber hinaus wird der Speicher berechnet.",
-      "noOrphans": "Keine verwaisten Dateien gefunden",
-      "orphanCount": "{{count}} verwaiste Dateien",
-      "pageRange": "{{start}}–{{end}} von {{total}}",
       "loadFailed": "Speicherinformationen konnten nicht geladen werden",
-      "selectOrphan": "{{filename}} auswählen",
-      "deleteSelected": "{{count}} ausgewählte löschen",
-      "delete": {
-        "title": "{{count}} Dateien endgültig löschen?"
+      "unused": {
+        "title": "Ungenutzte Dateien",
+        "open": "Ungenutzte Dateien prüfen"
       },
-      "deleteDesc": "Die Dateien werden aus dem Speicher entfernt und können nicht wiederhergestellt werden. Wird eine ausgewählte Datei erneut referenziert oder nicht mehr erfasst, wird nichts gelöscht.",
-      "deleted": "{{count}} Dateien gelöscht",
-      "deleteFailed": "Die ausgewählten Dateien konnten nicht gelöscht werden. Die Liste wurde aktualisiert: Prüfen Sie sie und versuchen Sie es erneut."
+      "unusedDesc": "Dateien, die nichts verwendet, werden in der Medienbibliothek geprüft und gelöscht, mit denselben Kontrollen wie bei jedem anderen Löschen."
     },
     "profile": {
       "info": {
@@ -3192,6 +3170,12 @@
       "tooMany": "Lösche bis zu {{max}} Dateien auf einmal",
       "notYours_one": "{{count}} ausgewählte Datei wurde von jemand anderem hochgeladen",
       "notYours_other": "{{count}} ausgewählte Dateien wurden von jemand anderem hochgeladen"
+    },
+    "storage": {
+      "usage": "{{used}} von {{limit}} kostenlos",
+      "files_one": "{{count}} Datei",
+      "files_other": "{{count}} Dateien",
+      "meter": "Anteil am kostenlosen Kontingent ({{limit}})"
     }
   }
 }

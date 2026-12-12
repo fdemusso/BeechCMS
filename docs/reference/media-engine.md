@@ -212,7 +212,7 @@ Deletes the object from storage, removes its tracking row from `media_objects`, 
 { "success": true }
 ```
 
-This route runs the same deletion path as `POST /api/media-library/files/delete`, but has no confirmation: a file that an entry, an entry template or an avatar still uses is refused with `409 media_file_in_use`. Other refusals: `503 media_usage_unavailable` when usage cannot be read, and `500 media_delete_failed` (with `reason`) when the storage delete failed. The route is superseded by `POST /api/media-library/files/delete` and will be retired in a later release.
+This route runs the same deletion path as `POST /api/media-library/files/delete`, but has no confirmation: a file that an entry, an entry template or an avatar still uses is refused with `409 media_file_in_use`. Other refusals: `503 media_usage_unavailable` when usage cannot be read, and `500 media_delete_failed` (with `reason`) when the storage delete failed. It stays for the rich text editor's session cleanup and the script SDK's `media.delete`. Use `POST /api/media-library/files/delete` to delete a file in use deliberately.
 
 ---
 
@@ -268,6 +268,19 @@ The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null, "un
 ```
 
 `name` is `displayName` when set, else `filename`. `folderPath` runs from the root down to the containing folder and is empty at the root. `usageCount` is the number of references to the file, readable or not, from a scan at most 60 seconds old. It is `null` (never `0`) when usage cannot be read, and `unused=true` then answers `503 media_usage_unavailable`: unknown is never unused.
+
+### What counts as a reference
+
+A file counts as referenced when any of these holds its key:
+
+- a `file`, rich text, JSON or repeater field of an entry, in a live entry, an unpublished draft or a trashed entry, of an active or a soft-deleted seed;
+- a confidential field, which is decrypted for the check;
+- an entry template, including its sealed values;
+- a user's profile picture.
+
+Both the `/api/media/<key>` URL and the CDN URL form match, and a query string such as `?w=320` is ignored. Restricted fields, content revisions and external sites are not checked. If a confidential value cannot be decrypted, the check fails instead of reporting its file as unused. `unused=true` is therefore a list of candidates to review, and nothing is deleted automatically.
+
+Every purge (single, bulk, retention sweep and seed purge) deletes only the files that nothing else references. The check runs after the purge, so the purged entries no longer count; a file shared only among the purged entries is deleted with them.
 
 ### Where a file is used — `GET /api/media-library/files/:key/usage`
 
@@ -375,58 +388,19 @@ A bulk move or delete is logged once, with its count. Nothing is logged when no 
 
 ## Storage diagnostics — `GET /api/settings/storage`
 
-The authenticated settings route returns storage usage (`totalBytes`, `fileCount`), the allowance it is read against (`limitBytes`) and a page of tracked media files that are not referenced by content, entry templates or a user avatar. Supply `offset` (default `0`) and `limit` (default `50`, maximum `50`) to browse orphan files. Both parameters must be non-negative safe integers, and `limit` must be at least `1`; invalid values return `400 settings-storage-invalid-pagination`.
+Requires `view_analytics` at `*`. The route returns the storage used (`totalBytes`), the allowance it is read against (`limitBytes`) and the number of tracked files (`fileCount`). It reads no usage, so it answers even when usage cannot be read.
 
 ```json
 {
   "totalBytes": 510,
   "limitBytes": 10737418240,
-  "fileCount": 51,
-  "orphans": [{ "key": "media/example.png", "filename": "example.png", "mime_type": "image/png", "size_bytes": 10, "uploaded_by": "user-id", "created_at": 1700000000 }],
-  "orphanTotal": 51,
-  "orphanBytes": 510,
-  "orphanOffset": 0,
-  "orphanLimit": 50
+  "fileCount": 51
 }
 ```
 
-`limitBytes` is not a capacity: R2 has no size cap of its own. It is the monthly free allowance of the Cloudflare plan (10 GB), the one reference the dashboard storage widget, the health check and the Storage settings share. `totalBytes` is the sum of the files the CMS tracks, not a measurement of the bucket. `orphanTotal` and `orphanBytes` cover the full tracked media library, while `orphans` contains only the requested page. Request the next page with `offset + orphanLimit` while that value is less than `orphanTotal`. The route scans tracked media to compute exact totals on each request; its response size remains bounded by `limit`.
+`limitBytes` is not a capacity: R2 has no size cap of its own. It is the monthly free allowance of the Cloudflare plan (10 GB), the one reference the dashboard storage widget, the health check and the Storage settings share. `totalBytes` is the sum of the files the CMS tracks, not a measurement of the bucket.
 
-A file counts as referenced when any of these holds its key:
-
-- a `file`, rich text, JSON or repeater field of an entry, in a live entry, an unpublished draft or a trashed entry, of an active or a soft-deleted seed;
-- a confidential field, which is decrypted for the check;
-- an entry template, including its sealed values;
-- a user's profile picture.
-
-Both the `/api/media/<key>` URL and the CDN URL form match, and a query string such as `?w=320` is ignored. Restricted fields, content revisions and external sites are not checked. If a confidential value cannot be decrypted, the check fails instead of reporting its file as unused. The report is therefore a list of candidates to review, and nothing is deleted automatically.
-
-Every purge (single, bulk, retention sweep and seed purge) deletes only the files that nothing else references. The check runs after the purge, so the purged entries no longer count; a file shared only among the purged entries is deleted with them.
-
-## Reviewed orphan cleanup — `POST /api/settings/storage/orphans/delete`
-
-Deletes orphans selected from the storage report, through the same deletion path as `POST /api/media-library/files/delete`. Requires `media:delete` or `media:delete_any` at global scope. A caller without `media:delete_any` at `*` may delete only their own uploads, which is the same rule as `DELETE /api/upload/:key`.
-
-```json
-{ "keys": ["media/example.png"] }
-```
-
-`keys` must contain 1–50 distinct, non-empty strings, otherwise the response is `400 settings-storage-invalid-orphan-keys`. Every key is checked again before anything is deleted. If any check fails, nothing is deleted and the response lists the offending `keys`:
-
-| Status | `type` | Cause |
-|---|---|---|
-| 404 | `settings-storage-orphan-not-found` | The key is not tracked media. |
-| 403 | `settings-storage-orphan-forbidden` | The caller did not upload the file and does not hold `media:delete_any` at `*`. |
-| 409 | `settings-storage-orphan-referenced` | An entry (live, draft or trashed), an entry template or an active avatar references the key. |
-| 503 | `settings-storage-usage-unavailable` | Usage could not be read. |
-
-On success, each object is removed from the bucket and from `media_objects`. The storage counter is reduced by each file's tracked size, and the response returns the updated `totalBytes` and `fileCount`:
-
-```json
-{ "deleted": ["media/example.png"], "failed": [], "totalBytes": 498, "fileCount": 50 }
-```
-
-`failed` lists `{ key, reason }` for files whose storage delete did not complete (same reasons as the library delete).
+The media library's storage meter and the Storage settings read this route. To find files nothing uses, list `GET /api/media-library/files?unused=true`.
 
 Use `POST /api/content/stats/storage/sync` to recompute the counter from the bucket contents when it has drifted for other reasons.
 

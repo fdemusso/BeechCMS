@@ -110,7 +110,6 @@ export const SDK_OPERATIONS = {
     sessionsList: 'settings.sessionsList',
     activity: 'settings.activity',
     storage: 'settings.storage',
-    storageOrphansDelete: 'settings.storageOrphansDelete',
     notificationPrefsGet: 'settings.notificationPrefsGet',
     notificationPrefsUpdate: 'settings.notificationPrefsUpdate',
     uiPreferencesGet: 'settings.uiPreferencesGet',
@@ -125,8 +124,6 @@ export const SDK_OPERATIONS = {
     delete: 'automations.delete',
   },
   stats: {
-    mediaLibrary: 'stats.mediaLibrary',
-    unusedMedia: 'stats.unusedMedia',
     setupChecklist: 'stats.setupChecklist',
     total: 'stats.total',
     recentActivity: 'stats.recentActivity',

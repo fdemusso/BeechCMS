@@ -771,16 +771,16 @@ describe('Settings Handler', () => {
   })
 
   describe('GET /storage', () => {
-    it('returns storage metrics and orphaned media files', async () => {
-      const app = buildApp()
+    it('returns the meter facts and never scans usage', async () => {
+      const scan = vi.fn()
+      const app = buildApp({ mediaUsageRepository: { scan } })
+
       const res = await app.request('/storage')
+
       expect(res.status).toBe(200)
-      const body = await res.json() as any
-      expect(body.totalBytes).toBe(3072)
-      expect(body.limitBytes).toBe(10 * 1024 * 1024 * 1024)
-      expect(body.fileCount).toBe(5)
-      expect(body.orphans).toHaveLength(1)
-      expect(body.orphans[0].key).toBe('media/img2.png')
+      const body = await res.json() as { totalBytes: number; limitBytes: number; fileCount: number }
+      expect(body).toEqual({ totalBytes: 3072, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 5 })
+      expect(scan).not.toHaveBeenCalled()
     })
   })
 

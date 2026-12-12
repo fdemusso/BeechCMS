@@ -223,7 +223,14 @@
         "empty": {
           "title": "Aucun média"
         },
-        "emptyDesc": "Téléversez des fichiers pour les voir ici"
+        "emptyDesc": "Téléversez des fichiers pour les voir ici",
+        "deleteConfirm": {
+          "title": "Supprimer {{name}} définitivement ?"
+        },
+        "deleteConfirmDesc": "Le fichier est retiré du stockage et ne peut pas être récupéré.",
+        "deleted": "{{name}} supprimé",
+        "inUse": "{{name}} est utilisé en ce moment et n'a pas été supprimé.",
+        "deleteFailed": "Impossible de supprimer le fichier. Réessayez."
       }
     },
     "widgetRegistry": {
@@ -561,7 +568,7 @@
       "invitations": "Invitations",
       "roles": "Rôles",
       "usage": "Utilisation",
-      "orphans": "Fichiers orphelins",
+      "unused": "Fichiers inutilisés",
       "agentActions": "Actions d'agent en attente",
       "connectedApps": "Applications connectées",
       "twoFactor": "Authentification à deux facteurs"
@@ -606,50 +613,21 @@
       "files": {
         "label": "Fichiers stockés"
       },
-      "orphans": {
-        "label": "Fichiers orphelins",
-        "title": "Fichiers orphelins"
-      },
       "progress": {
         "label": "Part du quota gratuit ({{limit}})"
-      },
-      "file": {
-        "column": "Fichier"
-      },
-      "type": {
-        "column": "Type"
-      },
-      "size": {
-        "column": "Taille"
-      },
-      "select": {
-        "column": "Choisir"
-      },
-      "pages": {
-        "label": "Pages de fichiers orphelins"
-      },
-      "orphansList": {
-        "label": "Fichiers orphelins"
       },
       "usage": {
         "title": "Utilisation du stockage"
       },
       "usageDesc": "Espace occupé par les fichiers téléversés sur R2.",
-      "orphansDesc": "Fichiers téléversés qu’aucun champ fichier de contenu ne référence, ni en ligne ni en brouillon. Vérifiez avant de supprimer : un fichier peut encore servir ailleurs.",
       "fileCount": "{{count}} fichiers au total",
       "referenceVisual": "Cloudflare R2 n’a pas de limite de taille propre : {{limit}} est le quota gratuit mensuel de l’offre, utilisé ici comme référence. Au-delà, le stockage est facturé.",
-      "noOrphans": "Aucun fichier orphelin trouvé",
-      "orphanCount": "{{count}} fichiers orphelins",
-      "pageRange": "{{start}}–{{end}} sur {{total}}",
       "loadFailed": "Impossible de charger les informations de stockage",
-      "selectOrphan": "Sélectionner {{filename}}",
-      "deleteSelected": "Supprimer {{count}} sélectionnés",
-      "delete": {
-        "title": "Supprimer {{count}} fichiers définitivement ?"
+      "unused": {
+        "title": "Fichiers inutilisés",
+        "open": "Examiner les fichiers inutilisés"
       },
-      "deleteDesc": "Les fichiers sont retirés du stockage et ne peuvent pas être récupérés. Si un fichier sélectionné est de nouveau référencé ou n’est plus suivi, rien n’est supprimé.",
-      "deleted": "{{count}} fichiers supprimés",
-      "deleteFailed": "Impossible de supprimer les fichiers sélectionnés. La liste a été actualisée : vérifiez-la et réessayez."
+      "unusedDesc": "Les fichiers que rien n'utilise s'examinent et se suppriment dans la médiathèque, avec les mêmes vérifications que toute autre suppression."
     },
     "profile": {
       "info": {
@@ -3222,6 +3200,13 @@
       "notYours_one": "{{count}} fichier sélectionné a été importé par quelqu'un d'autre",
       "notYours_other": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre",
       "notYours_many": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre"
+    },
+    "storage": {
+      "usage": "{{used}} sur {{limit}} gratuits",
+      "files_one": "{{count}} fichier",
+      "files_other": "{{count}} fichiers",
+      "files_many": "{{count}} fichiers",
+      "meter": "Part du quota gratuit ({{limit}})"
     }
   }
 }

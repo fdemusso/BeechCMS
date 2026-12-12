@@ -255,7 +255,6 @@ export interface SettingsNamespace {
   sessionsList(query?: SdkQuery): Promise<SdkJson>
   activity(query?: SdkQuery): Promise<SdkJson>
   storage(query?: SdkQuery): Promise<SdkJson>
-  storageOrphansDelete(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   notificationPrefsGet(query?: SdkQuery): Promise<SdkJson>
   notificationPrefsUpdate(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   uiPreferencesGet(query?: SdkQuery): Promise<SdkJson>
@@ -272,8 +271,6 @@ export interface AutomationsNamespace {
 }
 
 export interface StatsNamespace {
-  mediaLibrary(query?: SdkQuery): Promise<SdkJson>
-  unusedMedia(query?: SdkQuery): Promise<SdkJson>
   setupChecklist(query?: SdkQuery): Promise<SdkJson>
   total(query?: SdkQuery): Promise<SdkJson>
   recentActivity(query?: SdkQuery): Promise<SdkJson>

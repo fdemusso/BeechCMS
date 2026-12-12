@@ -68,9 +68,9 @@ describe('upload slice — media permissions (real D1 + R2)', () => {
       () => editor.request('/api/upload', multipartUpload()),
       () => editor.get(`/api/upload/download-url/${FILE_KEY}`),
       () => editor.delete(`/api/upload/${FILE_KEY}`),
-      () => editor.get('/api/content/stats/media-library'),
-      () => editor.get('/api/content/stats/unused-media'),
-      () => editor.post('/api/settings/storage/orphans/delete', { keys: [FILE_KEY] }),
+      () => editor.get('/api/media-library/files'),
+      () => editor.get('/api/media-library/files?unused=true'),
+      () => editor.post('/api/media-library/files/delete', { keys: [FILE_KEY], confirmUsage: null }),
     ]
 
     const refusals: Array<{ status: number; error: string }> = []
@@ -84,11 +84,11 @@ describe('upload slice — media permissions (real D1 + R2)', () => {
     expect(await bucket.head(FILE_KEY)).not.toBeNull()
   })
 
-  it('lets a media:read@* holder read the media library and the unused list but not upload', async () => {
+  it('lets a media:read@* holder read the library and its unused list but not upload', async () => {
     await grantEditor(['media:read'])
 
-    const library = await editor.get('/api/content/stats/media-library')
-    const unused = await editor.get('/api/content/stats/unused-media')
+    const library = await editor.get('/api/media-library/files')
+    const unused = await editor.get('/api/media-library/files?unused=true')
     const upload = await editor.request('/api/upload', multipartUpload())
 
     expect(library.status).toBe(200)
@@ -102,7 +102,7 @@ describe('upload slice — media permissions (real D1 + R2)', () => {
     await grantEditor(['media:upload'])
 
     const upload = await editor.request('/api/upload', multipartUpload())
-    const library = await editor.get('/api/content/stats/media-library')
+    const library = await editor.get('/api/media-library/files')
 
     expect(upload.status).toBe(200)
     expect(library.status).toBe(403)
@@ -149,7 +149,7 @@ describe('upload slice — media permissions (real D1 + R2)', () => {
     // The scope must exist in the D1 `seeds` table; the canonical harness provisions `posts`.
     await grantEditor(['media:read'], 'posts')
 
-    const response = await editor.get('/api/content/stats/media-library')
+    const response = await editor.get('/api/media-library/files')
 
     expect(response.status).toBe(403)
     expect((await response.json<{ error: string }>()).error).toBe('forbidden')

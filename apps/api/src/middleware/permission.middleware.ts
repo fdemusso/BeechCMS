@@ -84,8 +84,6 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'PUT',    pattern: /^\/api\/settings\/ui-preferences$/,        requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/activity$/,              requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/storage$/,               requirement: perm('view_analytics', 'global') },
-  // Owner, or a holder of media:delete_any at the global scope; the handler makes that decision.
-  { method: 'POST',   pattern: /^\/api\/settings\/storage\/orphans\/delete$/, requirement: anyGlobal('media:delete', 'media:delete_any') },
   { method: 'GET',    pattern: /^\/api\/settings\/?$/,                     requirement: AUTHED },
   { method: 'PUT',    pattern: /^\/api\/settings\/?$/,                     requirement: perm('manage_users', 'global') },
 
@@ -126,9 +124,6 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'GET',    pattern: /^\/api\/content\/stats\/total$/,           requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/content\/stats\/breakdown$/,       requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/content\/stats\/recent-activity$/, requirement: AUTHED },
-  // Media belongs to no seed: media:read at the global scope only.
-  { method: 'GET',    pattern: /^\/api\/content\/stats\/media-library$/,   requirement: perm('media:read', 'global') },
-  { method: 'GET',    pattern: /^\/api\/content\/stats\/unused-media$/,    requirement: perm('media:read', 'global') },
   // Exposes seed slugs and system state: administration only.
   { method: 'GET',    pattern: /^\/api\/content\/stats\/setup-checklist$/, requirement: perm('manage_users', 'global') },
   // Infrastructure, not seed data.

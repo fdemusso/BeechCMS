@@ -47,3 +47,8 @@ export function startMediaKeysDrag(dataTransfer: Pick<DataTransfer, "setData" | 
   dataTransfer.setData(MEDIA_KEYS_DRAG_TYPE, JSON.stringify(keys))
   dataTransfer.effectAllowed = "move"
 }
+
+/** The free allowance as a whole number of GB: a round figure of the plan, not a measurement. */
+export function formatMediaAllowance(bytes: number, locale: string): string {
+  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(bytes / GB)} GB`
+}

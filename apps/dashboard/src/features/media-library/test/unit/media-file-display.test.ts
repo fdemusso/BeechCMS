@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { formatMediaBytes, mediaThumbnailUrl } from "../../lib/media-file-display"
+import { formatMediaAllowance, formatMediaBytes, mediaThumbnailUrl } from "../../lib/media-file-display"
 
 const FILE_URL = "/api/media/1700000000-ab12cd34-photo"
 
@@ -26,5 +26,14 @@ describe("formatMediaBytes", () => {
     expect(formatMediaBytes(1024, "en")).toBe("1.0 KB")
     expect(formatMediaBytes(1024 * 1024, "en")).toBe("1.0 MB")
     expect(formatMediaBytes(1024 * 1024 * 1024, "en")).toBe("1.00 GB")
+  })
+})
+
+describe("formatMediaAllowance", () => {
+  it("formats the allowance as whole GB in the viewer's locale", () => {
+    const tenThousandGb = 10_000 * 1024 * 1024 * 1024
+
+    expect(formatMediaAllowance(10 * 1024 * 1024 * 1024, "en")).toBe("10 GB")
+    expect(formatMediaAllowance(tenThousandGb, "de")).toBe("10.000 GB")
   })
 })

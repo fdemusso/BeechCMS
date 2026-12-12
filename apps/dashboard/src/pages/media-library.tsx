@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import {
   MediaLibraryBrowser,
   MediaLibraryDenied,
+  MediaStorageMeter,
   MediaUploadPanel,
   UploadFilesButton,
   parseMediaLibraryLocation,
@@ -57,6 +58,11 @@ export function MediaLibraryPage() {
           description={t("mediaLibrary.page.description")}
           actions={canUpload ? <UploadFilesButton onFiles={(files) => queue.add(files, location.folderId)} /> : undefined}
         />
+        {canGlobally("view_analytics") && (
+          <div className="mb-6">
+            <MediaStorageMeter />
+          </div>
+        )}
         {queue.items.length > 0 && (
           <div className="mb-6">
             <MediaUploadPanel queue={queue} />

@@ -5,6 +5,7 @@
 /** Public API of the media library slice: the browser, the page's upload pieces and the location helpers. */
 export { MediaLibraryBrowser, type MediaLibraryBrowserProps } from "./components/media-library-browser"
 export { MediaLibraryDenied } from "./components/media-library-states"
+export { MediaStorageMeter } from "./components/media-storage-meter"
 export { MediaUploadPanel } from "./components/media-upload-panel"
 export { UploadFilesButton } from "./components/upload-files-button"
 export { useMediaUploadQueue, type MediaUploadQueue } from "./hooks/use-media-upload-queue"

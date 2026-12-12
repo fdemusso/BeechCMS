@@ -42,8 +42,6 @@ describe('resolveRouteRule — stats routes', () => {
     { method: 'GET', path: '/api/content/stats/total', requirement: { kind: 'authenticated' } },
     { method: 'GET', path: '/api/content/stats/breakdown', requirement: { kind: 'authenticated' } },
     { method: 'GET', path: '/api/content/stats/recent-activity', requirement: { kind: 'authenticated' } },
-    { method: 'GET', path: '/api/content/stats/media-library', requirement: { kind: 'permission', permission: 'media:read', scope: 'global' } },
-    { method: 'GET', path: '/api/content/stats/unused-media', requirement: { kind: 'permission', permission: 'media:read', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/setup-checklist', requirement: { kind: 'permission', permission: 'manage_users', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/health', requirement: { kind: 'permission', permission: 'view_analytics', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/cloudflare', requirement: { kind: 'permission', permission: 'view_analytics', scope: 'global' } },
@@ -66,13 +64,18 @@ describe('resolveRouteRule — media routes', () => {
     { method: 'POST', path: '/api/upload/confirm', requirement: uploadGate },
     { method: 'GET', path: '/api/upload/download-url/some-key.png', requirement: { kind: 'permission', permission: 'media:read', scope: 'global' } },
     { method: 'DELETE', path: '/api/upload/some-key.png', requirement: deleteGate },
-    { method: 'POST', path: '/api/settings/storage/orphans/delete', requirement: deleteGate },
   ] as const
 
   it('every media route resolves to its own requirement', () => {
     const resolved = MEDIA_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
 
     expect(resolved).toEqual(MEDIA_REQUIREMENTS.map(({ requirement }) => requirement))
+  })
+
+  it('resolves no rule for the retired orphan delete, so it is refused fail-closed', () => {
+    const rule = resolveRouteRule('POST', '/api/settings/storage/orphans/delete')
+
+    expect(rule).toBeNull()
   })
 })
 

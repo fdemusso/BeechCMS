@@ -33,6 +33,7 @@ vi.mock("@/features/media-library", async (importOriginal) => ({
     state.browserProps = props
     return <div data-testid="browser" />
   },
+  MediaStorageMeter: () => <div data-testid="storage-meter" />,
 }))
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
@@ -67,6 +68,22 @@ describe("MediaLibraryPage", () => {
     expect(screen.getByText("mediaLibrary.page.denied.title")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "mediaLibrary.upload.button" })).not.toBeInTheDocument()
     expect(screen.queryByTestId("browser")).not.toBeInTheDocument()
+  })
+
+  it("renders the storage meter for a view_analytics holder", () => {
+    state.permissions = new Set(["media:read", "view_analytics"])
+
+    renderPage()
+
+    expect(screen.getByTestId("storage-meter")).toBeInTheDocument()
+  })
+
+  it("renders no storage meter without view_analytics", () => {
+    state.permissions = new Set(["media:read"])
+
+    renderPage()
+
+    expect(screen.queryByTestId("storage-meter")).not.toBeInTheDocument()
   })
 
   it("renders no Upload button and passes no onUploadFiles with media:read but without media:upload", () => {

@@ -22,7 +22,7 @@ Instead, BeechCMS features an asynchronous, edge-native **System Telemetry & Ana
 
 - **Per-Seed Request Metrics**: Understand which content collections receive the highest read traffic over 24-hour, 7-day, and 30-day windows.
 - **D1 & R2 Quota Tracking**: Real-time tracking of Cloudflare D1 query operations and R2 storage consumption (bytes and total objects) relative to account limits.
-- **Unused Media Detection (`/stats/unused-media`)**: Cross-references files stored in R2 against every image/file branch across all Botanical Seeds. Unused or orphaned assets can be reviewed and deleted with a single click.
+- **Unused Media Detection**: Unused files are listed by the media library's `Unused` filter (`GET /api/media-library/files?unused=true`, see [Media Engine](/reference/media-engine)).
 - **Setup & Health Checklist (`/stats/setup-checklist`)**: Verifies schema integrity, D1 database tables, a global administrator (`manage_users` at `*`), and seed table migrations.
 
 ---
@@ -36,36 +36,12 @@ The Stats slice is mounted at `/api/content`:
 | `GET` | `/api/content/stats/total` | Authenticated | Entry totals (all time, today, week, month) |
 | `GET` | `/api/content/stats/breakdown` | Authenticated | Content distribution per seed for the "Content Pulse" widget |
 | `GET` | `/api/content/stats/recent-activity` | Authenticated | Recent activity feed |
-| `GET` | `/api/content/stats/media-library` | `media:read` at `*` | Unified media catalog with cross-seed references |
-| `GET` | `/api/content/stats/unused-media` | `media:read` at `*` | Scans for orphaned files in R2 not referenced in any Fruit |
 | `GET` | `/api/content/stats/setup-checklist` | `manage_users` at `*` | System health check (tables, seeds, admin status) |
 | `GET` | `/api/content/stats/health` | `view_analytics` at `*` | System health status and Cloudflare quotas |
 | `GET` | `/api/content/stats/cloudflare` | `view_analytics` at `*` | Visitors, requests and bandwidth over the last 30 days |
 | `POST` | `/api/content/stats/storage/sync` | `view_analytics` at `*` | Recalculates the space occupied on R2 (expensive) |
 
 `total`, `breakdown` and `recent-activity` are scope-projected per caller: see [Roles & Permissions](/manage/roles-permissions#platform-gates).
-
-### Unused Media Scan Example
-
-```http
-GET /api/content/stats/unused-media
-Authorization: Bearer <JWT_TOKEN>
-```
-
-Response:
-```json
-{
-  "items": [
-    {
-      "key": "1717000000-a1b2-old-banner.webp",
-      "filename": "old-banner.webp",
-      "mime_type": "image/webp",
-      "size_bytes": 458291,
-      "created_at": 1717000000
-    }
-  ]
-}
-```
 
 ---
 

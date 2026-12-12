@@ -13,7 +13,7 @@ const SETTINGS_QUERY_KEYS = {
   profile: () => ME_QUERY_KEY,
   sessions: () => [...SETTINGS_QUERY_KEYS.all, 'sessions'] as const,
   activity: () => [...SETTINGS_QUERY_KEYS.all, 'activity'] as const,
-  storage: (offset: number) => [...SETTINGS_QUERY_KEYS.all, 'storage', offset] as const,
+  storage: () => [...SETTINGS_QUERY_KEYS.all, 'storage'] as const,
   notifications: () => [...SETTINGS_QUERY_KEYS.all, 'notifications'] as const,
   general: () => GENERAL_SETTINGS_QUERY_KEY,
   mfa: () => [...SETTINGS_QUERY_KEYS.all, 'mfa'] as const,
@@ -108,20 +108,11 @@ export function useSettingsActivity() {
   })
 }
 
-export function useStorageStats(offset = 0) {
+export function useStorageStats() {
   return useQuery({
-    queryKey: SETTINGS_QUERY_KEYS.storage(offset),
-    queryFn: () => settingsApi.getStorage(offset),
+    queryKey: SETTINGS_QUERY_KEYS.storage(),
+    queryFn: settingsApi.getStorage,
     staleTime: 5 * 60 * 1000,
-  })
-}
-
-export function useDeleteOrphans() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: settingsApi.deleteOrphans,
-    // Refetch on failure too: a refused selection means the report is stale.
-    onSettled: () => qc.invalidateQueries({ queryKey: [...SETTINGS_QUERY_KEYS.all, 'storage'] }),
   })
 }
 
