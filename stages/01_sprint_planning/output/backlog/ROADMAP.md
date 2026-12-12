@@ -14,7 +14,7 @@ Rollout invariant across the whole series: until Sprint 5 ships, no dashboard su
 (Sprint 2). The API sprints add routes with no dashboard consumer, so a half-shipped state is invisible to editors.
 The routes the dashboard uses today (`/api/upload/*`, `/api/settings/storage*`, `/api/content/stats/media-library`,
 `/api/content/stats/unused-media`) keep their URLs and response shapes until the sprint that migrates their consumers
-retires them (Sprint 7 since the 2026-12-11 re-scope).
+retires them (Sprint 8 since the second 2026-12-11 re-scope).
 
 ---
 
@@ -69,7 +69,7 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   single and bulk (bounded count, validated as a whole: existence, ownership by `media:delete` / `media:delete_any`,
   usage; refused with the usage list unless confirmed; usage re-read fresh before deleting and reported if it
   changed; per-file outcome with tracking rows and the storage counter consistent); `DELETE /api/upload/:key` and
-  the orphan delete delegate to it (their URLs stay until Sprint 7); catalog entries (destructive operations use the
+  the orphan delete delegate to it (their URLs stay until Sprint 8); catalog entries (destructive operations use the
   catalog's confirmation), activity, docs.
 - **Depends on:** Sprints 1, 2 and 3.
 
@@ -84,7 +84,7 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   the five locales; design system contract in full.
 - **Depends on:** Sprint 3.
 
-## 6. `MediaLibraryCleanupDashboard` — **NEXT** (plan: `stages/01_sprint_planning/output/MediaLibraryCleanupDashboard.md`)
+## 6. `MediaLibraryCleanupDashboard` — **SHIPPED** (`e6de84e8`; plan archived in `docs/Sprints/MediaLibraryCleanupDashboard/`)
 
 - **Goal:** the library is the place to inspect, delete and clean up files.
 - **Deliverables summary:**
@@ -94,11 +94,28 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   - a type filter spans every folder (API fix);
   - `media-src` in the dashboard CSP.
 - **Depends on:** Sprints 4 and 5.
-- **Re-scoped 2026-12-11.** The storage meter and the convergence of the old surfaces moved to entry 7. Together with
+- **Re-scoped 2026-12-11.** The storage meter and the convergence of the old surfaces moved to entry 8 (numbered 7
+  until the All files entry was inserted the same day). Together with
   them, the plan would have exceeded the 1000-line budget. They also cross other boundaries (API retirements, catalog,
   script SDK, settings and home slices), which are best validated apart from the library UI.
 
-## 7. `MediaStorageConvergence`
+## 7. `MediaLibraryAllFiles` — **SHIPPED** (`92b76983`; plan archived in `docs/Sprints/MediaLibraryAllFiles/`)
+
+- **Goal:** a listing can span every folder, and the library has an "All files" view built on it.
+- **Deliverables summary:**
+  - `GET /api/media-library/files?folder=all`: core `MEDIA_LIBRARY_ALL_FOLDERS`, `MediaLibraryQuery.allFolders`, one
+    D1 condition and the empty-WHERE fallback in `listFiles`; every sort, the cursor, `q`, `type` and `unused` combine
+    as today;
+  - the `media.list` catalog summary and the reference listing table;
+  - the library page's All files view: tree entry above "Library", `/media-library?folder=all`, breadcrumb crumb,
+    folder entries hidden, folder paths shown, uploads to the root, no "New folder";
+  - the `Unused` empty state's "Show all files" opens All files.
+- **Depends on:** Sprint 6.
+- **Added 2026-12-11.** Entry 8's open question (the home widget's "All" view needs every folder) was resolved by the
+  user in favour of a real cross-folder mode. With the convergence in the same sprint, the plan would have exceeded the
+  1000-line budget, and the listing change is best validated apart from the route retirements.
+
+## 8. `MediaStorageConvergence` — **NEXT**
 
 - **Goal:** Settings and the home use the library's data and delete path. The old storage routes are gone.
 - **Deliverables summary:**
@@ -106,8 +123,10 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
     scan;
   - the storage meter in the library page, for `view_analytics@*` holders (that route's gate);
   - the Settings storage section keeps the meter and links to `/media-library?unused=true`;
-  - the home media widget rebuilt on `/api/media-library/files`, deleting through `POST /api/media-library/files/delete`
-    with the in-use refusal handled. Its native `confirm()` and hard-coded strings go.
+  - the home media widget rebuilt on `/api/media-library/files` (its "All" view on `folder=all&sort=date`, its
+    "Unused" view on `unused=true`), deleting through `POST /api/media-library/files/delete` with the in-use refusal
+    handled. Its native `confirm()` and hard-coded strings go. It stays in `DISABLED_WIDGET_TYPES`: the rebuild only
+    removes its dependency on the retired routes (see the decision of 2026-12-11).
   - `/api/settings/storage/orphans/delete`, `/api/content/stats/media-library` and `/api/content/stats/unused-media`
     removed in one change from the API, the permission table, the operation catalog and the script SDK
     (`settings.storageOrphansDelete`, `stats.mediaLibrary`, `stats.unusedMedia`).
@@ -116,19 +135,21 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   - Docs updated: `reference/media-engine.md`, `manage/roles-permissions.md`, `features/analytics.md`,
     `features/media-engine.md` and `reference/internal-content.md`.
   - `DELETE /api/upload/:key` stays.
-- **Open at planning time:** the widget's "All" view shows recent uploads across folders. An unfiltered listing is per
-  folder, so the API needs a cross-folder mode, or the view changes.
-- **Depends on:** Sprint 6 (the `unused=true` library URL that Settings and the widget point to).
+- **Resolved 2026-12-11:** the widget's "All" view reads `folder=all` (entry 7). The question that was open here
+  (cross-folder mode or a different view) went to the user, who chose the complete solution.
+- **Depends on:** Sprint 6 (the `unused=true` library URL that Settings and the widget point to) and Sprint 7
+  (`folder=all`).
 
-## 8. `MediaPickerDashboard`
+## 9. `MediaPickerDashboard`
 
 - **Goal:** an editor chooses existing files from the library inside the media field of the entry editor.
 - **Deliverables summary:** "Choose from library" next to the field's URL and upload paths, gated by `media:read`;
   the library component embedded without page chrome in single or multiple selection; filter by what the field
   accepts (same acceptance check as the field, widenable only within it); upload inside the picker gated by
   `media:upload`, selecting the confirmed file; list fields only append; the stored value keeps today's URL form;
-  a file deleted meanwhile fails gracefully.
-- **Depends on:** Sprint 5.
+  a file deleted meanwhile fails gracefully; the picker's tree offers All files (`MediaFolderTreeProps.allFiles`,
+  Sprint 7).
+- **Depends on:** Sprint 5 (Sprint 7 for the All files entry).
 
 ---
 
@@ -175,7 +196,7 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
 - **`SCOPE_GRANT_REQUIREMENTS` after Sprint 2**: `media:read` → `['media:read']`, `media:write` →
   `['media:delete', 'media:delete_any', 'media:upload']`. Sprint 3 adds `media:organize` to `media:write` when its
   write routes land; the parity test will demand it.
-- **Old routes are retired by the sprint that migrates their consumers** (Sprint 7). Sprint 4 routes them through
+- **Old routes are retired by the sprint that migrates their consumers** (Sprint 8). Sprint 4 routes them through
   the single deletion path first, so there is never a second set of delete checks.
 - **The library lives at `/api/media-library/*`** (decided 2026-12-09, Sprint 3). `GET /api/media/:key{.+}` is the
   public serve route, mounted before the protected API (`factory.ts:L259`), so any `GET /api/media/...` would be
@@ -207,7 +228,7 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   - A different usage means a new 409. A selection that became unused proceeds.
   - There is no server state. Sprint 6's dialog shows the refusal's report and confirms with its token.
 - **The old delete route never deletes a file in use** (Sprint 4). `DELETE /api/upload/:key` has no confirmation path.
-  The home widget ignores its response until Sprint 7 moves it to the library delete. Rich text cleanup keeps using it.
+  The home widget ignores its response until Sprint 8 moves it to the library delete. Rich text cleanup keeps using it.
 - **"Used by" visibility** (Sprint 4).
   - Entry and template sources are named only in seeds where the actor holds `content:read`. Other sources count in
     `hiddenCount`.
@@ -225,14 +246,14 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   - `MediaLibraryBrowser` takes `location` (folder, search, type, sort, order) and `onLocationChange` as props, plus
     an optional `onUploadFiles`.
   - The page binds the location to the URL (`/media-library?folder&q&type&sort&order`) and owns the header and the
-    upload queue. Sprint 8's picker binds it to local state and adds its selection mode.
+    upload queue. Sprint 9's picker binds it to local state and adds its selection mode.
   - Sprint 6 adds the detail panel and delete to this same component. Until then, a file's name opens its URL in a
     new tab.
 - **Dashboard route `/media-library`** (Sprint 5), matching the API prefix. The sidebar item sits in the Content group,
   gated by `media:read@*` independently of `content:read`. The command palette entry comes from the same menu builder.
 - **Library uploads use `uploadMediaFile`** in `lib/upload.ts` (Sprint 5).
   - The PUT goes through XHR for per-file progress, the confirm sends `folderId`, and the result is `{ key, url }`.
-  - `uploadFile` stays as it is for the media field, rich text and avatar. Sprint 8 may move the field onto
+  - `uploadFile` stays as it is for the media field, rich text and avatar. Sprint 9 may move the field onto
     `uploadMediaFile`.
   - Failures are classified by stage and status, never by the API's English message.
 - **Drag and drop is native HTML5** (Sprint 5). Desktop files dropped on the file area upload into the current folder.
@@ -252,7 +273,7 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   - Files that failed in storage stay selected for a retry.
   - The `Delete` key only opens the dialog.
 - **The location gains `unused`** (Sprint 6). It is bound to `unused=true` in the page URL, which is the link target
-  for Settings and the home widget in Sprint 7. Opening a folder clears search, type and `unused`.
+  for Settings and the home widget in Sprint 8. Opening a folder clears search, type and `unused`.
 - **No uploader names** (Sprint 6). The panel says "You", "Another user" or "Unknown user". Sprint 4 limits other
   users' names to `manage_users@*` holders, and no route sends them for a file.
 - **Previews** (Sprint 6): image, video and audio use native elements, and any failure falls back to the type icon.
@@ -264,5 +285,21 @@ retires them (Sprint 7 since the 2026-12-11 re-scope).
   `/content/:slug/trash`, and a template to `/content/:slug/entry-templates/:id`. Avatars are text.
 - **`DELETE /api/upload/:key` is kept** (decided 2026-12-11). The rich text session cleanup (`deleteUpload`) and the
   script SDK's `media.delete` use it, and it already runs the single deletion path.
-- **The library storage meter reads `GET /api/settings/storage`** (proposed for Sprint 7). It is shown to
+- **The library storage meter reads `GET /api/settings/storage`** (proposed for Sprint 8). It is shown to
   `view_analytics@*` holders (that route's gate) once the route stops scanning orphans.
+- **A listing can span every folder** (decided by the user 2026-12-11, Sprint 7).
+  - `folder=all` is a reserved value of the listing, like `folder=root`. Folder ids are UUIDs, so it never names a
+    folder. The value is case-sensitive.
+  - Core exports `MEDIA_LIBRARY_ALL_FOLDERS`. The repository contract carries `allFolders: boolean` and keeps
+    `folderId` a real id or null.
+  - It combines with every sort, the cursor, `q`, `type` and `unused` exactly as a search does. No response field is
+    added.
+  - The dashboard binds it to `/media-library?folder=all`, the "All files" tree entry above "Library".
+    - That view is not a place: it has no "New folder", and uploads made there go to the root.
+    - The `Unused` empty state's "Show all files" opens it.
+  - The home widget (Sprint 8) and the picker's tree (Sprint 9) reuse it.
+- **The disabled home widgets stay disabled** (stated by the user 2026-12-11).
+  - `core/media-gallery` and `core/storage` are in `DISABLED_WIDGET_TYPES` because they are not functional. They
+    will be reviewed separately, outside this series.
+  - Sprint 8 migrates the media widget off the retired routes so no code depends on them. It does not re-enable the
+    widget or polish it beyond that.
