@@ -115,7 +115,7 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
   user in favour of a real cross-folder mode. With the convergence in the same sprint, the plan would have exceeded the
   1000-line budget, and the listing change is best validated apart from the route retirements.
 
-## 8. `MediaStorageConvergence` — **NEXT** (detailed plan: `stages/01_sprint_planning/output/MediaStorageConvergence.md`, 2026-12-12)
+## 8. `MediaStorageConvergence` — **SHIPPED** (`2a8b52cf`; plan archived in `docs/Sprints/MediaStorageConvergence/`)
 
 - **Goal:** Settings and the home use the library's data and delete path. The old storage routes are gone.
 - **Deliverables summary:**
@@ -140,7 +140,7 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
 - **Depends on:** Sprint 6 (the `unused=true` library URL that Settings and the widget point to) and Sprint 7
   (`folder=all`).
 
-## 9. `MediaPickerDashboard`
+## 9. `MediaPickerDashboard` — **NEXT** (detailed plan: `stages/01_sprint_planning/output/MediaPickerDashboard.md`, 2026-12-12)
 
 - **Goal:** an editor chooses existing files from the library inside the media field of the entry editor.
 - **Deliverables summary:** "Choose from library" next to the field's URL and upload paths, gated by `media:read`;
@@ -149,7 +149,13 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
   `media:upload`, selecting the confirmed file; list fields only append; the stored value keeps today's URL form;
   a file deleted meanwhile fails gracefully; the picker's tree offers All files (`MediaFolderTreeProps.allFiles`,
   Sprint 7).
-- **Depends on:** Sprint 5 (Sprint 7 for the All files entry).
+- **Re-scoped 2026-12-12 (planning):**
+  - Two small API additions joined this entry, since the picker is their only consumer:
+    - `accept` / `maxBytes` on the listing, which narrow without widening the scope;
+    - `POST /api/media-library/files/lookup` (`media.lookup`), which checks that a selection still exists.
+  - `MediaEdit` now honours `fileOptions.accept` in previews, uploads and links. Without that, a document picked for a
+    document field would render as a broken `<img>`.
+- **Depends on:** Sprint 5 (Sprint 7 for the All files entry). This is the last entry of the series.
 
 ---
 
@@ -321,3 +327,24 @@ retires them (Sprint 8 since the second 2026-12-11 re-scope).
   - The two stats paths fall through to `GET /api/content/:slug/:id` and answer `404 content-seed-not-found`.
   - The script SDK loses `settings.storageOrphansDelete`, `stats.mediaLibrary` and `stats.unusedMedia`. Their
     replacements are `media.list` and `media.deleteFiles`, and the release notes must say so.
+- **The picker reaches the field through the fields context** (decided 2026-12-12, Sprint 9).
+  - `components/` never imports a feature. So `FieldsContextType` gains `components.MediaPicker` and
+    `useCanBrowseMedia`.
+  - `App.tsx` wires them. The picker is a lazy import of the slice barrel, so the library stays out of the main bundle.
+- **A field constraint narrows, it never widens** (Sprint 9).
+  - The listing's `accept` (`image` / `document` / `any`, the `FileAccept` vocabulary) and `maxBytes` keep the folder
+    scope. `type` still spans every folder.
+  - Under the hood, they are `MediaLibraryQuery.acceptType` / `maxSizeBytes`.
+- **The picker is the browser in pick mode** (Sprint 9).
+  - `MediaLibraryBrowserProps.pick` switches off management (menus, drag, New folder, delete, details, `Unused`).
+  - It swaps the selection for one the dialog owns: kept across folders, ordered by pick.
+  - The dialog opens on All files, newest first.
+- **A selection is looked up before it is written** (Sprint 9). `POST /api/media-library/files/lookup` returns found
+  files and `missingKeys`. It never answers 503. Missing files leave the pick with a toast, and the field is not
+  changed.
+- **The field honours its accepted kind** (Sprint 9).
+  - Previews show `<img>` only for image fields or image extensions.
+  - Uploads apply `isMimeAccepted(type, accept)` and `maxSize`.
+  - Links on non-image fields apply the server's extension rule, with no image probe.
+- **Size stays a declared size on save** (Sprint 9). The field keeps storing plain URLs. `maxSize` is enforced by the
+  picker's listing and by the upload prechecks.
