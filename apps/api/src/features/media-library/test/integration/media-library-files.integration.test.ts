@@ -307,6 +307,82 @@ describe('media-library slice — files (real D1)', () => {
       expect(page.items.map((item) => item.key)).toEqual(['inside.pdf', 'inside.png'])
     })
 
+    // Regression guard: `acceptType` must stay out of the folder condition's trigger, or a picker
+    // listing would span every folder the way `type` does.
+    it("accept=image in a folder lists only that folder's images", async () => {
+      const folderId = await createFolder('Brand')
+      await trackMediaFile(env.DB, { key: 'root.png', mimeType: 'image/png' })
+      await trackMediaFile(env.DB, { key: 'inside.png', mimeType: 'image/png', folderId })
+      await trackMediaFile(env.DB, { key: 'inside.pdf', mimeType: 'application/pdf', folderId })
+
+      const response = await editor.get(`${FILES}?folder=${folderId}&accept=image`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['inside.png'])
+    })
+
+    it('accept=document with folder=all lists the documents of every folder', async () => {
+      const folderId = await createFolder('Brand')
+      await trackMediaFile(env.DB, { key: 'a-root.pdf', mimeType: 'application/pdf' })
+      await trackMediaFile(env.DB, { key: 'b-inside.pdf', mimeType: 'application/pdf', folderId })
+      await trackMediaFile(env.DB, { key: 'c-photo.png', mimeType: 'image/png' })
+
+      const response = await editor.get(`${FILES}?folder=all&accept=document&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['a-root.pdf', 'b-inside.pdf'])
+    })
+
+    it('maxBytes lists files up to and including the limit and none above', async () => {
+      await trackMediaFile(env.DB, { key: 'small.png', sizeBytes: 10 })
+      await trackMediaFile(env.DB, { key: 'exact.png', sizeBytes: 20 })
+      await trackMediaFile(env.DB, { key: 'large.png', sizeBytes: 21 })
+
+      const response = await editor.get(`${FILES}?maxBytes=20&sort=name`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items.map((item) => item.key)).toEqual(['exact.png', 'small.png'])
+    })
+
+    it('maxBytes read two at a time by size yields every eligible file once', async () => {
+      const fixtures = [10, 20, 30, 40, 50].map((sizeBytes) => ({ key: `f${sizeBytes}.png`, sizeBytes }))
+      for (const fixture of fixtures) await trackMediaFile(env.DB, fixture)
+
+      const keys = await readAllPages('maxBytes=40&sort=size', 2)
+
+      expect(keys).toEqual(['f40.png', 'f30.png', 'f20.png', 'f10.png'])
+    })
+
+    it('type=document with accept=image returns no file', async () => {
+      await trackMediaFile(env.DB, { key: 'photo.png', mimeType: 'image/png' })
+      await trackMediaFile(env.DB, { key: 'paper.pdf', mimeType: 'application/pdf' })
+
+      const response = await editor.get(`${FILES}?type=document&accept=image`)
+
+      expect(response.status).toBe(200)
+      const page = await response.json<FilesPage>()
+      expect(page.items).toEqual([])
+    })
+
+    it('an unknown folder with accept still answers 404 media_folder_not_found', async () => {
+      const response = await editor.get(`${FILES}?folder=ghost&accept=image`)
+
+      expect(response.status).toBe(404)
+      expect((await response.json<ErrorBody>()).error).toBe('media_folder_not_found')
+    })
+
+    it('an invalid accept or maxBytes=0 answers 400 media_invalid_request naming the field', async () => {
+      const invalidAccept = await editor.get(`${FILES}?accept=video`)
+      const zeroBytes = await editor.get(`${FILES}?maxBytes=0`)
+
+      expect([invalidAccept.status, zeroBytes.status]).toEqual([400, 400])
+      expect(await invalidAccept.json<ErrorBody>()).toEqual({ error: 'media_invalid_request', field: 'accept' })
+      expect(await zeroBytes.json<ErrorBody>()).toEqual({ error: 'media_invalid_request', field: 'maxBytes' })
+    })
+
     it('a cursor minted for another sort and a malformed cursor answer 400 media_invalid_request on cursor', async () => {
       await trackMediaFile(env.DB, { key: 'a.png' })
       await trackMediaFile(env.DB, { key: 'b.png', createdAt: 200 })

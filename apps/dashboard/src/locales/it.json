@@ -1612,7 +1612,12 @@
     "errorNotImage": "Seleziona un'immagine (JPG, PNG, WebP, GIF)",
     "errorHttps": "L'URL deve iniziare con https://",
     "errorNotRenderable": "URL non renderizzabile come immagine",
-    "upload": "Carica file"
+    "upload": "Carica file",
+    "chooseFromLibrary": "Scegli dalla libreria",
+    "fileLink": "Link al file",
+    "removeFile": "Rimuovi file",
+    "errorNotAccepted": "Questo campo non accetta questo tipo di file",
+    "errorTooLarge": "Il file supera la dimensione consentita da questo campo"
   },
   "login": {
     "title": "Bentornato",
@@ -2962,7 +2967,8 @@
         "contentRefused": "Il contenuto del file non corrisponde al suo tipo",
         "folderGone": "La cartella non esiste più",
         "storage": "Non è stato possibile salvare il file",
-        "unknown": "Il caricamento non è riuscito"
+        "unknown": "Il caricamento non è riuscito",
+        "notAccepted": "Non accettato da questo campo"
       }
     },
     "tree": {
@@ -3058,6 +3064,10 @@
         "title": "Niente da ripulire",
         "description": "Ogni file è usato da qualche parte.",
         "showAll": "Mostra tutti i file"
+      },
+      "noMatch": {
+        "title": "Qui non c'è nulla che questo campo accetti",
+        "description": "Apri un'altra cartella, cerca o carica un file."
       }
     },
     "error": {
@@ -3176,6 +3186,24 @@
       "files_one": "{{count}} file",
       "files_other": "{{count}} file",
       "meter": "Quota della soglia gratuita ({{limit}})"
+    },
+    "picker": {
+      "titleMultiple": "Aggiungi dalla libreria",
+      "constraint": {
+        "image": "Immagini fino a {{size}}",
+        "document": "Documenti fino a {{size}}",
+        "any": "File fino a {{size}}"
+      },
+      "selected_one": "{{count}} file selezionato",
+      "selected_other": "{{count}} file selezionati",
+      "add_one": "Aggiungi {{count}} file",
+      "add_other": "Aggiungi {{count}} file",
+      "tooMany_one": "Questo campo accetta ancora {{count}} file",
+      "tooMany_other": "Questo campo accetta ancora {{count}} file",
+      "gone_one": "{{count}} file non esiste più ed è stato tolto dalla selezione",
+      "gone_other": "{{count}} file non esistono più e sono stati tolti dalla selezione",
+      "choose": "Scegli",
+      "waitUploads": "Attendi la fine dei caricamenti"
     }
   }
 }

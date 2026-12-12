@@ -239,6 +239,8 @@ Organizing is not limited to the uploader. The `media:write` OAuth scope covers 
 | `folder` | `root` | Folder id, `root`, or `all` for every folder at once. Ignored when `q`, `type` or `unused=true` is set: each spans every folder. |
 | `q` | none | Case-insensitive match on display name and file name (ASCII), at most 100 characters. `%` and `_` match themselves. |
 | `type` | none | `image`, `video`, `audio`, `document` or `other` (archives are `other`). |
+| `accept` | none | `image`, `document` or `any`, the accepted kinds of a `file` field. Narrows the listing inside its scope and, unlike `type`, never spans every folder. |
+| `maxBytes` | none | Lists only files of at most this many bytes. Never spans every folder. |
 | `unused` | `false` | `true` lists only files nothing references, across every folder, and adds the `unused` summary. |
 | `sort` | `date` | `date`, `name` or `size`. |
 | `order` | `desc` for `date` and `size`, `asc` for `name` | `asc` or `desc`. |
@@ -268,6 +270,16 @@ The response is `{ "items": MediaLibraryFile[], "nextCursor": string | null, "un
 ```
 
 `name` is `displayName` when set, else `filename`. `folderPath` runs from the root down to the containing folder and is empty at the root. `usageCount` is the number of references to the file, readable or not, from a scan at most 60 seconds old. It is `null` (never `0`) when usage cannot be read, and `unused=true` then answers `503 media_usage_unavailable`: unknown is never unused.
+
+### Looking up files — `POST /api/media-library/files/lookup`
+
+Reads up to 50 files by key in one request. The body is `{ "keys": string[] }`: 1 to 50 distinct keys.
+
+The response is always `200` with `{ "files": MediaLibraryFile[], "missingKeys": string[] }`. `files` holds the tracked files in request order, in the shape of the listing. `missingKeys` holds every requested key with no tracked file, in request order: a file deleted meanwhile, or a key that was never a library file. A request where every key is missing is still `200`.
+
+An empty list, duplicate keys or more than 50 keys answer `400 media_invalid_request`. The route needs `media:read` at the global scope, like the listing, and writes no activity entry.
+
+Unlike `unused=true`, a lookup never answers `503`: when the usage scan fails, the files come back with `usageCount: null`. The dashboard's library picker uses it to check a selection before saving it, so a file deleted while an editor was choosing fails gracefully instead of being written into a field.
 
 ### What counts as a reference
 

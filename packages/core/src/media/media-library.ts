@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { z } from 'zod'
-import { DOCUMENT_MIME_TYPES } from './file-types.js'
+import { DOCUMENT_MIME_TYPES, type FileAccept } from './file-types.js'
 import type { MediaFolderRecord } from './media-library.repository.js'
 import { MEDIA_USAGE_TOKEN_PATTERN } from './media-usage.js'
 
@@ -63,6 +63,13 @@ export interface MediaLibraryFile {
   usageCount: number | null
 }
 
+export interface MediaFilesLookupResponse {
+  /** Tracked files among the requested keys, in request order. */
+  files: MediaLibraryFile[]
+  /** Requested keys with no tracked file: deleted, or never library files. */
+  missingKeys: string[]
+}
+
 export interface MediaLibraryFilesResponse {
   items: MediaLibraryFile[]
   nextCursor: string | null
@@ -96,6 +103,13 @@ export function mediaLibraryTypeOf(mimeType: string): MediaLibraryType {
   if (baseType.startsWith('audio/')) return 'audio'
   if (DOCUMENT_MIME_SET.has(baseType)) return 'document'
   return 'other'
+}
+
+/** Library type that satisfies a field's accepted kind; null for `any` (every type). */
+export function mediaLibraryTypeForAccept(accept: FileAccept): MediaLibraryType | null {
+  if (accept === 'image') return 'image'
+  if (accept === 'document') return 'document'
+  return null
 }
 
 export interface MediaLibraryCursor { sort: MediaLibrarySort; order: MediaLibraryOrder; value: number | string; key: string }
@@ -170,6 +184,13 @@ export const mediaLibraryListQuerySchema = z
     folder: folderIdSchema.optional(),
     q: z.string().trim().max(MEDIA_LIBRARY_SEARCH_MAX).optional().transform((term) => term || null),
     type: z.enum(MEDIA_LIBRARY_TYPES).optional().transform((type) => type ?? null),
+    accept: z.enum(['image', 'document', 'any']).optional(),
+    maxBytes: z
+      .string()
+      .regex(/^\d+$/)
+      .transform(Number)
+      .pipe(z.number().int().min(1).max(Number.MAX_SAFE_INTEGER))
+      .optional(),
     unused: z.enum(['true', 'false']).optional().transform((flag) => flag === 'true'),
     sort: z.enum(MEDIA_LIBRARY_SORTS).default('date'),
     order: z.enum(['asc', 'desc']).optional(),
@@ -181,11 +202,13 @@ export const mediaLibraryListQuerySchema = z
       .pipe(z.number().int().min(1).max(MEDIA_LIBRARY_PAGE_MAX))
       .default(MEDIA_LIBRARY_PAGE_DEFAULT),
   })
-  .transform((query) => {
+  .transform(({ accept, maxBytes, ...query }) => {
     const allFolders = query.folder === MEDIA_LIBRARY_ALL_FOLDERS
     const isRoot = query.folder === undefined || query.folder === 'root'
     return {
       ...query,
+      acceptType: mediaLibraryTypeForAccept(accept ?? 'any'),
+      maxBytes: maxBytes ?? null,
       folder: allFolders || isRoot ? null : (query.folder ?? null),
       allFolders,
       order: query.order ?? ((query.sort === 'name' ? 'asc' : 'desc') as MediaLibraryOrder),
@@ -212,6 +235,8 @@ export const deleteMediaFilesInputSchema = z.object({
   /** The `usageToken` of a previous `media_file_in_use` refusal; required to delete files in use. */
   confirmUsage: z.string().regex(MEDIA_USAGE_TOKEN_PATTERN).nullable().default(null),
 })
+
+export const lookupMediaFilesInputSchema = z.object({ keys: mediaKeysSchema })
 
 export const createMediaFolderInputSchema = z.object({
   name: mediaFolderNameSchema,

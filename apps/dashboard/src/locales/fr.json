@@ -1627,7 +1627,12 @@
     "errorNotImage": "Sélectionnez une image (JPG, PNG, WebP, GIF)",
     "errorHttps": "L’URL doit commencer par https://",
     "errorNotRenderable": "URL non affichable comme image",
-    "upload": "Téléverser un fichier"
+    "upload": "Téléverser un fichier",
+    "chooseFromLibrary": "Choisir dans la médiathèque",
+    "fileLink": "Lien du fichier",
+    "removeFile": "Retirer le fichier",
+    "errorNotAccepted": "Ce champ n'accepte pas ce type de fichier",
+    "errorTooLarge": "Le fichier dépasse la taille autorisée par ce champ"
   },
   "login": {
     "title": "Bon retour",
@@ -2980,7 +2985,8 @@
         "contentRefused": "Le contenu du fichier ne correspond pas à son type",
         "folderGone": "Le dossier n'existe plus",
         "storage": "Le fichier n'a pas pu être enregistré",
-        "unknown": "L'import a échoué"
+        "unknown": "L'import a échoué",
+        "notAccepted": "Non accepté par ce champ"
       }
     },
     "tree": {
@@ -3079,6 +3085,10 @@
         "title": "Rien à nettoyer",
         "description": "Chaque fichier est utilisé quelque part.",
         "showAll": "Afficher tous les fichiers"
+      },
+      "noMatch": {
+        "title": "Rien ici que ce champ accepte",
+        "description": "Ouvrez un autre dossier, lancez une recherche ou importez un fichier."
       }
     },
     "error": {
@@ -3207,6 +3217,28 @@
       "files_other": "{{count}} fichiers",
       "files_many": "{{count}} fichiers",
       "meter": "Part du quota gratuit ({{limit}})"
+    },
+    "picker": {
+      "titleMultiple": "Ajouter depuis la médiathèque",
+      "constraint": {
+        "image": "Images jusqu'à {{size}}",
+        "document": "Documents jusqu'à {{size}}",
+        "any": "Fichiers jusqu'à {{size}}"
+      },
+      "selected_one": "{{count}} fichier sélectionné",
+      "selected_other": "{{count}} fichiers sélectionnés",
+      "selected_many": "{{count}} fichiers sélectionnés",
+      "add_one": "Ajouter {{count}} fichier",
+      "add_other": "Ajouter {{count}} fichiers",
+      "add_many": "Ajouter {{count}} fichiers",
+      "tooMany_one": "Ce champ peut encore accueillir {{count}} fichier",
+      "tooMany_other": "Ce champ peut encore accueillir {{count}} fichiers",
+      "tooMany_many": "Ce champ peut encore accueillir {{count}} fichiers",
+      "gone_one": "{{count}} fichier n'existe plus et a été retiré de la sélection",
+      "gone_other": "{{count}} fichiers n'existent plus et ont été retirés de la sélection",
+      "gone_many": "{{count}} fichiers n'existent plus et ont été retirés de la sélection",
+      "choose": "Choisir",
+      "waitUploads": "Attendez la fin des imports"
     }
   }
 }

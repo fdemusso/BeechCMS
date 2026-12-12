@@ -7,6 +7,7 @@ import { rpc } from "@/lib/rpc"
 import {
   MEDIA_LIBRARY_ALL_FOLDERS,
   type MediaFilesDeleteResponse,
+  type MediaFilesLookupResponse,
   type MediaFolder,
   type MediaLibraryFile,
   type MediaLibraryFilesResponse,
@@ -14,6 +15,7 @@ import {
 } from "@beechcms/core"
 import { MEDIA_LIBRARY_PAGE_SIZE } from "../consts/media-library.keys"
 import type { MediaLibraryLocation } from "../lib/media-library-location"
+import type { MediaLibraryConstraint } from "../lib/media-picker"
 
 const media = () => rpc.api["media-library"]
 
@@ -25,6 +27,7 @@ export async function fetchMediaFolders(): Promise<MediaFolder[]> {
 export async function fetchMediaFiles(
   location: MediaLibraryLocation,
   cursor: string | null,
+  constraint?: MediaLibraryConstraint,
 ): Promise<MediaLibraryFilesResponse> {
   const response = await media().files.$get({
     query: {
@@ -32,6 +35,8 @@ export async function fetchMediaFiles(
       ...(location.search !== "" && { q: location.search }),
       ...(location.type !== null && { type: location.type }),
       ...(location.unused && { unused: "true" }),
+      ...(constraint && { maxBytes: String(constraint.maxBytes) }),
+      ...(constraint && constraint.accept !== "any" && { accept: constraint.accept }),
       sort: location.sort,
       order: location.order,
       limit: String(MEDIA_LIBRARY_PAGE_SIZE),
@@ -72,6 +77,12 @@ export async function moveMediaFiles(keys: readonly string[], folderId: string |
 export async function fetchMediaFileUsage(key: string): Promise<MediaUsageReport> {
   const response = await media().files[":key"].usage.$get({ param: { key: encodeURIComponent(key) } })
   return (await response.json()) as MediaUsageReport
+}
+
+/** Which of the keys still exist; a missing key is not an error. */
+export async function lookupMediaFiles(keys: readonly string[]): Promise<MediaFilesLookupResponse> {
+  const response = await media().files.lookup.$post({ json: { keys: [...keys] } })
+  return (await response.json()) as MediaFilesLookupResponse
 }
 
 /** Throws ApiError on refusal; a 409 carries MediaFilesInUseResponse in `error.data`. */

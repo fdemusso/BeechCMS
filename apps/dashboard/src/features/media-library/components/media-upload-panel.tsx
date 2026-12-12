@@ -12,6 +12,7 @@ import type { MediaUploadItem, MediaUploadQueue } from "../hooks/use-media-uploa
 const FAILURE_KEYS = {
   empty: "empty",
   type_not_allowed: "typeNotAllowed",
+  not_accepted: "notAccepted",
   too_large: "tooLarge",
   content_refused: "contentRefused",
   folder_gone: "folderGone",

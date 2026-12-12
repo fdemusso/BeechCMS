@@ -188,9 +188,10 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'POST',   pattern: /^\/api\/upload(\/(presign|confirm))?$/,    requirement: perm('media:upload', 'global') },
   { method: 'GET',    pattern: /^\/api\/upload\/download-url\/.+$/,        requirement: perm('media:read',   'global') },
   { method: 'DELETE', pattern: /^\/api\/upload\/.+$/,                      requirement: anyGlobal('media:delete', 'media:delete_any') },
-  // --- media library: global scope only. `files/move` is POST-only, so it never meets PATCH `files/:key`.
+  // --- media library: global scope only. `files/move`, `files/lookup` and `files/delete` are POST-only, so they never meet PATCH `files/:key`.
   { method: 'GET',    pattern: /^\/api\/media-library\/files$/,              requirement: perm('media:read',     'global') },
   { method: 'POST',   pattern: /^\/api\/media-library\/files\/move$/,        requirement: perm('media:organize', 'global') },
+  { method: 'POST',   pattern: /^\/api\/media-library\/files\/lookup$/,      requirement: perm('media:read',     'global') },
   { method: 'PATCH',  pattern: /^\/api\/media-library\/files\/[^/]+$/,       requirement: perm('media:organize', 'global') },
   { method: 'GET',    pattern: /^\/api\/media-library\/files\/[^/]+\/usage$/, requirement: perm('media:read', 'global') },
   // Owner, or a holder of media:delete_any at the global scope; the deletion path makes that decision.

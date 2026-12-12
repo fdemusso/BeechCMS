@@ -1612,7 +1612,12 @@
     "errorNotImage": "Wählen Sie ein Bild (JPG, PNG, WebP, GIF)",
     "errorHttps": "Die URL muss mit https:// beginnen",
     "errorNotRenderable": "URL kann nicht als Bild dargestellt werden",
-    "upload": "Datei hochladen"
+    "upload": "Datei hochladen",
+    "chooseFromLibrary": "Aus Bibliothek wählen",
+    "fileLink": "Dateilink",
+    "removeFile": "Datei entfernen",
+    "errorNotAccepted": "Dieses Feld akzeptiert diesen Dateityp nicht",
+    "errorTooLarge": "Die Datei ist größer, als dieses Feld erlaubt"
   },
   "login": {
     "title": "Willkommen zurück",
@@ -2962,7 +2967,8 @@
         "contentRefused": "Der Dateiinhalt passt nicht zum Dateityp",
         "folderGone": "Der Ordner existiert nicht mehr",
         "storage": "Die Datei konnte nicht gespeichert werden",
-        "unknown": "Der Upload ist fehlgeschlagen"
+        "unknown": "Der Upload ist fehlgeschlagen",
+        "notAccepted": "Von diesem Feld nicht akzeptiert"
       }
     },
     "tree": {
@@ -3058,6 +3064,10 @@
         "title": "Nichts aufzuräumen",
         "description": "Jede Datei wird irgendwo verwendet.",
         "showAll": "Alle Dateien anzeigen"
+      },
+      "noMatch": {
+        "title": "Hier gibt es nichts, was dieses Feld akzeptiert",
+        "description": "Öffne einen anderen Ordner, suche oder lade eine Datei hoch."
       }
     },
     "error": {
@@ -3176,6 +3186,24 @@
       "files_one": "{{count}} Datei",
       "files_other": "{{count}} Dateien",
       "meter": "Anteil am kostenlosen Kontingent ({{limit}})"
+    },
+    "picker": {
+      "titleMultiple": "Aus Bibliothek hinzufügen",
+      "constraint": {
+        "image": "Bilder bis {{size}}",
+        "document": "Dokumente bis {{size}}",
+        "any": "Dateien bis {{size}}"
+      },
+      "selected_one": "{{count}} Datei ausgewählt",
+      "selected_other": "{{count}} Dateien ausgewählt",
+      "add_one": "{{count}} Datei hinzufügen",
+      "add_other": "{{count}} Dateien hinzufügen",
+      "tooMany_one": "Dieses Feld kann noch {{count}} Datei aufnehmen",
+      "tooMany_other": "Dieses Feld kann noch {{count}} Dateien aufnehmen",
+      "gone_one": "{{count}} Datei existiert nicht mehr und wurde aus der Auswahl entfernt",
+      "gone_other": "{{count}} Dateien existieren nicht mehr und wurden aus der Auswahl entfernt",
+      "choose": "Auswählen",
+      "waitUploads": "Warte, bis die Uploads abgeschlossen sind"
     }
   }
 }

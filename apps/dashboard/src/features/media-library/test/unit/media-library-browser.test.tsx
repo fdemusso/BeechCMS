@@ -40,7 +40,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.f
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ApiError } from "@/lib/http/api-error"
 import { deleteMediaFiles, fetchMediaFileUsage, fetchMediaFiles, fetchMediaFolders, moveMediaFiles } from "../../api/media-library.api"
-import { MediaLibraryBrowser, type MediaLibraryBrowserProps } from "../../components/media-library-browser"
+import { MediaLibraryBrowser, type MediaLibraryBrowserProps, type MediaLibraryPickMode } from "../../components/media-library-browser"
 import { MEDIA_KEYS_DRAG_TYPE } from "../../lib/media-file-display"
 import { DEFAULT_MEDIA_LIBRARY_LOCATION, type MediaLibraryLocation } from "../../lib/media-library-location"
 
@@ -76,6 +76,12 @@ function listing(items: MediaLibraryFile[]) {
 }
 
 const ALL_FILES_LOCATION: MediaLibraryLocation = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
+
+const IMAGE_CONSTRAINT = { accept: "image", maxBytes: 5 * 1024 * 1024 } as const
+
+function pickMode(overrides: Partial<MediaLibraryPickMode> = {}): MediaLibraryPickMode {
+  return { selection: "single", constraint: IMAGE_CONSTRAINT, picked: [], onPickedChange: vi.fn(), ...overrides }
+}
 
 function renderBrowser(props: Partial<MediaLibraryBrowserProps> = {}) {
   const onLocationChange = vi.fn<(next: MediaLibraryLocation) => void>()
@@ -511,6 +517,101 @@ describe("MediaLibraryBrowser", () => {
     fireEvent.click(screen.getByRole("button", { name: "mediaLibrary.empty.unused.showAll" }))
 
     expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: false, allFolders: true, folderId: null }))
+  })
+
+  it("in pick mode clicking a file name picks it instead of opening the details panel", async () => {
+    const photo = file("photo.png")
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([photo]))
+    const pick = pickMode()
+    renderBrowser({ pick })
+
+    fireEvent.click(await screen.findByRole("button", { name: "photo.png" }))
+
+    expect(pick.onPickedChange).toHaveBeenCalledWith([{ key: photo.key, url: photo.url, name: "photo.png" }])
+    expect(screen.queryByText("mediaLibrary.details.facts.size")).not.toBeInTheDocument()
+  })
+
+  it("in pick mode shows no item menu, New folder, Unused toggle or selection bar to an organize and delete_any holder", async () => {
+    granted.permissions = new Set(["media:read", "media:organize", "media:delete", "media:delete_any"])
+    const photo = file("photo.png")
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([photo]))
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 1)])
+    const pick = pickMode({ selection: "multiple", picked: [{ key: photo.key, url: photo.url, name: "photo.png" }] })
+
+    renderBrowser({ pick })
+
+    const tile = (await screen.findByRole("button", { name: "photo.png" })).closest("[draggable]")
+    expect(screen.queryByRole("button", { name: "common.action.moreActions" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.toolbar.newFolder" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.toolbar.unused" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "mediaLibrary.selection.clear" })).not.toBeInTheDocument()
+    expect(tile?.getAttribute("draggable")).toBe("false")
+  })
+
+  it("in pick mode hides the type filter for an image constraint", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    renderBrowser({ pick: pickMode() })
+
+    await screen.findByRole("button", { name: "photo.png" })
+
+    expect(screen.queryByRole("combobox", { name: "mediaLibrary.toolbar.type.label" })).not.toBeInTheDocument()
+  })
+
+  it("in pick mode offers the type filter for an any constraint", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    renderBrowser({ pick: pickMode({ constraint: { accept: "any", maxBytes: 1024 } }) })
+
+    await screen.findByRole("button", { name: "photo.png" })
+
+    expect(screen.getByRole("combobox", { name: "mediaLibrary.toolbar.type.label" })).toBeInTheDocument()
+  })
+
+  it("in pick mode lists folder entries and sends accept and maxBytes with the listing", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
+    const pick = pickMode()
+
+    renderBrowser({ pick })
+
+    expect(await screen.findByRole("button", { name: "Press" })).toBeInTheDocument()
+    expect(fetchMediaFiles).toHaveBeenCalledWith(DEFAULT_MEDIA_LIBRARY_LOCATION, null, pick.constraint)
+  })
+
+  it("in pick mode Ctrl+A picks every displayed file in multiple mode", async () => {
+    const files = [file("a.png"), file("b.png")]
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing(files))
+    const pick = pickMode({ selection: "multiple" })
+    renderBrowser({ pick })
+    const first = await screen.findByRole("button", { name: "a.png" })
+
+    fireEvent.keyDown(first, { key: "a", ctrlKey: true })
+
+    expect(pick.onPickedChange).toHaveBeenCalledWith(files.map((entry) => ({ key: entry.key, url: entry.url, name: entry.name })))
+  })
+
+  it("in pick mode Ctrl+A picks nothing in single mode", async () => {
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png"), file("b.png")]))
+    const pick = pickMode({ selection: "single" })
+    renderBrowser({ pick })
+    const first = await screen.findByRole("button", { name: "a.png" })
+
+    fireEvent.keyDown(first, { key: "a", ctrlKey: true })
+
+    expect(pick.onPickedChange).not.toHaveBeenCalled()
+  })
+
+  it("in pick mode an empty folder shows the noMatch state with the upload button", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 4)])
+    renderBrowser({
+      location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID },
+      pick: pickMode(),
+      onUploadFiles: vi.fn(),
+    })
+
+    await screen.findByText("mediaLibrary.empty.noMatch.title")
+
+    expect(screen.getByRole("button", { name: "mediaLibrary.upload.button" })).toBeInTheDocument()
+    expect(screen.queryByText("mediaLibrary.empty.folder.title")).not.toBeInTheDocument()
   })
 
   it("resets unused when a folder is opened from an unused location", async () => {

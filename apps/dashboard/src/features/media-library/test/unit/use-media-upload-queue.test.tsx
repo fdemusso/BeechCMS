@@ -117,6 +117,40 @@ describe("useMediaUploadQueue", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: MEDIA_LIBRARY_QUERY_KEYS.all })
   })
 
+  it("calls onUploaded once per confirmed upload with key, url and name", async () => {
+    const onUploaded = vi.fn()
+    const { result } = renderHook(() => useMediaUploadQueue({ onUploaded }), { wrapper })
+    act(() => result.current.add([png("logo.png")], null))
+    await waitFor(() => expect(uploads).toHaveLength(1))
+
+    act(() => uploads[0].resolve())
+
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
+    expect(onUploaded).toHaveBeenCalledWith({ key: "1700000000-ab12cd34-a.png", url: "/api/media/a.png", name: "logo.png" })
+  })
+
+  it("never calls onUploaded for a failed upload", async () => {
+    const onUploaded = vi.fn()
+    const { result } = renderHook(() => useMediaUploadQueue({ onUploaded }), { wrapper })
+    act(() => result.current.add([png("logo.png")], null))
+    await waitFor(() => expect(uploads).toHaveLength(1))
+
+    act(() => uploads[0].reject(new MediaUploadError("storage", 500, null)))
+
+    await waitFor(() => expect(result.current.items[0].status).toBe("failed"))
+    expect(onUploaded).not.toHaveBeenCalled()
+  })
+
+  it("fails a file outside the constraint before any request", async () => {
+    const constraint = { accept: "document", maxBytes: 1000 } as const
+    const { result } = renderHook(() => useMediaUploadQueue({ constraint }), { wrapper })
+
+    act(() => result.current.add([png("logo.png")], null))
+
+    await waitFor(() => expect(result.current.items[0]).toMatchObject({ status: "failed", failure: "not_accepted" }))
+    expect(uploadMediaFile).not.toHaveBeenCalled()
+  })
+
   it("aborts the in-flight uploads' signals on unmount", async () => {
     const { result, unmount } = renderHook(() => useMediaUploadQueue(), { wrapper })
 

@@ -17,6 +17,7 @@ import {
   type MediaFolderWriteResult,
   type MediaLibraryFileRecord,
   type MediaLibraryFilter,
+  type MediaLibraryType,
   type MediaLibraryPage,
   type MediaLibraryQuery,
   type MediaLibrarySort,
@@ -155,21 +156,33 @@ export class D1MediaLibraryRepository implements IMediaLibraryRepository {
       params.push(JSON.stringify(filter.excludeKeys))
     }
 
-    if (filter.type !== null) {
-      const documentFilter = `${BASE_MIME} IN (${DOCUMENT_PLACEHOLDERS})`
-      const mediaPrefixes = ['image/', 'video/', 'audio/']
-      const prefixFilter = (prefix: string): string => `SUBSTR(${BASE_MIME}, 1, ${prefix.length}) = '${prefix}'`
-      if (filter.type === 'document') {
-        conditions.push(documentFilter)
-        params.push(...DOCUMENT_MIME_TYPES)
-      } else if (filter.type === 'other') {
-        conditions.push(...mediaPrefixes.map((prefix) => `NOT ${prefixFilter(prefix)}`), `NOT ${documentFilter}`)
-        params.push(...DOCUMENT_MIME_TYPES)
-      } else {
-        conditions.push(prefixFilter(`${filter.type}/`))
-      }
+    // Both type conditions apply, so `type` and `acceptType` intersect.
+    for (const type of [filter.type, filter.acceptType]) {
+      if (type === null) continue
+      const typeCondition = this.typeConditions(type)
+      conditions.push(...typeCondition.conditions)
+      params.push(...typeCondition.params)
+    }
+    if (filter.maxSizeBytes !== null) {
+      conditions.push('size_bytes <= ?')
+      params.push(filter.maxSizeBytes)
     }
     return { conditions, params }
+  }
+
+  /** WHERE conditions of one library type; they classify rows like `mediaLibraryTypeOf`. */
+  private typeConditions(type: MediaLibraryType): { conditions: string[]; params: unknown[] } {
+    const documentFilter = `${BASE_MIME} IN (${DOCUMENT_PLACEHOLDERS})`
+    const mediaPrefixes = ['image/', 'video/', 'audio/']
+    const prefixFilter = (prefix: string): string => `SUBSTR(${BASE_MIME}, 1, ${prefix.length}) = '${prefix}'`
+    if (type === 'document') return { conditions: [documentFilter], params: [...DOCUMENT_MIME_TYPES] }
+    if (type === 'other') {
+      return {
+        conditions: [...mediaPrefixes.map((prefix) => `NOT ${prefixFilter(prefix)}`), `NOT ${documentFilter}`],
+        params: [...DOCUMENT_MIME_TYPES],
+      }
+    }
+    return { conditions: [prefixFilter(`${type}/`)], params: [] }
   }
 
   async listFiles(query: MediaLibraryQuery): Promise<MediaLibraryPage> {

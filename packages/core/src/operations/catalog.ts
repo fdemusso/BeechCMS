@@ -260,7 +260,7 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('media.confirm', 'POST', '/api/upload/confirm', 'media:write', 'write', 'Confirm a presigned upload', DOCS_MEDIA),
   agent('media.downloadUrl', 'GET', '/api/upload/download-url/:key', 'media:read', 'read', 'Get a download URL for a media object', DOCS_MEDIA),
   agent('media.delete', 'DELETE', '/api/upload/:key', 'media:write', 'destructive', 'Delete a media object', DOCS_MEDIA),
-  agent('media.list', 'GET', '/api/media-library/files', 'media:read', 'read', 'List, search and filter the files of one folder or of every folder (folder=all)', DOCS_MEDIA),
+  agent('media.list', 'GET', '/api/media-library/files', 'media:read', 'read', 'List, search and filter the files of one folder or of every folder (folder=all); accept and maxBytes narrow a listing without widening it', DOCS_MEDIA),
   agent('media.move', 'POST', '/api/media-library/files/move', 'media:write', 'write', 'Move media files to a folder or to the root', DOCS_MEDIA),
   agent('media.rename', 'PATCH', '/api/media-library/files/:key', 'media:write', 'write', "Set or clear a media file's display name", DOCS_MEDIA),
   agent('media.listFolders', 'GET', '/api/media-library/folders', 'media:read', 'read', 'List the folders of the media library', DOCS_MEDIA),
@@ -268,6 +268,7 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('media.updateFolder', 'PATCH', '/api/media-library/folders/:folderId', 'media:write', 'write', 'Rename or move a media library folder', DOCS_MEDIA),
   agent('media.deleteFolder', 'DELETE', '/api/media-library/folders/:folderId', 'media:write', 'write', 'Delete an empty media library folder', DOCS_MEDIA),
   agent('media.usage', 'GET', '/api/media-library/files/:key/usage', 'media:read', 'read', 'Show where a media file is used', DOCS_MEDIA),
+  agent('media.lookup', 'POST', '/api/media-library/files/lookup', 'media:read', 'read', 'Look up media files by key; keys with no file come back as missing', DOCS_MEDIA),
   agent('media.deleteFiles', 'POST', '/api/media-library/files/delete', 'media:write', 'destructive', 'Delete media files; files in use need the usage token of a previous refusal', DOCS_MEDIA),
 
   // --- Agent intents -----------------------------------------------------------

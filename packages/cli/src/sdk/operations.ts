@@ -163,6 +163,7 @@ export const SDK_OPERATIONS = {
     updateFolder: 'media.updateFolder',
     deleteFolder: 'media.deleteFolder',
     usage: 'media.usage',
+    lookup: 'media.lookup',
     deleteFiles: 'media.deleteFiles',
   },
   intents: {

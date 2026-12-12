@@ -1612,7 +1612,12 @@
     "errorNotImage": "Select an image (JPG, PNG, WebP, GIF)",
     "errorHttps": "The URL must start with https://",
     "errorNotRenderable": "URL not renderable as image",
-    "upload": "Upload file"
+    "upload": "Upload file",
+    "chooseFromLibrary": "Choose from library",
+    "fileLink": "File link",
+    "removeFile": "Remove file",
+    "errorNotAccepted": "This field does not accept this type of file",
+    "errorTooLarge": "The file is larger than this field allows"
   },
   "login": {
     "title": "Welcome back",
@@ -2962,7 +2967,8 @@
         "contentRefused": "The file content does not match its type",
         "folderGone": "The folder no longer exists",
         "storage": "The file could not be stored",
-        "unknown": "The upload failed"
+        "unknown": "The upload failed",
+        "notAccepted": "Not accepted by this field"
       }
     },
     "tree": {
@@ -3058,6 +3064,10 @@
         "title": "Nothing to clean up",
         "description": "Every file is used somewhere.",
         "showAll": "Show all files"
+      },
+      "noMatch": {
+        "title": "Nothing this field accepts here",
+        "description": "Open another folder, search, or upload a file."
       }
     },
     "error": {
@@ -3176,6 +3186,24 @@
       "files_one": "{{count}} file",
       "files_other": "{{count}} files",
       "meter": "Share of the free allowance ({{limit}})"
+    },
+    "picker": {
+      "titleMultiple": "Add from library",
+      "constraint": {
+        "image": "Images up to {{size}}",
+        "document": "Documents up to {{size}}",
+        "any": "Files up to {{size}}"
+      },
+      "selected_one": "{{count}} file selected",
+      "selected_other": "{{count}} files selected",
+      "add_one": "Add {{count}} file",
+      "add_other": "Add {{count}} files",
+      "tooMany_one": "This field can take {{count}} more file",
+      "tooMany_other": "This field can take {{count}} more files",
+      "gone_one": "{{count}} file no longer exists and was removed from the selection",
+      "gone_other": "{{count}} files no longer exist and were removed from the selection",
+      "choose": "Choose",
+      "waitUploads": "Wait for the uploads to finish"
     }
   }
 }

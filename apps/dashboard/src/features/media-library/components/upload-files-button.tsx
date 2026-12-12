@@ -10,10 +10,12 @@ import { Button } from "@/components/ui/button"
 export interface UploadFilesButtonProps {
   readonly onFiles: (files: readonly File[]) => void
   readonly variant?: "default" | "outline"
+  /** The `accept` attribute of the hidden input. */
+  readonly accept?: string
 }
 
 /** The page header uses `default`; empty states use `outline`, so a view has one filled primary. */
-export function UploadFilesButton({ onFiles, variant = "default" }: UploadFilesButtonProps) {
+export function UploadFilesButton({ onFiles, variant = "default", accept }: UploadFilesButtonProps) {
   const { t } = useTranslation()
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -30,7 +32,7 @@ export function UploadFilesButton({ onFiles, variant = "default" }: UploadFilesB
         <DocumentUpload className="size-4" />
         {t("mediaLibrary.upload.button")}
       </Button>
-      <input ref={inputRef} type="file" multiple hidden onChange={handleChange} />
+      <input ref={inputRef} type="file" accept={accept} multiple hidden onChange={handleChange} />
     </>
   )
 }

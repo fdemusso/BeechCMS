@@ -3,11 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import type { MediaLibraryLocation } from "../lib/media-library-location"
+import type { MediaLibraryConstraint } from "../lib/media-picker"
 
 export const MEDIA_LIBRARY_QUERY_KEYS = {
   all: ["media-library"] as const,
   folders: () => [...MEDIA_LIBRARY_QUERY_KEYS.all, "folders"] as const,
-  files: (location: MediaLibraryLocation) => [...MEDIA_LIBRARY_QUERY_KEYS.all, "files", location] as const,
+  files: (location: MediaLibraryLocation, constraint?: MediaLibraryConstraint) =>
+    [...MEDIA_LIBRARY_QUERY_KEYS.all, "files", location, constraint ?? null] as const,
   usage: (key: string) => [...MEDIA_LIBRARY_QUERY_KEYS.all, "usage", key] as const,
   storage: () => [...MEDIA_LIBRARY_QUERY_KEYS.all, "storage"] as const,
 } as const

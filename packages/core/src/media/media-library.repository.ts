@@ -31,6 +31,10 @@ export interface MediaLibraryQuery {
   allFolders: boolean
   search: string | null
   type: MediaLibraryType | null
+  /** Narrows the type inside the listing's scope; unlike `type`, it never spans every folder. */
+  acceptType: MediaLibraryType | null
+  /** Files larger than this are not listed; null = no limit. Never spans every folder. */
+  maxSizeBytes: number | null
   sort: MediaLibrarySort
   order: MediaLibraryOrder
   cursor: MediaLibraryCursor | null
@@ -39,7 +43,10 @@ export interface MediaLibraryQuery {
   excludeKeys: readonly string[] | null
 }
 
-export type MediaLibraryFilter = Pick<MediaLibraryQuery, 'folderId' | 'allFolders' | 'search' | 'type' | 'excludeKeys'>
+export type MediaLibraryFilter = Pick<
+  MediaLibraryQuery,
+  'folderId' | 'allFolders' | 'search' | 'type' | 'acceptType' | 'maxSizeBytes' | 'excludeKeys'
+>
 export interface MediaLibrarySummary { files: number; bytes: number }
 
 export interface MediaLibraryPage {

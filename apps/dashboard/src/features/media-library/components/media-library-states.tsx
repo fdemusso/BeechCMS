@@ -55,7 +55,7 @@ export function MediaLibraryDenied() {
 }
 
 interface MediaLibraryEmptyProps {
-  readonly kind: "library" | "folder" | "unused"
+  readonly kind: "library" | "folder" | "unused" | "noMatch"
   /** Present when the viewer may upload: the empty state then offers the upload button. */
   readonly onUploadFiles?: (files: readonly File[]) => void
   /** The unused state offers this instead of the upload button: it leaves the unused view. */

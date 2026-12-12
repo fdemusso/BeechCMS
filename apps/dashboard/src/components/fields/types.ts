@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { Branch } from "@beechcms/core"
+import type { Branch, FileAccept } from "@beechcms/core"
 
 /** Dashboard-only branch of the seed-builder meta-seed: a single-value select over a plain vocabulary. Never persisted. */
 export type MetaSelectBranch = Branch & { selectOptions?: readonly string[] }
@@ -28,4 +28,19 @@ export interface FieldEditProps {
   readonly onChange: (value: unknown) => void
   readonly disabled?: boolean
   readonly readOnly?: boolean
+}
+
+/** What a file field asks of the library picker. The picker returns URLs in the form the field stores. */
+export interface MediaPickerProps {
+  readonly open: boolean
+  readonly onOpenChange: (open: boolean) => void
+  /** `single` replaces the field's value; `multiple` appends to a list field. */
+  readonly selection: "single" | "multiple"
+  /** The field's accepted kind and size limit (`resolveFileOptions`): only files that satisfy both are listed or uploaded. */
+  readonly accept: FileAccept
+  readonly maxSize: number
+  /** Most files `onPick` may return: the room left in a list field, 1 for a single field. */
+  readonly maxFiles: number
+  /** Called once with the chosen URLs, in the order they were chosen, after every file was found to exist. */
+  readonly onPick: (urls: readonly string[]) => void
 }

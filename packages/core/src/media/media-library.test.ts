@@ -10,8 +10,10 @@ import {
   decodeMediaLibraryCursor,
   deleteMediaFilesInputSchema,
   encodeMediaLibraryCursor,
+  lookupMediaFilesInputSchema,
   mediaFolderNameSchema,
   mediaLibraryListQuerySchema,
+  mediaLibraryTypeForAccept,
   mediaLibraryTypeOf,
   moveMediaFilesInputSchema,
   resolveMediaFolderPaths,
@@ -150,8 +152,45 @@ describe('mediaLibraryListQuerySchema', () => {
     expect(allFolders).toBe(false)
   })
 
+  it('maps accept=image and accept=document to acceptType, and any or an absent accept to null', () => {
+    const acceptTypes = [{ accept: 'image' }, { accept: 'document' }, { accept: 'any' }, {}].map(
+      (query) => mediaLibraryListQuerySchema.parse(query).acceptType,
+    )
+
+    expect(acceptTypes).toEqual(['image', 'document', null, null])
+  })
+
+  it('parses maxBytes to a number and refuses 0 or a non-digit value', () => {
+    const parsed = mediaLibraryListQuerySchema.parse({ maxBytes: '5242880' })
+    const absent = mediaLibraryListQuerySchema.parse({})
+    const refused = ['0', '-1', '1.5', 'abc'].map((maxBytes) => mediaLibraryListQuerySchema.safeParse({ maxBytes }).success)
+
+    expect(parsed.maxBytes).toBe(5242880)
+    expect(absent.maxBytes).toBeNull()
+    expect(refused).toEqual([false, false, false, false])
+  })
+
   it('refuses limit 0 and 101', () => {
     const results = ['0', '101', 'abc'].map((limit) => mediaLibraryListQuerySchema.safeParse({ limit }).success)
+
+    expect(results).toEqual([false, false, false])
+  })
+})
+
+describe('mediaLibraryTypeForAccept', () => {
+  it('maps image, document and any', () => {
+    const types = (['image', 'document', 'any'] as const).map(mediaLibraryTypeForAccept)
+
+    expect(types).toEqual(['image', 'document', null])
+  })
+})
+
+describe('lookupMediaFilesInputSchema', () => {
+  it('refuses an empty, duplicated or over-limit key list', () => {
+    const fiftyOne = Array.from({ length: 51 }, (_, index) => `k${index}.png`)
+    const bodies = [{ keys: [] }, { keys: ['a.png', 'a.png'] }, { keys: fiftyOne }]
+
+    const results = bodies.map((body) => lookupMediaFilesInputSchema.safeParse(body).success)
 
     expect(results).toEqual([false, false, false])
   })

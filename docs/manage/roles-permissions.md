@@ -27,8 +27,8 @@ The vocabulary is **closed by design**. It is defined once in `packages/core/src
 | `view_analytics` | See the analytics surface |
 | `manage_layout` | Edit the content (sections, columns, widgets) of every dashboard tab. Global scope only |
 | `manage_seeds` | Change the seed schema (Seed Builder, `/api/seeds/*`, entry-editor form layouts) and delegate schema access to OAuth/MCP clients. Global scope only |
-| `media:read` | Browse the media library, see what is unused, copy a URL and download. Global scope only |
-| `media:upload` | Add files to the media library, including the file an import stages. Global scope only |
+| `media:read` | Browse the media library, see what is unused, copy a URL and download, and choose library files in a file field. Global scope only |
+| `media:upload` | Add files to the media library, including the file an import stages, and upload from the picker of a file field. Global scope only |
 | `media:organize` | Handle folders, moves and display names. Global scope only |
 | `media:delete` | Delete your own uploads. Global scope only |
 | `media:delete_any` | Delete anyone's file, on its own as well. Global scope only |

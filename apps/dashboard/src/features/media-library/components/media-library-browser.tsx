@@ -12,12 +12,14 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { isApiError } from "@/lib/http/api-error"
 import { usePermissions } from "@/features/shared"
 import { useFileSelection } from "../hooks/use-file-selection"
+import { usePickSelection } from "../hooks/use-pick-selection"
 import { useMediaDeleteAccess } from "../hooks/use-media-delete-access"
 import { useMediaFiles, useMediaFolders, useMoveMediaFiles } from "../hooks/use-media-library"
 import { mediaFolderPath } from "../lib/folder-tree"
 import { canDeleteAnyFile, canDeleteFile, filesNotDeletable } from "../lib/media-delete-access"
 import { mediaErrorCode } from "../lib/media-error"
 import { isAllFilesLocation, isFilteredLocation, type MediaLibraryLocation } from "../lib/media-library-location"
+import { constraintTypes, type MediaLibraryConstraint, type MediaPickedFile } from "../lib/media-picker"
 import { readMediaLibraryViewMode, writeMediaLibraryViewMode, type MediaLibraryViewMode } from "../lib/view-mode-storage"
 import { MediaDeleteDialog } from "./media-delete-dialog"
 import { MediaDeleteFolderDialog } from "./media-delete-folder-dialog"
@@ -48,6 +50,16 @@ export interface MediaLibraryBrowserProps {
   readonly onLocationChange: (next: MediaLibraryLocation) => void
   /** Present when the viewer holds media:upload: enables the desktop drop zone and the upload buttons of empty states. */
   readonly onUploadFiles?: (files: readonly File[], folderId: string | null) => void
+  /** Present in the picker: files are chosen, not managed. */
+  readonly pick?: MediaLibraryPickMode
+}
+
+export interface MediaLibraryPickMode {
+  readonly selection: "single" | "multiple"
+  readonly constraint: MediaLibraryConstraint
+  /** Chosen files in the order they were chosen; kept across folders, searches and pages. */
+  readonly picked: readonly MediaPickedFile[]
+  readonly onPickedChange: (next: readonly MediaPickedFile[]) => void
 }
 
 type DialogState =
@@ -65,17 +77,18 @@ const carriesDesktopFiles = (event: DragEvent) => Array.from(event.dataTransfer.
 
 /**
  * The library without page chrome: folder tree, toolbar, listing, selection and dialogs. Controlled by `location`
- * so the page can bind it to the URL and the picker (Sprint 7) to local state.
+ * so the page can bind it to the URL and the picker to local state.
+ * With `pick` it only chooses files: management, deletion and the details panel are off.
  */
-export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles }: MediaLibraryBrowserProps) {
+export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles, pick }: MediaLibraryBrowserProps) {
   const { t } = useTranslation()
   const { canGlobally } = usePermissions()
-  const organize = canGlobally("media:organize")
+  const organize = !pick && canGlobally("media:organize")
   const access = useMediaDeleteAccess()
   const filtered = isFilteredLocation(location)
 
   const foldersQuery = useMediaFolders()
-  const filesQuery = useMediaFiles(location)
+  const filesQuery = useMediaFiles(location, pick?.constraint)
   const moveFiles = useMoveMediaFiles()
 
   const folders = useMemo(() => foldersQuery.data ?? [], [foldersQuery.data])
@@ -89,7 +102,9 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
     [folders],
   )
   const orderedKeys = useMemo(() => files.map((file) => file.key), [files])
-  const selection = useFileSelection(orderedKeys, JSON.stringify(location))
+  const fileSelection = useFileSelection(orderedKeys, JSON.stringify(location))
+  const pickSelection = usePickSelection(pick, files)
+  const selection = pick ? pickSelection : fileSelection
   const selectedFiles = useMemo(() => files.filter((file) => selection.selected.has(file.key)), [files, selection.selected])
   const unusedSummary = filesQuery.data?.pages[0]?.unused ?? undefined
 
@@ -127,7 +142,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
 
   const detailFile = detailSnapshot && (files.find((file) => file.key === detailSnapshot.key) ?? detailSnapshot)
   const deleteHandlerFor = (file: MediaLibraryFile) =>
-    canDeleteFile(file, access) ? () => setDialog({ kind: "deleteFiles", files: [file] }) : undefined
+    !pick && canDeleteFile(file, access) ? () => setDialog({ kind: "deleteFiles", files: [file] }) : undefined
 
   const selectionDeleteDisabledReason = (): string | undefined => {
     if (selection.selected.size > MEDIA_BULK_LIMIT) return t("mediaLibrary.delete.tooMany", { max: MEDIA_BULK_LIMIT })
@@ -170,6 +185,13 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
 
   const handleContentKeyDown = (event: KeyboardEvent) => {
     if (isTypingTarget(event.target)) return
+    if (pick) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+        event.preventDefault()
+        if (pick.selection === "multiple") selection.selectAll(orderedKeys)
+      }
+      return
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
       event.preventDefault()
       selection.selectAll(orderedKeys)
@@ -247,6 +269,8 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
         return <MediaLibraryEmpty kind="unused" onShowAll={openAllFiles} />
       }
       const uploadHere = onUploadFiles && ((picked: readonly File[]) => onUploadFiles(picked, location.folderId))
+      // A folder's count includes files the field rejects, so "empty" would be false in the picker.
+      if (pick && (isAllFilesLocation(location) || !filtered)) return <MediaLibraryEmpty kind="noMatch" onUploadFiles={uploadHere} />
       if (isAllFilesLocation(location)) return <MediaLibraryEmpty kind="library" onUploadFiles={uploadHere} />
       if (filtered) {
         return <MediaNoResults onClear={() => onLocationChange({ ...location, search: "", type: null, unused: false })} />
@@ -270,7 +294,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
         onMoveFolder={(folder) => setDialog({ kind: "move", target: { kind: "folder", folder } })}
         onDeleteFolder={(folder) => setDialog({ kind: "deleteFolder", folder })}
         onDropKeys={(keys, folderId) => void dropKeys(keys, folderId)}
-        onOpenFile={setDetailSnapshot}
+        onOpenFile={pick ? (file) => selection.toggle(file.key) : setDetailSnapshot}
         deleteHandlerFor={deleteHandlerFor}
       />
     )
@@ -310,8 +334,10 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
           folderDepthReached={mediaFolderPath(folders, location.folderId).length >= MAX_MEDIA_FOLDER_DEPTH}
           onNewFolder={() => setDialog({ kind: "newFolder" })}
           onOpenFolders={() => setFoldersSheetOpen(true)}
+          types={pick ? constraintTypes(pick.constraint) : undefined}
+          showUnused={!pick}
         />
-        {location.unused ? (
+        {!pick && location.unused ? (
           <MediaUnusedSummary summary={unusedSummary} />
         ) : (
           <MediaLibraryBreadcrumb
@@ -322,7 +348,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
             onNavigate={openFolder}
           />
         )}
-        {selection.selected.size > 0 && (
+        {!pick && selection.selected.size > 0 && (
           <MediaSelectionBar
             count={selection.selected.size}
             organize={organize}
@@ -371,14 +397,16 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles 
       {dialog?.kind === "deleteFiles" && (
         <MediaDeleteDialog files={dialog.files} open onOpenChange={closeDialog} onDeleted={handleDeleted} />
       )}
-      <MediaFileDetails
-        file={detailFile}
-        onClose={() => setDetailSnapshot(null)}
-        onOpenFolder={openFolder}
-        onRename={organize ? (file) => setDialog({ kind: "renameFile", file }) : undefined}
-        onMove={organize ? (file) => setDialog({ kind: "move", target: { kind: "files", keys: [file.key] } }) : undefined}
-        onDelete={detailFile && canDeleteFile(detailFile, access) ? (file) => setDialog({ kind: "deleteFiles", files: [file] }) : undefined}
-      />
+      {!pick && (
+        <MediaFileDetails
+          file={detailFile}
+          onClose={() => setDetailSnapshot(null)}
+          onOpenFolder={openFolder}
+          onRename={organize ? (file) => setDialog({ kind: "renameFile", file }) : undefined}
+          onMove={organize ? (file) => setDialog({ kind: "move", target: { kind: "files", keys: [file.key] } }) : undefined}
+          onDelete={detailFile && canDeleteFile(detailFile, access) ? (file) => setDialog({ kind: "deleteFiles", files: [file] }) : undefined}
+        />
+      )}
       {dialog?.kind === "deleteFolder" && (
         <MediaDeleteFolderDialog
           folder={dialog.folder}

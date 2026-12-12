@@ -14,6 +14,7 @@ import {
   fetchMediaFileUsage,
   fetchMediaFiles,
   fetchMediaFolders,
+  lookupMediaFiles,
   moveMediaFiles,
   renameMediaFile,
   updateMediaFolder,
@@ -49,6 +50,22 @@ describe("media library api", () => {
 
       expect(page.items).toEqual([])
       expect(String(fetchMock.mock.calls[0][0])).toBe("/api/media-library/files?folder=root&sort=date&order=desc&limit=50")
+    })
+
+    it("sends accept and maxBytes for a constraint and omits accept for any", async () => {
+      fetchMock.mockImplementation(async () => json(200, { items: [], nextCursor: null, unused: null }))
+      const constraints = [
+        { accept: "image", maxBytes: 5242880 },
+        { accept: "any", maxBytes: 1024 },
+      ] as const
+
+      for (const constraint of constraints) await fetchMediaFiles(DEFAULT_MEDIA_LIBRARY_LOCATION, null, constraint)
+
+      const queries = fetchMock.mock.calls.map(([url]) => new URL(String(url), "http://localhost").searchParams)
+      expect(queries[0].get("accept")).toBe("image")
+      expect(queries[0].get("maxBytes")).toBe("5242880")
+      expect(queries[1].has("accept")).toBe(false)
+      expect(queries[1].get("maxBytes")).toBe("1024")
     })
 
     it("sends folder=all for an All files location", async () => {
@@ -167,6 +184,18 @@ describe("media library api", () => {
       expect(String(url)).toBe("/api/media-library/files/move")
       expect(init?.method).toBe("POST")
       expect(init?.body).toBe(JSON.stringify({ keys: [FILE_KEY], folderId: null }))
+    })
+
+    it("posts the keys to files/lookup", async () => {
+      fetchMock.mockResolvedValueOnce(json(200, { files: [], missingKeys: [FILE_KEY] }))
+
+      const result = await lookupMediaFiles([FILE_KEY])
+
+      expect(result).toEqual({ files: [], missingKeys: [FILE_KEY] })
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(String(url)).toBe("/api/media-library/files/lookup")
+      expect(init?.method).toBe("POST")
+      expect(init?.body).toBe(JSON.stringify({ keys: [FILE_KEY] }))
     })
 
     it("createMediaFolder POSTs { name, parentId } to /folders", async () => {

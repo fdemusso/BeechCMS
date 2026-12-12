@@ -17,6 +17,7 @@ import {
 } from "../api/media-library.api"
 import { MEDIA_LIBRARY_QUERY_KEYS } from "../consts/media-library.keys"
 import type { MediaLibraryLocation } from "../lib/media-library-location"
+import type { MediaLibraryConstraint } from "../lib/media-picker"
 
 /** Same budget as the app-wide query default (one retry). */
 const MAX_RETRIES = 1
@@ -30,10 +31,10 @@ export function useMediaFolders() {
 }
 
 /** Pages of the current location. A deleted folder (404) or a denial (403) is not worth retrying. */
-export function useMediaFiles(location: MediaLibraryLocation) {
+export function useMediaFiles(location: MediaLibraryLocation, constraint?: MediaLibraryConstraint) {
   return useInfiniteQuery({
-    queryKey: MEDIA_LIBRARY_QUERY_KEYS.files(location),
-    queryFn: ({ pageParam }) => fetchMediaFiles(location, pageParam),
+    queryKey: MEDIA_LIBRARY_QUERY_KEYS.files(location, constraint),
+    queryFn: ({ pageParam }) => fetchMediaFiles(location, pageParam, constraint),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.nextCursor,
     retry: (failureCount, error) =>

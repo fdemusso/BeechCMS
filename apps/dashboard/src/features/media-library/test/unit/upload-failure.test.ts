@@ -19,6 +19,27 @@ describe("precheckUpload", () => {
   })
 })
 
+describe("precheckUpload with a constraint", () => {
+  const documentsUpTo1000 = { accept: "document", maxBytes: 1000 } as const
+
+  it("returns not_accepted for a type the constraint refuses and too_large above maxBytes", () => {
+    const files = [
+      { size: 10, type: "image/png" },
+      { size: 1001, type: "application/pdf" },
+    ]
+
+    const refusals = files.map((candidate) => precheckUpload(candidate, documentsUpTo1000))
+
+    expect(refusals).toEqual(["not_accepted", "too_large"])
+  })
+
+  it("returns null within the constraint", () => {
+    const refusal = precheckUpload({ size: 1000, type: "application/pdf" }, documentsUpTo1000)
+
+    expect(refusal).toBeNull()
+  })
+})
+
 describe("classifyUploadFailure", () => {
   it.each([
     ["a presign 400", new MediaUploadError("presign", 400, null), "too_large"],

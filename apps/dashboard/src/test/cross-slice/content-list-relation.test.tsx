@@ -40,13 +40,14 @@ type RelationRecord = Awaited<ReturnType<FieldsContextType["fetchById"]>>
 const mockFieldsConfig: FieldsContextType = {
   useSchema,
   useLocaleConfig: () => undefined,
+  useCanBrowseMedia: () => false,
   fetchById: async (slug, id): Promise<RelationRecord> => (await rpc.api.content[":slug"][":id"].$get({ param: { slug, id } })).json(),
   searchRelations: async (slug, params) => {
     const response = await rpc.api.content[":slug"].$get({ param: { slug }, query: toListQuery({ ...params, page: 1 }) })
     return ((await response.json()) as { items: RelationRecord[] }).items
   },
   queryKeys: { detail: CONTENT_QUERY_KEYS.detail, lists: CONTENT_QUERY_KEYS.lists },
-  components: { EntryEditorDialog: () => null, RichtextEditor: () => null },
+  components: { EntryEditorDialog: () => null, RichtextEditor: () => null, MediaPicker: () => null },
 }
 
 function makeQueryClient() {

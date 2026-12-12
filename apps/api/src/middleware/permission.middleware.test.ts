@@ -86,6 +86,7 @@ describe('resolveRouteRule — media library routes', () => {
   const LIBRARY_REQUIREMENTS = [
     { method: 'GET', path: '/api/media-library/files', requirement: readGate },
     { method: 'POST', path: '/api/media-library/files/move', requirement: organizeGate },
+    { method: 'POST', path: '/api/media-library/files/lookup', requirement: readGate },
     { method: 'PATCH', path: '/api/media-library/files/some-key.png', requirement: organizeGate },
     { method: 'GET', path: '/api/media-library/files/some-key.png/usage', requirement: readGate },
     { method: 'POST', path: '/api/media-library/files/delete', requirement: deleteGate },

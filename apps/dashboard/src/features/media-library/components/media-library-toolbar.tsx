@@ -30,6 +30,10 @@ export interface MediaLibraryToolbarProps {
   readonly onNewFolder: () => void
   /** Below `md` the tree lives in a sheet opened from here. */
   readonly onOpenFolders: () => void
+  /** Types the type filter offers; one type or fewer hides the filter. Defaults to every library type. */
+  readonly types?: readonly MediaLibraryType[]
+  /** The Unused toggle; the picker leaves it out. Defaults to true. */
+  readonly showUnused?: boolean
 }
 
 const sortKey = (sort: string, order: string) => `${sort}:${order}`
@@ -45,6 +49,8 @@ export function MediaLibraryToolbar({
   folderDepthReached,
   onNewFolder,
   onOpenFolders,
+  types = MEDIA_LIBRARY_TYPES,
+  showUnused = true,
 }: MediaLibraryToolbarProps) {
   const { t } = useTranslation()
   const [searchInput, setSearchInput] = useState(location.search)
@@ -93,38 +99,40 @@ export function MediaLibraryToolbar({
         />
       </InputGroup>
 
-      <Select
-        value={location.type ?? ALL_TYPES}
-        onValueChange={(value) =>
-          onLocationChange({ ...location, type: MEDIA_LIBRARY_TYPES.find((type) => type === value) ?? null })
-        }
-      >
-        <SelectTrigger className="w-40" aria-label={t("mediaLibrary.toolbar.type.label")}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_TYPES}>{t("mediaLibrary.toolbar.type.all")}</SelectItem>
-          {MEDIA_LIBRARY_TYPES.map((type: MediaLibraryType) => (
-            <SelectItem key={type} value={type}>
-              {t(`mediaLibrary.toolbar.type.${type}`)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {types.length > 1 && (
+        <Select
+          value={location.type !== null && types.includes(location.type) ? location.type : ALL_TYPES}
+          onValueChange={(value) => onLocationChange({ ...location, type: types.find((type) => type === value) ?? null })}
+        >
+          <SelectTrigger className="w-40" aria-label={t("mediaLibrary.toolbar.type.label")}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TYPES}>{t("mediaLibrary.toolbar.type.all")}</SelectItem>
+            {types.map((type: MediaLibraryType) => (
+              <SelectItem key={type} value={type}>
+                {t(`mediaLibrary.toolbar.type.${type}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
 
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Toggle
-            variant="outline"
-            pressed={location.unused}
-            onPressedChange={(unused) => onLocationChange({ ...location, unused })}
-          >
-            <Broom className="size-4" />
-            {t("mediaLibrary.toolbar.unused")}
-          </Toggle>
-        </TooltipTrigger>
-        <TooltipContent>{t("mediaLibrary.toolbar.unusedHint")}</TooltipContent>
-      </Tooltip>
+      {showUnused && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Toggle
+              variant="outline"
+              pressed={location.unused}
+              onPressedChange={(unused) => onLocationChange({ ...location, unused })}
+            >
+              <Broom className="size-4" />
+              {t("mediaLibrary.toolbar.unused")}
+            </Toggle>
+          </TooltipTrigger>
+          <TooltipContent>{t("mediaLibrary.toolbar.unusedHint")}</TooltipContent>
+        </Tooltip>
+      )}
 
       <Select
         value={sortKey(location.sort, location.order)}

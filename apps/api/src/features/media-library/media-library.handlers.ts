@@ -12,8 +12,10 @@ import {
   resolveMediaFolderPaths,
   type createMediaFolderInputSchema,
   type deleteMediaFilesInputSchema,
+  type lookupMediaFilesInputSchema,
   type MediaFilesDeleteResponse,
   type MediaFilesInUseResponse,
+  type MediaFilesLookupResponse,
   type MediaFolder,
   type MediaFolderRecord,
   type MediaFolderWriteResult,
@@ -149,6 +151,8 @@ export async function listFilesHandler(
     allFolders: query.allFolders,
     search: query.q,
     type: query.type,
+    acceptType: query.acceptType,
+    maxSizeBytes: query.maxBytes,
     sort: query.sort,
     order: query.order,
     cursor,
@@ -161,6 +165,8 @@ export async function listFilesHandler(
         allFolders: query.allFolders,
         search: query.q,
         type: query.type,
+        acceptType: query.acceptType,
+        maxSizeBytes: query.maxBytes,
         excludeKeys,
       })
     : null
@@ -168,6 +174,20 @@ export async function listFilesHandler(
     items: await projectFiles(context, page.items, usage),
     nextCursor: page.nextCursor ? encodeMediaLibraryCursor(page.nextCursor) : null,
     unused,
+  }
+  return context.json(response, 200)
+}
+
+export async function lookupFilesHandler(
+  context: JsonContext<typeof lookupMediaFilesInputSchema, '/files/lookup'>,
+) {
+  const { keys } = context.req.valid('json')
+  const records = await context.get('mediaLibraryRepository').getFiles(keys)
+  const recordByKey = new Map(records.map((record) => [record.key, record]))
+  const foundRecords = keys.flatMap((key) => recordByKey.get(key) ?? [])
+  const response: MediaFilesLookupResponse = {
+    files: await projectFiles(context, foundRecords, await readUsage(context)),
+    missingKeys: keys.filter((key) => !recordByKey.has(key)),
   }
   return context.json(response, 200)
 }

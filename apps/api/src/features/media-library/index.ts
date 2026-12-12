@@ -11,6 +11,7 @@ import { Hono } from 'hono'
 import {
   createMediaFolderInputSchema,
   deleteMediaFilesInputSchema,
+  lookupMediaFilesInputSchema,
   mediaLibraryListQuerySchema,
   moveMediaFilesInputSchema,
   renameMediaFileInputSchema,
@@ -26,6 +27,7 @@ import {
   fileUsageHandler,
   listFilesHandler,
   listFoldersHandler,
+  lookupFilesHandler,
   moveFilesHandler,
   rejectInvalidBody,
   rejectInvalidQuery,
@@ -36,6 +38,7 @@ import {
 export const mediaLibraryApp = new Hono<AppEnv>()
   .get('/files', zodQuery(mediaLibraryListQuerySchema, rejectInvalidQuery), listFilesHandler)
   .post('/files/move', zodJson(moveMediaFilesInputSchema, rejectInvalidBody), moveFilesHandler)
+  .post('/files/lookup', zodJson(lookupMediaFilesInputSchema, rejectInvalidBody), lookupFilesHandler)
   .patch('/files/:key', zodJson(renameMediaFileInputSchema, rejectInvalidBody), renameFileHandler)
   .get('/files/:key/usage', fileUsageHandler)
   .post('/files/delete', zodJson(deleteMediaFilesInputSchema, rejectInvalidBody), deleteFilesHandler)
