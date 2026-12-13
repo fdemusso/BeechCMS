@@ -12,7 +12,7 @@ import { Calendar } from "./calendar"
 const DECEMBER_2026 = new Date(2026, 11, 1)
 
 function renderCalendar(props: Partial<React.ComponentProps<typeof Calendar>> = {}) {
-  return render(<Calendar mode="single" defaultMonth={DECEMBER_2026} {...props} />)
+  return render(<Calendar {...({ mode: "single", defaultMonth: DECEMBER_2026, ...props } as React.ComponentProps<typeof Calendar>)} />)
 }
 
 const captionButton = (name: string) => screen.getByRole("button", { name })
