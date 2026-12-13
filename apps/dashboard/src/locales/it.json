@@ -2971,6 +2971,12 @@
         "notAccepted": "Non accettato da questo campo"
       }
     },
+    "nav": {
+      "jump": "Vai alla cartella",
+      "search": "Cerca cartelle",
+      "none": "Nessuna cartella trovata",
+      "subfolders": "Sottocartelle di {{name}}"
+    },
     "tree": {
       "label": "Cartelle",
       "root": "Libreria",

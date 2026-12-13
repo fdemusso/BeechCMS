@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 import type { FileSelection } from "../hooks/use-file-selection"
 import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
-import { useMediaKeysDropTarget } from "./media-folder-tree"
+import { useMediaKeysDropTarget } from "../hooks/use-media-keys-drop-target"
 import { MediaItemContextMenu, MediaItemMenu } from "./media-item-menu"
 
 /** What the grid and the list both render and report: one contract, two layouts. */

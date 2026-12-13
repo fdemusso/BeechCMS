@@ -2971,6 +2971,12 @@
         "notAccepted": "Not accepted by this field"
       }
     },
+    "nav": {
+      "jump": "Go to folder",
+      "search": "Search folders",
+      "none": "No folders found",
+      "subfolders": "Subfolders of {{name}}"
+    },
     "tree": {
       "label": "Folders",
       "root": "Library",

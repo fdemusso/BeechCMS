@@ -292,7 +292,7 @@ describe("MediaLibraryBrowser", () => {
     vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 0), folder(LOGOS_ID, "Logos", PRESS_ID, 0)])
     vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
     renderBrowser()
-    const entry = (await screen.findByRole("button", { name: "Press" })).closest("div.group") as HTMLElement
+    const entry = (await screen.findByRole("button", { name: /Press/ })).closest("div.group") as HTMLElement
 
     fireEvent.keyDown(within(entry).getByRole("button", { name: "common.action.moreActions" }), { key: "Enter" })
 
@@ -363,12 +363,44 @@ describe("MediaLibraryBrowser", () => {
       setData: (type: string, value: string) => dragged.set(type, value),
       getData: (type: string) => dragged.get(type) ?? "",
     }
-    const treeRow = within(screen.getByRole("navigation", { name: "mediaLibrary.tree.label" })).getByRole("button", { name: "Press" }).parentElement as HTMLElement
+    const folderTile = (await screen.findByRole("button", { name: /Press/ })).closest("div.group") as HTMLElement
 
     fireEvent.dragStart(link.closest("[draggable]") as HTMLElement, { dataTransfer })
-    fireEvent.drop(treeRow, { dataTransfer })
+    fireEvent.drop(folderTile, { dataTransfer })
 
     await waitFor(() => expect(moveMediaFiles).toHaveBeenCalledWith(files.map((entry) => entry.key), PRESS_ID))
+  })
+
+  it("jumps to a folder chosen in the folder picker", async () => {
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null), folder(LOGOS_ID, "Logos", PRESS_ID)])
+    const { onLocationChange } = renderBrowser()
+
+    fireEvent.click(await screen.findByRole("button", { name: "mediaLibrary.nav.jump" }))
+    fireEvent.click(await screen.findByRole("option", { name: /Logos/ }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ folderId: LOGOS_ID, allFolders: false }))
+  })
+
+  it("moves the dragged files to the ancestor whose breadcrumb they are dropped on", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null), folder(LOGOS_ID, "Logos", PRESS_ID)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png")]))
+    renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: LOGOS_ID } })
+    const link = await screen.findByRole("button", { name: "a.png" })
+    const dragged = new Map<string, string>()
+    const dataTransfer = {
+      types: [MEDIA_KEYS_DRAG_TYPE],
+      effectAllowed: "",
+      dropEffect: "",
+      setData: (type: string, value: string) => dragged.set(type, value),
+      getData: (type: string) => dragged.get(type) ?? "",
+    }
+    const crumb = within(screen.getByRole("navigation", { name: "common.breadcrumb.label" })).getByRole("button", { name: "Press" })
+
+    fireEvent.dragStart(link.closest("[draggable]") as HTMLElement, { dataTransfer })
+    fireEvent.drop(crumb, { dataTransfer })
+
+    await waitFor(() => expect(moveMediaFiles).toHaveBeenCalledWith([expect.stringContaining("a.png")], PRESS_ID))
   })
 
   it("passes dropped desktop files and the current folder to onUploadFiles", async () => {
@@ -507,13 +539,14 @@ describe("MediaLibraryBrowser", () => {
     expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: true }))
   })
 
-  it("selecting All files in the tree sets allFolders and clears folder, search, type and unused", async () => {
+  it("choosing All files in the folder picker sets allFolders and clears folder, search, type and unused", async () => {
     vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null)])
     const { onLocationChange } = renderBrowser({
       location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID, search: "logo", type: "image", unused: true },
     })
 
-    fireEvent.click(await screen.findByRole("button", { name: "mediaLibrary.tree.allFiles" }))
+    fireEvent.click(await screen.findByRole("button", { name: "mediaLibrary.nav.jump" }))
+    fireEvent.click(await screen.findByRole("option", { name: /mediaLibrary.tree.allFiles/ }))
 
     expect(onLocationChange).toHaveBeenCalledWith({
       ...DEFAULT_MEDIA_LIBRARY_LOCATION,
@@ -525,15 +558,13 @@ describe("MediaLibraryBrowser", () => {
     })
   })
 
-  it("at an All files location marks All files as the current tree row and not Library, and shows All files as the breadcrumb", async () => {
+  it("at an All files location names All files in the folder picker and as the breadcrumb", async () => {
     vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
 
     renderBrowser({ location: ALL_FILES_LOCATION })
 
     await screen.findByRole("button", { name: "photo.png" })
-    const tree = within(screen.getByRole("navigation", { name: "mediaLibrary.tree.label" }))
-    expect(tree.getByRole("button", { name: "mediaLibrary.tree.allFiles" })).toHaveAttribute("aria-current", "page")
-    expect(tree.getByRole("button", { name: "mediaLibrary.tree.root" })).not.toHaveAttribute("aria-current")
+    expect(screen.getByRole("button", { name: "mediaLibrary.nav.jump" })).toHaveTextContent("mediaLibrary.tree.allFiles")
     expect(screen.getByRole("link", { name: "mediaLibrary.tree.allFiles" })).toHaveAttribute("aria-current", "page")
   })
 
@@ -668,7 +699,7 @@ describe("MediaLibraryBrowser", () => {
 
     renderBrowser({ pick })
 
-    expect(await screen.findByRole("button", { name: "Press" })).toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: /Press/ })).toBeInTheDocument()
     expect(fetchMediaFiles).toHaveBeenCalledWith(DEFAULT_MEDIA_LIBRARY_LOCATION, null, pick.constraint)
   })
 

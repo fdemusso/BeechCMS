@@ -8,7 +8,6 @@ import { toast } from "sonner"
 import { MAX_MEDIA_FOLDER_DEPTH, MEDIA_BULK_LIMIT, type MediaFolder, type MediaLibraryFile } from "@beechcms/core"
 import { Loader } from "@/components/icons"
 import { Button } from "@/components/ui/button"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { isApiError } from "@/lib/http/api-error"
 import { usePermissions } from "@/features/shared"
 import { useFileSelection } from "../hooks/use-file-selection"
@@ -28,7 +27,7 @@ import { MediaFileDetails } from "./media-file-details"
 import { MediaFileGrid } from "./media-file-grid"
 import { MediaFileList } from "./media-file-list"
 import { MediaFolderDialog } from "./media-folder-dialog"
-import { MediaFolderTree } from "./media-folder-tree"
+import { MediaFolderPicker } from "./media-folder-picker"
 import { MediaLibraryBreadcrumb } from "./media-library-breadcrumb"
 import {
   MediaContentSkeleton,
@@ -37,7 +36,6 @@ import {
   MediaLibraryDenied,
   MediaLibraryEmpty,
   MediaNoResults,
-  MediaTreeSkeleton,
   MediaUsageUnavailable,
 } from "./media-library-states"
 import { MediaLibraryToolbar } from "./media-library-toolbar"
@@ -112,7 +110,6 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
   const unusedSummary = filesQuery.data?.pages[0]?.unused ?? undefined
 
   const [viewMode, setViewMode] = useState<MediaLibraryViewMode>(readMediaLibraryViewMode)
-  const [foldersSheetOpen, setFoldersSheetOpen] = useState(false)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   // The file as it was when the panel opened: it stays shown until the usage check says it is gone.
   const [detailSnapshot, setDetailSnapshot] = useState<MediaLibraryFile | null>(null)
@@ -134,12 +131,10 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, files.length])
 
   const openFolder = (folderId: string | null) => {
-    setFoldersSheetOpen(false)
     onLocationChange({ ...location, folderId, allFolders: false, search: "", type: null, unused: false })
   }
 
   const openAllFiles = () => {
-    setFoldersSheetOpen(false)
     onLocationChange({ ...location, folderId: null, allFolders: true, search: "", type: null, unused: false })
   }
 
@@ -222,38 +217,6 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
     if (dropped.length > 0) onUploadFiles(dropped, location.folderId)
   }
 
-  const treeOrganize = organize
-    ? {
-        onRename: (folder: MediaFolder) => setDialog({ kind: "renameFolder", folder }),
-        onMove: (folder: MediaFolder) => setDialog({ kind: "move", target: { kind: "folder", folder } }),
-        onDelete: (folder: MediaFolder) => setDialog({ kind: "deleteFolder", folder }),
-        onDropFiles: (keys: readonly string[], folderId: string | null) => void dropKeys(keys, folderId),
-      }
-    : undefined
-
-  const renderTree = () => {
-    if (foldersQuery.isPending) return <MediaTreeSkeleton />
-    if (foldersQuery.isError) {
-      return (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-status-danger-foreground">{t("mediaLibrary.tree.loadFailed")}</p>
-          <Button variant="ghost" size="sm" onClick={() => void foldersQuery.refetch()}>
-            {t("common.retry")}
-          </Button>
-        </div>
-      )
-    }
-    return (
-      <MediaFolderTree
-        folders={folders}
-        selectedFolderId={location.folderId}
-        onSelect={openFolder}
-        allFiles={{ selected: isAllFilesLocation(location), onSelect: openAllFiles }}
-        organize={treeOrganize}
-      />
-    )
-  }
-
   const renderContent = () => {
     if (filesQuery.isError) {
       const error = filesQuery.error
@@ -309,17 +272,6 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
 
   return (
     <div className="flex gap-6">
-      <aside className="hidden w-64 shrink-0 md:block">{renderTree()}</aside>
-
-      <Sheet open={foldersSheetOpen} onOpenChange={setFoldersSheetOpen}>
-        <SheetContent side="left" className="w-72 p-4">
-          <SheetHeader className="p-0">
-            <SheetTitle>{t("mediaLibrary.toolbar.folders")}</SheetTitle>
-          </SheetHeader>
-          {renderTree()}
-        </SheetContent>
-      </Sheet>
-
       <div
         className="relative flex min-w-0 flex-1 flex-col gap-4"
         onDragOver={handleDesktopDragOver}
@@ -336,7 +288,15 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
           organize={organize && !location.allFolders}
           folderDepthReached={mediaFolderPath(folders, location.folderId).length >= MAX_MEDIA_FOLDER_DEPTH}
           onNewFolder={() => setDialog({ kind: "newFolder" })}
-          onOpenFolders={() => setFoldersSheetOpen(true)}
+          leading={
+            <MediaFolderPicker
+              folders={folders}
+              folderId={location.folderId}
+              allFiles={isAllFilesLocation(location)}
+              onOpenFolder={openFolder}
+              onOpenAllFiles={openAllFiles}
+            />
+          }
           onUploadFiles={onUploadFiles && !pick ? (picked) => onUploadFiles(picked, location.folderId) : undefined}
           types={pick ? constraintTypes(pick.constraint) : undefined}
           showUnused={!pick}
@@ -350,7 +310,16 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
             filtered={filtered}
             allFiles={isAllFilesLocation(location)}
             onNavigate={openFolder}
+            onDropKeys={organize ? (keys, folderId) => void dropKeys(keys, folderId) : undefined}
           />
+        )}
+        {foldersQuery.isError && (
+          <div className="flex items-center gap-2">
+            <p className="text-sm text-status-danger-foreground">{t("mediaLibrary.tree.loadFailed")}</p>
+            <Button variant="ghost" size="sm" onClick={() => void foldersQuery.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </div>
         )}
         {!pick && selection.selected.size > 0 && (
           <MediaSelectionBar

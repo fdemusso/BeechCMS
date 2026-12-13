@@ -8,19 +8,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Skeleton } from "@/components/ui/skeleton"
 import { UploadFilesButton } from "./upload-files-button"
 
-const TREE_SKELETON_KEYS = ["a", "b", "c", "d", "e"] as const
 const GRID_SKELETON_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"] as const
 const LIST_SKELETON_KEYS = GRID_SKELETON_KEYS.slice(0, 8)
-
-export function MediaTreeSkeleton() {
-  return (
-    <div className="flex flex-col gap-2">
-      {TREE_SKELETON_KEYS.map((key) => (
-        <Skeleton key={key} className="h-8 w-full" />
-      ))}
-    </div>
-  )
-}
 
 export function MediaContentSkeleton({ view }: { readonly view: "grid" | "list" }) {
   if (view === "list") {

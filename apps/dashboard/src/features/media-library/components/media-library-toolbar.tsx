@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { MAX_MEDIA_FOLDER_DEPTH, MEDIA_LIBRARY_SEARCH_MAX, MEDIA_LIBRARY_TYPES, type MediaLibraryType } from "@beechcms/core"
 import { Broom, ChevronDown, DocumentUpload, FolderAdd, Grid, Plus, RowVertical, SortV } from "@/components/icons"
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Separator } from "@/components/ui/separator"
 import { SearchBar, ToolbarStrip, useToolbarSearch } from "@/features/content-toolbar"
 import { cn } from "@/lib/utils"
 import { DEFAULT_MEDIA_LIBRARY_LOCATION, MEDIA_LIBRARY_SORT_OPTIONS, type MediaLibraryLocation } from "../lib/media-library-location"
@@ -33,8 +34,8 @@ export interface MediaLibraryToolbarProps {
   /** The current folder is already at the deepest level a folder may have. */
   readonly folderDepthReached: boolean
   readonly onNewFolder: () => void
-  /** Below `md` the tree lives in a sheet opened from here. */
-  readonly onOpenFolders: () => void
+  /** Where the viewer is and how to jump elsewhere: the folder picker, at the start of the left side. */
+  readonly leading?: ReactNode
   /** Present when the viewer holds media:upload: the primary action. The picker has its own upload button and leaves it out. */
   readonly onUploadFiles?: (files: readonly File[]) => void
   /** Types the type filter offers; one type or fewer hides the filter. Defaults to every library type. */
@@ -60,7 +61,7 @@ export function MediaLibraryToolbar({
   organize,
   folderDepthReached,
   onNewFolder,
-  onOpenFolders,
+  leading,
   onUploadFiles,
   types = MEDIA_LIBRARY_TYPES,
   showUnused = true,
@@ -172,9 +173,8 @@ export function MediaLibraryToolbar({
       <div className="flex items-center justify-between gap-2">
         {/* Left: where to look, like the view tabs of the content editor. */}
         <div className="flex min-w-0 items-center gap-1">
-          <Button type="button" variant="outline" size="sm" className="md:hidden" onClick={onOpenFolders}>
-            {t("mediaLibrary.toolbar.folders")}
-          </Button>
+          {leading}
+          {leading && types.length > 1 && <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-5" />}
           {types.length > 1 && (
             <div
               role="tablist"

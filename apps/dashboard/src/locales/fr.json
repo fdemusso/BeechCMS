@@ -2989,6 +2989,12 @@
         "notAccepted": "Non accepté par ce champ"
       }
     },
+    "nav": {
+      "jump": "Aller au dossier",
+      "search": "Rechercher des dossiers",
+      "none": "Aucun dossier trouvé",
+      "subfolders": "Sous-dossiers de {{name}}"
+    },
     "tree": {
       "label": "Dossiers",
       "root": "Médiathèque",

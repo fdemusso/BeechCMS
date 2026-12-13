@@ -2989,6 +2989,12 @@
         "notAccepted": "No lo acepta este campo"
       }
     },
+    "nav": {
+      "jump": "Ir a la carpeta",
+      "search": "Buscar carpetas",
+      "none": "No se encontraron carpetas",
+      "subfolders": "Subcarpetas de {{name}}"
+    },
     "tree": {
       "label": "Carpetas",
       "root": "Biblioteca",
