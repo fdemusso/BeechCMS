@@ -66,7 +66,7 @@ export function MediaFolderPicker({ folders, folderId, allFiles, onOpenFolder, o
           <CommandInput placeholder={t("mediaLibrary.nav.search")} aria-label={t("mediaLibrary.nav.search")} />
           {/* The list itself hides its bar; the ScrollArea owns scrolling so the themed one shows. */}
           <ScrollArea className="max-h-72">
-          <CommandList className="max-h-none overflow-visible p-1.5">
+          <CommandList className="max-h-none overflow-visible p-1.5 pr-3">
             <CommandEmpty>{t("mediaLibrary.nav.none")}</CommandEmpty>
             <CommandItem value={t("mediaLibrary.tree.allFiles")} data-checked={allFiles} onSelect={() => choose(onOpenAllFiles)}>
               <FolderFiles className="size-4" />

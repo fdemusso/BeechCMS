@@ -80,7 +80,7 @@ function SubfoldersMenu({
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56 p-0">
           <ScrollArea className="max-h-72">
-            <div className="p-1">
+            <div className="p-1 pr-3">
               {subfolders.map((child) => (
                 <DropdownMenuItem key={child.id} onSelect={() => onNavigate(child.id)}>
                   <span className="truncate">{child.name}</span>
