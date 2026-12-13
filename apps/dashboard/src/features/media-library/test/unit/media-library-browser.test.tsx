@@ -324,6 +324,31 @@ describe("MediaLibraryBrowser", () => {
     expect(onUploadFiles).toHaveBeenCalledWith([dropped], PRESS_ID)
   })
 
+  it("does not upload a library file dragged onto a folder even when the drag also carries Files", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null)])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png")]))
+    const onUploadFiles = vi.fn()
+    renderBrowser({ onUploadFiles })
+    const link = await screen.findByRole("button", { name: "a.png" })
+    const dragged = new Map<string, string>()
+    const dataTransfer = {
+      types: [MEDIA_KEYS_DRAG_TYPE, "Files"],
+      files: [new File(["data"], "a.png", { type: "image/png" })],
+      effectAllowed: "",
+      dropEffect: "",
+      setData: (type: string, value: string) => dragged.set(type, value),
+      getData: (type: string) => dragged.get(type) ?? "",
+    }
+    const folderCard = (await screen.findAllByText("Press")).map((node) => node.closest("[draggable], div") as HTMLElement).at(-1) as HTMLElement
+
+    fireEvent.dragStart(link.closest("[draggable]") as HTMLElement, { dataTransfer })
+    fireEvent.drop(folderCard, { dataTransfer })
+
+    await waitFor(() => expect(moveMediaFiles).toHaveBeenCalled())
+    expect(onUploadFiles).not.toHaveBeenCalled()
+  })
+
   it("opens the detail panel titled with the file name when a file name is clicked, and opens no link", async () => {
     vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))
     renderBrowser()

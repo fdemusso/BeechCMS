@@ -18,6 +18,7 @@ import { useMediaFiles, useMediaFolders, useMoveMediaFiles } from "../hooks/use-
 import { mediaFolderPath } from "../lib/folder-tree"
 import { canDeleteAnyFile, canDeleteFile, filesNotDeletable } from "../lib/media-delete-access"
 import { mediaErrorCode } from "../lib/media-error"
+import { hasDraggedMediaKeys } from "../lib/media-file-display"
 import { isAllFilesLocation, isFilteredLocation, type MediaLibraryLocation } from "../lib/media-library-location"
 import { constraintTypes, type MediaLibraryConstraint, type MediaPickedFile } from "../lib/media-picker"
 import { readMediaLibraryViewMode, writeMediaLibraryViewMode, type MediaLibraryViewMode } from "../lib/view-mode-storage"
@@ -73,7 +74,9 @@ type DialogState =
 const byFolderName = (a: MediaFolder, b: MediaFolder) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
 const isTypingTarget = (target: EventTarget) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-const carriesDesktopFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes("Files")
+// Chrome adds "Files" when an <img> is dragged, so a library move would read as an upload of its own file.
+const carriesDesktopFiles = (event: DragEvent) =>
+  !hasDraggedMediaKeys(event.dataTransfer) && Array.from(event.dataTransfer.types).includes("Files")
 
 /**
  * The library without page chrome: folder tree, toolbar, listing, selection and dialogs. Controlled by `location`
