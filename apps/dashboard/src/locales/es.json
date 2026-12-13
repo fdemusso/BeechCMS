@@ -3026,7 +3026,7 @@
         "list": "Lista"
       },
       "unused": "Sin usar",
-      "unusedHint": "Archivos que nadie usa: ninguna entrada, plantilla ni foto de perfil"
+      "unusedHint": "Archivos sin entrada ni plantilla"
     },
     "search": {
       "scope": "Resultados de todas las carpetas"
@@ -3210,13 +3210,6 @@
       "notYours_one": "{{count}} archivo seleccionado lo subió otra persona",
       "notYours_other": "{{count}} archivos seleccionados los subió otra persona",
       "notYours_many": "{{count}} archivos seleccionados los subió otra persona"
-    },
-    "storage": {
-      "usage": "{{used}} de {{limit}} gratuitos",
-      "files_one": "{{count}} archivo",
-      "files_other": "{{count}} archivos",
-      "files_many": "{{count}} archivos",
-      "meter": "Parte de la cuota gratuita ({{limit}})"
     },
     "picker": {
       "titleMultiple": "Añadir desde la biblioteca",

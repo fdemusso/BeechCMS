@@ -3026,7 +3026,7 @@
         "list": "Liste"
       },
       "unused": "Inutilisés",
-      "unusedHint": "Fichiers que rien n'utilise : aucune entrée, aucun modèle, aucune photo de profil"
+      "unusedHint": "Fichiers sans entrée ni modèle"
     },
     "search": {
       "scope": "Résultats de tous les dossiers"
@@ -3210,13 +3210,6 @@
       "notYours_one": "{{count}} fichier sélectionné a été importé par quelqu'un d'autre",
       "notYours_other": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre",
       "notYours_many": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre"
-    },
-    "storage": {
-      "usage": "{{used}} sur {{limit}} gratuits",
-      "files_one": "{{count}} fichier",
-      "files_other": "{{count}} fichiers",
-      "files_many": "{{count}} fichiers",
-      "meter": "Part du quota gratuit ({{limit}})"
     },
     "picker": {
       "titleMultiple": "Ajouter depuis la médiathèque",

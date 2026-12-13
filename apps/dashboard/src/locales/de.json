@@ -3008,7 +3008,7 @@
         "list": "Liste"
       },
       "unused": "Ungenutzt",
-      "unusedHint": "Dateien, die nichts verwendet: kein Eintrag, keine Vorlage, kein Profilbild"
+      "unusedHint": "Dateien ohne Eintrag oder Vorlage"
     },
     "search": {
       "scope": "Ergebnisse aus allen Ordnern"
@@ -3180,12 +3180,6 @@
       "tooMany": "Lösche bis zu {{max}} Dateien auf einmal",
       "notYours_one": "{{count}} ausgewählte Datei wurde von jemand anderem hochgeladen",
       "notYours_other": "{{count}} ausgewählte Dateien wurden von jemand anderem hochgeladen"
-    },
-    "storage": {
-      "usage": "{{used}} von {{limit}} kostenlos",
-      "files_one": "{{count}} Datei",
-      "files_other": "{{count}} Dateien",
-      "meter": "Anteil am kostenlosen Kontingent ({{limit}})"
     },
     "picker": {
       "titleMultiple": "Aus Bibliothek hinzufügen",

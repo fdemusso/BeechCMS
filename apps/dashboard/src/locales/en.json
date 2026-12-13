@@ -3008,7 +3008,7 @@
         "list": "List"
       },
       "unused": "Unused",
-      "unusedHint": "Files nothing uses: no entry, template or profile picture"
+      "unusedHint": "Files no entry or template uses"
     },
     "search": {
       "scope": "Results from all folders"
@@ -3180,12 +3180,6 @@
       "tooMany": "Delete up to {{max}} files at a time",
       "notYours_one": "{{count}} selected file was uploaded by someone else",
       "notYours_other": "{{count}} selected files were uploaded by someone else"
-    },
-    "storage": {
-      "usage": "{{used}} of {{limit}} free allowance",
-      "files_one": "{{count}} file",
-      "files_other": "{{count}} files",
-      "meter": "Share of the free allowance ({{limit}})"
     },
     "picker": {
       "titleMultiple": "Add from library",

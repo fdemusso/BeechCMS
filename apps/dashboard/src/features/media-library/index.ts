@@ -10,7 +10,6 @@ export {
 } from "./components/media-library-browser"
 export { MediaPickerDialog } from "./components/media-picker-dialog"
 export { MediaLibraryDenied } from "./components/media-library-states"
-export { MediaStorageMeter } from "./components/media-storage-meter"
 export { MediaUploadPanel } from "./components/media-upload-panel"
 export { UploadFilesButton } from "./components/upload-files-button"
 export {

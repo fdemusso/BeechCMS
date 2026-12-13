@@ -3008,7 +3008,7 @@
         "list": "Elenco"
       },
       "unused": "Inutilizzati",
-      "unusedHint": "File che nessuno usa: nessun contenuto, template o immagine del profilo"
+      "unusedHint": "File non usati da contenuti o template"
     },
     "search": {
       "scope": "Risultati da tutte le cartelle"
@@ -3180,12 +3180,6 @@
       "tooMany": "Elimina fino a {{max}} file alla volta",
       "notYours_one": "{{count}} file selezionato è stato caricato da un altro utente",
       "notYours_other": "{{count}} file selezionati sono stati caricati da un altro utente"
-    },
-    "storage": {
-      "usage": "{{used}} di {{limit}} gratuiti",
-      "files_one": "{{count}} file",
-      "files_other": "{{count}} file",
-      "meter": "Quota della soglia gratuita ({{limit}})"
     },
     "picker": {
       "titleMultiple": "Aggiungi dalla libreria",

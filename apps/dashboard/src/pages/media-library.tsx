@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next"
 import {
   MediaLibraryBrowser,
   MediaLibraryDenied,
-  MediaStorageMeter,
   MediaUploadPanel,
   parseMediaLibraryLocation,
   toMediaLibrarySearchParams,
@@ -56,11 +55,6 @@ export function MediaLibraryPage() {
           title={title}
           description={t("mediaLibrary.page.description")}
         />
-        {canGlobally("view_analytics") && (
-          <div className="mb-6">
-            <MediaStorageMeter />
-          </div>
-        )}
         {queue.items.length > 0 && (
           <div className="mb-6">
             <MediaUploadPanel queue={queue} />
