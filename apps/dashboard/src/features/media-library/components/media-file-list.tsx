@@ -13,7 +13,7 @@ import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
 import { draggedKeysFor, useFolderPathLabel, type MediaContentViewProps } from "./media-file-grid"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
 import { useMediaKeysDropTarget } from "./media-folder-tree"
-import { MediaItemMenu } from "./media-item-menu"
+import { MediaItemContextMenu, MediaItemMenu } from "./media-item-menu"
 
 const HEADER_CLASS = "bg-muted text-xs font-medium text-muted-foreground"
 
@@ -40,7 +40,8 @@ function FolderRow({
 }) {
   const { t } = useTranslation()
   const drop = useMediaKeysDropTarget(organize ? onDropKeys : undefined)
-  return (
+  const deleteDisabledReason = folder.fileCount > 0 || hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined
+  const row = (
     <TableRow {...drop.handlers} className={cn("group hover:bg-muted/50", drop.isOver && "bg-muted-strong")}>
       <TableCell colSpan={columnCount - 1}>
         <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-3 text-left">
@@ -58,11 +59,17 @@ function FolderRow({
             onRename={onRename}
             onMove={onMove}
             onDelete={onDelete}
-            deleteDisabledReason={folder.fileCount > 0 || hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined}
+            deleteDisabledReason={deleteDisabledReason}
           />
         )}
       </TableCell>
     </TableRow>
+  )
+  if (!organize) return row
+  return (
+    <MediaItemContextMenu onRename={onRename} onMove={onMove} onDelete={onDelete} deleteDisabledReason={deleteDisabledReason}>
+      {row}
+    </MediaItemContextMenu>
   )
 }
 
@@ -120,7 +127,7 @@ export function MediaFileList({
         {files.map((file) => {
           const selected = selection.selected.has(file.key)
           const onDelete = deleteHandlerFor(file)
-          return (
+          const row = (
             <TableRow
               key={file.key}
               draggable={organize}
@@ -196,6 +203,17 @@ export function MediaFileList({
                 )}
               </TableCell>
             </TableRow>
+          )
+          return (
+            <MediaItemContextMenu
+              key={file.key}
+              onRename={organize ? () => onRenameFile(file) : undefined}
+              onMove={organize ? () => onMoveFile(file) : undefined}
+              onDelete={onDelete}
+              deleteLabel={t("mediaLibrary.actions.delete")}
+            >
+              {row}
+            </MediaItemContextMenu>
           )
         })}
       </TableBody>

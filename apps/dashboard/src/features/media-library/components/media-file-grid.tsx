@@ -11,7 +11,7 @@ import type { FileSelection } from "../hooks/use-file-selection"
 import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
 import { useMediaKeysDropTarget } from "./media-folder-tree"
-import { MediaItemMenu } from "./media-item-menu"
+import { MediaItemContextMenu, MediaItemMenu } from "./media-item-menu"
 
 /** What the grid and the list both render and report: one contract, two layouts. */
 export interface MediaContentViewProps {
@@ -69,7 +69,8 @@ export function FolderTile({
 }) {
   const { t } = useTranslation()
   const drop = useMediaKeysDropTarget(organize ? onDropKeys : undefined)
-  return (
+  const deleteDisabledReason = folder.fileCount > 0 || hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined
+  const tile = (
     <div
       {...drop.handlers}
       className={cn(
@@ -92,10 +93,16 @@ export function FolderTile({
           onRename={onRename}
           onMove={onMove}
           onDelete={onDelete}
-          deleteDisabledReason={folder.fileCount > 0 || hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined}
+          deleteDisabledReason={deleteDisabledReason}
         />
       )}
     </div>
+  )
+  if (!organize) return tile
+  return (
+    <MediaItemContextMenu onRename={onRename} onMove={onMove} onDelete={onDelete} deleteDisabledReason={deleteDisabledReason}>
+      {tile}
+    </MediaItemContextMenu>
   )
 }
 
@@ -125,7 +132,7 @@ function FileTile({
   const selected = selection.selected.has(file.key)
   const selecting = selection.selected.size > 0
 
-  return (
+  const tile = (
     <div
       draggable={organize}
       onDragStart={(event) => startMediaKeysDrag(event.dataTransfer, draggedKeysFor(file, selection))}
@@ -184,6 +191,16 @@ function FileTile({
         )}
       </div>
     </div>
+  )
+  return (
+    <MediaItemContextMenu
+      onRename={organize ? onRename : undefined}
+      onMove={organize ? onMove : undefined}
+      onDelete={onDelete}
+      deleteLabel={t("mediaLibrary.actions.delete")}
+    >
+      {tile}
+    </MediaItemContextMenu>
   )
 }
 

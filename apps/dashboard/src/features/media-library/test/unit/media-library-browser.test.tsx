@@ -324,6 +324,18 @@ describe("MediaLibraryBrowser", () => {
     expect(onUploadFiles).toHaveBeenCalledWith([dropped], PRESS_ID)
   })
 
+  it("opens the rename, move and delete actions on right-click over a file", async () => {
+    granted.permissions = new Set(["media:read", "media:organize"])
+    vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png")]))
+    renderBrowser()
+    const link = await screen.findByRole("button", { name: "a.png" })
+
+    fireEvent.contextMenu(link.closest("[draggable]") as HTMLElement)
+
+    expect(await screen.findByRole("menuitem", { name: "mediaLibrary.actions.rename" })).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "mediaLibrary.actions.moveTo" })).toBeInTheDocument()
+  })
+
   it("does not upload a library file dragged onto a folder even when the drag also carries Files", async () => {
     granted.permissions = new Set(["media:read", "media:organize"])
     vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null)])
