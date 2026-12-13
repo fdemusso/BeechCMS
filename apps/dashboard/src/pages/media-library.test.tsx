@@ -95,12 +95,11 @@ describe("MediaLibraryPage", () => {
     expect(state.browserProps?.onUploadFiles).toBeUndefined()
   })
 
-  it("renders the Upload button and passes onUploadFiles with media:upload", () => {
+  it("passes onUploadFiles to the browser with media:upload", () => {
     state.permissions = new Set(["media:read", "media:upload"])
 
     renderPage()
 
-    expect(screen.getByRole("button", { name: "mediaLibrary.upload.button" })).toBeInTheDocument()
     expect(state.browserProps?.onUploadFiles).toBeTypeOf("function")
   })
 

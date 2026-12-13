@@ -337,6 +337,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
           folderDepthReached={mediaFolderPath(folders, location.folderId).length >= MAX_MEDIA_FOLDER_DEPTH}
           onNewFolder={() => setDialog({ kind: "newFolder" })}
           onOpenFolders={() => setFoldersSheetOpen(true)}
+          onUploadFiles={onUploadFiles && !pick ? (picked) => onUploadFiles(picked, location.folderId) : undefined}
           types={pick ? constraintTypes(pick.constraint) : undefined}
           showUnused={!pick}
         />

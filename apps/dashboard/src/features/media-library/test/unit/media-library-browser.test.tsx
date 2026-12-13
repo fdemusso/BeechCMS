@@ -183,7 +183,24 @@ describe("MediaLibraryBrowser", () => {
 
     await screen.findByText("mediaLibrary.empty.library.title")
 
-    expect(screen.getByRole("button", { name: "mediaLibrary.upload.button" })).toBeInTheDocument()
+    // The toolbar's primary action and the empty state's own call to action.
+    expect(screen.getAllByRole("button", { name: "mediaLibrary.upload.button" })).toHaveLength(2)
+  })
+
+  it("narrows the listing to a type when its tab is chosen", async () => {
+    const { onLocationChange } = renderBrowser()
+
+    fireEvent.click(await screen.findByRole("tab", { name: "mediaLibrary.toolbar.type.image" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ type: "image" }))
+  })
+
+  it("turns the Unused filter on from its toolbar button", async () => {
+    const { onLocationChange } = renderBrowser()
+
+    fireEvent.click(await screen.findByRole("button", { name: "mediaLibrary.toolbar.unused" }))
+
+    expect(onLocationChange).toHaveBeenCalledWith(expect.objectContaining({ unused: true }))
   })
 
   it("shows the no-results state and resets search and type with Clear search and filters", async () => {
@@ -317,9 +334,9 @@ describe("MediaLibraryBrowser", () => {
     const onUploadFiles = vi.fn()
     const dropped = new File(["data"], "new.png", { type: "image/png" })
     renderBrowser({ location: { ...DEFAULT_MEDIA_LIBRARY_LOCATION, folderId: PRESS_ID }, onUploadFiles })
-    const search = await screen.findByRole("textbox", { name: "mediaLibrary.toolbar.search" })
+    const dropZoneChild = await screen.findByRole("tablist", { name: "mediaLibrary.toolbar.type.label" })
 
-    fireEvent.drop(search, { dataTransfer: { types: ["Files"], files: [dropped] } })
+    fireEvent.drop(dropZoneChild, { dataTransfer: { types: ["Files"], files: [dropped] } })
 
     expect(onUploadFiles).toHaveBeenCalledWith([dropped], PRESS_ID)
   })
@@ -512,9 +529,9 @@ describe("MediaLibraryBrowser", () => {
     const onUploadFiles = vi.fn()
     const dropped = new File(["data"], "new.png", { type: "image/png" })
     renderBrowser({ location: ALL_FILES_LOCATION, onUploadFiles })
-    const search = await screen.findByRole("textbox", { name: "mediaLibrary.toolbar.search" })
+    const dropZoneChild = await screen.findByRole("tablist", { name: "mediaLibrary.toolbar.type.label" })
 
-    fireEvent.drop(search, { dataTransfer: { types: ["Files"], files: [dropped] } })
+    fireEvent.drop(dropZoneChild, { dataTransfer: { types: ["Files"], files: [dropped] } })
 
     expect(onUploadFiles).toHaveBeenCalledWith([dropped], null)
   })
@@ -600,7 +617,7 @@ describe("MediaLibraryBrowser", () => {
 
     await screen.findByRole("button", { name: "photo.png" })
 
-    expect(screen.getByRole("combobox", { name: "mediaLibrary.toolbar.type.label" })).toBeInTheDocument()
+    expect(screen.getByRole("tablist", { name: "mediaLibrary.toolbar.type.label" })).toBeInTheDocument()
   })
 
   it("in pick mode lists folder entries and sends accept and maxBytes with the listing", async () => {

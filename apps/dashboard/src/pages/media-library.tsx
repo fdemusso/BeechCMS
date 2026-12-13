@@ -10,7 +10,6 @@ import {
   MediaLibraryDenied,
   MediaStorageMeter,
   MediaUploadPanel,
-  UploadFilesButton,
   parseMediaLibraryLocation,
   toMediaLibrarySearchParams,
   useMediaUploadQueue,
@@ -56,7 +55,6 @@ export function MediaLibraryPage() {
           className="mb-6"
           title={title}
           description={t("mediaLibrary.page.description")}
-          actions={canUpload ? <UploadFilesButton onFiles={(files) => queue.add(files, location.folderId)} /> : undefined}
         />
         {canGlobally("view_analytics") && (
           <div className="mb-6">
