@@ -3134,11 +3134,14 @@
       "summary_other": "{{count}} ungenutzte Dateien in allen Ordnern · {{size}}"
     },
     "details": {
+      "title": "Details",
       "copyLink": "Link kopieren",
       "copied": "Link kopiert",
       "copyFailed": "Der Link konnte nicht kopiert werden",
       "download": "Herunterladen",
       "facts": {
+        "dimensions": "Abmessungen",
+        "link": "Link",
         "type": "Typ",
         "size": "Größe",
         "uploaded": "Hochgeladen",

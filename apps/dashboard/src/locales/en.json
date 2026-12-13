@@ -3134,11 +3134,14 @@
       "summary_other": "{{count}} unused files across all folders · {{size}}"
     },
     "details": {
+      "title": "Details",
       "copyLink": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Couldn't copy the link",
       "download": "Download",
       "facts": {
+        "dimensions": "Dimensions",
+        "link": "Link",
         "type": "Type",
         "size": "Size",
         "uploaded": "Uploaded",

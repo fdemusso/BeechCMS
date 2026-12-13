@@ -3134,11 +3134,14 @@
       "summary_other": "{{count}} file inutilizzati in tutte le cartelle · {{size}}"
     },
     "details": {
+      "title": "Dettagli",
       "copyLink": "Copia link",
       "copied": "Link copiato",
       "copyFailed": "Impossibile copiare il link",
       "download": "Scarica",
       "facts": {
+        "dimensions": "Dimensioni",
+        "link": "Link",
         "type": "Tipo",
         "size": "Dimensione",
         "uploaded": "Caricato",

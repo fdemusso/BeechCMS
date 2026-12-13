@@ -3160,11 +3160,14 @@
       "summary_many": "{{count}} fichiers inutilisés dans tous les dossiers · {{size}}"
     },
     "details": {
+      "title": "Détails",
       "copyLink": "Copier le lien",
       "copied": "Lien copié",
       "copyFailed": "Impossible de copier le lien",
       "download": "Télécharger",
       "facts": {
+        "dimensions": "Dimensions",
+        "link": "Lien",
         "type": "Type",
         "size": "Taille",
         "uploaded": "Importé",

@@ -3160,11 +3160,14 @@
       "summary_many": "{{count}} archivos sin usar en todas las carpetas · {{size}}"
     },
     "details": {
+      "title": "Detalles",
       "copyLink": "Copiar enlace",
       "copied": "Enlace copiado",
       "copyFailed": "No se pudo copiar el enlace",
       "download": "Descargar",
       "facts": {
+        "dimensions": "Dimensiones",
+        "link": "Enlace",
         "type": "Tipo",
         "size": "Tamaño",
         "uploaded": "Subido",

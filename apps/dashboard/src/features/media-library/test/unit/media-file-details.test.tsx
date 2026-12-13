@@ -132,6 +132,18 @@ describe("MediaFileDetails", () => {
     await screen.findByText("mediaLibrary.usage.none")
   })
 
+  it("shows the pixel dimensions once the image has loaded", async () => {
+    renderDetails(file())
+    const image = document.querySelector("img") as HTMLImageElement
+    Object.defineProperty(image, "naturalWidth", { value: 1920 })
+    Object.defineProperty(image, "naturalHeight", { value: 1080 })
+
+    fireEvent.load(image)
+
+    expect(await screen.findByText("1920 × 1080 px")).toBeInTheDocument()
+    await screen.findByText("mediaLibrary.usage.none")
+  })
+
   it("renders a PDF as the document icon with no iframe, image, video or audio", async () => {
     renderDetails(file({ type: "document", mimeType: "application/pdf", name: "brief.pdf" }))
 
