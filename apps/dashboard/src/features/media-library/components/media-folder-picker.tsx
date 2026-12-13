@@ -9,6 +9,7 @@ import { ChevronDown, Folder, FolderFiles } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { buildMediaFolderTree, type MediaFolderNode } from "../lib/folder-tree"
 
 export interface MediaFolderPickerProps {
@@ -63,7 +64,9 @@ export function MediaFolderPicker({ folders, folderId, allFiles, onOpenFolder, o
       <PopoverContent align="start" className="w-80 p-0">
         <Command>
           <CommandInput placeholder={t("mediaLibrary.nav.search")} aria-label={t("mediaLibrary.nav.search")} />
-          <CommandList className="p-1.5">
+          {/* The list itself hides its bar; the ScrollArea owns scrolling so the themed one shows. */}
+          <ScrollArea className="max-h-72">
+          <CommandList className="max-h-none overflow-visible p-1.5">
             <CommandEmpty>{t("mediaLibrary.nav.none")}</CommandEmpty>
             <CommandItem value={t("mediaLibrary.tree.allFiles")} data-checked={allFiles} onSelect={() => choose(onOpenAllFiles)}>
               <FolderFiles className="size-4" />
@@ -93,6 +96,7 @@ export function MediaFolderPicker({ folders, folderId, allFiles, onOpenFolder, o
               </CommandItem>
             ))}
           </CommandList>
+          </ScrollArea>
         </Command>
       </PopoverContent>
     </Popover>

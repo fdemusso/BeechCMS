@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import type { MediaFolder } from "@beechcms/core"
 import { ArrowRight2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
@@ -77,12 +78,16 @@ function SubfoldersMenu({
             <ArrowRight2 className="size-3.5" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-h-72 w-56">
-          {subfolders.map((child) => (
-            <DropdownMenuItem key={child.id} onSelect={() => onNavigate(child.id)}>
-              <span className="truncate">{child.name}</span>
-            </DropdownMenuItem>
-          ))}
+        <DropdownMenuContent align="start" className="w-56 p-0">
+          <ScrollArea className="max-h-72">
+            <div className="p-1">
+              {subfolders.map((child) => (
+                <DropdownMenuItem key={child.id} onSelect={() => onNavigate(child.id)}>
+                  <span className="truncate">{child.name}</span>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          </ScrollArea>
         </DropdownMenuContent>
       </DropdownMenu>
     </BreadcrumbItem>
