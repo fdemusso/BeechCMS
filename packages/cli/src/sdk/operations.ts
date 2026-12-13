@@ -54,6 +54,15 @@ export const SDK_OPERATIONS = {
     update: 'views.update',
     delete: 'views.delete',
   },
+  entrytemplates: {
+    list: 'entrytemplates.list',
+    create: 'entrytemplates.create',
+    get: 'entrytemplates.get',
+    update: 'entrytemplates.update',
+    delete: 'entrytemplates.delete',
+    prefill: 'entrytemplates.prefill',
+    createEntry: 'entrytemplates.createEntry',
+  },
   seeds: {
     list: 'seeds.list',
     get: 'seeds.get',
