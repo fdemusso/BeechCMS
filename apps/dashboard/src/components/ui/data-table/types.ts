@@ -114,6 +114,13 @@ export interface DataTableProps<TData, TValue> {
   onColumnOrderChange?: (order: string[]) => void
   /** Densità righe (default: "normal"). */
   density?: TableDensity
+  /** Drops the footer (page controls and selection counter) for lists that load more rows on their own. */
+  hideFooter?: boolean
+  /**
+   * Extra attributes for a data row (drag source, drop target, click). Spread after the table's own handlers, so a
+   * handler given here replaces the table's for that row. Feature-agnostic: the table never reads them.
+   */
+  getRowProps?: (row: TData) => React.HTMLAttributes<HTMLTableRowElement> | undefined
   /** Single-click activation of a cell value (e.g. click-to-copy). Receives the cell element so callers can read what it displays. Feature-agnostic. */
   onCellActivate?: (columnId: string, row: TData, cell: HTMLElement) => void
   /** Column ids that must NOT trigger onCellActivate (interactive columns). */

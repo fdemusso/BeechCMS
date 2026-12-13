@@ -130,6 +130,47 @@ describe("MediaLibraryBrowser", () => {
     expect(localStorage.getItem("beech_media_library_view")).toBe("list")
   })
 
+  describe("in the list view", () => {
+    beforeEach(() => {
+      localStorage.setItem("beech_media_library_view", "list")
+    })
+
+    it("moves a file dragged onto a folder row to that folder", async () => {
+      granted.permissions = new Set(["media:read", "media:organize"])
+      vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3)])
+      vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png")]))
+      renderBrowser()
+      const fileRow = (await screen.findByRole("button", { name: "a.png" })).closest("tr") as HTMLElement
+      const folderRow = within(screen.getByRole("table")).getByRole("button", { name: /Press/ }).closest("tr") as HTMLElement
+      const dragged = new Map<string, string>()
+      const dataTransfer = {
+        types: [MEDIA_KEYS_DRAG_TYPE, "Files"],
+        effectAllowed: "",
+        dropEffect: "",
+        setData: (type: string, value: string) => dragged.set(type, value),
+        getData: (type: string) => dragged.get(type) ?? "",
+      }
+
+      fireEvent.dragStart(fileRow, { dataTransfer })
+      fireEvent.drop(folderRow, { dataTransfer })
+
+      await waitFor(() => expect(moveMediaFiles).toHaveBeenCalledWith([expect.stringContaining("a.png")], PRESS_ID))
+    })
+
+    it("opens the row actions on right-click and selects a file when its row is clicked", async () => {
+      granted.permissions = new Set(["media:read", "media:organize"])
+      vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("a.png")]))
+      renderBrowser()
+      const fileRow = (await screen.findByRole("button", { name: "a.png" })).closest("tr") as HTMLElement
+
+      fireEvent.click(fileRow)
+      await waitFor(() => expect(screen.getAllByRole("checkbox", { checked: true }).length).toBeGreaterThan(0))
+      fireEvent.contextMenu(within(fileRow).getByText("mediaLibrary.toolbar.type.image"))
+
+      expect(await screen.findByRole("menuitem", { name: "mediaLibrary.actions.rename" })).toBeInTheDocument()
+    })
+  })
+
   it("lists child folders with their file count before the files when not filtered", async () => {
     vi.mocked(fetchMediaFolders).mockResolvedValue([folder(PRESS_ID, "Press", null, 3)])
     vi.mocked(fetchMediaFiles).mockResolvedValue(listing([file("photo.png")]))

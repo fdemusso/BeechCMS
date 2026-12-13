@@ -2,77 +2,51 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useMemo, type DragEvent, type HTMLAttributes, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import type { MediaFolder } from "@beechcms/core"
+import type { ColumnDef, VisibilityState } from "@tanstack/react-table"
+import type { MediaFolder, MediaLibraryFile } from "@beechcms/core"
 import { Folder } from "@/components/icons"
 import { Checkbox } from "@/components/ui/checkbox"
+import { DataTable } from "@/components/ui/data-table"
 import { RelativeTime } from "@/components/ui/relative-time"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
+import { formatMediaBytes, hasDraggedMediaKeys, readDraggedMediaKeys, startMediaKeysDrag } from "../lib/media-file-display"
 import { draggedKeysFor, useFolderPathLabel, type MediaContentViewProps } from "./media-file-grid"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
-import { useMediaKeysDropTarget } from "./media-folder-tree"
-import { MediaItemContextMenu, MediaItemMenu } from "./media-item-menu"
+import { MediaItemContextItems, MediaItemMenu } from "./media-item-menu"
 
-const HEADER_CLASS = "bg-muted text-xs font-medium text-muted-foreground"
+/** Folders and files share one table: a row is one or the other. */
+type MediaListRow =
+  | { readonly kind: "folder"; readonly id: string; readonly folder: MediaFolder; readonly hasChildren: boolean }
+  | { readonly kind: "file"; readonly id: string; readonly file: MediaLibraryFile }
 
-function FolderRow({
-  folder,
-  hasChildren,
-  columnCount,
-  organize,
-  onOpen,
-  onRename,
-  onMove,
-  onDelete,
-  onDropKeys,
-}: {
-  readonly folder: MediaFolder
-  readonly hasChildren: boolean
-  readonly columnCount: number
-  readonly organize: boolean
-  readonly onOpen: () => void
-  readonly onRename: () => void
-  readonly onMove: () => void
-  readonly onDelete: () => void
-  readonly onDropKeys: (keys: readonly string[]) => void
-}) {
-  const { t } = useTranslation()
-  const drop = useMediaKeysDropTarget(organize ? onDropKeys : undefined)
-  const deleteDisabledReason = folder.fileCount > 0 || hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined
-  const row = (
-    <TableRow {...drop.handlers} className={cn("group hover:bg-muted/50", drop.isOver && "bg-muted-strong")}>
-      <TableCell colSpan={columnCount - 1}>
-        <button type="button" onClick={onOpen} className="flex cursor-pointer items-center gap-3 text-left">
-          <Folder className="size-5 shrink-0 text-muted-foreground" />
-          <span className="text-sm font-medium">{folder.name}</span>
-          <span className="text-xs text-muted-foreground">
-            {t("mediaLibrary.folder.fileCount", { count: folder.fileCount })}
-          </span>
-        </button>
-      </TableCell>
-      <TableCell>
-        {organize && (
-          <MediaItemMenu
-            className="opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-            onRename={onRename}
-            onMove={onMove}
-            onDelete={onDelete}
-            deleteDisabledReason={deleteDisabledReason}
-          />
-        )}
-      </TableCell>
-    </TableRow>
-  )
-  if (!organize) return row
-  return (
-    <MediaItemContextMenu onRename={onRename} onMove={onMove} onDelete={onDelete} deleteDisabledReason={deleteDisabledReason}>
-      {row}
-    </MediaItemContextMenu>
-  )
+const CELL_TEXT_CLASS = "block truncate text-sm text-muted-foreground"
+// Set by the drop handlers on the row itself, so highlighting a target never re-renders the table.
+const DROP_OVER_CLASS = "data-[drop-over=true]:bg-muted-strong"
+
+function folderDropProps(onDropKeys: (keys: readonly string[]) => void): HTMLAttributes<HTMLTableRowElement> {
+  return {
+    onDragOver: (event: DragEvent<HTMLTableRowElement>) => {
+      if (!hasDraggedMediaKeys(event.dataTransfer)) return
+      event.preventDefault()
+      event.dataTransfer.dropEffect = "move"
+      event.currentTarget.dataset.dropOver = "true"
+    },
+    onDragLeave: (event: DragEvent<HTMLTableRowElement>) => {
+      delete event.currentTarget.dataset.dropOver
+    },
+    onDrop: (event: DragEvent<HTMLTableRowElement>) => {
+      if (!hasDraggedMediaKeys(event.dataTransfer)) return
+      event.preventDefault()
+      delete event.currentTarget.dataset.dropOver
+      const keys = readDraggedMediaKeys(event.dataTransfer)
+      if (keys.length > 0) onDropKeys(keys)
+    },
+  }
 }
 
+/** The library as a DataTable: the same frame, header, density and row menus as the content table. */
 export function MediaFileList({
   folders,
   foldersWithChildren,
@@ -92,131 +66,251 @@ export function MediaFileList({
 }: MediaContentViewProps) {
   const { t, i18n } = useTranslation()
   const folderPathLabel = useFolderPathLabel()
-  // checkbox, name, type, size, usage, uploaded, [folder], menu
-  const columnCount = filtered ? 8 : 7
 
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow className={HEADER_CLASS}>
-          <TableHead className="w-10" />
-          <TableHead>{t("mediaLibrary.list.columns.name")}</TableHead>
-          <TableHead>{t("mediaLibrary.list.columns.type")}</TableHead>
-          <TableHead>{t("mediaLibrary.list.columns.size")}</TableHead>
-          <TableHead>{t("mediaLibrary.list.columns.usage")}</TableHead>
-          <TableHead>{t("mediaLibrary.list.columns.uploaded")}</TableHead>
-          {filtered && <TableHead>{t("mediaLibrary.list.columns.folder")}</TableHead>}
-          <TableHead className="w-10" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {folders.map((folder) => (
-          <FolderRow
-            key={folder.id}
-            folder={folder}
-            hasChildren={foldersWithChildren.has(folder.id)}
-            columnCount={columnCount}
-            organize={organize}
-            onOpen={() => onOpenFolder(folder.id)}
-            onRename={() => onRenameFolder(folder)}
-            onMove={() => onMoveFolder(folder)}
-            onDelete={() => onDeleteFolder(folder)}
-            onDropKeys={(keys) => onDropKeys(keys, folder.id)}
+  const rows = useMemo<MediaListRow[]>(
+    () => [
+      ...folders.map((folder): MediaListRow => ({ kind: "folder", id: folder.id, folder, hasChildren: foldersWithChildren.has(folder.id) })),
+      ...files.map((file): MediaListRow => ({ kind: "file", id: file.key, file })),
+    ],
+    [folders, foldersWithChildren, files],
+  )
+
+  const folderNotEmptyReason = (row: Extract<MediaListRow, { kind: "folder" }>) =>
+    row.folder.fileCount > 0 || row.hasChildren ? t("mediaLibrary.folder.notEmpty") : undefined
+
+  const columns = useMemo<ColumnDef<MediaListRow>[]>(() => {
+    const allSelected = files.length > 0 && files.every((file) => selection.selected.has(file.key))
+    const fileOnly = (render: (file: MediaLibraryFile) => ReactNode) => ({ row }: { row: { original: MediaListRow } }) =>
+      row.original.kind === "file" ? render(row.original.file) : null
+
+    return [
+      {
+        id: "select",
+        size: 40,
+        enableResizing: false,
+        enableSorting: false,
+        enableHiding: false,
+        header: () =>
+          files.length > 0 ? (
+            <Checkbox
+              checked={allSelected}
+              onCheckedChange={() => (allSelected ? selection.clear() : selection.selectAll(files.map((file) => file.key)))}
+              aria-label={t("common.selectAll")}
+            />
+          ) : null,
+        cell: fileOnly((file) => (
+          <Checkbox
+            checked={selection.selected.has(file.key)}
+            aria-label={t("mediaLibrary.file.select", { name: file.name })}
+            onClick={(event) => {
+              event.stopPropagation()
+              selection.toggle(file.key, { range: event.shiftKey })
+            }}
           />
-        ))}
-        {files.map((file) => {
-          const selected = selection.selected.has(file.key)
-          const onDelete = deleteHandlerFor(file)
-          const row = (
-            <TableRow
-              key={file.key}
-              draggable={organize}
-              onDragStart={(event) => startMediaKeysDrag(event.dataTransfer, draggedKeysFor(file, selection))}
-              onClick={(event) => selection.toggle(file.key, { range: event.shiftKey })}
-              className={cn("group cursor-pointer hover:bg-muted/50", selected && "bg-muted")}
-            >
-              <TableCell>
-                <Checkbox
-                  checked={selected}
-                  aria-label={t("mediaLibrary.file.select", { name: file.name })}
-                  onClick={(event) => {
-                    event.stopPropagation()
-                    selection.toggle(file.key, { range: event.shiftKey })
-                  }}
-                />
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-3">
-                  <MediaFileThumbnail file={file} className="size-8 shrink-0 rounded-control" />
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onOpenFile(file)
-                    }}
-                    className="cursor-pointer truncate text-left text-sm font-medium hover:underline"
-                  >
-                    {file.name}
-                  </button>
-                </div>
-              </TableCell>
-              <TableCell className="text-sm text-muted-foreground">{t(`mediaLibrary.toolbar.type.${file.type}`)}</TableCell>
-              <TableCell className="text-sm text-muted-foreground">{formatMediaBytes(file.sizeBytes, i18n.language)}</TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                {file.usageCount === null ? (
-                  <>
-                    <span aria-hidden>—</span>
-                    <span className="sr-only">{t("mediaLibrary.list.usageUnknown")}</span>
-                  </>
-                ) : file.usageCount === 0 ? (
-                  t("mediaLibrary.list.unused")
-                ) : (
-                  t("mediaLibrary.list.usageCount", { count: file.usageCount })
-                )}
-              </TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                <RelativeTime value={file.createdAt} />
-              </TableCell>
-              {filtered && (
-                <TableCell>
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      onOpenFolder(file.folderId)
-                    }}
-                    className="cursor-pointer text-sm text-muted-foreground hover:underline"
-                  >
-                    {folderPathLabel(file)}
-                  </button>
-                </TableCell>
-              )}
-              <TableCell>
-                {(organize || onDelete) && (
-                  <MediaItemMenu
-                    className="opacity-0 group-hover:opacity-100 focus-within:opacity-100"
-                    onRename={organize ? () => onRenameFile(file) : undefined}
-                    onMove={organize ? () => onMoveFile(file) : undefined}
-                    onDelete={onDelete}
-                    deleteLabel={t("mediaLibrary.actions.delete")}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          )
+        )),
+      },
+      {
+        id: "name",
+        size: 320,
+        enableSorting: false,
+        enableHiding: false,
+        header: t("mediaLibrary.list.columns.name"),
+        cell: ({ row }) => {
+          const entry = row.original
+          if (entry.kind === "folder") {
+            return (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onOpenFolder(entry.folder.id)
+                }}
+                className="flex min-w-0 cursor-pointer items-center gap-3 text-left"
+              >
+                <Folder className="size-5 shrink-0 text-muted-foreground" />
+                <span className="truncate text-sm font-medium hover:underline">{entry.folder.name}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {t("mediaLibrary.folder.fileCount", { count: entry.folder.fileCount })}
+                </span>
+              </button>
+            )
+          }
           return (
-            <MediaItemContextMenu
-              key={file.key}
-              onRename={organize ? () => onRenameFile(file) : undefined}
-              onMove={organize ? () => onMoveFile(file) : undefined}
+            <div className="flex min-w-0 items-center gap-3">
+              <MediaFileThumbnail file={entry.file} className="size-8 shrink-0 rounded-control" />
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onOpenFile(entry.file)
+                }}
+                className="min-w-0 cursor-pointer truncate text-left text-sm font-medium hover:underline"
+              >
+                {entry.file.name}
+              </button>
+            </div>
+          )
+        },
+      },
+      {
+        id: "type",
+        size: 120,
+        enableSorting: false,
+        header: t("mediaLibrary.list.columns.type"),
+        cell: fileOnly((file) => <span className={CELL_TEXT_CLASS}>{t(`mediaLibrary.toolbar.type.${file.type}`)}</span>),
+      },
+      {
+        id: "size",
+        size: 100,
+        enableSorting: false,
+        header: t("mediaLibrary.list.columns.size"),
+        cell: fileOnly((file) => <span className={CELL_TEXT_CLASS}>{formatMediaBytes(file.sizeBytes, i18n.language)}</span>),
+      },
+      {
+        id: "usage",
+        size: 120,
+        enableSorting: false,
+        header: t("mediaLibrary.list.columns.usage"),
+        cell: fileOnly((file) => (
+          <span className={CELL_TEXT_CLASS}>
+            {file.usageCount === null ? (
+              <>
+                <span aria-hidden>—</span>
+                <span className="sr-only">{t("mediaLibrary.list.usageUnknown")}</span>
+              </>
+            ) : file.usageCount === 0 ? (
+              t("mediaLibrary.list.unused")
+            ) : (
+              t("mediaLibrary.list.usageCount", { count: file.usageCount })
+            )}
+          </span>
+        )),
+      },
+      {
+        id: "uploaded",
+        size: 140,
+        enableSorting: false,
+        header: t("mediaLibrary.list.columns.uploaded"),
+        cell: fileOnly((file) => (
+          <span className={CELL_TEXT_CLASS}>
+            <RelativeTime value={file.createdAt} />
+          </span>
+        )),
+      },
+      {
+        id: "folder",
+        size: 180,
+        enableSorting: false,
+        header: t("mediaLibrary.list.columns.folder"),
+        cell: fileOnly((file) => (
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation()
+              onOpenFolder(file.folderId)
+            }}
+            className="block max-w-full cursor-pointer truncate text-left text-sm text-muted-foreground hover:underline"
+          >
+            {folderPathLabel(file)}
+          </button>
+        )),
+      },
+      {
+        id: "actions",
+        size: 48,
+        enableResizing: false,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => {
+          const entry = row.original
+          if (entry.kind === "folder") {
+            if (!organize) return null
+            return (
+              <MediaItemMenu
+                onRename={() => onRenameFolder(entry.folder)}
+                onMove={() => onMoveFolder(entry.folder)}
+                onDelete={() => onDeleteFolder(entry.folder)}
+                deleteDisabledReason={folderNotEmptyReason(entry)}
+              />
+            )
+          }
+          const onDelete = deleteHandlerFor(entry.file)
+          if (!organize && !onDelete) return null
+          return (
+            <MediaItemMenu
+              onRename={organize ? () => onRenameFile(entry.file) : undefined}
+              onMove={organize ? () => onMoveFile(entry.file) : undefined}
               onDelete={onDelete}
               deleteLabel={t("mediaLibrary.actions.delete")}
-            >
-              {row}
-            </MediaItemContextMenu>
+            />
           )
-        })}
-      </TableBody>
-    </Table>
+        },
+      },
+    ]
+    // folderNotEmptyReason reads only `t`, already a dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, i18n.language, files, selection, organize, onOpenFolder, onOpenFile, onRenameFile, onMoveFile, onRenameFolder, onMoveFolder, onDeleteFolder, deleteHandlerFor, folderPathLabel])
+
+  const columnVisibility = useMemo<VisibilityState>(() => ({ folder: filtered }), [filtered])
+
+  const contextMenuFor = (entry: MediaListRow) => {
+    if (entry.kind === "folder") {
+      if (!organize) return null
+      return (
+        <MediaItemContextItems
+          onRename={() => onRenameFolder(entry.folder)}
+          onMove={() => onMoveFolder(entry.folder)}
+          onDelete={() => onDeleteFolder(entry.folder)}
+          deleteDisabledReason={folderNotEmptyReason(entry)}
+        />
+      )
+    }
+    const onDelete = deleteHandlerFor(entry.file)
+    if (!organize && !onDelete) return null
+    return (
+      <MediaItemContextItems
+        onRename={organize ? () => onRenameFile(entry.file) : undefined}
+        onMove={organize ? () => onMoveFile(entry.file) : undefined}
+        onDelete={onDelete}
+        deleteLabel={t("mediaLibrary.actions.delete")}
+      />
+    )
+  }
+
+  const rowProps = (entry: MediaListRow): HTMLAttributes<HTMLTableRowElement> | undefined => {
+    if (entry.kind === "folder") return organize ? folderDropProps((keys) => onDropKeys(keys, entry.folder.id)) : undefined
+    return {
+      draggable: organize,
+      onDragStart: (event) => startMediaKeysDrag(event.dataTransfer, draggedKeysFor(entry.file, selection)),
+      onClick: (event) => selection.toggle(entry.file.key, { range: event.shiftKey }),
+    }
+  }
+
+  const rowClassName = (entry: MediaListRow) =>
+    cn(
+      "group",
+      entry.kind === "folder" && DROP_OVER_CLASS,
+      entry.kind === "file" && "cursor-pointer",
+      entry.kind === "file" && selection.selected.has(entry.file.key) && "bg-muted",
+    )
+
+  return (
+    <DataTable
+      columns={columns}
+      data={rows}
+      getRowId={(entry) => entry.id}
+      columnVisibility={columnVisibility}
+      enableColumnResizing
+      // Every loaded row is on screen: paging, sorting and the footer belong to the server and the toolbar.
+      manualPagination
+      manualSorting
+      pageSize={Math.max(1, rows.length)}
+      totalRows={rows.length}
+      hideFooter
+      getRowClassName={rowClassName}
+      getRowProps={rowProps}
+      onRowDoubleClick={(entry) => (entry.kind === "folder" ? onOpenFolder(entry.folder.id) : onOpenFile(entry.file))}
+      renderRowContextMenuContent={(entry) => contextMenuFor(entry)}
+    />
   )
 }

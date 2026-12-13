@@ -109,3 +109,8 @@ export function MediaItemContextMenu({ children, ...actions }: MediaItemActions 
     </ContextMenu>
   )
 }
+
+/** The items of the right-click menu, for a host that owns the menu itself (a table row). */
+export function MediaItemContextItems(actions: MediaItemActions) {
+  return <MediaItemActionItems Item={ContextMenuItem} {...actions} />
+}
