@@ -90,6 +90,32 @@ describe('Serialize', () => {
       expect(deserializeFromDb(repeaterBranch, '{"not":"an-array"}')).toEqual([])
     })
 
+    it('serializes a group with keys as a JSON object and reads it back identical', () => {
+      const groupBranch: Branch = { id: 'br_g', alias: 'g', type: 'group', label: 'G' }
+      const value = { image: 'https://a.com/a.png', alt: 'A' }
+
+      const stored = serializeForDb(groupBranch, value)
+
+      expect(stored).toBe('{"image":"https://a.com/a.png","alt":"A"}')
+      expect(deserializeFromDb(groupBranch, stored)).toEqual(value)
+    })
+
+    it.each([[{}], [null], [undefined], [[{ a: 1 }]], ['text']])('serializes the non-group value %j as null', (value) => {
+      const groupBranch: Branch = { id: 'br_g', alias: 'g', type: 'group', label: 'G' }
+
+      const stored = serializeForDb(groupBranch, value)
+
+      expect(stored).toBeNull()
+    })
+
+    it.each([[null], [''], ['not json'], ['[{"a":1}]']])('reads the stored group %j as null', (stored) => {
+      const groupBranch: Branch = { id: 'br_g', alias: 'g', type: 'group', label: 'G' }
+
+      const value = deserializeFromDb(groupBranch, stored)
+
+      expect(value).toBeNull()
+    })
+
     it('serializes and deserializes json/tags/richtext string and non-string values', () => {
       const jsonBranch: Branch = { id: 'br_j', alias: 'j', type: 'json', label: 'J' }
       expect(serializeForDb(jsonBranch, 'already-a-string')).toBe('already-a-string')

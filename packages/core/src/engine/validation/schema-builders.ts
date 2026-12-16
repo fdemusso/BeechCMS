@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { z } from 'zod'
-import type { Branch, BranchType } from '../types.js'
+import type { Branch } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import type { ResolvedOptions } from './index.js'
 import { extensionFromUrl, isExtensionAccepted } from '../../media/file-types.js'
@@ -12,6 +12,7 @@ import { isEffectivelyEmpty } from './emptiness.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { sanitizeRichtext } from './richtext-sanitizer.js'
+import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFileCandidate } from './file-branch.js'
 
 /**
@@ -414,21 +415,16 @@ function fileSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
 }
 
 /**
- * Sub-branches of a `repeater` are restricted to leaf/scalar types — no nested
- * `repeater`, `relation`, or `file` (v1 restriction, see types.ts Branch.fields).
- */
-const REPEATER_DISALLOWED_SUBTYPES = new Set<BranchType>(['repeater', 'relation', 'file'])
-
-/**
- * Compiles a Zod validation schema for repeater branches, validating arrays of items matching sub-fields.
+ * Compiles the object schema shared by a `repeater` item and a `group` value: one key per sub-field,
+ * required sub-fields per `options.operation`, sub-fields of a disallowed type skipped.
  *
- * @param branch - The repeater branch definition.
+ * @param fields - The composite branch's declared sub-fields.
  * @param options - The resolved validation options.
- * @returns The compiled repeater schema.
+ * @returns The compiled object schema.
  */
-function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
+function compositeObjectSchema(fields: Branch[], options: ResolvedOptions): z.ZodTypeAny {
   const requiredFlag = options.operation === 'create' ? 'requiredOnCreate' : 'requiredOnUpdate'
-  const subBranches = (branch.fields ?? []).filter((sub) => !REPEATER_DISALLOWED_SUBTYPES.has(sub.type))
+  const subBranches = fields.filter((sub) => !SUBFIELD_DISALLOWED_TYPES.has(sub.type))
 
   const shape: Record<string, z.ZodTypeAny> = {}
   const requiredSubs: Branch[] = []
@@ -444,14 +440,24 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
   // to `undefined` (withEmptyPreprocessing) or accept whitespace-only text, so a
   // required sub-field still needs the same value-level emptiness check top-level
   // required branches get from detectMissingRequired (issue #444).
-  const itemSchema = z.object(shape).superRefine((item, ctx) => {
+  return z.object(shape).superRefine((item, ctx) => {
     for (const sub of requiredSubs) {
       if (isEffectivelyEmpty(item[sub.alias], sub.type)) {
         ctx.addIssue({ code: 'custom', path: [sub.alias], message: 'Expected non-empty(required)' })
       }
     }
   })
-  let arraySchema = z.array(itemSchema)
+}
+
+/**
+ * Compiles a Zod validation schema for repeater branches, validating arrays of items matching sub-fields.
+ *
+ * @param branch - The repeater branch definition.
+ * @param options - The resolved validation options.
+ * @returns The compiled repeater schema.
+ */
+function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
+  let arraySchema = z.array(compositeObjectSchema(branch.fields ?? [], options))
   if (Number.isInteger(branch.minItems) && (branch.minItems as number) >= 0) {
     arraySchema = arraySchema.min(branch.minItems as number, {
       message: `Expected array(min:${branch.minItems})`,
@@ -463,6 +469,25 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
     })
   }
   return withEmptyPreprocessing(arraySchema, options.allowNull)
+}
+
+/**
+ * Compiles a Zod validation schema for group branches: a single object of named sub-fields.
+ *
+ * An empty group (see {@link isGroupValueEmpty}) is treated as absent, so an optional group never validates its
+ * sub-fields and a required one fails top-level required detection. Unlike `withEmptyPreprocessing`, `null` is
+ * also folded to `undefined` when `allowNull` is false, so a value read back (`cover: null`) can be re-sent.
+ *
+ * @param branch - The group branch definition.
+ * @param options - The resolved validation options.
+ * @returns The compiled group schema.
+ */
+function groupSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
+  const fields = branch.fields ?? []
+  const fallback = options.allowNull ? null : undefined
+  const objectSchema = compositeObjectSchema(fields, options)
+  const wrapped: z.ZodTypeAny = options.allowNull ? objectSchema.optional().nullable() : objectSchema.optional()
+  return z.preprocess((val) => (isGroupValueEmpty(val, fields) ? fallback : val), wrapped)
 }
 
 /** Mapping of branch types to their respective schema compilation functions. */
@@ -477,6 +502,7 @@ const BRANCH_SCHEMA_BUILDERS: Record<string, (branch: Branch, options: ResolvedO
   file: (branch, options) => fileSchema(branch, options.allowNull),
   relation: (branch, options) => relationSchema(branch, options),
   repeater: (branch, options) => repeaterSchema(branch, options),
+  group: (branch, options) => groupSchema(branch, options),
 }
 
 /**
@@ -496,7 +522,7 @@ export function schemaForBranch(branch: Branch, options: ResolvedOptions): z.Zod
 
 /**
  * Compiles the schema of a localized branch. Top level only: `compileSeedSchema` is the sole caller, so
- * repeater sub-fields (validated through `schemaForBranch`) can never reach it.
+ * repeater and group sub-fields (validated through `schemaForBranch`) can never reach it.
  *
  * Accepts a plain value (→ default locale) or a locale dictionary, normalises it with
  * {@link toLocalizedPatch}, and validates every non-null locale value with the branch's base-type schema.

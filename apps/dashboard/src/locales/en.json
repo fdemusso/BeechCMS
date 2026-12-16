@@ -2386,7 +2386,8 @@
       "tags": "Tags",
       "file": "File / Media",
       "relation": "Relation",
-      "repeater": "Repeater"
+      "repeater": "Repeater",
+      "group": "Group"
     },
     "delete": {
       "title": "Delete \"{{label}}\"?",

@@ -48,6 +48,8 @@ fieldRegistry.registerDisplay('richtext', RichtextDisplay)
 fieldRegistry.registerDisplay('file', MediaDisplay)
 fieldRegistry.registerDisplay('relation', RelationDisplay)
 fieldRegistry.registerDisplay('repeater', RepeaterDisplay)
+// Temporary until the group renderer exists: JSON keeps a group value an object.
+fieldRegistry.registerDisplay('group', JsonDisplay)
 
 fieldRegistry.registerEdit('text', TextEdit)
 fieldRegistry.registerEdit('number', NumberEdit)
@@ -60,6 +62,7 @@ fieldRegistry.registerEdit('file', MediaEdit)
 fieldRegistry.registerEdit('relation', RelationEdit)
 
 fieldRegistry.registerEdit('repeater', FieldEditRepeater)
+fieldRegistry.registerEdit('group', JsonEdit)
 
 // 'select' is likewise dashboard-only — a minimal single-select over `branch.options`,
 // used by the meta-seed layout (sprint 09) for `displayNameAlias` and `dashIcon`.

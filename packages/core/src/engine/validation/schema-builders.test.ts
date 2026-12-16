@@ -298,7 +298,7 @@ describe('repeater field', () => {
     )
   })
 
-  it('rejects disallowed sub-types (relation/file/nested repeater) by ignoring them', () => {
+  it('rejects disallowed sub-types (relation/nested repeater) by ignoring them', () => {
     const seedWithDisallowed: Seed = {
       ...REPEATER_SEED,
       branches: [
@@ -308,7 +308,6 @@ describe('repeater field', () => {
           fields: [
             { id: 'br_question', alias: 'question', label: 'Question', type: 'text', requiredOnCreate: true },
             { id: 'br_rel', alias: 'rel', label: 'Rel', type: 'relation', targetSeed: 'tags' },
-            { id: 'br_file', alias: 'file', label: 'File', type: 'file' },
             { id: 'br_nested', alias: 'nested', label: 'Nested', type: 'repeater', fields: [] },
           ],
         },
@@ -316,10 +315,153 @@ describe('repeater field', () => {
     }
     const r = validateAndSanitizeSeedPayload(seedWithDisallowed, {
       title: 'My FAQ',
-      items: [{ question: 'Q1', rel: 'should-be-stripped', file: 'should-be-stripped', nested: [] }],
+      items: [{ question: 'Q1', rel: 'should-be-stripped', nested: [] }],
     }, { operation: 'create' })
     expect(r.details).toEqual([])
     expect(r.data.items).toEqual([{ question: 'Q1' }])
+  })
+
+  const SEED_WITH_FILE_SUBFIELD: Seed = {
+    ...REPEATER_SEED,
+    branches: [
+      REPEATER_SEED.branches[0],
+      {
+        id: 'br_items', alias: 'items', label: 'Items', type: 'repeater',
+        fields: [{ id: 'br_image', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image' } }],
+      },
+    ],
+  }
+
+  it('validates a file sub-field with the same rules as a top-level file and returns its URL', () => {
+    const result = validateAndSanitizeSeedPayload(SEED_WITH_FILE_SUBFIELD, {
+      title: 'My FAQ',
+      items: [{ image: { url: 'https://a.com/a.png', size: 10 } }],
+    }, { operation: 'create' })
+
+    expect(result.details).toEqual([])
+    expect(result.data.items).toEqual([{ image: 'https://a.com/a.png' }])
+  })
+
+  it('rejects a file sub-field whose extension is outside accept', () => {
+    const result = validateAndSanitizeSeedPayload(SEED_WITH_FILE_SUBFIELD, {
+      title: 'My FAQ',
+      items: [{ image: 'https://a.com/a.pdf' }],
+    }, { operation: 'create' })
+
+    expect(result.details.some(d => d.field === 'items[0].image')).toBe(true)
+  })
+})
+
+describe('group field', () => {
+  const GROUP_SEED: Seed = {
+    slug: 'pages',
+    label: 'Page',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_title', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+      {
+        id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group',
+        fields: [
+          { id: 'br_image', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image', maxSize: 1024 }, requiredOnCreate: true, requiredOnUpdate: true },
+          { id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', requiredOnCreate: true, requiredOnUpdate: true },
+          { id: 'br_caption', alias: 'caption', label: 'Caption', type: 'text' },
+          { id: 'br_wide', alias: 'wide', label: 'Wide', type: 'boolean' },
+        ],
+      },
+    ],
+  }
+
+  const REQUIRED_GROUP_SEED: Seed = {
+    ...GROUP_SEED,
+    branches: [
+      GROUP_SEED.branches[0],
+      { ...GROUP_SEED.branches[1], requiredOnCreate: true, requiredOnUpdate: true },
+    ],
+  }
+
+  const IMAGE = 'https://a.com/api/media/cover.png'
+
+  function validateGroup(
+    payload: Record<string, unknown>,
+    opts?: Parameters<typeof validateAndSanitizeSeedPayload>[2],
+    seed: Seed = GROUP_SEED,
+  ) {
+    return validateAndSanitizeSeedPayload(seed, payload, { operation: 'create', ...opts })
+  }
+
+  it('returns a valid group as an object holding only the declared keys', () => {
+    const result = validateGroup({ title: 'T', cover: { image: IMAGE, alt: 'A', legacy: 'old' } })
+
+    expect(result.details).toEqual([])
+    expect(result.data.cover).toEqual({ image: IMAGE, alt: 'A' })
+  })
+
+  it('rejects a group sent as an array with a detail on the group field', () => {
+    const result = validateGroup({ title: 'T', cover: [{ image: IMAGE, alt: 'A' }] })
+
+    expect(result.details.some(d => d.field === 'cover')).toBe(true)
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('reports a missing required sub-field on the sub-field path when the group is present', () => {
+    const result = validateGroup({ title: 'T', cover: { image: IMAGE } })
+
+    expect(result.details.some(d => d.field === 'cover.alt')).toBe(true)
+    expect(result.details.some(d => d.field === 'cover')).toBe(false)
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('accepts an optional group whose sub-fields are all empty and does not store it', () => {
+    const result = validateGroup({ title: 'T', cover: { image: '', alt: '  ', caption: null, wide: false } })
+
+    expect(result.details).toEqual([])
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('rejects a required group whose sub-fields are all empty as a missing required field', () => {
+    const result = validateGroup({ title: 'T', cover: { image: '', alt: '' } }, undefined, REQUIRED_GROUP_SEED)
+
+    expect(result.requiredFieldsMissing).toContain('cover')
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('treats null on create (allowNull false) as an absent group, not a type error', () => {
+    const result = validateGroup({ title: 'T', cover: null }, { allowNull: false })
+
+    expect(result.details).toEqual([])
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('keeps null on update (allowNull true) so the stored group is cleared', () => {
+    const result = validateGroup({ cover: null }, { operation: 'update', allowNull: true })
+
+    expect(result.details).toEqual([])
+    expect(result.data.cover).toBeNull()
+  })
+
+  it('applies requiredOnUpdate of a sub-field on update when the group is sent', () => {
+    const result = validateGroup({ cover: { image: IMAGE } }, { operation: 'update' })
+
+    expect(result.details.some(d => d.field === 'cover.alt')).toBe(true)
+  })
+
+  it('rejects a file sub-field whose extension is outside accept on the sub-field path', () => {
+    const result = validateGroup({ title: 'T', cover: { image: 'https://a.com/api/media/cover.pdf', alt: 'A' } })
+
+    expect(result.details.some(d => d.field === 'cover.image')).toBe(true)
+  })
+
+  it('rejects a file sub-field whose declared size exceeds maxSize', () => {
+    const result = validateGroup({ title: 'T', cover: { image: { url: IMAGE, size: 2048 }, alt: 'A' } })
+
+    expect(result.details.some(d => d.field === 'cover.image' && d.expected.includes('maxSize'))).toBe(true)
+  })
+
+  it('skips required sub-fields when enforceRequiredFields is false', () => {
+    const result = validateGroup({ title: 'T', cover: { caption: 'only a caption' } }, { enforceRequiredFields: false })
+
+    expect(result.details).toEqual([])
+    expect(result.data.cover).toEqual({ caption: 'only a caption' })
   })
 })
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- A `group` field type: one object of named sub-fields (for example an image with its alt text), stored as JSON and read back as an object, or `null` when absent. `defineField.group` declares it in code.
+- `file` sub-fields in `group` and `repeater` fields, with the same `accept` and `maxSize` rules as a top-level file. Their media is removed from storage when an entry or a seed is purged.
+
 ## 0.12.1 — 2026-12-07
 
 A maintenance release: refreshed dependencies and a docs fix, with no new features, no API changes and no migrations. It ships `@beechcms/dashboard` and `@beechcms/cms` 0.12.1 with the new dependencies built in. `@beechcms/api` 0.12.1 carries no code change and is versioned to stay in step with them. `core`, `client`, `cli`, `mcp`, `forms-react` and `widget-sdk` stay at 0.12.0.

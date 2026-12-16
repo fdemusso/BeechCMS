@@ -284,4 +284,37 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
       expect(table).toBeNull()
     })
   })
+
+  describe('PATCH /api/seeds/:slug/branches/:branchId/retype — group', () => {
+    it('refuses to retype a group branch with 422 and leaves the stored definition unchanged', async () => {
+      const created = await admin.post('/api/seeds', {
+        slug: 'group_retype',
+        label: 'Group Retype',
+        displayNameAlias: 'title',
+        branches: [
+          { alias: 'title', type: 'text', label: 'Title' },
+          {
+            alias: 'cover',
+            type: 'group',
+            label: 'Cover',
+            fields: [{ alias: 'alt', type: 'text', label: 'Alt' }],
+          },
+        ],
+      })
+      expect(created.status).toBe(201)
+      const before = await storedDefinition('group_retype')
+      const cover = before.branches.find(branch => branch.alias === 'cover')!
+
+      const response = await admin.patch(`/api/seeds/group_retype/branches/${cover.id}/retype`, {
+        newType: 'json',
+        confirm: 'group_retype.cover',
+      })
+
+      expect(response.status).toBe(422)
+      const body = await response.json<{ type: string }>()
+      expect(body.type).toContain('retype-not-supported')
+      const after = await storedDefinition('group_retype')
+      expect(after).toEqual(before)
+    })
+  })
 })

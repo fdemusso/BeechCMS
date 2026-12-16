@@ -9,6 +9,7 @@ import type {
   SelectOptions,
   ParameterizedQuery,
 } from '../types.js';
+import { isPlainObject } from '../validation/primitives.js'
 import { compactLocalizedDictionary, isLocaleDictionary, isLocalizedBranch } from '../localization/localization.js'
 
 
@@ -78,7 +79,7 @@ function normalizeAssetListValue(rawValue: unknown): string[] {
 
 /**
  * Serializes a value for writing to the DB.
- * boolean → 0/1 | date → Unix timestamp | json/tags/richtext/repeater → JSON string
+ * boolean → 0/1 | date → Unix timestamp | json/tags/richtext/repeater/group → JSON string
  * Localized branches: locale dictionary ↔ compact JSON.
  *
  * @param branch The branch definition.
@@ -126,6 +127,9 @@ export function serializeForDb(branch: Branch, value: unknown): string | number 
 
     case 'repeater':
       return JSON.stringify(Array.isArray(value) ? value : [])
+
+    case 'group':
+      return isPlainObject(value) && Object.keys(value).length > 0 ? JSON.stringify(value) : null
 
     default:
       return typeof value === 'string' ? value : typeof value === 'number' ? value : null
@@ -180,6 +184,12 @@ export function deserializeFromDb(branch: Branch, value: unknown): unknown {
     case 'file':
       if (isAssetListBranch(branch)) return normalizeAssetListValue(value)
       return typeof value === 'string' ? value : null
+
+    // An absent group reads null, never {} or [].
+    case 'group': {
+      const parsed = typeof value === 'string' ? parseJsonSafe(value) : value
+      return isPlainObject(parsed) ? parsed : null
+    }
 
     default:
       return value

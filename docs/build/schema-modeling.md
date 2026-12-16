@@ -88,20 +88,20 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 | `id` | `string` | ✅ | Permanent logical handle, format `^br_[A-Za-z0-9]+$` (e.g. `br_01`, `br_title`). Never reuse an alias for this purpose — renaming an alias must never break FTS triggers, drafts, layouts, or automations, which all key off `id`. When calling `beech_schema_plan`/`apply` you may omit `id` on new branches — the server auto-assigns the next sequential `br_NN` (see `normalizeCandidate`), or preserves the existing stored id if the alias already exists. |
 | `alias` | `string` | ✅ | SQL column name **and** JSON payload key. Must match `^[a-z][a-zA-Z0-9_]*$` (lowercase, alphanumeric + underscore). Cannot collide with a system column (`id`, `slug`, `status`, `created_at`, `updated_at`, `deleted_at`), an automation-grammar reserved word, or a SQL reserved keyword — all three are fatal validation errors. |
 | `label` | `string` | ✅ | UI display label. |
-| `type` | `BranchType` | ✅ | One of `text`, `number`, `boolean`, `date`, `file`, `relation`, `tags`, `repeater`, `richtext`, `json` — see the type table below. |
+| `type` | `BranchType` | ✅ | One of `text`, `number`, `boolean`, `date`, `file`, `relation`, `tags`, `repeater`, `group`, `richtext`, `json` — see the type table below. |
 | `hint` | `string` | — | Tooltip help text in the entry form. UI-only. |
 | `format` | `'plain' \| 'markdown' \| 'html' \| 'date' \| 'datetime' \| 'asset-list'` | — | Semantic variant. `date`/`datetime` apply to `date` branches; `asset-list` on a `multiple: true` `file` branch enables gallery management. |
 | `multiple` | `boolean` | — | On `file`: single URL vs `string[]` of URLs. On `relation`: single FK column vs many-to-many junction table. On `tags`: omitted/`true` = multiple choice, `false` = at most one value (the stored value is always an array). Kanban axis, sort and group-by require `multiple: false` (kanban also requires `options`). |
 | `options` | `{ value: string, color: string }[]` | — | Closed vocabulary, valid **only** on `tags` (any other type is a fatal seed error). Non-empty, at most 50 entries, unique `value`s, `color` as `#RRGGBB`. Each `value` must already be in canonical tag form (see [Tag values](#tag-values)) and at most 25 characters, otherwise the seed is rejected with the corrected value in the message. Written values must be one of the option values (exact, case-sensitive match); duplicates and values outside the list are rejected with `400`. Static seed metadata — never persisted in entries; generates a TS union in generated types. |
 | `requiredOnCreate` | `boolean` | — | Generates `NOT NULL` in the physical column. |
 | `requiredOnUpdate` | `boolean` | — | Enforced at the API validation layer on update payloads. |
-| `localized` | `boolean` | — | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. Top-level `text`, `richtext` and `json` branches with `plain` storage only — never repeater sub-fields or `confidential`/`restricted` fields (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
+| `localized` | `boolean` | — | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. Top-level `text`, `richtext` and `json` branches with `plain` storage only — never sub-fields of a repeater or group, or `confidential`/`restricted` fields (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
 | `policies` | `object` | — | Access/handling policy — see [Policies & Data Classification](#policies--data-classification). All sub-fields optional, resolved with defaults via `resolvePolicies()`. |
 | `numberOptions` | `NumberFieldOptions` | — | Only meaningful when `type: 'number'`. Ignored otherwise. |
 | `fileOptions` | `FileFieldOptions` | — | Only meaningful when `type: 'file'`. Ignored otherwise. |
 | `targetSeed` | `string` | required for `relation` | Slug of the referenced seed (no `content_` prefix). Must reference an existing active seed slug — unknown targets are a fatal validation error. |
 | `onDelete` | `'CASCADE' \| 'SET NULL' \| 'RESTRICT'` | — | FK behavior. Default `'SET NULL'` for single relations, `'CASCADE'` for `multiple: true`. **`SET NULL` on a `multiple: true` relation is a fatal error** — junction rows have no nullable FK slot; use `CASCADE` or `RESTRICT`. |
-| `fields` | `Branch[]` | required for `repeater` | Sub-schema for repeater items. Sub-branches are leaf/scalar only — `repeater`, `relation`, and `file` sub-types are fatally rejected. Same `id`/`alias` rules apply recursively. |
+| `fields` | `Branch[]` | required for `repeater` and `group` | Sub-schema for repeater items and for the single object of a group. Sub-branches may be any type except `repeater`, `group` and `relation`, which are fatally rejected (`file` is allowed, with its own `accept`/`maxSize`). A `group` needs at least one sub-field. Same `id`/`alias` rules apply recursively. |
 | `minItems` / `maxItems` | `number` | — | Repeater-only array length bounds (non-negative integers, `minItems <= maxItems`). Ignored (with a warning) on any other type. `minItems: 1, maxItems: 1, requiredOnCreate: true` models "exactly one required object". These do **not** by themselves make the field mandatory when absent — combine with `requiredOnCreate`. |
 
 ### Complete Branch Types Reference
@@ -115,9 +115,14 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 | `file` | `TEXT (URL or JSON Array)` | Images, PDF documents, avatar photos | `fileOptions: { accept: 'image' \| 'document' \| 'any', maxSize: 5242880 }`, plus branch options `multiple: true`, `format: 'asset-list'` |
 | `relation` | `TEXT (FK)` or Junction Table (`multiple: true`) | Author links, category references, many-to-many tags | `targetSeed: 'authors'`, `onDelete: 'SET NULL' \| 'CASCADE' \| 'RESTRICT'` (`SET NULL` disallowed on `multiple: true`; defaults to `'SET NULL'` on single, `'CASCADE'` on multi). Junction table is named `rel_{seed}_{alias}` — must stay under 256 chars and unique across the whole registry. |
 | `tags` | `TEXT (JSON Array)` | Controlled tag arrays, category badges (up to 10 tags of 25 characters each — see [Tag values](#tag-values)) | `options: [{ value: 'news', color: '#3b82f6' }, { value: 'tech', color: '#10b981' }]` (closed vocabulary & TS union types), `multiple: false` for a single choice; kanban axis, sort and group-by require `multiple: false` (kanban also requires `options`) |
-| `repeater` | `TEXT (JSON Array)` | Structured repeatable blocks, feature lists | `fields: [...]` (leaf scalars only; nesting repeater, relation, or file is disallowed), `minItems: 1, maxItems: 5` |
+| `repeater` | `TEXT (JSON Array)` | Structured repeatable blocks, feature lists | `fields: [...]` (nesting repeater, group or relation is disallowed; `file` is allowed), `minItems: 1, maxItems: 5` |
+| `group` | `TEXT (JSON Object)` | A single object with named keys (image + alt text, SEO block) | `fields: [{ image: file }, { alt: text }]` (at least one sub-field; nesting repeater, group or relation is disallowed) |
 | `richtext` | `TEXT (TipTap JSON Document)` | Long-form blog posts, articles, documentation | TipTap document format (HTML rendering is provided client-side by `@beechcms/client`) |
 | `json` | `TEXT (JSON String)` | Metadata dictionaries, custom payload configurations | Raw JSON payload (validated, max depth 50) |
+
+### Group values
+
+A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON).
 
 ### Tag values
 
@@ -243,7 +248,7 @@ Because physical storage maps to permanent branch IDs (`br_XX`), the engine exec
     "confirm": "<slug>.<alias>"
   }
   ```
-*(Note: Retyping to or from `'repeater'` is strictly disallowed and returns `422` due to incompatible nested JSON structures).*
+*(Note: Retyping to or from `'repeater'` or `'group'` is strictly disallowed and returns `422` due to incompatible nested JSON structures).*
 *(A `localized: true` branch cannot be retyped either: the endpoint returns `422 retype-localized-not-supported`. Disable localization on the branch first.)*
 
 ### 4. Dropping a Branch

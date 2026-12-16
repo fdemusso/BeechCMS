@@ -137,7 +137,7 @@ export function isSeoBranch(branch: Branch): boolean {
 
 export const METADATA_SLOT_CAP = 6
 
-const CARD_FORBIDDEN_TYPES = new Set<Branch['type']>(['richtext', 'json', 'repeater'])
+const CARD_FORBIDDEN_TYPES = new Set<Branch['type']>(['richtext', 'json', 'repeater', 'group'])
 
 export function isCardEligibleBranch(branch: Branch): boolean {
   if (SYSTEM_ALIASES.has(branch.alias)) return false

@@ -496,7 +496,7 @@ describe('content slice — repeater fields (real D1)', () => {
 
       expect(response.status).toBe(400)
       const body = await response.json<{ detail: string }>()
-      expect(body.detail).toBe('CSV cannot represent relation, repeater, tags or json fields — request format=ndjson')
+      expect(body.detail).toBe('CSV cannot represent relation, repeater, group, tags or json fields — request format=ndjson')
     })
 
     it('streams NDJSON export containing deserialized repeater arrays', async () => {

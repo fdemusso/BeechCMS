@@ -52,18 +52,21 @@ export function tsTypeForBranch(branch: Branch): string {
     }
     case 'relation':
       return branch.multiple ? 'string[]' : 'string'
-    case 'repeater': {
-      const inner = (branch.fields ?? [])
-        .map(f => `${propName(f)}${optional(f)}: ${tsTypeForBranch(f)}`)
-        .join('; ')
-      return `Array<{ ${inner} }>`
-    }
+    case 'repeater':
+      return `Array<${objectTypeFor(branch.fields ?? [])}>`
+    case 'group':
+      return objectTypeFor(branch.fields ?? [])
     default: {
       // Exhaustiveness guard — fails the build if BranchType gains a member.
       const _never: never = branch.type
       return _never
     }
   }
+}
+
+function objectTypeFor(fields: Branch[]): string {
+  const inner = fields.map(f => `${propName(f)}${optional(f)}: ${tsTypeForBranch(f)}`).join('; ')
+  return `{ ${inner} }`
 }
 
 function optional(branch: Branch): string {

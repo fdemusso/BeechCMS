@@ -2401,7 +2401,8 @@
       "tags": "Tags",
       "file": "Archivo / Medios",
       "relation": "Relación",
-      "repeater": "Repetidor"
+      "repeater": "Repetidor",
+      "group": "Grupo"
     },
     "delete": {
       "title": "¿Eliminar \"{{label}}\"?",

@@ -49,6 +49,21 @@ export const CANONICAL_SEEDS: readonly Seed[] = [
         id: 'br_11', alias: 'priority', label: 'Priority', type: 'tags', multiple: false,
         options: [{ value: 'low', color: '#64748b' }, { value: 'high', color: '#ef4444' }],
       },
+      {
+        id: 'br_12', alias: 'cover', label: 'Cover', type: 'group', policies: { public: true },
+        fields: [
+          { id: 'br_12a', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image' }, requiredOnCreate: true, requiredOnUpdate: true },
+          { id: 'br_12b', alias: 'alt', label: 'Alt text', type: 'text', requiredOnCreate: true, requiredOnUpdate: true },
+          { id: 'br_12c', alias: 'caption', label: 'Caption', type: 'text' },
+        ],
+      },
+      {
+        id: 'br_13', alias: 'gallery', label: 'Gallery', type: 'repeater', policies: { public: true },
+        fields: [
+          { id: 'br_13a', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image' }, requiredOnCreate: true, requiredOnUpdate: true },
+          { id: 'br_13b', alias: 'alt', label: 'Alt text', type: 'text' },
+        ],
+      },
     ],
   }),
 ] as const

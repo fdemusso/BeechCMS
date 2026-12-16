@@ -96,6 +96,17 @@ describe('projectSchemaContract', () => {
 })
 
 describe('computeSchemaFingerprint', () => {
+  it('fingerprints a group and a repeater with identical sub-fields differently', async () => {
+    const subFields = [textBranch({ alias: 'sub', id: 'br_02' })]
+    const withGroup = baseSeed({ branches: [textBranch({ alias: 'cover', type: 'group', fields: subFields })] })
+    const withRepeater = baseSeed({ branches: [textBranch({ alias: 'cover', type: 'repeater', fields: subFields })] })
+
+    const groupFingerprint = await computeSchemaFingerprint([withGroup])
+    const repeaterFingerprint = await computeSchemaFingerprint([withRepeater])
+
+    expect(groupFingerprint).not.toBe(repeaterFingerprint)
+  })
+
   it('returns the v2 prefix followed by 32 lowercase hex characters', async () => {
     const fingerprint = await computeSchemaFingerprint([baseSeed()])
 

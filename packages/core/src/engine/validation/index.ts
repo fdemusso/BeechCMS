@@ -13,6 +13,14 @@ export { isEffectivelyEmpty }
 // Re-export the public file-branch symbol so the barrel surface stays complete.
 export { resolveFileOptions } from './file-branch.js'
 
+// Re-export the composite-branch vocabulary so dashboard and API share one definition.
+export {
+  COMPOSITE_BRANCH_TYPES,
+  SUBFIELD_DISALLOWED_TYPES,
+  isCompositeBranch,
+  isGroupValueEmpty,
+} from './composite-branch.js'
+
 /**
  * @module Engine/Validation
  *

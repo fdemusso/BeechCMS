@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024–2026 Flavio De Musso
+
+import type { Branch, BranchType } from '../types.js'
+import { isEffectivelyEmpty } from './emptiness.js'
+import { isPlainObject } from './primitives.js'
+
+/** Branch types whose value is a JSON document of named sub-fields (`fields`). */
+export const COMPOSITE_BRANCH_TYPES: ReadonlySet<BranchType> = new Set<BranchType>(['repeater', 'group'])
+
+/** Types a sub-field of a composite branch may NOT have: no nesting, no foreign keys. */
+export const SUBFIELD_DISALLOWED_TYPES: ReadonlySet<BranchType> = new Set<BranchType>(['repeater', 'group', 'relation'])
+
+/**
+ * Whether a branch stores a JSON document of named sub-fields (`repeater` or `group`).
+ *
+ * @param branch - Any object carrying a branch `type`.
+ * @returns True for composite branches.
+ */
+export function isCompositeBranch(branch: Pick<Branch, 'type'>): boolean {
+  return COMPOSITE_BRANCH_TYPES.has(branch.type)
+}
+
+/**
+ * True when a `group` value carries nothing: null, undefined, '' or a plain object whose every DECLARED sub-field
+ * is effectively empty. A boolean sub-field counts as empty when it is `false`, so a form left blank with a
+ * switched-off toggle does not make an optional group "present".
+ *
+ * Anything that is not a plain object (array, number, non-empty string, boolean) is NOT empty, so the schema can
+ * report the wrong type instead of swallowing it.
+ *
+ * @param value - The raw group value.
+ * @param fields - The group's declared sub-fields.
+ * @returns True when the group is effectively absent.
+ */
+export function isGroupValueEmpty(value: unknown, fields: readonly Branch[]): boolean {
+  if (value === null || value === undefined || value === '') return true
+  if (!isPlainObject(value)) return false
+  return fields.every((sub) => {
+    const subValue = value[sub.alias]
+    return isEffectivelyEmpty(subValue, sub.type) || (sub.type === 'boolean' && subValue === false)
+  })
+}
