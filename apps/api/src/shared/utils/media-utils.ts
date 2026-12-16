@@ -14,12 +14,26 @@ import type { Seed } from '@beechcms/core'
 const MEDIA_URL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/
 const MEDIA_URL_GLOBAL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/g
 
-function safeDecodeKey(rawKey: string): string | null {
+/** Decodes a key taken from a URL path, or `null` when it is not valid percent-encoding. */
+export function safeDecodeKey(rawKey: string): string | null {
   try {
     return decodeURIComponent(rawKey)
   } catch {
     return null
   }
+}
+
+/** Strips path traversal and every character a storage key never holds. */
+export function sanitizeStorageKey(rawKey: string): string {
+  let key = rawKey
+  while (/\.\.[/\\]/.test(key)) {
+    key = key.replace(/\.\.[/\\]/g, '')
+  }
+  while (key.includes('..')) {
+    key = key.replace(/\.\./g, '')
+  }
+  key = key.replace(/^[/]+/, '')
+  return key.replace(/[^a-zA-Z0-9._\-/]/g, '')
 }
 
 /**
@@ -141,4 +155,35 @@ export function extractMediaKeysFromValue(value: unknown, cdnUrl?: string): stri
   const r2Keys = new Set<string>()
   collectMediaKeysRecursive(value, r2Keys, cdnUrl)
   return [...r2Keys]
+}
+
+// A media URL served by this Worker, inside any text (JSON, HTML, rich text): an optional origin, `/api/media/`,
+// the encoded key and an optional query. Without an origin the path must not continue a longer URL, so another
+// host's `/api/media/` path is never taken for ours.
+const WORKER_MEDIA_URL = /(?:(https?:\/\/[A-Za-z0-9.-]+(?::\d+)?)|(?<![\w.:/%-]))\/api\/media\/([^?#\s"'`<>()[\]{}\\]+)(?:\?([^#\s"'`<>\\]*))?/g
+
+/**
+ * Rewrites the query of every media URL served by this Worker inside `text`. An absolute URL counts only when its
+ * origin is one of `origins`; any other host is left untouched. `rewrite` receives the sanitized storage key and
+ * the current query, and returns the new one. The text is returned unchanged when it holds no such URL.
+ */
+export async function rewriteWorkerMediaUrls(
+  text: string,
+  origins: ReadonlySet<string>,
+  rewrite: (key: string, query: URLSearchParams) => Promise<URLSearchParams> | URLSearchParams,
+): Promise<string> {
+  if (!text.includes('/api/media/')) return text
+  let result = ''
+  let last = 0
+  for (const match of text.matchAll(WORKER_MEDIA_URL)) {
+    const [whole, origin, encodedKey, query] = match
+    if (origin !== undefined && !origins.has(origin.toLowerCase())) continue
+    const decoded = safeDecodeKey(encodedKey)
+    const key = decoded === null ? '' : sanitizeStorageKey(decoded)
+    if (!key) continue
+    const next = (await rewrite(key, new URLSearchParams(query ?? ''))).toString()
+    result += text.slice(last, match.index) + `${origin ?? ''}/api/media/${encodedKey}${next ? `?${next}` : ''}`
+    last = match.index + whole.length
+  }
+  return last === 0 ? text : result + text.slice(last)
 }

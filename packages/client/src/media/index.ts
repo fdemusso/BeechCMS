@@ -19,6 +19,8 @@ export interface MediaOptions extends MediaUrlOptions {
 
 const MEDIA_PATH = '/api/media/'
 const SCALE_PRESET_PATTERN = /^w-([1-9]\d*)$/
+/** The read grant of a private file (`exp` + `sig`), which the authenticated API adds to its media URLs. */
+const GRANT_PARAMS = ['exp', 'sig'] as const
 
 function canonicalQuery(preset: string, format: MediaFormat = 'original', quality: MediaQuality = 'medium'): string {
   let query = `preset=${encodeURIComponent(preset)}`
@@ -40,10 +42,23 @@ function resolveMediaPath(keyOrUrl: string, baseUrl?: string): string {
   return `${(baseUrl ?? '').replace(/\/+$/, '')}${MEDIA_PATH}${encodedKey}`
 }
 
-/** Canonical URL of a preset variant. Existing query and hash on `keyOrUrl` are discarded. */
+/** The read grant carried by `keyOrUrl`, as a query suffix (`&exp=…&sig=…`), or `''` when it has none. */
+function grantQuery(keyOrUrl: string): string {
+  const query = keyOrUrl.split('#')[0].split('?')[1]
+  if (!query) return ''
+  const params = new URLSearchParams(query)
+  if (!GRANT_PARAMS.every((name) => params.has(name))) return ''
+  return GRANT_PARAMS.map((name) => `&${name}=${encodeURIComponent(params.get(name) ?? '')}`).join('')
+}
+
+/**
+ * Canonical URL of a preset variant. The existing query and hash on `keyOrUrl` are discarded, except the read
+ * grant of a private file (`exp`, `sig`), which is kept so the variant stays readable.
+ */
 export function media(keyOrUrl: string, options: MediaOptions): string {
   if (!options.preset) throw new TypeError('media(): preset is required')
-  return `${resolveMediaPath(keyOrUrl, options.baseUrl)}?${canonicalQuery(options.preset, options.format, options.quality)}`
+  const query = canonicalQuery(options.preset, options.format, options.quality)
+  return `${resolveMediaPath(keyOrUrl, options.baseUrl)}?${query}${grantQuery(keyOrUrl)}`
 }
 
 /**

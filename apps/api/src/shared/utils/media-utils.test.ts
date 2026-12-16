@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from 'vitest'
-import { extractMediaKey, extractMediaKeysFromData, extractMediaKeysFromValue } from './media-utils'
+import { extractMediaKey, extractMediaKeysFromData, extractMediaKeysFromValue, rewriteWorkerMediaUrls } from './media-utils'
 import type { Seed } from '@beechcms/core'
 
 const CDN_URL = 'https://cdn.example.com'
@@ -219,5 +219,62 @@ describe('extractMediaKeysFromValue', () => {
   it('returns no keys for null and for strings without a media URL', () => {
     expect(extractMediaKeysFromValue(null)).toEqual([])
     expect(extractMediaKeysFromValue('plain text, no media')).toEqual([])
+  })
+})
+
+// ─── rewriteWorkerMediaUrls ─────────────────────────────────────────────────
+
+const ORIGINS = new Set(['https://cms.example.com'])
+
+function tag(key: string, query: URLSearchParams): URLSearchParams {
+  query.set('k', key)
+  return query
+}
+
+describe('rewriteWorkerMediaUrls', () => {
+  it('rewrites relative URLs and absolute URLs on a known origin, keeping their existing query', async () => {
+    const text = '{"a":"/api/media/1-x-a.png","b":"https://cms.example.com/api/media/1-x-b.png?preset=card"}'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(result).toBe('{"a":"/api/media/1-x-a.png?k=1-x-a.png","b":"https://cms.example.com/api/media/1-x-b.png?preset=card&k=1-x-b.png"}')
+  })
+
+  it('leaves another host alone, including its own /api/media/ path', async () => {
+    // A grant for one of our keys must never be attached to a URL that sends it to someone else.
+    const text = '<img src="https://evil.example/api/media/1-x-a.png"><img src="https://evil.example/x/api/media/1-x-b.png">'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(result).toBe(text)
+  })
+
+  it('stops at the escaped quote that ends a URL inside a JSON-encoded rich text string', async () => {
+    const text = JSON.stringify({ body: JSON.stringify({ src: '/api/media/1-x-a.png' }) })
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(JSON.parse(JSON.parse(result).body)).toEqual({ src: '/api/media/1-x-a.png?k=1-x-a.png' })
+  })
+
+  it('passes the decoded storage key and keeps the encoded form in the URL', async () => {
+    const text = '"/api/media/1-x-my%20photo.png"'
+    const seen: string[] = []
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, (key, query) => {
+      seen.push(key)
+      return query
+    })
+
+    expect(seen).toEqual(['1-x-myphoto.png'])
+    expect(result).toBe(text)
+  })
+
+  it('drops the query separator when the rewrite empties the query', async () => {
+    const text = '"/api/media/1-x-a.png?exp=1&sig=abc"'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, () => new URLSearchParams())
+
+    expect(result).toBe('"/api/media/1-x-a.png"')
   })
 })

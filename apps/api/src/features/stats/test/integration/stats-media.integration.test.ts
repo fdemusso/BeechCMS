@@ -133,7 +133,11 @@ describe('stats slice — media endpoints (real D1)', () => {
       const body = await response.json<{ items: MediaItem[] }>()
       const oldest = body.items.find(item => item.key === OLDEST_KEY)
       expect(oldest?.url).toMatch(/^https?:\/\/[^/]+\/api\/media\//)
-      expect(oldest?.url.endsWith(`/api/media/${encodeURIComponent(OLDEST_KEY)}`)).toBe(true)
+      const served = new URL(oldest?.url ?? '')
+      expect(served.pathname).toBe(`/api/media/${encodeURIComponent(OLDEST_KEY)}`)
+      // An unused file is private: the authenticated API hands it out with a read grant.
+      expect(served.searchParams.get('exp')).toMatch(/^\d+$/)
+      expect(served.searchParams.get('sig')).toMatch(/^[\w-]{43}$/)
     })
   })
 })

@@ -24,7 +24,8 @@ BeechCMS solves this with an edge-native **Direct-to-R2 Media Engine**:
 - **Strict Edge Validation**: Filename sanitization, MIME-type whitelisting, and file-size ceilings (50 MB default, up to 500 MB max) are enforced prior to issuing the presigned URL.
 - **Collision-Resistant Keys**: Files are keyed with `${timestamp}-${randomSuffix}-${cleanFilename}`, preventing accidental overwrites.
 - **Development-Only Fallback Route**: For local development without S3 SigV4 credentials, BeechCMS provides a fallback (`POST /api/upload`, `multipart/form-data`) that proxies the file through the Worker into the storage bucket. When `ENV` is `production` the route is disabled and answers `501 { "error": "presigned_urls_required" }` before reading the body, so production deployments must configure S3 credentials and use the presigned flow.
-- **Edge Media Serving & Stored-XSS Protection**: Public assets are served via `GET /api/media/:key` with edge caching headers (`Cache-Control: public, max-age=31536000, immutable`), `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox`. Active MIME types (SVG, HTML, XML) are forced to download as attachments.
+- **Access Inherited From Content**: A file is public only while a public field of a published entry references it. Every other file is private and opens only through a short-lived signed URL that the authenticated API hands out (see [Who can read a file](#who-can-read-a-file)).
+- **Edge Media Serving & Stored-XSS Protection**: Files are served via `GET /api/media/:key` with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`; public files also carry `Cache-Control: public, max-age=31536000, immutable`. Active MIME types (SVG, HTML, XML) are forced to download as attachments.
 - **Edge-Native Preset Transformations**: Transform raster assets on-the-fly through Cloudflare Images bindings using bounded presets (crop and scale). Protected against DoS via pre-registered catalog constraints and cached immutably at the edge with strong ETags.
 - **Private Asset Downloads**: Private/authenticated downloads with ownership and role-based access control are issued as temporary presigned URLs via `GET /api/upload/download-url/:key`.
 - **Visual Media Gallery & Editors**: Embedded in the Dashboard via the `MediaGalleryWidget` (with thumbnail overview and automated cross-seed orphan cleanup), schema-driven `file` field editors (`MediaEdit`), and TipTap Rich Text with session-based orphan pruning.
@@ -87,9 +88,38 @@ const { url } = await confirmResponse.json()
 
 ---
 
+## Who can read a file
+
+A file has no permissions of its own: it inherits them from the content that references it.
+
+- **Public**: a public field of a published, not trashed entry in a seed with `allowPublicRead` references the file. "Public field" means exactly what the Public API returns to an anonymous caller: not `internal`, `confidential` or `restricted`, not `public: false`, not hidden or masked. With `PUBLIC_PUBLISHED_ONLY` on (the default) only `status = 'published'` entries count, so a draft never publishes its files before itself.
+- **Private**: every other file, including one that was uploaded but is not used yet, one used only in a draft, a template, a profile picture, or a field the public cannot read.
+
+`GET /api/media/:key` serves a public file to anyone, with long-lived public caching. A private file answers `404`, exactly like a missing one, unless the URL carries a valid grant: the `exp` and `sig` query parameters. The authenticated API (dashboard, API tokens, OAuth clients, MCP) adds a grant to every media URL in its JSON responses, so a caller that may read an entry gets working links to its files and nobody else does.
+
+| | Public file | Private file |
+|---|---|---|
+| Without a grant | `200`, `Cache-Control: public, max-age=31536000, immutable` | `404`, `Cache-Control: no-store` |
+| With a valid grant | `200` (served as public) | `200`, `Cache-Control: private, max-age=<seconds left>` |
+| Edge cache of preset variants | Shared | Never used |
+
+**Grants expire.** A grant is valid for 15 to 30 minutes. Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures derived from `JWT_SECRET`: rotating it revokes every outstanding grant at once.
+
+**Grants are never stored.** The API strips `exp` and `sig` from media URLs in every JSON body it receives, so an entry read from the API and saved back stores the bare URL. Exports (downloads) keep bare URLs too.
+
+**Visibility follows the content.** Writing an entry, trashing it, publishing or unpublishing it, or changing which fields of a seed are public updates the visibility of the affected files. The change is applied right after the write, and a cron job catches up with anything left (a large import, a schema change on a big seed). A file that loses its last public reference becomes private at once; a field that stops being public makes its files private in the same request that changes the schema.
+
+> [!WARNING]
+> Copies cached while a file was public are outside BeechCMS' reach: a browser or a CDN may keep serving them for up to a year (`max-age=31536000`). Purge the CDN cache for a file that must stop being public. When `MEDIA_CDN_URL` points straight at the bucket, every file is served by the CDN without passing through the Worker, so none of the rules above apply to those links: serve the CDN through the Worker (`/api/media/`), or keep personal files in a deployment without `MEDIA_CDN_URL`.
+
+> [!NOTE]
+> Webhook payloads and automation emails carry bare URLs. A file in a private field is therefore not readable from those links; fetch the entry through the authenticated API to get a granted URL.
+
+---
+
 ## Media Asset Serving
 
-BeechCMS delivers assets through the edge Worker with caching and security headers:
+BeechCMS delivers assets through the edge Worker with caching and security headers. A public file:
 
 ```http
 GET /api/media/1717000000-a1b2c3d4-hero-banner.webp
@@ -106,7 +136,7 @@ Content-Security-Policy: default-src 'none'; sandbox
 
 > [!NOTE]
 > **Stored-XSS Prevention**: Active content MIME types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download with `Content-Type: application/octet-stream` and `Content-Disposition: attachment; filename="<original-filename>"`.
-> When `MEDIA_CDN_URL` is set, public links point directly to the CDN domain rather than routing through the Worker proxy.
+> When `MEDIA_CDN_URL` is set, public links point directly to the CDN domain rather than routing through the Worker proxy, which bypasses the access rules above.
 
 ### Edge Preset Transformations
 
@@ -118,10 +148,11 @@ GET /api/media/1717000000-a1b2c3d4-hero-banner.webp?preset=card&format=webp&qual
 
 - **Preset-Only Security**: Free-form dimension parameters (`w`, `h`, `fit`, `q`) are rejected (`400 media_param_forbidden`) to avoid cache-busting and resource-exhaustion attacks.
 - **Edge Cache API**: Variants are cached at Cloudflare edge colos (`caches.default`) with strong ETags and revalidated against storage metadata.
-- **Client SDK Integration**: Use `media()` and `mediaSrcSet()` from `@beechcms/client` to construct canonical URLs and responsive `srcset` markup.
+- **Private files**: a variant of a private file needs a grant like the original, is served with `Cache-Control: private` and is never written to the shared edge cache.
+- **Client SDK Integration**: Use `media()` and `mediaSrcSet()` from `@beechcms/client` to construct canonical URLs and responsive `srcset` markup. Both keep the grant (`exp`, `sig`) of the URL they start from.
 
 > [!TIP]
-> For complete details on the preset catalog, query parameters, error responses, and configuration variables (`IMAGES`, `MEDIA_PRESETS`, `MEDIA_MAX_DIMENSION`), see the [Media Engine Reference](/reference/media-engine#public-media-serving-get-apimediakey).
+> For complete details on the preset catalog, query parameters, error responses, and configuration variables (`IMAGES`, `MEDIA_PRESETS`, `MEDIA_MAX_DIMENSION`), see the [Media Engine Reference](/reference/media-engine#media-serving-get-apimediakey).
 
 ---
 
