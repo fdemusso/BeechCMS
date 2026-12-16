@@ -1631,6 +1631,7 @@
     "showPassword": "Show password",
     "signingIn": "Signing in...",
     "forgotPassword": "Forgot your password?",
+    "tooManyAttempts": "Too many sign-in attempts. Wait up to 15 minutes, or choose “Forgot your password?” to sign in now.",
     "mfa": {
       "title": "Two-factor code",
       "desc": "Enter the 6-digit code from your authenticator app.",

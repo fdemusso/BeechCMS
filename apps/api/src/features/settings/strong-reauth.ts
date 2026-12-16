@@ -64,8 +64,8 @@ export function hasOpenConfirmationWindow(session: RefreshTokenRecord | null, no
 
 /**
  * Brief rule 4: the password, plus a fresh TOTP code when MFA is active. Never opens the window itself.
- * Every password check spends a token first (per IP and per user id), as the login does: a stolen access token
- * must not turn these routes into an unthrottled password oracle.
+ * Every password check spends a token first (per IP and per user id) and an attempt of the durable per-account
+ * window, as the login does: a stolen access token must not turn these routes into an unthrottled password oracle.
  */
 export async function verifyStrongReauth(
   context: Context<AppEnv>,
@@ -81,8 +81,14 @@ export async function verifyStrongReauth(
   })
   if (!limit.isAllowed) return { outcome: 'rate-limited', retryAfterSeconds: limit.retryAfterSeconds ?? 1 }
 
+  // Keyed on the email, so sign-in and re-checks share one window: a stolen access token gets no guesses of its own.
+  const passwordGuard = context.get('passwordAttemptGuard')
+  const attempt = await passwordGuard.reserve(user.email)
+  if (!attempt.allowed) return { outcome: 'rate-limited', retryAfterSeconds: attempt.retryAfterSeconds }
+
   const passwordMatches = await context.get('hashProvider').verify(credentials.password, user.passwordHash)
   if (!passwordMatches) return { outcome: 'invalid' }
+  await passwordGuard.clear(user.email)
 
   const mfaStatus = await context.get('mfaService').getStatus(user.id)
   if (mfaStatus !== 'active') return { outcome: 'ok', mfaStatus }

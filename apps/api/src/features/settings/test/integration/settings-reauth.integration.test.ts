@@ -18,6 +18,7 @@ import {
   type TestClient,
   type TestHarness,
 } from '@beechcms/testing'
+import { PASSWORD_ATTEMPT_LIMIT, sha256hex } from '@beechcms/core'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -52,6 +53,7 @@ describe('settings slice — strong re-auth (real D1)', () => {
       harness.db.prepare('DELETE FROM refresh_tokens'),
       harness.db.prepare('DELETE FROM user_mfa'),
       harness.db.prepare('DELETE FROM activity_logs'),
+      harness.db.prepare('DELETE FROM password_attempts'),
     ])
     const insertSession = 'INSERT INTO refresh_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)'
     await harness.db.batch([
@@ -82,6 +84,19 @@ describe('settings slice — strong re-auth (real D1)', () => {
       .prepare('SELECT attempt_count, last_used_step FROM user_mfa WHERE user_id = ?')
       .bind(editorUser.id)
       .first<{ attempt_count: number; last_used_step: number | null }>()
+  }
+
+  /** A full window for the editor, as ten wrong sign-ins would leave it: the key is the hashed normalized email. */
+  async function fillPasswordAttemptWindow(): Promise<void> {
+    await harness.db
+      .prepare('INSERT INTO password_attempts (account_key, attempt_count, window_started_at) VALUES (?, ?, ?)')
+      .bind(await sha256hex(editorUser.email), PASSWORD_ATTEMPT_LIMIT.maxAttempts, harness.clock.nowSeconds())
+      .run()
+  }
+
+  async function passwordAttemptRows(): Promise<number> {
+    const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM password_attempts').first<{ n: number }>()
+    return row!.n
   }
 
   async function reauthAlerts(): Promise<number> {
@@ -174,6 +189,32 @@ describe('settings slice — strong re-auth (real D1)', () => {
       expect(response.status).toBe(503)
       expect(await response.json<Problem>()).toMatchObject({ type: 'mfa-unavailable' })
       expect(await confirmedUntil('session-current')).toBeNull()
+    })
+  })
+
+  describe('the password attempt window', () => {
+    it('a window filled by sign-in attempts refuses the re-check with 429 rate-limited, even with the right password', async () => {
+      await fillPasswordAttemptWindow()
+
+      // Regression guard: re-checks must share the sign-in window, or a stolen access token buys fresh guesses.
+      const response = await editor.post('/api/settings/reauth', { password: editorUser.password })
+
+      expect(response.status).toBe(429)
+      expect(await response.json<Problem>()).toMatchObject({ type: 'rate-limited' })
+      expect(response.headers.get('Retry-After')).toBe(String(PASSWORD_ATTEMPT_LIMIT.windowSeconds))
+      expect(await confirmedUntil('session-current')).toBeNull()
+    })
+
+    it('a right password on the re-check clears the window that sign-in uses', async () => {
+      await harness.db
+        .prepare('INSERT INTO password_attempts (account_key, attempt_count, window_started_at) VALUES (?, 3, ?)')
+        .bind(await sha256hex(editorUser.email), harness.clock.nowSeconds())
+        .run()
+
+      const response = await editor.post('/api/settings/reauth', { password: editorUser.password })
+
+      expect(response.status).toBe(200)
+      expect(await passwordAttemptRows()).toBe(0)
     })
   })
 

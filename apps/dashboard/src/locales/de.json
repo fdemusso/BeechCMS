@@ -1631,6 +1631,7 @@
     "showPassword": "Passwort anzeigen",
     "signingIn": "Anmeldung läuft...",
     "forgotPassword": "Passwort vergessen?",
+    "tooManyAttempts": "Zu viele Anmeldeversuche. Warte bis zu 15 Minuten oder wähle „Passwort vergessen?“, um dich sofort anzumelden.",
     "mfa": {
       "title": "Zwei-Faktor-Code",
       "desc": "Gib den 6-stelligen Code deiner Authentifizierungs-App ein.",

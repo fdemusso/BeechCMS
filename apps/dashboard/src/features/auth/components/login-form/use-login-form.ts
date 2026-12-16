@@ -129,6 +129,9 @@ export function useLoginForm() {
       if (isApiError(error)) {
         if (error.status === 401) {
           setPasswordError(ERROR_MESSAGES.CREDENTIALS_INVALID)
+        } else if (error.status === 429) {
+          // Retrying cannot help: the account's attempt window reopens only with time or a password reset.
+          setPasswordError(t("login.tooManyAttempts"))
         } else {
           // Handle other errors (network, 500, etc.)
           setPasswordError('Login error. Please try again later.')

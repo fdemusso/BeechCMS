@@ -1643,6 +1643,7 @@
     "showPassword": "Mostrar contraseña",
     "signingIn": "Iniciando sesión...",
     "forgotPassword": "¿Has olvidado tu contraseña?",
+    "tooManyAttempts": "Demasiados intentos de inicio de sesión. Espera hasta 15 minutos o elige «¿Has olvidado tu contraseña?» para entrar ahora.",
     "mfa": {
       "title": "Código de dos factores",
       "desc": "Introduce el código de 6 dígitos de tu aplicación de autenticación.",
