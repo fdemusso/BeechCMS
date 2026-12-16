@@ -15,6 +15,7 @@
 - [IndexManifest](interfaces/IndexManifest.md)
 - [IndexManifestRecord](interfaces/IndexManifestRecord.md)
 - [SearchClientOptions](interfaces/SearchClientOptions.md)
+- [SearchEmbedError](interfaces/SearchEmbedError.md)
 - [SearchResult](interfaces/SearchResult.md)
 
 ## Functions

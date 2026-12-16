@@ -32,11 +32,11 @@ Validated by seed-validation.ts (must be an image `file` branch of the target).
 
 > `optional` **fields?**: `Branch`[]
 
-Sub-schema for `type === 'repeater'`. Each item of the repeater's array
-value is a record keyed by sub-branch alias, validated against this list.
-Sub-branches are restricted to leaf/scalar types (no nested `repeater`,
-`relation`, or `file`) — enforced by validation.ts and seed-validation.ts.
-Ignored for any other branch type.
+Sub-schema for `type === 'repeater'` (each item of the array value) and `type === 'group'` (the single
+object value). Each is a record keyed by sub-branch alias, validated against this list.
+Sub-branches may be any type except `repeater`, `group` and `relation` (rule in
+`composite-branch.ts`, enforced by seed-validation.ts and schema-builders.ts).
+Required and non-empty for `group`. Ignored for any other branch type.
 
 ***
 
@@ -95,7 +95,7 @@ Field-level localization. When true, the branch's existing column stores a local
 (`{"it": "Scarpa", "en": "Shoe"}`) instead of a single value. Metadata-only: toggling it never
 emits DDL and never rewrites rows — values written before the toggle stay readable as-is.
 Valid only on top-level `text | richtext | json` branches with `plain` storage (not
-`confidential` / `restricted`); never on repeater sub-fields. Enforced by seed-validation.ts
+`confidential` / `restricted`); never on sub-fields of `repeater` or `group`. Enforced by seed-validation.ts
 (Fatal 17). Default: false.
 
 ***
@@ -122,7 +122,7 @@ itself make the field mandatory — an absent/null payload is still allowed unle
 `requiredOnCreate` / `requiredOnUpdate` is also set. To model "exactly one
 required object", combine `minItems: 1, maxItems: 1, requiredOnCreate: true`.
 Must be a non-negative integer and `<= maxItems` when both are set
-(enforced at boot by seed-validation.ts).
+(enforced at boot by seed-validation.ts). A `group` does not accept it (warning).
 
 ***
 

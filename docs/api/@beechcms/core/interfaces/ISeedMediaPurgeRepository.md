@@ -351,3 +351,34 @@ Durable, bounded staging and acknowledgement of media references during seed del
 #### Returns
 
 `Promise`&lt;`void`&gt;
+
+***
+
+### unstageKey()
+
+> **unstageKey**(`id`, `token`, `key`, `now`): `Promise`&lt;`void`&gt;
+
+Releases a staged key without deleting its object: the key leaves the staging set and `stagedCount`, so
+`purgedCount` keeps counting deleted objects only. Idempotent; a no-op for a key that is no longer staged.
+
+#### Parameters
+
+##### id
+
+`string`
+
+##### token
+
+`string`
+
+##### key
+
+`string`
+
+##### now
+
+`number`
+
+#### Returns
+
+`Promise`&lt;`void`&gt;

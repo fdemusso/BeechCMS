@@ -6,7 +6,7 @@
 
 # Function: saveFormDraft()
 
-> **saveFormDraft**(`seedSlug`, `values`): `boolean`
+> **saveFormDraft**(`seedSlug`, `values`, `options?`): `boolean`
 
 ## Parameters
 
@@ -17,6 +17,10 @@
 ### values
 
 `Record`&lt;`string`, `unknown`&gt;
+
+### options?
+
+[`SaveFormDraftOptions`](../interfaces/SaveFormDraftOptions.md) = `{}`
 
 ## Returns
 

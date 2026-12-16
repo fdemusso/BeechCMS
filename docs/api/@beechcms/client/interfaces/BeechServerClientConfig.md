@@ -84,6 +84,19 @@ Server client: reads and writes with one instance, authenticated with the secret
 
 ***
 
+### schemaFingerprint?
+
+> `optional` **schemaFingerprint?**: `string`
+
+`SCHEMA_FINGERPRINT` exported by `beech types generate`. When set, a response whose `X-Schema-Revision`
+differs returns a 409 `schema_drift` problem instead of data typed against a stale schema.
+
+#### Inherited from
+
+[`BeechClientBaseConfig`](BeechClientBaseConfig.md).[`schemaFingerprint`](BeechClientBaseConfig.md#schemafingerprint)
+
+***
+
 ### secretKey
 
 > **secretKey**: `string`

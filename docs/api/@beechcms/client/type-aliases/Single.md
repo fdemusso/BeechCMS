@@ -8,6 +8,8 @@
 
 > **Single**&lt;`TRow`&gt; = `object`
 
+Wire body of a create or update response from the Public API. The client unwraps it: it is not what `create()` returns.
+
 ## Type Parameters
 
 ### TRow
