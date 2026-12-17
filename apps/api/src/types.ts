@@ -28,6 +28,13 @@ export interface Env {
   SEARCH_R2?: R2Bucket
   /** Secret used to sign and verify JWTs. */
   JWT_SECRET: string
+  /**
+   * Keys that sign and check the read grants of private media: comma-separated `id:secret` entries (at most 3, id of
+   * letters, digits, `-`, `_`; secret of 16+ characters). The first signs, every one verifies. Unset: one key
+   * `default`, derived from `JWT_SECRET`.
+   * @see docs/features/media-engine.md#who-can-read-a-file
+   */
+  MEDIA_SIGNING_KEYS?: string
   /** Expected `iss` claim on issued/verified JWTs. */
   JWT_ISSUER?: string
   /** Expected `aud` claim on issued/verified JWTs. */
@@ -207,7 +214,7 @@ export interface Variables {
   mediaRepository: MediaRepository
   /** Index of the files a public field of a live entry references; decides which files are public. */
   mediaReferenceRepository: IMediaReferenceRepository
-  /** Mints and checks the read grants of private files; `null` without a `JWT_SECRET`. Set by `storageMiddleware`. */
+  /** Mints and checks the read grants of private files; `null` without a `MEDIA_SIGNING_KEYS` or `JWT_SECRET`. Set by `storageMiddleware`. */
   mediaUrlSigner: IMediaUrlSigner | null
   /** Repository for aggregate system/dashboard statistics. */
   systemStatsRepository: SystemStatsRepository

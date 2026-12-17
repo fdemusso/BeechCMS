@@ -68,6 +68,10 @@ export function mediaPublicationNarrowed(previous: string, next: string): boolea
 export const MEDIA_URL_EXPIRES_PARAM = 'exp'
 /** Query parameter that carries the signature of a signed media URL. */
 export const MEDIA_URL_SIGNATURE_PARAM = 'sig'
+/** Query parameter that carries the id of the signing key that signed a media URL. */
+export const MEDIA_URL_KEY_ID_PARAM = 'kid'
+/** Most signing keys that may be valid at once: the one that signs, plus the ones still being retired. */
+export const MEDIA_SIGNING_KEYS_MAX = 3
 
 /**
  * Longest lifetime, in seconds, a grant may be minted for. A webhook or an email leaves the API and cannot be
@@ -76,8 +80,10 @@ export const MEDIA_URL_SIGNATURE_PARAM = 'sig'
  */
 export const MEDIA_GRANT_MAX_TTL_SECONDS = 24 * 60 * 60
 
-/** The two query parameters that make a media URL a short-lived read grant. */
+/** The three query parameters that make a media URL a short-lived read grant. */
 export interface MediaUrlSignature {
+  /** Id of the signing key; the signature covers it. */
+  kid: string
   exp: string
   sig: string
 }
@@ -93,6 +99,9 @@ export interface IMediaUrlSigner {
    * `MEDIA_GRANT_MAX_TTL_SECONDS`) and at most one signing window more.
    */
   sign(key: string, options?: { ttlSeconds?: number }): Promise<MediaUrlSignature>
-  /** Seconds the grant has left, or `null` when it was not minted for `key` or has expired. */
+  /**
+   * Seconds the grant has left, or `null` when it was not minted for `key`, has expired, or names a key that is
+   * not configured any more.
+   */
   remainingSeconds(key: string, signature: Partial<MediaUrlSignature>): Promise<number | null>
 }

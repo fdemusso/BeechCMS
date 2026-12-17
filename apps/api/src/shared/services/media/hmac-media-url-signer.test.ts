@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { FixedClock } from '@beechcms/testing'
 import { MEDIA_GRANT_MAX_TTL_SECONDS } from '@beechcms/core'
-import { HmacMediaUrlSigner, MEDIA_URL_WINDOW_SECONDS } from './hmac-media-url-signer'
+import { HmacMediaUrlSigner, MEDIA_URL_WINDOW_SECONDS, createMediaUrlSigner, resolveMediaSigningKeys } from './hmac-media-url-signer'
 
 const KEY = '1767225600-a1b2c3d4-passport.png'
 const WINDOW_MS = MEDIA_URL_WINDOW_SECONDS * 1000
@@ -16,7 +16,7 @@ describe('HmacMediaUrlSigner', () => {
 
   beforeEach(() => {
     clock = new FixedClock(Date.UTC(2026, 0, 1))
-    signer = new HmacMediaUrlSigner('test-secret', clock)
+    signer = new HmacMediaUrlSigner([{ id: 'k1', secret: 'test-secret' }], clock)
   })
 
   it('accepts a grant it minted for the same key', async () => {
@@ -63,7 +63,7 @@ describe('HmacMediaUrlSigner', () => {
   })
 
   it('refuses a grant minted with another secret', async () => {
-    const grant = await new HmacMediaUrlSigner('other-secret', clock).sign(KEY)
+    const grant = await new HmacMediaUrlSigner([{ id: 'k1', secret: 'other-secret' }], clock).sign(KEY)
 
     const remaining = await signer.remainingSeconds(KEY, grant)
 
@@ -107,9 +107,89 @@ describe('HmacMediaUrlSigner', () => {
     it('refuses a correctly signed grant that outlives the maximum lifetime', async () => {
       // Minted by a signer whose clock runs two days ahead, so it is genuine but expires beyond the maximum.
       const ahead = new FixedClock(clock.now() + 2 * 24 * 60 * 60 * 1000)
-      const grant = await new HmacMediaUrlSigner('test-secret', ahead).sign(KEY)
+      const grant = await new HmacMediaUrlSigner([{ id: 'k1', secret: 'test-secret' }], ahead).sign(KEY)
 
       expect(await signer.remainingSeconds(KEY, grant)).toBeNull()
     })
+  })
+
+  describe('signing keys', () => {
+    const OLD = { id: 'old', secret: 'old-secret-0123456789' }
+    const NEW = { id: 'new', secret: 'new-secret-0123456789' }
+    const signerWith = (...keys: Array<{ id: string; secret: string }>) => new HmacMediaUrlSigner(keys, clock)
+
+    it('signs with the first key and names it in the grant', async () => {
+      const grant = await signerWith(NEW, OLD).sign(KEY)
+
+      expect(grant.kid).toBe('new')
+      expect(await signerWith(NEW).remainingSeconds(KEY, grant)).not.toBeNull()
+      expect(await signerWith(OLD).remainingSeconds(KEY, grant)).toBeNull()
+    })
+
+    it('verifies a grant signed with any configured key', async () => {
+      const oldGrant = await signerWith(OLD).sign(KEY)
+      const rotated = signerWith(NEW, OLD)
+
+      expect(await rotated.remainingSeconds(KEY, oldGrant)).not.toBeNull()
+      expect(await rotated.remainingSeconds(KEY, await rotated.sign(KEY))).not.toBeNull()
+    })
+
+    it('refuses a grant whose key was removed', async () => {
+      const oldGrant = await signerWith(OLD, NEW).sign(KEY)
+
+      expect(await signerWith(NEW).remainingSeconds(KEY, oldGrant)).toBeNull()
+    })
+
+    it('refuses a grant with an unknown, missing or tampered key id', async () => {
+      const grant = await signerWith(OLD, NEW).sign(KEY)
+      const verifier = signerWith(OLD, NEW)
+
+      expect(await verifier.remainingSeconds(KEY, { ...grant, kid: 'other' })).toBeNull()
+      expect(await verifier.remainingSeconds(KEY, { ...grant, kid: 'new' })).toBeNull()
+      expect(await verifier.remainingSeconds(KEY, { ...grant, kid: '__proto__' })).toBeNull()
+      expect(await verifier.remainingSeconds(KEY, { exp: grant.exp, sig: grant.sig })).toBeNull()
+    })
+
+    it('refuses a signer without keys', () => {
+      expect(() => new HmacMediaUrlSigner([], clock)).toThrow()
+    })
+  })
+})
+
+describe('resolveMediaSigningKeys', () => {
+  const A = 'a:secret-a-0123456789'
+  const B = 'b:secret-b-0123456789'
+
+  it('derives one key "default" from JWT_SECRET when the list is unset or blank', () => {
+    expect(resolveMediaSigningKeys({ JWT_SECRET: 'jwt' })).toEqual([{ id: 'default', secret: 'jwt' }])
+    expect(resolveMediaSigningKeys({ JWT_SECRET: 'jwt', MEDIA_SIGNING_KEYS: '  ' })).toEqual([{ id: 'default', secret: 'jwt' }])
+  })
+
+  it('has no key, and so no signer, without a list and without JWT_SECRET', () => {
+    expect(resolveMediaSigningKeys({})).toEqual([])
+    expect(createMediaUrlSigner({}, new FixedClock(0))).toBeNull()
+  })
+
+  it('keeps the order of the list and lets a secret contain colons', () => {
+    expect(resolveMediaSigningKeys({ MEDIA_SIGNING_KEYS: `${A}, b:with:colons-0123456789` })).toEqual([
+      { id: 'a', secret: 'secret-a-0123456789' },
+      { id: 'b', secret: 'with:colons-0123456789' },
+    ])
+  })
+
+  it('does not use JWT_SECRET once a list is set', () => {
+    expect(resolveMediaSigningKeys({ JWT_SECRET: 'jwt', MEDIA_SIGNING_KEYS: A })).toEqual([{ id: 'a', secret: 'secret-a-0123456789' }])
+  })
+
+  it.each([
+    ['an entry without an id', 'just-a-secret-0123456789'],
+    ['an invalid id', 'bad id:secret-0123456789'],
+    ['an empty id', ':secret-0123456789'],
+    ['a short secret', 'a:short'],
+    ['more than 3 keys', `${A},${B},c:secret-c-0123456789,d:secret-d-0123456789`],
+    ['a duplicate id', `${A},a:secret-other-0123456789`],
+    ['an empty entry', `${A},`],
+  ])('throws on %s', (_name, value) => {
+    expect(() => resolveMediaSigningKeys({ MEDIA_SIGNING_KEYS: value })).toThrow(/MEDIA_SIGNING_KEYS/)
   })
 })

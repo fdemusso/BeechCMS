@@ -95,7 +95,7 @@ A file has no permissions of its own: it inherits them from the content that ref
 - **Public**: a public field of a published, not trashed entry in a seed with `allowPublicRead` references the file. "Public field" means exactly what the Public API returns to an anonymous caller: not `internal`, `confidential` or `restricted`, not `public: false`, not hidden or masked. With `PUBLIC_PUBLISHED_ONLY` on (the default) only `status = 'published'` entries count, so a draft never publishes its files before itself.
 - **Private**: every other file, including one that was uploaded but is not used yet, one used only in a draft, a template, a profile picture, or a field the public cannot read.
 
-`GET /api/media/:key` serves a public file to anyone, with long-lived public caching. A private file answers `404`, exactly like a missing one, unless the URL carries a valid grant: the `exp` and `sig` query parameters. The authenticated API (dashboard, API tokens, OAuth clients, MCP) adds a grant to every media URL in its JSON responses, so a caller that may read an entry gets working links to its files and nobody else does.
+`GET /api/media/:key` serves a public file to anyone, with long-lived public caching. A private file answers `404`, exactly like a missing one, unless the URL carries a valid grant: the `kid`, `exp` and `sig` query parameters. The authenticated API (dashboard, API tokens, OAuth clients, MCP) adds a grant to every media URL in its JSON responses, so a caller that may read an entry gets working links to its files and nobody else does.
 
 | | Public file | Private file |
 |---|---|---|
@@ -103,9 +103,30 @@ A file has no permissions of its own: it inherits them from the content that ref
 | With a valid grant | `200` (served as public) | `200`, `Cache-Control: private, max-age=<seconds left>` |
 | Edge cache of preset variants | Shared | Never used |
 
-**Grants expire.** A grant in an API response is valid for 15 to 30 minutes (a grant in a webhook or an email lasts 24 hours, see below). Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures derived from `JWT_SECRET`: rotating it revokes every outstanding grant at once.
+**Grants expire.** A grant in an API response is valid for 15 to 30 minutes (a grant in a webhook or an email lasts 24 hours, see below). Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures made with a dedicated signing key, independent of `JWT_SECRET` sessions once you set `MEDIA_SIGNING_KEYS` (see [Rotating the signing keys](#rotating-the-signing-keys)).
 
-**Grants are never stored.** The API strips `exp` and `sig` from media URLs in every JSON body it receives, so an entry read from the API and saved back stores the bare URL. Exports (downloads) keep bare URLs too.
+**Grants are never stored.** The API strips `kid`, `exp` and `sig` from media URLs in every JSON body it receives, so an entry read from the API and saved back stores the bare URL. Exports (downloads) keep bare URLs too.
+
+### Rotating the signing keys
+
+Every grant names the key that signed it (`kid`) and the signature covers that name, so several keys can be valid at once, the way CloudFront key groups and Cloud CDN signing keys work. `MEDIA_SIGNING_KEYS` is an ordered, comma-separated list of `id:secret` entries, at most 3. The first key signs new grants and every key in the list verifies. An id is 1 to 32 letters, digits, `-` or `_`; a secret is at least 16 characters (use 32 random bytes, for example `openssl rand -hex 32`). An invalid list is refused with an error rather than ignored.
+
+```bash
+npx wrangler secret put MEDIA_SIGNING_KEYS --env production
+# 2026b:<new secret>,2026a:<current secret>
+```
+
+Without `MEDIA_SIGNING_KEYS` there is one key, `default`, derived from `JWT_SECRET`: no configuration is needed, but rotating `JWT_SECRET` then signs every user out too.
+
+**Planned rotation** (no URL in use breaks):
+
+1. Put the new key first and keep the old one: `new:<secret>,old:<secret>`. New grants are signed with `new`; grants already handed out keep working.
+2. Wait one maximum grant lifetime: 24 hours (a grant in a webhook or an email) plus one 15-minute signing window.
+3. Remove the old key: `new:<secret>`. Grants signed with `old` answer `404` from now on.
+
+**Emergency revocation** (a leaked grant, an offboarded user's cached URLs): remove the compromised key from the list, with a new key first if the list would otherwise be empty. Every grant it signed stops working on the next request after the deploy, and nobody is signed out because sessions do not use these keys. Switching from the implicit `default` key to a list drops the `default` key, so it revokes the grants it signed in the same way.
+
+A grant with an unknown or removed `kid` is refused exactly like any invalid grant (`404`).
 
 **Visibility follows the content.** Writing an entry, trashing it, publishing or unpublishing it, or changing which fields of a seed are public updates the visibility of the affected files. The change is applied right after the write, and a cron job catches up with anything left (a large import, a schema change on a big seed). A file that loses its last public reference becomes private at once; a field that stops being public makes its files private in the same request that changes the schema.
 

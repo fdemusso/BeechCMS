@@ -104,10 +104,10 @@ Content-Type: application/json
 **Response `200 OK`**
 
 ```json
-{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg?exp=1767227400&sig=…" }
+{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg?kid=default&exp=1767227400&sig=…" }
 ```
 
-The URL carries a read grant (`exp`, `sig`): a just-uploaded file is private until a public field of a published entry references it. Save it as returned; the API stores it without the grant.
+The URL carries a read grant (`kid`, `exp`, `sig`): a just-uploaded file is private until a public field of a published entry references it. Save it as returned; the API stores it without the grant.
 
 **Error responses:**
 
@@ -144,16 +144,17 @@ Streams files from Cloudflare R2 / MinIO. Does not require authentication: who m
 | File | Request | Response |
 |---|---|---|
 | Public (a public field of a published entry references it) | any | `200`, `Cache-Control: public, max-age=31536000, immutable` |
-| Private (every other registered file) | valid `exp` + `sig` grant | `200`, `Cache-Control: private, max-age=<seconds left>` |
-| Private | no grant, an expired one, or one minted for another key | `404`, `Cache-Control: no-store` |
+| Private (every other registered file) | valid `kid` + `exp` + `sig` grant | `200`, `Cache-Control: private, max-age=<seconds left>` |
+| Private | no grant, an expired one, one minted for another file, or one signed with a key that is no longer configured | `404`, `Cache-Control: no-store` |
 | Not registered in `media_objects` | any | `404` |
 
-A private file answers exactly like a missing one, so the route never confirms that a key exists. Grants are minted only by the authenticated API, which adds them to every media URL in its JSON responses; they last 15 to 30 minutes and are HMAC signatures derived from `JWT_SECRET`.
+A private file answers exactly like a missing one, so the route never confirms that a key exists. Grants are minted only by the authenticated API, which adds them to every media URL in its JSON responses; they last 15 to 30 minutes and are HMAC signatures made with the keys of `MEDIA_SIGNING_KEYS` (by default one key derived from `JWT_SECRET`); see [Rotating the signing keys](/features/media-engine#rotating-the-signing-keys).
 
 | Parameter | Values | Notes |
 |---|---|---|
+| `kid` | key id | Id of the signing key that signed the grant; the signature covers it. |
 | `exp` | unix seconds | Expiry of the grant. |
-| `sig` | base64url | Signature of the key and `exp`. Both are ignored for a public file. |
+| `sig` | base64url | Signature of `kid`, the file key and `exp`. All three are ignored for a public file. |
 
 With no transform query, a public file is served exactly as before. Adding `preset` transforms the image at the edge through the Cloudflare Images binding — every legal variant is a pre-registered, named preset; no client-supplied number ever reaches the transformer.
 

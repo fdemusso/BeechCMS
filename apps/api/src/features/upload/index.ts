@@ -12,6 +12,7 @@ import type { z } from 'zod'
 import {
   GLOBAL_SCOPE,
   MEDIA_URL_EXPIRES_PARAM,
+  MEDIA_URL_KEY_ID_PARAM,
   MEDIA_URL_SIGNATURE_PARAM,
   getFileTypeByMime,
   hasPermission,
@@ -358,7 +359,8 @@ async function resolveMediaAccess(c: Context<AppEnv>, key: string, params: URLSe
 
   const exp = params.get(MEDIA_URL_EXPIRES_PARAM) ?? undefined
   const sig = params.get(MEDIA_URL_SIGNATURE_PARAM) ?? undefined
-  const remaining = exp && sig ? await c.var.mediaUrlSigner?.remainingSeconds(key, { exp, sig }) : null
+  const kid = params.get(MEDIA_URL_KEY_ID_PARAM) ?? undefined
+  const remaining = exp && sig && kid ? await c.var.mediaUrlSigner?.remainingSeconds(key, { kid, exp, sig }) : null
   if (remaining) return { kind: 'granted', maxAge: remaining }
 
   const registry = c.var.seedRegistry
