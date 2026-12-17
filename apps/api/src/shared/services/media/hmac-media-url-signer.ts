@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { IClock, IMediaUrlSigner, MediaUrlSignature } from '@beechcms/core'
+import { MEDIA_GRANT_MAX_TTL_SECONDS, type IClock, type IMediaUrlSigner, type MediaUrlSignature } from '@beechcms/core'
 
 /**
  * Length of one signing window. A grant expires at the end of the window after the one it was minted in, so it
@@ -51,8 +51,10 @@ export class HmacMediaUrlSigner implements IMediaUrlSigner {
     return Math.floor(this.clock.now() / 1000)
   }
 
-  async sign(key: string): Promise<MediaUrlSignature> {
-    const expiresAt = (Math.floor(this.nowSeconds() / MEDIA_URL_WINDOW_SECONDS) + 2) * MEDIA_URL_WINDOW_SECONDS
+  async sign(key: string, options?: { ttlSeconds?: number }): Promise<MediaUrlSignature> {
+    // Expiry is rounded up to a window boundary, so a grant never lives less than its TTL.
+    const ttl = options?.ttlSeconds === undefined ? MEDIA_URL_WINDOW_SECONDS : Math.min(Math.max(options.ttlSeconds, 0), MEDIA_GRANT_MAX_TTL_SECONDS)
+    const expiresAt = (Math.floor((this.nowSeconds() + ttl) / MEDIA_URL_WINDOW_SECONDS) + 1) * MEDIA_URL_WINDOW_SECONDS
     const mac = await crypto.subtle.sign('HMAC', await deriveKey(this.secret), payload(key, expiresAt))
     return { exp: String(expiresAt), sig: toBase64Url(mac) }
   }
@@ -62,6 +64,8 @@ export class HmacMediaUrlSigner implements IMediaUrlSigner {
     const expiresAt = Number(signature.exp)
     const remaining = expiresAt - this.nowSeconds()
     if (remaining <= 0) return null
+    // No grant is minted for longer than this, so a longer one was not minted by this API.
+    if (remaining > MEDIA_GRANT_MAX_TTL_SECONDS + MEDIA_URL_WINDOW_SECONDS) return null
     const mac = fromBase64Url(signature.sig)
     if (!mac) return null
     // subtle.verify compares in constant time.

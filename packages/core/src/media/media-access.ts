@@ -69,6 +69,13 @@ export const MEDIA_URL_EXPIRES_PARAM = 'exp'
 /** Query parameter that carries the signature of a signed media URL. */
 export const MEDIA_URL_SIGNATURE_PARAM = 'sig'
 
+/**
+ * Longest lifetime, in seconds, a grant may be minted for. A webhook or an email leaves the API and cannot be
+ * refreshed, so its grants are minted for this long; every other grant is short-lived. The serve route refuses a
+ * grant that expires later than this plus one signing window.
+ */
+export const MEDIA_GRANT_MAX_TTL_SECONDS = 24 * 60 * 60
+
 /** The two query parameters that make a media URL a short-lived read grant. */
 export interface MediaUrlSignature {
   exp: string
@@ -80,8 +87,12 @@ export interface MediaUrlSignature {
  * callers that already passed the access checks on the content holding the file.
  */
 export interface IMediaUrlSigner {
-  /** A grant to read `key`, valid for a bounded time. Grants minted in the same time window are identical. */
-  sign(key: string): Promise<MediaUrlSignature>
+  /**
+   * A grant to read `key`, valid for a bounded time. Grants minted in the same time window are identical. Without
+   * `ttlSeconds` it lives between 15 and 30 minutes; with it, at least that long (capped at
+   * `MEDIA_GRANT_MAX_TTL_SECONDS`) and at most one signing window more.
+   */
+  sign(key: string, options?: { ttlSeconds?: number }): Promise<MediaUrlSignature>
   /** Seconds the grant has left, or `null` when it was not minted for `key` or has expired. */
   remainingSeconds(key: string, signature: Partial<MediaUrlSignature>): Promise<number | null>
 }
