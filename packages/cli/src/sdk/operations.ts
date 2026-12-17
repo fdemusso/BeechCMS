@@ -33,6 +33,15 @@ export const SDK_OPERATIONS = {
     import: 'content.import',
     importStatus: 'content.importStatus',
   },
+  entrytemplates: {
+    list: 'entrytemplates.list',
+    create: 'entrytemplates.create',
+    get: 'entrytemplates.get',
+    update: 'entrytemplates.update',
+    delete: 'entrytemplates.delete',
+    prefill: 'entrytemplates.prefill',
+    createEntry: 'entrytemplates.createEntry',
+  },
   trash: {
     list: 'trash.list',
     restore: 'trash.restore',

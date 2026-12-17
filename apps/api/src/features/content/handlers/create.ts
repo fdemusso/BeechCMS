@@ -50,7 +50,7 @@ export async function createHandler(context: Context<AppEnv, '/:slug', ZodJsonIn
  * and `status`): validation, privacy, localization, persistence, activity and automation. The one path
  * behind `POST /:slug` and `POST /:slug/entry-templates/:templateId/entries`.
  */
-export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Record<string, unknown>): Promise<Response> {
+export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Record<string, unknown>) {
   const entrySlug = body.slug ? slugify(String(body.slug)) : null
   const status = cleanStr(body.status) ?? 'draft'
   if (!isValidContentStatus(status)) {
