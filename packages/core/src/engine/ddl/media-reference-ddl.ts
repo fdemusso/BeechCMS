@@ -33,7 +33,7 @@ export function mediaReferenceTriggerSentinel(schemaFingerprint: string): string
 }
 
 /**
- * The three index tables. Idempotent and emitted by the seed plans as well as by migration 0052, so a database
+ * The three index tables. Idempotent and emitted by the seed plans as well as by migration 0053, so a database
  * built from `planCreateSeed` alone (CLI, tests) never holds triggers that name a missing table.
  */
 export function generateMediaReferenceTables(): string[] {
