@@ -5,8 +5,10 @@
 import {
   MEDIA_GRANT_MAX_TTL_SECONDS,
   MEDIA_URL_EXPIRES_PARAM,
+  MEDIA_URL_KEY_ID_PARAM,
   MEDIA_URL_SIGNATURE_PARAM,
   type IMediaUrlSigner,
+  type MediaUrlSignature,
 } from '@beechcms/core'
 import { rewriteWorkerMediaUrls } from '../../utils/media-utils'
 
@@ -38,18 +40,19 @@ export function mediaOriginsOf(...baseUrls: Array<string | undefined>): Set<stri
  */
 export function createDeliveryMediaGrantor(signer: IMediaUrlSigner, origins: () => ReadonlySet<string>): DeliveryMediaGrantor {
   return async (text, options) => {
-    const granted = new Map<string, Promise<{ exp: string; sig: string }>>()
+    const granted = new Map<string, Promise<MediaUrlSignature>>()
     const result = await rewriteWorkerMediaUrls(text, origins(), async (key, query) => {
       let grant = granted.get(key)
       if (!grant) {
         grant = signer.sign(key, { ttlSeconds: MEDIA_GRANT_MAX_TTL_SECONDS })
         granted.set(key, grant)
       }
-      const { exp, sig } = await grant
+      const { kid, exp, sig } = await grant
+      query.set(MEDIA_URL_KEY_ID_PARAM, kid)
       query.set(MEDIA_URL_EXPIRES_PARAM, exp)
       query.set(MEDIA_URL_SIGNATURE_PARAM, sig)
       return query
     })
-    return options?.escapeHtml ? result.replace(/(&)?(exp=\d+)&(sig=)/g, (_m, lead, exp, sig) => `${lead ? '&amp;' : ''}${exp}&amp;${sig}`) : result
+    return options?.escapeHtml ? result.replace(/(&)?(kid=[\w-]+)&(exp=\d+)&(sig=)/g, (_m, lead, kid, exp, sig) => `${lead ? '&amp;' : ''}${kid}&amp;${exp}&amp;${sig}`) : result
   }
 }

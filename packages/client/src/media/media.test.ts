@@ -26,13 +26,17 @@ describe('media', () => {
 
   it('keeps the read grant of a private file and drops the rest of the query', () => {
     // The authenticated API signs private file URLs; dropping the grant would turn the variant into a 404.
-    const url = media('/api/media/k.jpg?preset=old&exp=1767227400&sig=abc_-1#section', { preset: 'card' })
+    const url = media('/api/media/k.jpg?preset=old&kid=default&exp=1767227400&sig=abc_-1#section', { preset: 'card' })
 
-    expect(url).toBe('/api/media/k.jpg?preset=card&exp=1767227400&sig=abc_-1')
+    expect(url).toBe('/api/media/k.jpg?preset=card&kid=default&exp=1767227400&sig=abc_-1')
   })
 
   it('drops a half grant, which the server would refuse anyway', () => {
     expect(media('/api/media/k.jpg?exp=1767227400', { preset: 'card' })).toBe('/api/media/k.jpg?preset=card')
+  })
+
+  it('drops a grant without its key id, which the server would refuse anyway', () => {
+    expect(media('/api/media/k.jpg?exp=1767227400&sig=abc', { preset: 'card' })).toBe('/api/media/k.jpg?preset=card')
   })
 
   it('refuses a URL outside the media route', () => {

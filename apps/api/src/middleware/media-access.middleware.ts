@@ -17,7 +17,7 @@
  */
 import { createMiddleware } from 'hono/factory'
 import type { Context } from 'hono'
-import { MEDIA_URL_EXPIRES_PARAM, MEDIA_URL_SIGNATURE_PARAM, type IMediaUrlSigner } from '@beechcms/core'
+import { MEDIA_URL_EXPIRES_PARAM, MEDIA_URL_KEY_ID_PARAM, MEDIA_URL_SIGNATURE_PARAM, type IMediaUrlSigner, type MediaUrlSignature } from '@beechcms/core'
 import type { AppEnv } from '../types'
 import { rewriteWorkerMediaUrls } from '../shared/utils/media-utils'
 import { drainMediaReferences, mediaPublicationOf } from '../shared/services/media/media-reference-index'
@@ -49,6 +49,7 @@ function isJson(contentType: string | null | undefined): boolean {
 function withoutGrant(query: URLSearchParams): URLSearchParams {
   query.delete(MEDIA_URL_EXPIRES_PARAM)
   query.delete(MEDIA_URL_SIGNATURE_PARAM)
+  query.delete(MEDIA_URL_KEY_ID_PARAM)
   return query
 }
 
@@ -70,15 +71,16 @@ async function grantResponseUrls(context: Context<AppEnv>, signer: IMediaUrlSign
   // A download (an export) is a copy for elsewhere: it keeps canonical URLs, not grants that expire.
   if (!isJson(response.headers.get('Content-Type')) || /attachment/i.test(response.headers.get('Content-Disposition') ?? '')) return
   const text = await response.clone().text()
-  const grants = new Map<string, Promise<{ exp: string; sig: string }>>()
+  const grants = new Map<string, Promise<MediaUrlSignature>>()
   const granted = await rewriteWorkerMediaUrls(text, origins, async (key, query) => {
     let grant = grants.get(key)
     if (!grant) {
       grant = signer.sign(key)
       grants.set(key, grant)
     }
-    const { exp, sig } = await grant
+    const { kid, exp, sig } = await grant
     const next = withoutGrant(query)
+    next.set(MEDIA_URL_KEY_ID_PARAM, kid)
     next.set(MEDIA_URL_EXPIRES_PARAM, exp)
     next.set(MEDIA_URL_SIGNATURE_PARAM, sig)
     return next

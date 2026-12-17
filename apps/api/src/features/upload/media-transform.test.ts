@@ -180,7 +180,7 @@ describe('serveMediaHandler — transform path', () => {
   let transformer: RecordingTransformer
   let references: FixtureMediaReferences
   let app: Hono<AppEnv>
-  const signer = new HmacMediaUrlSigner('media-transform-test-secret', new FixedClock(Date.UTC(2026, 0, 1)))
+  const signer = new HmacMediaUrlSigner([{ id: 'test', secret: 'media-transform-test-secret' }], new FixedClock(Date.UTC(2026, 0, 1)))
 
   function buildApp(imageTransformer: IImageTransformer | null): Hono<AppEnv> {
     const instance = new Hono<AppEnv>()
@@ -210,8 +210,8 @@ describe('serveMediaHandler — transform path', () => {
   })
 
   async function grantQuery(key: string): Promise<string> {
-    const { exp, sig } = await signer.sign(key)
-    return `exp=${exp}&sig=${sig}`
+    const { kid, exp, sig } = await signer.sign(key)
+    return `kid=${kid}&exp=${exp}&sig=${sig}`
   }
 
   it('a request without transform parameters keeps the legacy headers and bytes', async () => {
