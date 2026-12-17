@@ -48,6 +48,19 @@ describe("RichtextEditor", () => {
     })
   })
 
+  it("deletes a granted upload by its key, without the grant in the query", async () => {
+    // The API adds a read grant (exp, sig) to the URL of a private file; it is not part of the key.
+    mocked.uploadFile.mockResolvedValueOnce("https://cdn.example.test/api/media/1700-abc-private.png?exp=1767227400&sig=abc")
+    const { unmount } = render(<RichtextEditor value="" onChange={() => {}} />)
+    await mocked.uploader?.(new File(["a"], "private.png", { type: "image/png" }))
+
+    unmount()
+
+    await vi.waitFor(() => {
+      expect(mocked.deleteUpload).toHaveBeenCalledWith({ param: { key: "1700-abc-private.png" } })
+    })
+  })
+
   it("keeps an image uploaded in the session that the content still references", async () => {
     const url = "https://cdn.example.test/api/media/1700-abc-kept.png"
     mocked.uploadFile.mockResolvedValueOnce(url)

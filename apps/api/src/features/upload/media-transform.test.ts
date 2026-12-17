@@ -13,8 +13,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
-import type { BeechBucket, GetBucketResult, IImageTransformer, ImageTransformSpec, MediaDimensions, MediaObject, MediaRepository, TransformedImage } from '@beechcms/core'
+import type { BeechBucket, GetBucketResult, IImageTransformer, IMediaReferenceRepository, ImageTransformSpec, MediaDimensions, MediaObject, MediaRepository, TransformedImage } from '@beechcms/core'
+import { FixedClock } from '@beechcms/testing'
 import type { AppEnv } from '../../types'
+import { HmacMediaUrlSigner } from '../../shared/services/media/hmac-media-url-signer'
 import { serveMediaHandler } from './index'
 
 const PHOTO_KEY = '1717000000-a1b2c3d4-photo.png'
@@ -97,6 +99,32 @@ class FixtureMediaRepository implements MediaRepository {
   }
 }
 
+/** Index stand-in: the keys in `publicKeys` are referenced by a public field; nothing is ever pending. */
+class FixtureMediaReferences implements IMediaReferenceRepository {
+  readonly publicKeys = new Set([PHOTO_KEY, PDF_KEY])
+
+  async isPublic(key: string): Promise<boolean> {
+    return this.publicKeys.has(key)
+  }
+
+  async pending(): Promise<[]> {
+    return []
+  }
+
+  readScopes(): Promise<ReadonlyMap<string, string>> {
+    throw new Error('not used')
+  }
+  realign(): Promise<void> {
+    throw new Error('not used')
+  }
+  readLiveValues(): Promise<ReadonlyMap<string, unknown[]>> {
+    throw new Error('not used')
+  }
+  commit(): Promise<number> {
+    throw new Error('not used')
+  }
+}
+
 class RecordingTransformer implements IImageTransformer {
   probeResult: MediaDimensions = { width: 4000, height: 3000 }
   specs: ImageTransformSpec[] = []
@@ -150,13 +178,17 @@ class FakeCache {
 describe('serveMediaHandler — transform path', () => {
   let bucket: InMemoryBucket
   let transformer: RecordingTransformer
+  let references: FixtureMediaReferences
   let app: Hono<AppEnv>
+  const signer = new HmacMediaUrlSigner('media-transform-test-secret', new FixedClock(Date.UTC(2026, 0, 1)))
 
   function buildApp(imageTransformer: IImageTransformer | null): Hono<AppEnv> {
     const instance = new Hono<AppEnv>()
     instance.use('*', async (context, next) => {
       context.set('bucket', bucket)
       context.set('mediaRepository', new FixtureMediaRepository())
+      context.set('mediaReferenceRepository', references)
+      context.set('mediaUrlSigner', signer)
       context.set('imageTransformer', imageTransformer)
       await next()
     })
@@ -173,8 +205,14 @@ describe('serveMediaHandler — transform path', () => {
     bucket.objects.set(PHOTO_KEY, { bytes: PHOTO_BYTES, contentType: 'image/png' })
     bucket.objects.set(PDF_KEY, { bytes: PDF_BYTES, contentType: 'application/pdf' })
     transformer = new RecordingTransformer()
+    references = new FixtureMediaReferences()
     app = buildApp(transformer)
   })
+
+  async function grantQuery(key: string): Promise<string> {
+    const { exp, sig } = await signer.sign(key)
+    return `exp=${exp}&sig=${sig}`
+  }
 
   it('a request without transform parameters keeps the legacy headers and bytes', async () => {
     // Backward-compat guard: the no-query branch must stay byte-for-byte what it was before this sprint.
@@ -440,6 +478,31 @@ describe('serveMediaHandler — transform path', () => {
       expect(response.status).toBe(404)
       await flush()
       expect(cache.deleteCalls).toHaveLength(1)
+    })
+
+    it('a granted variant of a private file is cached only by the browser, never by the edge', async () => {
+      references.publicKeys.delete(PHOTO_KEY)
+
+      const response = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card&${await grantQuery(PHOTO_KEY)}`)
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Cache-Control')).toMatch(/^private, max-age=\d+$/)
+      await flush()
+      expect(cache.matchCalls).toHaveLength(0)
+      expect(cache.putCalls).toHaveLength(0)
+    })
+
+    it('a variant cached while the file was public is not served once the file is private', async () => {
+      // The edge cache is shared by every caller: the access decision must come before it is read.
+      await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
+      await flush()
+      references.publicKeys.delete(PHOTO_KEY)
+      cache.matchCalls = []
+
+      const response = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
+
+      expect(response.status).toBe(404)
+      expect(cache.matchCalls).toHaveLength(0)
     })
 
     it('a cache hit matching If-None-Match is answered 304 without re-serving the cached body', async () => {

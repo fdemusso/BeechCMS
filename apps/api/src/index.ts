@@ -19,6 +19,8 @@ import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/se
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
+import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
+import { drainMediaReferences, ensureMediaReferenceIndex, mediaPublicationOf } from './shared/services/media/media-reference-index'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
 import { R2DeletionLedger } from './shared/storage/deletion-ledger'
@@ -172,18 +174,31 @@ export default {
       )
     }
 
-    ctx.waitUntil(
-      runCronAutomations(
-        {
-          automationRepository,
-          contentRepository,
-          getSeed,
-          env: env as unknown as Record<string, string | undefined>,
-          idGenerator: SystemIdGenerator,
-          clock: SystemClock,
-        },
-        scheduledTime,
-      ),
+    const automations = runCronAutomations(
+      {
+        automationRepository,
+        contentRepository,
+        getSeed,
+        env: env as unknown as Record<string, string | undefined>,
+        idGenerator: SystemIdGenerator,
+        clock: SystemClock,
+      },
+      scheduledTime,
     )
+    ctx.waitUntil(automations)
+
+    // Backstop of the public media index: whatever a request could not finish (a large import, a schema change
+    // on a big seed, a failed recompute) is drained here, after the writes the automations of this tick make.
+    ctx.waitUntil((async () => {
+      try {
+        const mediaReferences = new D1MediaReferenceRepository(env.DB)
+        const publication = mediaPublicationOf(env)
+        await ensureMediaReferenceIndex(mediaReferences, registry, publication)
+        await automations.catch(() => undefined)
+        await drainMediaReferences({ repository: mediaReferences, registry, publication, cdnUrl: env.MEDIA_CDN_URL })
+      } catch (error) {
+        console.error('[media-references] drain failed; next cron tick retries', error)
+      }
+    })())
   },
 } satisfies ExportedHandler<Env>

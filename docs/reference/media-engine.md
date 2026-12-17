@@ -104,8 +104,10 @@ Content-Type: application/json
 **Response `200 OK`**
 
 ```json
-{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg" }
+{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg?exp=1767227400&sig=…" }
 ```
+
+The URL carries a read grant (`exp`, `sig`): a just-uploaded file is private until a public field of a published entry references it. Save it as returned; the API stores it without the grant.
 
 **Error responses:**
 
@@ -133,11 +135,27 @@ Generates a presigned read URL with a 900-second TTL for private assets.
 
 ---
 
-## Public Media Serving — `GET /api/media/:key`
+## Media Serving — `GET /api/media/:key`
 
-Public proxy that streams assets from Cloudflare R2 / MinIO with `Cache-Control: public, max-age=31536000, immutable`. Does not require authentication.
+Streams files from Cloudflare R2 / MinIO. Does not require authentication: who may read a file is decided by the content that references it ([Who can read a file](/features/media-engine#who-can-read-a-file)).
 
-With no transform query, the route behaves byte-for-byte as it always has. Adding `preset` transforms the image at the edge through the Cloudflare Images binding — every legal variant is a pre-registered, named preset; no client-supplied number ever reaches the transformer.
+**Access**
+
+| File | Request | Response |
+|---|---|---|
+| Public (a public field of a published entry references it) | any | `200`, `Cache-Control: public, max-age=31536000, immutable` |
+| Private (every other registered file) | valid `exp` + `sig` grant | `200`, `Cache-Control: private, max-age=<seconds left>` |
+| Private | no grant, an expired one, or one minted for another key | `404`, `Cache-Control: no-store` |
+| Not registered in `media_objects` | any | `404` |
+
+A private file answers exactly like a missing one, so the route never confirms that a key exists. Grants are minted only by the authenticated API, which adds them to every media URL in its JSON responses; they last 15 to 30 minutes and are HMAC signatures derived from `JWT_SECRET`.
+
+| Parameter | Values | Notes |
+|---|---|---|
+| `exp` | unix seconds | Expiry of the grant. |
+| `sig` | base64url | Signature of the key and `exp`. Both are ignored for a public file. |
+
+With no transform query, a public file is served exactly as before. Adding `preset` transforms the image at the edge through the Cloudflare Images binding — every legal variant is a pre-registered, named preset; no client-supplied number ever reaches the transformer.
 
 **Query contract**
 
@@ -175,7 +193,7 @@ Any of `w`, `h`, `width`, `height`, `fit`, `q` in the query → `400 media_param
 | `media_preset_catalog_invalid` | 500 | `MEDIA_PRESETS` is malformed (fails closed) |
 | `media_transform_failed` | 502 | The Images binding rejected the probe or the transform |
 
-**Caching:** A transformed variant carries `Cache-Control: public, max-age=31536000, immutable` and a strong `ETag` (`"mv1-…"`, derived from the source key, its size, the canonical request and the preset's *definition* — not just its name — so redefining a preset never serves a stale variant under the same name). A matching `If-None-Match` answers `304`. Parameter order never changes the ETag or the edge-cache key: both are derived from the canonical query. The edge Cache API (`caches.default`) is keyed on that same canonical query, and a cache hit is revalidated with a metadata-only `bucket.head()` so a variant can never outlive its deleted source.
+**Caching:** A transformed variant of a public file carries `Cache-Control: public, max-age=31536000, immutable` and a strong `ETag` (`"mv1-…"`, derived from the source key, its size, the canonical request and the preset's *definition* — not just its name — so redefining a preset never serves a stale variant under the same name). A matching `If-None-Match` answers `304`. Parameter order never changes the ETag or the edge-cache key: both are derived from the canonical query. The edge Cache API (`caches.default`) is keyed on that same canonical query, and a cache hit is revalidated with a metadata-only `bucket.head()` so a variant can never outlive its deleted source. A variant of a private file is served with the `private` `Cache-Control` of its grant and never read from or written to the edge cache; the access check runs before the edge cache, so a variant cached while its file was public is not served once the file is private.
 
 Without the `IMAGES` binding, a preset request passes the original through unmodified: `200`, `X-Beech-Media-Transform: passthrough-unsupported`, `Cache-Control: no-store`, no `ETag`, and nothing is written to the edge cache — an immutable passthrough would otherwise pin the untransformed original under the variant URL for a year, in every browser or CDN that saw it before the binding was enabled.
 
@@ -183,7 +201,7 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 
 **Stored XSS Prevention:** Active content types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download as `Content-Type: application/octet-stream` with `Content-Disposition: attachment` and `Content-Security-Policy: default-src 'none'; sandbox`.
 
-**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, public links point directly to the CDN domain rather than the Worker.
+**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, public links point directly to the CDN domain rather than the Worker. Those links bypass the access rules above: a CDN in front of the bucket serves private files too.
 
 **Client usage (`@beechcms/client`)**
 
@@ -191,6 +209,7 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 import { media, mediaSrcSet } from '@beechcms/client'
 
 media(key, { preset: 'card', format: 'webp', baseUrl })
+// A granted URL keeps its grant: media(entry.data.cover, { preset: 'card' }) → …?preset=card&exp=…&sig=…
 
 // <img srcset={mediaSrcSet(key, ['w-640', 'w-1280', 'w-1920'], { format: 'webp', baseUrl })} sizes="100vw">
 ```
