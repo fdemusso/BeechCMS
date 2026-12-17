@@ -246,13 +246,31 @@ The authenticated settings route returns storage usage (`totalBytes`, `fileCount
   "orphanTotal": 51,
   "orphanBytes": 510,
   "orphanOffset": 0,
-  "orphanLimit": 50
+  "orphanLimit": 50,
+  "mediaExposure": { "state": "unknown", "reason": "no-cdn", "probedKey": null, "cause": null, "remediation": null }
 }
 ```
 
 `limitBytes` is not a capacity: R2 has no size cap of its own. It is the monthly free allowance of the Cloudflare plan (10 GB), the one reference the dashboard storage widget, the health check and the Storage settings share. `totalBytes` is the sum of the files the CMS tracks, not a measurement of the bucket. `orphanTotal` and `orphanBytes` cover the full tracked media library, while `orphans` contains only the requested page. Request the next page with `offset + orphanLimit` while that value is less than `orphanTotal`. The route scans tracked media to compute exact totals on each request; its response size remains bounded by `limit`.
 
 A file counts as referenced when a `file` field of any registered seed points to it, in a live entry or in an unpublished draft. References outside `file` fields (for example rich text embeds or external sites) are not detected. The report is therefore a list of candidates to review, and nothing is deleted automatically.
+
+### `mediaExposure`
+
+Reports whether private files are readable without the Worker deciding who may read them, which is what happens when `MEDIA_CDN_URL` fronts the bucket (or the bucket is public through `r2.dev` or a custom domain). The report is additive and never changes the status of the route.
+
+When `MEDIA_CDN_URL` is set and at least one registered file is private (no public field of a live entry references it), the Worker sends one `HEAD` request to `${MEDIA_CDN_URL}/<key>` for the newest such file. The request carries no signed URL or credentials, follows no redirect and gives up after 3 seconds. `MEDIA_CDN_URL` is operator configuration, never request input.
+
+| `state` | `reason` | Meaning |
+|---|---|---|
+| `exposed` | `cdn-serves-private-file` | The probe got a `2xx`: the CDN or bucket serves a private file to anyone with the link. `cause` and `remediation` say why and what to change: point the CDN origin at the Worker, close public access on the bucket, purge the CDN cache. |
+| `not_exposed` | `private-file-protected` | The probe got `401`, `403`, `404` or `410`. |
+| `unknown` | `no-cdn` | `MEDIA_CDN_URL` is not set: nothing to probe. |
+| `unknown` | `no-private-file` | Every registered file is public, or none is registered. |
+| `unknown` | `invalid-cdn-url` | `MEDIA_CDN_URL` is not an `http(s)` URL without credentials. |
+| `unknown` | `probe-inconclusive` | The request failed or timed out, answered with a redirect, `429` or `5xx`, or a web page answered for a file that is not one. |
+
+`probedKey` is the file the probe asked for (`null` when nothing was probed); `cause` and `remediation` are `null` unless the state is `exposed`. The dashboard Storage settings page shows an alert only for `exposed`. A `not_exposed` result covers the one file probed, so it does not prove every file is protected; copies a CDN cached while a file was public are outside the check (see [Who can read a file](../features/media-engine.md#who-can-read-a-file)).
 
 ## Reviewed orphan cleanup — `POST /api/settings/storage/orphans/delete`
 

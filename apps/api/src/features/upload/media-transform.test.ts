@@ -107,6 +107,10 @@ class FixtureMediaReferences implements IMediaReferenceRepository {
     return this.publicKeys.has(key)
   }
 
+  async findPrivateFile(): Promise<null> {
+    return null
+  }
+
   async pending(): Promise<[]> {
     return []
   }

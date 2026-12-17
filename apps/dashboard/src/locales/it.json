@@ -645,7 +645,16 @@
       },
       "deleteDesc": "I file vengono rimossi dallo storage e non sono recuperabili. Se un file selezionato è di nuovo referenziato o non è più tracciato, non viene eliminato nulla.",
       "deleted": "{{count}} file eliminati",
-      "deleteFailed": "Impossibile eliminare i file selezionati. L'elenco è stato aggiornato: verificalo e riprova."
+      "deleteFailed": "Impossibile eliminare i file selezionati. L'elenco è stato aggiornato: verificalo e riprova.",
+      "exposure": {
+        "title": "Accesso pubblico",
+        "desc": "Indica se i file privati si possono leggere senza passare da BeechCMS.",
+        "exposed": {
+          "title": "I file privati sono raggiungibili pubblicamente",
+          "cause": "La CDN o il bucket dietro MEDIA_CDN_URL ha servito un file privato senza URL firmato (verificato: {{key}}). Chiunque abbia il link di un file può leggerlo.",
+          "remediation": "Imposta come origine della CDN il Worker di BeechCMS, così i media sono serviti da MEDIA_CDN_URL/api/media/<key>, disattiva l'accesso pubblico al bucket (r2.dev e domini personalizzati) e svuota la cache della CDN."
+        }
+      }
     },
     "profile": {
       "info": {

@@ -56,7 +56,7 @@ describe("settings api", () => {
 
   describe("getStorage", () => {
     it("requests the selected orphan page", async () => {
-      const storage = { totalBytes: 510, fileCount: 51, orphans: [], orphanTotal: 51, orphanBytes: 510, orphanOffset: 50, orphanLimit: 50 }
+      const storage = { totalBytes: 510, fileCount: 51, orphans: [], orphanTotal: 51, orphanBytes: 510, orphanOffset: 50, orphanLimit: 50, mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null } }
       fetchMock.mockResolvedValueOnce(json(200, storage))
 
       const result = await settingsApi.getStorage(50)

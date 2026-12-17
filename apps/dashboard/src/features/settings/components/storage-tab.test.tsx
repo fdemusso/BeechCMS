@@ -19,6 +19,7 @@ const firstPage: StorageStats = {
   orphanBytes: 510,
   orphanOffset: 0,
   orphanLimit: 50,
+  mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null },
   orphans: Array.from({ length: 50 }, (_, index) => ({
     key: `media/file-${50 - index}.png`,
     filename: `file-${50 - index}.png`,
@@ -44,6 +45,33 @@ describe("StorageTab", () => {
       isLoading: false,
       isError: false,
     }) as ReturnType<typeof useStorageStats>)
+  })
+
+  it("alerts that private files are publicly reachable, naming the file the check used", () => {
+    vi.mocked(useStorageStats).mockReturnValue({
+      data: { ...firstPage, mediaExposure: { state: "exposed", reason: "cdn-serves-private-file", probedKey: "media/id-card.pdf", cause: "c", remediation: "r" } },
+      isLoading: false,
+      isError: false,
+    } as ReturnType<typeof useStorageStats>)
+
+    render(<StorageTab />)
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent("Private files are publicly reachable")
+    expect(alert).toHaveTextContent("media/id-card.pdf")
+    expect(alert).toHaveTextContent("Point the CDN origin at the BeechCMS Worker")
+  })
+
+  it.each(["unknown", "not_exposed"] as const)("shows no exposure alert when the state is %s", (state) => {
+    vi.mocked(useStorageStats).mockReturnValue({
+      data: { ...firstPage, mediaExposure: { ...firstPage.mediaExposure, state } },
+      isLoading: false,
+      isError: false,
+    } as ReturnType<typeof useStorageStats>)
+
+    render(<StorageTab />)
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("loads the next orphan page when the user selects Next", () => {
@@ -96,6 +124,7 @@ describe("StorageTab", () => {
     const orphan = (n: number) => ({ key: `media/o-${n}.png`, filename: `o-${n}.png`, mime_type: "image/png", size_bytes: 10, uploaded_by: "user-1", created_at: n })
     const pageAt = (offset: number): StorageStats => ({
       totalBytes: 60, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 6, orphanTotal: 6, orphanBytes: 60, orphanOffset: offset, orphanLimit: 2,
+      mediaExposure: firstPage.mediaExposure,
       orphans: [orphan(offset), orphan(offset + 1)],
     })
 

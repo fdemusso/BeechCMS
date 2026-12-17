@@ -12,6 +12,7 @@ import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
 import { deleteR2Objects } from '../../shared/storage/upload'
+import { probeMediaExposure } from '../../shared/services/media/media-exposure'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import { zodQuery } from '../../shared/utils/zod-query'
 import {
@@ -401,7 +402,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * GET /api/settings/storage
-   * Calculates storage usage and identifies orphaned media files.
+   * Calculates storage usage and identifies orphaned media files. `mediaExposure` reports whether a private file
+   * is reachable through `MEDIA_CDN_URL` without a grant.
    */
   .get('/storage', zodQuery(storageQuerySchema), async (context) => {
     const query = context.req.valid('query')
@@ -447,6 +449,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       orphanBytes,
       orphanOffset: offset,
       orphanLimit: limit,
+      mediaExposure: await probeMediaExposure(context.env.MEDIA_CDN_URL, context.get('mediaReferenceRepository')),
     }, 200)
   })
 
