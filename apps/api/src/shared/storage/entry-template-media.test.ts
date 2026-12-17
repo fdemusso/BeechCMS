@@ -39,10 +39,10 @@ describe('withoutEntryTemplateMedia', () => {
     expect(source.listAllStoredValues).not.toHaveBeenCalled()
   })
 
-  it('matches a template URL in CDN form when the CDN url is configured', async () => {
-    const source = makeSource([{ br_06: { v: 'https://cdn.example.com/held.png' } }])
+  it('matches a template URL in the CDN form that fronts the Worker route', async () => {
+    const source = makeSource([{ br_06: { v: 'https://cdn.example.com/api/media/held.png' } }])
 
-    const result = await withoutEntryTemplateMedia(['held.png', 'other.png'], source, 'https://cdn.example.com')
+    const result = await withoutEntryTemplateMedia(['held.png', 'other.png'], source)
 
     expect(result).toEqual(['other.png'])
   })

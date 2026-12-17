@@ -96,7 +96,6 @@ export default {
         clock: context.clock,
         idGenerator: context.idGenerator,
         entryTemplateRepository: new D1EntryTemplateRepository(env.DB, context.idGenerator, context.clock),
-        cdnUrl: env.MEDIA_CDN_URL,
       })
       if (more) await context.queue.enqueue(SEED_MEDIA_PURGE_JOB, payload)
     }
@@ -132,7 +131,7 @@ export default {
         try {
           const more = await runSeedMediaPurgeStep(jobId, {
             repository: purgeRepository, bucket, clock: SystemClock,
-            idGenerator: SystemIdGenerator, entryTemplateRepository, cdnUrl: env.MEDIA_CDN_URL,
+            idGenerator: SystemIdGenerator, entryTemplateRepository,
           })
           if (more) await purgeQueue?.enqueue(SEED_MEDIA_PURGE_JOB, { jobId })
         } catch (error) {
@@ -158,7 +157,6 @@ export default {
                 },
               },
               entryTemplateRepository,
-              cdnUrl: env.MEDIA_CDN_URL,
             },
             Math.floor(scheduledTime / 1000),
           )
@@ -200,7 +198,7 @@ export default {
         const publication = mediaPublicationOf(env)
         await ensureMediaReferenceIndex(mediaReferences, registry, publication)
         await automations.catch(() => undefined)
-        await drainMediaReferences({ repository: mediaReferences, registry, publication, cdnUrl: env.MEDIA_CDN_URL })
+        await drainMediaReferences({ repository: mediaReferences, registry, publication })
       } catch (error) {
         console.error('[media-references] drain failed; next cron tick retries', error)
       }

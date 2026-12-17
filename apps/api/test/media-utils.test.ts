@@ -29,12 +29,12 @@ describe('media-utils - extractMediaKeysFromData', () => {
     expect(extractMediaKeysFromData(seed, data)).toEqual([])
   })
 
-  it('estrae chiave da URL con CDN configurato', () => {
+  it('estrae chiave da URL CDN che fa da front al Worker', () => {
     const data = {
       title: 'Post',
-      image: 'https://cdn.my-site.com/avatars/123-img.png'
+      image: 'https://cdn.my-site.com/api/media/avatars/123-img.png'
     }
-    const keys = extractMediaKeysFromData(seed, data, 'https://cdn.my-site.com')
+    const keys = extractMediaKeysFromData(seed, data)
     expect(keys).toEqual(['avatars/123-img.png'])
   })
 
@@ -47,24 +47,6 @@ describe('media-utils - extractMediaKeysFromData', () => {
     expect(keys).toEqual(['avatars/user-1.png'])
   })
 
-  it('estrae chiave correttamente con trailing slash nel CDN e doppio slash nel path', () => {
-    const data = {
-      title: 'Post',
-      image: 'https://cdn.my-site.com//avatars/123-img.png'
-    }
-    const keys = extractMediaKeysFromData(seed, data, 'https://cdn.my-site.com/')
-    expect(keys).toEqual(['avatars/123-img.png'])
-  })
-
-  it('estrae chiave da URL con CDN configurato con prefisso di percorso', () => {
-    const data = {
-      title: 'Post',
-      image: 'https://cdn.my-site.com/assets/avatars/123-img.png'
-    }
-    const keys = extractMediaKeysFromData(seed, data, 'https://cdn.my-site.com/assets')
-    expect(keys).toEqual(['avatars/123-img.png'])
-  })
-
   it('ignora proprietà prototipiche ereditate come constructor e toString', () => {
     const pollutedData = Object.create({
       image: 'https://cdn.my-site.com/evil.png',
@@ -72,7 +54,7 @@ describe('media-utils - extractMediaKeysFromData', () => {
       toString: 'test',
     })
     pollutedData.title = 'Clean Post'
-    const keys = extractMediaKeysFromData(seed, pollutedData, 'https://cdn.my-site.com')
+    const keys = extractMediaKeysFromData(seed, pollutedData)
     expect(keys).toEqual([])
   })
 

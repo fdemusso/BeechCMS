@@ -315,8 +315,8 @@ describe('R2BucketAdapter', () => {
     expect(adapterWithoutCdn.getUrl('///folder/image 1.png')).toBe('https://api.example.com/api/media/folder/image%201.png')
 
     const adapterWithCdn = new R2BucketAdapter(mockR2Bucket, 'https://api.example.com/', 'https://cdn.example.com///')
-    expect(adapterWithCdn.getUrl('folder/image 1.png')).toBe('https://cdn.example.com/folder/image%201.png')
-    expect(adapterWithCdn.getUrl('/folder/image 1.png')).toBe('https://cdn.example.com/folder/image%201.png')
+    expect(adapterWithCdn.getUrl('folder/image 1.png')).toBe('https://cdn.example.com/api/media/folder/image%201.png')
+    expect(adapterWithCdn.getUrl('/folder/image 1.png')).toBe('https://cdn.example.com/api/media/folder/image%201.png')
   })
 
   it('calculates getTotalSize by iterating paginated list and handles undefined objects safely', async () => {
@@ -415,8 +415,8 @@ describe('S3Bucket', () => {
       baseUrl: 'https://api.example.com/',
       cdnUrl: 'https://cdn.example.com///',
     })
-    expect(bucketWithCdn.getUrl('folder/image 1.png')).toBe('https://cdn.example.com/folder/image%201.png')
-    expect(bucketWithCdn.getUrl('/folder/image 1.png')).toBe('https://cdn.example.com/folder/image%201.png')
+    expect(bucketWithCdn.getUrl('folder/image 1.png')).toBe('https://cdn.example.com/api/media/folder/image%201.png')
+    expect(bucketWithCdn.getUrl('/folder/image 1.png')).toBe('https://cdn.example.com/api/media/folder/image%201.png')
   })
 
   it('strips leading slashes in put, get, delete, head, presignPut, and presignGet', async () => {

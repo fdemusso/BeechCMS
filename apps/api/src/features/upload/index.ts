@@ -363,7 +363,7 @@ async function resolveMediaAccess(c: Context<AppEnv>, key: string, params: URLSe
 
   const registry = c.var.seedRegistry
   if (!registry) return { kind: 'denied' }
-  await drainMediaReferences({ repository: references, registry, publication: mediaPublicationOf(c.env), cdnUrl: c.env.MEDIA_CDN_URL }, 1)
+  await drainMediaReferences({ repository: references, registry, publication: mediaPublicationOf(c.env) }, 1)
   return (await references.isPublic(key)) ? { kind: 'public' } : { kind: 'denied' }
 }
 

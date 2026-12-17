@@ -24,15 +24,19 @@ import { drainMediaReferences, mediaPublicationOf } from '../shared/services/med
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-/** The origins an absolute URL may carry to address this Worker's media route. */
+/**
+ * The origins an absolute URL may carry to address this Worker's media route: the request's own, `MEDIA_BASE_URL`
+ * and `MEDIA_CDN_URL` (the CDN fronts the Worker, so its `/api/media/` URLs get and lose grants like any other).
+ */
 function workerOrigins(context: Context<AppEnv>): Set<string> {
   const origins = new Set([new URL(context.req.url).origin.toLowerCase()])
-  const base = context.env.MEDIA_BASE_URL?.trim()
-  if (base) {
+  for (const configured of [context.env.MEDIA_BASE_URL, context.env.MEDIA_CDN_URL]) {
+    const value = configured?.trim()
+    if (!value) continue
     try {
-      origins.add(new URL(base).origin.toLowerCase())
+      origins.add(new URL(value).origin.toLowerCase())
     } catch {
-      // An invalid MEDIA_BASE_URL never produced a media URL to recognize.
+      // An invalid setting never produced a media URL to recognize.
     }
   }
   return origins
@@ -108,7 +112,6 @@ export const mediaReferenceDrainMiddleware = () =>
       repository: context.get('mediaReferenceRepository'),
       registry,
       publication: mediaPublicationOf(context.env),
-      cdnUrl: context.env.MEDIA_CDN_URL,
     }).catch((error: unknown) => {
       // The cron drains whatever is left; until then the entry's new files stay private (fail closed).
       console.error('[BeechCMS] Could not recompute the public media references after a write.', error)

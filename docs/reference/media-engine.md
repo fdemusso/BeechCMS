@@ -201,7 +201,9 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 
 **Stored XSS Prevention:** Active content types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download as `Content-Type: application/octet-stream` with `Content-Disposition: attachment` and `Content-Security-Policy: default-src 'none'; sandbox`.
 
-**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, public links point directly to the CDN domain rather than the Worker. Those links bypass the access rules above: a CDN in front of the bucket serves private files too.
+**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, media URLs become `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin must be this Worker (forward `/api/media/*` unchanged, without stripping or rewriting the query: grants travel in `exp` and `sig`). The Worker keeps deciding per request: a public file is served `public, max-age=31536000, immutable` and cached by the CDN; a private file needs a grant, answers `private` and is not stored by a shared cache; a request without a valid grant is `404` with `no-store`. The authenticated API adds and strips grants on CDN-form URLs exactly as on Worker-form ones. Keep `MEDIA_CDN_URL` an origin (no path prefix).
+
+A CDN whose origin is the bucket is unsupported: it serves private files without the access check.
 
 **Client usage (`@beechcms/client`)**
 
@@ -286,7 +288,7 @@ Use `POST /api/content/stats/storage/sync` to recompute the counter from the buc
 | `R2_SECRET_ACCESS_KEY` | Secret | S3-compatible API token secret key |
 | `R2_ENDPOINT` | Var | S3 endpoint URL (`https://<account_id>.r2.cloudflarestorage.com` or local MinIO) |
 | `R2_BUCKET_NAME` | Var | Target bucket name |
-| `MEDIA_CDN_URL` | Var (Optional) | CDN origin URL for public media |
+| `MEDIA_CDN_URL` | Var (Optional) | Origin of a CDN whose upstream is this Worker. Media URLs become `${MEDIA_CDN_URL}/api/media/<key>`. Never point it at the bucket |
 | `MEDIA_BASE_URL` | Var (Optional) | Custom base URL for media endpoints |
 | `MAX_UPLOAD_BYTES` | Var (Optional) | Max upload limit in bytes (default 50 MB, hard cap 500 MB) |
 | `IMAGES` | Binding (Optional) | Cloudflare Images binding; enables preset transformations on `GET /api/media/:key` |

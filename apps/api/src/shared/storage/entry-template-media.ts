@@ -16,7 +16,6 @@ export type EntryTemplateValuesSource = Pick<IEntryTemplateRepository, 'listAllS
 export async function withoutEntryTemplateMedia(
   keys: string[],
   templates: EntryTemplateValuesSource,
-  cdnUrl?: string,
 ): Promise<string[]> {
   if (keys.length === 0) return []
 
@@ -24,7 +23,7 @@ export async function withoutEntryTemplateMedia(
   for (const storedValues of await templates.listAllStoredValues()) {
     for (const envelope of Object.values(storedValues)) {
       if (!('v' in envelope)) continue
-      for (const key of extractMediaKeysFromValue(envelope.v, cdnUrl)) heldKeys.add(key)
+      for (const key of extractMediaKeysFromValue(envelope.v)) heldKeys.add(key)
     }
   }
 
