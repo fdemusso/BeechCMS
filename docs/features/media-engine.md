@@ -130,8 +130,14 @@ A grant with an unknown or removed `kid` is refused exactly like any invalid gra
 
 **Visibility follows the content.** Writing an entry, trashing it, publishing or unpublishing it, or changing which fields of a seed are public updates the visibility of the affected files. The change is applied right after the write, and a cron job catches up with anything left (a large import, a schema change on a big seed). A file that loses its last public reference becomes private at once; a field that stops being public makes its files private in the same request that changes the schema.
 
-> [!WARNING]
-> Copies cached while a file was public are outside BeechCMS' reach: a browser or a CDN may keep serving them for up to a year (`max-age=31536000`). Purge the CDN cache for a file that must stop being public.
+**The CDN cache is purged automatically.** A public file is cached for up to a year (`max-age=31536000`), so when a file stops being public (its entry is unpublished or trashed, or its field stops being public) or is deleted, BeechCMS asks the CDN to drop it. The request is queued in the same database transaction as the change, sent right after the write, and retried by the cron job when the CDN refuses it or is rate limited, so a failed purge is never lost. A file that another published entry still references is not purged.
+
+Set `CF_ZONE_ID` and `CF_API_TOKEN` to turn it on (without them nothing is sent):
+
+- `CF_ZONE_ID` is the Cloudflare zone that serves the media hostnames: the hosts of `MEDIA_CDN_URL` and `MEDIA_BASE_URL`. At least one of the two must be set, because a background purge has no request to learn the host from, and both must belong to that zone.
+- `CF_API_TOKEN` is an API token with only the **Zone > Cache Purge > Purge** permission on that zone. It is a secret: `wrangler secret put CF_API_TOKEN`.
+- What is purged is every URL under `<host>/api/media/<key>`: the file itself and all its `?preset=` variants, in one request, on every Cloudflare plan (purge by prefix). Requests carry at most 30 prefixes. Cloudflare limits purge requests by plan (the Free plan allows 5 requests per minute); when it answers with a rate limit (error `1134`) the files stay queued and are sent again on the next cron tick, with a growing delay.
+- Not covered: copies in browsers (they expire by themselves, up to a year after the visit), CDNs other than Cloudflare (AWS CloudFront and others have no implementation: the purger is an interface, `IMediaCachePurger`), and a CDN zone that is not the one named by `CF_ZONE_ID`. Files that stopped being public before `CF_ZONE_ID` was set are not purged either: purge them by hand once.
 
 > [!WARNING]
 > **A CDN must sit in front of the Worker, never in front of the bucket.** With `MEDIA_CDN_URL` set, the API hands out `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin has to be this Worker, so every request still passes the access rules above: a public file is cached by the CDN (`public, immutable`), a private file answers `404` without a grant and is `private`, which a shared cache never stores. A CDN whose origin is the bucket serves private files to anyone who has the link, and BeechCMS cannot prevent it: that setup is unsupported.

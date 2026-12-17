@@ -6,6 +6,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { deleteR2Objects } from './upload'
 
 describe('deleteR2Objects', () => {
+  const mediaPurgeQueue = { enqueue: vi.fn().mockResolvedValue(undefined) }
+
   it('successfully deletes, untracks, and decrements storage for a tracked key', async () => {
     const bucket = { delete: vi.fn().mockResolvedValue(undefined) }
     const mediaRepository = {
@@ -15,7 +17,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await deleteR2Objects(c, ['file1.png'])
 
@@ -34,7 +36,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['untracked-file.png'])).rejects.toThrow('Media object not found: untracked-file.png')
 
@@ -53,7 +55,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['flaky-lookup.png'])).rejects.not.toThrow('Media object not found')
     await expect(deleteR2Objects(c, ['flaky-lookup.png'])).rejects.toThrow('flaky-lookup.png')
@@ -73,7 +75,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['file1.png'])).rejects.toThrow('S3 Connection Failed')
 
@@ -91,7 +93,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['file1.png'])).rejects.toThrow('file1.png')
 
@@ -110,7 +112,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockRejectedValue(new Error('D1_ERROR: database is locked')),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['file1.png'])).rejects.toThrow('file1.png')
 
@@ -131,7 +133,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await expect(deleteR2Objects(c, ['good.png', 'bad.png'])).rejects.toThrow('bad.png')
 
@@ -148,7 +150,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     await deleteR2Objects(c, ['duplicate.png', 'duplicate.png', 'duplicate.png'])
 
@@ -176,7 +178,7 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     let thrownError: Error | null = null
     try {
@@ -205,11 +207,27 @@ describe('deleteR2Objects', () => {
     const systemStatsRepository = {
       decrementStorage: vi.fn().mockResolvedValue(undefined),
     }
-    const c = { var: { bucket, mediaRepository, systemStatsRepository } } as any
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } } as any
 
     const reservedKeys = ['constructor', 'toString', '__proto__', 'valueOf', 'hasOwnProperty']
     for (const key of reservedKeys) {
       await expect(deleteR2Objects(c, [key])).rejects.toThrow(`Media object not found: ${key}`)
     }
+  })
+
+  it('queues the key for a cache purge, and leaves it tracked when the queue refuses it', async () => {
+    const bucket = { delete: vi.fn().mockResolvedValue(undefined) }
+    const mediaRepository = {
+      getByKey: vi.fn().mockResolvedValue({ key: 'file1.png', size_bytes: 100 }),
+      untrack: vi.fn().mockResolvedValue(undefined),
+    }
+    const systemStatsRepository = { decrementStorage: vi.fn().mockResolvedValue(undefined) }
+    const refusing = { enqueue: vi.fn().mockRejectedValue(new Error('D1 down')) }
+    const c = { var: { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue: refusing } } as any
+
+    await expect(deleteR2Objects(c, ['file1.png'])).rejects.toThrow('Cache purge could not be queued for: file1.png')
+
+    expect(refusing.enqueue).toHaveBeenCalledWith(['file1.png'], 'deleted')
+    expect(mediaRepository.untrack).not.toHaveBeenCalled()
   })
 })

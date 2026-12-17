@@ -11,7 +11,8 @@
  * API needs neither: it returns only public fields, whose files are public.
  *
  * `mediaReferenceDrainMiddleware` (every route) recomputes the public references of the entries a write marked,
- * after the response, so a file becomes public as soon as its entry is published.
+ * after the response, so a file becomes public as soon as its entry is published. A file that stopped being public
+ * (or was deleted) is then purged from the CDN cache: the references drain queues it, the purge drain sends it.
  *
  * @see docs/features/media-engine.md#who-can-read-a-file
  */
@@ -20,6 +21,7 @@ import type { Context } from 'hono'
 import { MEDIA_URL_EXPIRES_PARAM, MEDIA_URL_KEY_ID_PARAM, MEDIA_URL_SIGNATURE_PARAM, type IMediaUrlSigner, type MediaUrlSignature } from '@beechcms/core'
 import type { AppEnv } from '../types'
 import { rewriteWorkerMediaUrls } from '../shared/utils/media-utils'
+import { drainMediaPurges } from '../shared/services/media/media-purge-drain'
 import { drainMediaReferences, mediaPublicationOf } from '../shared/services/media/media-reference-index'
 
 const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -117,6 +119,10 @@ export const mediaReferenceDrainMiddleware = () =>
     }).catch((error: unknown) => {
       // The cron drains whatever is left; until then the entry's new files stay private (fail closed).
       console.error('[BeechCMS] Could not recompute the public media references after a write.', error)
-    })
+    }).then(() => drainMediaPurges({ queue: context.get('mediaPurgeQueue'), purger: context.get('mediaCachePurger') }))
+      .catch((error: unknown) => {
+        // The queue keeps whatever was not purged; the cron retries.
+        console.error('[BeechCMS] Could not purge the media cache after a write.', error)
+      })
     context.get('scheduler').waitUntil(drained)
   })

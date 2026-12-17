@@ -23,6 +23,9 @@ import { D1MediaReferenceRepository } from './shared/db/repositories/media-refer
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
 import { createDeliveryMediaGrantor, mediaOriginsOf } from './shared/services/media/delivery-media-grants'
 import { drainMediaReferences, ensureMediaReferenceIndex, mediaPublicationOf } from './shared/services/media/media-reference-index'
+import { D1MediaPurgeQueue } from './shared/db/repositories/media-purge-queue.repository.d1'
+import { createMediaCachePurger } from './shared/services/media/cloudflare-media-cache-purger'
+import { drainMediaPurges } from './shared/services/media/media-purge-drain'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
 import { R2DeletionLedger } from './shared/storage/deletion-ledger'
@@ -140,6 +143,8 @@ export default {
       })())
     }
 
+    const mediaPurgeQueue = new D1MediaPurgeQueue(env.DB, SystemClock)
+
     if (isRetentionSweepTick(scheduledTime)) {
       ctx.waitUntil((async () => {
         try {
@@ -154,6 +159,7 @@ export default {
                   bucket,
                   mediaRepository: new D1MediaRepository(env.DB),
                   systemStatsRepository: new D1SystemStatsRepository(env.DB),
+                  mediaPurgeQueue,
                 },
               },
               entryTemplateRepository,
@@ -195,13 +201,19 @@ export default {
     // on a big seed, a failed recompute) is drained here, after the writes the automations of this tick make.
     ctx.waitUntil((async () => {
       try {
-        const mediaReferences = new D1MediaReferenceRepository(env.DB)
+        const mediaReferences = new D1MediaReferenceRepository(env.DB, SystemClock)
         const publication = mediaPublicationOf(env)
         await ensureMediaReferenceIndex(mediaReferences, registry, publication)
         await automations.catch(() => undefined)
         await drainMediaReferences({ repository: mediaReferences, registry, publication })
       } catch (error) {
         console.error('[media-references] drain failed; next cron tick retries', error)
+      }
+      // After the references: dropping them queues the files whose cached copies must go.
+      try {
+        await drainMediaPurges({ queue: mediaPurgeQueue, purger: createMediaCachePurger(env) }, 10)
+      } catch (error) {
+        console.error('[media-purge] drain failed; next cron tick retries', error)
       }
     })())
   },

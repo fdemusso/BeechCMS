@@ -187,6 +187,10 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
       WHERE id = 'total_storage_bytes' AND EXISTS (
         SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
       )`).bind(key, id, key)
+    // The object is gone from the bucket: queue its cached copies for a purge, in the same transaction as the untrack.
+    const queuePurge = this.db.prepare(`INSERT INTO media_purge_pending (object_key, reason, created_at)
+      SELECT ?, 'deleted', ? WHERE EXISTS (SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?)
+      ON CONFLICT(object_key) DO UPDATE SET reason = 'deleted'`).bind(key, now, id, key)
     const untrack = this.db.prepare(`DELETE FROM media_objects WHERE key = ? AND EXISTS (
       SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
     )`).bind(key, id, key)
@@ -195,7 +199,7 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
     const update = this.db.prepare(`UPDATE seed_media_purge_jobs SET updated_at = ?, purged_count =
       staged_count - (SELECT COUNT(*) FROM seed_media_purge_keys WHERE job_id = ?)
       WHERE id = ? AND lease_token = ?`).bind(now, id, id, token)
-    await this.db.batch([guard, decrement, untrack, ack, update])
+    await this.db.batch([guard, decrement, queuePurge, untrack, ack, update])
   }
 
   async unstageKey(id: string, token: string, key: string, now: number): Promise<void> {

@@ -206,6 +206,8 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 
 A CDN whose origin is the bucket is unsupported: it serves private files without the access check.
 
+**CDN cache purge:** With `CF_ZONE_ID` and `CF_API_TOKEN` set, a file that stops being public or is deleted is purged from Cloudflare's cache. The index drops a key's last public reference and the file's deletion (`DELETE /api/upload/:key`, deleting or purging an entry with its files, the retention sweep, dropping a seed) insert the key into `media_purge_pending` in the same D1 transaction. A drain sends the queue to `POST /zones/{zone_id}/purge_cache` as `prefixes` (`<host>/api/media/<key>` for each of `MEDIA_CDN_URL` and `MEDIA_BASE_URL`), at most 30 per request, after every write (`scheduler.waitUntil`) and from the cron job. A prefix purge also matches `?preset=` variants, so the original and every variant go in one entry. A request that fails or is rate limited (HTTP `429` or error `1134`) leaves its keys queued; each failure doubles the wait before the key is tried again, from one minute up to one hour. A key that is public again before it is purged is withdrawn from the queue. Without the two variables the queue still records the keys and the cron empties it without sending anything.
+
 **Client usage (`@beechcms/client`)**
 
 ```ts
@@ -309,6 +311,8 @@ Use `POST /api/content/stats/storage/sync` to recompute the counter from the buc
 | `R2_BUCKET_NAME` | Var | Target bucket name |
 | `MEDIA_CDN_URL` | Var (Optional) | Origin of a CDN whose upstream is this Worker. Media URLs become `${MEDIA_CDN_URL}/api/media/<key>`. Never point it at the bucket |
 | `MEDIA_BASE_URL` | Var (Optional) | Custom base URL for media endpoints |
+| `CF_ZONE_ID` | Var (Optional) | Cloudflare zone of the media hostnames (`MEDIA_CDN_URL` / `MEDIA_BASE_URL`). With `CF_API_TOKEN`, enables the automatic CDN cache purge |
+| `CF_API_TOKEN` | Secret (Optional) | Cloudflare API token with only the Cache Purge permission on `CF_ZONE_ID` |
 | `MAX_UPLOAD_BYTES` | Var (Optional) | Max upload limit in bytes (default 50 MB, hard cap 500 MB) |
 | `IMAGES` | Binding (Optional) | Cloudflare Images binding; enables preset transformations on `GET /api/media/:key` |
 | `MEDIA_PRESETS` | Var (Optional) | JSON preset catalog merged by name over the defaults; `null` removes a preset |

@@ -78,6 +78,13 @@ Declared in `wrangler.toml` and bound at runtime:
 | `PUBLIC_TIME_TRAP_SECRET` | Required for anonymous forms | HMAC key (use 32+ random bytes) that signs the anti-bot Time-Trap tokens. When unset, `GET /api/v1/public/timetrap/token` and anonymous `POST /api/v1/public/:seed/add` answer `503 time-trap-not-configured` instead of signing with a guessable key. Requests authenticated with the secret key are not affected. The value lives in `.dev.vars` locally and in the secret store in production. |
 | `PUBLIC_PUBLISHED_ONLY`| Optional | When set to `true`, restricts public reads strictly to published items. |
 
+### Media
+
+| Variable | Required | Description |
+| :--- | :---: | :--- |
+| `CF_ZONE_ID` | Optional | Cloudflare zone that serves the media hostnames (`MEDIA_CDN_URL`, `MEDIA_BASE_URL`). With `CF_API_TOKEN`, files that stop being public or are deleted are purged from the CDN cache. |
+| `CF_API_TOKEN` | Optional | Secret. Cloudflare API token with only the **Zone > Cache Purge > Purge** permission on `CF_ZONE_ID`. See [Who can read a file](../features/media-engine.md#who-can-read-a-file). |
+
 ### Automations & Delivery
 
 | Variable | Required | Description |
