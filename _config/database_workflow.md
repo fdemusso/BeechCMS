@@ -19,7 +19,7 @@ Add a new file in `apps/api/migrations/` following the naming convention:
 
 ## Migration Rules
 - **Never edit** an already-applied migration file. Create a new one instead.
-- **Numbering**: the next file is the highest number in `apps/api/migrations/` plus one, with no gaps. `0000_v040_base.sql` is followed by `0030_*` because the files in between live in `apps/api/migrations/_archive/`: archived files are never touched or renumbered.
+- **Numbering**: the next file is the highest number in `apps/api/migrations/` plus one, with no gaps and no duplicates (`pnpm lint:migrations` and the `tsc` CI job enforce it; rebase and renumber if another branch took the number first). `0000_v040_base.sql` is followed by `0030_*` because the files in between live in `apps/api/migrations/_archive/`: archived files are never touched or renumbered.
 - Each Seed has its own `content_{slug}` table.
 - System tables: do not keep a list here, it drifts. The source of truth is `0000_v040_base.sql` plus every later migration in `apps/api/migrations/` (for example `users`, `refresh_tokens`, `roles`, `invitations`, `oauth_*`, `agent_intents`, `user_mfa`, `site_settings`, `seeds`).
 - Platform-owned content types (system seeds, e.g. `import_jobs`) are created by migrations like any seed; their slugs live in `SYSTEM_SEED_SLUGS` (see `architecture.md` §5).
