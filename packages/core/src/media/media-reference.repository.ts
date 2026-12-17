@@ -49,6 +49,12 @@ export interface IMediaReferenceRepository {
   /** True while at least one public reference to `key` exists. */
   isPublic(key: string): Promise<boolean>
 
+  /**
+   * One registered file no public field references (the newest), or `null` when every registered file is public
+   * or none is registered. The media route answers such a file only to a signed URL.
+   */
+  findPrivateFile(): Promise<{ key: string; mimeType: string } | null>
+
   /** Stored publication signature per scope, the trigger sentinel included. */
   readScopes(): Promise<ReadonlyMap<string, string>>
 

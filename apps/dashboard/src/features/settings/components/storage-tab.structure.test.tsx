@@ -15,6 +15,7 @@ const stats: StorageStats = {
   orphanTotal: 9,
   orphanBytes: 9_000,
   orphanOffset: 0,
+  mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null },
   orphanLimit: 6, // a page of six: more than the five rows that show, fewer than the nine there are
   orphans: Array.from({ length: 6 }, (_, i) => ({
     key: `media/file-${i}.png`, filename: `file-${i}.png`, mime_type: "image/png", size_bytes: 1000, uploaded_by: "u1", created_at: i,

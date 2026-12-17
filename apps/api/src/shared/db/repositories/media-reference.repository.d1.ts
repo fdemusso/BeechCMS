@@ -30,6 +30,15 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
     return row !== null
   }
 
+  async findPrivateFile(): Promise<{ key: string; mimeType: string } | null> {
+    const row = await this.db.prepare(
+      `SELECT m.key AS key, m.mime_type AS mimeType FROM media_objects m
+       WHERE NOT EXISTS (SELECT 1 FROM ${REFERENCES} r WHERE r.object_key = m.key)
+       ORDER BY m.created_at DESC, m.key DESC LIMIT 1`,
+    ).first<{ key: string; mimeType: string }>()
+    return row ?? null
+  }
+
   async readScopes(): Promise<ReadonlyMap<string, string>> {
     const { results } = await this.db.prepare(`SELECT scope, signature FROM ${SCOPES}`).all<{ scope: string; signature: string }>()
     return new Map((results ?? []).map((row) => [row.scope, row.signature]))

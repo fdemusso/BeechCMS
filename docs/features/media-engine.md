@@ -135,6 +135,8 @@ A grant with an unknown or removed `kid` is refused exactly like any invalid gra
 
 > [!WARNING]
 > **A CDN must sit in front of the Worker, never in front of the bucket.** With `MEDIA_CDN_URL` set, the API hands out `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin has to be this Worker, so every request still passes the access rules above: a public file is cached by the CDN (`public, immutable`), a private file answers `404` without a grant and is `private`, which a shared cache never stores. A CDN whose origin is the bucket serves private files to anyone who has the link, and BeechCMS cannot prevent it: that setup is unsupported.
+>
+> BeechCMS checks for it. When `MEDIA_CDN_URL` is set and at least one registered file is private, `GET /api/settings/storage` requests that file's bucket-direct URL (`${MEDIA_CDN_URL}/<key>`, no signed URL) and reports the result as `mediaExposure`. A `200` means the CDN or the bucket serves private files: the Storage settings page shows an alert with the cause and the fix (point the CDN origin at the Worker, close public access on the bucket, purge the CDN cache). See [Storage diagnostics](../reference/media-engine.md#storage-diagnostics--get-apisettingsstorage).
 
 > [!NOTE]
 > Webhook payloads and automation emails leave the API and cannot be refreshed, so BeechCMS adds a grant to every media URL of this Worker in them when it delivers them. The grant lives 24 to 24 hours 15 minutes, which is the longest a grant can live: the media route refuses a grant that expires later. Stored content keeps bare URLs, and a webhook signature covers the body with the grants already in it. After the grant expires, fetch the entry through the authenticated API to get a fresh URL.
