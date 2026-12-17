@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { BeechBucket, MediaObject, MediaRepository, SystemStatsRepository } from '@beechcms/core'
+import type { BeechBucket, IMediaPurgeQueue, MediaObject, MediaRepository, SystemStatsRepository } from '@beechcms/core'
 
 /**
  * Context dependencies required to execute media deletion operations.
@@ -16,6 +16,8 @@ export interface DeleteR2ObjectsContext {
     mediaRepository: MediaRepository
     /** System statistics repository used to decrement cumulative storage usage. */
     systemStatsRepository: SystemStatsRepository
+    /** Queue that gets the deleted file's cached copies purged from the CDN. */
+    mediaPurgeQueue: IMediaPurgeQueue
   }
 }
 
@@ -27,8 +29,9 @@ export interface DeleteR2ObjectsContext {
  * 1. Looks up the media record in `mediaRepository` to obtain file size and ensure the key is tracked.
  *    If the key is not found or the lookup fails, an error is thrown before bucket deletion.
  * 2. Deletes the physical binary object from the storage `bucket`.
- * 3. Untracks the media record from `mediaRepository` and decrements cumulative storage in `systemStatsRepository`.
- * 4. If bucket deletion succeeds but untracking or statistics decrement fails, the key is recorded as out-of-sync
+ * 3. Queues the key for a CDN cache purge (kept queued until the purge succeeds).
+ * 4. Untracks the media record from `mediaRepository` and decrements cumulative storage in `systemStatsRepository`.
+ * 5. If bucket deletion succeeds but untracking or statistics decrement fails, the key is recorded as out-of-sync
  *    and a composite error is thrown after all operations complete to surface data drift.
  *
  * @param context - Context object holding `bucket`, `mediaRepository`, and `systemStatsRepository` dependencies in `context.var`.
@@ -42,7 +45,7 @@ export async function deleteR2Objects(
   context: DeleteR2ObjectsContext,
   objectKeys: string[]
 ): Promise<void> {
-  const { bucket, mediaRepository, systemStatsRepository } = context.var
+  const { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } = context.var
   const uniqueKeys = [...new Set(objectKeys)]
   const untrackFailures: string[] = []
   const operationErrors: string[] = []
@@ -72,6 +75,14 @@ export async function deleteR2Objects(
       } catch (deleteError) {
         const msg = deleteError instanceof Error ? deleteError.message : String(deleteError)
         operationErrors.push(msg)
+        return
+      }
+
+      // Before the untrack: a failed enqueue leaves the row tracked, so the caller sees the error and deletes again.
+      try {
+        await mediaPurgeQueue.enqueue([objectKey], 'deleted')
+      } catch {
+        operationErrors.push(`Cache purge could not be queued for: ${objectKey}`)
         return
       }
 

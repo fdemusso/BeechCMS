@@ -19,6 +19,7 @@ import { D1ContentRepository } from '../../../../shared/db/repositories/content.
 import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
 import { D1MediaRepository } from '../../../../shared/db/repositories/media.repository.d1'
 import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
+import { D1MediaPurgeQueue } from '../../../../shared/db/repositories/media-purge-queue.repository.d1'
 import { D1SystemStatsRepository } from '../../../../shared/db/repositories/system-stats.repository.d1'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { R2DeletionLedger } from '../../../../shared/storage/deletion-ledger'
@@ -165,6 +166,7 @@ describe('content slice — entry template media (real D1 and R2)', () => {
             bucket,
             mediaRepository: new D1MediaRepository(env.DB),
             systemStatsRepository: new D1SystemStatsRepository(env.DB),
+            mediaPurgeQueue: new D1MediaPurgeQueue(env.DB, harness.clock),
           },
         },
       },

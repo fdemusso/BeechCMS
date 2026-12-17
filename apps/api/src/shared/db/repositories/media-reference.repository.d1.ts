@@ -9,6 +9,7 @@ import {
   MEDIA_REFERENCE_SCOPES_TABLE as SCOPES,
   activeClause,
   tableName,
+  type IClock,
   type IMediaReferenceRepository,
   type MediaPublicationOptions,
   type MediaReferenceRealignment,
@@ -22,8 +23,21 @@ import {
 const UNCHANGED = `EXISTS (SELECT 1 FROM ${DIRTY} WHERE scope = ?1 AND entry_id = ?2 AND seq = ?3)
   AND EXISTS (SELECT 1 FROM ${SCOPES} WHERE scope = ?1 AND signature = ?4)`
 
+const PURGE_PENDING = 'media_purge_pending'
+
+// A file stays queued for a cache purge only while no public reference holds it. Run last in a batch that dropped
+// references: a key another entry still references (or one republished meanwhile) is withdrawn from the queue.
+const WITHDRAW_STILL_PUBLIC = `DELETE FROM ${PURGE_PENDING} WHERE reason = 'unpublished' AND object_key IN (SELECT object_key FROM ${REFERENCES})`
+
 export class D1MediaReferenceRepository implements IMediaReferenceRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: D1Database, private readonly clock: IClock) {}
+
+  /** Queues the keys of `scope`'s references for a cache purge; they are the candidates of a drop that follows. */
+  private queueScopeForPurge(scope: string): D1PreparedStatement {
+    return this.db.prepare(
+      `INSERT OR IGNORE INTO ${PURGE_PENDING} (object_key, reason, created_at) SELECT DISTINCT object_key, 'unpublished', ? FROM ${REFERENCES} WHERE scope = ?`,
+    ).bind(this.clock.nowSeconds(), scope)
+  }
 
   async isPublic(key: string): Promise<boolean> {
     const row = await this.db.prepare(`SELECT 1 AS hit FROM ${REFERENCES} WHERE object_key = ? LIMIT 1`).bind(key).first<{ hit: number }>()
@@ -46,8 +60,12 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
 
   async realign(realignment: MediaReferenceRealignment): Promise<void> {
     const statements: D1PreparedStatement[] = realignment.statements.map((statement) => this.db.prepare(statement))
+    let dropsReferences = false
     for (const plan of realignment.scopes) {
-      if (plan.revoke) statements.push(this.db.prepare(`DELETE FROM ${REFERENCES} WHERE scope = ?`).bind(plan.scope))
+      if (plan.revoke) {
+        dropsReferences = true
+        statements.push(this.queueScopeForPurge(plan.scope), this.db.prepare(`DELETE FROM ${REFERENCES} WHERE scope = ?`).bind(plan.scope))
+      }
       if (plan.signature !== '') {
         // `WHERE true` lets SQLite parse the upsert clause after a SELECT.
         statements.push(this.db.prepare(
@@ -60,7 +78,9 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
       ).bind(plan.scope, plan.signature))
     }
     for (const scope of realignment.removedScopes) {
+      dropsReferences = true
       statements.push(
+        this.queueScopeForPurge(scope),
         this.db.prepare(`DELETE FROM ${REFERENCES} WHERE scope = ?`).bind(scope),
         this.db.prepare(`DELETE FROM ${DIRTY} WHERE scope = ?`).bind(scope),
         this.db.prepare(`DELETE FROM ${SCOPES} WHERE scope = ?`).bind(scope),
@@ -73,6 +93,7 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
       )
     }
     if (statements.length === 0) return
+    if (dropsReferences) statements.push(this.db.prepare(WITHDRAW_STILL_PUBLIC))
     // One D1 batch is one transaction: the sentinel never exists without the triggers and scopes before it.
     await this.db.batch(statements)
   }
@@ -118,6 +139,11 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
     const clears: number[] = []
     for (const update of updates) {
       const guard = [update.scope, update.entryId, update.seq, update.signature] as const
+      // The keys the entry holds now are the ones its new references may drop; the queue is trimmed after the inserts.
+      statements.push(this.db.prepare(
+        `INSERT OR IGNORE INTO ${PURGE_PENDING} (object_key, reason, created_at)
+         SELECT object_key, 'unpublished', ?5 FROM ${REFERENCES} WHERE scope = ?1 AND entry_id = ?2 AND ${UNCHANGED}`,
+      ).bind(...guard, this.clock.nowSeconds()))
       statements.push(this.db.prepare(`DELETE FROM ${REFERENCES} WHERE scope = ?1 AND entry_id = ?2 AND ${UNCHANGED}`).bind(...guard))
       for (const key of update.keys) {
         statements.push(this.db.prepare(
@@ -129,6 +155,8 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
       statements.push(this.db.prepare(`DELETE FROM ${DIRTY} WHERE scope = ?1 AND entry_id = ?2 AND seq = ?3
         AND EXISTS (SELECT 1 FROM ${SCOPES} WHERE scope = ?1 AND signature = ?4)`).bind(...guard))
     }
+    // After the clears, so their positions stay the ones recorded above.
+    statements.push(this.db.prepare(WITHDRAW_STILL_PUBLIC))
     const results = await this.db.batch(statements)
     return clears.reduce((cleared, index) => cleared + (results[index]?.meta.changes ?? 0), 0)
   }
