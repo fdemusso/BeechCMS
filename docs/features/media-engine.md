@@ -103,7 +103,7 @@ A file has no permissions of its own: it inherits them from the content that ref
 | With a valid grant | `200` (served as public) | `200`, `Cache-Control: private, max-age=<seconds left>` |
 | Edge cache of preset variants | Shared | Never used |
 
-**Grants expire.** A grant is valid for 15 to 30 minutes. Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures derived from `JWT_SECRET`: rotating it revokes every outstanding grant at once.
+**Grants expire.** A grant in an API response is valid for 15 to 30 minutes (a grant in a webhook or an email lasts 24 hours, see below). Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures derived from `JWT_SECRET`: rotating it revokes every outstanding grant at once.
 
 **Grants are never stored.** The API strips `exp` and `sig` from media URLs in every JSON body it receives, so an entry read from the API and saved back stores the bare URL. Exports (downloads) keep bare URLs too.
 
@@ -113,7 +113,7 @@ A file has no permissions of its own: it inherits them from the content that ref
 > Copies cached while a file was public are outside BeechCMS' reach: a browser or a CDN may keep serving them for up to a year (`max-age=31536000`). Purge the CDN cache for a file that must stop being public. When `MEDIA_CDN_URL` points straight at the bucket, every file is served by the CDN without passing through the Worker, so none of the rules above apply to those links: serve the CDN through the Worker (`/api/media/`), or keep personal files in a deployment without `MEDIA_CDN_URL`.
 
 > [!NOTE]
-> Webhook payloads and automation emails carry bare URLs. A file in a private field is therefore not readable from those links; fetch the entry through the authenticated API to get a granted URL.
+> Webhook payloads and automation emails leave the API and cannot be refreshed, so BeechCMS adds a grant to every media URL of this Worker in them when it delivers them. The grant lives 24 to 24 hours 15 minutes, which is the longest a grant can live: the media route refuses a grant that expires later. Stored content keeps bare URLs, and a webhook signature covers the body with the grants already in it. After the grant expires, fetch the entry through the authenticated API to get a fresh URL.
 
 ---
 

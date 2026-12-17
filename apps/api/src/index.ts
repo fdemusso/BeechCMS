@@ -20,6 +20,8 @@ import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
+import { HmacMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
+import { createDeliveryMediaGrantor, mediaOriginsOf } from './shared/services/media/delivery-media-grants'
 import { drainMediaReferences, ensureMediaReferenceIndex, mediaPublicationOf } from './shared/services/media/media-reference-index'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
@@ -182,6 +184,9 @@ export default {
         env: env as unknown as Record<string, string | undefined>,
         idGenerator: SystemIdGenerator,
         clock: SystemClock,
+        grantMedia: env.JWT_SECRET
+          ? createDeliveryMediaGrantor(new HmacMediaUrlSigner(env.JWT_SECRET, SystemClock), () => mediaOriginsOf(env.MEDIA_BASE_URL, env.APP_URL))
+          : undefined,
       },
       scheduledTime,
     )
