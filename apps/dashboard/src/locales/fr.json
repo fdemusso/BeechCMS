@@ -1643,6 +1643,7 @@
     "showPassword": "Afficher le mot de passe",
     "signingIn": "Connexion...",
     "forgotPassword": "Mot de passe oublié ?",
+    "tooManyAttempts": "Trop de tentatives de connexion. Patientez jusqu’à 15 minutes, ou choisissez « Mot de passe oublié ? » pour vous connecter tout de suite.",
     "mfa": {
       "title": "Code à deux facteurs",
       "desc": "Saisissez le code à 6 chiffres de votre application d'authentification.",

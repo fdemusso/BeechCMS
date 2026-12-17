@@ -114,6 +114,23 @@ describe("useLoginForm", () => {
     expect(result.current.passwordError).toBe("Invalid email or password")
   })
 
+  it("a 429 on the password step points to waiting or resetting the password and stores no token", async () => {
+    mocked.loginPost.mockRejectedValueOnce(new ApiError(429, { error: "Too many requests" }))
+    const { result } = renderHook(() => useLoginForm())
+    act(() => {
+      result.current.handleEmailChange({ target: { value: "a@b.com" } } as unknown as ChangeEvent<HTMLInputElement>)
+      result.current.handlePasswordChange({ target: { value: TEST_PASS } } as unknown as ChangeEvent<HTMLInputElement>)
+    })
+
+    await act(async () => {
+      await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as FormEvent<HTMLFormElement>)
+    })
+
+    expect(result.current.step).toBe("password")
+    expect(result.current.passwordError).toBe("Too many sign-in attempts. Wait up to 15 minutes, or choose “Forgot your password?” to sign in now.")
+    expect(mocked.setToken).not.toHaveBeenCalled()
+  })
+
   type LoginHook = ReturnType<typeof renderHook<ReturnType<typeof useLoginForm>, unknown>>
 
   /** Signs in with a password until the server answers with a challenge, leaving the hook on the code step. */

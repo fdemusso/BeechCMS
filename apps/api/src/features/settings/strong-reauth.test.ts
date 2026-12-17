@@ -10,6 +10,7 @@ import {
   type ActivityLogEntry,
   type MfaStatus,
   type MfaVerifyResult,
+  type PasswordAttemptDecision,
   type RefreshTokenRecord,
   type UserRecord,
 } from '@beechcms/core'
@@ -37,6 +38,9 @@ describe('strong re-auth', () => {
   let verifyCode: ReturnType<typeof vi.fn>
   let findActiveById: ReturnType<typeof vi.fn>
   let jwtPayload: Variables['jwtPayload']
+  let verifyPassword: ReturnType<typeof vi.fn>
+  let reserveAttempt: ReturnType<typeof vi.fn>
+  let clearAttempts: ReturnType<typeof vi.fn>
 
   beforeEach(() => {
     recorded = []
@@ -46,6 +50,9 @@ describe('strong re-auth', () => {
     verifyCode = vi.fn(async (): Promise<MfaVerifyResult> => 'ok')
     findActiveById = vi.fn(async () => SESSION)
     jwtPayload = { sub: USER.id, sid: SESSION.id }
+    verifyPassword = vi.fn(async () => passwordMatches)
+    reserveAttempt = vi.fn(async (): Promise<PasswordAttemptDecision> => ({ allowed: true }))
+    clearAttempts = vi.fn(async () => {})
   })
 
   /** Runs `action` inside a request carrying the stubbed collaborators. */
@@ -54,8 +61,9 @@ describe('strong re-auth', () => {
     let value!: T
     const app = new Hono<AppEnv>()
     app.use('*', async (context, next) => {
-      context.set('hashProvider', { verify: async () => passwordMatches } as unknown as Variables['hashProvider'])
+      context.set('hashProvider', { verify: verifyPassword } as unknown as Variables['hashProvider'])
       context.set('mfaService', { getStatus, verifyCode } as unknown as Variables['mfaService'])
+      context.set('passwordAttemptGuard', { reserve: reserveAttempt, clear: clearAttempts } as unknown as Variables['passwordAttemptGuard'])
       context.set('sessionRepository', { findActiveById } as unknown as Variables['sessionRepository'])
       context.set('rateLimiters', { getLimiter: () => limiter } as unknown as Variables['rateLimiters'])
       context.set('clock', { nowSeconds: () => NOW } as unknown as Variables['clock'])
@@ -126,6 +134,33 @@ describe('strong re-auth', () => {
       expect(response.status).toBe(200)
       expect(value).toEqual(expected)
       consoleError.mockRestore()
+    })
+
+    it('a full password attempt window yields rate-limited and the password is never compared', async () => {
+      reserveAttempt.mockResolvedValue({ allowed: false, retryAfterSeconds: 321 })
+
+      const { response, value } = await inRequest((context) => verifyStrongReauth(context, USER, { password: 'right' }))
+
+      expect(response.status).toBe(200)
+      expect(value).toEqual({ outcome: 'rate-limited', retryAfterSeconds: 321 })
+      expect(reserveAttempt).toHaveBeenCalledWith(USER.email)
+      expect(verifyPassword).not.toHaveBeenCalled()
+    })
+
+    it('a correct password clears the password attempt window of the user', async () => {
+      const { value } = await inRequest((context) => verifyStrongReauth(context, USER, { password: 'right' }))
+
+      expect(value).toEqual({ outcome: 'ok', mfaStatus: 'none' })
+      expect(clearAttempts).toHaveBeenCalledWith(USER.email)
+    })
+
+    it('a wrong password leaves the password attempt window as it is', async () => {
+      passwordMatches = false
+
+      const { value } = await inRequest((context) => verifyStrongReauth(context, USER, { password: 'wrong' }))
+
+      expect(value).toEqual({ outcome: 'invalid' })
+      expect(clearAttempts).not.toHaveBeenCalled()
     })
   })
 

@@ -40,8 +40,9 @@ import { D1BackrefRepository } from '../shared/db/repositories/d1-backref.reposi
 import { D1InvitationRepository } from '../shared/db/repositories/d1-invitation.repository'
 import { D1AgentIntentRepository } from '../shared/db/repositories/d1-agent-intent.repository'
 import { D1MfaEnrolmentRepository } from '../shared/db/repositories/d1-mfa-enrolment.repository'
-import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PrivacyService, UnconfiguredPrivacyService, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER } from '@beechcms/core'
-import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket } from '@beechcms/core'
+import { D1PasswordAttemptRepository } from '../shared/db/repositories/d1-password-attempt.repository'
+import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PrivacyService, UnconfiguredPrivacyService, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER, PasswordAttemptGuard } from '@beechcms/core'
+import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket } from '@beechcms/core'
 import { NoOpScheduler } from '@beechcms/core'
 import { AutomationRunner } from '../features/automations/engine/automation-runner'
 import { D1AutomationRepository } from '../shared/db/repositories/automations.repository.d1'
@@ -94,6 +95,7 @@ interface RepositoryOverrides {
   hooks?: BeechHooks
   privacyService?: IPrivacyService
   mfaService?: IMfaService
+  passwordAttemptGuard?: IPasswordAttemptGuard
   deletionLedger?: IDeletionLedger
   /** Custom bucket from BeechAppConfig; the default deletion ledger writes here instead of the env-derived provider. */
   bucket?: BeechBucket
@@ -165,6 +167,10 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
       totp: new WebCryptoTotpProvider(),
       clock: resolvedClock,
       issuer: MFA_DEFAULT_ISSUER,
+    }))
+    context.set('passwordAttemptGuard', overrides?.passwordAttemptGuard ?? new PasswordAttemptGuard({
+      repository: new D1PasswordAttemptRepository(database),
+      clock: resolvedClock,
     }))
     context.set('idGenerator', resolvedIdGenerator)
     const automationRepository = overrides?.automationRepository

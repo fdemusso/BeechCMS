@@ -64,6 +64,11 @@ function buildApp(mocks: any = {}) {
       getStatus: vi.fn().mockResolvedValue('none'),
     })
 
+    c.set('passwordAttemptGuard', {
+      reserve: vi.fn().mockResolvedValue({ allowed: true }),
+      clear: vi.fn().mockResolvedValue(undefined),
+    })
+
     c.set('activityLogRepository', mocks.activityLogRepository ?? {
       list: vi.fn().mockResolvedValue([
         {

@@ -17,6 +17,7 @@ import { createBucketProvider } from './shared/storage/factory'
 import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue-service'
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
+import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
@@ -161,6 +162,14 @@ export default {
           console.error('[retention-sweep] run failed; next sweep tick retries', error)
         }
       })())
+    }
+
+    if (isPasswordAttemptPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        prunePasswordAttempts(env.DB, SystemClock).catch((error) => {
+          console.error('[password-attempts] prune failed; next prune tick retries', error)
+        }),
+      )
     }
 
     ctx.waitUntil(
