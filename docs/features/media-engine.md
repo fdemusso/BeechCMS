@@ -110,7 +110,10 @@ A file has no permissions of its own: it inherits them from the content that ref
 **Visibility follows the content.** Writing an entry, trashing it, publishing or unpublishing it, or changing which fields of a seed are public updates the visibility of the affected files. The change is applied right after the write, and a cron job catches up with anything left (a large import, a schema change on a big seed). A file that loses its last public reference becomes private at once; a field that stops being public makes its files private in the same request that changes the schema.
 
 > [!WARNING]
-> Copies cached while a file was public are outside BeechCMS' reach: a browser or a CDN may keep serving them for up to a year (`max-age=31536000`). Purge the CDN cache for a file that must stop being public. When `MEDIA_CDN_URL` points straight at the bucket, every file is served by the CDN without passing through the Worker, so none of the rules above apply to those links: serve the CDN through the Worker (`/api/media/`), or keep personal files in a deployment without `MEDIA_CDN_URL`.
+> Copies cached while a file was public are outside BeechCMS' reach: a browser or a CDN may keep serving them for up to a year (`max-age=31536000`). Purge the CDN cache for a file that must stop being public.
+
+> [!WARNING]
+> **A CDN must sit in front of the Worker, never in front of the bucket.** With `MEDIA_CDN_URL` set, the API hands out `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin has to be this Worker, so every request still passes the access rules above: a public file is cached by the CDN (`public, immutable`), a private file answers `404` without a grant and is `private`, which a shared cache never stores. A CDN whose origin is the bucket serves private files to anyone who has the link, and BeechCMS cannot prevent it: that setup is unsupported.
 
 > [!NOTE]
 > Webhook payloads and automation emails leave the API and cannot be refreshed, so BeechCMS adds a grant to every media URL of this Worker in them when it delivers them. The grant lives 24 to 24 hours 15 minutes, which is the longest a grant can live: the media route refuses a grant that expires later. Stored content keeps bare URLs, and a webhook signature covers the body with the grants already in it. After the grant expires, fetch the entry through the authenticated API to get a fresh URL.
@@ -136,7 +139,7 @@ Content-Security-Policy: default-src 'none'; sandbox
 
 > [!NOTE]
 > **Stored-XSS Prevention**: Active content MIME types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download with `Content-Type: application/octet-stream` and `Content-Disposition: attachment; filename="<original-filename>"`.
-> When `MEDIA_CDN_URL` is set, public links point directly to the CDN domain rather than routing through the Worker proxy, which bypasses the access rules above.
+> When `MEDIA_CDN_URL` is set, media links use the CDN domain (`${MEDIA_CDN_URL}/api/media/<key>`), and the CDN fetches them from this Worker, so the access rules above apply unchanged.
 
 ### Edge Preset Transformations
 

@@ -116,12 +116,10 @@ export interface MediaReferenceDrainDependencies {
   repository: IMediaReferenceRepository
   registry: ISeedRegistry
   publication: MediaPublicationOptions
-  /** `MEDIA_CDN_URL`, so URLs stored in its form are recognized too. */
-  cdnUrl?: string
 }
 
 async function recompute(
-  { repository, registry, publication, cdnUrl }: MediaReferenceDrainDependencies,
+  { repository, registry, publication }: MediaReferenceDrainDependencies,
   pending: readonly PendingMediaReference[],
 ): Promise<MediaReferenceUpdate[]> {
   const byScope = new Map<string, PendingMediaReference[]>()
@@ -138,7 +136,7 @@ async function recompute(
     const aliases = publicMediaBranches(seed).map((branch) => branch.alias)
     const values = await repository.readLiveValues(seed, aliases, marks.map((mark) => mark.entryId), publication)
     for (const mark of marks) {
-      updates.push({ ...mark, signature, keys: extractMediaKeysFromValue(values.get(mark.entryId) ?? [], cdnUrl) })
+      updates.push({ ...mark, signature, keys: extractMediaKeysFromValue(values.get(mark.entryId) ?? []) })
     }
   }
   return updates

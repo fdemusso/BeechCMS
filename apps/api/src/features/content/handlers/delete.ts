@@ -58,12 +58,10 @@ export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQu
     // R2 lives outside the row's lifecycle: a trashed entry must stay restorable WITH its media
     // (feature brief §4). Only a purge from the Trash touches the bucket.
     if (forcePurge) {
-      const cdnUrl = context.env.MEDIA_CDN_URL
       try {
         const r2ObjectKeys = await withoutEntryTemplateMedia(
-          extractMediaKeysFromData(seed, row, cdnUrl),
+          extractMediaKeysFromData(seed, row),
           context.get('entryTemplateRepository'),
-          cdnUrl,
         )
         if (r2ObjectKeys.length > 0) await deleteR2Objects(context, r2ObjectKeys)
       } catch (error) {
