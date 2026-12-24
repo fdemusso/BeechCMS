@@ -40,3 +40,5 @@ pnpm lint                                 → Tasks: 20 successful, 20 total
 pnpm docs:check                           → PASSED
 graphify update .                         → exit 0
 ```
+
+Nota alla chiusura: `npx tsc --noEmit` in `apps/dashboard` non controlla nessun file (il `tsconfig.json` ha `files: []`), quindi i "no errors" sopra non valgono. Il controllo vero è `pnpm type-check`: al push segnala 9 errori nella dashboard, nessuno su righe cambiate da questo sprint; il branch parte prima della correzione di `devs` (dbc4a05f, #1119).
