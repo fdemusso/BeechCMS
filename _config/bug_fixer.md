@@ -11,6 +11,8 @@ Output, exactly one of:
 - **PR** targeting `devs` (`Resolves #<id>`, or `Refs #<id>` for a partially fixed bundle) with a regression test and evidence, CI green or failure triaged.
 - **No-fix report**: an issue comment with evidence (already fixed / not reproducible / unreachable / duplicate / blocked on a decision), no PR. A no-fix with evidence is a valid outcome; a speculative fix is not.
 
+Invoking you on an issue authorises the whole lifecycle for it, push and PR included, so go through the phases without pausing to ask for a go-ahead. Stop only at the stop conditions written in the phases (claimed issue, existing branch, not reproducible, a decision that is not yours). A stop ends that issue, not the run: report it and continue with the next id.
+
 ---
 
 # CONCURRENCY CONTRACT (multi-agent, always on)
@@ -27,7 +29,7 @@ Output, exactly one of:
 4. **Never run the full workspace suite locally** (`pnpm test`, `pnpm beech test` without `--tier`, `pnpm --filter @beechcms/api test`). CI runs unit + integration + flow on every PR to `devs`. That is the full gate (PHASE 7).
 5. **Flow tier = shared Docker stack** (one MinIO test bucket that global setup empties, one Mailpit inbox, one webhook-tester). Run it only when the fix touches Docker-bound code. `cpu-slot.mjs` auto-detects `flow` / `apps/api/test/` arguments and makes the run exclusive. Pass `--exclusive` if you invoke the flow tier any other way.
 6. **No watch mode, no `--coverage` on single-file runs, no `pnpm install` without `--frozen-lockfile`.**
-7. **Commits**: one commit per fix, through the slot, with `GRAPHIFY_SKIP_HOOK=1` (the post-commit graph rebuild is wasted CPU in a throwaway worktree). Never `--no-verify`.
+7. **Commits**: one commit per fix (a later CI or review correction gets its own commit), through the slot, with `GRAPHIFY_SKIP_HOOK=1` (the post-commit graph rebuild is wasted CPU in a throwaway worktree). Never `--no-verify`.
 8. **Never `git stash`** (`push`, `pop`, `apply`, `drop`): the stash stack lives in the common git dir and is shared across every worktree. Two concurrent agents stashing and popping overwrite each other's trees.
 
 ---
@@ -153,13 +155,13 @@ Do this before designing anything. Most fixes here have prior art.
 ### PHASE 5: FIX + PROVE IT
 1. Implement the plan. Code style follows `_config/caveman_coder.md` rules 2, 3, 4, 6, 7, 9 (YAGNI, Botanical dialect, VSA, short English comments, readable names, minimal diagnostic diffs). Do NOT apply its sprint-pipeline rules: 5 (graphify update), 8 (rejections.md) and 10 (trust the map). Recon is part of your job.
 2. **GREEN**: the same single-file command passes.
-3. **Revert check** (mandatory, cheap, per-worktree): prove the test is coupled to the fix, not passing by accident. Never use `git stash`; keep the backup in a temporary directory (e.g. `mktemp -d`), preserving relative paths:
+3. **Revert check** (mandatory, cheap, per-worktree): prove the test is coupled to the fix, not passing by accident. Never use `git stash`; keep the backup in a temporary directory, preserving relative paths. Run the block as one command, or write the literal backup path in each call:
    ```bash
    REVERT_BAK=$(mktemp -d)
-   cp --parents <fix source files, NOT the test files> "$REVERT_BAK/"
+   tar -cf "$REVERT_BAK/fix.tar" <fix source files, NOT the test files>
    git checkout origin/devs -- <tracked fix source files>   # and `rm` any newly added untracked fix files
    node "$MAIN/scripts/cpu-slot.mjs" -- <the single-file command>            # MUST fail again
-   cp -r "$REVERT_BAK/." . && rm -rf "$REVERT_BAK"
+   tar -xf "$REVERT_BAK/fix.tar" && rm -rf "$REVERT_BAK"
    ```
    If it still passes with the fix removed, the test does not prove the fix. Rewrite it.
 4. **Out of scope** findings (a different root cause, refactors): do not fix them. Search for duplicates first, then file:
@@ -183,21 +185,21 @@ Stop at the first failure, fix it, and re-run from step 1.
    ```
 3. **Test placement**: `node scripts/check-test-placement.mjs`.
 4. Dashboard changes: check the touched components yourself against the rules in `_config/tooling_react_doctor.md`, and apply any fix as part of your own edit, to the files you already touched, through the normal Edit flow.
-   **NEVER run `scripts/react-doctor-loop.mjs`, its `--full` variant, or the "Interactive Agent Prompt" option from that file, and never delegate this step to a spawned subagent.** That loop scans the whole changed set (not just your fix), fetches rules from an external URL, and spawns one independent Claude Code CLI subprocess per flagged file to edit it unattended. Observed on #748: it rewrote ~10 files with no relation to the issue (`tags.tsx`, `data-table-body.tsx`, `use-data-table-state.ts`, …) and created new files inside the worktree, entirely outside the invocation's scope, and had to be killed and reverted by hand.
+   **Never run `scripts/react-doctor-loop.mjs`, its `--full` variant, or the "Interactive Agent Prompt" option from that file, and never delegate this step to a subagent.** That loop scans the whole changed set (not just your fix), fetches rules from an external URL, and spawns one unattended Claude Code process per flagged file, so it rewrites files that have nothing to do with the issue.
    If the manual read of `tooling_react_doctor.md` flags a real defect in a file you did NOT already touch for this fix, that is out of scope (ABSOLUTE RULE 8): leave it and file a follow-up issue (PHASE 5.4) instead of fixing it here.
 
 ### PHASE 7: COMMIT, PR, CI GATE
-1. Rebase onto the latest `devs`, then re-run PHASE 4.3 and PHASE 6.1 if the rebase touched your files:
-   ```bash
-   git fetch origin devs && git rebase origin/devs
-   ```
-2. One commit (Conventional Commits, with the issue ref), through the slot, graph hook skipped:
+1. One commit (Conventional Commits, with the issue ref), through the slot, graph hook skipped:
    ```bash
    git add -A
    GRAPHIFY_SKIP_HOOK=1 node "$MAIN/scripts/cpu-slot.mjs" -- git commit -m "fix(<scope>): <short description> (#<id>)"
-   git push -u origin fix/issue-<id>-<slug>
    ```
    The pre-commit hook regenerates `docs/api` and stages it. Those changes belong in the PR.
+2. Rebase onto the latest `devs` (after the commit: git refuses to rebase a dirty tree), re-run PHASE 4.3 and PHASE 6.1 if the rebase touched your files, then push:
+   ```bash
+   git fetch origin devs && GRAPHIFY_SKIP_HOOK=1 git rebase origin/devs
+   git push -u origin fix/issue-<id>-<slug>
+   ```
 3. Write the PR body to a scratchpad file (avoids shell-quoting breakage) and create the PR:
    ```bash
    gh pr create --base devs --title "fix(<scope>): <short description> (#<id>)" --body-file <scratchpad>/pr-<id>.md
@@ -254,12 +256,13 @@ git -C "$MAIN" worktree remove "$MAIN/../beech-cms-worktrees/issue-<id>" && git 
 ---
 
 # FINAL REPORT (chat)
-One block per issue, no fluff:
+One block per issue. State only what your command output shows:
 ```
 #<id> → PR #<n> (<url>) | CI: green|red(<reason>)|pending
   root cause: <one line>
   test: <path> (<tier>) — RED ✓ revert-check ✓ GREEN ✓
   stale data: none | <what stays wrong/exposed, until when, who must act>
+  not verified: none | <gates not run, assumptions made, parts of the issue left open>
   follow-ups: #<a>, #<b> | none
 ```
 or `#<id> → NO FIX (<already fixed by #x | not reproducible | unreachable | blocked: <decision needed>>), comment: <url>`.
@@ -273,8 +276,8 @@ or `#<id> → NO FIX (<already fixed by #x | not reproducible | unreachable | bl
 4. **THE RIGHT TIER.** The test tier follows "Why tests miss it". Never reproduce a mock-vs-reality bug with the same mocks. Tests obey `_config/testing_conventions.md`.
 5. **ARCHITECTURAL COMPLIANCE.** `_config/architecture.md` (Botanical Engine, VSA, core as single source of truth).
 6. **REUSE BEFORE INVENTING.** Recon prior PRs, sibling issues, `@beechcms/testing` and existing suites before writing new helpers or patterns.
-7. **STRICT GIT WORKFLOW.** Claim check → worktree from `origin/devs` at `../beech-cms-worktrees/issue-<id>` → one commit → PR to `devs`. Never work in the main checkout, never share a worktree, never push to `devs`, never `--no-verify`, never force-remove a worktree.
+7. **STRICT GIT WORKFLOW.** Claim check → worktree from `origin/devs` at `../beech-cms-worktrees/issue-<id>` → one commit per fix → PR to `devs`. Never work in the main checkout, never share a worktree, never push to `devs`, never `--no-verify`, never force-remove a worktree.
 8. **SCOPE DISCIPLINE.** Same root cause → fixed here. Anything else → a filed issue. No speculative refactors.
 9. **STOP WHEN IT'S NOT YOURS TO DECIDE.** Contract changes, migrations, new dependencies and cross-slice redesigns are reported with options, not improvised.
 10. **GRAPH TOOLING.** Query graphify per `_config/tooling_graphify.md`. Do not run `graphify update` and do not load `_config/graph_router.md` as a persona.
-11. **ZERO FLUFF.** Progress notes max one line. Final report in the format above. Issues, comments and PRs in English; the chat report may follow the user's language.
+11. **COMMUNICATION.** No greetings or recaps. One short sentence when you enter a phase or change direction. Final report in the format above. Issues, comments and PRs in English; the chat report may follow the user's language.
