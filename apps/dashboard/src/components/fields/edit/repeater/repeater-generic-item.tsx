@@ -2,22 +2,14 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { SortV as GripVertical, Trash2 } from '@/components/icons'
-import type { Branch, BranchType } from "@beechcms/core"
+import type { Branch } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { getEditComponent } from "../../registry"
-
-/**
- * Repeater sub-fields are restricted to leaf/scalar types — no nested `repeater`,
- * `relation`, or `file` (mirrors packages/core/src/validation.ts). Filtered out
- * here defensively in case a schema was authored before this constraint existed,
- * or edited directly outside the Seed Builder.
- */
-const REPEATER_DISALLOWED_SUBTYPES = new Set<BranchType>(["repeater", "relation", "file"])
+import { SubFieldList } from "../sub-field-list"
 
 /**
  * Properties for the {@link GenericItemRow} component.
@@ -35,16 +27,19 @@ export interface GenericItemRowProps {
   onRemove: () => void
   /** Disable the remove button (e.g. minItems constraint reached). */
   disableRemove?: boolean
+  /** Messages keyed by sub-field alias, already relative to this item (see errorsUnder). */
+  errors?: Readonly<Record<string, string>>
+  disabled?: boolean
+  readOnly?: boolean
 }
 
 /**
  * A single draggable item row for a `repeater` field being edited as content data
  * (as opposed to `BranchItemRow`, which edits a repeater's *schema*). Each item is
- * a plain record; sub-fields are resolved from `subBranches` via the shared field
- * registry (`getEditComponent`) so the row supports whatever leaf types the schema
- * allows, without needing to special-case them here.
+ * a plain record; its sub-fields are rendered by {@link SubFieldList}, which skips the
+ * types a sub-field may not have.
  */
-export function GenericItemRow({ id, subBranches, value, onChange, onRemove, disableRemove = false }: GenericItemRowProps) {
+export function GenericItemRow({ id, subBranches, value, onChange, onRemove, disableRemove = false, errors, disabled, readOnly }: GenericItemRowProps) {
   const { t } = useTranslation()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
   const style: React.CSSProperties = {
@@ -53,11 +48,13 @@ export function GenericItemRow({ id, subBranches, value, onChange, onRemove, dis
     opacity: isDragging ? 0.4 : 1,
   }
 
-  const fields = subBranches.filter(sub => !REPEATER_DISALLOWED_SUBTYPES.has(sub.type))
-
-  // Patch a single sub-field alias, preserving the rest of the record.
+  // Patch a single sub-field alias, preserving the rest of the record. The merge starts from the latest
+  // record, not the render-time one, so an async sub-field (file upload) cannot overwrite later edits.
+  const latest = useRef(value)
+  latest.current = value
   function setField(alias: string, fieldValue: unknown) {
-    onChange({ ...value, [alias]: fieldValue })
+    latest.current = { ...latest.current, [alias]: fieldValue }
+    onChange(latest.current)
   }
 
   return (
@@ -78,17 +75,14 @@ export function GenericItemRow({ id, subBranches, value, onChange, onRemove, dis
           <Trash2 className="h-4 w-4 text-status-danger-foreground" />
         </Button>
       </div>
-      <div className="space-y-2">
-        {fields.map(sub => {
-          const FieldEdit = getEditComponent(sub.type)
-          return (
-            <div key={sub.id} className="space-y-1">
-              <Label className="text-xs">{sub.label || sub.alias}</Label>
-              <FieldEdit branch={sub} value={value[sub.alias]} onChange={v => setField(sub.alias, v)} />
-            </div>
-          )
-        })}
-      </div>
+      <SubFieldList
+        fields={subBranches}
+        value={value}
+        onChange={setField}
+        errors={errors}
+        disabled={disabled}
+        readOnly={readOnly}
+      />
     </div>
   )
 }

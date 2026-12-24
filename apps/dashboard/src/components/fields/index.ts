@@ -8,6 +8,8 @@ export { FieldDisplay } from "./FieldDisplay"
 export { FieldEdit } from "./FieldEdit"
 export { MultiRelationSkeleton } from "./edit/relation/relation-multi"
 export { FieldLabelRow } from "./field-label-row"
+export { RequiredMark } from "./required-mark"
+export { errorsUnder } from "./sub-field-errors"
 export {
   getDisplayComponent,
   getEditComponent,

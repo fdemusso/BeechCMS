@@ -114,6 +114,23 @@ describe("formDataToSeed", () => {
     expect(seed.branches[2]).not.toHaveProperty("id")
   })
 
+  it("strips br_new_* ids of sub-fields and keeps the stored ones", () => {
+    const group: Branch = {
+      id: "br_07", alias: "cover", label: "Cover", type: "group",
+      fields: [
+        { id: "br_07a", alias: "image", label: "Image", type: "file" },
+        { id: "br_new_456", alias: "alt", label: "Alt", type: "text" },
+      ],
+    }
+
+    const seed = formDataToSeed({ slug: "article", label: "Article", display_name_alias: "title", branches: [group] })
+
+    expect(seed.branches[0].fields).toEqual([
+      { id: "br_07a", alias: "image", label: "Image", type: "file" },
+      { alias: "alt", label: "Alt", type: "text" },
+    ])
+  })
+
   it("keeps existing branch ids untouched", () => {
     const seed = formDataToSeed({ slug: "article", label: "Article", display_name_alias: "title", branches })
     expect(seed.branches).toEqual(branches)

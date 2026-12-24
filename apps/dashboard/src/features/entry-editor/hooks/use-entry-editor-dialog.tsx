@@ -129,6 +129,22 @@ export function getInitialStatus(
   return isDraftContext ? "draft" : "published"
 }
 
+/** The JSON editor emits text: parse the `json` sub-fields of one record. Invalid text is kept, so the server reports it. */
+function parseJsonSubFields(fields: readonly Branch[], record: unknown): unknown {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) return record
+  const parsed: Record<string, unknown> = { ...record }
+  for (const sub of fields) {
+    const text = parsed[sub.alias]
+    if (sub.type !== "json" || typeof text !== "string") continue
+    try {
+      parsed[sub.alias] = text.trim() ? JSON.parse(text) : ""
+    } catch {
+      // not JSON yet: sent as typed
+    }
+  }
+  return parsed
+}
+
 export function prepareSubmissionPayload({
   branches,
   formData,
@@ -160,6 +176,10 @@ export function prepareSubmissionPayload({
       } else {
         processed[branch.alias] = value
       }
+    } else if (branch.type === "group") {
+      if (value !== undefined) processed[branch.alias] = parseJsonSubFields((branch.fields ?? []) as Branch[], value)
+    } else if (branch.type === "repeater" && Array.isArray(value)) {
+      processed[branch.alias] = value.map((item) => parseJsonSubFields((branch.fields ?? []) as Branch[], item))
     } else if (value !== undefined) {
       processed[branch.alias] = value
     }

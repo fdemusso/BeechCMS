@@ -4,6 +4,7 @@
 
 import {
   asLocaleDictionary,
+  isGroupValueEmpty,
   isLocaleCode,
   isLocalizedBranch,
   isRichtextEnvelopeV1,
@@ -77,15 +78,16 @@ function isBlankRichtextDoc(value: unknown): boolean {
 
 /**
  * True for the values the editor itself produces for an empty field: `null` / `undefined`, blank text, `{}` or blank
- * JSON text (json), and a doc of empty paragraphs (richtext). Deliberately structural: a doc holding only an image is
- * content, so a translation is never cleared because it has no text.
+ * JSON text (json), a doc of empty paragraphs (richtext), and a group whose sub-fields are all empty. Deliberately
+ * structural: a doc holding only an image is content, so a translation is never cleared because it has no text.
  */
-export function isBlankEditorValue(branch: Pick<Branch, "type">, value: unknown): boolean {
+export function isBlankEditorValue(branch: Pick<Branch, "type" | "fields">, value: unknown): boolean {
   const parsed = parseJsonText(branch, value)
   if (parsed === null || parsed === undefined) return true
   if (typeof parsed === "string") return parsed.trim() === ""
   if (branch.type === "richtext") return isBlankRichtextDoc(parsed)
   if (branch.type === "json") return isRecord(parsed) && Object.keys(parsed).length === 0
+  if (branch.type === "group") return isRecord(parsed) && isGroupValueEmpty(parsed, branch.fields ?? [])
   return false
 }
 

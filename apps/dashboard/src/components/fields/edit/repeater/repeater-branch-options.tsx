@@ -4,7 +4,7 @@
 
 import { useId, useState, type ComponentType, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { LOCALIZABLE_BRANCH_TYPES, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
+import { LOCALIZABLE_BRANCH_TYPES, isCompositeBranch, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
 import { ChevronDown, ChevronUp, Filter, Globe, HelpCircle, Key, Lock, Search, Shield, SortAsc, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -367,21 +367,21 @@ export function TagOptionsForm({ branch, onChange }: TagOptionsFormProps) {
 }
 
 /**
- * Properties for the {@link RepeaterOptionsForm} component.
+ * Properties for the {@link CompositeOptionsForm} component.
  */
-export interface RepeaterOptionsFormProps {
-  /** The current branch definition containing repeater field layout. */
+export interface CompositeOptionsFormProps {
+  /** The current branch definition containing the sub-field layout. */
   branch: Branch
-  /** Callback triggered when any repeater option or subfield layout changes. */
+  /** Callback triggered when any item bound or subfield layout changes. */
   onChange: (updated: Branch) => void
-  /** If true, indicates this repeater is a nested subfield (depth restricted). */
+  /** If true, indicates this composite is a nested subfield (depth restricted). */
   subField?: boolean
 }
 
 /**
- * Form fragment for editing min/max limitations and child fields for repeaters.
+ * Form fragment for editing the sub-fields of a repeater or group; item bounds for a repeater.
  */
-export function RepeaterOptionsForm({ branch, onChange, subField }: RepeaterOptionsFormProps) {
+export function CompositeOptionsForm({ branch, onChange, subField }: CompositeOptionsFormProps) {
   const { t } = useTranslation()
   const uid = useId()
 
@@ -393,27 +393,31 @@ export function RepeaterOptionsForm({ branch, onChange, subField }: RepeaterOpti
 
   return (
     <div className="space-y-2 rounded-[calc(var(--radius-control)+9px)] border p-2">
-      <p className="px-1 text-xs font-medium">{t("seedBuilder.branchEditor.repeaterFields")}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${uid}-minItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.minItems")}</Label>
-          <Input id={`${uid}-minItems`}
-            type="number"
-            min={0}
-            value={branch.minItems ?? ""}
-            onChange={e => set("minItems", e.target.value ? +e.target.value : undefined)}
-          />
+      <p className="px-1 text-xs font-medium">
+        {t(branch.type === "group" ? "seedBuilder.branchEditor.groupFields" : "seedBuilder.branchEditor.repeaterFields")}
+      </p>
+      {branch.type === "repeater" && (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-minItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.minItems")}</Label>
+            <Input id={`${uid}-minItems`}
+              type="number"
+              min={0}
+              value={branch.minItems ?? ""}
+              onChange={e => set("minItems", e.target.value ? +e.target.value : undefined)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-maxItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.maxItems")}</Label>
+            <Input id={`${uid}-maxItems`}
+              type="number"
+              min={0}
+              value={branch.maxItems ?? ""}
+              onChange={e => set("maxItems", e.target.value ? +e.target.value : undefined)}
+            />
+          </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${uid}-maxItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.maxItems")}</Label>
-          <Input id={`${uid}-maxItems`}
-            type="number"
-            min={0}
-            value={branch.maxItems ?? ""}
-            onChange={e => set("maxItems", e.target.value ? +e.target.value : undefined)}
-          />
-        </div>
-      </div>
+      )}
       <FieldEditRepeater
         branch={{
           id: `${branch.id}_subfields`,
@@ -473,7 +477,7 @@ export function PoliciesOptionsForm({
 
   const effective = resolvePolicies(branch)
 
-  const isRepeater = branch.type === "repeater"
+  const isComposite = isCompositeBranch(branch)
   const isRestricted = effective.classification === "restricted"
   const isConfidential = effective.classification === "confidential"
   const isInternal = effective.classification === "internal"
@@ -499,8 +503,8 @@ export function PoliciesOptionsForm({
 
   function isPolicyDisabled(pol: "search" | "filter" | "sort" | "public"): boolean {
     if (isRestricted) return true
-    if (pol === "search" || pol === "sort") return isRepeater || isConfidential
-    if (pol === "filter") return isRepeater
+    if (pol === "search" || pol === "sort") return isComposite || isConfidential
+    if (pol === "filter") return isComposite
     if (pol === "public") return isConfidential || isInternal
     return false
   }

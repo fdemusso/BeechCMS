@@ -28,4 +28,9 @@ export interface FieldEditProps {
   readonly onChange: (value: unknown) => void
   readonly disabled?: boolean
   readonly readOnly?: boolean
+  /**
+   * Validation messages of this field's sub-fields, keyed by the API path relative to the field:
+   * `alt` for a group sub-field, `[0].image` for a repeater row. Only composite renderers read it.
+   */
+  readonly errors?: Readonly<Record<string, string>>
 }

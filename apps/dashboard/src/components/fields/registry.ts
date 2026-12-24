@@ -18,6 +18,7 @@ import { RichtextDisplay } from './display/richtext'
 import { MediaDisplay } from './display/media'
 import { RelationDisplay } from './display/relation'
 import { RepeaterDisplay } from './display/repeater'
+import { GroupDisplay } from './display/group'
 import { TextEdit } from './edit/text'
 import { NumberEdit } from './edit/number'
 import { BooleanEdit } from './edit/boolean'
@@ -28,6 +29,7 @@ import { RichtextEdit } from './edit/richtext'
 import { MediaEdit } from './edit/media'
 import { RelationEdit } from './edit/relation'
 import { FieldEditRepeater } from './edit/repeater/repeater'
+import { GroupEdit } from './edit/group'
 import { SelectEdit } from './edit/select'
 
 /**
@@ -48,8 +50,7 @@ fieldRegistry.registerDisplay('richtext', RichtextDisplay)
 fieldRegistry.registerDisplay('file', MediaDisplay)
 fieldRegistry.registerDisplay('relation', RelationDisplay)
 fieldRegistry.registerDisplay('repeater', RepeaterDisplay)
-// Temporary until the group renderer exists: JSON keeps a group value an object.
-fieldRegistry.registerDisplay('group', JsonDisplay)
+fieldRegistry.registerDisplay('group', GroupDisplay)
 
 fieldRegistry.registerEdit('text', TextEdit)
 fieldRegistry.registerEdit('number', NumberEdit)
@@ -62,7 +63,7 @@ fieldRegistry.registerEdit('file', MediaEdit)
 fieldRegistry.registerEdit('relation', RelationEdit)
 
 fieldRegistry.registerEdit('repeater', FieldEditRepeater)
-fieldRegistry.registerEdit('group', JsonEdit)
+fieldRegistry.registerEdit('group', GroupEdit)
 
 // 'select' is likewise dashboard-only — a minimal single-select over `branch.options`,
 // used by the meta-seed layout (sprint 09) for `displayNameAlias` and `dashIcon`.

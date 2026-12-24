@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   DndContext,
@@ -18,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import type { FieldEditProps } from "../../types"
 import { BranchItemRow } from "./repeater-branch-item"
 import { GenericItemRow } from "./repeater-generic-item"
+import { errorsUnder } from "../../sub-field-errors"
 
 /**
  * Repeater-specific configuration read off `branch.repeater` (not part of the
@@ -40,6 +42,8 @@ interface RepeaterMeta {
   branchItemContext?: { activeSeedsForRelation: Seed[]; subField?: boolean; tableEmpty?: boolean }
 }
 
+let lastRowKey = 0
+
 /**
  * Editor for `repeater`-type fields: a reorderable, min/max-bounded list of items.
  *
@@ -48,16 +52,27 @@ interface RepeaterMeta {
  * repeater's own sub-fields) decides whether each item is a nested Branch
  * definition (BranchItemRow) or a data record keyed by sub-field alias
  * (GenericItemRow). Drag-and-drop reordering uses dnd-kit; branch items are keyed
- * by their stable `branch.id` while generic items use a positional `item-{idx}`
- * id since plain records have no identity of their own.
+ * by their stable `branch.id`, generic records by a key that follows the record
+ * through edits, moves and removals, so a late result (file upload) finds its row.
  */
-export function FieldEditRepeater({ branch, value, onChange }: FieldEditProps) {
+export function FieldEditRepeater({ branch, value, onChange, errors, disabled, readOnly }: FieldEditProps) {
   const { t } = useTranslation()
   const meta = ((branch as unknown as { repeater?: RepeaterMeta }).repeater) ?? {}
   const itemKind = meta.itemKind ?? (branch.type === "repeater" ? "fields" : "branch")
   const subFields = meta.fields ?? branch.fields ?? []
   const items: unknown[] = Array.isArray(value) ? value : []
-  const dragIds = items.map((item, idx) => itemKind === "branch" ? (item as Branch).id : `item-${idx}`)
+  const [rowKeys] = useState(() => new WeakMap<object, string>())
+  function keyOf(item: unknown, index: number): string {
+    if (itemKind === "branch") return (item as Branch).id
+    if (typeof item !== "object" || item === null) return `item-${index}`
+    let key = rowKeys.get(item)
+    if (!key) {
+      key = `row-${++lastRowKey}`
+      rowKeys.set(item, key)
+    }
+    return key
+  }
+  const dragIds = items.map(keyOf)
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
   const maxItems = typeof branch.maxItems === "number" ? branch.maxItems : Infinity
@@ -65,9 +80,18 @@ export function FieldEditRepeater({ branch, value, onChange }: FieldEditProps) {
   const canAdd = items.length < maxItems
   const canRemove = items.length > minItems
 
-  function update(index: number, next: unknown) {
-    const copy = items.slice()
+  // Row handlers can fire after an async step (file upload); they must patch the latest list, not the render-time one.
+  const latestItems = useRef(items)
+  latestItems.current = items
+
+  // Addressed by row key, not index: the row may have moved, or be gone, since the handler was created.
+  function update(key: string, next: unknown) {
+    const index = latestItems.current.findIndex((item, i) => keyOf(item, i) === key)
+    if (index === -1) return
+    if (itemKind !== "branch" && typeof next === "object" && next !== null) rowKeys.set(next, key)
+    const copy = latestItems.current.slice()
     copy[index] = next
+    latestItems.current = copy
     onChange(copy)
   }
   function remove(index: number) {
@@ -109,7 +133,7 @@ export function FieldEditRepeater({ branch, value, onChange }: FieldEditProps) {
                 activeSeedsForRelation={meta.branchItemContext?.activeSeedsForRelation ?? []}
                 subField={meta.branchItemContext?.subField}
                 tableEmpty={meta.branchItemContext?.tableEmpty}
-                onChange={(b) => update(idx, b)}
+                onChange={(b) => update(dragIds[idx], b)}
                 onRemove={() => remove(idx)}
                 disableRemove={!canRemove}
               />
@@ -119,9 +143,12 @@ export function FieldEditRepeater({ branch, value, onChange }: FieldEditProps) {
                 id={dragIds[idx]}
                 subBranches={subFields}
                 value={item as Record<string, unknown>}
-                onChange={(next) => update(idx, next)}
+                onChange={(next) => update(dragIds[idx], next)}
                 onRemove={() => remove(idx)}
                 disableRemove={!canRemove}
+                errors={errorsUnder(errors, `[${idx}]`)}
+                disabled={disabled}
+                readOnly={readOnly}
               />
             )
           ))}

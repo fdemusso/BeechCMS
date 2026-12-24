@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Trash2, ChevronDown, ChevronUp, SortV as GripVertical, InfoCircle as Info } from '@/components/icons'
-import type { Branch, BranchType, Seed } from "@beechcms/core"
+import { SUBFIELD_DISALLOWED_TYPES, isCompositeBranch, type Branch, type BranchType, type Seed } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -21,7 +21,7 @@ import {
   RelationOptionsForm,
   NumberOptionsForm,
   FileOptionsForm,
-  RepeaterOptionsForm,
+  CompositeOptionsForm,
   PoliciesOptionsForm,
   LocalizedOptionsForm,
   TagOptionsForm,
@@ -41,18 +41,11 @@ const BRANCH_TYPES: BranchType[] = [
   "file",
   "relation",
   "repeater",
+  "group",
 ]
 
-/** Repeater sub-fields are restricted to leaf/scalar types (depth capped at 1). */
-const LEAF_BRANCH_TYPES: BranchType[] = [
-  "text",
-  "richtext",
-  "number",
-  "boolean",
-  "date",
-  "json",
-  "tags",
-]
+/** Sub-fields of a repeater or group are restricted to the types the core allows (depth capped at 1). */
+const SUB_FIELD_TYPES = BRANCH_TYPES.filter((type) => !SUBFIELD_DISALLOWED_TYPES.has(type))
 
 /**
  * Properties for the {@link BranchItemRow} component.
@@ -145,7 +138,7 @@ export function BranchEditorForm({
   // the underlying SQL column. Sub-fields (subField) never get this lock since
   // they live in a JSON blob and can be freely redefined.
   const isExisting = !subField && !branch.id.startsWith("br_new_")
-  const typeOptions = subField ? LEAF_BRANCH_TYPES : BRANCH_TYPES
+  const typeOptions = subField ? SUB_FIELD_TYPES : BRANCH_TYPES
 
   // A type or classification change must never leave `localized: true` where seed validation refuses it (Fatal 17).
   function emitChange(updated: Branch) {
@@ -154,6 +147,17 @@ export function BranchEditorForm({
 
   function set<K extends keyof Branch>(key: K, value: Branch[K]) {
     emitChange({ ...branch, [key]: value })
+  }
+
+  // Item bounds belong to a repeater and sub-fields to a composite: leaving them behind would save a warning.
+  function changeType(type: BranchType) {
+    const next: Branch = { ...branch, type }
+    if (type !== "repeater") {
+      delete next.minItems
+      delete next.maxItems
+    }
+    if (!isCompositeBranch(next)) delete next.fields
+    emitChange(next)
   }
 
   // "Required" drives both flags. On a stored column it is locked: NOT NULL is part of the table definition.
@@ -214,7 +218,7 @@ export function BranchEditorForm({
               <LockedHint hint={t("seedBuilder.branchEditor.typeReadOnly.hint")} onOpen={onOpenDangerZone} />
             </div>
           ) : (
-            <Select value={branch.type} onValueChange={(v) => set("type", v as BranchType)}>
+            <Select value={branch.type} onValueChange={(v) => changeType(v as BranchType)}>
               <SelectTrigger id={`${uid}-type`}>
                 <SelectValue />
               </SelectTrigger>
@@ -287,8 +291,8 @@ export function BranchEditorForm({
 
       {branch.type === "tags" && <TagOptionsForm branch={branch} onChange={emitChange} />}
 
-      {branch.type === "repeater" && (
-        <RepeaterOptionsForm branch={branch} onChange={emitChange} subField={subField} />
+      {isCompositeBranch(branch) && (
+        <CompositeOptionsForm branch={branch} onChange={emitChange} subField={subField} />
       )}
 
       {/* Policies — sub-fields live inside a JSON blob, not a SQL column */}

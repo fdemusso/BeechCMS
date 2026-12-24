@@ -2112,6 +2112,11 @@
     "relation": {
       "moreItems": "{{count}} de plus"
     },
+    "group": {
+      "empty": "Aucun sous-champ",
+      "filledCount_one": "{{count}} champ rempli",
+      "filledCount_other": "{{count}} champs remplis"
+    },
     "repeater": {
       "addItem": "Ajouter un élément",
       "removeItem": "Retirer l’élément",
@@ -2240,6 +2245,7 @@
       "hint": "Aide",
       "hintPlaceholder": "Texte d’aide sous le champ",
       "issues": {
+        "subFields": "Sous-champs incomplets",
         "alias": "Alias invalide",
         "reserved": "Alias réservé",
         "duplicate": "Alias en double",
@@ -2257,6 +2263,7 @@
       "label": "Libellé",
       "labelPlaceholder": "Libellé du champ",
       "repeaterFields": "Champs du répéteur",
+      "groupFields": "Champs du groupe",
       "minItems": "Nombre minimal d’éléments",
       "maxItems": "Nombre maximal d’éléments",
       "addSubField": "Ajouter un champ",
@@ -2305,7 +2312,7 @@
         "label": "Localisé",
         "hint": "Les éditeurs remplissent ce champ une fois par langue de contenu. Gérez-les dans <languages>Langues du contenu</languages>."
       },
-      "localizedBlockedSubField": "Les sous-champs d’un répéteur ne peuvent pas être localisés.",
+      "localizedBlockedSubField": "Les sous-champs d'un répéteur ou d'un groupe ne peuvent pas être localisés.",
       "localizedBlockedClassification": "Les champs confidentiels et restreints sont stockés chiffrés ou hachés : ils ne peuvent donc pas être localisés.",
       "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut."
     },
@@ -2478,6 +2485,7 @@
         "displayName": "ce champ est le nom affiché du type de contenu.",
         "displayNameLink": "Choisir un autre champ →",
         "repeater": "les champs répéteur ne peuvent pas changer de type.",
+        "group": "les champs groupe ne peuvent pas changer de type.",
         "multiRelation": "une relation multiple vit dans une table de jonction : il n’y a donc pas de colonne dont changer le type.",
         "localized": "ce champ est localisé. Désactivez d’abord la localisation, puis changez le type."
       },

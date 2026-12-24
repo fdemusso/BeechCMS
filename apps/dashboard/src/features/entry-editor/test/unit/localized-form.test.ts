@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest"
 import type { Branch, LocaleConfig } from "@beechcms/core"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
 import {
   buildLocalizedPatch,
   findInvalidLocalizedJson,
@@ -249,5 +250,21 @@ describe("foldFieldErrors", () => {
     const mapped = foldFieldErrors(errors, [TITLE])
 
     expect(mapped).toEqual({ "title.xx_bad": "Invalid" })
+  })
+})
+
+describe("isBlankEditorValue for a group", () => {
+  const cover = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches.find((branch) => branch.alias === "cover")!
+
+  it("is blank when every sub-field is empty", () => {
+    const blank = isBlankEditorValue(cover, { image: "", alt: "", caption: "" })
+
+    expect(blank).toBe(true)
+  })
+
+  it("is not blank when a single sub-field has a value", () => {
+    const blank = isBlankEditorValue(cover, { image: "", alt: "A tree", caption: "" })
+
+    expect(blank).toBe(false)
   })
 })

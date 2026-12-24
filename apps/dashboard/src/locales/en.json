@@ -2098,6 +2098,11 @@
     "relation": {
       "moreItems": "{{count}} more"
     },
+    "group": {
+      "empty": "No sub-fields",
+      "filledCount_one": "{{count}} field filled",
+      "filledCount_other": "{{count}} fields filled"
+    },
     "repeater": {
       "addItem": "Add item",
       "removeItem": "Remove item",
@@ -2225,6 +2230,7 @@
       "hint": "Hint",
       "hintPlaceholder": "Help text under the field",
       "issues": {
+        "subFields": "Incomplete sub-fields",
         "alias": "Invalid alias",
         "reserved": "Reserved alias",
         "duplicate": "Duplicate alias",
@@ -2242,6 +2248,7 @@
       "label": "Label",
       "labelPlaceholder": "Field label",
       "repeaterFields": "Repeater fields",
+      "groupFields": "Group fields",
       "minItems": "Minimum items",
       "maxItems": "Maximum items",
       "addSubField": "Add field",
@@ -2290,7 +2297,7 @@
         "label": "Localized",
         "hint": "Editors fill this field once per content language. Manage them in <languages>Content languages</languages>."
       },
-      "localizedBlockedSubField": "Repeater sub-fields can't be localized.",
+      "localizedBlockedSubField": "Sub-fields of a repeater or group can't be localized.",
       "localizedBlockedClassification": "Confidential and restricted fields are stored encrypted or hashed, so they can't be localized.",
       "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text."
     },
@@ -2463,6 +2470,7 @@
         "displayName": "this field is the display name of the content type.",
         "displayNameLink": "Choose another field →",
         "repeater": "repeater fields cannot be retyped.",
+        "group": "group fields cannot be retyped.",
         "multiRelation": "a multi-relation lives in a junction table, so there is no column to retype.",
         "localized": "this field is localized. Turn localization off first, then retype."
       },

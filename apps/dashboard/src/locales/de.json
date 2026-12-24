@@ -2098,6 +2098,11 @@
     "relation": {
       "moreItems": "{{count}} weitere"
     },
+    "group": {
+      "empty": "Keine Unterfelder",
+      "filledCount_one": "{{count}} Feld ausgefüllt",
+      "filledCount_other": "{{count}} Felder ausgefüllt"
+    },
     "repeater": {
       "addItem": "Element hinzufügen",
       "removeItem": "Element entfernen",
@@ -2225,6 +2230,7 @@
       "hint": "Hinweis",
       "hintPlaceholder": "Hilfetext unter dem Feld",
       "issues": {
+        "subFields": "Unterfelder unvollständig",
         "alias": "Ungültiger Alias",
         "reserved": "Reservierter Alias",
         "duplicate": "Doppelter Alias",
@@ -2242,6 +2248,7 @@
       "label": "Bezeichnung",
       "labelPlaceholder": "Feldbezeichnung",
       "repeaterFields": "Repeater-Felder",
+      "groupFields": "Gruppenfelder",
       "minItems": "Mindestanzahl Elemente",
       "maxItems": "Höchstanzahl Elemente",
       "addSubField": "Feld hinzufügen",
@@ -2290,7 +2297,7 @@
         "label": "Lokalisiert",
         "hint": "Redakteure füllen dieses Feld einmal pro Inhaltssprache aus. Verwalten Sie sie unter <languages>Inhaltssprachen</languages>."
       },
-      "localizedBlockedSubField": "Unterfelder eines Repeaters können nicht lokalisiert werden.",
+      "localizedBlockedSubField": "Unterfelder eines Repeaters oder einer Gruppe können nicht lokalisiert werden.",
       "localizedBlockedClassification": "Vertrauliche und eingeschränkte Felder werden verschlüsselt oder gehasht gespeichert und können daher nicht lokalisiert werden.",
       "localizedDisableWarning": "Bestehende Übersetzungen bleiben gespeichert. Bis Sie die Lokalisierung wieder aktivieren, zeigt dieses Feld sie als Rohtext an."
     },
@@ -2463,6 +2470,7 @@
         "displayName": "dieses Feld ist der Anzeigename des Inhaltstyps.",
         "displayNameLink": "Anderes Feld wählen →",
         "repeater": "Repeater-Felder können nicht umgetypt werden.",
+        "group": "Gruppenfelder können nicht umgetypt werden.",
         "multiRelation": "eine Mehrfachrelation liegt in einer Verknüpfungstabelle, es gibt also keine Spalte zum Umtypen.",
         "localized": "dieses Feld ist lokalisiert. Deaktivieren Sie zuerst die Lokalisierung und ändern Sie dann den Typ."
       },

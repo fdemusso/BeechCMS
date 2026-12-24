@@ -2098,6 +2098,11 @@
     "relation": {
       "moreItems": "altri {{count}}"
     },
+    "group": {
+      "empty": "Nessun sotto-campo",
+      "filledCount_one": "{{count}} campo compilato",
+      "filledCount_other": "{{count}} campi compilati"
+    },
     "repeater": {
       "addItem": "Aggiungi elemento",
       "removeItem": "Rimuovi elemento",
@@ -2225,6 +2230,7 @@
       "hint": "Suggerimento",
       "hintPlaceholder": "Testo di aiuto sotto il campo",
       "issues": {
+        "subFields": "Sotto-campi da completare",
         "alias": "Alias non valido",
         "reserved": "Alias riservato",
         "duplicate": "Alias duplicato",
@@ -2242,6 +2248,7 @@
       "label": "Etichetta",
       "labelPlaceholder": "Etichetta del campo",
       "repeaterFields": "Campi del ripetitore",
+      "groupFields": "Campi del gruppo",
       "minItems": "Numero minimo di elementi",
       "maxItems": "Numero massimo di elementi",
       "addSubField": "Aggiungi campo",
@@ -2290,7 +2297,7 @@
         "label": "Localizzato",
         "hint": "Gli editor compilano questo campo per ogni lingua dei contenuti. Gestiscile in <languages>Lingue dei contenuti</languages>."
       },
-      "localizedBlockedSubField": "I sotto-campi di un repeater non possono essere localizzati.",
+      "localizedBlockedSubField": "I sotto-campi di un ripetitore o di un gruppo non possono essere localizzati.",
       "localizedBlockedClassification": "I campi riservati e ristretti sono salvati cifrati o come hash, quindi non possono essere localizzati.",
       "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo."
     },
@@ -2463,6 +2470,7 @@
         "displayName": "questo campo è il nome visualizzato del tipo di contenuto.",
         "displayNameLink": "Scegli un altro campo →",
         "repeater": "i campi ripetibili non si possono cambiare di tipo.",
+        "group": "i campi gruppo non si possono cambiare di tipo.",
         "multiRelation": "una relazione multipla vive in una tabella di giunzione, quindi non ha una colonna da cambiare.",
         "localized": "il campo è localizzato. Disattiva prima la localizzazione, poi cambia il tipo."
       },

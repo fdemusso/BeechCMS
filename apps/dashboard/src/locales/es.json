@@ -2112,6 +2112,11 @@
     "relation": {
       "moreItems": "{{count}} más"
     },
+    "group": {
+      "empty": "Sin subcampos",
+      "filledCount_one": "{{count}} campo completado",
+      "filledCount_other": "{{count}} campos completados"
+    },
     "repeater": {
       "addItem": "Añadir elemento",
       "removeItem": "Quitar elemento",
@@ -2240,6 +2245,7 @@
       "hint": "Ayuda",
       "hintPlaceholder": "Texto de ayuda bajo el campo",
       "issues": {
+        "subFields": "Subcampos incompletos",
         "alias": "Alias no válido",
         "reserved": "Alias reservado",
         "duplicate": "Alias duplicado",
@@ -2257,6 +2263,7 @@
       "label": "Etiqueta",
       "labelPlaceholder": "Etiqueta del campo",
       "repeaterFields": "Campos del repetidor",
+      "groupFields": "Campos del grupo",
       "minItems": "Mínimo de elementos",
       "maxItems": "Máximo de elementos",
       "addSubField": "Añadir campo",
@@ -2305,7 +2312,7 @@
         "label": "Localizado",
         "hint": "Los editores rellenan este campo una vez por idioma de contenido. Gestiónalos en <languages>Idiomas del contenido</languages>."
       },
-      "localizedBlockedSubField": "Los subcampos de un repetidor no se pueden localizar.",
+      "localizedBlockedSubField": "Los subcampos de un repetidor o de un grupo no se pueden localizar.",
       "localizedBlockedClassification": "Los campos confidenciales y restringidos se guardan cifrados o con hash, por lo que no se pueden localizar.",
       "localizedDisableWarning": "Las traducciones existentes se conservan. Hasta que vuelvas a activar la localización, este campo las muestra como texto sin formato."
     },
@@ -2478,6 +2485,7 @@
         "displayName": "este campo es el nombre visible del tipo de contenido.",
         "displayNameLink": "Elegir otro campo →",
         "repeater": "los campos repetidor no se pueden cambiar de tipo.",
+        "group": "los campos grupo no se pueden cambiar de tipo.",
         "multiRelation": "una relación múltiple vive en una tabla intermedia, así que no hay columna a la que cambiar el tipo.",
         "localized": "este campo está localizado. Desactiva primero la localización y luego cambia el tipo."
       },

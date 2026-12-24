@@ -5,30 +5,13 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown } from '@/components/icons'
-import type { LayoutSection, LayoutTab, LayoutColumn } from "@beechcms/core"
+import { isCompositeBranch, type LayoutSection, type LayoutTab, type LayoutColumn } from "@beechcms/core"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { FieldEdit, FieldLabelRow } from "@/components/fields"
+import { FieldEdit, FieldLabelRow, RequiredMark, errorsUnder } from "@/components/fields"
 import type { RendererBranchMap, RendererLocalization } from "./layout-renderer"
-
-function Asterisk({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 6v12M7.5 9.5l9 5M7.5 14.5l9-5" />
-    </svg>
-  )
-}
 
 /**
  * Returns Tailwind grid column classes based on the number of requested layout columns.
@@ -139,7 +122,7 @@ function ColumnRenderer({
                 ) : (
                   branch.label
                 )}
-                {branch.requiredOnCreate && <Asterisk className="inline size-3 text-status-danger-foreground" />}
+                {branch.requiredOnCreate && <RequiredMark className="inline size-3 text-status-danger-foreground" />}
                 {localizedState && localization && (
                   <span className="ml-1 rounded border px-1 text-xs font-medium uppercase text-muted-foreground">
                     {localization.activeLocale}
@@ -163,6 +146,7 @@ function ColumnRenderer({
                 onChange={(value) => onChange(branch.alias, value)}
                 disabled={isReadOnly}
                 readOnly={isReadOnly || Boolean((branch as unknown as { readOnly?: boolean }).readOnly)}
+                errors={isCompositeBranch(branch) ? errorsUnder(fieldErrors, branch.alias) : undefined}
               />
             </div>
             {localizedState?.isMissing && localization && (
