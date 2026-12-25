@@ -10,6 +10,12 @@
 JWT_SECRET=sviluppo-secret-cambiami-almeno-32-byte-per-sicurezza-hono
 
 # =============================================================================
+# Primo setup — SETUP_TOKEN. In locale (ENV=development) non serve.
+# In produzione creare il primo amministratore lo richiede: `beech deploy` ne genera uno,
+# oppure wrangler secret put SETUP_TOKEN con un valore casuale.
+# =============================================================================
+
+# =============================================================================
 # Public API — BEECH_SECRET_KEY (chiave segreta: letture e scritture, solo lato server).
 # Valore locale `beech_sk_dev`: rifiutato fuori da ENV=development.
 # La chiave pubblicabile (sola lettura) è BEECH_PUBLISHABLE_KEY, già in wrangler.jsonc vars.
