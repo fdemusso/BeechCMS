@@ -4,7 +4,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import type { IDemoDataRepository, ContentRepository, Seed } from '@beechcms/core'
-import { DEMO_FIXTURES_BY_SEED_SLUG } from '../fixtures/demo-data.fixtures'
+import { demoFixturesBySeedSlug } from '../fixtures/demo-data.fixtures'
 
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
@@ -31,7 +31,7 @@ export class D1DemoDataRepository implements IDemoDataRepository {
     getSeed: (slug: string) => Seed | null
   ): Promise<void> {
     const nowSeconds = Math.floor(Date.now() / 1000)
-    for (const [slug, fixtures] of Object.entries(DEMO_FIXTURES_BY_SEED_SLUG)) {
+    for (const [slug, fixtures] of Object.entries(demoFixturesBySeedSlug(nowSeconds))) {
       const seed = getSeed(slug)
       if (!seed) {
         throw new Error(`Feature not implemented: demo seed '${slug}' is not registered in runtime seed registry.`)

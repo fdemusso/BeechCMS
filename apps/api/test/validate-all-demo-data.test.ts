@@ -2,14 +2,14 @@
 import { describe, it, expect } from 'vitest'
 import { validateAndSanitizeSeedPayload, validateSeedDefinitions, SystemIdGenerator } from '@beechcms/core'
 import type { Seed } from '@beechcms/core'
-import { DEMO_FIXTURES_BY_SEED_SLUG } from '../src/shared/db/fixtures/demo-data.fixtures'
+import { demoFixturesBySeedSlug } from '../src/shared/db/fixtures/demo-data.fixtures'
 import { DEMO_SEED_DEFINITIONS } from '../src/shared/db/fixtures/demo-seeds'
 
 const seedsMap: Record<string, Seed> = Object.fromEntries(DEMO_SEED_DEFINITIONS.map((seed) => [seed.slug, seed]))
 
 describe('Demo Fixtures vs Seed Validation Engine', () => {
-  it('validates every demo fixture in DEMO_FIXTURES_BY_SEED_SLUG without validation errors', () => {
-    for (const [slug, fixtures] of Object.entries(DEMO_FIXTURES_BY_SEED_SLUG)) {
+  it('validates every demo fixture without validation errors', () => {
+    for (const [slug, fixtures] of Object.entries(demoFixturesBySeedSlug(Math.floor(Date.now() / 1000)))) {
       const seed = seedsMap[slug]
       expect(seed).toBeDefined()
 
