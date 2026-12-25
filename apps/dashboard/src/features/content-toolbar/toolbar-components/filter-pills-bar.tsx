@@ -21,13 +21,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { FilterConditionInput } from "./filter-condition-input"
+import { FilterConditionInput } from "@/components/filters/filter-condition-input"
+import { getOperatorOptions, operatorRequiresValue } from "@/components/filters/filter-operators"
 import type {
   ToolbarFilterCondition,
   ToolbarFilterGroup,
   ToolbarFiltersState,
 } from "../shared"
-import { getOperatorOptions, operatorRequiresValue, MAX_CONDITIONS_PER_FILTER } from "../shared"
+import { MAX_CONDITIONS_PER_FILTER } from "../shared"
 
 interface FilterPillsBarProps {
   readonly filters: ToolbarFiltersState

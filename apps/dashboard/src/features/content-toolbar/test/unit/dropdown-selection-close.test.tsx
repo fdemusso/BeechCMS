@@ -7,7 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { FilterConditionInput } from "@/features/content-toolbar/toolbar-components/filter-condition-input"
+import { FilterConditionInput } from "@/components/filters/filter-condition-input"
 import { ConditionalColorsSubmenu } from "@/features/content-toolbar/toolbar-components/conditional-formats-editor"
 
 describe("toolbar dropdowns close on selection", () => {

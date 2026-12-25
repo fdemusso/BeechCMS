@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { render } from "@testing-library/react"
 
-import { FilterConditionInput } from "@/features/content-toolbar/toolbar-components/filter-condition-input"
+import { FilterConditionInput } from "@/components/filters/filter-condition-input"
 
 describe("FilterConditionInput", () => {
   it("gives every date condition input its own DOM id", () => {

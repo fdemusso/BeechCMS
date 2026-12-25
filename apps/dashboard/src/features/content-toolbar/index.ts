@@ -20,10 +20,8 @@ export type {
   ToolbarFilterGroup,
   ToolbarFilterCondition,
   ToolbarTool,
-  FilterGroupType,
-  FilterOperator,
 } from "./shared"
-export { DEFAULT_ENABLED_TOOLS, DEFAULT_VIEW_SETTINGS, buildConditionalRule, buildFilterableColumns, defaultOperatorForType, generateConditionId, getGroupableColumns, isFormattableColumn } from "./shared"
+export { DEFAULT_ENABLED_TOOLS, DEFAULT_VIEW_SETTINGS, buildConditionalRule, buildFilterableColumns, generateConditionId, getGroupableColumns, isFormattableColumn } from "./shared"
 export type { FilterableColumn } from "./shared"
 export { VIEW_TYPE_CATALOGUE } from "./toolbar-components/view-type-catalogue"
 export { ViewSwitcher } from "./toolbar-components/view-switcher"
