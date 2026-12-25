@@ -35,3 +35,12 @@ export function closestNames<T extends string>(name: string, candidates: readonl
   scored.sort((a, b) => a.rank - b.rank || a.distance - b.distance)
   return scored.slice(0, limit).map((entry) => entry.candidate)
 }
+
+/** The candidate close enough to `name` to be worth proposing as a correction, if any. */
+export function suggestName(name: string, candidates: readonly string[]): string | undefined {
+  const [best] = closestNames(name, candidates, 1)
+  if (best === undefined) return undefined
+  const maxDistance = Math.max(2, Math.floor(name.length / 3))
+  const near = editDistance(name.toLowerCase(), best.toLowerCase()) <= maxDistance
+  return near || areRelatedNames(name, best) ? best : undefined
+}

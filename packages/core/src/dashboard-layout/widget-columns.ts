@@ -21,7 +21,8 @@ export function isWidgetColumnExposed(seed: Seed, alias: string, actor?: ActorCo
   return filterEntryForActor({ [alias]: PROBE }, seed, actor)[alias] === PROBE
 }
 
-const isStoredPlain = (branch: Branch) => resolveClassification(branch).storage === 'plain'
+/** Encrypted and hashed values cannot be compared, grouped or summed in SQL. */
+export const isWidgetColumnStoredPlain = (branch: Branch) => resolveClassification(branch).storage === 'plain'
 
 export function isWidgetColumnUsable(seed: Seed, alias: string, role: WidgetColumnRole): boolean {
   if (!isWidgetColumnExposed(seed, alias)) return false
@@ -34,12 +35,12 @@ export function isWidgetColumnUsable(seed: Seed, alias: string, role: WidgetColu
   const branch = seed.branches.find((candidate) => candidate.alias === alias)!
   switch (role) {
     case 'number':
-      return branch.type === 'number' && isStoredPlain(branch)
+      return branch.type === 'number' && isWidgetColumnStoredPlain(branch)
     case 'date':
-      return branch.type === 'date' && isStoredPlain(branch)
+      return branch.type === 'date' && isWidgetColumnStoredPlain(branch)
     case 'group':
     case 'match':
-      return !UNGROUPABLE_TYPES.has(branch.type) && isStoredPlain(branch)
+      return !UNGROUPABLE_TYPES.has(branch.type) && isWidgetColumnStoredPlain(branch)
     case 'display':
       return true
     case 'sort':

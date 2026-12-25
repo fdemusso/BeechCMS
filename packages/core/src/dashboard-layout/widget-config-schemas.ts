@@ -9,6 +9,7 @@
 
 import { z } from 'zod'
 import { DASHBOARD_ICON_NAMES } from '../engine/seeds/dashboard-icons.js'
+import { MAX_WIDGET_FILTERS, widgetFilterSchema } from './widget-filters.js'
 
 export const WIDGET_TIME_WINDOWS = ['week', 'month', 'year', 'all'] as const
 export const MAX_TABLE_WIDGET_PAGE_SIZE = 25
@@ -25,6 +26,9 @@ const timeWindow = (fallback: (typeof WIDGET_TIME_WINDOWS)[number]) =>
     .enum(WIDGET_TIME_WINDOWS)
     .optional()
     .describe(`Only entries created in this period; \`all\` means every entry. Default: \`${fallback}\`.`)
+
+const filters = (description: string) =>
+  z.array(widgetFilterSchema).max(MAX_WIDGET_FILTERS).optional().describe(description)
 
 export const widgetFormulaSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('count') }),
@@ -59,6 +63,7 @@ export const statWidgetConfigSchema = z.strictObject({
       'What to compute over the content type: `sum`, `avg`, `min`, `max` and `percentageOf` take number fields; `countWhere` takes a plain field (not rich text, JSON, repeater, group or file) and the value to match. Default: `count`.',
     ),
   window: timeWindow('month'),
+  filters: filters('Count only the entries that match every filter. `window` still applies: `all` counts every entry.'),
   label: z.string().max(MAX_STAT_LABEL).optional().describe('Text shown above the number.'),
   icon: z.enum(DASHBOARD_ICON_NAMES).optional().describe('Icon shown on the card.'),
   showTrend: z.boolean().optional().describe('Show the change against the previous period. Default: true.'),
@@ -98,6 +103,7 @@ export const dataTableWidgetConfigSchema = z.strictObject({
     .max(MAX_TABLE_WIDGET_COLUMNS)
     .optional()
     .describe('Field aliases to show, in order; system columns are not allowed. Default: the first four visible fields.'),
+  filters: filters('Show only the entries that match every filter.'),
   pageSize: z.number().int().min(1).max(MAX_TABLE_WIDGET_PAGE_SIZE).optional().describe('Rows per page. Default: 5.'),
   orderByColumn: requiredText().optional().describe('System column or sortable field that orders the rows. Default: `created_at`.'),
   orderDirection: z.enum(['ASC', 'DESC']).optional().describe('Sort direction. Default: `ASC`.'),
