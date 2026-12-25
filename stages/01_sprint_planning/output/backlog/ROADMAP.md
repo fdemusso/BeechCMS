@@ -77,20 +77,22 @@ API) e la dashboard modifica un `group` esistente con l'editor JSON (ponte di co
   controllata sul valore unito, senza ripetere la regressione #439/#441 (una mancanza già salvata non blocca); risoluzione piatta in lettura (dashboard, API pubblica, SDK) e `?lang=all`; generatore tipi e impronta;
   CSV; `edit_field` rifiuta un contenitore con sotto-campi localizzati; ricerca full-text documentata come limite
   (oggi i sotto-campi non sono indicizzati: `search` di default `false` sui compositi).
-- **Stato:** piano ricontrollato il 2026-12-25 sul commit `fcce0994`, dopo lo Sprint 3. Pronto per l'esecuzione.
 - **Depends on:** Sprint 1 e 3 (completati). Ordinato dopo lo Sprint 2 per evitare conflitti nei renderer dei sotto-campi.
 
-## 5. `SubfieldLocalizationDashboard` — **NEXT**
+## 5. `SubfieldLocalizationDashboard` — **DONE** (2026-12-25; la review chiedeva solo di correggere due fixture di test, fatto senza una nuova review; archivio: `docs/Sprints/SubfieldLocalizationDashboard/`)
 
 - **Goal:** il seed builder attiva `localized` sui sotto-campi; il selettore di lingua dell'Entry Editor vale anche
   dentro `group` e `repeater`, con le stesse indicazioni "non ancora tradotto".
-- **Deliverables summary:** interruttore `localized` per i sotto-campi (oggi `repeater-localization.ts` lo toglie);
-  editor dei sotto-campi localizzati con la lingua dell'header; patch di scrittura coerente con lo Sprint 4 (ogni riga con il suo `_id`,
-  sotto-campi non localizzati sempre rimandati, `null` per svuotare un gruppo); tabella e riepiloghi nella lingua attiva; cancelli della
-  dashboard che oggi guardano solo il primo livello (`use-locale-config.ts:28`, `use-content-list.ts:77`, `bulk-edit-dialog.tsx:62`).
-- **Depends on:** Sprint 2 e Sprint 4.
+- **Deliverables summary:** interruttore `localized` per i sotto-campi di un contenitore `plain` (oggi `repeater-localization.ts` lo toglie);
+  editor dei sotto-campi localizzati con la lingua dell'header; patch con le sole lingue cambiate rispetto ai valori aperti (ogni riga con il
+  suo `_id`, sotto-campi non localizzati sempre rimandati, `null` per svuotare un gruppo); errori, completamento e template estesi ai
+  sotto-campi; tabella e riepiloghi nella lingua **predefinita**, come al primo livello, con la larghezza del riepilogo del gruppo corretta;
+  cancelli che oggi guardano solo il primo livello (`use-locale-config.ts:28`, `use-content-list.ts:77`, `bulk-edit-dialog.tsx:62`, hook
+  dell'Entry Editor `:305`); guida alla localizzazione e CHANGELOG.
+- **Confini:** solo dashboard e documentazione. Core, API e D1 non cambiano.
+- **Depends on:** Sprint 2 e Sprint 4 (completati).
 
-## 6. `GroupTemplatesAndGuide`
+## 6. `GroupTemplatesAndGuide` — **NEXT**
 
 - **Goal:** chi parte da zero trova i modelli `image`, `seo`, `cta` e un `article` con copertina-gruppo, e una guida
   che spiega quando usare `file`, `group` o `repeater` e come ottenere un alt multilingua.
