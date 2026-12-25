@@ -92,16 +92,33 @@ API) e la dashboard modifica un `group` esistente con l'editor JSON (ponte di co
 - **Confini:** solo dashboard e documentazione. Core, API e D1 non cambiano.
 - **Depends on:** Sprint 2 e Sprint 4 (completati).
 
-## 6. `GroupTemplatesAndGuide` — **NEXT**
+## 6. `GroupTemplatesAndGuide` — **DONE** (2026-12-25; la review chiedeva solo di rinominare tre `describe`, fatto senza una nuova review; archivio: `docs/Sprints/GroupTemplatesAndGuide/`)
 
-- **Goal:** chi parte da zero trova i modelli `image`, `seo`, `cta` e un `article` con copertina-gruppo, e una guida
+- **Goal:** chi parte da zero trova i gruppi pronti `image`, `seo`, `cta` e un `article` con copertina-gruppo, e una guida
   che spiega quando usare `file`, `group` o `repeater` e come ottenere un alt multilingua.
-- **Deliverables summary:** `seed-templates.ts` capace di descrivere sotto-campi; nuovo modello "immagine" + esempi
-  `seo` e `cta`; `article.cover` → `group` (alt obbligatorio); `person.photo`, `event.contact_*`, indirizzo di
-  `person` invariati; guida in `docs/build/` con limiti ereditati (niente filtro/ordinamento per sotto-campo,
-  classificazione per intero gruppo, CSV non disponibile, ricerca full-text); verifica di usabilità dei tre gruppi dal
-  seed builder al consumatore API.
-- **Depends on:** Sprint 5.
+- **Deliverables summary:** gruppi pronti inseribili dal seed builder in qualunque tipo di contenuto, nuovo o esistente (sono blocchi,
+  non tipi di contenuto); `seed-templates.ts` capace di descrivere un gruppo; `article.cover` → `group` (alt obbligatorio quando la copertina
+  c'è); `person.photo`, `event.contact_*`, indirizzo di `person` invariati; guida `docs/build/choosing-field-structure.md` con i limiti
+  ereditati; `defineField.group` in `schema-manifest.md`; verifica e2e dei tre gruppi dal seed builder alla Public API.
+- **Aggiunto in pianificazione (2026-12-25):** galleria, slot Media della card, Kanban e layout predefinito leggevano solo un `file` di primo
+  livello: con `article.cover` come gruppo la copertina sarebbe sparita. Regola condivisa in `@beechcms/core` (`seed-layout.ts`); un gruppo
+  `seo` va nella scheda SEO. Si corregge anche `e2e/tests/bulk-transfer.e2e.ts`, rimasto indietro dallo Sprint 1.
+- **Confini:** core, dashboard, e2e e documentazione. Nessuna migrazione e nessuna modifica al codice dell'API.
+- **Depends on:** Sprint 5 (completato).
+
+---
+
+## Da fare all'unione dei rami media (regola 9 e storia 10 del brief)
+
+"Usato da" e cancellazione protetta non sono su `devs`: vivono in `feature/media-usage-detection` e nei rami successivi, fino a
+`feature/media-picker-dashboard`. Lì `MEDIA_BEARING_BRANCH_TYPES` (`apps/api/src/shared/utils/media-utils.ts`) non contiene `group`. Chi li
+unisce a questa serie deve tenere `group` nella costante e aggiungere un test: un file citato solo da un sotto-campo di un gruppo risulta usato e
+non si può cancellare. Fino ad allora il requisito resta aperto.
+
+## Limiti accettati della serie
+
+- `@beechcms/forms-react` non disegna `group` né `repeater` (si escludono con `excludeFields`).
+- L'avatar di una relazione può venire solo da un `file` di primo livello.
 
 ---
 
