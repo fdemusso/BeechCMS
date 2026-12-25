@@ -21,7 +21,7 @@ vi.mock("@dnd-kit/core", async (importOriginal) => {
   }
 })
 
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react"
 import { FieldEditRepeater } from "@/components/fields/edit/repeater"
 import { BranchItemRow } from "@/components/fields/edit/repeater/repeater-branch-item"
 import { GenericItemRow } from "@/components/fields/edit/repeater/repeater-generic-item"
@@ -620,5 +620,48 @@ describe("FieldEditRepeater (upload while rows change)", () => {
     await act(async () => { finishUpload(UPLOADED_URL) })
 
     expect(changes).toHaveBeenLastCalledWith([{ caption: "A" }])
+  })
+})
+
+describe("BranchItemRow of a repeater with a sub-field", () => {
+  const alt: Branch = { id: "br_13b", alias: "alt", label: "Alt text", type: "text" }
+
+  function renderOpenRows(sub: Branch) {
+    const onChange = vi.fn()
+    function Harness() {
+      const [branch, setBranch] = useState<Branch>({
+        id: "br_13", alias: "gallery", label: "Gallery", type: "repeater", fields: [sub],
+      })
+      return (
+        <BranchItemRow
+          branch={branch}
+          activeSeedsForRelation={[]}
+          onChange={(next) => { setBranch(next); onChange(next) }}
+          onRemove={vi.fn()}
+        />
+      )
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getAllByRole("button")[1])
+    const subRowHeader = screen.getByText(sub.alias, { selector: "span" }).closest<HTMLElement>("div.p-3")!
+    fireEvent.click(within(subRowHeader).getAllByRole("button")[1])
+    return onChange
+  }
+
+  it("emits localized inside branch.fields when Localized is toggled on a sub-field", () => {
+    const onChange = renderOpenRows(alt)
+
+    fireEvent.click(screen.getByRole("switch", { name: "Localized" }))
+
+    expect((onChange.mock.lastCall![0] as Branch).fields).toEqual([{ ...alt, localized: true }])
+  })
+
+  it("removes localized when the type of a localized sub-field changes to number", () => {
+    const onChange = renderOpenRows({ ...alt, id: "br_new_1", localized: true })
+    fireEvent.click(screen.getAllByRole("combobox").at(-1)!)
+
+    fireEvent.click(screen.getByRole("option", { name: "Number" }))
+
+    expect((onChange.mock.lastCall![0] as Branch).fields).toEqual([{ ...alt, id: "br_new_1", type: "number" }])
   })
 })

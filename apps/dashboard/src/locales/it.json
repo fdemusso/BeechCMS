@@ -2307,9 +2307,11 @@
         "label": "Localizzato",
         "hint": "Gli editor compilano questo campo per ogni lingua dei contenuti. Gestiscile in <languages>Lingue dei contenuti</languages>."
       },
-      "localizedBlockedSubField": "I sotto-campi di un ripetitore o di un gruppo non possono essere localizzati.",
+      "localizedBlockedContainer": "Questo gruppo o ripetitore è riservato o ristretto, quindi i suoi sotto-campi non possono essere localizzati.",
       "localizedBlockedClassification": "I campi riservati e ristretti sono salvati cifrati o come hash, quindi non possono essere localizzati.",
-      "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo."
+      "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo.",
+      "localizedDisableWarningSubField": "Le traduzioni esistenti restano salvate. Un contenuto che le contiene non si può salvare finché non sostituisci il valore di questo sotto-campo o riattivi la localizzazione.",
+      "localizedSubFields": "Sotto-campi localizzati"
     },
     "policies": {
       "classification": "Classificazione dati",

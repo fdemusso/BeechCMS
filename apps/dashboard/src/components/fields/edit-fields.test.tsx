@@ -99,6 +99,12 @@ describe("TextEdit", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "test" } })
     expect(onChange).toHaveBeenCalledWith("test")
   })
+
+  it("shows a leftover dictionary as JSON text instead of [object Object]", () => {
+    render(<TextEdit branch={branch} value={{ it: "Albero", en: "Tree" }} onChange={vi.fn()} />)
+
+    expect(screen.getByRole("textbox")).toHaveValue('{"it":"Albero","en":"Tree"}')
+  })
 })
 
 describe("DefaultDisplay", () => {

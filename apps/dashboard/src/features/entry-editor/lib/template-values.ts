@@ -4,7 +4,8 @@
 
 import { isCompositeBranch, isConfidentialBranch, isLocalizedBranch, resolveClassification, type Branch } from "@beechcms/core"
 import type { DateExpressionBranch } from "@/components/fields"
-import { isBlankEditorValue, type ApiFieldError } from "./localized-form"
+import { isBlankEditorValue } from "@/lib/localized-value"
+import type { ApiFieldError } from "./localized-form"
 
 /** What a template-mode form saves. */
 export interface TemplateModeSubmission {

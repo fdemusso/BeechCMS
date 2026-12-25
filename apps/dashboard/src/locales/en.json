@@ -2307,9 +2307,11 @@
         "label": "Localized",
         "hint": "Editors fill this field once per content language. Manage them in <languages>Content languages</languages>."
       },
-      "localizedBlockedSubField": "Sub-fields of a repeater or group can't be localized.",
+      "localizedBlockedContainer": "This group or repeater is confidential or restricted, so its sub-fields can't be localized.",
       "localizedBlockedClassification": "Confidential and restricted fields are stored encrypted or hashed, so they can't be localized.",
-      "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text."
+      "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text.",
+      "localizedDisableWarningSubField": "Existing translations stay stored. An entry that has them can't be saved until you replace this sub-field's value or turn localization back on.",
+      "localizedSubFields": "Localized sub-fields"
     },
     "policies": {
       "classification": "Data classification",

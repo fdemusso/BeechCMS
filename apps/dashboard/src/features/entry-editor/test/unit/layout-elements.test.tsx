@@ -39,4 +39,30 @@ describe("TabSections", () => {
     expect(rowOf("Cover").querySelector(":scope > p.text-status-danger-foreground")).toHaveTextContent("Cover is required")
     expect(rowOf("Alt text")).not.toHaveTextContent("Cover is required")
   })
+
+  it("shows the active-language alt inside the Cover group when localization is given", () => {
+    const cover = posts.branches.find((branch: Branch) => branch.alias === "cover")!
+    const localizedCover: Branch = {
+      ...cover, fields: cover.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+    }
+    const localization = {
+      config: { locales: ["it", "en"], defaultLocale: "it" },
+      activeLocale: "en",
+      fields: {},
+      onCopyFromDefault: vi.fn(),
+    }
+
+    render(
+      <TabSections
+        tab={layout.tabs[0]}
+        branchById={{ [cover.id]: localizedCover }}
+        formData={{ cover: { alt: { it: "Albero", en: "Tree" } } }}
+        fieldErrors={{}}
+        onChange={vi.fn()}
+        localization={localization}
+      />,
+    )
+
+    expect(rowOf("Alt text").querySelector("input")).toHaveValue("Tree")
+  })
 })

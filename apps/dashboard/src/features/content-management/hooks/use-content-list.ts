@@ -5,7 +5,7 @@
 import { useCallback, useEffect } from "react"
 import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 import type { SortingState } from "@tanstack/react-table"
-import { isLocalizedBranch } from "@beechcms/core"
+import { carriesLocalizedContent } from "@beechcms/core"
 import { schemaQueryOptions, useLocalizeEntryData, useSchema } from "@/features/shared"
 import { contentApi, type ContentListQueryParams, type ContentListWithMeta } from "../api/content.api"
 import { CONTENT_QUERY_KEYS } from "../consts/content.keys"
@@ -74,7 +74,7 @@ export function useContentList(slug: string | undefined, params: ContentListQuer
   // cache keeps the raw dictionaries; only this observer's view is flat.
   const select = useCallback(
     (response: ContentListWithMeta): ContentListWithMeta =>
-      seed?.branches.some(isLocalizedBranch)
+      seed?.branches.some(carriesLocalizedContent)
         ? { ...response, items: response.items.map((entry) => ({ ...entry, data: localize(seed, entry.data) })) }
         : response,
     [localize, seed],

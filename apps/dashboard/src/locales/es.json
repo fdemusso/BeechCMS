@@ -2322,9 +2322,11 @@
         "label": "Localizado",
         "hint": "Los editores rellenan este campo una vez por idioma de contenido. Gestiónalos en <languages>Idiomas del contenido</languages>."
       },
-      "localizedBlockedSubField": "Los subcampos de un repetidor o de un grupo no se pueden localizar.",
+      "localizedBlockedContainer": "Este grupo o repetidor es confidencial o restringido, por lo que sus subcampos no se pueden localizar.",
       "localizedBlockedClassification": "Los campos confidenciales y restringidos se guardan cifrados o con hash, por lo que no se pueden localizar.",
-      "localizedDisableWarning": "Las traducciones existentes se conservan. Hasta que vuelvas a activar la localización, este campo las muestra como texto sin formato."
+      "localizedDisableWarning": "Las traducciones existentes se conservan. Hasta que vuelvas a activar la localización, este campo las muestra como texto sin formato.",
+      "localizedDisableWarningSubField": "Las traducciones existentes se conservan. Una entrada que las tenga no se puede guardar hasta que sustituyas el valor de este subcampo o vuelvas a activar la localización.",
+      "localizedSubFields": "Subcampos localizados"
     },
     "policies": {
       "classification": "Clasificación de datos",

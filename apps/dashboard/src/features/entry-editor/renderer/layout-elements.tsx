@@ -8,9 +8,15 @@ import { ChevronDown } from '@/components/icons'
 import { isCompositeBranch, type LayoutSection, type LayoutTab, type LayoutColumn } from "@beechcms/core"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { FieldEdit, FieldLabelRow, RequiredMark, errorsUnder } from "@/components/fields"
+import {
+  FieldEdit,
+  FieldLabelRow,
+  LocaleBadge,
+  MissingTranslationNote,
+  RequiredMark,
+  errorsUnder,
+} from "@/components/fields"
 import type { RendererBranchMap, RendererLocalization } from "./layout-renderer"
 
 /**
@@ -123,11 +129,7 @@ function ColumnRenderer({
                   branch.label
                 )}
                 {branch.requiredOnCreate && <RequiredMark className="inline size-3 text-status-danger-foreground" />}
-                {localizedState && localization && (
-                  <span className="ml-1 rounded border px-1 text-xs font-medium uppercase text-muted-foreground">
-                    {localization.activeLocale}
-                  </span>
-                )}
+                {localizedState && localization && <LocaleBadge locale={localization.activeLocale} />}
               </Label>
             }
           >
@@ -147,27 +149,17 @@ function ColumnRenderer({
                 disabled={isReadOnly}
                 readOnly={isReadOnly || Boolean((branch as unknown as { readOnly?: boolean }).readOnly)}
                 errors={isCompositeBranch(branch) ? errorsUnder(fieldErrors, branch.alias) : undefined}
+                localization={localization && isCompositeBranch(branch)
+                  ? { config: localization.config, activeLocale: localization.activeLocale }
+                  : undefined}
               />
             </div>
             {localizedState?.isMissing && localization && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>
-                  {translate("content.editor.localization.missing", { locale: localization.activeLocale.toUpperCase() })}
-                </span>
-                {localizedState.copyFromLocale && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
-                    onClick={() => localization.onCopyFromDefault(branch.alias)}
-                  >
-                    {translate("content.editor.localization.copyFromDefault", {
-                      locale: localizedState.copyFromLocale.toUpperCase(),
-                    })}
-                  </Button>
-                )}
-              </div>
+              <MissingTranslationNote
+                locale={localization.activeLocale}
+                copyFromLocale={localizedState.copyFromLocale}
+                onCopy={() => localization.onCopyFromDefault(branch.alias)}
+              />
             )}
             {fieldErrors[branch.alias] && (
               <p className="text-xs text-status-danger-foreground">{fieldErrors[branch.alias]}</p>

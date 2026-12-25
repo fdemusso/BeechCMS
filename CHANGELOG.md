@@ -5,6 +5,7 @@
 ### Added
 
 - `text`, `richtext` and `json` sub-fields of a `group` or `repeater` can be `localized`. Writes merge them per language, pairing repeater rows by `_id`, required checks use the default language on the merged value, and the Public API flattens them to the requested language. A write without `_id` that would drop translations answers `400`; bulk edit and `edit_field` refuse these fields.
+- The dashboard handles localized sub-fields: the seed builder has the **Localized** switch on the sub-fields of a group or repeater, the Entry Editor edits them one language at a time with the same badge, missing-translation note and **Copy from default** as top-level fields, and a save sends only the languages that changed.
 - A `group` field type: one object of named sub-fields (for example an image with its alt text), stored as JSON and read back as an object, or `null` when absent. `defineField.group` declares it in code.
 - `file` sub-fields in `group` and `repeater` fields, with the same `accept` and `maxSize` rules as a top-level file. Their media is removed from storage when an entry or a seed is purged.
 - Every `repeater` row has an `_id` that follows it when rows are edited, moved or added. The server generates it, clients send it back to keep a row's identity, and rows saved earlier get one from their position without a migration. Reads of a `repeater` field now have this extra key in each row.
@@ -16,6 +17,7 @@
 
 ### Fixed
 
+- A group's summary in the content table is no longer cut at 20 characters when there is room for more.
 - A sub-field added from the seed builder no longer makes saving the seed fail.
 - A file that stops being public (its entry is unpublished or trashed, or its field stops being public) or is deleted is purged from the Cloudflare CDN cache, instead of staying served for up to a year (`max-age=31536000`) (#1133). Set `CF_ZONE_ID` and `CF_API_TOKEN` (Cache Purge only) to enable it: the original and its preset variants are purged by prefix, in batches of 30, queued in D1 and retried on rate limits or failures. See [Who can read a file](/features/media-engine#who-can-read-a-file).
 

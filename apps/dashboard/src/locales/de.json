@@ -2307,9 +2307,11 @@
         "label": "Lokalisiert",
         "hint": "Redakteure füllen dieses Feld einmal pro Inhaltssprache aus. Verwalten Sie sie unter <languages>Inhaltssprachen</languages>."
       },
-      "localizedBlockedSubField": "Unterfelder eines Repeaters oder einer Gruppe können nicht lokalisiert werden.",
+      "localizedBlockedContainer": "Diese Gruppe oder dieser Repeater ist vertraulich oder eingeschränkt, daher können die Unterfelder nicht lokalisiert werden.",
       "localizedBlockedClassification": "Vertrauliche und eingeschränkte Felder werden verschlüsselt oder gehasht gespeichert und können daher nicht lokalisiert werden.",
-      "localizedDisableWarning": "Bestehende Übersetzungen bleiben gespeichert. Bis Sie die Lokalisierung wieder aktivieren, zeigt dieses Feld sie als Rohtext an."
+      "localizedDisableWarning": "Bestehende Übersetzungen bleiben gespeichert. Bis Sie die Lokalisierung wieder aktivieren, zeigt dieses Feld sie als Rohtext an.",
+      "localizedDisableWarningSubField": "Bestehende Übersetzungen bleiben gespeichert. Ein Eintrag mit Übersetzungen kann erst gespeichert werden, wenn Sie den Wert dieses Unterfelds ersetzen oder die Lokalisierung wieder aktivieren.",
+      "localizedSubFields": "Lokalisierte Unterfelder"
     },
     "policies": {
       "classification": "Datenklassifizierung",

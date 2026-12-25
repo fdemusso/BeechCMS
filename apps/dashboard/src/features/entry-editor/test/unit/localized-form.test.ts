@@ -9,14 +9,11 @@ import {
   buildLocalizedPatch,
   findInvalidLocalizedJson,
   foldFieldErrors,
-  isBlankEditorValue,
   localeCompletion,
-  localeValue,
   localizedFieldStates,
   markTouched,
   projectLocale,
   touchedLocalesOf,
-  withLocaleValue,
 } from "../../lib/localized-form"
 
 const CONFIG: LocaleConfig = { locales: ["it", "en"], defaultLocale: "it" }
@@ -24,37 +21,16 @@ const TITLE: Branch = { id: "br_01", alias: "title", label: "Title", type: "text
 const BODY: Branch = { id: "br_02", alias: "body", label: "Body", type: "richtext", localized: true }
 const META: Branch = { id: "br_03", alias: "meta", label: "Meta", type: "json", localized: true }
 const SKU: Branch = { id: "br_04", alias: "sku", label: "SKU", type: "text" }
+const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
+/** A canonical composite with its `alt` localized; the canonical seeds have no localized sub-field. */
+function withLocalizedAlt(alias: "cover" | "gallery"): Branch {
+  const branch = posts.branches.find((candidate) => candidate.alias === alias)!
+  return { ...branch, fields: branch.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)) }
+}
+const COVER = withLocalizedAlt("cover")
+const GALLERY = withLocalizedAlt("gallery")
 const EMPTY_DOC = { type: "doc", content: [{ type: "paragraph" }] }
 const IMAGE_DOC = { type: "doc", content: [{ type: "image", attrs: { src: "https://cdn.example/x.png" } }] }
-
-describe("localeValue", () => {
-  it("reads a legacy plain string as the default-locale value", () => {
-    const value = localeValue(TITLE, "Scarpa", "it", CONFIG)
-
-    expect(value).toBe("Scarpa")
-  })
-
-  it("reads a legacy plain string as undefined for a non-default locale", () => {
-    const value = localeValue(TITLE, "Scarpa", "en", CONFIG)
-
-    expect(value).toBeUndefined()
-  })
-
-  it("reads a json object without a registered key as the default locale's value", () => {
-    const value = localeValue(META, { url: "u", alt: "a" }, "it", CONFIG)
-
-    expect(value).toEqual({ url: "u", alt: "a" })
-  })
-})
-
-describe("withLocaleValue", () => {
-  it("keeps unregistered stored locales when writing a registered one", () => {
-    // Regression guard: removing a language must never drop its translations (brief §2).
-    const result = withLocaleValue(TITLE, { fr: "Chaussure", it: "Scarpa" }, "en", "Shoe", CONFIG)
-
-    expect(result).toEqual({ fr: "Chaussure", it: "Scarpa", en: "Shoe" })
-  })
-})
 
 describe("projectLocale", () => {
   it("replaces only localized aliases with their locale value, leaving other fields unchanged", () => {
@@ -97,39 +73,6 @@ describe("touchedLocalesOf", () => {
     const touched = touchedLocalesOf([TITLE, BODY, SKU], values)
 
     expect(touched).toEqual({})
-  })
-})
-
-describe("isBlankEditorValue", () => {
-  it("treats every value the editor itself produces for an empty field as blank", () => {
-    const blankCases: Array<{ branch: Branch; value: unknown }> = [
-      { branch: TITLE, value: "" },
-      { branch: TITLE, value: "   " },
-      { branch: TITLE, value: null },
-      { branch: TITLE, value: undefined },
-      { branch: BODY, value: EMPTY_DOC },
-      { branch: META, value: "{}" },
-      { branch: META, value: "  " },
-      { branch: META, value: {} },
-    ]
-
-    for (const { branch, value } of blankCases) {
-      expect(isBlankEditorValue(branch, value)).toBe(true)
-    }
-  })
-
-  it("treats an image-only doc and other non-empty content as not blank", () => {
-    // IMAGE_DOC in particular: it is content, and treating it as blank would clear an image-only translation.
-    const nonBlankCases: Array<{ branch: Branch; value: unknown }> = [
-      { branch: BODY, value: IMAGE_DOC },
-      { branch: TITLE, value: "x" },
-      { branch: META, value: '{"a":1}' },
-      { branch: META, value: [] },
-    ]
-
-    for (const { branch, value } of nonBlankCases) {
-      expect(isBlankEditorValue(branch, value)).toBe(false)
-    }
   })
 })
 
@@ -206,6 +149,28 @@ describe("localeCompletion", () => {
       en: { filled: 1, total: 3 },
     })
   })
+
+  it("counts a group sub-field and one slot per repeater row when they hold a value in some language", () => {
+    const formData = {
+      cover: { alt: { it: "Albero", en: "Tree" } },
+      gallery: [{ _id: "a", alt: { it: "Uno" } }, { _id: "b", alt: { fr: "Deux" } }],
+    }
+
+    const completion = localeCompletion([COVER, GALLERY], formData, CONFIG)
+
+    expect(completion).toEqual({
+      it: { filled: 2, total: 3 },
+      en: { filled: 1, total: 3 },
+    })
+  })
+
+  it("does not count a sub-field that is blank in every language", () => {
+    const formData = { cover: { alt: "" }, gallery: [{ _id: "a", alt: { it: "", en: null } }] }
+
+    const completion = localeCompletion([COVER, GALLERY], formData, CONFIG)
+
+    expect(completion).toEqual({ it: { filled: 0, total: 0 }, en: { filled: 0, total: 0 } })
+  })
 })
 
 describe("localizedFieldStates", () => {
@@ -251,20 +216,23 @@ describe("foldFieldErrors", () => {
 
     expect(mapped).toEqual({ "title.xx_bad": "Invalid" })
   })
-})
 
-describe("isBlankEditorValue for a group", () => {
-  const cover = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches.find((branch) => branch.alias === "cover")!
+  it("maps cover.alt.en to cover.alt and gallery[0].alt.en to gallery[0].alt, prefixed by EN", () => {
+    const errors = [
+      { field: "cover.alt.en", message: "Too long" },
+      { field: "gallery[0].alt.en", message: "Too short" },
+    ]
 
-  it("is blank when every sub-field is empty", () => {
-    const blank = isBlankEditorValue(cover, { image: "", alt: "", caption: "" })
+    const mapped = foldFieldErrors(errors, [COVER, GALLERY])
 
-    expect(blank).toBe(true)
+    expect(mapped).toEqual({ "cover.alt": "EN: Too long", "gallery[0].alt": "EN: Too short" })
   })
 
-  it("is not blank when a single sub-field has a value", () => {
-    const blank = isBlankEditorValue(cover, { image: "", alt: "A tree", caption: "" })
+  it("keeps cover.image.en verbatim because image is not localized", () => {
+    const errors = [{ field: "cover.image.en", message: "Invalid" }]
 
-    expect(blank).toBe(false)
+    const mapped = foldFieldErrors(errors, [COVER])
+
+    expect(mapped).toEqual({ "cover.image.en": "Invalid" })
   })
 })

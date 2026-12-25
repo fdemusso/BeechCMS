@@ -4,11 +4,12 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocked = vi.hoisted(() => ({ schema: vi.fn(), entryGet: vi.fn(), draftGet: vi.fn(), draftPut: vi.fn(), publish: vi.fn(), discard: vi.fn(), canGlobally: vi.fn() }))
+const mocked = vi.hoisted(() => ({ schema: vi.fn(), entryGet: vi.fn(), draftGet: vi.fn(), draftPut: vi.fn(), publish: vi.fn(), discard: vi.fn(), canGlobally: vi.fn(), settings: vi.fn() }))
 vi.mock("@/lib/rpc", () => ({
   rpc: {
     api: {
       schema: { $get: mocked.schema },
+      settings: { $get: mocked.settings },
       content: {
         ":slug": {
           ":id": {
@@ -242,5 +243,63 @@ describe("useEntryEditorDialog", () => {
     unmount()
 
     expect(getPageActionDeclarations()).toEqual([])
+  })
+
+  describe("with a localized alt on the cover group", () => {
+    const localizedSeeds = CANONICAL_SEEDS.map((seed) => ({
+      ...seed,
+      branches: seed.branches.map((branch) => branch.alias !== "cover" ? branch : {
+        ...branch, fields: branch.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+      }),
+    }))
+    const image = "/api/media/tree.png"
+
+    function serveEntry(alt: Record<string, string>, caption: string, updatedAt: number) {
+      const data = { ...CANONICAL_ENTRIES[0].data, cover: { image, alt, caption } }
+      mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data, status: "published", updated_at: updatedAt }) })
+    }
+
+    beforeEach(() => {
+      mocked.schema.mockResolvedValue({ json: async () => localizedSeeds })
+      mocked.settings.mockResolvedValue({ json: async () => ({ locales: ["it", "en"], defaultLocale: "it", defaultLanguage: "it" }) })
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+      serveEntry({ it: "Albero", en: "Tree" }, "Old", 1)
+    })
+
+    async function localizedEditor() {
+      const hook = await editor()
+      await waitFor(() => expect(hook.result.current.localization).toBeDefined())
+      return hook
+    }
+
+    const submit = { preventDefault() {} } as SyntheticEvent<HTMLFormElement>
+
+    function savedCover(call: number): unknown {
+      return (mocked.draftPut.mock.calls[call][0] as { json: { cover: unknown } }).json.cover
+    }
+
+    it("sends only the English alt of cover when a draft is saved after an English alt edit", async () => {
+      const { result } = await localizedEditor()
+      act(() => result.current.handleInputChange("cover", { image, caption: "Old", alt: { it: "Albero", en: "Oak" } }))
+
+      await act(async () => result.current.handleSubmit(submit))
+
+      expect(savedCover(0)).toEqual({ image, caption: "Old", alt: { en: "Oak" } })
+    })
+
+    it("sends only what changed from the reloaded values on the save after a conflicted draft is reloaded", async () => {
+      mocked.draftPut.mockRejectedValueOnce(new ApiError(409, { type: "https://beechcms.dev/problems/draft-save-conflict", detail }))
+      const { result } = await localizedEditor()
+      await act(async () => result.current.handleSubmit(submit))
+      serveEntry({ it: "Quercia", en: "Oak" }, "New", 2)
+      const recover = conflictAction()
+      await act(async () => { recover() })
+      await waitFor(() => expect(result.current.formData.cover).toMatchObject({ caption: "New" }))
+      act(() => result.current.handleInputChange("cover", { image, caption: "New", alt: { it: "Quercia", en: "Holm oak" } }))
+
+      await act(async () => result.current.handleSubmit(submit))
+
+      expect(savedCover(1)).toEqual({ image, caption: "New", alt: { en: "Holm oak" } })
+    })
   })
 })

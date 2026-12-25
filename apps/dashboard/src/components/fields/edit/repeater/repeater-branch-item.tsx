@@ -68,6 +68,10 @@ export interface BranchItemRowProps {
   disableRemove?: boolean
   /** Whether the parent table has no entries (allowing unrestricted classification). */
   tableEmpty?: boolean
+  /** The group or repeater this row is a sub-field of. */
+  container?: Branch
+  /** Opens the content-language settings; makes the Localized hint a link. */
+  onOpenLanguages?: () => void
 }
 
 /** Properties for {@link BranchEditorForm}. */
@@ -81,6 +85,8 @@ export interface BranchEditorFormProps {
   subField?: boolean
   /** Whether the parent table has no entries (allowing unrestricted classification). */
   tableEmpty?: boolean
+  /** The group or repeater `branch` is a sub-field of. */
+  container?: Branch
   /** Opens the content-language settings; makes the Localized hint a link. */
   onOpenLanguages?: () => void
   /** Opens the Danger zone; makes the info icon of a stored field's alias and type a link to it. */
@@ -128,6 +134,7 @@ export function BranchEditorForm({
   onChange,
   subField = false,
   tableEmpty,
+  container,
   onOpenLanguages,
   onOpenDangerZone,
 }: BranchEditorFormProps) {
@@ -142,7 +149,7 @@ export function BranchEditorForm({
 
   // A type or classification change must never leave `localized: true` where seed validation refuses it (Fatal 17).
   function emitChange(updated: Branch) {
-    onChange(withoutIneligibleTagOptions(withoutIneligibleLocalized(updated, subField)))
+    onChange(withoutIneligibleTagOptions(withoutIneligibleLocalized(updated, container)))
   }
 
   function set<K extends keyof Branch>(key: K, value: Branch[K]) {
@@ -270,8 +277,9 @@ export function BranchEditorForm({
       <LocalizedOptionsForm
         branch={branch}
         onChange={emitChange}
-        subField={subField}
-        isExisting={isExisting}
+        container={container}
+        // For the warning what counts is that the field is stored, not that its alias and type are locked.
+        isExisting={!branch.id.startsWith("br_new_")}
         tableEmpty={tableEmpty}
         onOpenLanguages={onOpenLanguages}
       />
@@ -292,7 +300,13 @@ export function BranchEditorForm({
       {branch.type === "tags" && <TagOptionsForm branch={branch} onChange={emitChange} />}
 
       {isCompositeBranch(branch) && (
-        <CompositeOptionsForm branch={branch} onChange={emitChange} subField={subField} />
+        <CompositeOptionsForm
+          branch={branch}
+          onChange={emitChange}
+          subField={subField}
+          tableEmpty={tableEmpty}
+          onOpenLanguages={onOpenLanguages}
+        />
       )}
 
       {/* Policies — sub-fields live inside a JSON blob, not a SQL column */}
@@ -318,6 +332,8 @@ export function BranchItemRow({
   subField = false,
   disableRemove = false,
   tableEmpty,
+  container,
+  onOpenLanguages,
 }: BranchItemRowProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -390,6 +406,8 @@ export function BranchItemRow({
             onChange={onChange}
             subField={subField}
             tableEmpty={tableEmpty}
+            container={container}
+            onOpenLanguages={onOpenLanguages}
           />
         </div>
       </CollapsibleContent>

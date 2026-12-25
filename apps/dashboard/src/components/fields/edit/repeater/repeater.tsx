@@ -39,7 +39,14 @@ interface RepeaterMeta {
   /** Optional UI label for the add button / empty state.                         */
   itemLabel?: string
   /** Context the branch-item editor needs (active seeds for relation targets).    */
-  branchItemContext?: { activeSeedsForRelation: Seed[]; subField?: boolean; tableEmpty?: boolean }
+  branchItemContext?: {
+    activeSeedsForRelation: Seed[]
+    subField?: boolean
+    tableEmpty?: boolean
+    /** The group or repeater whose sub-fields are being edited. */
+    container?: Branch
+    onOpenLanguages?: () => void
+  }
 }
 
 let lastRowKey = 0
@@ -55,7 +62,7 @@ let lastRowKey = 0
  * by their stable `branch.id`, generic records by a key that follows the record
  * through edits, moves and removals, so a late result (file upload) finds its row.
  */
-export function FieldEditRepeater({ branch, value, onChange, errors, disabled, readOnly }: FieldEditProps) {
+export function FieldEditRepeater({ branch, value, onChange, errors, disabled, readOnly, localization }: FieldEditProps) {
   const { t } = useTranslation()
   const meta = ((branch as unknown as { repeater?: RepeaterMeta }).repeater) ?? {}
   const itemKind = meta.itemKind ?? (branch.type === "repeater" ? "fields" : "branch")
@@ -136,6 +143,8 @@ export function FieldEditRepeater({ branch, value, onChange, errors, disabled, r
                 activeSeedsForRelation={meta.branchItemContext?.activeSeedsForRelation ?? []}
                 subField={meta.branchItemContext?.subField}
                 tableEmpty={meta.branchItemContext?.tableEmpty}
+                container={meta.branchItemContext?.container}
+                onOpenLanguages={meta.branchItemContext?.onOpenLanguages}
                 onChange={(b) => update(dragIds[idx], b)}
                 onRemove={() => remove(idx)}
                 disableRemove={!canRemove}
@@ -152,6 +161,7 @@ export function FieldEditRepeater({ branch, value, onChange, errors, disabled, r
                 errors={errorsUnder(errors, `[${idx}]`)}
                 disabled={disabled}
                 readOnly={readOnly}
+                localization={localization}
               />
             )
           ))}

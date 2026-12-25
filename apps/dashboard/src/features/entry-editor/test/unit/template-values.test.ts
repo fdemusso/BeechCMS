@@ -132,4 +132,24 @@ describe("group fields in a template", () => {
 
     expect(values).toEqual({ cover: { image: "", alt: "A tree", caption: "" } })
   })
+
+  it("pickTemplateValues keeps a group whose only value is a translation of alt", () => {
+    const localizedCover: Branch = {
+      ...cover, fields: cover.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+    }
+
+    const values = pickTemplateValues([localizedCover], { cover: { image: "", alt: { en: "Tree" } } }, new Set(["cover"]))
+
+    expect(values).toEqual({ cover: { image: "", alt: { en: "Tree" } } })
+  })
+
+  it("pickTemplateValues drops a group whose translations are all blank", () => {
+    const localizedCover: Branch = {
+      ...cover, fields: cover.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+    }
+
+    const values = pickTemplateValues([localizedCover], { cover: { image: "", alt: { it: "", en: null } } }, new Set(["cover"]))
+
+    expect(values).toEqual({})
+  })
 })

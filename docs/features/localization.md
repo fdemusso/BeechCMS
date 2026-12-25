@@ -74,7 +74,7 @@ The interface language also drives date, relative-time and calendar formatting. 
 
 ## Marking a Field as Localized
 
-Set `localized: true` on a branch in your seed definition, or tick **Localized** on the field in the Seed Builder:
+Set `localized: true` on a branch in your seed definition, or tick **Localized** on the field in the Seed Builder, which also offers it on the sub-fields of a group or repeater:
 
 ```typescript
 import { defineSeed } from '@beechcms/core'
@@ -263,13 +263,15 @@ Field policies apply to each translation. Under `?lang=all` a masked field masks
 
 ## Editing in the Dashboard
 
-When an entry has at least one localized field, the Entry Editor header shows a **Content language** switcher (the globe icon):
+When an entry has at least one localized field or sub-field, the Entry Editor header shows a **Content language** switcher (the globe icon):
 
-1. **Pick a language** from the dropdown. Localized fields switch to that language; shared fields (numbers, relations, media…) stay the same for every language.
-2. **Read the completion status.** Each language is colored by how many localized fields it fills: normal when complete, amber when partial, red when nothing is translated yet. The default language carries a *default* badge.
+1. **Pick a language** from the dropdown. Localized fields switch to that language; shared fields (numbers, relations, media…) stay the same for every language. The switcher also applies inside groups and repeater rows: files, the number of rows and their order are common to all languages, and only the localized text changes.
+2. **Read the completion status.** Each language is colored by how many localized fields it fills: normal when complete, amber when partial, red when nothing is translated yet. The default language carries a *default* badge. A sub-field counts towards a language only if it is filled in at least one of them.
 3. **Spot missing translations.** A field that is empty in the active language but filled in another shows *"No {locale} value yet: readers in {locale} see a fallback language."*
-4. **Copy from default.** On a missing field, **Copy from default** pre-fills it with the default-language value as a starting point.
+4. **Copy from default.** On a missing field, **Copy from default** pre-fills it with the default-language value as a starting point. It is available on sub-fields too.
 5. **Save.** Only the languages you changed are sent, so saving the English translation cannot overwrite a colleague's French edit. If the entry changed meanwhile, the save reports a conflict and asks you to reload.
+
+Lists and tables show the **default language**.
 
 ---
 

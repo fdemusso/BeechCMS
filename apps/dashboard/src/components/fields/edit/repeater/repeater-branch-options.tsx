@@ -376,12 +376,22 @@ export interface CompositeOptionsFormProps {
   onChange: (updated: Branch) => void
   /** If true, indicates this composite is a nested subfield (depth restricted). */
   subField?: boolean
+  /** Whether the parent table has no entries; sub-fields need it for the localization warning. */
+  tableEmpty?: boolean
+  /** Opens the content-language settings from a sub-field's Localized hint. */
+  onOpenLanguages?: () => void
 }
 
 /**
  * Form fragment for editing the sub-fields of a repeater or group; item bounds for a repeater.
  */
-export function CompositeOptionsForm({ branch, onChange, subField }: CompositeOptionsFormProps) {
+export function CompositeOptionsForm({
+  branch,
+  onChange,
+  subField,
+  tableEmpty,
+  onOpenLanguages,
+}: CompositeOptionsFormProps) {
   const { t } = useTranslation()
   const uid = useId()
 
@@ -427,7 +437,13 @@ export function CompositeOptionsForm({ branch, onChange, subField }: CompositeOp
           repeater: {
             itemKind: "branch",
             itemLabel: t("seedBuilder.branchEditor.addSubField"),
-            branchItemContext: { activeSeedsForRelation: [], subField: true },
+            branchItemContext: {
+              activeSeedsForRelation: [],
+              subField: true,
+              container: branch,
+              tableEmpty,
+              onOpenLanguages,
+            },
           },
         } as unknown as Branch}
         value={branch.fields ?? []}
@@ -689,8 +705,8 @@ export interface LocalizedOptionsFormProps {
   branch: Branch
   /** Fired with the updated branch. */
   onChange: (updated: Branch) => void
-  /** True for a repeater sub-field (never localizable). */
-  subField?: boolean
+  /** The group or repeater `branch` is a sub-field of; its storage decides whether it can be localized. */
+  container?: Branch
   /** True when the branch is already persisted (its column exists). */
   isExisting: boolean
   /** False when the seed's table already has entries. */
@@ -700,14 +716,15 @@ export interface LocalizedOptionsFormProps {
 }
 
 /**
- * The "Localized" toggle. Shown only for text, richtext and json branches; disabled, with the reason, on repeater
- * sub-fields and on confidential / restricted fields. Turning it off is metadata-only (translations stay stored), so
- * unchecking a persisted branch of a table with entries warns that the field shows raw text until re-enabled.
+ * The "Localized" toggle. Shown only for text, richtext and json branches; disabled, with the reason, on
+ * confidential / restricted fields and on the sub-fields of such a group or repeater. Turning it off is
+ * metadata-only (translations stay stored), so unchecking a persisted branch of a table with entries warns about
+ * what happens to them until it is re-enabled.
  */
 export function LocalizedOptionsForm({
   branch,
   onChange,
-  subField = false,
+  container,
   isExisting,
   tableEmpty = true,
   onOpenLanguages,
@@ -717,7 +734,7 @@ export function LocalizedOptionsForm({
 
   if (!LOCALIZABLE_BRANCH_TYPES.has(branch.type)) return null
 
-  const blocker = localizationBlocker(branch, subField)
+  const blocker = localizationBlocker(branch, container)
   const checkboxId = `localized-${branch.id}`
 
   function handleToggle(checked: boolean) {
@@ -740,7 +757,7 @@ export function LocalizedOptionsForm({
       }}
     />
   )
-  if (blocker === "sub-field") hint = t("seedBuilder.branchEditor.localizedBlockedSubField")
+  if (blocker === "container-classification") hint = t("seedBuilder.branchEditor.localizedBlockedContainer")
   if (blocker === "classification") hint = t("seedBuilder.branchEditor.localizedBlockedClassification")
 
   return (
@@ -757,7 +774,9 @@ export function LocalizedOptionsForm({
       <p className="text-xs text-muted-foreground">{hint}</p>
       {showDisableWarning && (
         <p role="status" className="text-xs text-status-warning-foreground">
-          {t("seedBuilder.branchEditor.localizedDisableWarning")}
+          {t(container
+            ? "seedBuilder.branchEditor.localizedDisableWarningSubField"
+            : "seedBuilder.branchEditor.localizedDisableWarning")}
         </p>
       )}
     </div>

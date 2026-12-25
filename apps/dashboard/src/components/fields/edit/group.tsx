@@ -6,6 +6,7 @@ import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import type { FieldEditProps } from "../types"
 import { SubFieldList } from "./sub-field-list"
+import { withSubFieldValue } from "./sub-field-value"
 
 /** True for a plain object, the only shape a group value may have. */
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,7 +17,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Editor for `group`-type fields: one panel with the declared sub-fields. The group's own label comes
  * from the Entry Editor row. Emptying every sub-field is not collapsed to `null` here; the server does that.
  */
-export function GroupEdit({ branch, value, onChange, errors, disabled, readOnly }: FieldEditProps) {
+export function GroupEdit({ branch, value, onChange, errors, disabled, readOnly, localization }: FieldEditProps) {
   const { t } = useTranslation()
   const current = isRecord(value) ? value : {}
   const subFields = branch.fields ?? []
@@ -26,7 +27,8 @@ export function GroupEdit({ branch, value, onChange, errors, disabled, readOnly 
   latest.current = current
 
   function setSubField(alias: string, next: unknown) {
-    latest.current = { ...latest.current, [alias]: next }
+    // `localization` is this render's: a late callback writes its own language onto the latest value.
+    latest.current = withSubFieldValue(subFields, latest.current, alias, next, localization)
     onChange(latest.current)
   }
 
@@ -42,6 +44,7 @@ export function GroupEdit({ branch, value, onChange, errors, disabled, readOnly 
           errors={errors}
           disabled={disabled}
           readOnly={readOnly}
+          localization={localization}
         />
       )}
     </div>

@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { TFunction } from "i18next"
-import { resolveClassification } from "@beechcms/core"
+import { hasLocalizedSubFields, resolveClassification } from "@beechcms/core"
 import type { Branch } from "@beechcms/core"
 import { Language, Star } from "@/components/icons"
 import type { IconBadgeItem } from "@/components/ui/icon-badge"
@@ -18,6 +18,9 @@ export function fieldBadges(branch: Branch, t: TFunction): IconBadgeItem[] {
       : []),
     ...(branch.localized === true
       ? [{ id: "localized", icon: Language, label: t("seedBuilder.branchEditor.localized.label") }]
+      : []),
+    ...(hasLocalizedSubFields(branch)
+      ? [{ id: "localized", icon: Language, label: t("seedBuilder.branchEditor.localizedSubFields") }]
       : []),
     { id: "tier", icon: CLASSIFICATION_ICONS[tier], label: t(`seedBuilder.policies.classification_${tier}`) },
   ]

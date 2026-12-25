@@ -7,11 +7,12 @@ import type { FieldEditProps } from "../types"
 
 /**
  * Editor for `text` typed fields: a controlled single-line `Input` bound to
- * a string value (`null`/`undefined` coerced to `""`). Honors a
+ * a string value (`null`/`undefined` coerced to `""`, an object shown as JSON). Honors a
  * non-schema `readOnly` flag (see cast below) to lock the field visually.
  */
 export function TextEdit({ branch, value, onChange }: FieldEditProps) {
-  const str = (value as string) ?? ""
+  // A dictionary left behind after localization was turned off shows as its JSON, never as "[object Object]".
+  const str = typeof value === "object" && value !== null ? JSON.stringify(value) : ((value as string) ?? "")
   // `readOnly` is not part of the persisted Branch shape — read via cast, the
   // same pattern the repeater uses for its `repeater` meta. Lets the meta-seed
   // layout (sprint 09) lock the slug field after creation without shell changes.

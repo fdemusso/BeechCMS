@@ -9,7 +9,9 @@ import { CSS } from "@dnd-kit/utilities"
 import { SortV as GripVertical, Trash2 } from '@/components/icons'
 import type { Branch } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
+import type { FieldLocalization } from "../../types"
 import { SubFieldList } from "../sub-field-list"
+import { withSubFieldValue } from "../sub-field-value"
 
 /**
  * Properties for the {@link GenericItemRow} component.
@@ -31,6 +33,8 @@ export interface GenericItemRowProps {
   errors?: Readonly<Record<string, string>>
   disabled?: boolean
   readOnly?: boolean
+  /** Content language of the localized sub-fields. */
+  localization?: FieldLocalization
 }
 
 /**
@@ -39,7 +43,7 @@ export interface GenericItemRowProps {
  * a plain record; its sub-fields are rendered by {@link SubFieldList}, which skips the
  * types a sub-field may not have.
  */
-export function GenericItemRow({ id, subBranches, value, onChange, onRemove, disableRemove = false, errors, disabled, readOnly }: GenericItemRowProps) {
+export function GenericItemRow({ id, subBranches, value, onChange, onRemove, disableRemove = false, errors, disabled, readOnly, localization }: GenericItemRowProps) {
   const { t } = useTranslation()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id })
   const style: React.CSSProperties = {
@@ -53,7 +57,7 @@ export function GenericItemRow({ id, subBranches, value, onChange, onRemove, dis
   const latest = useRef(value)
   latest.current = value
   function setField(alias: string, fieldValue: unknown) {
-    latest.current = { ...latest.current, [alias]: fieldValue }
+    latest.current = withSubFieldValue(subBranches, latest.current, alias, fieldValue, localization)
     onChange(latest.current)
   }
 
@@ -82,6 +86,7 @@ export function GenericItemRow({ id, subBranches, value, onChange, onRemove, dis
         errors={errors}
         disabled={disabled}
         readOnly={readOnly}
+        localization={localization}
       />
     </div>
   )

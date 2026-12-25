@@ -115,6 +115,7 @@ const mockSeed: Seed = {
     { alias: "hidden_field", label: "Hidden", type: "text", policies: { visibility: "hidden" } },
     { alias: "secret_field", label: "Secret", type: "text", policies: { privacy: "encrypt" } },
     { alias: "localized_field", label: "Localized", type: "text", localized: true },
+    { alias: "cover", label: "Cover", type: "group", fields: [{ alias: "alt", label: "Alt", type: "text", localized: true }] },
   ] as Branch[],
 }
 
@@ -162,6 +163,15 @@ describe("BulkEditDialog", () => {
     renderDialog()
     const confirm = screen.getByRole("button", { name: "Confirm" })
     expect(confirm).toBeDisabled()
+  })
+
+  it("does not offer a group with a localized sub-field in the field picker", () => {
+    renderDialog()
+
+    const labels = screen.getAllByRole("option").map((option) => option.textContent)
+
+    expect(labels).toContain("Title")
+    expect(labels).not.toContain("Cover")
   })
 
   it("only shows bulk-editable fields in the listbox (no hidden/encrypted)", () => {

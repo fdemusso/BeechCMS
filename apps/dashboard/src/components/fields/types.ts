@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { Branch } from "@beechcms/core"
+import type { Branch, LocaleConfig } from "@beechcms/core"
 
 /** Dashboard-only branch of the seed-builder meta-seed: a single-value select over a plain vocabulary. Never persisted. */
 export type MetaSelectBranch = Branch & { selectOptions?: readonly string[] }
@@ -21,6 +21,12 @@ export interface FieldDisplayProps {
   }
 }
 
+/** The content language the sub-fields of a composite show and edit. */
+export interface FieldLocalization {
+  readonly config: LocaleConfig
+  readonly activeLocale: string
+}
+
 /** Props condivise per i componenti di edit */
 export interface FieldEditProps {
   readonly branch: Branch
@@ -33,4 +39,6 @@ export interface FieldEditProps {
    * `alt` for a group sub-field, `[0].image` for a repeater row. Only composite renderers read it.
    */
   readonly errors?: Readonly<Record<string, string>>
+  /** Present when the seed has localized content. Like `errors`, only composite renderers read it. */
+  readonly localization?: FieldLocalization
 }
