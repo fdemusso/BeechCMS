@@ -98,6 +98,8 @@ Performs an additive update of an active seed definition. You can add new branch
 
 > **Note:** Destructive field alterations like renaming aliases or changing field types are blocked through `PUT` with HTTP 422 (`alias-rename-not-supported` or `branch-type-change-not-supported`). Changing an existing relation's `multiple`, `targetSeed`, or effective `onDelete` rule is also blocked with `relation-change-not-supported`: it requires a data migration between the old and new relation storage or FK policy. Databases edited before this guard can be checked with `npx beech schema audit` (see [CLI workflows](/build/cli-workflows)). Omitting existing branches from the payload does not drop the database columns; they are preserved as orphan columns in SQLite. To explicitly drop columns, use `DELETE /api/seeds/:slug/branches/:branchId`.
 
+Sub-fields of a `repeater` or `group` sent without an `id` receive one from the server, like top-level branches, so a client never has to invent sub-field ids.
+
 **Request**
 ```http
 PUT /api/seeds/books
@@ -258,7 +260,7 @@ Content-Type: application/json
 
 ## `PATCH /api/seeds/:slug/branches/:branchId/retype`
 
-Changes the data type of a field using column-level in-place migration with temporary columns and SQLite `CAST` expressions (`ADD COLUMN __retype_*` -> `UPDATE ... CAST` -> `DROP COLUMN` -> `RENAME COLUMN`). Retyping to or from `repeater` is prohibited and returns `422 Unprocessable Entity` (`retype-not-supported`).
+Changes the data type of a field using column-level in-place migration with temporary columns and SQLite `CAST` expressions (`ADD COLUMN __retype_*` -> `UPDATE ... CAST` -> `DROP COLUMN` -> `RENAME COLUMN`). Retyping to or from `repeater` or `group` is prohibited and returns `422 Unprocessable Entity` (`retype-not-supported`).
 
 **Request**
 ```http

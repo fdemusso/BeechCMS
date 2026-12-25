@@ -2108,6 +2108,11 @@
     "relation": {
       "moreItems": "{{count}} weitere"
     },
+    "group": {
+      "empty": "Keine Unterfelder",
+      "filledCount_one": "{{count}} Feld ausgefüllt",
+      "filledCount_other": "{{count}} Felder ausgefüllt"
+    },
     "repeater": {
       "addItem": "Element hinzufügen",
       "removeItem": "Element entfernen",
@@ -2235,6 +2240,7 @@
       "hint": "Hinweis",
       "hintPlaceholder": "Hilfetext unter dem Feld",
       "issues": {
+        "subFields": "Unterfelder unvollständig",
         "alias": "Ungültiger Alias",
         "reserved": "Reservierter Alias",
         "duplicate": "Doppelter Alias",
@@ -2252,6 +2258,7 @@
       "label": "Bezeichnung",
       "labelPlaceholder": "Feldbezeichnung",
       "repeaterFields": "Repeater-Felder",
+      "groupFields": "Gruppenfelder",
       "minItems": "Mindestanzahl Elemente",
       "maxItems": "Höchstanzahl Elemente",
       "addSubField": "Feld hinzufügen",
@@ -2300,9 +2307,11 @@
         "label": "Lokalisiert",
         "hint": "Redakteure füllen dieses Feld einmal pro Inhaltssprache aus. Verwalten Sie sie unter <languages>Inhaltssprachen</languages>."
       },
-      "localizedBlockedSubField": "Unterfelder eines Repeaters können nicht lokalisiert werden.",
+      "localizedBlockedContainer": "Diese Gruppe oder dieser Repeater ist vertraulich oder eingeschränkt, daher können die Unterfelder nicht lokalisiert werden.",
       "localizedBlockedClassification": "Vertrauliche und eingeschränkte Felder werden verschlüsselt oder gehasht gespeichert und können daher nicht lokalisiert werden.",
-      "localizedDisableWarning": "Bestehende Übersetzungen bleiben gespeichert. Bis Sie die Lokalisierung wieder aktivieren, zeigt dieses Feld sie als Rohtext an."
+      "localizedDisableWarning": "Bestehende Übersetzungen bleiben gespeichert. Bis Sie die Lokalisierung wieder aktivieren, zeigt dieses Feld sie als Rohtext an.",
+      "localizedDisableWarningSubField": "Bestehende Übersetzungen bleiben gespeichert. Ein Eintrag mit Übersetzungen kann erst gespeichert werden, wenn Sie den Wert dieses Unterfelds ersetzen oder die Lokalisierung wieder aktivieren.",
+      "localizedSubFields": "Lokalisierte Unterfelder"
     },
     "policies": {
       "classification": "Datenklassifizierung",
@@ -2386,6 +2395,34 @@
         "state": "Status"
       }
     },
+    "presets": {
+      "title": "Fertige Gruppen",
+      "image": {
+        "name": "Bild mit Alternativtext",
+        "description": "Ein Bild mit Alternativtext, Bildunterschrift und Bildnachweis",
+        "label": "Hauptbild",
+        "imageLabel": "Bild",
+        "altLabel": "Alternativtext",
+        "altHint": "Beschreiben Sie das Bild für Menschen, die es nicht sehen können.",
+        "captionLabel": "Bildunterschrift",
+        "creditsLabel": "Bildnachweis"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titel, Beschreibung und Vorschaubild für Suchmaschinen",
+        "label": "SEO",
+        "titleLabel": "Titel",
+        "descriptionLabel": "Beschreibung",
+        "imageLabel": "Vorschaubild"
+      },
+      "cta": {
+        "name": "Schaltfläche",
+        "description": "Beschriftung einer Schaltfläche und die Adresse, die sie öffnet",
+        "label": "Schaltfläche",
+        "labelLabel": "Beschriftung",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Text",
       "richtext": "Rich Text",
@@ -2396,7 +2433,8 @@
       "tags": "Tags",
       "file": "Datei / Medien",
       "relation": "Relation",
-      "repeater": "Repeater"
+      "repeater": "Repeater",
+      "group": "Gruppe"
     },
     "delete": {
       "title": "„{{label}}“ löschen?",
@@ -2472,6 +2510,7 @@
         "displayName": "dieses Feld ist der Anzeigename des Inhaltstyps.",
         "displayNameLink": "Anderes Feld wählen →",
         "repeater": "Repeater-Felder können nicht umgetypt werden.",
+        "group": "Gruppenfelder können nicht umgetypt werden.",
         "multiRelation": "eine Mehrfachrelation liegt in einer Verknüpfungstabelle, es gibt also keine Spalte zum Umtypen.",
         "localized": "dieses Feld ist lokalisiert. Deaktivieren Sie zuerst die Lokalisierung und ändern Sie dann den Typ."
       },

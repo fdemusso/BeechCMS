@@ -116,7 +116,7 @@ When `event` is `'cron'`, `cron` must be a valid cron expression string (e.g. `"
 |---|---|---|---|
 | `webhook` | `url`, `body_template` | `method` (POST/GET/PUT), `headers` | `url` must be a static `https://` URL (no `\{\{...\}\}` interpolation) and cannot point to private IP ranges (anti-SSRF). `body_template` is required. |
 | `send_mail` | `to`, `subject_template`, `body_template` | — | `to` must be a valid email address or contain a `\{\{...\}\}` template placeholder (e.g. `\{\{this.email\}\}`). |
-| `edit_field` | `field`, `value` | — | Updates the **triggering entry only** (no parent/sibling seed updates). Refuses localized fields. `value` supports template interpolation when string. |
+| `edit_field` | `field`, `value` | — | Updates the **triggering entry only** (no parent/sibling seed updates). Refuses localized fields, including groups and repeaters with localized sub-fields. `value` supports template interpolation when string. |
 | `create_entry` | `seed_slug`, `field_map` | — | `field_map` maps `targetField: sourceFieldAlias` (or a literal value; no `\{\{...\}\}` template interpolation) and always creates entries with status `'draft'`. |
 | `set_variable` | `name` | `seed_slug`, `fixed_id`, `column`, `filters`, `order_by`, `order` | `fixed_id` and string filter values support template interpolation. |
 

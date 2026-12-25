@@ -8,7 +8,7 @@
 
 > **localizedAliasesIn**(`seed`, `data`): `string`[]
 
-Aliases of the localized branches a write carries — the fields it must merge rather than replace.
+Aliases of the branches a write carries whose value depends on language — merged rather than replaced.
 
 ## Parameters
 

@@ -157,6 +157,20 @@ describe('toEngineFilters', () => {
     expect(result[0].type).toBe('repeater')
   })
 
+  it('maps group branch to FilterType "repeater"', () => {
+    const seedWithGroup = {
+      ...SEED,
+      branches: [
+        ...SEED.branches,
+        { id: 'br_14', alias: 'cover', type: 'group', policies: { filter: true }, fields: [{ id: 'br_14a', alias: 'alt', type: 'text' }] },
+      ],
+    } as unknown as Seed
+
+    const result = toEngineFilters(seedWithGroup, { where: [{ field: 'cover', op: 'is_empty', value: null }], logic: 'AND' })
+
+    expect(result[0].type).toBe('repeater')
+  })
+
   it('maps system columns (id, slug, status) to FilterType "system"', () => {
     for (const field of ['id', 'slug', 'status', 'created_at', 'updated_at']) {
       const result = toEngineFilters(SEED, { where: [{ field, op: 'eq', value: 'x' }], logic: 'AND' })

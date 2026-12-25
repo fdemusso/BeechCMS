@@ -17,6 +17,7 @@
 - [FormSeedSchema](interfaces/FormSeedSchema.md)
 - [FormTranslations](interfaces/FormTranslations.md)
 - [HoneypotFieldProps](interfaces/HoneypotFieldProps.md)
+- [SaveFormDraftOptions](interfaces/SaveFormDraftOptions.md)
 - [UseBeechFormOptions](interfaces/UseBeechFormOptions.md)
 - [UseBeechFormReturn](interfaces/UseBeechFormReturn.md)
 
@@ -24,11 +25,13 @@
 
 - [ConditionalOperator](type-aliases/ConditionalOperator.md)
 - [FormBranchType](type-aliases/FormBranchType.md)
+- [FormDataClassification](type-aliases/FormDataClassification.md)
 - [Locale](type-aliases/Locale.md)
 
 ## Variables
 
 - [BeechForm](variables/BeechForm.md)
+- [DEFAULT\_DRAFT\_TTL\_MS](variables/DEFAULT_DRAFT_TTL_MS.md)
 - [DEFAULT\_HONEYPOT\_NAME](variables/DEFAULT_HONEYPOT_NAME.md)
 - [FormField](variables/FormField.md)
 - [Honeypot](variables/Honeypot.md)
@@ -48,6 +51,7 @@
 - [getDraftStorageKey](functions/getDraftStorageKey.md)
 - [getTranslations](functions/getTranslations.md)
 - [loadFormDraft](functions/loadFormDraft.md)
+- [purgeStaleFormDrafts](functions/purgeStaleFormDrafts.md)
 - [saveFormDraft](functions/saveFormDraft.md)
 - [useBeechForm](functions/useBeechForm.md)
 - [verifyClientMagicBytes](functions/verifyClientMagicBytes.md)

@@ -3,6 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import type { Branch, DataClassification, TagOption } from "@beechcms/core"
+import { buildFieldPreset, type FieldPresetId, type PresetLabel } from "./field-presets"
+import { newFieldId } from "./new-field-id"
 
 /**
  * Starting points for the field list of a new content type. A template fills fields only: it never touches
@@ -24,6 +26,8 @@ interface TemplateField {
   options?: TagOption[]
   /** File fields only. */
   accept?: "image"
+  /** Only with `type: "group"`: the ready-made group that defines the sub-fields. */
+  preset?: FieldPresetId
 }
 
 interface TemplateDefinition {
@@ -91,7 +95,7 @@ const TEMPLATES: Record<SeedTemplateId, TemplateDefinition> = {
     fields: [
       { alias: "title", type: "text", required: true },
       { alias: "excerpt", type: "text" },
-      { alias: "cover", type: "file", accept: "image" },
+      { alias: "cover", type: "group", preset: "image" },
       { alias: "body", type: "richtext" },
       { alias: "author", type: "text" },
       { alias: "published_at", type: "date" },
@@ -132,17 +136,21 @@ export interface BuiltTemplate {
 
 /**
  * Builds the fields of a template. `label` receives `(templateId, alias)` and returns the translated field
- * name; ids are client-only (`br_new_`), so the server mints the real ones on save.
+ * name; `presetLabel` translates the sub-fields of ready-made groups. Ids are client-only (`br_new_`), so
+ * the server mints the real ones on save.
  */
 export function buildTemplate(
   id: SeedTemplateId,
-  label: (templateId: SeedTemplateId, alias: string) => string
+  label: (templateId: SeedTemplateId, alias: string) => string,
+  presetLabel: PresetLabel
 ): BuiltTemplate {
   const definition = TEMPLATES[id]
-  const stamp = Date.now()
-  const branches = definition.fields.map((field, index): Branch => {
+  const branches = definition.fields.map((field): Branch => {
+    if (field.preset) {
+      return buildFieldPreset(field.preset, { alias: field.alias, label: label(id, field.alias) }, presetLabel)
+    }
     const branch: Branch = {
-      id: `br_new_${stamp}_${index}`,
+      id: newFieldId(),
       alias: field.alias,
       label: label(id, field.alias),
       type: field.type,

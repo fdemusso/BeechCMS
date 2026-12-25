@@ -10,8 +10,8 @@
 
 Builds the default editor layout for a Seed with no custom `layout`: full-width branches
 (richtext, json, galleries) each get their own dedicated section, the remaining branches are
-packed three per section in seed order, and a single main non-gallery image file branch
-(`fileOptions.accept === 'image'`) leads the Data tab alone in its own full-width section.
+packed three per section in seed order, and a single main cover candidate (a non-gallery image file,
+or a group whose first sub-field is one) leads the Data tab alone in its own full-width section.
 
 ## Parameters
 

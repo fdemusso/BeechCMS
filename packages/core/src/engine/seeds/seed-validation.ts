@@ -9,6 +9,7 @@ import { LOCALIZABLE_BRANCH_TYPES } from '../localization/localization.js'
 import { resolveClassification } from '../privacy/policies.js'
 import { sortSeedsByDependencies } from './seed-registry.js'
 import { isImageMediaBranch } from '../../dashboard-layout/seed-layout.js'
+import { isCompositeBranch, SUBFIELD_DISALLOWED_TYPES } from '../validation/composite-branch.js'
 import { tagOptionsIssues } from './tag-options.js'
 import { SQL_RESERVED_WORDS } from '../sql-reserved-words.js'
 import { DEFAULT_DASHBOARD_ICON, closestDashboardIconNames, isDashboardIconName } from './dashboard-icons.js'
@@ -194,20 +195,23 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
 
-  // ── Fatal 10: repeater sub-field constraints ─────────────────────────────
+  // ── Fatal 10: composite (repeater / group) sub-field constraints ─────────
   {
-    const REPEATER_DISALLOWED_SUBTYPES = new Set(['repeater', 'relation', 'file'])
     for (const seed of seeds) {
       const messages: string[] = []
       for (const branch of seed.branches) {
-        if (branch.type !== 'repeater') continue
+        if (!isCompositeBranch(branch)) continue
+        if (branch.type === 'group' && (branch.fields ?? []).length === 0) {
+          // Fatal 10b
+          messages.push(`branch '${branch.alias}': a group needs at least one sub-field in 'fields'.`)
+        }
         const subIds = new Set<string>()
         const subAliases = new Set<string>()
         for (const sub of branch.fields ?? []) {
-          if (REPEATER_DISALLOWED_SUBTYPES.has(sub.type)) {
+          if (SUBFIELD_DISALLOWED_TYPES.has(sub.type)) {
             messages.push(
               `branch '${branch.alias}': sub-field '${sub.alias}' has disallowed type '${sub.type}'. ` +
-              `Repeater sub-fields cannot be 'repeater', 'relation', or 'file' in v1.`,
+              `Sub-fields of a ${branch.type} cannot be 'repeater', 'group' or 'relation'.`,
             )
           }
 
@@ -381,8 +385,8 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
 
   // ── Fatal 17: field-level localization constraints ─────────────────────────
   // A localized value is a readable locale dictionary. Encrypted or hashed storage turns it into an
-  // opaque blob: per-locale extraction would be meaningless and would break decryption. Repeater
-  // sub-fields are excluded by domain rule, whatever their type.
+  // opaque blob: per-locale extraction would be meaningless and would break decryption. A sub-field of a
+  // repeater or group may be localized, and then the same rule applies to the container's storage.
   for (const seed of seeds) {
     const messages: string[] = []
     for (const branch of seed.branches) {
@@ -404,11 +408,27 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
           }
         }
       }
+      let hasLocalizedSubField = false
       for (const sub of branch.fields ?? []) {
-        if (sub.localized !== undefined && sub.localized !== false) {
+        if (sub.localized !== undefined && typeof sub.localized !== 'boolean') {
+          messages.push(`branch '${branch.alias}': sub-field '${sub.alias}': localized must be a boolean`)
+        } else if (sub.localized === true) {
+          if (LOCALIZABLE_BRANCH_TYPES.has(sub.type)) {
+            hasLocalizedSubField = true
+          } else {
+            messages.push(
+              `branch '${branch.alias}': sub-field '${sub.alias}': localized is only supported on text, richtext ` +
+              `and json sub-fields (got '${sub.type}').`,
+            )
+          }
+        }
+      }
+      if (hasLocalizedSubField) {
+        const { classification, storage } = resolveClassification(branch)
+        if (storage !== 'plain') {
           messages.push(
-            `branch '${branch.alias}': sub-field '${sub.alias}' cannot be localized. ` +
-            `Repeater sub-fields are never localized.`,
+            `branch '${branch.alias}': localized sub-fields cannot be combined with '${classification}' classification ` +
+            `(values are stored ${storage === 'encrypt' ? 'encrypted' : 'hashed'}).`,
           )
         }
       }

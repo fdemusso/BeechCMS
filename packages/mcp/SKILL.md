@@ -92,7 +92,7 @@ Hard constraints:
 - **No rollback for `after*` hooks** on D1 — put checks that must abort the write in `before*`.
 - **`mutateField` and `runBatch` skip document-level hooks** (`before*` / `after*`).
 - **`BeechHooks` is global** across all seeds — always scope callbacks with `ctx.seed.slug`.
-- **Automation limits**: `edit_field` acts on the triggering entry only (no child-to-parent updates) and refuses localized fields; `send_mail.to` supports `{{...}}` placeholders while `webhook.url` must be static `https://`; `create_entry.field_map` does not evaluate `{{...}}` and creates `'draft'` entries; no template arithmetic; no previous values in `WhenNode`.
+- **Automation limits**: `edit_field` acts on the triggering entry only (no child-to-parent updates) and refuses localized fields (groups and repeaters with localized sub-fields too); `send_mail.to` supports `{{...}}` placeholders while `webhook.url` must be static `https://`; `create_entry.field_map` does not evaluate `{{...}}` and creates `'draft'` entries; no template arithmetic; no previous values in `WhenNode`.
 - To scaffold hooks for a developer to review and deploy, run `npx beech hooks init` (creates typed `hooks.ts` and wires `worker.ts`).
 
 ## 7. Safety

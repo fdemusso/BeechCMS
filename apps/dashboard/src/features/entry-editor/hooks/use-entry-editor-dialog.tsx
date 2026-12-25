@@ -12,6 +12,8 @@ import { isApiError } from "@/lib/http/api-error"
 import {
   slugify,
   generateDefaultLayout,
+  carriesLocalizedContent,
+  hasLocalizedSubFields,
   isLocalizedBranch,
   type Branch,
   type FormLayout,
@@ -40,15 +42,15 @@ import {
   findInvalidLocalizedJson,
   foldFieldErrors,
   localeCompletion,
-  localeValue,
   localizedFieldStates,
   markTouched,
   projectLocale,
   touchedLocalesOf,
-  withLocaleValue,
   type ApiFieldError,
   type TouchedLocales,
 } from "../lib/localized-form"
+import { localeValue, withLocaleValue } from "@/lib/localized-value"
+import { buildCompositePatch } from "../lib/localized-composites"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -129,6 +131,22 @@ export function getInitialStatus(
   return isDraftContext ? "draft" : "published"
 }
 
+/** The JSON editor emits text: parse the `json` sub-fields of one record. Invalid text is kept, so the server reports it. */
+function parseJsonSubFields(fields: readonly Branch[], record: unknown): unknown {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) return record
+  const parsed: Record<string, unknown> = { ...record }
+  for (const sub of fields) {
+    const text = parsed[sub.alias]
+    if (sub.type !== "json" || typeof text !== "string") continue
+    try {
+      parsed[sub.alias] = text.trim() ? JSON.parse(text) : ""
+    } catch {
+      // not JSON yet: sent as typed
+    }
+  }
+  return parsed
+}
+
 export function prepareSubmissionPayload({
   branches,
   formData,
@@ -160,6 +178,10 @@ export function prepareSubmissionPayload({
       } else {
         processed[branch.alias] = value
       }
+    } else if (branch.type === "group") {
+      if (value !== undefined) processed[branch.alias] = parseJsonSubFields((branch.fields ?? []) as Branch[], value)
+    } else if (branch.type === "repeater" && Array.isArray(value)) {
+      processed[branch.alias] = value.map((item) => parseJsonSubFields((branch.fields ?? []) as Branch[], item))
     } else if (value !== undefined) {
       processed[branch.alias] = value
     }
@@ -280,15 +302,18 @@ export function useEntryEditorDialog({
     () => new Map(seedBranches.filter(isLocalizedBranch).map((branch) => [branch.alias, branch])),
     [seedBranches]
   )
+  const seedCarriesLocalized = React.useMemo(() => seedBranches.some(carriesLocalizedContent), [seedBranches])
   const projectLocaleConfig = useLocaleConfig()
-  // Scoped to the active seed: a seed without localized branches edits exactly as before, even when another seed is localized.
-  const localeConfig = localizedByAlias.size > 0 ? projectLocaleConfig : undefined
-  const isLocaleConfigPending = localizedByAlias.size > 0 && !projectLocaleConfig
+  // Scoped to the active seed: a seed without localized content edits exactly as before, even when another seed is localized.
+  const localeConfig = seedCarriesLocalized ? projectLocaleConfig : undefined
+  const isLocaleConfigPending = seedCarriesLocalized && !projectLocaleConfig
   const [selectedLocale, setSelectedLocale] = React.useState<string | undefined>(undefined)
   const activeLocale = localeConfig
     ? (selectedLocale && localeConfig.locales.includes(selectedLocale) ? selectedLocale : localeConfig.defaultLocale)
     : undefined
   const [touchedLocales, setTouchedLocales] = React.useState<TouchedLocales>({})
+  // The server values the form opened with: composites send only the languages that differ from them.
+  const [openedValues, setOpenedValues] = React.useState<Record<string, unknown>>({})
 
   // Build branchById map keyed by branch.id
   const branchById = React.useMemo<RendererBranchMap>(() => {
@@ -344,7 +369,9 @@ export function useEntryEditorDialog({
       toast.error(t("content.editor.save.error"))
       return
     }
-    setFormData({ ...live.data.data, ...draft.data })
+    const reloaded = { ...live.data.data, ...draft.data }
+    setFormData(reloaded)
+    setOpenedValues(reloaded)
     setStatus(live.data.status ?? "draft")
     setSlug(live.data.slug ?? "")
     setFieldErrors({})
@@ -431,15 +458,10 @@ export function useEntryEditorDialog({
 
     if (entryData) {
       const liveData = entryData.data ?? {}
-      if (effectiveDraftContext) {
-        const activeDraft = (draftData as Record<string, unknown> | undefined) || {}
-        setFormData({
-          ...liveData,
-          ...activeDraft,
-        })
-      } else {
-        setFormData(liveData)
-      }
+      const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
+      const serverValues = activeDraft ? { ...liveData, ...activeDraft } : liveData
+      setFormData(serverValues)
+      setOpenedValues(serverValues)
       setStatus(entryData.status ?? "draft")
       setSlug(entryData.slug ?? "")
       setIsDirty(false)
@@ -480,6 +502,7 @@ export function useEntryEditorDialog({
     if (seed && isCreate && isTemplateMode) {
       const values = openingValues ?? {}
       setFormData({ ...createInitialFormData(branches), ...values })
+      setOpenedValues({})
       setTouchedLocales(touchedLocalesOf(seedBranches, values))
       setTemplateAliases(new Set(Object.keys(values)))
       setTemplateName(templateMode.name)
@@ -487,6 +510,7 @@ export function useEntryEditorDialog({
       setFieldErrors({})
     } else if (seed && isCreate) {
       setFormData({ ...createInitialFormData(branches), ...(defaultValues ?? {}) })
+      setOpenedValues({})
       setStatus(getInitialStatus(defaultValues, isDraftContext))
       setSlug("")
       setSlugTouched(false)
@@ -520,7 +544,10 @@ export function useEntryEditorDialog({
     onClose()
   }
 
-  /** Non-localized branches keep today's payload rules; localized ones send only the touched locales (patch semantics). */
+  /**
+   * Non-localized branches keep today's payload rules; localized ones send only the touched locales, and localized
+   * sub-fields only the changed ones (patch semantics).
+   */
   const buildPayload = (): Record<string, unknown> => {
     const payload = prepareSubmissionPayload({
       branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
@@ -528,9 +555,12 @@ export function useEntryEditorDialog({
       slug,
       status,
     })
-    return localeConfig
-      ? { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
-      : payload
+    if (!localeConfig) return payload
+    for (const branch of seedBranches.filter(hasLocalizedSubFields)) {
+      if (!Object.hasOwn(payload, branch.alias)) continue
+      payload[branch.alias] = buildCompositePatch(branch, payload[branch.alias], openedValues[branch.alias], localeConfig)
+    }
+    return { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
   }
 
   /** Toasts and returns true when a json field, or one touched json translation, holds invalid JSON. */
@@ -721,8 +751,14 @@ export function useEntryEditorDialog({
   )
   // With one content language, dictionaries are still edited (under the default locale), but there is nothing to switch.
   const isMultilingual = localeConfig !== undefined && localeConfig.locales.length > 1
-  const localization: RendererLocalization | undefined = isMultilingual && activeLocale
-    ? { activeLocale, fields: fieldStates, onCopyFromDefault: handleCopyFromDefault }
+  const localization: RendererLocalization | undefined = localeConfig && activeLocale
+    ? {
+        config: localeConfig,
+        activeLocale,
+        // With one language the top-level fields show no locale signals.
+        fields: isMultilingual ? fieldStates : {},
+        onCopyFromDefault: handleCopyFromDefault,
+      }
     : undefined
   const headerSlot = isMultilingual && localeConfig && activeLocale ? (
     <LocaleSwitcher

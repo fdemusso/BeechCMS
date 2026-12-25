@@ -299,7 +299,7 @@ describe('validateSeedDefinitions', () => {
 
   // ── Fatal 10: repeater sub-field constraints ─────────────────────────────────
 
-  it('fatal: repeater sub-field with disallowed type (relation/file/nested repeater)', () => {
+  it('fatal: repeater sub-field with disallowed type (relation/nested repeater)', () => {
     const seeds = [
       makeSeed({
         slug: 'posts',
@@ -308,7 +308,6 @@ describe('validateSeedDefinitions', () => {
           {
             id: 'br_02', alias: 'items', label: 'Items', type: 'repeater',
             fields: [
-              { id: 'br_03', alias: 'thumb', label: 'Thumb', type: 'file' },
               { id: 'br_04', alias: 'ref', label: 'Ref', type: 'relation', targetSeed: 'posts' },
               { id: 'br_05', alias: 'nested', label: 'Nested', type: 'repeater', fields: [] },
             ],
@@ -318,9 +317,249 @@ describe('validateSeedDefinitions', () => {
     ]
     const issues = validateSeedDefinitions(seeds)
     const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
-    expect(fatal.some(i => i.messages.some(m => m.includes("disallowed type 'file'")))).toBe(true)
     expect(fatal.some(i => i.messages.some(m => m.includes("disallowed type 'relation'")))).toBe(true)
     expect(fatal.some(i => i.messages.some(m => m.includes("disallowed type 'repeater'")))).toBe(true)
+  })
+
+  it.each(['group', 'repeater'] as const)('a %s with a file sub-field is valid', (type) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'media', label: 'Media', type, fields: [
+              { id: 'br_03', alias: 'thumb', label: 'Thumb', type: 'file' },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal)).toEqual([])
+  })
+
+  it.each(['group', 'repeater', 'relation'] as const)('a group with a %s sub-field is fatal', (subType) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'inner', label: 'Inner', type: subType, targetSeed: 'posts', fields: [] },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
+    expect(fatal.some(i => i.messages.some(m => m.includes(`disallowed type '${subType}'`)))).toBe(true)
+  })
+
+  it.each([undefined, []] as const)('a group with fields %j is fatal', (fields) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: fields as never },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
+    expect(fatal.some(i => i.messages.some(m => m.includes('a group needs at least one sub-field')))).toBe(true)
+  })
+
+  it('a repeater with empty fields stays valid', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'items', label: 'Items', type: 'repeater', fields: [] },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal)).toEqual([])
+  })
+
+  it('a group with a duplicate sub-field id is fatal', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'name', label: 'Name', type: 'text' },
+              { id: 'br_03', alias: 'desc', label: 'Description', type: 'text' },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
+    expect(fatal.some(i => i.messages.some(m => m.includes("duplicate sub-field id 'br_03'")))).toBe(true)
+  })
+
+  it('a group with an invalid sub-field alias is fatal', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'Bad Alias', label: 'Name', type: 'text' },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
+    expect(fatal.some(i => i.messages.some(m => m.includes("sub-field alias 'Bad Alias' is invalid")))).toBe(true)
+  })
+
+  it('accepts localized text, richtext and json sub-fields inside a group', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+              { id: 'br_04', alias: 'body', label: 'Body', type: 'richtext', localized: true },
+              { id: 'br_05', alias: 'data', label: 'Data', type: 'json', localized: true },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
+  })
+
+  it.each(['number', 'boolean', 'date', 'file', 'tags'] as const)('fatal: localized %s sub-field', (type) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [{ id: 'br_03', alias: 'alt', label: 'Alt', type, localized: true }] },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain(`branch 'cover': sub-field 'alt': localized is only supported on text, richtext and json sub-fields (got '${type}').`)
+  })
+
+  it.each([
+    ['confidential', 'encrypted'],
+    ['restricted', 'hashed'],
+  ] as const)('fatal: %s container with a localized sub-field', (classification, stored) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', policies: { classification }, fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain(`branch 'cover': localized sub-fields cannot be combined with '${classification}' classification (values are stored ${stored}).`)
+  })
+
+  it('accepts an internal container with a localized sub-field', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', policies: { classification: 'internal' }, fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
+  })
+
+  it('fatal: non-boolean localized on a sub-field', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: 'yes' as unknown as boolean },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain("branch 'cover': sub-field 'alt': localized must be a boolean")
+  })
+
+  it('minItems on a group is a non-fatal warning', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', minItems: 1,
+            fields: [{ id: 'br_03', alias: 'alt', label: 'Alt', type: 'text' }],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.some(i => i.fatal)).toBe(false)
+    expect(issues.some(i => i.messages.some(m => m.includes('repeater-only')))).toBe(true)
   })
 
   it('fatal: repeater sub-field with invalid id format', () => {
@@ -679,7 +918,7 @@ describe('validateSeedDefinitions', () => {
     }
   })
 
-  it('fatal: localized on a repeater sub-field of text type', () => {
+  it('accepts localized text sub-fields in a repeater', () => {
     const seeds = [
       makeSeed({
         slug: 'posts',
@@ -695,9 +934,10 @@ describe('validateSeedDefinitions', () => {
         ],
       }),
     ]
+
     const issues = validateSeedDefinitions(seeds)
-    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
-    expect(fatal.some(i => i.messages.some(m => m.includes('Repeater sub-fields are never localized')))).toBe(true)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
   })
 
   it('fatal: non-boolean localized', () => {

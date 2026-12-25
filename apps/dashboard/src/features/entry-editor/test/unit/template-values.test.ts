@@ -13,11 +13,11 @@ const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
 // The canonical posts seed has no date, confidential, restricted, boolean or localized field, so the suite adds one of each.
 const branches: Branch[] = [
   ...posts.branches,
-  { id: "br_12", alias: "publish_on", label: "Publish on", type: "date" },
-  { id: "br_13", alias: "tax_code", label: "Tax code", type: "text", policies: { classification: "confidential" } },
-  { id: "br_14", alias: "pin", label: "Pin", type: "text", policies: { classification: "restricted" } },
-  { id: "br_15", alias: "featured", label: "Featured", type: "boolean" },
-  { id: "br_16", alias: "subtitle", label: "Subtitle", type: "text", localized: true },
+  { id: "br_20", alias: "publish_on", label: "Publish on", type: "date" },
+  { id: "br_21", alias: "tax_code", label: "Tax code", type: "text", policies: { classification: "confidential" } },
+  { id: "br_22", alias: "pin", label: "Pin", type: "text", policies: { classification: "restricted" } },
+  { id: "br_23", alias: "featured", label: "Featured", type: "boolean" },
+  { id: "br_24", alias: "subtitle", label: "Subtitle", type: "text", localized: true },
 ]
 
 const aliasesOf = (list: readonly Branch[]) => list.map((branch) => branch.alias)
@@ -98,6 +98,57 @@ describe("pickTemplateValues", () => {
     const payload = { subtitle: { it: "", en: null } }
 
     const values = pickTemplateValues(branches, payload, new Set(["subtitle"]))
+
+    expect(values).toEqual({})
+  })
+})
+
+describe("group fields in a template", () => {
+  const cover = posts.branches.find((branch) => branch.alias === "cover")!
+
+  it("templateModeBranches marks no sub-field of cover required", () => {
+    const result = templateModeBranches(branches, true)
+
+    const subFields = result.find((branch) => branch.alias === "cover")!.fields!
+    expect(subFields.map((sub) => [sub.requiredOnCreate, sub.requiredOnUpdate])).toEqual([[false, false], [false, false], [false, false]])
+  })
+
+  it("templateModeBranches does not flag a date sub-field of a group as a date expression", () => {
+    const withDate: Branch = { ...cover, fields: [...(cover.fields ?? []), { id: "br_30", alias: "taken_on", label: "Taken on", type: "date" }] }
+
+    const result = templateModeBranches([withDate], true)
+
+    expect((result[0].fields!.at(-1) as DateExpressionBranch).acceptsDateExpression).toBeUndefined()
+  })
+
+  it("pickTemplateValues omits a cover whose sub-fields are all empty", () => {
+    const values = pickTemplateValues(branches, { cover: { image: "", alt: "", caption: "" } }, new Set(["cover"]))
+
+    expect(values).toEqual({})
+  })
+
+  it("pickTemplateValues keeps a cover with a filled sub-field", () => {
+    const values = pickTemplateValues(branches, { cover: { image: "", alt: "A tree", caption: "" } }, new Set(["cover"]))
+
+    expect(values).toEqual({ cover: { image: "", alt: "A tree", caption: "" } })
+  })
+
+  it("pickTemplateValues keeps a group whose only value is a translation of alt", () => {
+    const localizedCover: Branch = {
+      ...cover, fields: cover.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+    }
+
+    const values = pickTemplateValues([localizedCover], { cover: { image: "", alt: { en: "Tree" } } }, new Set(["cover"]))
+
+    expect(values).toEqual({ cover: { image: "", alt: { en: "Tree" } } })
+  })
+
+  it("pickTemplateValues drops a group whose translations are all blank", () => {
+    const localizedCover: Branch = {
+      ...cover, fields: cover.fields!.map((sub) => (sub.alias === "alt" ? { ...sub, localized: true } : sub)),
+    }
+
+    const values = pickTemplateValues([localizedCover], { cover: { image: "", alt: { it: "", en: null } } }, new Set(["cover"]))
 
     expect(values).toEqual({})
   })

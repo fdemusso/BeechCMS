@@ -118,6 +118,20 @@ describe("GalleryViewRenderer", () => {
     expect(screen.queryByRole("dialog")).toBeNull()
   })
 
+  it("shows the image of the cover group on the card", () => {
+    const seed = { ...posts, branches: posts.branches.filter((branch) => branch.alias !== "image") }
+    const covered = { ...entry, data: { ...entry.data, cover: { image: "https://example.com/cover.png", alt: "A cover" } } }
+    const props = makeProps({ seed, query: makeQuery({ data: [covered] }) })
+
+    render(
+      <MemoryRouter>
+        <GalleryViewRenderer {...props} />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByRole("img")).toHaveAttribute("src", "https://example.com/cover.png")
+  })
+
   // Regression guard for #748: GalleryViewRenderer must wire query.pageIndex/pageCount/
   // setPageIndex through to the gallery, otherwise entries past the fetched page are
   // never reachable from this view.

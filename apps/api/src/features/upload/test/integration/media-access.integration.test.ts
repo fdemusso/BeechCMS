@@ -126,6 +126,37 @@ describe('upload slice — media access integration (real D1, real R2)', () => {
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG_1X1)
     })
 
+    it('a file inside a public group of a published entry is served to an anonymous caller', async () => {
+      await createApplicationsSeed('grouped_files', {
+        allowPublicRead: true,
+        branches: [
+          { alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+          {
+            alias: 'hero',
+            label: 'Hero',
+            type: 'group',
+            fields: [
+              { alias: 'image', label: 'Image', type: 'file' },
+              { alias: 'alt', label: 'Alt text', type: 'text' },
+            ],
+          },
+        ],
+      })
+      const file = await upload('hero.png')
+      const created = await admin.post('/api/content/grouped_files', {
+        title: 'Home',
+        slug: 'home',
+        status: 'published',
+        hero: { image: file.url, alt: 'A beech' },
+      })
+      expect(created.status, await created.clone().text()).toBe(201)
+
+      const response = await visitor.get(`/api/media/${file.key}`)
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable')
+    })
+
     it('a file in a public field of an unpublished entry is 404 to an anonymous caller', async () => {
       // The public API returns only published entries (PUBLIC_PUBLISHED_ONLY, on by default), so a draft's
       // files must not be reachable before the entry itself is.

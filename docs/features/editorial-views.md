@@ -32,7 +32,7 @@ Collections rich in imagery (such as Portfolio Projects, Products, Team Members,
 
 - **Adaptive Responsive Cards**: Displays media previews at optimal aspect ratios.
 - **Shared Entry Editor**: Clicking a card opens the entry in the same Entry Editor used by Table and Kanban; users without `content:update` see it read-only.
-- **Intelligent Thumbnail Resolution**: Automatically identifies the primary image field in the Seed (or falls back to rich text embedded images).
+- **Intelligent Thumbnail Resolution**: The cover is the field chosen in the card's Media slot. Without a saved card layout, it is the first image field, or [group with an image](/build/choosing-field-structure#image-with-alt-text), whose alias contains `cover`, `image`, `foto` or `photo`.
 
 ### Category Folders
 

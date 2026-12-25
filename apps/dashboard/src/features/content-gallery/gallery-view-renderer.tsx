@@ -4,7 +4,7 @@
 
 import * as React from "react"
 import { CardConfigDialog, type ViewDefinition, type ViewRendererProps } from "@/features/shared"
-import { isImageMediaBranch } from "@beechcms/core"
+import { isCardMediaBranch } from "@beechcms/core"
 import { ContentGallery } from "./content-gallery"
 import { defaultCardConfig } from "./resolve-card-fields"
 
@@ -33,7 +33,7 @@ export function GalleryViewRenderer({ seed, query, entries, layout, formatElemen
       seed={seed}
       config={layout.card}
       onSave={layout.setCard}
-      mediaBranchFilter={isImageMediaBranch}
+      mediaBranchFilter={isCardMediaBranch}
       defaultConfig={defaultConfig}
     />
     </>

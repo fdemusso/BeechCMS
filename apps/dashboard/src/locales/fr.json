@@ -2122,6 +2122,11 @@
     "relation": {
       "moreItems": "{{count}} de plus"
     },
+    "group": {
+      "empty": "Aucun sous-champ",
+      "filledCount_one": "{{count}} champ rempli",
+      "filledCount_other": "{{count}} champs remplis"
+    },
     "repeater": {
       "addItem": "Ajouter un élément",
       "removeItem": "Retirer l’élément",
@@ -2250,6 +2255,7 @@
       "hint": "Aide",
       "hintPlaceholder": "Texte d’aide sous le champ",
       "issues": {
+        "subFields": "Sous-champs incomplets",
         "alias": "Alias invalide",
         "reserved": "Alias réservé",
         "duplicate": "Alias en double",
@@ -2267,6 +2273,7 @@
       "label": "Libellé",
       "labelPlaceholder": "Libellé du champ",
       "repeaterFields": "Champs du répéteur",
+      "groupFields": "Champs du groupe",
       "minItems": "Nombre minimal d’éléments",
       "maxItems": "Nombre maximal d’éléments",
       "addSubField": "Ajouter un champ",
@@ -2315,9 +2322,11 @@
         "label": "Localisé",
         "hint": "Les éditeurs remplissent ce champ une fois par langue de contenu. Gérez-les dans <languages>Langues du contenu</languages>."
       },
-      "localizedBlockedSubField": "Les sous-champs d’un répéteur ne peuvent pas être localisés.",
+      "localizedBlockedContainer": "Ce groupe ou répéteur est confidentiel ou restreint : ses sous-champs ne peuvent donc pas être localisés.",
       "localizedBlockedClassification": "Les champs confidentiels et restreints sont stockés chiffrés ou hachés : ils ne peuvent donc pas être localisés.",
-      "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut."
+      "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut.",
+      "localizedDisableWarningSubField": "Les traductions existantes restent stockées. Une entrée qui en contient ne peut pas être enregistrée tant que vous n'avez pas remplacé la valeur de ce sous-champ ou réactivé la localisation.",
+      "localizedSubFields": "Sous-champs localisés"
     },
     "policies": {
       "classification": "Classification des données",
@@ -2401,6 +2410,34 @@
         "state": "Statut"
       }
     },
+    "presets": {
+      "title": "Groupes prêts à l’emploi",
+      "image": {
+        "name": "Image avec texte alternatif",
+        "description": "Une image avec son texte alternatif, sa légende et ses crédits",
+        "label": "Image principale",
+        "imageLabel": "Image",
+        "altLabel": "Texte alternatif",
+        "altHint": "Décrivez l’image pour les personnes qui ne peuvent pas la voir.",
+        "captionLabel": "Légende",
+        "creditsLabel": "Crédits"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titre, description et image de partage pour les moteurs de recherche",
+        "label": "SEO",
+        "titleLabel": "Titre",
+        "descriptionLabel": "Description",
+        "imageLabel": "Image de partage"
+      },
+      "cta": {
+        "name": "Bouton",
+        "description": "Le libellé d’un bouton et l’adresse qu’il ouvre",
+        "label": "Bouton",
+        "labelLabel": "Libellé",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Texte",
       "richtext": "Texte enrichi",
@@ -2411,7 +2448,8 @@
       "tags": "Tags",
       "file": "Fichier / Médias",
       "relation": "Relation",
-      "repeater": "Répéteur"
+      "repeater": "Répéteur",
+      "group": "Groupe"
     },
     "delete": {
       "title": "Supprimer « {{label}} » ?",
@@ -2487,6 +2525,7 @@
         "displayName": "ce champ est le nom affiché du type de contenu.",
         "displayNameLink": "Choisir un autre champ →",
         "repeater": "les champs répéteur ne peuvent pas changer de type.",
+        "group": "les champs groupe ne peuvent pas changer de type.",
         "multiRelation": "une relation multiple vit dans une table de jonction : il n’y a donc pas de colonne dont changer le type.",
         "localized": "ce champ est localisé. Désactivez d’abord la localisation, puis changez le type."
       },

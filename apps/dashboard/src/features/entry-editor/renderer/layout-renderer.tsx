@@ -3,10 +3,10 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
-import type { FormLayout, Branch } from "@beechcms/core"
+import type { FormLayout, Branch, LocaleConfig } from "@beechcms/core"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TabSections } from "./layout-elements"
-import type { LocalizedFieldState } from "../lib/localized-form"
+import type { LocalizedFieldState } from "@/lib/localized-value"
 
 /** Dictionary mapping schema branch IDs to their corresponding Branch configuration. */
 export interface RendererBranchMap {
@@ -14,10 +14,12 @@ export interface RendererBranchMap {
 }
 
 /**
- * Content-localization context for the renderer. Present only when the entry's seed has localized branches and the
- * project has two or more content languages; absent, every field renders exactly as before.
+ * Content-localization context for the renderer. Present when the entry's seed has localized content, at any depth;
+ * absent, every field renders exactly as before.
  */
 export interface RendererLocalization {
+  /** The project's content languages, for the sub-fields of composites. */
+  readonly config: LocaleConfig
   /** The locale every localized field currently shows and edits. */
   readonly activeLocale: string
   /** Localized branch aliases → their state in the active locale. Aliases absent here are not localized. */

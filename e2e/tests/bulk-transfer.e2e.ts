@@ -10,7 +10,7 @@
  * synchronous inline queue) across real chunk continuations at volume, and the dashboard's
  * polling renders it through to `completed` — partial failures included — with the successful
  * rows readable back through the real API. It imports against `posts`, the richest canonical
- * seed (10 branches: text/richtext/number/file/tags/3 relations), not the trivial single-field
+ * seed (13 branches: text/richtext/number/file/tags/3 relations/group/repeater), not the trivial single-field
  * `categories`, so this is also the only tier proving the wizard survives a schema with that
  * shape end to end. The export menu and the wizard's CSV-disable state are covered alongside it
  * because both are driven by a seed fetched from the real API rather than a hand-rolled fixture —
@@ -32,7 +32,7 @@ test.afterEach(async ({ page }) => {
 })
 
 const POSTS_CSV_DISABLED_TEXT =
-  'CSV disabled: body, tags, author_id, category_id, related_posts, priority cannot be represented as flat columns'
+  'CSV disabled: body, tags, author_id, category_id, related_posts, priority, cover, gallery cannot be represented as flat columns'
 
 test.describe('bulk transfer — export', () => {
   test('exporting the categories seed as NDJSON downloads a real file from the export endpoint', async ({ page }) => {

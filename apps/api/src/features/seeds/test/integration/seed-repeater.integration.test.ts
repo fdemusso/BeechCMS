@@ -201,7 +201,7 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
       expect(table).toBeNull()
     })
 
-    it('rejects a localized repeater sub-field with 422 Fatal 17 and creates no table', async () => {
+    it('rejects a localized number sub-field with 422 Fatal 17 and creates no table', async () => {
       const response = await admin.post('/api/seeds', {
         slug: 'loc_rep',
         label: 'Localized Repeater',
@@ -213,7 +213,7 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
             type: 'repeater',
             label: 'Items',
             fields: [
-              { id: 'br_sub1', alias: 'name', type: 'text', label: 'Name', localized: true },
+              { id: 'br_sub1', alias: 'name', type: 'number', label: 'Name', localized: true },
             ],
           },
         ],
@@ -282,6 +282,39 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
 
       const table = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='content_negative_bounds'").first()
       expect(table).toBeNull()
+    })
+  })
+
+  describe('PATCH /api/seeds/:slug/branches/:branchId/retype — group', () => {
+    it('refuses to retype a group branch with 422 and leaves the stored definition unchanged', async () => {
+      const created = await admin.post('/api/seeds', {
+        slug: 'group_retype',
+        label: 'Group Retype',
+        displayNameAlias: 'title',
+        branches: [
+          { alias: 'title', type: 'text', label: 'Title' },
+          {
+            alias: 'cover',
+            type: 'group',
+            label: 'Cover',
+            fields: [{ alias: 'alt', type: 'text', label: 'Alt' }],
+          },
+        ],
+      })
+      expect(created.status).toBe(201)
+      const before = await storedDefinition('group_retype')
+      const cover = before.branches.find(branch => branch.alias === 'cover')!
+
+      const response = await admin.patch(`/api/seeds/group_retype/branches/${cover.id}/retype`, {
+        newType: 'json',
+        confirm: 'group_retype.cover',
+      })
+
+      expect(response.status).toBe(422)
+      const body = await response.json<{ type: string }>()
+      expect(body.type).toContain('retype-not-supported')
+      const after = await storedDefinition('group_retype')
+      expect(after).toEqual(before)
     })
   })
 })

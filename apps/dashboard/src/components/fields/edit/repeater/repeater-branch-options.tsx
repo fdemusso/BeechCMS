@@ -4,7 +4,7 @@
 
 import { useId, useState, type ComponentType, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { LOCALIZABLE_BRANCH_TYPES, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
+import { LOCALIZABLE_BRANCH_TYPES, isCompositeBranch, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
 import { ChevronDown, ChevronUp, Filter, Globe, HelpCircle, Key, Lock, Search, Shield, SortAsc, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -367,21 +367,31 @@ export function TagOptionsForm({ branch, onChange }: TagOptionsFormProps) {
 }
 
 /**
- * Properties for the {@link RepeaterOptionsForm} component.
+ * Properties for the {@link CompositeOptionsForm} component.
  */
-export interface RepeaterOptionsFormProps {
-  /** The current branch definition containing repeater field layout. */
+export interface CompositeOptionsFormProps {
+  /** The current branch definition containing the sub-field layout. */
   branch: Branch
-  /** Callback triggered when any repeater option or subfield layout changes. */
+  /** Callback triggered when any item bound or subfield layout changes. */
   onChange: (updated: Branch) => void
-  /** If true, indicates this repeater is a nested subfield (depth restricted). */
+  /** If true, indicates this composite is a nested subfield (depth restricted). */
   subField?: boolean
+  /** Whether the parent table has no entries; sub-fields need it for the localization warning. */
+  tableEmpty?: boolean
+  /** Opens the content-language settings from a sub-field's Localized hint. */
+  onOpenLanguages?: () => void
 }
 
 /**
- * Form fragment for editing min/max limitations and child fields for repeaters.
+ * Form fragment for editing the sub-fields of a repeater or group; item bounds for a repeater.
  */
-export function RepeaterOptionsForm({ branch, onChange, subField }: RepeaterOptionsFormProps) {
+export function CompositeOptionsForm({
+  branch,
+  onChange,
+  subField,
+  tableEmpty,
+  onOpenLanguages,
+}: CompositeOptionsFormProps) {
   const { t } = useTranslation()
   const uid = useId()
 
@@ -393,27 +403,31 @@ export function RepeaterOptionsForm({ branch, onChange, subField }: RepeaterOpti
 
   return (
     <div className="space-y-2 rounded-[calc(var(--radius-control)+9px)] border p-2">
-      <p className="px-1 text-xs font-medium">{t("seedBuilder.branchEditor.repeaterFields")}</p>
-      <div className="grid grid-cols-2 gap-2">
-        <div className="space-y-1">
-          <Label htmlFor={`${uid}-minItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.minItems")}</Label>
-          <Input id={`${uid}-minItems`}
-            type="number"
-            min={0}
-            value={branch.minItems ?? ""}
-            onChange={e => set("minItems", e.target.value ? +e.target.value : undefined)}
-          />
+      <p className="px-1 text-xs font-medium">
+        {t(branch.type === "group" ? "seedBuilder.branchEditor.groupFields" : "seedBuilder.branchEditor.repeaterFields")}
+      </p>
+      {branch.type === "repeater" && (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-minItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.minItems")}</Label>
+            <Input id={`${uid}-minItems`}
+              type="number"
+              min={0}
+              value={branch.minItems ?? ""}
+              onChange={e => set("minItems", e.target.value ? +e.target.value : undefined)}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor={`${uid}-maxItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.maxItems")}</Label>
+            <Input id={`${uid}-maxItems`}
+              type="number"
+              min={0}
+              value={branch.maxItems ?? ""}
+              onChange={e => set("maxItems", e.target.value ? +e.target.value : undefined)}
+            />
+          </div>
         </div>
-        <div className="space-y-1">
-          <Label htmlFor={`${uid}-maxItems`} className="px-1 text-xs">{t("seedBuilder.branchEditor.maxItems")}</Label>
-          <Input id={`${uid}-maxItems`}
-            type="number"
-            min={0}
-            value={branch.maxItems ?? ""}
-            onChange={e => set("maxItems", e.target.value ? +e.target.value : undefined)}
-          />
-        </div>
-      </div>
+      )}
       <FieldEditRepeater
         branch={{
           id: `${branch.id}_subfields`,
@@ -423,7 +437,13 @@ export function RepeaterOptionsForm({ branch, onChange, subField }: RepeaterOpti
           repeater: {
             itemKind: "branch",
             itemLabel: t("seedBuilder.branchEditor.addSubField"),
-            branchItemContext: { activeSeedsForRelation: [], subField: true },
+            branchItemContext: {
+              activeSeedsForRelation: [],
+              subField: true,
+              container: branch,
+              tableEmpty,
+              onOpenLanguages,
+            },
           },
         } as unknown as Branch}
         value={branch.fields ?? []}
@@ -473,7 +493,7 @@ export function PoliciesOptionsForm({
 
   const effective = resolvePolicies(branch)
 
-  const isRepeater = branch.type === "repeater"
+  const isComposite = isCompositeBranch(branch)
   const isRestricted = effective.classification === "restricted"
   const isConfidential = effective.classification === "confidential"
   const isInternal = effective.classification === "internal"
@@ -499,8 +519,8 @@ export function PoliciesOptionsForm({
 
   function isPolicyDisabled(pol: "search" | "filter" | "sort" | "public"): boolean {
     if (isRestricted) return true
-    if (pol === "search" || pol === "sort") return isRepeater || isConfidential
-    if (pol === "filter") return isRepeater
+    if (pol === "search" || pol === "sort") return isComposite || isConfidential
+    if (pol === "filter") return isComposite
     if (pol === "public") return isConfidential || isInternal
     return false
   }
@@ -685,8 +705,8 @@ export interface LocalizedOptionsFormProps {
   branch: Branch
   /** Fired with the updated branch. */
   onChange: (updated: Branch) => void
-  /** True for a repeater sub-field (never localizable). */
-  subField?: boolean
+  /** The group or repeater `branch` is a sub-field of; its storage decides whether it can be localized. */
+  container?: Branch
   /** True when the branch is already persisted (its column exists). */
   isExisting: boolean
   /** False when the seed's table already has entries. */
@@ -696,14 +716,15 @@ export interface LocalizedOptionsFormProps {
 }
 
 /**
- * The "Localized" toggle. Shown only for text, richtext and json branches; disabled, with the reason, on repeater
- * sub-fields and on confidential / restricted fields. Turning it off is metadata-only (translations stay stored), so
- * unchecking a persisted branch of a table with entries warns that the field shows raw text until re-enabled.
+ * The "Localized" toggle. Shown only for text, richtext and json branches; disabled, with the reason, on
+ * confidential / restricted fields and on the sub-fields of such a group or repeater. Turning it off is
+ * metadata-only (translations stay stored), so unchecking a persisted branch of a table with entries warns about
+ * what happens to them until it is re-enabled.
  */
 export function LocalizedOptionsForm({
   branch,
   onChange,
-  subField = false,
+  container,
   isExisting,
   tableEmpty = true,
   onOpenLanguages,
@@ -713,7 +734,7 @@ export function LocalizedOptionsForm({
 
   if (!LOCALIZABLE_BRANCH_TYPES.has(branch.type)) return null
 
-  const blocker = localizationBlocker(branch, subField)
+  const blocker = localizationBlocker(branch, container)
   const checkboxId = `localized-${branch.id}`
 
   function handleToggle(checked: boolean) {
@@ -736,7 +757,7 @@ export function LocalizedOptionsForm({
       }}
     />
   )
-  if (blocker === "sub-field") hint = t("seedBuilder.branchEditor.localizedBlockedSubField")
+  if (blocker === "container-classification") hint = t("seedBuilder.branchEditor.localizedBlockedContainer")
   if (blocker === "classification") hint = t("seedBuilder.branchEditor.localizedBlockedClassification")
 
   return (
@@ -753,7 +774,9 @@ export function LocalizedOptionsForm({
       <p className="text-xs text-muted-foreground">{hint}</p>
       {showDisableWarning && (
         <p role="status" className="text-xs text-status-warning-foreground">
-          {t("seedBuilder.branchEditor.localizedDisableWarning")}
+          {t(container
+            ? "seedBuilder.branchEditor.localizedDisableWarningSubField"
+            : "seedBuilder.branchEditor.localizedDisableWarning")}
         </p>
       )}
     </div>

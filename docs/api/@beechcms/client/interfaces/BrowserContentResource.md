@@ -4,9 +4,13 @@
 
 [BeechCMS](../../../index.md) / [@beechcms/client](../index.md) / BrowserContentResource
 
-# Interface: BrowserContentResource&lt;TRow&gt;
+# ~~Interface: BrowserContentResource&lt;TRow&gt;~~
 
 Browser Client Content Resource: Strictly Read-Only (no create/update).
+
+## Deprecated
+
+Unused: `BeechBrowserClient.collection()` returns a `FluentQuery`. Removed in the next breaking release.
 
 ## Type Parameters
 
@@ -16,7 +20,7 @@ Browser Client Content Resource: Strictly Read-Only (no create/update).
 
 ## Methods
 
-### get()
+### ~~get()~~
 
 > **get**(`selector`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
 
@@ -36,7 +40,7 @@ Browser Client Content Resource: Strictly Read-Only (no create/update).
 
 ***
 
-### list()
+### ~~list()~~
 
 > **list**(`query?`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Listable`](../type-aliases/Listable.md)&lt;`TRow`&gt;&gt;&gt;
 

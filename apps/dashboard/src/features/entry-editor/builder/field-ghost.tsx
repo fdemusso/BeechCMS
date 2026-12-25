@@ -4,7 +4,7 @@
 
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { resolvePolicies, type Branch } from '@beechcms/core'
+import { SUBFIELD_DISALLOWED_TYPES, resolvePolicies, type Branch } from '@beechcms/core'
 import { Calendar as CalendarIcon, Plus, Trash2, Upload } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { GripDots } from '@/components/ui/grip-dots'
@@ -187,6 +187,25 @@ function RepeaterGhost({ branch }: { readonly branch: Branch }) {
   )
 }
 
+/** Group: the panel of {@link GroupEdit} with a labelled ghost per sub-field. */
+function GroupGhost({ branch }: { readonly branch: Branch }) {
+  const subFields = (branch.fields ?? []).filter((sub) => !SUBFIELD_DISALLOWED_TYPES.has(sub.type))
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-card p-3">
+      {subFields.length > 0 ? (
+        subFields.map((sub) => (
+          <div key={sub.id} className="space-y-2">
+            <Label className="text-xs">{sub.label || sub.alias}</Label>
+            {ghostFor(sub)}
+          </div>
+        ))
+      ) : (
+        <GhostInput />
+      )}
+    </div>
+  )
+}
+
 /**
  * The builder's preview of one field's editor. Restricted (hashed) fields and single relations keep their
  * real editor, which is already cheap and shows its own placeholder.
@@ -213,6 +232,8 @@ function ghostFor(branch: Branch): React.ReactNode {
       return <BooleanGhost />
     case 'repeater':
       return <RepeaterGhost branch={branch} />
+    case 'group':
+      return <GroupGhost branch={branch} />
     case 'date':
       return <GhostInput trailing={<CalendarIcon className="size-4" />} />
     case 'number':

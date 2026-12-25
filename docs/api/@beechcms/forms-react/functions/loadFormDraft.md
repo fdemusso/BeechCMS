@@ -6,7 +6,7 @@
 
 # Function: loadFormDraft()
 
-> **loadFormDraft**&lt;`TValues`&gt;(`seedSlug`): `Partial`&lt;`TValues`&gt; \| `null`
+> **loadFormDraft**&lt;`TValues`&gt;(`seedSlug`, `options?`): `Partial`&lt;`TValues`&gt; \| `null`
 
 ## Type Parameters
 
@@ -19,6 +19,12 @@
 ### seedSlug
 
 `string`
+
+### options?
+
+#### now?
+
+`number`
 
 ## Returns
 

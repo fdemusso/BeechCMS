@@ -46,7 +46,7 @@ export interface ContractBranch {
   maxItems?: number
   /** Present only when true: the dictionary shape is part of the public contract (`?lang=all`, writes). */
   localized?: boolean
-  /** Repeater sub-fields, same projection, recursively. */
+  /** Repeater and group sub-fields, same projection, recursively. */
   fields?: ContractBranch[]
 }
 

@@ -2108,6 +2108,11 @@
     "relation": {
       "moreItems": "{{count}} more"
     },
+    "group": {
+      "empty": "No sub-fields",
+      "filledCount_one": "{{count}} field filled",
+      "filledCount_other": "{{count}} fields filled"
+    },
     "repeater": {
       "addItem": "Add item",
       "removeItem": "Remove item",
@@ -2235,6 +2240,7 @@
       "hint": "Hint",
       "hintPlaceholder": "Help text under the field",
       "issues": {
+        "subFields": "Incomplete sub-fields",
         "alias": "Invalid alias",
         "reserved": "Reserved alias",
         "duplicate": "Duplicate alias",
@@ -2252,6 +2258,7 @@
       "label": "Label",
       "labelPlaceholder": "Field label",
       "repeaterFields": "Repeater fields",
+      "groupFields": "Group fields",
       "minItems": "Minimum items",
       "maxItems": "Maximum items",
       "addSubField": "Add field",
@@ -2300,9 +2307,11 @@
         "label": "Localized",
         "hint": "Editors fill this field once per content language. Manage them in <languages>Content languages</languages>."
       },
-      "localizedBlockedSubField": "Repeater sub-fields can't be localized.",
+      "localizedBlockedContainer": "This group or repeater is confidential or restricted, so its sub-fields can't be localized.",
       "localizedBlockedClassification": "Confidential and restricted fields are stored encrypted or hashed, so they can't be localized.",
-      "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text."
+      "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text.",
+      "localizedDisableWarningSubField": "Existing translations stay stored. An entry that has them can't be saved until you replace this sub-field's value or turn localization back on.",
+      "localizedSubFields": "Localized sub-fields"
     },
     "policies": {
       "classification": "Data classification",
@@ -2386,6 +2395,34 @@
         "state": "Status"
       }
     },
+    "presets": {
+      "title": "Ready-made groups",
+      "image": {
+        "name": "Image with alt text",
+        "description": "An image with its alt text, caption and credits",
+        "label": "Main image",
+        "imageLabel": "Image",
+        "altLabel": "Alt text",
+        "altHint": "Describe the image for people who cannot see it.",
+        "captionLabel": "Caption",
+        "creditsLabel": "Credits"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Title, description and sharing image for search engines",
+        "label": "SEO",
+        "titleLabel": "Title",
+        "descriptionLabel": "Description",
+        "imageLabel": "Sharing image"
+      },
+      "cta": {
+        "name": "Button",
+        "description": "A button label and the address it opens",
+        "label": "Button",
+        "labelLabel": "Label",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Text",
       "richtext": "Rich text",
@@ -2396,7 +2433,8 @@
       "tags": "Tags",
       "file": "File / Media",
       "relation": "Relation",
-      "repeater": "Repeater"
+      "repeater": "Repeater",
+      "group": "Group"
     },
     "delete": {
       "title": "Delete \"{{label}}\"?",
@@ -2472,6 +2510,7 @@
         "displayName": "this field is the display name of the content type.",
         "displayNameLink": "Choose another field →",
         "repeater": "repeater fields cannot be retyped.",
+        "group": "group fields cannot be retyped.",
         "multiRelation": "a multi-relation lives in a junction table, so there is no column to retype.",
         "localized": "this field is localized. Turn localization off first, then retype."
       },

@@ -120,7 +120,7 @@ Automations react to `create`, `update`, `delete`, or `cron` schedules using rec
 - Manage them in the dashboard, via the REST API ([Automations API](/reference/automations-api)), or from an agent script (`beech.automations.list`, `get`, `create`, `update`, `toggle`, `delete`).
 - Writing automations via an agent script follows the approval policy (`publish` requires approval in `production`; `delete` is `destructive` in all environments).
 - **Important limits** (for rules that exceed these, use **Lifecycle hooks** or **Custom endpoints**):
-  - `edit_field` only updates the **triggering entry** itself (cannot update a parent or sibling seed) and refuses localized fields.
+  - `edit_field` only updates the **triggering entry** itself (cannot update a parent or sibling seed) and refuses localized fields, including groups and repeaters with localized sub-fields.
   - `send_mail.to` supports <span v-pre>`\{\{...\}\}`</span> placeholders (for example <span v-pre>`\{\{this.email\}\}`</span>), whereas `webhook.url` must be a static `https://` URL.
   - `create_entry.field_map` maps field names or literal strings (no <span v-pre>`\{\{...\}\}`</span> template interpolation) and always creates entries with status `'draft'`.
   - Templates support field access and collection aggregates (`count`, `sum`, `avg`, `min`, `max`, `pluck`), **not** arithmetic (`+`, `-`, `*`, `/`).

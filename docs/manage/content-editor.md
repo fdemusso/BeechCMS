@@ -161,6 +161,7 @@ BeechCMS dynamically builds the form based on the Seed:
 - **Dropdowns & Selectors**: Choose from predefined options (e.g., `free`, `pro`, `enterprise`) in a menu where each option has a colored dot. A single-choice field replaces the value; a multiple-choice field adds a chip per pick. A gray dashed chip marks a stored value that is no longer among the options: remove or replace it before saving, otherwise the save is rejected.
 - **Date Pickers**: Select specific dates and times with a visual calendar.
 - **Relations**: If a Fruit links to another Seed (for example, linking a Support Ticket or Subscription to a specific *Cliente*), search and select the related record from the autocomplete dropdown.
+- **Groups, Lists & Translated Fields**: A group, such as an image with its alt text, is one block of labelled fields: leave it all empty to skip it, and once you fill one of them the required ones must be filled too. A list repeats such a block in rows you can add, remove and reorder. A translated field is edited one language at a time with the **Content language** switcher.
 
 <p align="center">
   <img src="/images/editor-form-fields.png" alt="Content Entry Editor Form" style="width: 100%; max-width: 820px; margin: 16px 0; border-radius: 8px;" />
@@ -341,7 +342,7 @@ Before hitting **Publish**, run through this quick quality checklist:
 
 - [ ] **Title & Headings**: Are headings formatted logically (`H2` -> `H3`)?
 - [ ] **Slug**: Is the URL slug clean, lowercase, and hyphenated (e.g., `summer-product-update`)?
-- [ ] **Images & Alt Text**: Are cover images uploaded and high resolution?
+- [ ] **Images & Alt Text**: Are cover images uploaded and high resolution, and does the alt text describe each one?
 - [ ] **Links**: Do all external links work and use `https://`?
 - [ ] **Relations**: Are all related records (like authors, categories, or clients) selected?
 - [ ] **Preview & Proofread**: Have you read through the text once more for typos?

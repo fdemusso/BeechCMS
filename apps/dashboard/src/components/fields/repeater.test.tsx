@@ -2,14 +2,36 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from "vitest"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { useState, type ComponentProps } from "react"
+import type { DragEndEvent } from "@dnd-kit/core"
+import { beforeEach, describe, it, expect, vi } from "vitest"
+
+vi.mock("@/lib/upload", () => ({ uploadFile: vi.fn() }))
+
+// jsdom has no layout, so a pointer drag cannot be simulated: the handler is captured and called directly.
+const dnd = vi.hoisted(() => ({ onDragEnd: undefined as ((event: DragEndEvent) => void) | undefined }))
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>()
+  return {
+    ...actual,
+    DndContext: (props: ComponentProps<typeof actual.DndContext>) => {
+      dnd.onDragEnd = props.onDragEnd
+      return <actual.DndContext {...props} />
+    },
+  }
+})
+
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react"
 import { FieldEditRepeater } from "@/components/fields/edit/repeater"
 import { BranchItemRow } from "@/components/fields/edit/repeater/repeater-branch-item"
 import { GenericItemRow } from "@/components/fields/edit/repeater/repeater-generic-item"
 import { RepeaterDisplay } from "@/components/fields/display/repeater"
 import { getEditComponent, getDisplayComponent } from "@/components/fields"
 import type { Branch } from "@beechcms/core"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
+import { uploadFile } from "@/lib/upload"
+
+beforeEach(() => vi.clearAllMocks())
 
 const repeaterBranch = {
   id: "br_branches",
@@ -177,25 +199,35 @@ describe("GenericItemRow", () => {
     expect(onRemove).toHaveBeenCalled()
   })
 
-  it("does not render disallowed sub-types (relation/file/nested repeater)", () => {
-    const disallowed: Branch[] = [
+  it("renders a file sub-field with the media editor and skips relation, repeater and group", () => {
+    const mixed: Branch[] = [
       ...subBranches,
       { id: "br_rel", alias: "related", label: "Related", type: "relation", targetSeed: "tags" } as Branch,
       { id: "br_file", alias: "asset", label: "Asset", type: "file" } as Branch,
       { id: "br_nested", alias: "nested", label: "Nested", type: "repeater", fields: [] } as Branch,
+      { id: "br_group", alias: "block", label: "Block", type: "group", fields: [] } as Branch,
     ]
+
     render(
-      <GenericItemRow
-        id="item-0"
-        subBranches={disallowed}
-        value={{ question: "Why?", done: false }}
-        onChange={vi.fn()}
-        onRemove={vi.fn()}
-      />
+      <GenericItemRow id="item-0" subBranches={mixed} value={{ question: "Why?", done: false }} onChange={vi.fn()} onRemove={vi.fn()} />
     )
+
+    expect(screen.getByText("Asset")).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/link/i)).toBeInTheDocument()
     expect(screen.queryByText("Related")).not.toBeInTheDocument()
-    expect(screen.queryByText("Asset")).not.toBeInTheDocument()
     expect(screen.queryByText("Nested")).not.toBeInTheDocument()
+    expect(screen.queryByText("Block")).not.toBeInTheDocument()
+  })
+
+  it("marks a requiredOnCreate sub-field with the required sign", () => {
+    const required: Branch[] = [{ ...subBranches[0], requiredOnCreate: true }, subBranches[1]]
+
+    render(
+      <GenericItemRow id="item-0" subBranches={required} value={{}} onChange={vi.fn()} onRemove={vi.fn()} />
+    )
+
+    expect(screen.getByText("Question").closest("label")!.querySelector("svg")).not.toBeNull()
+    expect(screen.getAllByText("Done")[0].closest("label")!.querySelector("svg")).toBeNull()
   })
 })
 
@@ -255,7 +287,21 @@ describe("FieldEditRepeater (itemKind: fields)", () => {
     const onChange = vi.fn()
     render(<FieldEditRepeater branch={repeaterBranch} value={[]} onChange={onChange} />)
     fireEvent.click(screen.getByRole("button", { name: /add item/i }))
-    expect(onChange).toHaveBeenCalledWith([{ question: "", answer: "" }])
+    expect(onChange).toHaveBeenCalledWith([{ _id: expect.any(String), question: "", answer: "" }])
+  })
+
+  it("keeps a row's _id through an edit and a move", () => {
+    const changes = vi.fn()
+    function Harness() {
+      const [value, setValue] = useState<unknown>([{ _id: "anna", question: "Anna" }, { _id: "marco", question: "Marco" }])
+      return <FieldEditRepeater branch={repeaterBranch} value={value} onChange={(next) => { setValue(next); changes(next) }} />
+    }
+    render(<Harness />)
+    fireEvent.change(screen.getByDisplayValue("Marco"), { target: { value: "Marco R." } })
+
+    act(() => dnd.onDragEnd?.({ active: { id: "marco" }, over: { id: "anna" } } as DragEndEvent))
+
+    expect(changes).toHaveBeenLastCalledWith([{ _id: "marco", question: "Marco R." }, { _id: "anna", question: "Anna" }])
   })
 })
 
@@ -327,7 +373,7 @@ describe("BranchItemRow as a repeater sub-field (subField=true)", () => {
     expect(aliasInput.readOnly).toBe(false)
   })
 
-  it("does not offer relation/file/repeater as sub-field types", () => {
+  it("offers file among the sub-field types and not relation, repeater or group", () => {
     render(
       <BranchItemRow
         branch={{ ...subFieldBranch, id: "br_new_1" }}
@@ -337,11 +383,14 @@ describe("BranchItemRow as a repeater sub-field (subField=true)", () => {
         onRemove={vi.fn()}
       />
     )
+
     fireEvent.click(screen.getAllByRole("button")[1])
     fireEvent.click(screen.getAllByRole("combobox")[0])
+
+    expect(screen.getByText("File / Media")).toBeInTheDocument()
     expect(screen.queryByText("Relation")).not.toBeInTheDocument()
-    expect(screen.queryByText("File / Media")).not.toBeInTheDocument()
     expect(screen.queryByText("Repeater")).not.toBeInTheDocument()
+    expect(screen.queryByText("Group")).not.toBeInTheDocument()
   })
 
   it("does not show the Policies section", () => {
@@ -446,5 +495,173 @@ describe("BranchItemRow with branch.type === 'repeater'", () => {
     const [, maxItemsInput] = screen.getAllByRole("spinbutton") as HTMLInputElement[]
     fireEvent.change(maxItemsInput, { target: { value: "" } })
     expect(onChange).toHaveBeenLastCalledWith({ ...repeaterBranch, maxItems: undefined })
+  })
+})
+
+// ─── group branch + repeater content errors ───────────────────────────────────
+
+describe("BranchItemRow with branch.type === 'group'", () => {
+  const groupBranch = { id: "br_new_g", alias: "cover", label: "Cover", type: "group", fields: [] } as unknown as Branch
+
+  function renderRow(branch: Branch, onChange = vi.fn()) {
+    render(<BranchItemRow branch={branch} activeSeedsForRelation={[]} onChange={onChange} onRemove={vi.fn()} />)
+    fireEvent.click(screen.getAllByRole("button")[1])
+    return onChange
+  }
+
+  it("offers group among the top-level types of a new branch", () => {
+    renderRow({ ...groupBranch, type: "text" } as Branch)
+
+    fireEvent.click(screen.getAllByRole("combobox")[0])
+
+    expect(screen.getByText("Group")).toBeInTheDocument()
+  })
+
+  it("shows the sub-field editor without the min and max inputs", () => {
+    renderRow(groupBranch)
+
+    expect(screen.getByText("Group fields")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /add field/i })).toBeInTheDocument()
+    expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument()
+  })
+
+  it("switching a new branch from repeater to group keeps fields and drops minItems and maxItems", () => {
+    const sub = { id: "br_new_s", alias: "alt", label: "Alt", type: "text" } as Branch
+    const repeater = { ...groupBranch, type: "repeater", fields: [sub], minItems: 1, maxItems: 4 } as Branch
+    const onChange = renderRow(repeater)
+
+    fireEvent.click(screen.getAllByRole("combobox")[0])
+    fireEvent.click(screen.getByRole("option", { name: "Group" }))
+
+    const updated = onChange.mock.calls[0][0] as Branch
+    expect(updated.type).toBe("group")
+    expect(updated.fields).toEqual([sub])
+    expect(updated).not.toHaveProperty("minItems")
+    expect(updated).not.toHaveProperty("maxItems")
+  })
+
+  it("switching a new branch from group to text drops fields", () => {
+    const sub = { id: "br_new_s", alias: "alt", label: "Alt", type: "text" } as Branch
+    const onChange = renderRow({ ...groupBranch, fields: [sub] } as Branch)
+
+    fireEvent.click(screen.getAllByRole("combobox")[0])
+    fireEvent.click(screen.getByRole("option", { name: "Text" }))
+
+    const updated = onChange.mock.calls[0][0] as Branch
+    expect(updated.type).toBe("text")
+    expect(updated).not.toHaveProperty("fields")
+  })
+})
+
+describe("FieldEditRepeater content errors", () => {
+  const gallery = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches.find((branch) => branch.alias === "gallery")!
+
+  it("keeps the Alt text typed in a row while its image is still uploading", async () => {
+    let finishUpload!: (url: string) => void
+    vi.mocked(uploadFile).mockReturnValue(new Promise<string>((resolve) => { finishUpload = resolve }))
+    const onChange = vi.fn()
+    function Harness() {
+      const [value, setValue] = useState<unknown>([{}])
+      return <FieldEditRepeater branch={gallery} value={value} onChange={(next) => { setValue(next); onChange(next) }} />
+    }
+    render(<Harness />)
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "tree.png", { type: "image/png" })] } })
+    fireEvent.change(screen.getByText("Alt text").closest<HTMLElement>("div.space-y-2")!.querySelector("input")!, { target: { value: "A tree" } })
+
+    finishUpload("/api/media/abc.png")
+
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ alt: "A tree", image: "/api/media/abc.png" }]))
+  })
+
+  it("shows the [1].image error only in the second row", () => {
+    render(
+      <FieldEditRepeater branch={gallery} value={[{ image: "a" }, { image: "b" }]} onChange={vi.fn()} errors={{ "[1].image": "Image is required" }} />
+    )
+
+    const rows = screen.getAllByText("Image").map((label) => label.closest<HTMLElement>("div.rounded-lg")!)
+    expect(rows[0]).not.toHaveTextContent("Image is required")
+    expect(rows[1]).toHaveTextContent("Image is required")
+  })
+})
+
+describe("FieldEditRepeater (upload while rows change)", () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
+  const gallery = posts.branches.find((branch) => branch.alias === "gallery")!
+  const UPLOADED_URL = "/api/media/new.png"
+
+  /** Renders two rows, starts an upload in the second one and returns the handles to finish it. */
+  function startUploadInSecondRow() {
+    let finishUpload!: (url: string) => void
+    vi.mocked(uploadFile).mockReturnValue(new Promise<string>((resolve) => { finishUpload = resolve }))
+    const changes = vi.fn()
+    function Harness() {
+      const [value, setValue] = useState<unknown>([{ caption: "A" }, { caption: "B" }])
+      return <FieldEditRepeater branch={gallery} value={value} onChange={(next) => { setValue(next); changes(next) }} />
+    }
+    render(<Harness />)
+    fireEvent.change(document.querySelectorAll('input[type="file"]')[1]!, { target: { files: [new File(["x"], "tree.png", { type: "image/png" })] } })
+    return { changes, finishUpload }
+  }
+
+  it("writes the uploaded file to its own row after an earlier row is removed", async () => {
+    const { changes, finishUpload } = startUploadInSecondRow()
+
+    fireEvent.click(screen.getAllByRole("button", { name: /remove item/i })[0]!)
+    await act(async () => { finishUpload(UPLOADED_URL) })
+
+    expect(changes).toHaveBeenLastCalledWith([expect.objectContaining({ caption: "B" })])
+    expect(Object.values(changes.mock.lastCall![0][0])).toContain(UPLOADED_URL)
+  })
+
+  it("discards the uploaded file when its row is removed", async () => {
+    const { changes, finishUpload } = startUploadInSecondRow()
+
+    fireEvent.click(screen.getAllByRole("button", { name: /remove item/i })[1]!)
+    await act(async () => { finishUpload(UPLOADED_URL) })
+
+    expect(changes).toHaveBeenLastCalledWith([{ caption: "A" }])
+  })
+})
+
+describe("BranchItemRow of a repeater with a sub-field", () => {
+  const alt: Branch = { id: "br_13b", alias: "alt", label: "Alt text", type: "text" }
+
+  function renderOpenRows(sub: Branch) {
+    const onChange = vi.fn()
+    function Harness() {
+      const [branch, setBranch] = useState<Branch>({
+        id: "br_13", alias: "gallery", label: "Gallery", type: "repeater", fields: [sub],
+      })
+      return (
+        <BranchItemRow
+          branch={branch}
+          activeSeedsForRelation={[]}
+          onChange={(next) => { setBranch(next); onChange(next) }}
+          onRemove={vi.fn()}
+        />
+      )
+    }
+    render(<Harness />)
+    fireEvent.click(screen.getAllByRole("button")[1])
+    const subRowHeader = screen.getByText(sub.alias, { selector: "span" }).closest<HTMLElement>("div.p-3")!
+    fireEvent.click(within(subRowHeader).getAllByRole("button")[1])
+    return onChange
+  }
+
+  it("emits localized inside branch.fields when Localized is toggled on a sub-field", () => {
+    const onChange = renderOpenRows(alt)
+
+    fireEvent.click(screen.getByRole("switch", { name: "Localized" }))
+
+    expect((onChange.mock.lastCall![0] as Branch).fields).toEqual([{ ...alt, localized: true }])
+  })
+
+  it("removes localized when the type of a localized sub-field changes to number", () => {
+    const onChange = renderOpenRows({ ...alt, id: "br_new_1", localized: true })
+    fireEvent.click(screen.getAllByRole("combobox").at(-1)!)
+
+    fireEvent.click(screen.getByRole("option", { name: "Number" }))
+
+    expect((onChange.mock.lastCall![0] as Branch).fields).toEqual([{ ...alt, id: "br_new_1", type: "number" }])
   })
 })

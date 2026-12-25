@@ -430,7 +430,7 @@ describe('DDL', () => {
 
     it('deserializeFromDb parses a JSON array back into records', () => {
       const value = [{ question: 'Q1', answer: 'A1' }]
-      expect(deserializeFromDb(repeaterBranch, JSON.stringify(value))).toEqual(value)
+      expect(deserializeFromDb(repeaterBranch, JSON.stringify(value))).toEqual([{ _id: 'row-0', question: 'Q1', answer: 'A1' }])
     })
 
     it('deserializeFromDb coerces null/empty/invalid to []', () => {

@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import {
+  hasLocalizedSubFields,
   isLocalizedBranch,
   validateAndSanitizeSeedPayload,
   type AutomationAction,
@@ -32,6 +33,9 @@ export async function executeEditField(
   // translation. Refused until automations can merge per locale.
   if (branch && isLocalizedBranch(branch)) {
     throw new Error(`edit_field: field '${action.field}' is localized and cannot be set by an automation`)
+  }
+  if (branch && hasLocalizedSubFields(branch)) {
+    throw new Error(`edit_field: field '${action.field}' has localized sub-fields and cannot be set by an automation`)
   }
   const resolved = typeof action.value === 'string'
     ? interpolate(action.value, context, { escape: 'none' })

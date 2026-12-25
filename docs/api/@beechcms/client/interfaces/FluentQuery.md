@@ -16,7 +16,9 @@
 
 ### first()
 
-> **first**(`options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
+> **first**(`options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;`TRow` \| `null`&gt;&gt;
+
+First matching row, or `data: null` with `error: null` when nothing matches.
 
 #### Parameters
 
@@ -26,7 +28,25 @@
 
 #### Returns
 
-`Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
+`Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;`TRow` \| `null`&gt;&gt;
+
+***
+
+### firstOrError()
+
+> **firstOrError**(`options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;`TRow`&gt;&gt;
+
+Like `first()`, but an empty match is a 404 `not_found` problem in `error` (raised by the client, no request fails).
+
+#### Parameters
+
+##### options?
+
+[`RequestOptions`](RequestOptions.md)
+
+#### Returns
+
+`Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;`TRow`&gt;&gt;
 
 ***
 
@@ -85,17 +105,17 @@ Page size. The serializer caps it at the Public API maximum of 100.
 
 ### list()
 
-> **list**(`options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Listable`](../type-aliases/Listable.md)&lt;`TRow`&gt;&gt;&gt;
+> **list**(`options?`): `Promise`&lt;[`BeechListResult`](../type-aliases/BeechListResult.md)&lt;`TRow`&gt;&gt;
 
 #### Parameters
 
 ##### options?
 
-[`RequestOptions`](RequestOptions.md) & `object`
+[`ListOptions`](../type-aliases/ListOptions.md)
 
 #### Returns
 
-`Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Listable`](../type-aliases/Listable.md)&lt;`TRow`&gt;&gt;&gt;
+`Promise`&lt;[`BeechListResult`](../type-aliases/BeechListResult.md)&lt;`TRow`&gt;&gt;
 
 ***
 
@@ -194,6 +214,10 @@ Full-text keyword search across the seed's searchable branches.
 ### where()
 
 > **where**(`filter`): `this`
+
+Merges field filters per operator across chained calls.
+Throws `Error` synchronously when two calls pass different values for the same operator on the same field.
+Unknown filter operators throw `TypeError` at query serialization time (`.build()`, `.list()`, `.first()`).
 
 #### Parameters
 

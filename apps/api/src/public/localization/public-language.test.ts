@@ -78,6 +78,28 @@ describe('parseAcceptLanguage', () => {
 })
 
 describe('loadPublicLanguage', () => {
+  it('negotiates the language when the only localized field of the project is a sub-field', async () => {
+    const seed = {
+      slug: 'media',
+      label: 'Media',
+      displayNameAlias: 'title',
+      branches: [{
+        id: 'br_01', alias: 'cover', label: 'Cover', type: 'group',
+        fields: [{ id: 'br_02', alias: 'alt', label: 'Alt', type: 'text', localized: true }],
+      }],
+    } as unknown as Seed
+    const settings = { defaultLanguage: 'it', locales: ['it', 'en'], defaultLocale: 'it' } as SiteSettings
+
+    const result = await loadPublicLanguage({
+      registry: { all: () => [seed] },
+      settings: { getAll: vi.fn().mockResolvedValue(settings) },
+      lang: 'en',
+      acceptLanguage: undefined,
+    })
+
+    expect(result).toEqual({ ok: true, language: { mode: 'single', locale: 'en', config: { locales: ['it', 'en'], defaultLocale: 'it' } } })
+  })
+
   it('returns no language and reads no settings when no seed is localized', async () => {
     // Regression guard: a mono-lingual project must pay no extra D1 read per public request.
     const registry: Pick<ISeedRegistry, 'all'> = {

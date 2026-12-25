@@ -3,7 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from 'vitest'
-import { extractMediaKey, extractMediaKeysFromData, extractMediaKeysFromValue, rewriteWorkerMediaUrls } from './media-utils'
+import {
+  extractMediaKey,
+  extractMediaKeysFromData,
+  extractMediaKeysFromValue,
+  MEDIA_BEARING_BRANCH_TYPES,
+  rewriteWorkerMediaUrls,
+} from './media-utils'
 import type { Seed } from '@beechcms/core'
 
 const CDN_URL = 'https://cdn.example.com'
@@ -122,6 +128,52 @@ describe('extractMediaKeysFromData', () => {
       'slide1.png',
       'slide2.png',
     ])
+  })
+
+  const seedWithGroup = {
+    slug: 'pages',
+    displayNameAlias: 'title',
+    allowDrafts: true,
+    branches: [
+      {
+        id: 'br_cover',
+        alias: 'cover',
+        type: 'group',
+        fields: [
+          { id: 'br_img', alias: 'image', type: 'file' },
+          { id: 'br_alt', alias: 'alt', type: 'text' },
+        ],
+      },
+    ],
+  } as unknown as Seed
+
+  it('extracts the media key from the file sub-field of a deserialized group', () => {
+    const keys = extractMediaKeysFromData(seedWithGroup, { cover: { image: `${CDN_URL}/api/media/cover.png`, alt: 'A' } })
+
+    expect(keys).toEqual(['cover.png'])
+  })
+
+  it('extracts the media key from the file sub-field of a group read raw from DB', () => {
+    const keys = extractMediaKeysFromData(seedWithGroup, { cover: JSON.stringify({ image: `${CDN_URL}/api/media/cover.png` }) })
+
+    expect(keys).toEqual(['cover.png'])
+  })
+
+  it('ignores a text branch holding a media URL, so the filter does not widen', () => {
+    const seedWithText = {
+      slug: 'pages',
+      displayNameAlias: 'title',
+      allowDrafts: true,
+      branches: [{ id: 'br_note', alias: 'note', type: 'text' }],
+    } as unknown as Seed
+
+    const keys = extractMediaKeysFromData(seedWithText, { note: `${CDN_URL}/api/media/note.png` })
+
+    expect(keys).toEqual([])
+  })
+
+  it('MEDIA_BEARING_BRANCH_TYPES holds exactly file, json, repeater and group', () => {
+    expect([...MEDIA_BEARING_BRANCH_TYPES].sort()).toEqual(['file', 'group', 'json', 'repeater'])
   })
 
   it('safely handles malformed percent-encoded sequences in entry data without throwing URIError (issue #355)', () => {

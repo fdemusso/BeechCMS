@@ -8,11 +8,22 @@
  *
  * @see docs/media-engine.md
  */
-import type { Seed } from '@beechcms/core'
+import type { BranchType, Seed } from '@beechcms/core'
 
 /** Pattern per estrarre la chiave R2 da URL in formato /api/media/KEY */
 const MEDIA_URL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/
 const MEDIA_URL_GLOBAL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/g
+
+/**
+ * Branch types whose value can hold `/api/media/…` URLs.
+ * `richtext` stays out on purpose: including it would change the purge of existing seeds.
+ */
+export const MEDIA_BEARING_BRANCH_TYPES: ReadonlySet<BranchType> = new Set<BranchType>([
+  'file',
+  'json',
+  'repeater',
+  'group',
+])
 
 /** Decodes a key taken from a URL path, or `null` when it is not valid percent-encoding. */
 export function safeDecodeKey(rawKey: string): string | null {
@@ -91,7 +102,7 @@ function collectMediaKeysRecursive(value: unknown, collectedKeys: Set<string>): 
 
 /**
  * Estrae tutte le chiavi R2 dal data di un'entry.
- * Cerca nei campi `file` (stringa URL), `json` (array/oggetto con URL) e `repeater` (array di record).
+ * Cerca nei campi `file` (stringa URL), `json` (array/oggetto con URL), `repeater` (array di record) e `group` (oggetto).
  * Il data è in formato DB o deserializzato (chiavi = branch alias).
  *
  * @param seed - Schema del tipo di contenuto
@@ -104,7 +115,7 @@ export function extractMediaKeysFromData(
 ): string[] {
   const r2Keys = new Set<string>()
   for (const branch of seed.branches) {
-    if (branch.type !== 'file' && branch.type !== 'json' && branch.type !== 'repeater') continue
+    if (!MEDIA_BEARING_BRANCH_TYPES.has(branch.type)) continue
     const fieldValue = Object.hasOwn(entryData, branch.alias) ? entryData[branch.alias] : undefined
     if (fieldValue == null) continue
     collectMediaKeysRecursive(fieldValue, r2Keys)

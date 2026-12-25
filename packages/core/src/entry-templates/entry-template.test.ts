@@ -206,6 +206,47 @@ describe('openEntryTemplateValues', () => {
   })
 })
 
+describe('openEntryTemplateValues — localized sub-fields', () => {
+  const fields: Branch[] = [
+    { id: 'br_10', alias: 'image', label: 'Image', type: 'file' },
+    { id: 'br_11', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+  ]
+  const GALLERIES = defineSeed({
+    slug: 'galleries',
+    label: 'Gallery',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields },
+      { id: 'br_03', alias: 'shots', label: 'Shots', type: 'repeater', fields },
+    ] as Branch[],
+  })
+
+  it('drops an unregistered language from a group sub-field', async () => {
+    const stored: StoredEntryTemplateValues = { br_02: { v: { alt: { en: 'Shoe', de: 'Schuh' } } } }
+
+    const opened = await openEntryTemplateValues(GALLERIES, stored, privacy, ADMIN_VIEW)
+
+    expect(opened.values).toEqual({ cover: { alt: { en: 'Shoe' } } })
+  })
+
+  it('omits a group left without values after pruning', async () => {
+    const stored: StoredEntryTemplateValues = { br_02: { v: { alt: { de: 'Schuh' } } } }
+
+    const opened = await openEntryTemplateValues(GALLERIES, stored, privacy, ADMIN_VIEW)
+
+    expect(opened.values).toEqual({})
+  })
+
+  it('keeps a repeater row that lost its localized sub-field', async () => {
+    const stored: StoredEntryTemplateValues = { br_03: { v: [{ _id: 'a', alt: { de: 'Schuh' } }] } }
+
+    const opened = await openEntryTemplateValues(GALLERIES, stored, privacy, ADMIN_VIEW)
+
+    expect(opened.values).toEqual({ shots: [{ _id: 'a' }] })
+  })
+})
+
 describe('checkEntryTemplateValuesForUse', () => {
   const USE_OPTIONS = { idGenerator: undefined, localeConfig: LOCALES }
 
