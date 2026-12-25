@@ -15,6 +15,7 @@ import {
   localizedAliasesIn,
   mergeLocalizedFields,
   resolveLocalizedFields,
+  ambiguousRowIssues,
   resolveClassification,
   type Seed,
 } from '@beechcms/core'
@@ -186,7 +187,18 @@ const draftApp = new Hono<AppEnv>()
         repository.findById(seed, id),
         repository.getDraftUpdatedAt(seed, id),
       ])
-      draftData = mergeLocalizedFields(seed, { ...live, ...(pending ?? {}) }, validation.data, localeConfig)
+      const base = { ...live, ...(pending ?? {}) }
+      const rowIssues = ambiguousRowIssues(seed, base, bodyForData, localeConfig)
+      if (rowIssues.length > 0) {
+        return publicProblem(context, {
+          type: 'content-validation-failed',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Validation failed',
+          errors: rowIssues
+        })
+      }
+      draftData = mergeLocalizedFields(seed, base, validation.data, localeConfig)
       // This is a read-modify-write against `pending`: without a version guard, a concurrent draft
       // save landing in between would lose its translation silently. Fall back to the version we
       // merged against when the client sent no explicit guard, turning that race into a 409.

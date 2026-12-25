@@ -152,6 +152,7 @@ function moveItem(list: string[], from: number, to: number): string[] {
  */
 export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
   const { t } = useTranslation()
+  const domId = React.useId()
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = React.useState(false)
   const [isUploading, setIsUploading] = React.useState(false)
@@ -324,7 +325,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
       {/* Hidden file input */}
       <input
         ref={inputRef}
-        id={`${branch.alias}-file`}
+        id={`${domId}-file`}
         type="file"
         accept={IMAGE_ACCEPT}
         className="hidden"
@@ -356,7 +357,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Input
-              id={`${branch.alias}-url`}
+              id={`${domId}-url`}
               type="text"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}

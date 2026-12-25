@@ -7,6 +7,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { CardConfigDialog } from '@/features/shared'
 import { METADATA_SLOT_CAP } from '@beechcms/core'
 import type { Seed } from '@beechcms/core'
+import { CANONICAL_SEEDS } from '@beechcms/testing'
 
 const eligibleBranch = (id: string, alias: string, label: string, type = 'text') =>
   ({ id, alias, label, type, policies: {} }) as any
@@ -157,5 +158,35 @@ describe('CardConfigDialog', () => {
       )
       expect(openSubtitleOptions()).not.toContain('Tags')
     })
+  })
+})
+
+describe('CardConfigDialog with a group that holds an image', () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === 'posts')!
+  const MEDIA_PICKER = 0
+  const HEADER_PICKER = 1 // comboboxes render in order: media, header, subtitle
+
+  function openOptions(picker: number) {
+    fireEvent.click(screen.getAllByRole('combobox')[picker]!)
+    return screen.getAllByRole('option').map(o => o.textContent?.trim())
+  }
+
+  it('offers a group with an image in the Media picker', () => {
+    render(<CardConfigDialog open onClose={vi.fn()} seed={posts} config={undefined} onSave={vi.fn()} />)
+
+    const options = openOptions(MEDIA_PICKER)
+
+    expect(options).toContain('Cover')
+  })
+
+  it('does not offer a group with an image in the header picker or in the metadata toggles', () => {
+    render(<CardConfigDialog open onClose={vi.fn()} seed={posts} config={undefined} onSave={vi.fn()} />)
+    const toggles = screen.getAllByRole('button').map(b => b.textContent?.trim())
+
+    const options = openOptions(HEADER_PICKER)
+
+    expect(options).not.toContain('Cover')
+    expect(toggles).not.toContain('Cover')
+    expect(toggles).toContain('Title')
   })
 })

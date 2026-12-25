@@ -8,7 +8,8 @@
 
 > **buildSearchParams**(`query?`): `URLSearchParams`
 
-\{ status:'published', price:\{ gt:10 \} \} → \{ where:[\{field,op,value\}], logic \}
+`{ status:'published', price:{ gt:10 } } → { where:[{field,op,value}], logic }`.
+Throws `TypeError` synchronously when a filter contains an unknown operator.
 
 ## Parameters
 

@@ -7,6 +7,7 @@ import { renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createElement, type ReactNode } from "react"
 import type { Seed } from "@beechcms/core"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
 
 const mocked = vi.hoisted(() => ({ settings: vi.fn(), schema: vi.fn() }))
 
@@ -28,6 +29,19 @@ const LOCALIZED_SEED: Seed = {
   label: "Post",
   displayNameAlias: "title",
   branches: [{ id: "br_01", alias: "title", label: "Title", type: "text", localized: true }],
+}
+
+/** The canonical `posts` composites, with a localized `alt`. */
+const SUB_LOCALIZED_SEED: Seed = {
+  slug: "posts",
+  label: "Post",
+  displayNameAlias: "cover",
+  branches: CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches
+    .filter((branch) => branch.alias === "cover")
+    .map((branch) => ({
+      ...branch,
+      fields: branch.fields?.map((field) => (field.alias === "alt" ? { ...field, localized: true } : field)),
+    })),
 }
 
 const SETTINGS = { locales: ["it", "en"], defaultLocale: "it", defaultLanguage: "it" }
@@ -64,6 +78,18 @@ describe("useLocaleConfig", () => {
   })
 })
 
+describe("useLocaleConfig with localized sub-fields", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("returns the config when the only localized content is a sub-field", async () => {
+    mockApiRoutes([SUB_LOCALIZED_SEED])
+
+    const { result } = renderHook(() => useLocaleConfig(), { wrapper })
+
+    await waitFor(() => expect(result.current).toEqual({ locales: ["it", "en"], defaultLocale: "it" }))
+  })
+})
+
 describe("useLocalizeEntryData", () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -75,6 +101,17 @@ describe("useLocalizeEntryData", () => {
     await waitFor(() => {
       const resolved = result.current(LOCALIZED_SEED, { title: { it: "Scarpa", en: "Shoe" }, sku: "A1" })
       expect(resolved).toEqual({ title: "Scarpa", sku: "A1" })
+    })
+  })
+
+  it("resolves cover.alt to the default locale", async () => {
+    mockApiRoutes([SUB_LOCALIZED_SEED])
+
+    const { result } = renderHook(() => useLocalizeEntryData(), { wrapper })
+
+    await waitFor(() => {
+      const resolved = result.current(SUB_LOCALIZED_SEED, { cover: { alt: { it: "Albero", en: "Tree" } } })
+      expect(resolved).toEqual({ cover: { alt: "Albero" } })
     })
   })
 })

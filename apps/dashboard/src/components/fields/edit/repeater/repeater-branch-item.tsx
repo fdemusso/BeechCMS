@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { Trash2, ChevronDown, ChevronUp, SortV as GripVertical, InfoCircle as Info } from '@/components/icons'
-import type { Branch, BranchType, Seed } from "@beechcms/core"
+import { SUBFIELD_DISALLOWED_TYPES, isCompositeBranch, type Branch, type BranchType, type Seed } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -21,7 +21,7 @@ import {
   RelationOptionsForm,
   NumberOptionsForm,
   FileOptionsForm,
-  RepeaterOptionsForm,
+  CompositeOptionsForm,
   PoliciesOptionsForm,
   LocalizedOptionsForm,
   TagOptionsForm,
@@ -41,18 +41,11 @@ const BRANCH_TYPES: BranchType[] = [
   "file",
   "relation",
   "repeater",
+  "group",
 ]
 
-/** Repeater sub-fields are restricted to leaf/scalar types (depth capped at 1). */
-const LEAF_BRANCH_TYPES: BranchType[] = [
-  "text",
-  "richtext",
-  "number",
-  "boolean",
-  "date",
-  "json",
-  "tags",
-]
+/** Sub-fields of a repeater or group are restricted to the types the core allows (depth capped at 1). */
+const SUB_FIELD_TYPES = BRANCH_TYPES.filter((type) => !SUBFIELD_DISALLOWED_TYPES.has(type))
 
 /**
  * Properties for the {@link BranchItemRow} component.
@@ -75,6 +68,10 @@ export interface BranchItemRowProps {
   disableRemove?: boolean
   /** Whether the parent table has no entries (allowing unrestricted classification). */
   tableEmpty?: boolean
+  /** The group or repeater this row is a sub-field of. */
+  container?: Branch
+  /** Opens the content-language settings; makes the Localized hint a link. */
+  onOpenLanguages?: () => void
 }
 
 /** Properties for {@link BranchEditorForm}. */
@@ -88,6 +85,8 @@ export interface BranchEditorFormProps {
   subField?: boolean
   /** Whether the parent table has no entries (allowing unrestricted classification). */
   tableEmpty?: boolean
+  /** The group or repeater `branch` is a sub-field of. */
+  container?: Branch
   /** Opens the content-language settings; makes the Localized hint a link. */
   onOpenLanguages?: () => void
   /** Opens the Danger zone; makes the info icon of a stored field's alias and type a link to it. */
@@ -135,6 +134,7 @@ export function BranchEditorForm({
   onChange,
   subField = false,
   tableEmpty,
+  container,
   onOpenLanguages,
   onOpenDangerZone,
 }: BranchEditorFormProps) {
@@ -145,15 +145,26 @@ export function BranchEditorForm({
   // the underlying SQL column. Sub-fields (subField) never get this lock since
   // they live in a JSON blob and can be freely redefined.
   const isExisting = !subField && !branch.id.startsWith("br_new_")
-  const typeOptions = subField ? LEAF_BRANCH_TYPES : BRANCH_TYPES
+  const typeOptions = subField ? SUB_FIELD_TYPES : BRANCH_TYPES
 
   // A type or classification change must never leave `localized: true` where seed validation refuses it (Fatal 17).
   function emitChange(updated: Branch) {
-    onChange(withoutIneligibleTagOptions(withoutIneligibleLocalized(updated, subField)))
+    onChange(withoutIneligibleTagOptions(withoutIneligibleLocalized(updated, container)))
   }
 
   function set<K extends keyof Branch>(key: K, value: Branch[K]) {
     emitChange({ ...branch, [key]: value })
+  }
+
+  // Item bounds belong to a repeater and sub-fields to a composite: leaving them behind would save a warning.
+  function changeType(type: BranchType) {
+    const next: Branch = { ...branch, type }
+    if (type !== "repeater") {
+      delete next.minItems
+      delete next.maxItems
+    }
+    if (!isCompositeBranch(next)) delete next.fields
+    emitChange(next)
   }
 
   // "Required" drives both flags. On a stored column it is locked: NOT NULL is part of the table definition.
@@ -214,7 +225,7 @@ export function BranchEditorForm({
               <LockedHint hint={t("seedBuilder.branchEditor.typeReadOnly.hint")} onOpen={onOpenDangerZone} />
             </div>
           ) : (
-            <Select value={branch.type} onValueChange={(v) => set("type", v as BranchType)}>
+            <Select value={branch.type} onValueChange={(v) => changeType(v as BranchType)}>
               <SelectTrigger id={`${uid}-type`}>
                 <SelectValue />
               </SelectTrigger>
@@ -266,8 +277,9 @@ export function BranchEditorForm({
       <LocalizedOptionsForm
         branch={branch}
         onChange={emitChange}
-        subField={subField}
-        isExisting={isExisting}
+        container={container}
+        // For the warning what counts is that the field is stored, not that its alias and type are locked.
+        isExisting={!branch.id.startsWith("br_new_")}
         tableEmpty={tableEmpty}
         onOpenLanguages={onOpenLanguages}
       />
@@ -287,8 +299,14 @@ export function BranchEditorForm({
 
       {branch.type === "tags" && <TagOptionsForm branch={branch} onChange={emitChange} />}
 
-      {branch.type === "repeater" && (
-        <RepeaterOptionsForm branch={branch} onChange={emitChange} subField={subField} />
+      {isCompositeBranch(branch) && (
+        <CompositeOptionsForm
+          branch={branch}
+          onChange={emitChange}
+          subField={subField}
+          tableEmpty={tableEmpty}
+          onOpenLanguages={onOpenLanguages}
+        />
       )}
 
       {/* Policies — sub-fields live inside a JSON blob, not a SQL column */}
@@ -314,6 +332,8 @@ export function BranchItemRow({
   subField = false,
   disableRemove = false,
   tableEmpty,
+  container,
+  onOpenLanguages,
 }: BranchItemRowProps) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -386,6 +406,8 @@ export function BranchItemRow({
             onChange={onChange}
             subField={subField}
             tableEmpty={tableEmpty}
+            container={container}
+            onOpenLanguages={onOpenLanguages}
           />
         </div>
       </CollapsibleContent>

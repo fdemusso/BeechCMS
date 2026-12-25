@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
 import { PoliciesOptionsForm } from "@/components/fields/edit/repeater/repeater-branch-options"
 import type { Branch } from "@beechcms/core"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
 
 describe("PoliciesOptionsForm", () => {
   it("renders nothing when subField is true", () => {
@@ -148,6 +149,17 @@ describe("PoliciesOptionsForm", () => {
     const updated = onChange.mock.calls[0][0] as Branch
     expect(updated.policies?.classification).toBe("internal")
     expect(updated.policies?.search).toBe(false)
+  })
+
+  it("handles group top-level branch: search, filter, and sort are disabled, public stays on", () => {
+    const cover = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches.find((branch) => branch.alias === "cover")!
+
+    render(<PoliciesOptionsForm branch={cover} onChange={vi.fn()} />)
+
+    expect(screen.getByLabelText(/Full-text search/i)).toBeDisabled()
+    expect(screen.getByLabelText(/Filterable/i)).toBeDisabled()
+    expect(screen.getByLabelText(/Sortable/i)).toBeDisabled()
+    expect(screen.getByLabelText(/Exposed in public API/i)).toBeEnabled()
   })
 
   it("handles repeater top-level branch: search, filter, and sort are disabled", () => {

@@ -22,6 +22,14 @@ describe('publicMediaBranches', () => {
     expect(branches.map((branch) => branch.alias)).toEqual(['cover', 'body'])
   })
 
+  it('includes a public group, whose sub-fields can hold a file', () => {
+    const hero: Branch = { id: 'br_04', alias: 'hero', label: 'Hero', type: 'group', fields: [{ ...cover, alias: 'image' }] }
+
+    const branches = publicMediaBranches(seedWith([title, hero]))
+
+    expect(branches.map((branch) => branch.alias)).toEqual(['hero'])
+  })
+
   it('returns nothing for a seed without public read', () => {
     expect(publicMediaBranches(seedWith([cover, body], false))).toEqual([])
   })

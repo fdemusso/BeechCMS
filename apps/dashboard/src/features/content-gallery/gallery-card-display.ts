@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { TFunction } from "i18next"
-import type { Branch } from "@beechcms/core"
+import { coverImageValue, type Branch } from "@beechcms/core"
 
 import type { ContentEntry } from "@/lib/dynamic-columns"
 import { shouldShowPendingDraftBadge } from "@/lib/pending-draft"
@@ -142,7 +142,7 @@ export function buildGalleryCardDisplayModel(
     ? toPlainText(entry.data[branches.categoryBranch.alias])
     : ""
   const imageUrl = branches.coverBranch
-    ? resolveImageUrl(entry.data[branches.coverBranch.alias])
+    ? resolveImageUrl(coverImageValue(branches.coverBranch, entry.data[branches.coverBranch.alias]))
     : null
   const title = branches.titleBranch ? toPlainText(entry.data[branches.titleBranch.alias]) : ""
   const excerpt = branches.excerptBranch

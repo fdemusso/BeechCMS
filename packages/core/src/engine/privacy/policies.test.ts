@@ -180,6 +180,14 @@ describe('resolvePolicies', () => {
     expect(overriddenRepeater.filter).toBe(true)
   })
 
+  it('group defaults filter, sort and search to false', () => {
+    const result = resolvePolicies({ ...baseBranch, type: 'group' })
+
+    expect(result.filter).toBe(false)
+    expect(result.sort).toBe(false)
+    expect(result.search).toBe(false)
+  })
+
   it('privacy: encrypt / confidential defaults visibility to full for authenticated context, sort to false, and search to false', () => {
     const result = resolvePolicies({ ...baseBranch, policies: { privacy: 'encrypt' } })
     expect(result.privacy).toBe('encrypt')

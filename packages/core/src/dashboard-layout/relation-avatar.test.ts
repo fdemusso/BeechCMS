@@ -57,6 +57,16 @@ describe('resolveRelationAvatar', () => {
     expect(resolveRelationAvatar(members, lookup([people]))).toBeNull()
   })
 
+  it('returns null when the avatar source is a group with an image', () => {
+    const cover: Branch = { id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group', fields: [photo] }
+    const peopleWithCover: Seed = { ...people, branches: [people.branches[0], cover] }
+    const members = teamWith('cover').branches[1]
+
+    const source = resolveRelationAvatar(members, lookup([peopleWithCover]))
+
+    expect(source).toBeNull()
+  })
+
   it('is null for a branch that is not a relation', () => {
     const resolved = resolveRelationAvatar({ ...photo, avatarSource: 'photo' }, lookup([people]))
 

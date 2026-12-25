@@ -30,6 +30,22 @@
 
 ***
 
+### clock?
+
+> `optional` **clock?**: `object`
+
+Time source for the time-trap checks. Defaults to `Date.now`; inject one in tests instead of faking timers.
+
+#### now()
+
+> **now**(): `number`
+
+##### Returns
+
+`number`
+
+***
+
 ### disableAntiBot?
 
 > `optional` **disableAntiBot?**: `boolean`
@@ -42,9 +58,25 @@
 
 ***
 
+### draftTtlMs?
+
+> `optional` **draftTtlMs?**: `number`
+
+Idle time after which a stored draft is discarded. Defaults to 24 hours.
+
+***
+
 ### excludeFields?
 
 > `optional` **excludeFields?**: `string`[]
+
+***
+
+### excludeFromDraft?
+
+> `optional` **excludeFromDraft?**: `string`[]
+
+Field aliases never written to the local draft, on top of every branch classified above `public`.
 
 ***
 

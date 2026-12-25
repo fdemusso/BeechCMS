@@ -114,17 +114,18 @@ export default defineSchema({
 | `defineField.tags()` | `tags` | `options` for a fixed vocabulary |
 | `defineField.relation()` | `relation` | **`targetSeed` is required** at compile time |
 | `defineField.repeater()` | `repeater` | **`fields` is required** at compile time |
+| `defineField.group()` | `group` | **`fields` is required** at compile time |
 
 Common branch keys: `alias` (the API field name and SQL column), `label`, `hint`, `requiredOnCreate`, `requiredOnUpdate`, `multiple`, `options`, `format`, `policies`, `targetSeed`, `onDelete`, `fields`.
 
-`relation` and `repeater` narrow their input deliberately: the compiler enforces up front what `apply` would otherwise only reject at plan time.
+`relation`, `repeater` and `group` narrow their input deliberately: the compiler enforces up front what `apply` would otherwise only reject at plan time.
 
 > [!NOTE]
 > **Never write a branch `id`.** `br_01`-style ids are optional in the manifest and are filled in only so validation sees a complete Seed. The authoritative id assignment happens at apply time, where the stored id is matched **by alias** before any new one is minted. A hand-invented id collides with what the engine already minted.
 
 ### Field groups are macros
 
-`defineGroup()` exists so an SEO block (or an address block, or an audit block) is written once. `defineSeed()` splices its branches into the seed's own list at author time, and the group leaves **zero trace** in the canonical JSON or the database. D1 has exactly one grouping mechanism, and this is not it.
+`defineGroup()` exists so an SEO block (or an address block, or an audit block) is written once. `defineSeed()` splices its branches into the seed's own list at author time, and the group leaves **zero trace** in the canonical JSON or the database. It only copies flat fields. To store one object of named sub-fields, use the `group` type with `defineField.group()` (see [Choosing a Field Structure](/build/choosing-field-structure)).
 
 ---
 

@@ -930,7 +930,7 @@ describe('D1ContentRepository', () => {
       const row = { id: 'e1', slug: 'p', status: 'published', title: 'T', items: '[{"question":"Why?"}]' }
       const { db } = makeMockDb({ firstResult: row })
       const result = await new D1ContentRepository(db).findById(REPEATER_SEED, 'e1')
-      expect(result.items).toEqual([{ question: 'Why?' }])
+      expect(result.items).toEqual([{ _id: 'row-0', question: 'Why?' }])
     })
 
     it('findById: deserializes a NULL repeater column into an empty array', async () => {

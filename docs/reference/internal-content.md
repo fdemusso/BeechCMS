@@ -81,7 +81,7 @@ by contract — export paging relies on a unique, monotonic keyset cursor, so a 
 is not offered. An export is the whole matching set by definition; a paginated subset is
 [`GET /api/content/:seed`](#list-entries) with different query parameters.
 
-**The flat-seed rule.** CSV cannot represent a `relation`, `repeater`, `tags` or `json` branch, or
+**The flat-seed rule.** CSV cannot represent a `relation`, `repeater`, `group`, `tags` or `json` branch, or
 a `file` branch with `multiple: true` — there is no CSV cell shape for a collection or a nested
 document. Requesting `format=csv` on a seed with any such branch returns:
 
@@ -177,7 +177,7 @@ Header `Location: /api/content/import-jobs/<jobId>` points at the job status end
 | `400` | `content-invalid-json` | Body is not valid JSON. |
 | `400` | `content-import-object-key-required` | `objectKey` missing or blank. |
 | `400` | `content-invalid-import-format` | `format` is neither `csv` nor `ndjson`. |
-| `400` | `content-csv-requires-flat-seed` | `format: 'csv'` against a seed with a relation, repeater, tags, `json`, or multi-file branch. |
+| `400` | `content-csv-requires-flat-seed` | `format: 'csv'` against a seed with a relation, repeater, group, tags, `json`, or multi-file branch. |
 | `404` | `content-import-object-not-found` | No object exists at `objectKey`. |
 | `413` | `content-import-file-too-large` | Object size exceeds `IMPORT_MAX_BYTES` (default 50 MB). |
 
@@ -311,6 +311,7 @@ Content-Type: application/json
 - `slug` is optional; auto-generated from `displayNameAlias`, `title`, `name`, or a random UUID if absent. A slug is lower-cased, URL-safe, and cut at 80 characters. An explicit `slug` goes through the same rule.
 - Keys must match valid aliases defined in the Seed; unknown aliases return `400 Bad Request`.
 - Required fields (`required_on_create`) must be provided and non-empty.
+- A `repeater` row may omit `_id`: the server generates it. A list with a repeated or malformed `_id` returns `400`.
 
 **Response `201 Created`**
 
@@ -333,6 +334,10 @@ Content-Type: application/json
 ## Update Entry — `PUT /api/content/:seed/:id`
 
 Partially updates an existing entry. Only fields present in the payload are updated; omitted fields retain their stored values. Fields sent as `null` are cleared in SQLite. Content fields must be sent flat at the root of the JSON body.
+
+Entries are read with an `_id` on every `repeater` row. Send it back to keep the row's identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
+
+Localized sub-fields of groups and rows are merged per language, and rows without `_id` that would drop translations return `400`. See [Localized sub-fields](/features/localization#localized-sub-fields).
 
 **Request**
 
@@ -417,7 +422,7 @@ Deletes a content entry. **Reversible**: stamps `deleted_at`, renames the slug t
 |---|---|---|---|
 | `purge` | `"true"` | — | Erases an entry that is already in the Trash: drops the row, cascades junction and draft rows, cleans up R2 media, and appends an event to the deletion ledger. Answers `404 content-not-found` on an entry that is not in the Trash. |
 
-**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, and `repeater` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A key that an entry template still references is skipped, so the template and the entries created from it keep the file. A **soft** delete never touches the bucket.
+**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, `repeater`, and `group` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A key that an entry template still references is skipped, so the template and the entries created from it keep the file. A **soft** delete never touches the bucket.
 
 Both the move to the Trash and the purge run the `beforeDelete` / `afterDelete` lifecycle hooks.
 
@@ -732,7 +737,7 @@ Confidential values are applied decrypted. The caller holds `content:read` and `
 | `{{today+N}}`, `{{today-N}}` | The same date shifted by `N` calendar days (`N` ≤ 9999) |
 | `{{now}}` | The current instant in UTC, `YYYY-MM-DDTHH:mm:ssZ` |
 
-- **Where they are allowed:** in a `date` field the expression must be the whole value; in a `text` field it may sit inside other text, and each locale of a localized text resolves on its own. Any other field type refuses them, including inside JSON, rich text and repeater values.
+- **Where they are allowed:** in a `date` field the expression must be the whole value; in a `text` field it may sit inside other text, and each locale of a localized text resolves on its own. Any other field type refuses them, including inside JSON, rich text, repeater and group values.
 - **Precision:**
 
   | Field | `{{today}}` / `{{today±N}}` | `{{now}}` |

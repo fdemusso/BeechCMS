@@ -6,9 +6,10 @@
 
 # Function: signWebhookBody()
 
-> **signWebhookBody**(`body`, `secret`): `Promise`&lt;`string`&gt;
+> **signWebhookBody**(`body`, `secret`, `timestampSeconds?`): `Promise`&lt;`string`&gt;
 
-Signs a raw request body. Returns `sha256=<hex>`.
+Signs a raw request body with a Unix timestamp (seconds) in Stripe-style format:
+`t=<unix_sec>,v1=<hex>` over `${timestamp}.${body}`.
 
 ## Parameters
 
@@ -19,6 +20,10 @@ Signs a raw request body. Returns `sha256=<hex>`.
 ### secret
 
 `string`
+
+### timestampSeconds?
+
+`number` = `...`
 
 ## Returns
 

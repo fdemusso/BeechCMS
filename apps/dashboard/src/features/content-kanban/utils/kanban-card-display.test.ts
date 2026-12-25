@@ -1,6 +1,7 @@
 // @vitest-environment node
 
 import { describe, it, expect } from 'vitest'
+import { CANONICAL_SEEDS } from '@beechcms/testing'
 import { buildKanbanCardDisplayModel } from './kanban-card-display'
 import type { ContentEntry } from '@/lib/dynamic-columns'
 import type { Branch, Seed, KanbanCardConfig } from '@beechcms/core'
@@ -149,5 +150,52 @@ describe('buildKanbanCardDisplayModel — statusBadge', () => {
     const entry = makeEntry({ status: 'draft', data: { title: 'T' } })
     const model = buildKanbanCardDisplayModel(entry, axisBranch, null)
     expect(model.statusBadge).toBe('draft')
+  })
+})
+
+describe('buildKanbanCardDisplayModel — cover group', () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === 'posts')!
+  const cover = posts.branches.find((branch) => branch.alias === 'cover')!
+  const card: KanbanCardConfig = { version: 1, media: { branchId: cover.id }, metadata: [] }
+  const coverValue = { image: 'https://example.com/cover.png', alt: 'A cover' }
+
+  it('resolves the media slot of a group to its image sub-field and value', () => {
+    const entry = makeEntry({ data: { cover: coverValue } })
+
+    const model = buildKanbanCardDisplayModel(entry, axisBranch, null, posts, card)
+
+    expect(model.slots?.media).toEqual({ branch: cover.fields![0], value: coverValue.image })
+  })
+
+  it('leaves the media slot undefined when the group is null', () => {
+    const entry = makeEntry({ data: { cover: null } })
+
+    const model = buildKanbanCardDisplayModel(entry, axisBranch, null, posts, card)
+
+    expect(model.slots?.media).toBeUndefined()
+  })
+
+  it('falls back to the image of a cover group when no card is configured', () => {
+    const entry = makeEntry({ data: { title: 'T', cover: coverValue } })
+
+    const model = buildKanbanCardDisplayModel(entry, axisBranch, null, posts)
+
+    expect(model.imageUrl).toBe(coverValue.image)
+  })
+
+  it('prefers the cover image over a text that contains a slash when no card is configured', () => {
+    const entry = makeEntry({ data: { title: 'AC/DC', cover: coverValue } })
+
+    const model = buildKanbanCardDisplayModel(entry, axisBranch, null, posts)
+
+    expect(model.imageUrl).toBe(coverValue.image)
+  })
+
+  it('prefers a top-level image URL over a group when no card is configured', () => {
+    const entry = makeEntry({ data: { image: 'https://example.com/top.png', cover: coverValue } })
+
+    const model = buildKanbanCardDisplayModel(entry, axisBranch, null, posts)
+
+    expect(model.imageUrl).toBe('https://example.com/top.png')
   })
 })

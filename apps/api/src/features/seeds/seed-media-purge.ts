@@ -10,7 +10,7 @@ import {
   type ISeedMediaPurgeRepository,
 } from '@beechcms/core'
 import { withoutEntryTemplateMedia, type EntryTemplateValuesSource } from '../../shared/storage/entry-template-media'
-import { extractMediaKeysFromData } from '../../shared/utils/media-utils'
+import { extractMediaKeysFromData, MEDIA_BEARING_BRANCH_TYPES } from '../../shared/utils/media-utils'
 
 export const SEED_MEDIA_PURGE_JOB = 'seed-media-purge'
 const ROW_PAGE_SIZE = 100
@@ -55,7 +55,7 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
 
     const table = `content_${job.slug}${job.phase === 'drafts' ? '_drafts' : ''}`
     const mediaAliases = job.definition.branches
-      .filter(branch => branch.type === 'file' || branch.type === 'json' || branch.type === 'repeater')
+      .filter(branch => MEDIA_BEARING_BRANCH_TYPES.has(branch.type))
       .map(branch => branch.alias)
     const physicalColumns = mediaAliases.length ? await repository.getColumns(table) : null
     const columns = mediaAliases.filter(alias => physicalColumns?.has(alias))

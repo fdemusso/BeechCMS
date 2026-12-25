@@ -55,7 +55,7 @@ function field<T extends ManifestBranch['type']>(type: T) {
 }
 
 /**
- * Typed field constructors. `relation` and `repeater` narrow their input because the engine treats
+ * Typed field constructors. `relation`, `repeater` and `group` narrow their input because the engine treats
  * `targetSeed` / `fields` as required for those types — making the compiler enforce what
  * `validateSeedDefinitions` would otherwise only catch at apply time.
  */
@@ -74,4 +74,7 @@ export const defineField = {
   repeater: (
     input: Omit<ManifestBranch, 'type' | 'fields'> & { fields: ManifestBranch[] },
   ): ManifestBranch => ({ ...input, type: 'repeater' }),
+  group: (
+    input: Omit<ManifestBranch, 'type' | 'fields'> & { fields: ManifestBranch[] },
+  ): ManifestBranch => ({ ...input, type: 'group' }),
 } as const

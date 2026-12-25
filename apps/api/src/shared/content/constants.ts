@@ -16,7 +16,7 @@ export const CONTENT_ERRORS = {
   BULK_SIZE_EXCEEDED: 'Cannot edit more than 500 entries at once',
   FIELD_NOT_BULK_EDITABLE: 'Field cannot be bulk-edited',
   INVALID_EXPORT_FORMAT: 'Unsupported export format',
-  CSV_REQUIRES_FLAT_SEED: 'CSV cannot represent relation, repeater, tags or json fields — request format=ndjson',
+  CSV_REQUIRES_FLAT_SEED: 'CSV cannot represent relation, repeater, group, tags or json fields — request format=ndjson',
   EXPORT_TOO_LARGE: 'Export exceeds the synchronous row limit — narrow the filter or search range',
   INVALID_IMPORT_FORMAT: 'Unsupported import format',
   IMPORT_OBJECT_KEY_REQUIRED: 'objectKey is required',

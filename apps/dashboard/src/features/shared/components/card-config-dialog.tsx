@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Seed, Branch, KanbanCardConfig, CardSlotField } from '@beechcms/core'
-import { isCardEligibleBranch, METADATA_SLOT_CAP } from '@beechcms/core'
+import { isCardEligibleBranch, isCardMediaBranch, METADATA_SLOT_CAP } from '@beechcms/core'
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog'
@@ -16,7 +16,7 @@ interface Props {
   seed: Seed
   config: KanbanCardConfig | undefined
   onSave: (next: KanbanCardConfig) => void
-  /** Restricts the Media slot to the branches it accepts (Gallery: image files only). Default: every eligible branch. */
+  /** Restricts the Media slot to the branches it accepts (Gallery: images only). Default: every eligible or image-holding branch. */
   mediaBranchFilter?: (branch: Branch) => boolean
   /** Shown when no card is saved yet (the layout the view currently renders by default). */
   defaultConfig?: KanbanCardConfig
@@ -32,7 +32,10 @@ export function CardConfigDialog({ open, onClose, seed, config, onSave, mediaBra
   const { t } = useTranslation()
   const shown = config ?? defaultConfig
   const eligible = seed.branches.filter(isCardEligibleBranch)
-  const mediaBranches = mediaBranchFilter ? eligible.filter(mediaBranchFilter) : eligible
+  // A group holding an image is not card-eligible, yet it fits the Media slot.
+  const mediaBranches = seed.branches.filter(
+    mediaBranchFilter ?? (branch => isCardEligibleBranch(branch) || isCardMediaBranch(branch)),
+  )
 
   const [mediaId, setMediaId] = React.useState<string>(shown?.media?.branchId ?? NONE)
   const [headerId, setHeaderId] = React.useState<string>(shown?.header?.branchId ?? NONE)

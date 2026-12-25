@@ -13,8 +13,8 @@ import { isBranchVisibleToPublic } from '../engine/privacy/policies.js'
  * @see docs/features/media-engine.md#who-can-read-a-file
  */
 
-/** Branch types whose value can hold a media URL: a file, or a URL embedded in rich text, JSON or repeater rows. */
-export const MEDIA_CARRYING_BRANCH_TYPES: ReadonlySet<Branch['type']> = new Set(['file', 'richtext', 'json', 'repeater'])
+/** Branch types whose value can hold a media URL: a file, or a URL embedded in rich text, JSON, a group or repeater rows. */
+export const MEDIA_CARRYING_BRANCH_TYPES: ReadonlySet<Branch['type']> = new Set(['file', 'richtext', 'json', 'repeater', 'group'])
 
 /**
  * The branches of `seed` whose media URLs an anonymous caller of the public API receives. Empty when the seed is

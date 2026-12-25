@@ -5,6 +5,7 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
 import {
+  hasLocalizedSubFields,
   isEffectivelyEmpty,
   isLocalizedBranch,
   resolvePolicies,
@@ -104,6 +105,14 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
         title: 'Bad Request',
         status: 400,
         detail: `Field '${alias}' is localized and cannot be bulk-edited`,
+      })
+    }
+    if (hasLocalizedSubFields(branch)) {
+      return publicProblem(context, {
+        type: 'field-not-bulk-editable',
+        title: 'Bad Request',
+        status: 400,
+        detail: `Field '${alias}' has localized sub-fields and cannot be bulk-edited`,
       })
     }
 

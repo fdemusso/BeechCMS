@@ -41,4 +41,28 @@ describe('executeEditField', () => {
     expect(id).toBe('entry-1')
     expect(Object.values(data)).toEqual(["O'Brien & Sons"])
   })
+  it('refuses a group with localized sub-fields and writes nothing', async () => {
+    const seed = {
+      ...SEED,
+      branches: [{
+        id: 'br_03', alias: 'cover', label: 'Cover', type: 'group',
+        fields: [{ id: 'br_04', alias: 'alt', label: 'Alt', type: 'text', localized: true }],
+      }],
+    } as Seed
+    const entry = { id: 'entry-1' }
+    const context = await resolveAutomationContext({} as never, entry, [entry])
+    const update = vi.fn().mockResolvedValue(undefined)
+
+    const result = executeEditField(
+      { type: 'edit_field', field: 'cover', value: 'x' },
+      entry,
+      context,
+      { update } as unknown as ContentRepository,
+      seed,
+      ID_GENERATOR,
+    )
+
+    await expect(result).rejects.toThrow(/localized sub-fields/)
+    expect(update).not.toHaveBeenCalled()
+  })
 })

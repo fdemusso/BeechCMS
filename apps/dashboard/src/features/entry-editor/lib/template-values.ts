@@ -2,9 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isConfidentialBranch, isLocalizedBranch, resolveClassification, type Branch } from "@beechcms/core"
+import { isCompositeBranch, isConfidentialBranch, isLocalizedBranch, resolveClassification, type Branch } from "@beechcms/core"
 import type { DateExpressionBranch } from "@/components/fields"
-import { isBlankEditorValue, type ApiFieldError } from "./localized-form"
+import { isBlankEditorValue } from "@/lib/localized-value"
+import type { ApiFieldError } from "./localized-form"
 
 /** What a template-mode form saves. */
 export interface TemplateModeSubmission {
@@ -39,7 +40,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * The branches a template-mode form renders: restricted (hashed) fields never, confidential ones only when
- * `showsConfidential`; none required; date fields flagged to take a typed date expression.
+ * `showsConfidential`; none required, sub-fields included; date fields flagged to take a typed date expression.
+ * Sub-dates are not flagged: the server refuses date expressions inside a group.
  */
 export function templateModeBranches(branches: readonly Branch[], showsConfidential: boolean): Branch[] {
   return branches
@@ -47,6 +49,9 @@ export function templateModeBranches(branches: readonly Branch[], showsConfident
     .filter((branch) => showsConfidential || !isConfidentialBranch(branch))
     .map((branch): Branch => {
       const optional = { ...branch, requiredOnCreate: false, requiredOnUpdate: false }
+      if (isCompositeBranch(branch) && branch.fields) {
+        optional.fields = branch.fields.map((sub) => ({ ...sub, requiredOnCreate: false, requiredOnUpdate: false }))
+      }
       if (branch.type !== "date") return optional
       const dateBranch: DateExpressionBranch = { ...optional, acceptsDateExpression: true }
       return dateBranch

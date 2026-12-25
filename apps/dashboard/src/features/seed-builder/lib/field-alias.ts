@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { BRANCH_ALIAS_RE, reservedBranchAliasReason } from "@beechcms/core"
+import { BRANCH_ALIAS_RE, isCompositeBranch, reservedBranchAliasReason } from "@beechcms/core"
 import type { Branch } from "@beechcms/core"
 import { slugifyLabel } from "./seed-slug"
 
@@ -26,7 +26,7 @@ export function deriveAlias(name: string, taken: ReadonlySet<string>): string {
 }
 
 /** Why a field cannot be saved yet, as an i18n key suffix under `seedBuilder.branchEditor.issues`. */
-export type BranchIssue = "alias" | "reserved" | "duplicate" | "target"
+export type BranchIssue = "alias" | "reserved" | "duplicate" | "target" | "subFields"
 
 /** The first reason `branch` is incomplete, or null. `branches` is the whole list, to spot duplicates. */
 export function branchIssue(branch: Branch, branches: readonly Branch[]): BranchIssue | null {
@@ -34,5 +34,18 @@ export function branchIssue(branch: Branch, branches: readonly Branch[]): Branch
   if (reservedBranchAliasReason(branch.alias)) return "reserved"
   if (branches.some((other) => other !== branch && other.alias === branch.alias)) return "duplicate"
   if (branch.type === "relation" && !branch.targetSeed) return "target"
+  if (isCompositeBranch(branch) && hasIncompleteSubFields(branch)) return "subFields"
   return null
+}
+
+/** Mirrors seed validation Fatal 10/10b: a group needs sub-fields, and every sub-field alias must be valid and unique. */
+function hasIncompleteSubFields(branch: Branch): boolean {
+  const subFields = branch.fields ?? []
+  if (branch.type === "group" && subFields.length === 0) return true
+  const aliases = new Set<string>()
+  for (const sub of subFields) {
+    if (!BRANCH_ALIAS_RE.test(sub.alias) || aliases.has(sub.alias)) return true
+    aliases.add(sub.alias)
+  }
+  return false
 }

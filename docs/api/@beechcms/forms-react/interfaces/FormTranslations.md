@@ -8,6 +8,14 @@
 
 ## Properties
 
+### dismissDraft
+
+> **dismissDraft**: `string`
+
+Accessible name of the button that closes the draft-restored notice.
+
+***
+
 ### draftRestored
 
 > **draftRestored**: `string`
@@ -63,6 +71,14 @@
 ### invalidNumber
 
 > **invalidNumber**: `string`
+
+***
+
+### loadingForm
+
+> **loadingForm**: `string`
+
+Shown while the form schema loads.
 
 ***
 

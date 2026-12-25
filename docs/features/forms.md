@@ -37,6 +37,18 @@ The interactive wizard asks which framework you are using and scaffolds the comp
 
 ---
 
+## Groups and Repeaters
+
+The SDK does not render `group` or `repeater` fields: it has no input for their shape. Leave them out with `excludeFields`:
+
+```tsx
+const EXCLUDED_FIELDS = ['seo', 'cta']
+
+<BeechForm seed="pages" baseUrl="https://api.yourdomain.com" excludeFields={EXCLUDED_FIELDS} />
+```
+
+---
+
 ## Installation (React SDK)
 
 ```bash

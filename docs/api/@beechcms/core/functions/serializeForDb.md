@@ -9,7 +9,7 @@
 > **serializeForDb**(`branch`, `value`): `string` \| `number` \| `null`
 
 Serializes a value for writing to the DB.
-boolean → 0/1 | date → Unix timestamp | json/tags/richtext/repeater → JSON string
+boolean → 0/1 | date → Unix timestamp | json/tags/richtext/repeater/group → JSON string
 Localized branches: locale dictionary ↔ compact JSON.
 
 ## Parameters

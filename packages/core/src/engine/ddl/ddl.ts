@@ -45,6 +45,7 @@ const BRANCH_TYPE_SQL: Record<BranchType, BranchSqlDef> = {
   tags:     { sqlType: 'TEXT'    },  // Serialized JSON array or object
   relation: { sqlType: 'TEXT'    },  // Foreign Key reference stored as TEXT (id of the target row)
   repeater: { sqlType: 'TEXT'    },  // Serialized JSON array of records
+  group:    { sqlType: 'TEXT'    },  // Serialized JSON object of named sub-fields
 }
 
 

@@ -8,6 +8,9 @@ import { validateAndSanitizeSeedPayload, type ValidationDetail } from '../engine
 import { resolveClassification } from '../engine/privacy/policies.js'
 import type { IPrivacyService } from '../engine/privacy/privacy.service.js'
 import { isLocaleDictionary, isLocalizedBranch, type LocaleConfig } from '../engine/localization/localization.js'
+import { hasLocalizedSubFields } from '../engine/localization/localized-fields.js'
+import { isGroupValueEmpty } from '../engine/validation/composite-branch.js'
+import { isPlainObject } from '../engine/validation/primitives.js'
 
 export const ENTRY_TEMPLATE_NAME_MAX_LENGTH = 80
 export const MAX_ENTRY_TEMPLATES_PER_SEED = 20
@@ -138,6 +141,31 @@ function pruneLocaleDictionary(value: unknown, localeConfig: LocaleConfig | unde
 }
 
 /**
+ * {@link pruneLocaleDictionary} on every localized sub-field of a group or of each repeater row. A group left
+ * empty yields `undefined`; rows are kept.
+ */
+function pruneCompositeValue(branch: Branch, value: unknown, localeConfig: LocaleConfig | undefined): unknown {
+  if (!localeConfig || !hasLocalizedSubFields(branch)) return value
+
+  const fields = branch.fields ?? []
+  const pruneObject = (item: unknown): unknown => {
+    if (!isPlainObject(item)) return item
+    const pruned = { ...item }
+    for (const sub of fields) {
+      if (!isLocalizedBranch(sub) || !Object.hasOwn(pruned, sub.alias)) continue
+      const kept = pruneLocaleDictionary(pruned[sub.alias], localeConfig)
+      if (kept === undefined) delete pruned[sub.alias]
+      else pruned[sub.alias] = kept
+    }
+    return pruned
+  }
+
+  if (branch.type === 'repeater') return Array.isArray(value) ? value.map(pruneObject) : value
+  const group = pruneObject(value)
+  return isGroupValueEmpty(group, fields) ? undefined : group
+}
+
+/**
  * Turns a stored blob back into alias-keyed values in seed branch order. Never throws: values of deleted or
  * restricted fields, undecryptable values and unregistered locales are dropped; confidential values the caller
  * may not read are listed in `concealed` instead.
@@ -172,7 +200,9 @@ export async function openEntryTemplateValues(
       value = entry.v
     }
 
-    if (isLocalizedBranch(branch)) value = pruneLocaleDictionary(value, options.localeConfig)
+    value = isLocalizedBranch(branch)
+      ? pruneLocaleDictionary(value, options.localeConfig)
+      : pruneCompositeValue(branch, value, options.localeConfig)
     if (value !== undefined) values[branch.alias] = value
   }
 

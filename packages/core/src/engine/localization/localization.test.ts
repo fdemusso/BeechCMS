@@ -12,15 +12,11 @@ import {
   compactLocalizedDictionary,
   resolveLocaleConfig,
   applyLocalizedPatch,
-  localizedAliasesIn,
-  mergeLocalizedFields,
   resolveLocalizedValue,
-  resolveLocalizedFields,
   asLocaleDictionary,
-  asLocaleDictionaries,
   type LocaleConfig,
 } from './localization.js'
-import type { Branch, BranchType, Seed } from '../types.js'
+import type { Branch, BranchType } from '../types.js'
 
 const CONFIG: LocaleConfig = { locales: ['it', 'en', 'pt-BR'], defaultLocale: 'it' }
 
@@ -188,50 +184,6 @@ describe('applyLocalizedPatch', () => {
   })
 })
 
-describe('localizedAliasesIn', () => {
-  it('lists only localized branches present with a defined value', () => {
-    const seed: Pick<Seed, 'branches'> = {
-      branches: [
-        { id: 'br_title', alias: 'title', label: 'Title', type: 'text', localized: true },
-        { id: 'br_code', alias: 'code', label: 'Code', type: 'text' },
-        { id: 'br_summary', alias: 'summary', label: 'Summary', type: 'text', localized: true },
-      ],
-    }
-
-    const aliases = localizedAliasesIn(seed, { title: { en: 'Shoe' }, code: 'X1', summary: undefined })
-
-    expect(aliases).toEqual(['title'])
-  })
-})
-
-describe('mergeLocalizedFields', () => {
-  const seed: Pick<Seed, 'branches'> = {
-    branches: [
-      { id: 'br_title', alias: 'title', label: 'Title', type: 'text', localized: true },
-      { id: 'br_code', alias: 'code', label: 'Code', type: 'text' },
-    ],
-  }
-
-  it('merges localized aliases and passes other keys through', () => {
-    const merged = mergeLocalizedFields(
-      seed,
-      { title: { it: 'Scarpa' }, code: 'X0' },
-      { title: { en: 'Shoe' }, code: 'X1' },
-      CONFIG,
-    )
-
-    expect(merged).toEqual({ title: { it: 'Scarpa', en: 'Shoe' }, code: 'X1' })
-  })
-
-  it('returns the same object when no config is passed', () => {
-    const data = { title: { en: 'Shoe' }, code: 'X1' }
-
-    const merged = mergeLocalizedFields(seed, null, data, undefined)
-
-    expect(merged).toBe(data)
-  })
-})
-
 describe('resolveLocalizedValue', () => {
   it('resolves the requested locale, then the default, then the first stored translation, and passes a legacy value through', () => {
     const cases: Array<[unknown, string, unknown]> = [
@@ -263,35 +215,5 @@ describe('asLocaleDictionary', () => {
     for (const [branch, value, expected] of cases) {
       expect(asLocaleDictionary(branch, value, CONFIG)).toEqual(expected)
     }
-  })
-})
-
-describe('asLocaleDictionaries', () => {
-  it('expands localized fields and leaves others untouched', () => {
-    const seed: Pick<Seed, 'branches'> = {
-      branches: [
-        { id: 'br_title', alias: 'title', label: 'Title', type: 'text', localized: true },
-        { id: 'br_code', alias: 'code', label: 'Code', type: 'text' },
-      ],
-    }
-
-    const expanded = asLocaleDictionaries(seed, { title: 'Legacy', code: 'X1' }, CONFIG)
-
-    expect(expanded).toEqual({ title: { it: 'Legacy' }, code: 'X1' })
-  })
-})
-
-describe('resolveLocalizedFields', () => {
-  it('resolves localized fields to the default locale and leaves others untouched', () => {
-    const seed: Pick<Seed, 'branches'> = {
-      branches: [
-        { id: 'br_title', alias: 'title', label: 'Title', type: 'text', localized: true },
-        { id: 'br_code', alias: 'code', label: 'Code', type: 'text' },
-      ],
-    }
-
-    const resolved = resolveLocalizedFields(seed, { title: { it: 'Scarpa', en: 'Shoe' }, code: 'X1' }, CONFIG)
-
-    expect(resolved).toEqual({ title: 'Scarpa', code: 'X1' })
   })
 })

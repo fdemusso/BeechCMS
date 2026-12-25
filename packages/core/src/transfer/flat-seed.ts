@@ -14,6 +14,7 @@ import type { FormatCompatibility, TransferFormat } from './transfer.types.js'
 const NON_FLAT_BRANCH_TYPES: ReadonlySet<BranchType> = new Set<BranchType>([
   'relation',
   'repeater',
+  'group',
   'tags',
   'json',
   'richtext',
