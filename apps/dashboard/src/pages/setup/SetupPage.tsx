@@ -8,10 +8,11 @@ import { useTranslation } from 'react-i18next'
 import i18n from '@/lib/i18n'
 import type { InferRequestType, InferResponseType } from 'hono/client'
 import { rpc } from '@/lib/rpc'
-import { isApiError } from '@/lib/http/api-error'
+import { isApiError, problemCode } from '@/lib/http/api-error'
 import { useAuth } from '@/lib/auth-context'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -26,6 +27,11 @@ import { PasswordStrengthIndicator } from '@/components/ui/password-strength-ind
 
 type SetupPayload = InferRequestType<typeof rpc.auth.setup.$post>['json']
 type SetupEnvironment = Extract<InferResponseType<typeof rpc.auth.setup.$get>, { environment: unknown }>['environment']
+
+/** The setup token travels in the URL fragment (`#token=…`), which the browser never sends to a server. */
+function readSetupTokenFromUrl(): string {
+  return new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''
+}
 
 function StepIndicator({ current, total }: { current: number; total: number }) {
   return (
@@ -86,6 +92,7 @@ export function SetupPage() {
   const [currency, setCurrency] = useState('EUR')
 
   // Step 2
+  const [setupToken, setSetupToken] = useState(readSetupTokenFromUrl)
   const [name, setName] = useState('')
   const [surname, setSurname] = useState('')
   const [email, setEmail] = useState('')
@@ -115,6 +122,20 @@ export function SetupPage() {
     i18n.changeLanguage('en')
   }, [])
 
+  // Take the token out of the address bar and history. A newer link pasted into this tab only
+  // changes the fragment, so it arrives as `hashchange` without reloading the page.
+  useEffect(() => {
+    function consumeToken() {
+      const token = readSetupTokenFromUrl()
+      if (!token) return
+      setSetupToken(token)
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    consumeToken()
+    window.addEventListener('hashchange', consumeToken)
+    return () => window.removeEventListener('hashchange', consumeToken)
+  }, [])
+
   useEffect(() => {
     rpc.auth.setup.$get().then(async (response) => {
       const status = await response.json()
@@ -125,9 +146,16 @@ export function SetupPage() {
     })
   }, [])
 
+  const tokenRequired = environment?.setupToken === 'required'
+  const setupLocked = environment?.setupToken === 'not-configured'
+
   function goNext() {
     setError(null)
     if (step === 2) {
+      if (tokenRequired && !setupToken.trim()) {
+        setError(t('setup.token.required'))
+        return
+      }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
         setError(t('setup.emailInvalid'))
         return
@@ -151,6 +179,7 @@ export function SetupPage() {
     if (!(target instanceof HTMLInputElement)) return
     e.preventDefault()
     const fields = [
+      ...(tokenRequired ? [{ id: 'setupToken', value: setupToken }] : []),
       { id: 'name', value: name },
       { id: 'surname', value: surname },
       { id: 'email', value: email },
@@ -213,14 +242,20 @@ export function SetupPage() {
             },
           }
 
-      await rpc.auth.setup.$post({ json: payload })
+      await rpc.auth.setup.$post(
+        { json: payload },
+        setupToken.trim() ? { headers: { 'X-Setup-Token': setupToken.trim() } } : undefined,
+      )
       // Stale needsSetup=true from the last poll would otherwise bounce us
       // straight back here via the RootLayout gate — refresh it first.
       await recheckSetup()
       navigate('/login', { replace: true })
     } catch (err: unknown) {
       setSubmitting(false)
-      if (isApiError(err) && err.data?.title) {
+      if (problemCode(err) === 'setup-token-invalid') {
+        setStep(2)
+        setError(t('setup.token.invalid'))
+      } else if (isApiError(err) && err.data?.title) {
         setError(err.data.title)
       } else {
         setError(t('setup.errorFallback'))
@@ -290,7 +325,14 @@ export function SetupPage() {
                 <CurrencySelect id="setupCurrency" value={currency} onValueChange={setCurrency} />
               </div>
 
-              <Button className="w-full" onClick={goNext}>
+              {setupLocked && (
+                <div role="alert" className="rounded-control bg-status-warning-soft p-3 space-y-1 text-status-warning-foreground">
+                  <p className="text-sm font-medium">{t('setup.tokenNotConfigured.title')}</p>
+                  <p className="text-xs">{t('setup.tokenNotConfigured.description')}</p>
+                </div>
+              )}
+
+              <Button className="w-full" onClick={goNext} disabled={setupLocked}>
                 {t('setup.buttonNext')}
               </Button>
             </div>
@@ -299,6 +341,20 @@ export function SetupPage() {
           {step === 2 && (
             <div className="space-y-4" onKeyDown={handleCredentialsKeyDown}>
               <p className="text-sm font-medium text-foreground">{t('setup.step2.title')}</p>
+
+              {tokenRequired && (
+                <div className="space-y-2">
+                  <Label htmlFor="setupToken">{t('setup.token.label')}</Label>
+                  <PasswordInput
+                    id="setupToken"
+                    value={setupToken}
+                    onChange={(e) => setSetupToken(e.target.value)}
+                    autoComplete="off"
+                    aria-describedby="setupTokenHint"
+                  />
+                  <p id="setupTokenHint" className="text-xs text-muted-foreground">{t('setup.token.hint')}</p>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">

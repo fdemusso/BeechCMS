@@ -1993,6 +1993,16 @@
       "label": "Devise",
       "placeholder": "Sélectionner la devise"
     },
+    "token": {
+      "label": "Jeton de configuration",
+      "hint": "Le secret SETUP_TOKEN de ce déploiement. Le lien affiché par beech deploy le remplit.",
+      "required": "Saisissez le jeton de configuration.",
+      "invalid": "Le jeton de configuration est incorrect."
+    },
+    "tokenNotConfigured": {
+      "title": "La configuration est verrouillée",
+      "description": "Ce déploiement n'a pas de jeton de configuration. Exécutez beech deploy, ou wrangler secret put SETUP_TOKEN, puis rechargez la page."
+    },
     "devAlert": {
       "title": "Environnement de développement détecté"
     },

@@ -3,6 +3,8 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { buildSearchParams, FluentQueryBuilder } from './query-builder.js'
+import { createBeechBrowserClient } from './browser/client.js'
+import type { FieldFilter } from './types.js'
 
 describe('buildSearchParams', () => {
   it('empty query returns empty params', () => {
@@ -354,3 +356,117 @@ describe('FluentQueryBuilder', () => {
   })
 })
 
+describe('FluentQueryBuilder.listAll', () => {
+  type Row = { id: string }
+  const page = (ids: string[], total: number) => ({
+    data: ids.map((id) => ({ id })),
+    meta: { total, returned: ids.length, page: 1, limit: 100, seed: 'posts' },
+    error: null,
+  })
+  const ids = (from: number, count: number) => Array.from({ length: count }, (_, i) => `p${from + i}`)
+
+  it('reads pages of 100 until it holds total rows, keeping the filter and overriding limit and page', async () => {
+    const list = vi.fn()
+      .mockResolvedValueOnce(page(ids(0, 100), 150))
+      .mockResolvedValueOnce(page(ids(100, 50), 150))
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list })
+
+    const result = await builder.where({ status: 'published' }).limit(5).page(3).listAll({ cache: 'no-store' })
+
+    expect(result.data?.map((row) => row.id)).toEqual(ids(0, 150))
+    expect(result.meta).toEqual({ total: 150, returned: 150, seed: 'posts' })
+    expect(list.mock.calls).toEqual([
+      [{ filter: { status: 'published' }, page: 1, limit: 100 }, { cache: 'no-store' }],
+      [{ filter: { status: 'published' }, page: 2, limit: 100 }, { cache: 'no-store' }],
+    ])
+    // The builder keeps its own limit and page for a later list().
+    expect(builder.build().get('limit')).toBe('5')
+    expect(builder.build().get('page')).toBe('3')
+  })
+
+  it('returns an empty list after one request when nothing matches', async () => {
+    const list = vi.fn().mockResolvedValue(page([], 0))
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list })
+
+    const result = await builder.listAll()
+
+    expect(result).toMatchObject({ data: [], meta: { total: 0, returned: 0 }, error: null })
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops on an empty page even if total says more', async () => {
+    const list = vi.fn()
+      .mockResolvedValueOnce(page(ids(0, 100), 300))
+      .mockResolvedValueOnce(page([], 300))
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list })
+
+    const result = await builder.listAll()
+
+    expect(result.data).toHaveLength(100)
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns the error of a failed page and none of the rows already read', async () => {
+    const error = { type: 'about:blank', title: 'Network Error', status: 0, detail: 'offline' }
+    const list = vi.fn()
+      .mockResolvedValueOnce(page(ids(0, 100), 150))
+      .mockResolvedValueOnce({ data: null, meta: null, error })
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list })
+
+    const result = await builder.listAll()
+
+    expect(result).toEqual({ data: null, meta: null, error })
+  })
+
+  it('makes a single request after latest(), which the server does not paginate', async () => {
+    const list = vi.fn().mockResolvedValue(page(ids(0, 100), 500))
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list })
+
+    const result = await builder.latest(100).listAll()
+
+    expect(result.data).toHaveLength(100)
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+
+  it('latest() sends the latest parameter', () => {
+    const builder = new FluentQueryBuilder<Row>({ first: vi.fn(), list: vi.fn() })
+
+    builder.latest(5)
+
+    expect(builder.build().get('latest')).toBe('5')
+  })
+})
+
+describe('FluentQueryBuilder.where types', () => {
+  type Post = { title: string; views: number }
+  const builder = () => new FluentQueryBuilder<Post>({ first: vi.fn(), list: vi.fn() })
+
+  it('accepts row fields, system columns and filters whose keys are only known at run time', () => {
+    const dynamic: Record<string, FieldFilter> = { title: 'A' }
+    const untyped = new FluentQueryBuilder<Record<string, unknown>>({ first: vi.fn(), list: vi.fn() })
+
+    const params = builder()
+      .where({ title: { contains: 'a' }, views: 3, slug: 'x', created_at: { gte: 1 } })
+      .where({ id: { in: ['1'] }, status: 'published', updated_at: null })
+      .where(dynamic)
+      .build()
+    untyped.where({ anything: 1 })
+    // A client created without a registry type has `unknown` rows.
+    createBeechBrowserClient({ baseUrl: 'http://localhost', publishableKey: 'beech_pk_dev' })
+      .collection('posts')
+      .where({ anything: 1 })
+
+    expect(JSON.parse(params.get('filter')!).where).toHaveLength(8)
+  })
+
+  it('rejects an unknown field name and an undefined value at compile time', () => {
+    const slug = undefined as string | undefined
+
+    // @ts-expect-error titel is not a field of the row
+    builder().where({ titel: 'x' })
+    // @ts-expect-error one unknown name is enough, next to a known one
+    builder().where({ title: 'x', titel: 'y' })
+    // @ts-expect-error the server drops a condition without a value, which would widen the result
+    builder().where({ slug })
+  })
+})

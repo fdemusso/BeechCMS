@@ -34,8 +34,8 @@ npm install @beechcms/client
 
 | Entrypoint | Primary Purpose | Environment | Exposed Operations / Utilities |
 | :--- | :--- | :--- | :--- |
-| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.first()` / `.firstOrError()` *(no mutation methods)* |
-| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.first()` / `.firstOrError()` / `.create()` / `.update()` |
+| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.listAll()` / `.first()` / `.firstOrError()` *(no mutation methods)* |
+| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.listAll()` / `.first()` / `.firstOrError()` / `.create()` / `.update()` |
 | **`@beechcms/client/webhooks`** | Webhook Verification | Node.js, Edge Runtimes, Serverless | `verifyBeechWebhookSignature()`, `constructWebhookEvent<T>()`, `WebhookVerificationError`, `BEECH_SIGNATURE_HEADER` |
 | **`@beechcms/client/richtext`** | TipTap AST Rendering | Universal (Node, Edge, Browser) | `renderRichText()`, `renderRichTextHtml()`, `richTextToPlainText()`, `extractPlainText()`, `normalizeRichtextDocument()`, `escapeHtml()`, `isSafeUrl()` |
 | **`@beechcms/client`** | Core Types & Contracts | Universal | `buildSearchParams()`, `media()`, `mediaSrcSet()`, `BeechResult<T>`, `BeechListResult<T>`, `BeechProblem`, `RequestOptions`, `ListQuery`, `ListMeta`, Webhook utilities |
@@ -191,7 +191,7 @@ if (slugResult.error) {
 
 ## Fluent Query Builder
 
-`collection(seed)` returns a `FluentQuery<TRow>`. Every method returns the same builder (chainable, mutating — one builder is one query), and nothing is sent until `.list()`, `.first()` or `.firstOrError()` is awaited.
+`collection(seed)` returns a `FluentQuery<TRow>`. Every method returns the same builder (chainable, mutating — one builder is one query), and nothing is sent until `.list()`, `.listAll()`, `.first()` or `.firstOrError()` is awaited.
 
 ### Method reference
 
@@ -204,10 +204,12 @@ if (slugResult.error) {
 | `.search(term)` | `search` | Full-text search across searchable branches |
 | `.select(fields)` | `fields` | Projection; typed against `keyof TRow` |
 | `.include(relations)` | `include` | Relation expansion, depth 1, max 3 branches |
-| `.limit(n)` | `limit` | Clamped to `100` by the serializer |
+| `.limit(n)` | `limit` | Page size. A value above `100` is capped to `100` |
 | `.page(n)` | `page` | 1-based |
+| `.latest(n)` | `latest` | The `n` most recently created entries, at most `100`. The server ignores `orderBy`, `limit` and `page` |
 | `.lang(code)` | `lang` | Response language for localized fields — a locale code or `'all'`. See [Localization](#localization-lang) |
 | `.list(options?)` | `GET /api/v1/public/:seed` | Resolves `BeechListResult<TRow>`: rows at `data`, pagination at `meta` |
+| `.listAll(options?)` | one `GET` per page of 100 | Resolves `BeechListResult<TRow>` with every matching row — see [Reading every page](#reading-every-page-listall) |
 | `.first(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow \| null>`: `null` when nothing matches |
 | `.firstOrError(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow>`: a `404` `not_found` problem in `error` when nothing matches |
 | `.build()` | — | Returns the `URLSearchParams` without issuing a request. Useful for debugging and cache keys |
@@ -219,9 +221,31 @@ console.log(params.toString())
 // filter=%7B%22logic%22%3A%22AND%22%2C%22where%22%3A%5B...&orderBy=views&orderDir=desc
 ```
 
+### Reading every page (`.listAll()`)
+
+One request returns at most 100 entries, also with a larger `.limit()`. `.listAll()` requests pages of 100, one after the other, until it holds every match:
+
+```typescript
+const { data, meta, error } = await beech
+  .collection('articles')
+  .where({ status: 'published' })
+  .orderBy('created_at', 'asc')
+  .listAll()
+
+if (error) throw new Error(error.detail)
+console.log(data.length, meta.total)
+```
+
+- `.limit()` and `.page()` are ignored. Filters, sort, `select`, `include` and `lang` apply to every page, and `options` to every request.
+- If a page fails, the result carries its `error`, with `data: null`: you never get a partial list.
+- `meta` holds `total`, `returned` (the rows collected) and `seed`, without `page` and `limit`.
+- Pages are offsets: an entry created or deleted while reading can be repeated or skipped. Sorting by `created_at` ascending puts new entries at the end.
+- After `.latest(n)` it makes the same single request as `.list()`.
+- There is no upper bound on the number of requests. On a large seed, use `.page()` and `.limit()`, or pass an `AbortSignal`.
+
 ### Supported Filter Operators
 
-`.where()` accepts a `{ field: comparator }` map. Comparators support the following operators:
+`.where()` accepts a `{ field: comparator }` map. With a typed registry, a field name must be a key of the row or a system column (`id`, `slug`, `status`, `created_at`, `updated_at`); an unknown name is a compile error. Comparators support the following operators:
 
 | Operator | Description | Example |
 | :--- | :--- | :--- |
@@ -467,7 +491,7 @@ const updateResult = await beechAdmin.collection('articles').update(
 
 ## Type Safety & Generics
 
-The client takes a **Seed registry** generic: a map of seed slug → row interface. `collection()` restricts its argument to the registry keys, and `.select()` / `.orderBy()` restrict theirs to the keys of the selected row.
+The client takes a **Seed registry** generic: a map of seed slug → row interface. `collection()` restricts its argument to the registry keys, and `.where()` / `.select()` / `.orderBy()` / `.whereRelation()` restrict their field names to the keys of the selected row (`.where()` also accepts the system columns). `.include()` takes any string.
 
 ### Recommended: generate the registry from live D1
 
@@ -490,6 +514,7 @@ export const beech = createBeechBrowserClient<BeechDatabase>({
 
 await beech.collection('artciles')            // ✗ compile error — not a seed slug
 await beech.collection('articles').select(['titel'])  // ✗ compile error — not a branch alias
+beech.collection('articles').where({ titel: 'x' })   // ✗ compile error — not a branch alias
 ```
 
 Generated types go stale the moment someone applies a schema change. Pass the generated `SCHEMA_FINGERPRINT` as `schemaFingerprint` (both clients accept it) and every response whose `X-Schema-Revision` header differs returns a `409` problem with `type: 'schema_drift'` instead of data typed against the old schema. Without `schemaFingerprint` the check is off.
@@ -549,7 +574,7 @@ if (!listRes.error) {
 ```
 
 > [!NOTE]
-> The typed surface stops at the row: `.where()` field names and `.whereRelation()` inner conditions are `Record<string, FieldFilter>`, validated server-side. Untyped JavaScript consumers can omit the generic entirely — `collection()` then accepts any string and returns `Record<string, unknown>` rows.
+> The typed surface stops at the row: `.include()` aliases and `.whereRelation()` inner conditions are not checked at compile time. A `.where()` filter built at run time, typed `Record<string, FieldFilter>`, is accepted as is. Untyped JavaScript consumers can omit the generic entirely — `collection()` then accepts any string and returns `Record<string, unknown>` rows.
 
 ---
 

@@ -199,6 +199,8 @@ npx beech setup:cloudflare
 npx beech deploy
 ```
 
+The first administrator can be created only with the `SETUP_TOKEN` secret. In a terminal, `setup:cloudflare` stores one and shows it, and `deploy` replaces it while setup is still pending and prints the wizard link that carries it (`/admin/setup#token=...`). Once an administrator exists neither the deploy nor the token changes anything. Outside a terminal (CI) no token is generated, so it never lands in logs: set it with `npx wrangler secret put SETUP_TOKEN` (add `--env production` if your `deploy` script uses it).
+
 ### 6. Schema Evolution & GitOps Migrations
 
 > [!NOTE]
