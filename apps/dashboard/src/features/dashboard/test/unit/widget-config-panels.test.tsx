@@ -19,6 +19,7 @@ vi.mock("@/features/dashboard/components/widgets/data-table-widget", () => ({ Da
 
 import { BranchAliasSelect } from "@/features/dashboard/builder/config-fields"
 import { DataTableConfigPanel } from "@/features/dashboard/registry/builtin/data-table-adapters"
+import { StatConfigPanel } from "@/features/dashboard/registry/builtin/stat-adapters"
 
 // Rule 3.5 exception: the panel needs a second content type to change to.
 const notes = defineSeed({
@@ -76,6 +77,19 @@ describe("data table settings", () => {
     await userEvent.click(await screen.findByRole("option", { name: posts.label }))
 
     expect(changed).toHaveBeenLastCalledWith({ seedSlug: "posts" })
+  })
+})
+
+describe("number settings", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocked.seeds.mockReturnValue([notes])
+  })
+
+  it("shows the period the number really counts when none was chosen", () => {
+    render(<StatConfigPanel config={{ seedSlug: "notes" }} onChange={changed} />)
+
+    expect(screen.getByRole("combobox", { name: "Time window" })).toHaveTextContent("Last month")
   })
 })
 

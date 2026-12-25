@@ -468,14 +468,15 @@
           "fixedValue": "Valore fisso",
           "relativeDay": "Giorno rispetto a oggi",
           "otherField": "Un altro campo",
+          "comparedField": "Campo di confronto",
           "day": "Giorno",
-          "daysAfter": "Tra alcuni giorni",
-          "daysBefore": "Alcuni giorni fa",
+          "daysAfter": "Dopo oggi",
+          "daysBefore": "Prima di oggi",
           "dayCount": "Numero di giorni"
         },
         "columns": {
           "label": "Colonne",
-          "hint": "Se non ne selezioni nessuno, vengono mostrati i primi quattro campi."
+          "hint": "Se non ne selezioni nessuna, vengono mostrati i primi quattro campi."
         },
         "pageSize": "Elementi per pagina",
         "orderBy": {
@@ -1365,8 +1366,8 @@
     },
     "operators": {
       "eq": "Uguale a",
-      "is_not_empty": "È pieno",
-      "is_empty": "Non è pieno",
+      "is_not_empty": "Non è vuoto",
+      "is_empty": "È vuoto",
       "gt": "Maggiore di",
       "lt": "Minore di",
       "gte": "Maggiore o uguale",

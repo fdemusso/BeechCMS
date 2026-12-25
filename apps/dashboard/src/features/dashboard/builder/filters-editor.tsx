@@ -27,12 +27,13 @@ import { Plus, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { isStatus } from "@/components/ui/status"
 import { useSchema } from "@/features/shared"
 import { widgetColumnLabel } from "../lib/widget-column-label"
 import { FieldRow } from "./config-fields"
 
 const FILTERS = "dashboard.builder.config.filters"
-const ENTRY_STATUSES = ["draft", "review", "published", "archived"]
+const ENTRY_STATUSES = ["draft", "published", "archived"]
 
 type CompareKind = WidgetFilterOperand["kind"]
 
@@ -241,6 +242,7 @@ function FilterBlock({ seed, filter, position, onChange, onRemove }: FilterBlock
                       key={column}
                       id={id}
                       {...valueInput(seed, column, kind)}
+                      optionLabel={(option) => (isStatus(option) ? t(`status.${option}`) : option)}
                       value={compare?.kind === "value" ? compare.value : null}
                       onChange={setValue}
                       className="w-full"
@@ -258,7 +260,7 @@ function FilterBlock({ seed, filter, position, onChange, onRemove }: FilterBlock
 
               {compare?.kind === "field" && (
                 <Picker
-                  label={t(COMPARE_LABEL_KEYS.field)}
+                  label={t(`${FILTERS}.comparedField`)}
                   value={compare.column}
                   options={columnOptions(comparable)}
                   onChange={(other) => onChange({ column, op, compare: { kind: "field", column: other } })}

@@ -29,6 +29,8 @@ interface FilterConditionInputProps {
   readonly value: string | number | boolean | null
   readonly onChange: (value: string | number | boolean | null) => void
   readonly selectOptions?: string[]
+  /** How an option of a `select` reads; its raw value when absent. */
+  readonly optionLabel?: (option: string) => string
   readonly availableTags?: string[]
   readonly className?: string
   readonly textClassName?: string
@@ -42,6 +44,7 @@ export function FilterConditionInput({
   value,
   onChange,
   selectOptions = [],
+  optionLabel = (option) => option,
   availableTags = [],
   className = "h-8 flex-1",
   textClassName = "text-xs",
@@ -115,7 +118,7 @@ export function FilterConditionInput({
               className={`${className} rounded-lg justify-between ${textClassName}`.trim()}
             >
               <span className="truncate">
-                {typeof value === "string" && value ? value : choosePlaceholder}
+                {typeof value === "string" && value ? optionLabel(value) : choosePlaceholder}
               </span>
               <ArrowUpDown className="size-3.5 opacity-60" />
             </Button>
@@ -127,7 +130,7 @@ export function FilterConditionInput({
                 className={cn("h-8 px-2 text-xs", value === opt && "bg-secondary")}
                 onSelect={() => onChange(opt)}
               >
-                {opt}
+                {optionLabel(opt)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>

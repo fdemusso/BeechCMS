@@ -472,9 +472,10 @@
           "fixedValue": "Valor fijo",
           "relativeDay": "Día relativo a hoy",
           "otherField": "Otro campo",
+          "comparedField": "Campo de comparación",
           "day": "Día",
-          "daysAfter": "Dentro de unos días",
-          "daysBefore": "Hace unos días",
+          "daysAfter": "Después de hoy",
+          "daysBefore": "Antes de hoy",
           "dayCount": "Número de días"
         },
         "columns": {

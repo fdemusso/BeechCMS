@@ -125,7 +125,7 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
             value={config.formula}
             onChange={(formula) => onChange({ ...config, formula })}
           />
-          <WindowSelect value={config.window} onChange={(window) => onChange({ ...config, window })} />
+          <WindowSelect value={config.window ?? "month"} onChange={(window) => onChange({ ...config, window })} />
           <FiltersEditor
             seedSlug={config.seedSlug}
             value={config.filters}
@@ -140,11 +140,13 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
           onChange={(statKey) => onChange({ ...config, statKey: statKey as StatWidgetConfig["statKey"] })}
         />
       )}
-      <SwitchField
-        label={t("dashboard.builder.config.showTrend")}
-        checked={config.showTrend ?? true}
-        onChange={(showTrend) => onChange({ ...config, showTrend })}
-      />
+      {config.window !== "all" && (
+        <SwitchField
+          label={t("dashboard.builder.config.showTrend")}
+          checked={config.showTrend ?? true}
+          onChange={(showTrend) => onChange({ ...config, showTrend })}
+        />
+      )}
     </div>
   )
 }

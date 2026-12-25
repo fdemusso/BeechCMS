@@ -468,9 +468,10 @@
           "fixedValue": "Fester Wert",
           "relativeDay": "Tag relativ zu heute",
           "otherField": "Anderes Feld",
+          "comparedField": "Vergleichsfeld",
           "day": "Tag",
-          "daysAfter": "In einigen Tagen",
-          "daysBefore": "Vor einigen Tagen",
+          "daysAfter": "Nach heute",
+          "daysBefore": "Vor heute",
           "dayCount": "Anzahl der Tage"
         },
         "columns": {

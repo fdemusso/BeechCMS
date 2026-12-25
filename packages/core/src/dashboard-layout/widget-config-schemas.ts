@@ -66,7 +66,7 @@ export const statWidgetConfigSchema = z.strictObject({
   filters: filters('Count only the entries that match every filter. `window` still applies: `all` counts every entry.'),
   label: z.string().max(MAX_STAT_LABEL).optional().describe('Text shown above the number.'),
   icon: z.enum(DASHBOARD_ICON_NAMES).optional().describe('Icon shown on the card.'),
-  showTrend: z.boolean().optional().describe('Show the change against the previous period. Default: true.'),
+  showTrend: z.boolean().optional().describe('Show the change against the previous period; `window: all` has none. Default: true.'),
 })
 
 export const chartWidgetConfigSchema = z.strictObject({

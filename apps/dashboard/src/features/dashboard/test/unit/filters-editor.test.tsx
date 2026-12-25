@@ -64,6 +64,15 @@ describe("FiltersEditor", () => {
     mocked.seeds.mockReturnValue([stock])
   })
 
+  it("names the statuses instead of showing their stored value", async () => {
+    render(<Editor initial={[{ column: "status", op: "eq", compare: { kind: "value", value: "published" } }]} />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Value" }))
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Draft" }))
+
+    expect(changed).toHaveBeenLastCalledWith([{ column: "status", op: "eq", compare: { kind: "value", value: "draft" } }])
+  })
+
   it("adds a filter on the first field with its first condition and no operand", async () => {
     render(<Editor />)
 
@@ -89,7 +98,7 @@ describe("FiltersEditor", () => {
 
     await pick("Compare with", "Another field")
 
-    expect(await optionsOf("Another field")).toEqual(["Minimum"])
+    expect(await optionsOf("Compared field")).toEqual(["Minimum"])
     expect(changed).toHaveBeenLastCalledWith([{ column: "quantity", op: "lt", compare: { kind: "field", column: "" } }])
   })
 
@@ -97,7 +106,7 @@ describe("FiltersEditor", () => {
     render(<Editor initial={[{ column: "expires_on", op: "lte" }]} />)
 
     await pick("Compare with", "Day relative to today")
-    await pick("Day", "Days from now")
+    await pick("Day", "After today")
     await userEvent.type(screen.getByRole("spinbutton", { name: "Number of days" }), "7")
 
     expect(changed).toHaveBeenLastCalledWith([

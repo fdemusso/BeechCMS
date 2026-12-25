@@ -468,9 +468,10 @@
           "fixedValue": "Fixed value",
           "relativeDay": "Day relative to today",
           "otherField": "Another field",
+          "comparedField": "Compared field",
           "day": "Day",
-          "daysAfter": "Days from now",
-          "daysBefore": "Days ago",
+          "daysAfter": "After today",
+          "daysBefore": "Before today",
           "dayCount": "Number of days"
         },
         "columns": {

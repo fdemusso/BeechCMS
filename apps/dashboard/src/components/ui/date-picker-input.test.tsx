@@ -2,11 +2,28 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { DatePickerInput } from "./date-picker-input"
 
 describe("DatePickerInput", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("keeps a stored day west of Greenwich, also when the box is left untouched", () => {
+    vi.stubEnv("TZ", "America/New_York")
+    const onChange = vi.fn()
+    render(<DatePickerInput id="when" value="2026-12-08" onChange={onChange} />)
+    const input = screen.getByRole("textbox")
+
+    fireEvent.focus(input)
+    fireEvent.blur(input)
+
+    expect(input).toHaveValue("08-12-2026")
+    expect(onChange).toHaveBeenCalledWith("2026-12-08")
+  })
+
   it("shows a stored date expression as written when acceptsExpression is set", () => {
     render(<DatePickerInput id="when" value="{{today+7}}" onChange={vi.fn()} acceptsExpression />)
 

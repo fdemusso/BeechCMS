@@ -50,7 +50,7 @@ const FILTER_PART_LABEL_KEYS: Readonly<Record<string, string>> = {
   "compare.kind": `${CONFIG}.filters.compareWith`,
   "compare.value": "automations.actions.editValue.label",
   "compare.expression": `${CONFIG}.filters.day`,
-  "compare.column": `${CONFIG}.filters.otherField`,
+  "compare.column": `${CONFIG}.filters.comparedField`,
 }
 
 const FILTER_OPTION = /^filters\.(\d+)(?:\.(.+))?$/

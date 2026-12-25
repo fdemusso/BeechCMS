@@ -41,6 +41,9 @@
 
 ### Fixed
 
+- The number widget no longer shows a "+100%" change when its period is "All time", which has no earlier period, and its settings show the period it really uses when none was chosen (#973).
+- In Italian, the "is empty" and "is not empty" conditions of the list filters were worded confusingly: they now read "È vuoto" and "Non è vuoto" (#973).
+- A date box no longer moves a stored day back by one west of Greenwich (#973).
 - The columns of a dashboard table are picked from a list, in place of a text box that expected field aliases. **Group by** and **Order by** also offer the system columns, such as the creation date (#973).
 - A dashboard chart set to minimum, maximum, count where or percentage showed a count. A chart now offers only count, sum and average (#973).
 - In the view settings menu, **Filter**, **Sort** and **Visible columns**, and in the Kanban view also **Group by column** and the card size, can be chosen from the keyboard. They were plain buttons inside the menu, which its arrow keys and Enter skipped, so the choice was never applied.

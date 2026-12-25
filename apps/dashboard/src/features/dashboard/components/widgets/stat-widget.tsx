@@ -22,7 +22,8 @@ export function StatWidget({ config }: { config: StatWidgetConfig & { seedSlug: 
   const { t } = useTranslation()
   const formula = config.formula ?? { op: "count" }
   const window = config.window ?? "month"
-  const showTrend = config.showTrend ?? true
+  // "All time" has no earlier period to compare with.
+  const showTrend = (config.showTrend ?? true) && window !== "all"
 
   const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window, config.filters)
   const growthQuery = useWidgetGrowth(config.seedSlug, formula, window, config.filters)
