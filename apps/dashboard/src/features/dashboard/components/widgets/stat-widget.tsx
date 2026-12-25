@@ -24,8 +24,8 @@ export function StatWidget({ config }: { config: StatWidgetConfig & { seedSlug: 
   const window = config.window ?? "month"
   const showTrend = config.showTrend ?? true
 
-  const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window)
-  const growthQuery = useWidgetGrowth(config.seedSlug, formula, window)
+  const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window, config.filters)
+  const growthQuery = useWidgetGrowth(config.seedSlug, formula, window, config.filters)
 
   if (aggregateQuery.isError) {
     return <WidgetError onRetry={() => aggregateQuery.refetch()} />

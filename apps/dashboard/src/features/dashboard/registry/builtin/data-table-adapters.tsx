@@ -5,10 +5,11 @@ import type { DashboardWidgetProps } from "../widget-definition"
 import {
   SeedSelect,
   BranchAliasSelect,
-  TextField,
   NumberField,
   VariantSelect,
 } from "../../builder/config-fields"
+import { ColumnsField } from "../../builder/columns-field"
+import { FiltersEditor } from "../../builder/filters-editor"
 import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
 export function DataTableAdapter({ instance, config }: DashboardWidgetProps<DataTableWidgetConfig>) {
@@ -31,15 +32,13 @@ export function DataTableConfigPanel({
   return (
     <div className="space-y-3">
       <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
-      <TextField
-        label={t("dashboard.builder.config.columns.label")}
-        value={(config.columns ?? []).join(", ")}
-        onChange={(value) => {
-          const columns = value.split(",").map((c) => c.trim()).filter(Boolean)
-          onChange({ ...config, columns: columns.length > 0 ? columns : undefined })
-        }}
-        placeholder={t("dashboard.builder.config.columns.placeholder")}
-      />
+      {config.seedSlug && (
+        <ColumnsField
+          seedSlug={config.seedSlug}
+          value={config.columns}
+          onChange={(columns) => onChange({ ...config, columns })}
+        />
+      )}
       <NumberField
         label={t("dashboard.builder.config.pageSize")}
         value={config.pageSize}
@@ -60,6 +59,13 @@ export function DataTableConfigPanel({
         options={ORDER_DIRECTION_OPTIONS}
         onChange={(orderDirection) => onChange({ ...config, orderDirection: orderDirection as "ASC" | "DESC" })}
       />
+      {config.seedSlug && (
+        <FiltersEditor
+          seedSlug={config.seedSlug}
+          value={config.filters}
+          onChange={(filters) => onChange({ ...config, filters })}
+        />
+      )}
     </div>
   )
 }

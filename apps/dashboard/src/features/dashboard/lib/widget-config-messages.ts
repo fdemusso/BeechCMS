@@ -40,14 +40,39 @@ const OPTION_LABEL_KEYS: Readonly<Record<string, string>> = {
   align: `${CONFIG}.align`,
   variant: `${CONFIG}.variant`,
   totalBytes: `${CONFIG}.totalBytes`,
+  filters: "toolbar.filter.tooltip",
+}
+
+const FILTER_PART_LABEL_KEYS: Readonly<Record<string, string>> = {
+  column: "toolbar.conditionalFormats.field",
+  op: `${CONFIG}.filters.condition`,
+  compare: `${CONFIG}.filters.compareWith`,
+  "compare.kind": `${CONFIG}.filters.compareWith`,
+  "compare.value": "automations.actions.editValue.label",
+  "compare.expression": `${CONFIG}.filters.day`,
+  "compare.column": `${CONFIG}.filters.otherField`,
+}
+
+const FILTER_OPTION = /^filters\.(\d+)(?:\.(.+))?$/
+
+function optionLabel(option: string, t: TFunction): string {
+  const filter = FILTER_OPTION.exec(option)
+  if (filter) {
+    const number = Number(filter[1]) + 1
+    const partKey = FILTER_PART_LABEL_KEYS[filter[2] ?? ""]
+    return partKey
+      ? t(`${CONFIG}.filters.itemPart`, { number, part: t(partKey) })
+      : t(`${CONFIG}.filters.item`, { number })
+  }
+  // `columns.0` is labelled as the list it belongs to.
+  const labelKey = OPTION_LABEL_KEYS[option.replace(/\.\d+$/, "")]
+  return labelKey ? t(labelKey) : option
 }
 
 /** One issue in the reader's language; core's own `message` is written for agents. */
 export function widgetIssueText(issue: WidgetConfigIssue, t: TFunction): string {
-  // `columns.0` is labelled as the list it belongs to.
-  const labelKey = OPTION_LABEL_KEYS[issue.option.replace(/\.\d+$/, "")]
   const text = t(`dashboard.widgetConfig.issues.${issue.code}`, {
-    option: labelKey ? t(labelKey) : issue.option,
+    option: optionLabel(issue.option, t),
     // The texts carry their own quotation marks.
     received: issue.received.replace(/^"(.*)"$/, "$1"),
   })

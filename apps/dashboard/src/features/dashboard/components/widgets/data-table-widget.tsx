@@ -45,6 +45,7 @@ export function DataTableWidget({ config, title }: { config: DataTableWidgetConf
     offset: pageIndex * pageSize,
     orderByColumn: config.orderByColumn,
     orderDirection: config.orderDirection,
+    filters: config.filters,
   })
 
   const visibleAliases = useMemo(() => {
@@ -102,7 +103,11 @@ export function DataTableWidget({ config, title }: { config: DataTableWidgetConf
   if (entries.length === 0) {
     return (
       <DashboardWidgetShell title={widgetTitle} icon={Table}>
-        <WidgetEmpty icon={Table} title={t("dashboard.widgets.dataTable.empty.title")} description={t("dashboard.widgets.dataTable.empty.description")} />
+        <WidgetEmpty
+          icon={Table}
+          title={t("dashboard.widgets.dataTable.empty.title")}
+          description={t(`dashboard.widgets.dataTable.empty.${config.filters?.length ? "filteredDescription" : "description"}`)}
+        />
       </DashboardWidgetShell>
     )
   }
