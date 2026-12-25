@@ -11,6 +11,7 @@
 
 ### Changed
 
+- The **Create New** sidebar entry and its placeholder page (`/content/create-new`) are removed. To create content use the **New** button of a list, BeechPal's **New content** (`Alt+N`) or a draft. The **Nuovo Contenuto** quick action now opens BeechPal.
 - Deleting a file that is still in use asks for confirmation. `DELETE /api/upload/:key` has no confirmation and answers `409 media_file_in_use`.
 - `GET /stats/media-library` and `GET /stats/unused-media` are removed: use `GET /api/media-library/files`, with `unused=true` for the files nothing uses.
 

@@ -10,7 +10,6 @@ import { ContentListPage } from "@/pages/content-list"
 import {
   AnalyticsPage,
   ContentTrashPage,
-  CreateNewPage,
   DraftsListPage,
   ImportJobDetailPage,
   MediaLibraryPage,
@@ -244,15 +243,6 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <DraftsListPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "/content/create-new",
-        loader: prefetchLoader,
-        element: (
-          <ProtectedRoute>
-            <CreateNewPage />
           </ProtectedRoute>
         ),
       },

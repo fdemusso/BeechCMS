@@ -15,7 +15,7 @@ import { preloadPageChunk } from "./page-chunks"
 
 const DEFAULT_PAGE_SIZE = 10 // ROWS_PER_PAGE in use-content-list-query
 // /content/:slug paths that are not a content list.
-const NOT_A_SLUG = new Set(["create-new", "import-jobs"])
+const NOT_A_SLUG = new Set(["import-jobs"])
 
 /**
  * The content list page waits on a chain: schema, then the view (its saved filters/sort/page size are the list's

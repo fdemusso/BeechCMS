@@ -25,7 +25,6 @@ export function createNavigationProvider(deps: { t: TFunction }): PaletteProvide
     const gates: MenuGates = {
       viewAnalytics: permissions.canGlobally("view_analytics"),
       readContent: permissions.canAnywhere("content:read"),
-      createContent: permissions.canAnywhere("content:create"),
       manageSeeds: permissions.canGlobally("manage_seeds"),
       readMedia: permissions.canGlobally("media:read"),
     }
@@ -37,8 +36,7 @@ export function createNavigationProvider(deps: { t: TFunction }): PaletteProvide
     const section = t("commandPalette.navigate")
 
     const items: PaletteItem[] = menuItems
-      // NavItem.disabled carries no permission name to show, so such rows are skipped like placeholder pages.
-      .filter((item) => !item.notImplemented && !item.disabled)
+      .filter((item) => !item.notImplemented)
       .map((item) => ({
         id: `nav:${item.url}`,
         section,

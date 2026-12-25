@@ -47,7 +47,6 @@ describe("createNavigationProvider", () => {
 
     const ids = items.map((item) => item.id)
     expect(ids).toContain("nav:/drafts")
-    expect(ids).not.toContain("nav:/content/create-new")
     expect(ids).not.toContain("nav:/scheduled")
   })
 
