@@ -22,7 +22,7 @@
     "type-check": "tsc -p tsconfig.typecheck.json"
   },
   "dependencies": {
-    "@beechcms/core": "workspace:^0.12.0"
+    "@beechcms/core": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260911.1",
