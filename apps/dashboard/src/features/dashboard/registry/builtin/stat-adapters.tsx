@@ -10,10 +10,10 @@ import {
   SeedSelect,
   FormulaEditor,
   WindowSelect,
-  TextField,
   VariantSelect,
   SwitchField,
 } from "../../builder/config-fields"
+import { FiltersEditor } from "../../builder/filters-editor"
 import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
 type TranslateFn = ReturnType<typeof useTranslation>["t"]
@@ -89,6 +89,7 @@ export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<Sta
           seedSlug: config.seedSlug,
           formula: config.formula,
           window: config.window,
+          filters: config.filters,
           label: instance.title || config.label,
           icon: config.icon,
           showTrend: config.showTrend,
@@ -124,11 +125,11 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
             value={config.formula}
             onChange={(formula) => onChange({ ...config, formula })}
           />
-          <WindowSelect value={config.window} onChange={(window) => onChange({ ...config, window })} />
-          <TextField
-            label={t("dashboard.builder.config.title")}
-            value={config.label}
-            onChange={(label) => onChange({ ...config, label: label || undefined })}
+          <WindowSelect value={config.window ?? "month"} onChange={(window) => onChange({ ...config, window })} />
+          <FiltersEditor
+            seedSlug={config.seedSlug}
+            value={config.filters}
+            onChange={(filters) => onChange({ ...config, filters })}
           />
         </>
       ) : (
@@ -139,11 +140,13 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
           onChange={(statKey) => onChange({ ...config, statKey: statKey as StatWidgetConfig["statKey"] })}
         />
       )}
-      <SwitchField
-        label={t("dashboard.builder.config.showTrend")}
-        checked={config.showTrend ?? true}
-        onChange={(showTrend) => onChange({ ...config, showTrend })}
-      />
+      {config.window !== "all" && (
+        <SwitchField
+          label={t("dashboard.builder.config.showTrend")}
+          checked={config.showTrend ?? true}
+          onChange={(showTrend) => onChange({ ...config, showTrend })}
+        />
+      )}
     </div>
   )
 }

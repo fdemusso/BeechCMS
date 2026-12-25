@@ -4,8 +4,8 @@
 
 import * as React from "react"
 import type { Seed } from "@beechcms/core"
+import type { FilterOperator } from "@/components/filters/filter-operators"
 import type {
-  FilterOperator,
   ToolbarFilterCondition,
   ToolbarFiltersState,
 } from "@/features/content-toolbar/shared"

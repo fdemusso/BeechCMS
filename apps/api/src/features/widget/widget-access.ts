@@ -31,13 +31,6 @@ export function assertGroupable(seed: Seed, alias: string, actor: ActorContext):
   }
 }
 
-export function assertFilterable(seed: Seed, alias: string, actor: ActorContext): void {
-  assertColumnExposed(seed, alias, actor)
-  if (!SYSTEM_COLUMNS.has(alias) && !resolvePolicies(findBranch(seed, alias)).filter) {
-    throw new Error(UNSAFE_COLUMN_ERROR)
-  }
-}
-
 export function assertSortable(seed: Seed, alias: string, actor: ActorContext): void {
   assertColumnExposed(seed, alias, actor)
   if (!SYSTEM_COLUMNS.has(alias) && !resolvePolicies(findBranch(seed, alias)).sort) {

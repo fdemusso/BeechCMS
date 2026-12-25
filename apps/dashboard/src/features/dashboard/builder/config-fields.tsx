@@ -5,6 +5,7 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   isWidgetColumnUsable,
+  WIDGET_SYSTEM_COLUMNS,
   type TimeWindow,
   type WidgetColumnRole,
   type WidgetFormula,
@@ -21,12 +22,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSchema, usePermissions } from '@/features/shared'
+import { widgetColumnLabel } from '../lib/widget-column-label'
 
 // â”€â”€ Generic field wrappers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface FieldRowProps {
   readonly label: string
-  readonly children: React.ReactNode
+  /** A function receives the id the label points to, for controls whose root does not take it (`Select`). */
+  readonly children: React.ReactNode | ((id: string) => React.ReactNode)
 }
 
 export function FieldRow({ label, children }: FieldRowProps) {
@@ -34,7 +37,11 @@ export function FieldRow({ label, children }: FieldRowProps) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      {React.isValidElement(children) ? React.cloneElement(children, { id } as Partial<unknown>) : children}
+      {typeof children === 'function'
+        ? children(id)
+        : React.isValidElement(children)
+          ? React.cloneElement(children, { id } as Partial<unknown>)
+          : children}
     </div>
   )
 }
@@ -134,18 +141,20 @@ export function VariantSelect({ label, value, options, onChange }: VariantSelect
   const { t } = useTranslation()
   return (
     <FieldRow label={label}>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {t(opt.labelKey)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {t(opt.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -166,18 +175,20 @@ export function SeedSelect({ value, onChange, label }: SeedSelectProps) {
 
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.seed.label')}>
-      <Select value={value || undefined} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={t('dashboard.builder.config.seed.placeholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {readableSeeds.map((seed) => (
-            <SelectItem key={seed.slug} value={seed.slug}>
-              {seed.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value || undefined} onValueChange={onChange}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue placeholder={t('dashboard.builder.config.seed.placeholder')} />
+          </SelectTrigger>
+          <SelectContent>
+            {readableSeeds.map((seed) => (
+              <SelectItem key={seed.slug} value={seed.slug}>
+                {seed.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -205,26 +216,28 @@ export function BranchAliasSelect({
   const { t } = useTranslation()
   const { data: seeds } = useSchema()
 
-  const branches = React.useMemo(() => {
-    const seed = (seeds ?? []).find((s) => s.slug === seedSlug)
-    if (!seed) return []
-    return role ? seed.branches.filter((branch) => isWidgetColumnUsable(seed, branch.alias, role)) : seed.branches
-  }, [seeds, seedSlug, role])
+  const seed = (seeds ?? []).find((s) => s.slug === seedSlug)
+  const fields = (seed?.branches ?? []).map((branch) => branch.alias)
+  // Only the pickers that order or group by time or rank offer the system columns.
+  const offered = seed && (role === 'date' || role === 'sort') ? [...new Set([...fields, ...WIDGET_SYSTEM_COLUMNS])] : fields
+  const aliases = seed && role ? offered.filter((alias) => isWidgetColumnUsable(seed, alias, role)) : offered
 
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.column')}>
-      <Select value={value || undefined} onValueChange={onChange} disabled={!seedSlug}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={placeholder ?? t('dashboard.builder.config.columnPlaceholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {branches.map((branch) => (
-            <SelectItem key={branch.id} value={branch.alias}>
-              {branch.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value || undefined} onValueChange={onChange} disabled={!seedSlug}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue placeholder={placeholder ?? t('dashboard.builder.config.columnPlaceholder')} />
+          </SelectTrigger>
+          <SelectContent>
+            {aliases.map((alias) => (
+              <SelectItem key={alias} value={alias}>
+                {widgetColumnLabel(seed!, alias, t)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -239,17 +252,19 @@ export function WindowSelect({ value, onChange, label }: WindowSelectProps) {
   const { t } = useTranslation()
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.window')}>
-      <Select value={value ?? 'all'} onValueChange={(v) => onChange(v as TimeWindow)}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="week">{t('dashboard.builder.config.windowWeek')}</SelectItem>
-          <SelectItem value="month">{t('dashboard.builder.config.windowMonth')}</SelectItem>
-          <SelectItem value="year">{t('dashboard.builder.config.windowYear')}</SelectItem>
-          <SelectItem value="all">{t('dashboard.builder.config.windowAll')}</SelectItem>
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value ?? 'all'} onValueChange={(v) => onChange(v as TimeWindow)}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="week">{t('dashboard.builder.config.windowWeek')}</SelectItem>
+            <SelectItem value="month">{t('dashboard.builder.config.windowMonth')}</SelectItem>
+            <SelectItem value="year">{t('dashboard.builder.config.windowYear')}</SelectItem>
+            <SelectItem value="all">{t('dashboard.builder.config.windowAll')}</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -312,18 +327,20 @@ export function FormulaEditor({ seedSlug, value, onChange, label, ops = FORMULA_
   return (
     <div className="space-y-2">
       <FieldRow label={label ?? t('dashboard.builder.config.formula')}>
-        <Select value={op} onValueChange={(v) => setOp(v as FormulaOp)}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {ops.map((opOption) => (
-              <SelectItem key={opOption} value={opOption}>
-                {t(`dashboard.builder.config.formulaOps.${opOption}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {(id) => (
+          <Select value={op} onValueChange={(v) => setOp(v as FormulaOp)}>
+            <SelectTrigger id={id} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ops.map((opOption) => (
+                <SelectItem key={opOption} value={opOption}>
+                  {t(`dashboard.builder.config.formulaOps.${opOption}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </FieldRow>
 
       {(op === 'sum' || op === 'avg' || op === 'min' || op === 'max') && (

@@ -12,9 +12,9 @@ import {
   type ToolbarFilterGroup,
   type ToolbarFilterCondition,
   buildFilterableColumns,
-  defaultOperatorForType,
   generateConditionId,
 } from "@/features/content-toolbar"
+import { defaultOperatorForType } from "@/components/filters/filter-operators"
 import { extractTagNames, tagFilterValues } from "@/lib/tags-utils"
 import { normalizeDateToYmd, getEntryValueForColumn, type FilterGroupType } from "@/lib/filter-dsl"
 import type { ContentEntry } from "@/lib/dynamic-columns"

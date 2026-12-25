@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { z } from 'zod'
-import { areRelatedNames, closestNames, editDistance } from '../engine/seeds/closest-names.js'
+import { suggestName } from '../engine/seeds/closest-names.js'
 import type { Seed } from '../engine/types.js'
 import type { DashboardLayout, DashboardWidgetInstance } from './dashboard-layout.js'
 import {
@@ -13,6 +13,7 @@ import {
 } from './widget-columns.js'
 import { statWidgetConfigSchema, widgetFormulaSchema } from './widget-config-schemas.js'
 import { CORE_WIDGET_CONTRACTS, isCoreWidgetType, type WidgetColumnUse } from './widget-contract.js'
+import { checkWidgetFilter, type WidgetFilter } from './widget-filters.js'
 import { LOCKED_WIDGET_TYPE } from './widget-requirements.js'
 
 export type WidgetConfigIssueCode =
@@ -56,15 +57,6 @@ interface IssueDetails {
 
 const MAX_RECEIVED_LENGTH = 80
 
-/** The candidate close enough to `name` to be worth proposing, if any. */
-function suggest(name: string, candidates: readonly string[]): string | undefined {
-  const [best] = closestNames(name, candidates, 1)
-  if (best === undefined) return undefined
-  const maxDistance = Math.max(2, Math.floor(name.length / 3))
-  const near = editDistance(name.toLowerCase(), best.toLowerCase()) <= maxDistance
-  return near || areRelatedNames(name, best) ? best : undefined
-}
-
 function describeReceived(value: unknown): string {
   if (value === undefined) return ''
   return (JSON.stringify(value) ?? String(value)).slice(0, MAX_RECEIVED_LENGTH)
@@ -95,6 +87,11 @@ function valueAt(source: unknown, path: readonly PropertyKey[]): unknown {
 
 /** The option names accepted beside an unknown one: of the widget itself, or of the chosen formula. */
 function knownOptions(widget: CheckedWidget, path: readonly PropertyKey[]): string[] {
+  if (path[0] === 'filters') {
+    if (path.length === 2) return ['column', 'op', 'compare']
+    const kind = valueAt(widget.config, [...path, 'kind'])
+    return kind === 'date' ? ['kind', 'expression'] : kind === 'field' ? ['kind', 'column'] : ['kind', 'value']
+  }
   if (path.length === 0) {
     const schema = CORE_WIDGET_CONTRACTS[widget.type as keyof typeof CORE_WIDGET_CONTRACTS].configSchema
     return Object.keys((schema as unknown as typeof statWidgetConfigSchema).shape)
@@ -140,7 +137,7 @@ function schemaIssues(widget: CheckedWidget, issue: ZodIssue): WidgetConfigIssue
         expected: `one of: ${candidates.join(', ')}`,
         value: valueAt(widget.config, [...issue.path, key]),
         problem: 'this widget has no such option.',
-        suggestion: suggest(key, candidates),
+        suggestion: suggestName(key, candidates),
       }),
     )
   }
@@ -207,7 +204,7 @@ function columnIssue(widget: CheckedWidget, seed: Seed, use: WidgetColumnUse): W
     problem: exists
       ? `'${alias}' of '${seed.slug}' is not ${ROLE_DESCRIPTIONS[role]}.`
       : `'${alias}' is not a field of '${seed.slug}'.`,
-    suggestion: suggest(alias, usable),
+    suggestion: suggestName(alias, usable),
   })
 }
 
@@ -230,6 +227,15 @@ function matchValueIssue(widget: CheckedWidget, seed: Seed): WidgetConfigIssue |
   })
 }
 
+function filterIssues(widget: CheckedWidget, seed: Seed): WidgetConfigIssue[] {
+  const filters = (widget.config.filters ?? []) as WidgetFilter[]
+  return filters.flatMap((filter, index) =>
+    checkWidgetFilter(seed, filter).map(({ path, ...found }) =>
+      toIssue(widget, { ...found, option: `filters.${index}.${path}` }),
+    ),
+  )
+}
+
 /** `seeds` null = schema not loaded: options are checked, columns are not. */
 export function checkWidgetConfig(widget: CheckedWidget, seeds: readonly Seed[] | null): WidgetConfigIssue[] {
   const { type } = widget
@@ -244,7 +250,7 @@ export function checkWidgetConfig(widget: CheckedWidget, seeds: readonly Seed[] 
         expected: `one of: ${candidates.join(', ')}`,
         value: type,
         problem: 'there is no built-in widget of this type.',
-        suggestion: suggest(type, candidates),
+        suggestion: suggestName(type, candidates),
       }),
     ]
   }
@@ -257,14 +263,14 @@ export function checkWidgetConfig(widget: CheckedWidget, seeds: readonly Seed[] 
   const parsed = configSchema.safeParse(config)
   const issues = parsed.success ? [] : parsed.error.issues.flatMap((issue) => schemaIssues(checked, issue))
 
-  if (type === 'core/stat' && config.seedSlug === undefined && (config.formula !== undefined || config.window !== undefined)) {
+  if (type === 'core/stat' && config.seedSlug === undefined && (config.formula !== undefined || config.window !== undefined || config.filters !== undefined)) {
     issues.push(
       toIssue(checked, {
         code: 'missing_option',
         option: 'seedSlug',
         expected: 'the slug of a content type',
         value: undefined,
-        problem: "a content type is required: 'formula' and 'window' would be ignored without it.",
+        problem: "a content type is required: 'formula', 'window' and 'filters' would be ignored without it.",
       }),
     )
   }
@@ -277,6 +283,7 @@ export function checkWidgetConfig(widget: CheckedWidget, seeds: readonly Seed[] 
   issues.push(...columns)
   const value = columns.length === 0 ? matchValueIssue(checked, seed) : null
   if (value) issues.push(value)
+  issues.push(...filterIssues(checked, seed))
   return issues
 }
 

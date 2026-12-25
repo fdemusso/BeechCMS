@@ -94,6 +94,37 @@ describe('checkWidgetConfig', () => {
     expect(issues).toMatchObject([{ code: 'invalid_value', option: 'formula.op', expected: 'one of: count, sum, avg' }])
   })
 
+  it('a wrong filter names its position and the part that is wrong', () => {
+    const filters = [
+      { column: 'price', op: 'gt', compare: { kind: 'value', value: 1 } },
+      { column: 'price', op: 'lt', compare: { kind: 'field', column: 'prize' } },
+    ]
+
+    const issues = check('core/data-table', { seedSlug: 'products', filters })
+
+    expect(issues).toMatchObject([{ code: 'unknown_column', option: 'filters.1.compare.column' }])
+  })
+
+  it('an old operator is refused at its position', () => {
+    const issues = check('core/stat', { seedSlug: 'products', filters: [{ column: 'price', op: '>' }] })
+
+    expect(issues).toMatchObject([{ code: 'invalid_value', option: 'filters.0.op' }])
+  })
+
+  it('filters without a content type are refused', () => {
+    const issues = check('core/stat', { filters: [{ column: 'price', op: 'is_empty' }] })
+
+    expect(issues).toMatchObject([{ code: 'missing_option', option: 'seedSlug' }])
+  })
+
+  it('an eleventh filter is refused', () => {
+    const filters = Array.from({ length: 11 }, () => ({ column: 'price', op: 'is_empty' }))
+
+    const issues = check('core/data-table', { seedSlug: 'products', filters })
+
+    expect(issues).toMatchObject([{ code: 'invalid_value', option: 'filters', expected: 'at most 10 items' }])
+  })
+
   it('without seeds the options are checked and the fields are not', () => {
     const issues = checkWidgetConfig(
       { id: 'w1', type: 'core/data-table', config: { seedSlug: 'products', columns: ['ghost'], pageSize: 99 } },

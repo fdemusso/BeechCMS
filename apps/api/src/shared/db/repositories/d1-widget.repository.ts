@@ -18,7 +18,9 @@ import {
   type WidgetListResult,
   type GrowthResult,
   type DistributionSlice,
+  type WidgetFilterScope,
 } from '@beechcms/core'
+import { widgetFilterClause } from './widget-filter-sql'
 
 const SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
   'id',
@@ -26,18 +28,6 @@ const SYSTEM_COLUMNS: ReadonlySet<string> = new Set([
   'status',
   'created_at',
   'updated_at',
-])
-
-const ALLOWED_FILTER_OPERATORS: ReadonlySet<string> = new Set([
-  'eq',
-  '=',
-  'neq',
-  '!=',
-  'like',
-  'gt',
-  '>',
-  'lt',
-  '<',
 ])
 
 const UNSAFE_COLUMN_ERROR = 'UNSAFE_COLUMN'
@@ -54,7 +44,13 @@ const UNSAFE_COLUMN_ERROR = 'UNSAFE_COLUMN'
 export class D1WidgetRepository implements IWidgetRepository {
   constructor(private readonly database: D1Database) {}
 
-  async aggregate(seed: Seed, formula: AggregateFormula, window: WidgetWindow): Promise<number> {
+  async aggregate(
+    seed: Seed,
+    formula: AggregateFormula,
+    window: WidgetWindow,
+    scope?: WidgetFilterScope,
+  ): Promise<number> {
+    const filters = widgetFilterClause(seed, scope)
     const aggregateExpression = this.buildAggregateExpression(seed, formula)
     const { sql: timeWindowFilter, bindings: timeBindings } = this.buildTimeWindowFilter(window)
     const tableName = `content_${seed.slug}`
@@ -62,11 +58,11 @@ export class D1WidgetRepository implements IWidgetRepository {
     const sql =
       `SELECT ${aggregateExpression.sql} as computed_value
          FROM ${tableName}
-        WHERE ${timeWindowFilter}${activeClause(seed)}`
+        WHERE ${timeWindowFilter}${activeClause(seed)}${filters.sql}`
 
     const row = await this.database
       .prepare(sql)
-      .bind(...aggregateExpression.bindings, ...timeBindings)
+      .bind(...aggregateExpression.bindings, ...timeBindings, ...filters.bindings)
       .first<{ computed_value: number | null }>()
     return row?.computed_value ?? 0
   }
@@ -75,19 +71,21 @@ export class D1WidgetRepository implements IWidgetRepository {
     seed: Seed,
     formula: AggregateFormula,
     window: WidgetWindow,
+    scope?: WidgetFilterScope,
   ): Promise<GrowthResult> {
+    const filters = widgetFilterClause(seed, scope)
     const aggregateExpression = this.buildAggregateExpression(seed, formula)
     const { currentFilter, previousFilter } = this.buildPreviousWindowFilter(window)
     const tableName = `content_${seed.slug}`
 
     const [currentRow, previousRow] = await Promise.all([
       this.database
-        .prepare(`SELECT ${aggregateExpression.sql} as computed_value FROM ${tableName} WHERE ${currentFilter.sql}${activeClause(seed)}`)
-        .bind(...aggregateExpression.bindings, ...currentFilter.bindings)
+        .prepare(`SELECT ${aggregateExpression.sql} as computed_value FROM ${tableName} WHERE ${currentFilter.sql}${activeClause(seed)}${filters.sql}`)
+        .bind(...aggregateExpression.bindings, ...currentFilter.bindings, ...filters.bindings)
         .first<{ computed_value: number | null }>(),
       this.database
-        .prepare(`SELECT ${aggregateExpression.sql} as computed_value FROM ${tableName} WHERE ${previousFilter.sql}${activeClause(seed)}`)
-        .bind(...aggregateExpression.bindings, ...previousFilter.bindings)
+        .prepare(`SELECT ${aggregateExpression.sql} as computed_value FROM ${tableName} WHERE ${previousFilter.sql}${activeClause(seed)}${filters.sql}`)
+        .bind(...aggregateExpression.bindings, ...previousFilter.bindings, ...filters.bindings)
         .first<{ computed_value: number | null }>(),
     ])
 
@@ -143,11 +141,11 @@ export class D1WidgetRepository implements IWidgetRepository {
       bindings.push(`%${escapedSearch}%`)
     }
 
-    for (const filter of options.filters ?? []) {
-      this.appendFilterCondition(seed, filter, conditions, bindings)
-    }
+    const filters = widgetFilterClause(seed, options.scope)
+    bindings.push(...filters.bindings)
 
-    const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+    const where = `${conditions.join(' AND ') || '1=1'}${filters.sql}`
+    const whereSql = `WHERE ${where}`
     const orderClause = this.buildListOrderClause(seed, options)
     const branchColumns = seed.branches.map(branch => branch.alias).join(', ')
     const selectColumns = branchColumns.length > 0
@@ -362,49 +360,6 @@ export class D1WidgetRepository implements IWidgetRepository {
         }
       case 'all':
         return { currentFilter: { sql: '1=1', bindings: [] }, previousFilter: { sql: '1=0', bindings: [] } }
-    }
-  }
-
-  private appendFilterCondition(
-    seed: Seed,
-    filter: { column: string; op: string; value: unknown },
-    conditions: string[],
-    bindings: unknown[],
-  ): void {
-    if (!ALLOWED_FILTER_OPERATORS.has(filter.op)) return
-
-    let column: string
-    try {
-      column = this.resolveColumnExpression(seed, filter.column)
-    } catch {
-      return
-    }
-
-    switch (filter.op) {
-      case 'eq':
-      case '=':
-        conditions.push(`${column} = ?`)
-        bindings.push(filter.value)
-        return
-      case 'neq':
-      case '!=':
-        conditions.push(`${column} != ?`)
-        bindings.push(filter.value)
-        return
-      case 'like':
-        conditions.push(`${column} LIKE ?`)
-        bindings.push(filter.value)
-        return
-      case 'gt':
-      case '>':
-        conditions.push(`CAST(${column} AS REAL) > ?`)
-        bindings.push(filter.value)
-        return
-      case 'lt':
-      case '<':
-        conditions.push(`CAST(${column} AS REAL) < ?`)
-        bindings.push(filter.value)
-        return
     }
   }
 

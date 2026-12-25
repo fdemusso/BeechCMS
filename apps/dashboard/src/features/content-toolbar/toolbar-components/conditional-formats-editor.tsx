@@ -39,15 +39,14 @@ import {
   getConditionalFormatRowClass,
 } from "@/lib/conditional-format"
 import { cn } from "@/lib/utils"
-import { FilterConditionInput } from "./filter-condition-input"
+import { FilterConditionInput } from "@/components/filters/filter-condition-input"
+import { getOperatorOptions, operatorRequiresValue, type FilterOperator } from "@/components/filters/filter-operators"
 import {
   CONDITIONAL_TONE_OPTIONS,
   getConditionalToneStripClass,
-  getOperatorOptions,
   MAX_CONDITIONS_PER_FILTER,
-  operatorRequiresValue,
 } from "../shared"
-import type { FilterOperator, ToolbarFilterCondition } from "../shared"
+import type { ToolbarFilterCondition } from "../shared"
 import type { FormattableColumn } from "../toolbar-hooks/use-toolbar-filters"
 
 interface ConditionalColorsSubmenuProps {

@@ -4,7 +4,8 @@
 
 import * as React from "react"
 import type { ConditionalFormatRule, ConditionalFormatTextStyle } from "@/lib/conditional-format"
-import type { FilterOperator, ToolbarFilterCondition } from "@/features/content-toolbar/shared"
+import type { ToolbarFilterCondition } from "@/features/content-toolbar/shared"
+import type { FilterOperator } from "@/components/filters/filter-operators"
 import {
   buildConditionalRule,
   generateConditionId,

@@ -209,7 +209,8 @@
       "dataTable": {
         "empty": {
           "title": "Aucune entrée",
-          "description": "Cette collection n’a pas encore d’entrées"
+          "description": "Cette collection n’a pas encore d’entrées",
+          "filteredDescription": "Aucune entrée ne correspond aux filtres"
         }
       },
       "mediaGallery": {
@@ -460,9 +461,26 @@
         "color": "Couleur",
         "donut": "Style anneau",
         "limit": "Limite",
+        "systemColumns": {
+          "id": "ID"
+        },
+        "filters": {
+          "item": "Filtre {{number}}",
+          "itemPart": "Filtre {{number}} ({{part}})",
+          "condition": "Condition",
+          "compareWith": "Comparer avec",
+          "fixedValue": "Valeur fixe",
+          "relativeDay": "Jour par rapport à aujourd’hui",
+          "otherField": "Un autre champ",
+          "comparedField": "Champ de comparaison",
+          "day": "Jour",
+          "daysAfter": "Après aujourd’hui",
+          "daysBefore": "Avant aujourd’hui",
+          "dayCount": "Nombre de jours"
+        },
         "columns": {
           "label": "Colonnes",
-          "placeholder": "Noms de colonnes séparés par des virgules (toutes si vide)"
+          "hint": "Si vous n’en sélectionnez aucun, les quatre premiers champs sont affichés."
         },
         "pageSize": "Taille de page",
         "orderBy": {

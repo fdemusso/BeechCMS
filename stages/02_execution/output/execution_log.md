@@ -1,49 +1,49 @@
-# Execution log: widget contract (#973)
-
-Branch `feat/issue-973-widget-contract`. Plan: `stages/01_sprint_planning/output/WidgetContract.md`. T1 to T8 implemented; no rejection.
+# Execution log — WidgetFilters (#973, sprint 2 of 2)
 
 ## Acceptance criteria
 
-- [x] No widget schema, type or list of disabled types is declared outside core.
-- [x] No built-in schema uses `.catch()`, and nothing renders `defaultConfig` for an invalid widget.
-- [x] A PUT with invalid built-in widgets answers one 422 that lists every problem with widget, option and reason, and stores nothing.
-- [x] A custom widget saves and produces a warning.
-- [x] A home with an invalid widget opens, shows the error in place, and saves once that widget is fixed or removed. (Component tests only; not tried in a browser.)
-- [x] A home with a disabled type saves.
-- [x] The default home and the demo preset pass the check.
-- [x] `beech.layout.widgets()` returns the catalog generated from the contract.
-- [x] `beech_search` shows the precondition on `layout.update` and `layout.reset`.
-- [x] No answer names a hidden field or a field of a content type the caller cannot read.
-- [x] Texts exist in five languages; design lint, type-check, lint and tests pass.
-- [x] No `any`, no new dependency.
+- [ ] The two examples of section 1 can be built from the builder and through `beech.layout.update`. Covered by unit, component and real-D1 tests of each part; not tried in a running instance.
+- [x] The number and the table with the same filters, and `window: 'all'`, show the same count (integration test).
+- [x] No filter is ignored: the save refuses it, the home shows an error, the route answers 400. The repository also throws on a filter it cannot compile.
+- [x] A relative date follows the site time zone and needs no new save the day after (resolver tests, both Europe/Rome clock changes).
+- [x] A hidden field cannot be filtered on, not even as the other field.
+- [x] The content lists look and behave as before: their tests pass with import changes only; `buildSelectQuery` is unchanged.
+- [x] One filter compiler and one set of rules; no `any`, no new dependency.
+- [x] Texts in five languages; design lint, type-check, lint and tests pass.
+- [ ] Flavio has seen the screenshots (stage 03).
 
 ## Validation
 
-| Command | Result |
+| Check | Result |
 |---|---|
-| `pnpm install` | Done |
-| `pnpm build --filter=@beechcms/core --filter=@beechcms/widget-sdk` | 2 successful, 2 total |
-| `pnpm type-check` | 21 successful, 21 total |
-| `pnpm lint` | 20 successful, 20 total |
-| `pnpm --filter @beechcms/core test:unit` | 95 files, 1794 tests passed |
-| `pnpm --filter @beechcms/widget-sdk test:unit` | 2 files, 10 tests passed |
-| `pnpm --filter @beechcms/mcp test` | 10 files, 101 tests passed |
-| `pnpm --filter @beechcms/cli test` | 37 files, 274 tests passed |
-| `pnpm beech test --diff` | exit 0. `PASS Tests: every selected test run passed.` `PASS Coverage: all 16 changed file(s) meet the changed-line threshold.` `1 file(s) NOT MEASURED` |
-| `apps/api: vitest run --config vitest.workers.config.ts dashboard-layout setup widget` | 5 files, 75 tests passed |
-| `apps/dashboard: vitest run src/features/dashboard src/locales` | 35 files, 432 tests passed (before the last merge of `devs`, which touched no file under `features/dashboard`) |
-| `node scripts/check-design-tokens.mjs --format agent <40 changed dashboard files>` | exit 0, nothing printed |
-| `graphify update .` | graph rebuilt; `graph.html` skipped (too many nodes) |
+| `@beechcms/core` unit | 96 files, 1830 passed |
+| `@beechcms/widget-sdk` | 2 files, 14 passed |
+| `@beechcms/mcp` | 10 files, 101 passed |
+| `@beechcms/cli` | 37 files, 274 passed |
+| dashboard: `features/dashboard`, `content-toolbar`, `content-management`, `components`, `test/cross-slice`, `locales` | 134 files, 1214 passed |
+| api unit: widget, dashboard-layout, stats, entry-template, date-expressions, locale | 9 files, 127 passed |
+| api integration (real D1): widget, dashboard-layout, stats, entry-template | 6 files, 142 passed |
+| turbo `build type-check lint` (core, api, widget-sdk, mcp, cli, dashboard) | 21 tasks successful |
+| `check-design-tokens` on the changed dashboard files | no violations |
 
-No React Doctor, Docker, server or deploy command was run.
+The dashboard run prints `ECONNREFUSED 127.0.0.1:3000` lines from a test that reaches the network; no test fails on them.
 
-## Notes
+## Deviations
 
-- The file not measured by `test --diff` is `dashboard-layout.handler.ts` (workerd tier has no V8 coverage); its integration suite passes.
-- Added beyond the plan's test list: two cases in `use-widget-data.test.tsx`, because the coverage gate failed on the changed line of `use-widget-data.ts`.
-- Existing tests changed to follow the new contract: integration layouts now use valid built-in options and the unknown-widget case expects a warning; `builtin-widget-config-fallback.test.tsx` is deleted and the renderer fallback case now expects the error; dashboard block, section and sheet tests stub `useSchema`.
-- `BranchAliasSelect` takes `role` in place of the `filter` prop.
-- The drag overlay draws the ghost without the "Needs setup" or invalid tag.
-- A newly added widget with no content type now blocks Save until one is picked.
-- Seen, not changed: the data-table columns text field cannot keep a typed comma; column pickers list only fields, not system columns such as `created_at`.
-- `pnpm install` and builds add a `deprecated:` line to `pnpm-lock.yaml`; it was not committed.
+- Core exports `columnSql` besides `buildColumnCondition`: a field-against-field comparison needs the column expression (localized text).
+- `buildColumnCondition` returns a string and throws itself; `contains` escaping lives there, so content lists are untouched.
+- Core also exports `filterableWidgetColumns` and `comparableWidgetColumns`, used by both the rules and the builder.
+- `suggest` moved to `closest-names.ts` as `suggestName`, shared by the two checks.
+- `startOfDayMs` is in `date-expressions.ts`, next to the other time-zone code.
+- The route's `filters` schema also caps at 10, like the contract.
+- The builder offers the four statuses in a list for a `status` filter, and a tags field with a closed vocabulary offers its options.
+- `FieldRow` also accepts a function child, so the `Select` triggers of the sheet (old ones too) are tied to their labels.
+- Changed tests beyond the plan's list: the two "skips filters" repository tests (now: throws), the `countWhere` call assertion (new argument), and the data-table panel test (checkboxes in place of the text box).
+- Locale keys `columns.placeholder` removed (the text box is gone).
+
+## Notes for the reviewer
+
+- No runtime check and no screenshots were done (no dev server, no Docker).
+- `DatePickerInput` reads `YYYY-MM-DD` as UTC midnight: west of UTC it shows the day before, and leaving the box writes that day. This predates the sprint and now also applies to a date filter.
+- The pie chart's "Column" picker still offers no system column (not in the plan).
+- `growth` with `window: 'all'` still has an empty previous period, with or without filters.

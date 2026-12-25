@@ -119,6 +119,8 @@ The catalog of the built-in widgets: what a layout may contain and which options
 }
 ```
 
+`core/stat` and `core/data-table` accept `filters`; their shape and rules are in [Filters](/reference/widget-api#filters), and the save refuses a wrong one with an option such as `filters.0.compare.column`.
+
 `options` is the JSON Schema of the widget's `config`; `example` is a valid `config`. The `seedSlug` and field names in an example are placeholders: use your own content types and fields.
 
 ---

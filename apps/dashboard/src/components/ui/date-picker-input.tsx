@@ -61,8 +61,13 @@ function isDateExpression(externalValue: unknown): externalValue is string {
   return typeof externalValue === "string" && externalValue.includes(EXPRESSION_MARKER)
 }
 
+const CALENDAR_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
+
 function parseExternalDate(externalValue: string | number | null | undefined): Date | undefined {
   if (!externalValue) return undefined
+  // A bare day is that day here too: `new Date` would read midnight UTC, the day before west of Greenwich.
+  const day = typeof externalValue === "string" ? CALENDAR_DAY.exec(externalValue) : null
+  if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
   const rawNum = typeof externalValue === "number" ? externalValue : (typeof externalValue === "string" && !isNaN(Number(externalValue)) && externalValue.trim() !== "" ? Number(externalValue) : NaN)
   const finalVal = !isNaN(rawNum) && rawNum < 1e11 ? rawNum * 1000 : externalValue
   const d = new Date(finalVal)

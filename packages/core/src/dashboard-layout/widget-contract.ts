@@ -67,7 +67,13 @@ export const CORE_WIDGET_CONTRACTS: Readonly<Record<CoreWidgetType, CoreWidgetCo
   'core/stat': contract(
     'One number: a calculation over a content type, or a site-wide figure.',
     schemas.statWidgetConfigSchema,
-    { seedSlug: 'articles', formula: { op: 'count' }, window: 'all', label: 'Articles' },
+    {
+      seedSlug: 'articles',
+      formula: { op: 'count' },
+      window: 'all',
+      label: 'Published articles',
+      filters: [{ column: 'status', op: 'eq', compare: { kind: 'value', value: 'published' } }],
+    },
   ),
   'core/line-chart': chart('line'),
   'core/bar-chart': chart('bar'),
@@ -80,7 +86,13 @@ export const CORE_WIDGET_CONTRACTS: Readonly<Record<CoreWidgetType, CoreWidgetCo
   'core/data-table': contract(
     'A paged table of the entries of a content type.',
     schemas.dataTableWidgetConfigSchema,
-    { seedSlug: 'articles', pageSize: 5, orderByColumn: 'created_at', orderDirection: 'DESC' },
+    {
+      seedSlug: 'articles',
+      pageSize: 5,
+      orderByColumn: 'created_at',
+      orderDirection: 'DESC',
+      filters: [{ column: 'created_at', op: 'gte', compare: { kind: 'date', expression: '{{today-7}}' } }],
+    },
   ),
   'core/text': contract('A free text block written by the author of the dashboard.', schemas.textWidgetConfigSchema, {
     content: 'Welcome to the dashboard.',

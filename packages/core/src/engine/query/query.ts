@@ -67,13 +67,41 @@ function localizedColumnSql(column: string, branch: Branch, locale: SelectLocale
  * The SQL reference for `alias` in WHERE / ORDER BY: table-qualified system column, localized expression
  * when `locale` is set, bare alias otherwise (unchanged pre-localization behaviour).
  */
-function columnSql(seed: Seed, table: string, alias: string, locale: SelectLocale | undefined): string {
+export function columnSql(seed: Seed, table: string, alias: string, locale?: SelectLocale): string {
   if (SYSTEM_COLUMNS.has(alias)) return `${table}.${alias}`
   const branch = seed.branches.find((b) => b.alias === alias)
   if (locale && branch && isLocalizedBranch(branch)) {
     return localizedColumnSql(`${table}.${alias}`, branch, locale)
   }
   return alias
+}
+
+/**
+ * The conditions of one plain column, ANDed, for reads that are not `buildSelectQuery` (the widgets).
+ * Nothing is skipped: a condition that cannot be compiled throws. `contains` on text matches `%`, `_`
+ * and `\` literally, unlike in the content lists.
+ */
+export function buildColumnCondition(
+  seed: Seed,
+  table: string,
+  filter: FilterGroup,
+  bindings: (string | number | boolean | null)[],
+  locale?: SelectLocale,
+): string {
+  if (!isValidColumn(seed, filter.column)) throw new TypeError(`Invalid filter: unknown column '${filter.column}'`)
+  const column = columnSql(seed, table, filter.column, locale)
+
+  const clauses = filter.conditions.map((condition) => {
+    if (filter.type === 'text' && condition.op === 'contains' && typeof condition.value === 'string') {
+      bindings.push(`%${condition.value.replace(/[\\%_]/g, '\\$&')}%`)
+      return `${column} LIKE ? ESCAPE '\\'`
+    }
+    const clause = buildFilterCondition(column, filter.type, condition, bindings)
+    if (clause === null) throw new TypeError(`Invalid filter: '${condition.op}' on '${filter.column}'`)
+    return clause
+  })
+  if (clauses.length === 0) throw new TypeError(`Invalid filter: no condition on '${filter.column}'`)
+  return clauses.length > 1 ? `(${clauses.join(' AND ')})` : clauses[0]
 }
 
 /** A multiple-choice `tags` column has no meaningful order, so `orderBy` on it is ignored. */

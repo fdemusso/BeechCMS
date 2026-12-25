@@ -79,6 +79,12 @@ asks for, create the entry from it.
    an option or a widget type.
 2. \`beech.layout.get()\`: the current \`layout\` and its \`updatedAt\`.
 3. Edit the returned layout instead of writing a new one: saving replaces it whole.
+   The number (\`core/stat\`) and table (\`core/data-table\`) widgets take \`filters\`, all of which an entry must match.
+   \`compare\` is one of three operands:
+   - a value: \`{ column: 'status', op: 'eq', compare: { kind: 'value', value: 'published' } }\`
+   - a day relative to today: \`{ column: 'expires_on', op: 'lte', compare: { kind: 'date', expression: '{{today+7}}' } }\`
+   - another field: \`{ column: 'stock', op: 'lt', compare: { kind: 'field', column: 'minimum_stock' } }\`
+   A number counts only this month's entries unless it says \`window: 'all'\`.
 4. \`beech.layout.update(layout, { ifMatch: updatedAt })\`. A first save passes \`ifMatch: null\` and needs
    \`manage_roles\` at \`*\`; \`beech.layout.reset({ ifMatch })\` takes the same argument.
 5. On \`422\`, read \`error.body.errors\` (one item per wrong widget option), correct every item and save again.

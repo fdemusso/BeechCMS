@@ -39,7 +39,7 @@ export function TimeseriesChartConfigPanel({
         onChange={(formula) => onChange({ ...config, formula: formula as ChartFormula | undefined })}
         ops={CHART_FORMULA_OPS}
       />
-      <WindowSelect value={config.window} onChange={(window) => onChange({ ...config, window })} />
+      <WindowSelect value={config.window ?? "month"} onChange={(window) => onChange({ ...config, window })} />
       <BranchAliasSelect
         seedSlug={config.seedSlug}
         value={config.groupColumn}

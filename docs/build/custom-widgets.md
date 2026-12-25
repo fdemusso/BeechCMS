@@ -130,6 +130,15 @@ This is cosmetic. The dashboard evaluates `requires` with `isWidgetRequirementMe
 | `WidgetEmpty` | Component | Empty state placeholder with optional icon and call-to-action. |
 | `WidgetError` | Component | Error fallback with automatic retry button. |
 
+`useWidgetAggregate` and `useWidgetGrowth` take `filters` as their last argument, and `useWidgetList` takes it in its parameters. It is a `WidgetFilter[]` (see [Filters](/reference/widget-api#filters)) and is part of the query key; an empty list sends nothing.
+
+```tsx
+const filters: WidgetFilter[] = [{ column: 'stock', op: 'lt', compare: { kind: 'field', column: 'minimum_stock' } }]
+
+const total = useWidgetAggregate('products', { op: 'count' }, 'all', filters)
+const rows = useWidgetList('products', { limit: 5, offset: 0, filters })
+```
+
 ### 3. Registration in Dashboard
 
 Register your widget in `apps/dashboard/src/widgets.custom.ts`:

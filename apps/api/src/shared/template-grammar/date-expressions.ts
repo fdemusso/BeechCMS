@@ -10,10 +10,8 @@
  * and never throws.
  */
 
+import { parseRelativeDay } from '@beechcms/core'
 import { parseTemplateKey } from './template-grammar'
-
-/** Largest |N| in `today+N` / `today-N`. Keeps every result a four-digit year. */
-export const MAX_DATE_EXPRESSION_OFFSET_DAYS = 9999
 
 export type DateExpressionKey =
   | { token: 'today'; offsetDays: number }
@@ -37,7 +35,6 @@ export type TemplateTextScan =
   | { ok: true; segments: TemplateTextSegment[] }
   | { ok: false; source: string }
 
-const TODAY_WITH_OFFSET = /^today(?:\s*([+-])\s*(\d{1,4}))?$/
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
 const ESCAPED_OPENER = '\\{{'
 const OPENER = '{{'
@@ -49,14 +46,9 @@ export function parseDateExpressionKey(raw: string): DateExpressionKey | null {
   if (parsed?.kind !== 'simple') return null
   if (parsed.path === 'now') return { token: 'now' }
 
-  const match = TODAY_WITH_OFFSET.exec(parsed.path)
-  if (!match) return null
-  const [, sign, digits] = match
-  if (!sign || !digits) return { token: 'today', offsetDays: 0 }
-
-  const magnitude = Number(digits)
-  if (magnitude > MAX_DATE_EXPRESSION_OFFSET_DAYS) return null
-  return { token: 'today', offsetDays: sign === '-' ? -magnitude : magnitude }
+  // `today±N` is the grammar widget filters share, so core owns it.
+  const offsetDays = parseRelativeDay(`{{${parsed.path}}}`)
+  return offsetDays === null ? null : { token: 'today', offsetDays }
 }
 
 /** Splits text into literals and date expressions; the first malformed placeholder fails the whole scan. */
@@ -114,10 +106,19 @@ interface CalendarDate {
   day: number
 }
 
-function calendarDateIn(nowMs: number, timeZone: string): CalendarDate {
+/** The wall clock of `timeZone` at `instantMs`; an unknown zone reads as UTC. */
+function wallClockIn(instantMs: number, timeZone: string) {
   const read = (zone: string) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric' })
-      .formatToParts(new Date(nowMs))
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      hourCycle: 'h23',
+    }).formatToParts(new Date(instantMs))
 
   let parts: Intl.DateTimeFormatPart[]
   try {
@@ -127,7 +128,39 @@ function calendarDateIn(nowMs: number, timeZone: string): CalendarDate {
     parts = read('UTC')
   }
   const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((candidate) => candidate.type === type)?.value)
-  return { year: part('year'), month: part('month'), day: part('day') }
+  return {
+    year: part('year'),
+    month: part('month'),
+    day: part('day'),
+    hour: part('hour'),
+    minute: part('minute'),
+    second: part('second'),
+  }
+}
+
+function calendarDateIn(nowMs: number, timeZone: string): CalendarDate {
+  const { year, month, day } = wallClockIn(nowMs, timeZone)
+  return { year, month, day }
+}
+
+const HALF_DAY_AND_MORE_MS = 36 * 60 * 60 * 1000
+
+/** The first instant of the calendar day `YYYY-MM-DD` in `timeZone`, also where a clock change skips midnight. */
+export function startOfDayMs(day: string, timeZone: string): number {
+  const utcMidnight = Date.parse(`${day}T00:00:00Z`)
+  const offsetAt = (instantMs: number) => {
+    const wall = wallClockIn(instantMs, timeZone)
+    return Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second) - instantMs
+  }
+  // Midnight under the offset in force before and after it: one of the two is where the day begins.
+  const candidates = [-HALF_DAY_AND_MORE_MS, HALF_DAY_AND_MORE_MS]
+    .map((shift) => utcMidnight - offsetAt(utcMidnight + shift))
+    .sort((a, b) => a - b)
+  const startsThatDay = (instantMs: number) => {
+    const { year, month, day: date } = calendarDateIn(instantMs, timeZone)
+    return Date.UTC(year, month - 1, date) >= utcMidnight
+  }
+  return candidates.find(startsThatDay) ?? candidates[candidates.length - 1]
 }
 
 function formatToday(offsetDays: number, clock: DateExpressionClock): string {
