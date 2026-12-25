@@ -95,6 +95,29 @@ export type FieldFilter =
   | string | number | boolean | null
   | Partial<Record<BeechFilterOperator, unknown>>
 
+/** Columns every seed has: filterable even when a hand-written row type omits them. */
+export type SystemField = 'id' | 'slug' | 'status' | 'created_at' | 'updated_at'
+
+/**
+ * Field names `.where()` accepts: the keys of the row type plus the system columns. Any name when the row is
+ * `unknown`, which is what a client created without a registry type returns.
+ */
+export type FilterableField<TRow> = unknown extends TRow ? string : Extract<keyof TRow, string> | SystemField
+
+/** The `.where()` argument typed by the row: one comparator for each known field. */
+export type WhereFilter<TRow> = { [K in FilterableField<TRow>]?: FieldFilter }
+
+/**
+ * What `.where()` takes: the caller's filter, refused when it names a field the row does not have. A filter typed
+ * `Record<string, FieldFilter>` passes, since its keys are not known at compile time. `NoInfer` leaves `TFilter`
+ * to be inferred from the argument alone. A plain `WhereFilter<TRow>` parameter would also accept `undefined`,
+ * which the server drops, widening the result.
+ */
+export type WhereArgument<TRow, TFilter> = TFilter & NoInfer<
+  WhereFilter<TRow>
+  & (string extends keyof TFilter ? unknown : Record<Exclude<keyof TFilter, FilterableField<TRow>>, never>)
+>
+
 /** Inner query of a relation subquery filter: resolved server-side against the relation's target seed. */
 export interface RelationSubquery {
   where: Record<string, FieldFilter>
@@ -145,7 +168,9 @@ export interface FluentQuery<TRow> {
    * Throws `Error` synchronously when two calls pass different values for the same operator on the same field.
    * Unknown filter operators throw `TypeError` at query serialization time (`.build()`, `.list()`, `.first()`).
    */
-  where(filter: Record<string, FieldFilter>): this
+  where<TFilter extends Record<string, FieldFilter>>(
+    filter: WhereArgument<TRow, TFilter>,
+  ): this
   include(relations: string[]): this
   select(fields: Extract<keyof TRow, string>[]): this
   /**
@@ -160,10 +185,15 @@ export interface FluentQuery<TRow> {
   orderBy(field: Extract<keyof TRow, string>, direction?: 'asc' | 'desc'): this
   /** Full-text keyword search across the seed's searchable branches. */
   search(term: string): this
-  /** Page size. The serializer caps it at the Public API maximum of 100. */
+  /** Page size. A value above 100 is capped to 100, the Public API maximum: use `listAll()` to read more. */
   limit(count: number): this
   /** 1-based page number. */
   page(number: number): this
+  /**
+   * Asks for the `count` most recently created entries (at most 100). The server then ignores
+   * `orderBy()`, `limit()` and `page()`.
+   */
+  latest(count: number): this
   /**
    * Requests one language: localized fields come back as plain values in that language, and filters and
    * sort compare in it. An unregistered code falls back to the project default; a malformed one is a 400.
@@ -174,6 +204,12 @@ export interface FluentQuery<TRow> {
   /** Like `first()`, but an empty match is a 404 `not_found` problem in `error` (raised by the client, no request fails). */
   firstOrError(options?: RequestOptions): Promise<BeechResult<TRow>>
   list(options?: ListOptions): Promise<BeechListResult<TRow>>
+  /**
+   * Every matching row, read in pages of 100, one request at a time. Ignores `limit()` and `page()`; after
+   * `latest()` it is the same single request as `list()`. A failed page returns its error and no rows.
+   * Pages are offsets: an entry created or deleted while reading can be repeated or skipped.
+   */
+  listAll(options?: ListOptions): Promise<BeechListResult<TRow>>
 }
 
 /** Browser Client Interface. */
