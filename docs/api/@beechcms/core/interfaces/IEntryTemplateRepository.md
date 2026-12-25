@@ -53,19 +53,6 @@ method is atomic. Implementations own id minting and timestamps (IIdGenerator / 
 
 ***
 
-### listAllStoredValues()
-
-> **listAllStoredValues**(): `Promise`&lt;`Readonly`&lt;`Record`&lt;`string`, [`StoredEntryTemplateValue`](../type-aliases/StoredEntryTemplateValue.md)&gt;&gt;[]&gt;
-
-The stored values of every template of every seed, including seeds that are soft-deleted (their templates are
-restorable with them). Used by media reference checks; order is unspecified.
-
-#### Returns
-
-`Promise`&lt;`Readonly`&lt;`Record`&lt;`string`, [`StoredEntryTemplateValue`](../type-aliases/StoredEntryTemplateValue.md)&gt;&gt;[]&gt;
-
-***
-
 ### listBySeed()
 
 > **listBySeed**(`seedSlug`): `Promise`&lt;[`EntryTemplateRecord`](EntryTemplateRecord.md)[]&gt;

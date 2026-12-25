@@ -4,6 +4,16 @@
 
 ### Added
 
+- A **Media library** page: folders, search, an **All files** view, an **Unused** filter, upload, rename, move and delete. The details of a file list where it is used: entries (also drafts and trash, and files inside `group` and `repeater` fields), entry templates and avatars.
+- `file` fields offer **Choose from library**, also inside a group or a repeater row.
+- Five global media permissions: `media:read`, `media:upload`, `media:organize`, `media:delete` and `media:delete_any`. The migration gives each role the ones that match what it could already do. See [Roles and permissions](/manage/roles-permissions).
+- The `/api/media-library` routes for folders, files, usage and deletion, described in the [Media Engine reference](/reference/media-engine).
+
+### Changed
+
+- Deleting a file that is still in use asks for confirmation. `DELETE /api/upload/:key` has no confirmation and answers `409 media_file_in_use`.
+- `GET /stats/media-library` and `GET /stats/unused-media` are removed: use `GET /api/media-library/files`, with `unused=true` for the files nothing uses.
+
 - Ready-made groups in the seed builder: **Image with alt text**, **SEO** and **Button**, when creating or editing a content type.
 - The `cover` of the **Article** template is now a group (image, alt text, caption, credits) instead of a single file. Content types that already exist are not changed.
 - A group that holds an image works as a cover: in the gallery, in Kanban cards, in the card's Media slot and at the top of the default editor layout. A group aliased `seo` or `seo_*` goes to the SEO tab of that layout.
@@ -28,7 +38,7 @@
 
 ### Upgrade
 
-1. Apply migrations `0052_password_attempts` and `0053_media_purge_pending`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
+1. Apply migrations `0052_password_attempts`, `0053_media_public_references`, `0054_media_purge_pending`, `0055_media_permissions` and `0056_media_library_folders`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
 
 ## 0.12.1 — 2026-12-07
 
