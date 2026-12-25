@@ -7,7 +7,6 @@ import {
   extractMediaKey,
   extractMediaKeysFromData,
   extractMediaKeysFromValue,
-  MEDIA_BEARING_BRANCH_TYPES,
   rewriteWorkerMediaUrls,
 } from './media-utils'
 import type { Seed } from '@beechcms/core'
@@ -172,10 +171,6 @@ describe('extractMediaKeysFromData', () => {
     expect(keys).toEqual([])
   })
 
-  it('MEDIA_BEARING_BRANCH_TYPES holds exactly file, json, repeater and group', () => {
-    expect([...MEDIA_BEARING_BRANCH_TYPES].sort()).toEqual(['file', 'group', 'json', 'repeater'])
-  })
-
   it('safely handles malformed percent-encoded sequences in entry data without throwing URIError (issue #355)', () => {
     const malformedData = {
       cover: 'https://example.com/api/media/discount_%E0%A4%A.png',
@@ -192,6 +187,23 @@ describe('extractMediaKeysFromData', () => {
     }
     const keys = extractMediaKeysFromData(SEED, multiData)
     expect(keys).toEqual(['pic1.png', 'pic2.png', 'gallery1.png', 'gallery2.png'])
+  })
+})
+
+
+
+describe('extractMediaKeysFromData with a rich text branch', () => {
+  it('collects a key from a rich text branch', () => {
+    const seed: Seed = {
+      slug: 'posts',
+      label: 'Post',
+      displayNameAlias: 'title',
+      branches: [{ id: 'br_01', alias: 'body', type: 'richtext', label: 'Body' }],
+    }
+
+    const keys = extractMediaKeysFromData(seed, { body: '<p><img src="/api/media/embedded.png?w=320"></p>' })
+
+    expect(keys).toEqual(['embedded.png'])
   })
 })
 
@@ -213,6 +225,16 @@ describe('extractMediaKeysFromValue', () => {
   it('returns no keys for null and for strings without a media URL', () => {
     expect(extractMediaKeysFromValue(null)).toEqual([])
     expect(extractMediaKeysFromValue('plain text, no media')).toEqual([])
+  })
+
+  it('stops a key at a backslash and at a comma', () => {
+    // A JSON-escaped string ends in `\"` and a list is comma-separated: neither may glue onto the key.
+    const escaped = '{\\"src\\":\\"/api/media/escaped.png\\"}'
+    const list = '/api/media/first.png,/api/media/second.png'
+
+    const keys = [...extractMediaKeysFromValue(escaped), ...extractMediaKeysFromValue(list)]
+
+    expect(keys).toEqual(['escaped.png', 'first.png', 'second.png'])
   })
 })
 

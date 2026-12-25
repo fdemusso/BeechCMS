@@ -21,6 +21,7 @@ import { rbacPublicApp } from './features/rbac/public'
 import { oauthApp } from './features/oauth'
 import { oauthConsentApp } from './features/oauth/consent.router'
 import contentFeature from './features/content'
+import { mediaLibraryApp } from './features/media-library'
 import { contentTransferApp } from './features/content/transfer.router'
 import { contentViewsApp } from './features/content/views.router'
 import { contentEntryTemplatesApp } from './features/content/entry-templates.router'
@@ -83,6 +84,7 @@ export const protectedRoutes = new Hono<AppEnv>()
   .route('/widget', widgetApp)
   .route('/automations', automationsApp)
   .route('/search', searchRouter)
+  .route('/media-library', mediaLibraryApp)
   .route('/', uploadRoutes)
 
 const rpcRoutes = new Hono<AppEnv>().route('/', publicAuthRoutes).route('/api', protectedRoutes)

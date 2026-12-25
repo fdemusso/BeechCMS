@@ -165,7 +165,7 @@ export function RoleFormDialog({ open, onOpenChange, role }: RoleFormDialogProps
                                 aria-describedby={disabled ? "rf-permissions-hint" : undefined}
                                 onCheckedChange={() => togglePermission(permission)}
                               />
-                              {permission.replace(/^content:/, "").replace(/_/g, " ")}
+                              {permission.replace(/^(content|media):/, "").replace(/_/g, " ")}
                             </label>
                           )
                           if (!disabled) return checkbox

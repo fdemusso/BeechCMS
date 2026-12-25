@@ -133,7 +133,7 @@ describe('resolveCoreWidgetRequirement', () => {
   it('every built-in type resolves to the row of the requirement table', () => {
     const manageUsers: WidgetRequirement = { kind: 'global-permission', permission: 'manage_users' }
     const viewAnalytics: WidgetRequirement = { kind: 'global-permission', permission: 'view_analytics' }
-    const readGlobally: WidgetRequirement = { kind: 'global-permission', permission: 'content:read' }
+    const mediaRead: WidgetRequirement = { kind: 'global-permission', permission: 'media:read' }
     const seedRead: WidgetRequirement = { kind: 'seed-read' }
     const anySeedRead: WidgetRequirement = { kind: 'any-seed-read' }
     const table: Array<[string, WidgetRequirement | undefined]> = [
@@ -141,7 +141,7 @@ describe('resolveCoreWidgetRequirement', () => {
       ['core/system-health', viewAnalytics],
       ['core/site-status', viewAnalytics],
       ['core/storage', viewAnalytics],
-      ['core/media-gallery', readGlobally],
+      ['core/media-gallery', mediaRead],
       ['core/line-chart', seedRead],
       ['core/bar-chart', seedRead],
       ['core/area-chart', seedRead],

@@ -41,14 +41,14 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
   })
 
   // seedTestUsers grants SuperAdmin to every row by default (seed-fixtures.ts), so the canonical editor
-  // would hold manage_users@* and clear the ownership check. This strips it down to the route gates only.
-  const seedContentOnlyEditor = async (): Promise<void> => {
-    const roleId = 'role_content_only'
+  // would hold media:delete_any@* and clear the ownership check. This strips it down to the route gates only.
+  const seedMediaEditor = async (): Promise<void> => {
+    const roleId = 'role_media_editor'
     await db.prepare('DELETE FROM user_role_assignments WHERE user_id = ?').bind(TEST_USERS[1].id).run()
-    await db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(roleId, 'Content only').run()
-    await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, 'content:read').run()
-    await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, 'content:delete').run()
-    await db.prepare("INSERT INTO user_role_assignments (id, user_id, role_id, scope) VALUES (?, ?, ?, '*')").bind('ura_content_only', TEST_USERS[1].id, roleId).run()
+    await db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(roleId, 'Media editor').run()
+    await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, 'media:read').run()
+    await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, 'media:delete').run()
+    await db.prepare("INSERT INTO user_role_assignments (id, user_id, role_id, scope) VALUES (?, ?, ?, '*')").bind('ura_media_editor', TEST_USERS[1].id, roleId).run()
   }
 
   describe('POST /api/upload/presign', () => {
@@ -281,10 +281,16 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
       expect(res.status).toBe(404)
     })
 
-    it('returns 403 when user is not the owner and lacks manage_users@*', async () => {
+    it('a media:read holder gets a download URL for a file another user uploaded', async () => {
       const key = `${Date.now()}-download-test.png`
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'download-test.png', 'image/png', 100, TEST_USERS[0].id).run()
-      await seedContentOnlyEditor()
+      await seedMediaEditor()
+      await s3.send(new PutObjectCommand({
+        Bucket: TEST_ENV.R2_BUCKET_NAME,
+        Key: key,
+        Body: new Uint8Array([1, 2, 3]),
+        ContentType: 'image/png'
+      }))
 
       const tokenService = new JoseTokenService(TEST_ENV.JWT_SECRET, {}, SystemClock)
       const editorToken = await tokenService.issue({ sub: TEST_USERS[1].id, email: TEST_USERS[1].email })
@@ -293,13 +299,16 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
         method: 'GET',
         headers: { 'Authorization': `Bearer ${editorToken}` },
       }, { ...TEST_ENV, DB: db })
-      expect(res.status).toBe(403)
+
+      expect(res.status).toBe(200)
+      const body = await res.json<{ downloadUrl: string }>()
+      expect(typeof body.downloadUrl).toBe('string')
     })
 
     it('allows download when user is owner', async () => {
       const key = `${Date.now()}-download-owner.png`
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'download-owner.png', 'image/png', 100, TEST_USERS[1].id).run()
-      await seedContentOnlyEditor()
+      await seedMediaEditor()
 
       const tokenService = new JoseTokenService(TEST_ENV.JWT_SECRET, {}, SystemClock)
       const editorToken = await tokenService.issue({ sub: TEST_USERS[1].id, email: TEST_USERS[1].email })
@@ -354,10 +363,10 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
       expect(res.status).toBe(404)
     })
 
-    it('returns 403 when user is not the owner and lacks manage_users@*', async () => {
+    it('returns 403 when user is not the owner and lacks media:delete_any@*', async () => {
       const key = `${Date.now()}-owner-test.png`
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'owner-test.png', 'image/png', 100, TEST_USERS[0].id).run()
-      await seedContentOnlyEditor()
+      await seedMediaEditor()
 
       const tokenService = new JoseTokenService(TEST_ENV.JWT_SECRET, {}, SystemClock)
       const editorToken = await tokenService.issue({ sub: TEST_USERS[1].id, email: TEST_USERS[1].email })
@@ -372,10 +381,10 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
       expect(mediaObj).not.toBeNull()
     })
 
-    it('a non-owner holding content:read and content:delete at * but no manage_users is refused even though the JWT claims role admin', async () => {
+    it('a non-owner holding media:read and media:delete at * but no media:delete_any is refused even though the JWT claims role admin', async () => {
       const key = 'claim-ignored.png'
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'claim-ignored.png', 'image/png', 100, TEST_USERS[0].id).run()
-      await seedContentOnlyEditor()
+      await seedMediaEditor()
 
       // Regression guard: a legacy `role` claim on a still-valid token must never grant the override.
       // `JwtClaims` no longer declares it, so it rides the index signature.
@@ -392,7 +401,7 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
       expect(mediaObj).not.toBeNull()
     })
 
-    it('a manage_users@* holder deletes a file it did not upload', async () => {
+    it('a media:delete_any@* holder deletes a file it did not upload', async () => {
       const key = `${Date.now()}-admin-delete-test.png`
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'admin-delete-test.png', 'image/png', 100, TEST_USERS[1].id).run()
 

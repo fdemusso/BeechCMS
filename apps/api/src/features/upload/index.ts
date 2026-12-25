@@ -10,12 +10,11 @@ import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
 import {
-  GLOBAL_SCOPE,
+  MEDIA_LIBRARY_ERRORS,
   MEDIA_URL_EXPIRES_PARAM,
   MEDIA_URL_KEY_ID_PARAM,
   MEDIA_URL_SIGNATURE_PARAM,
   getFileTypeByMime,
-  hasPermission,
   isMimeAccepted,
   parseMediaTransformQuery,
   verifyMagicBytes,
@@ -23,8 +22,7 @@ import {
   type IClock,
 } from '@beechcms/core'
 import { AppEnv } from '../../types'
-import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { deleteR2Objects } from '../../shared/storage/upload'
+import { deleteMediaFiles } from '../../shared/storage/media-deletion'
 import { safeDecodeKey, sanitizeStorageKey } from '../../shared/utils/media-utils'
 import { drainMediaReferences, mediaPublicationOf } from '../../shared/services/media/media-reference-index'
 import { importObjectKeyPrefix } from '../../shared/storage/import-object-key'
@@ -208,7 +206,7 @@ export const uploadRoutes = new Hono<AppEnv>()
   /** POST /upload/confirm — Verify R2 object and record metadata. Idempotent on key. */
   .post('/upload/confirm', zodJson(confirmRequestSchema, rejectInvalidBody), async (c) => {
     const { bucket, mediaRepository: mediaRepo } = c.var
-    const { key } = c.req.valid('json')
+    const { key, folderId } = c.req.valid('json')
 
     const decoded = safeDecodeKey(key)
     if (!decoded) {
@@ -260,8 +258,12 @@ export const uploadRoutes = new Hono<AppEnv>()
       mime_type: mime,
       size_bytes: size,
       uploaded_by: uploadedBy,
-    })
-    if (!registered) return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
+    }, folderId ?? null)
+    if (!registered) {
+      // The object stays in storage so the client can confirm again into another folder.
+      if (!(await mediaRepo.getByKey(sanitizedKey))) return c.json({ error: MEDIA_LIBRARY_ERRORS.FOLDER_NOT_FOUND }, 404)
+      return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
+    }
 
     const jwtPayload = c.get('jwtPayload')
     if (jwtPayload) {
@@ -281,7 +283,7 @@ export const uploadRoutes = new Hono<AppEnv>()
     return c.json({ url: bucket.getUrl(sanitizedKey) }, 200)
   })
 
-  /** GET /upload/download-url/:key — Presigned read URL for private assets. */
+  /** GET /upload/download-url/:key — Presigned read URL for a tracked file. `media:read@*` (route gate) is the whole decision. */
   .get('/upload/download-url/:key', async (c) => {
     const rawKey = c.req.param('key')
     if (!rawKey) return c.json({ error: 'Missing key' }, 400)
@@ -293,17 +295,10 @@ export const uploadRoutes = new Hono<AppEnv>()
     const key = sanitizeStorageKey(decoded)
     if (!key) return c.json({ error: 'Invalid key' }, 400)
 
-    // Retrieve the file metadata to check existence and ownership
+    // Retrieve the file metadata to check existence
     const media = await c.var.mediaRepository.getByKey(key).catch(() => null)
     if (!media) {
       return c.json({ error: 'Media not found' }, 404)
-    }
-
-    // Access Control: owner (uploaded_by) or a global administrator (`manage_users@*`).
-    // The RBAC side is evaluated only for a non-owner, so owners pay no extra read.
-    const isOwner = c.var.jwtPayload?.sub === media.uploaded_by
-    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'manage_users', GLOBAL_SCOPE)) {
-      return c.json({ error: 'Forbidden' }, 403)
     }
 
     const head = await c.var.bucket.head(key)
@@ -325,21 +320,29 @@ export const uploadRoutes = new Hono<AppEnv>()
     const key = sanitizeStorageKey(decoded)
     if (!key) return c.json({ error: 'Invalid key' }, 400)
 
-    // Retrieve the file metadata to check existence
+    // Read before the delete: the activity entry keeps the file's name, size and type.
     const media = await c.var.mediaRepository.getByKey(key).catch(() => null)
-    if (!media) {
-      return c.json({ error: 'Media not found' }, 404)
+
+    // No acknowledgement path here: a file in use is deleted only through POST /api/media-library/files/delete.
+    const result = await deleteMediaFiles(c, [key], null)
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'not-found':
+          return c.json({ error: 'Media not found' }, 404)
+        case 'forbidden':
+          return c.json({ error: 'Forbidden' }, 403)
+        case 'in-use':
+          return c.json({ error: MEDIA_LIBRARY_ERRORS.FILE_IN_USE }, 409)
+        case 'usage-unavailable':
+          return c.json({ error: MEDIA_LIBRARY_ERRORS.USAGE_UNAVAILABLE }, 503)
+      }
     }
 
-    // Access Control: owner (uploaded_by) or a global administrator (`manage_users@*`).
-    // The RBAC side is evaluated only for a non-owner, so owners pay no extra read.
-    const isOwner = c.var.jwtPayload?.sub === media.uploaded_by
-    if (!isOwner && !hasPermission(await resolveEffectivePermissions(c), 'manage_users', GLOBAL_SCOPE)) {
-      return c.json({ error: 'Forbidden' }, 403)
+    const [outcome] = result.outcomes
+    if (outcome.status === 'failed') {
+      return c.json({ error: MEDIA_LIBRARY_ERRORS.DELETE_FAILED, reason: outcome.reason }, 500)
     }
-
-    await deleteR2Objects(c, [key])
-    logActivity(c, { action: 'delete', entityType: 'media', entityId: key, details: { name: media.filename, size: media.size_bytes, type: media.mime_type } })
+    logActivity(c, { action: 'delete', entityType: 'media', entityId: key, details: { name: media?.filename, size: media?.size_bytes, type: media?.mime_type } })
     return c.json({ success: true }, 200)
   })
 

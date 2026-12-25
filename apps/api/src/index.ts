@@ -3,14 +3,14 @@
 // See LICENSE in the repository root for license terms.
 
 import { createBeechApp } from './factory'
-import { createTolerantSeedRegistry, SystemClock, SystemIdGenerator } from '@beechcms/core'
+import { createTolerantSeedRegistry, PrivacyService, SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type { JobHandler, QueueMessage } from '@beechcms/core'
 import { runCronAutomations } from './features/automations/engine/cron-runner'
 import { D1AutomationRepository } from './shared/db/repositories/automations.repository.d1'
 import { D1ContentRepository } from './shared/db/repositories/content.repository.d1'
 import { D1SeedRepository } from './shared/db/repositories/seed.repository.d1'
 import { warnQuarantinedSeeds } from './shared/services/cache/seed-registry-cache'
-import { D1EntryTemplateRepository } from './shared/db/repositories/entry-template.repository.d1'
+import { D1MediaUsageRepository } from './shared/db/repositories/d1-media-usage.repository'
 import { D1SeedMediaPurgeRepository } from './shared/db/repositories/seed-media-purge.repository.d1'
 import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
 import { createBucketProvider } from './shared/storage/factory'
@@ -34,6 +34,10 @@ import { contentImportJobs } from './features/content/jobs/import-chunk.worker'
 import type { Env } from './types'
 
 const jobs = { ...semanticSearchJobs, ...contentImportJobs }
+
+// Same resolution as repositoryMiddleware: a configured master key, else a service that fails on sealed values.
+const privacyServiceFor = (env: Env) =>
+  env.PRIVACY_MASTER_KEY ? new PrivacyService(env.PRIVACY_MASTER_KEY) : new UnconfiguredPrivacyService()
 
 const app = createBeechApp({ seeds: [], jobs, hooks: semanticSearchHooks })
 
@@ -98,7 +102,7 @@ export default {
         bucket: context.bucket,
         clock: context.clock,
         idGenerator: context.idGenerator,
-        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, context.idGenerator, context.clock),
+        mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), privacyServiceFor(env)),
       })
       if (more) await context.queue.enqueue(SEED_MEDIA_PURGE_JOB, payload)
     }
@@ -123,7 +127,8 @@ export default {
     const getSeed = (slug: string) => registry.get(slug) ?? null
 
     const purgeRepository = new D1SeedMediaPurgeRepository(env.DB)
-    const entryTemplateRepository = new D1EntryTemplateRepository(env.DB, SystemIdGenerator, SystemClock)
+    // Fresh on every guard call, so no cache wraps it in these contexts.
+    const mediaUsageRepository = new D1MediaUsageRepository(env.DB, seedRepository, privacyServiceFor(env))
     const pendingPurges = await purgeRepository.listPendingIds(10)
     const bucket = createBucketProvider(env, env.MEDIA_BASE_URL ?? '')
     const purgeQueue = env.QUEUE
@@ -134,7 +139,7 @@ export default {
         try {
           const more = await runSeedMediaPurgeStep(jobId, {
             repository: purgeRepository, bucket, clock: SystemClock,
-            idGenerator: SystemIdGenerator, entryTemplateRepository,
+            idGenerator: SystemIdGenerator, mediaUsageRepository,
           })
           if (more) await purgeQueue?.enqueue(SEED_MEDIA_PURGE_JOB, { jobId })
         } catch (error) {
@@ -162,7 +167,7 @@ export default {
                   mediaPurgeQueue,
                 },
               },
-              entryTemplateRepository,
+              mediaUsageRepository,
             },
             Math.floor(scheduledTime / 1000),
           )

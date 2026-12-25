@@ -221,7 +221,14 @@
         "empty": {
           "title": "Keine Medien"
         },
-        "emptyDesc": "Laden Sie Dateien hoch, um sie hier zu sehen"
+        "emptyDesc": "Laden Sie Dateien hoch, um sie hier zu sehen",
+        "deleteConfirm": {
+          "title": "{{name}} endgültig löschen?"
+        },
+        "deleteConfirmDesc": "Die Datei wird aus dem Speicher entfernt und lässt sich nicht wiederherstellen.",
+        "deleted": "{{name}} gelöscht",
+        "inUse": "{{name}} wird jetzt verwendet und wurde nicht gelöscht.",
+        "deleteFailed": "Die Datei konnte nicht gelöscht werden. Versuche es erneut."
       }
     },
     "widgetRegistry": {
@@ -558,7 +565,7 @@
       "invitations": "Einladungen",
       "roles": "Rollen",
       "usage": "Nutzung",
-      "orphans": "Verwaiste Dateien",
+      "unused": "Ungenutzte Dateien",
       "agentActions": "Ausstehende Agentenaktionen",
       "connectedApps": "Verbundene Apps",
       "twoFactor": "Zwei-Faktor-Authentifizierung"
@@ -602,50 +609,21 @@
       "files": {
         "label": "Gespeicherte Dateien"
       },
-      "orphans": {
-        "label": "Verwaiste Dateien",
-        "title": "Verwaiste Dateien"
-      },
       "progress": {
         "label": "Anteil am kostenlosen Kontingent ({{limit}})"
-      },
-      "file": {
-        "column": "Datei"
-      },
-      "type": {
-        "column": "Typ"
-      },
-      "size": {
-        "column": "Größe"
-      },
-      "select": {
-        "column": "Auswahl"
-      },
-      "pages": {
-        "label": "Seiten verwaister Dateien"
-      },
-      "orphansList": {
-        "label": "Verwaiste Dateien"
       },
       "usage": {
         "title": "Speichernutzung"
       },
       "usageDesc": "Von auf R2 hochgeladenen Dateien belegter Speicherplatz.",
-      "orphansDesc": "Hochgeladene Dateien, die von keinem Dateifeld eines Inhalts referenziert werden, weder live noch als Entwurf. Prüfen Sie vor dem Löschen: Eine Datei kann noch anderswo verwendet werden.",
       "fileCount": "{{count}} Dateien insgesamt",
       "referenceVisual": "Cloudflare R2 hat keine eigene Größenbegrenzung: {{limit}} ist das monatliche Gratiskontingent des Tarifs und dient hier als Referenz. Darüber hinaus wird der Speicher berechnet.",
-      "noOrphans": "Keine verwaisten Dateien gefunden",
-      "orphanCount": "{{count}} verwaiste Dateien",
-      "pageRange": "{{start}}–{{end}} von {{total}}",
       "loadFailed": "Speicherinformationen konnten nicht geladen werden",
-      "selectOrphan": "{{filename}} auswählen",
-      "deleteSelected": "{{count}} ausgewählte löschen",
-      "delete": {
-        "title": "{{count}} Dateien endgültig löschen?"
+      "unused": {
+        "title": "Ungenutzte Dateien",
+        "open": "Ungenutzte Dateien prüfen"
       },
-      "deleteDesc": "Die Dateien werden aus dem Speicher entfernt und können nicht wiederhergestellt werden. Wird eine ausgewählte Datei erneut referenziert oder nicht mehr erfasst, wird nichts gelöscht.",
-      "deleted": "{{count}} Dateien gelöscht",
-      "deleteFailed": "Die ausgewählten Dateien konnten nicht gelöscht werden. Die Liste wurde aktualisiert: Prüfen Sie sie und versuchen Sie es erneut.",
+      "unusedDesc": "Dateien, die nichts verwendet, werden in der Medienbibliothek geprüft und gelöscht, mit denselben Kontrollen wie bei jedem anderen Löschen.",
       "exposure": {
         "title": "Öffentlicher Zugriff",
         "desc": "Ob private Dateien gelesen werden können, ohne dass BeechCMS entscheidet.",
@@ -856,7 +834,13 @@
         "reject": "Abgelehnt",
         "mfa-enabled": "Zwei-Faktor-Authentifizierung eingeschaltet",
         "mfa-disabled": "Zwei-Faktor-Authentifizierung ausgeschaltet",
-        "reauth": "Passwort bestätigt"
+        "reauth": "Passwort bestätigt",
+        "rename": "Umbenannt",
+        "move": "Verschoben",
+        "bulk_delete": "Dateien gelöscht",
+        "folder_create": "Ordner erstellt",
+        "folder_update": "Ordner geändert",
+        "folder_delete": "Ordner gelöscht"
       },
       "reasons": {
         "wrong-password": "Falsches Passwort",
@@ -867,12 +851,21 @@
       "orphans": "{{count}} verwaiste Dateien",
       "detail": {
         "fields": "Felder: {{fields}}",
-        "resultStatus": "Ergebnis: HTTP {{status}}"
+        "resultStatus": "Ergebnis: HTTP {{status}}",
+        "renamedFrom": "Umbenannt von {{name}}",
+        "wasInUse": "war in Verwendung",
+        "mediaForced_one": "{{count}} war in Verwendung",
+        "mediaForced_other": "{{count}} waren in Verwendung"
       },
       "sessionsRevoked": "andere Sitzungen abgemeldet",
       "scope": {
         "all": "Alle Inhalte"
-      }
+      },
+      "mediaMoved_one": "{{count}} Datei verschoben",
+      "mediaMoved_other": "{{count}} Dateien verschoben",
+      "mediaDeleted_one": "{{count}} Datei gelöscht",
+      "mediaDeleted_other": "{{count}} Dateien gelöscht",
+      "mediaRoot": "Wurzel der Bibliothek"
     },
     "security": {
       "sessions": {
@@ -1597,7 +1590,8 @@
     "toggle": "Seitenleiste ein-/ausblenden",
     "disabled": {
       "createContent": "Sie können hier keine Inhalte erstellen"
-    }
+    },
+    "mediaLibrary": "Medienbibliothek"
   },
   "drafts": {
     "title": "Entwürfe",
@@ -1627,7 +1621,12 @@
     "errorNotImage": "Wählen Sie ein Bild (JPG, PNG, WebP, GIF)",
     "errorHttps": "Die URL muss mit https:// beginnen",
     "errorNotRenderable": "URL kann nicht als Bild dargestellt werden",
-    "upload": "Datei hochladen"
+    "upload": "Datei hochladen",
+    "chooseFromLibrary": "Aus Bibliothek wählen",
+    "fileLink": "Dateilink",
+    "removeFile": "Datei entfernen",
+    "errorNotAccepted": "Dieses Feld akzeptiert diesen Dateityp nicht",
+    "errorTooLarge": "Die Datei ist größer, als dieses Feld erlaubt"
   },
   "login": {
     "title": "Willkommen zurück",
@@ -2819,7 +2818,8 @@
       "morePermissions": "+{{count}} weitere",
       "moreRoles": "+{{count}} weitere",
       "groupContent": "Inhalt",
-      "groupSystem": "System"
+      "groupSystem": "System",
+      "groupMedia": "Medien"
     },
     "invitations": {
       "description": "Bisher gesendete Einladungen und ob sie angenommen wurden.",
@@ -2869,6 +2869,11 @@
       "manage_roles": "Rollen verwalten",
       "manage_layout": "Dashboard-Layout verwalten",
       "manage_seeds": "Inhaltstypen verwalten",
+      "media:read": "Medien lesen",
+      "media:upload": "Medien hochladen",
+      "media:organize": "Medien organisieren",
+      "media:delete": "Eigene Medien löschen",
+      "media:delete_any": "Beliebige Medien löschen",
       "view_analytics": "Analysen ansehen"
     },
     "errors": {
@@ -2933,7 +2938,7 @@
       "startUpload": "Hochladen und Import starten",
       "uploading": "Import-Job wird hochgeladen und gestartet…",
       "openJobPage": "Vollständige Job-Seite öffnen",
-      "presignPermissionWarning": "Das Hochladen einer Importdatei erfordert derzeit die globale Berechtigung zum Erstellen von Inhalten.",
+      "presignPermissionWarning": "Das Hochladen einer Importdatei erfordert derzeit die globale Berechtigung „Medien hochladen“.",
       "errors": {
         "unknown": "Import fehlgeschlagen",
         "storageNotConfigured": "Der direkte Upload ist in dieser Bereitstellung nicht konfiguriert. Bitten Sie einen Administrator, die R2-S3-API-Zugangsdaten einzurichten."
@@ -2982,5 +2987,284 @@
     "presetToday": "Heute",
     "presetTomorrow": "Morgen",
     "presetInSevenDays": "In 7 Tagen"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Medienbibliothek",
+      "description": "Alle hochgeladenen Dateien, in Ordnern.",
+      "denied": {
+        "title": "Du kannst die Medienbibliothek nicht öffnen",
+        "description": "Bitte einen Administrator um die Berechtigung „Medien lesen“."
+      }
+    },
+    "upload": {
+      "button": "Hochladen",
+      "dropHint": "Dateien hier ablegen, um sie hochzuladen",
+      "dropHintTo": "Dateien ablegen, um sie in {{folder}} hochzuladen",
+      "panelTitle": "Uploads",
+      "titleUploading_one": "{{count}} Datei wird hochgeladen",
+      "titleUploading_other": "{{count}} Dateien werden hochgeladen",
+      "titleDone_one": "{{count}} Datei hochgeladen",
+      "titleDone_other": "{{count}} Dateien hochgeladen",
+      "titleFailed_one": "{{count}} Datei nicht hochgeladen",
+      "titleFailed_other": "{{count}} Dateien nicht hochgeladen",
+      "collapse": "Einklappen",
+      "expand": "Ausklappen",
+      "dismiss": "Ausblenden",
+      "status": {
+        "queued": "Wartet",
+        "uploading": "Wird hochgeladen",
+        "done": "Hochgeladen"
+      },
+      "failure": {
+        "empty": "Die Datei ist leer",
+        "typeNotAllowed": "Dieser Dateityp ist nicht erlaubt",
+        "tooLarge": "Die Datei ist zu groß",
+        "contentRefused": "Der Dateiinhalt passt nicht zum Dateityp",
+        "folderGone": "Der Ordner existiert nicht mehr",
+        "storage": "Die Datei konnte nicht gespeichert werden",
+        "unknown": "Der Upload ist fehlgeschlagen",
+        "notAccepted": "Von diesem Feld nicht akzeptiert"
+      }
+    },
+    "nav": {
+      "jump": "Zum Ordner",
+      "search": "Ordner suchen",
+      "none": "Keine Ordner gefunden",
+      "subfolders": "Unterordner von {{name}}"
+    },
+    "tree": {
+      "label": "Ordner",
+      "root": "Bibliothek",
+      "allFiles": "Alle Dateien",
+      "expand": "Unterordner von {{name}} anzeigen",
+      "collapse": "Unterordner von {{name}} ausblenden",
+      "loadFailed": "Die Ordner konnten nicht geladen werden"
+    },
+    "toolbar": {
+      "search": "Dateien suchen",
+      "folders": "Ordner",
+      "newFolder": "Neuer Ordner",
+      "tooDeep": "Ordner können bis zu {{max}} Ebenen tief verschachtelt werden",
+      "type": {
+        "label": "Dateityp",
+        "all": "Alle Typen",
+        "image": "Bilder",
+        "video": "Video",
+        "audio": "Audio",
+        "document": "Dokumente",
+        "other": "Sonstiges"
+      },
+      "sort": {
+        "label": "Sortieren",
+        "dateDesc": "Neueste zuerst",
+        "dateAsc": "Älteste zuerst",
+        "nameAsc": "Name A–Z",
+        "nameDesc": "Name Z–A",
+        "sizeDesc": "Größte zuerst",
+        "sizeAsc": "Kleinste zuerst"
+      },
+      "view": {
+        "label": "Ansicht",
+        "grid": "Raster",
+        "list": "Liste"
+      },
+      "unused": "Ungenutzt",
+      "unusedHint": "Dateien ohne Eintrag oder Vorlage"
+    },
+    "search": {
+      "scope": "Ergebnisse aus allen Ordnern"
+    },
+    "list": {
+      "columns": {
+        "name": "Name",
+        "type": "Typ",
+        "size": "Größe",
+        "uploaded": "Hochgeladen",
+        "folder": "Ordner",
+        "usage": "Nutzung"
+      },
+      "unused": "Ungenutzt",
+      "usageUnknown": "Unbekannt",
+      "usageCount_one": "{{count}} Verwendung",
+      "usageCount_other": "{{count}} Verwendungen"
+    },
+    "file": {
+      "select": "{{name}} auswählen"
+    },
+    "actions": {
+      "rename": "Umbenennen…",
+      "moveTo": "Verschieben nach…",
+      "delete": "Löschen…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} Datei",
+      "fileCount_other": "{{count}} Dateien",
+      "notEmpty": "Nur leere Ordner können gelöscht werden"
+    },
+    "selection": {
+      "count_one": "{{count}} ausgewählt",
+      "count_other": "{{count}} ausgewählt",
+      "clear": "Auswahl aufheben",
+      "tooMany": "Verschiebe bis zu {{max}} Dateien auf einmal"
+    },
+    "empty": {
+      "library": {
+        "title": "Noch keine Dateien",
+        "description": "Lade Dateien hoch oder lege sie hier ab."
+      },
+      "folder": {
+        "title": "Dieser Ordner ist leer",
+        "description": "Lade Dateien hoch oder lege sie hier ab."
+      },
+      "results": {
+        "title": "Keine passenden Dateien",
+        "description": "Versuche einen anderen Namen oder Typ.",
+        "clear": "Suche und Filter zurücksetzen"
+      },
+      "unused": {
+        "title": "Nichts aufzuräumen",
+        "description": "Jede Datei wird irgendwo verwendet.",
+        "showAll": "Alle Dateien anzeigen"
+      },
+      "noMatch": {
+        "title": "Hier gibt es nichts, was dieses Feld akzeptiert",
+        "description": "Öffne einen anderen Ordner, suche oder lade eine Datei hoch."
+      }
+    },
+    "error": {
+      "files": "Die Dateien konnten nicht geladen werden",
+      "folderGone": {
+        "title": "Dieser Ordner existiert nicht mehr",
+        "action": "Wurzel der Bibliothek öffnen"
+      },
+      "usageUnavailable": "Die Nutzung lässt sich gerade nicht prüfen, daher können ungenutzte Dateien nicht aufgelistet werden."
+    },
+    "loadMore": "Mehr laden",
+    "dialogs": {
+      "newFolder": {
+        "title": "Neuer Ordner"
+      },
+      "renameFolder": {
+        "title": "Ordner umbenennen"
+      },
+      "folderName": "Name",
+      "renameFile": {
+        "title": "Datei umbenennen",
+        "name": "Anzeigename",
+        "original": "Originalname: {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "{{count}} Datei verschieben",
+        "filesTitle_other": "{{count}} Dateien verschieben",
+        "folderTitle": "{{name}} verschieben",
+        "submit": "Hierher verschieben"
+      },
+      "deleteFolder": {
+        "title": "{{name}} löschen?",
+        "description": "Der Ordner ist leer. Keine Datei ist betroffen."
+      }
+    },
+    "errors": {
+      "nameRequired": "Gib einen Namen ein",
+      "nameTooLong": "Verwende höchstens {{max}} Zeichen",
+      "nameInvalid": "Namen dürfen weder / noch Steuerzeichen enthalten",
+      "nameTaken": "Hier gibt es bereits einen Ordner mit diesem Namen",
+      "tooDeep": "Ordner können bis zu {{max}} Ebenen tief verschachtelt werden",
+      "limitReached": "Die Bibliothek hat ihr Ordnerlimit erreicht",
+      "cycle": "Ein Ordner kann nicht in sich selbst oder seine Unterordner verschoben werden",
+      "folderGone": "Dieser Ordner existiert nicht mehr",
+      "fileGone": "Diese Datei existiert nicht mehr",
+      "filesGone": "Einige Dateien existieren nicht mehr",
+      "notEmpty": "Der Ordner ist nicht mehr leer",
+      "failed": "Etwas ist schiefgelaufen. Versuche es erneut."
+    },
+    "toast": {
+      "moved_one": "{{count}} Datei verschoben",
+      "moved_other": "{{count}} Dateien verschoben",
+      "renamed": "Umbenannt",
+      "folderCreated": "Ordner erstellt",
+      "folderRenamed": "Ordner umbenannt",
+      "folderDeleted": "Ordner gelöscht",
+      "deleted_one": "Datei gelöscht",
+      "deleted_other": "{{count}} Dateien gelöscht",
+      "deleteFailed_one": "{{count}} Datei konnte nicht gelöscht werden. Sie bleibt ausgewählt, damit du es erneut versuchen kannst.",
+      "deleteFailed_other": "{{count}} Dateien konnten nicht gelöscht werden. Sie bleiben ausgewählt, damit du es erneut versuchen kannst."
+    },
+    "unused": {
+      "summary_one": "{{count}} ungenutzte Datei in allen Ordnern · {{size}}",
+      "summary_other": "{{count}} ungenutzte Dateien in allen Ordnern · {{size}}"
+    },
+    "details": {
+      "title": "Details",
+      "copyLink": "Link kopieren",
+      "copied": "Link kopiert",
+      "copyFailed": "Der Link konnte nicht kopiert werden",
+      "download": "Herunterladen",
+      "facts": {
+        "dimensions": "Abmessungen",
+        "link": "Link",
+        "type": "Typ",
+        "size": "Größe",
+        "uploaded": "Hochgeladen",
+        "uploadedBy": "Hochgeladen von",
+        "folder": "Ordner",
+        "originalName": "Originalname"
+      },
+      "uploader": {
+        "you": "Du",
+        "other": "Ein anderer Nutzer",
+        "unknown": "Unbekannter Nutzer"
+      },
+      "usedBy": "Verwendet in",
+      "usageUnavailable": "Die Nutzung lässt sich gerade nicht prüfen."
+    },
+    "usage": {
+      "untitled": "Eintrag ohne Titel",
+      "untitledTemplate": "Vorlage ohne Titel",
+      "inTrash": "Im Papierkorb",
+      "template": "Vorlage · {{seed}}",
+      "avatar": "Profilbild eines Nutzers",
+      "avatarOf": "Profilbild von {{name}}",
+      "none": "Wird nirgends verwendet",
+      "hidden_one": "An {{count}} weiteren Ort verwendet, den du nicht öffnen kannst",
+      "hidden_other": "An {{count}} weiteren Orten verwendet, die du nicht öffnen kannst"
+    },
+    "delete": {
+      "title": "„{{name}}“ löschen?",
+      "titleMany_one": "{{count}} Datei löschen?",
+      "titleMany_other": "{{count}} Dateien löschen?",
+      "permanent_one": "Die Datei wird endgültig gelöscht. Für Medien gibt es keinen Papierkorb.",
+      "permanent_other": "Dateien werden endgültig gelöscht. Für Medien gibt es keinen Papierkorb.",
+      "inUseTitle_one": "„{{name}}“ wird verwendet",
+      "inUseTitle_other": "{{count}} dieser Dateien werden verwendet",
+      "consequence_one": "Einträge, die sie verwenden, behalten einen Link, der sich nicht mehr öffnen lässt. Das lässt sich nicht rückgängig machen.",
+      "consequence_other": "Einträge, die sie verwenden, behalten einen Link, der sich nicht mehr öffnen lässt. Das lässt sich nicht rückgängig machen.",
+      "anyway": "Trotzdem löschen",
+      "usageChanged": "Die Nutzung hat sich geändert, seit du nachgesehen hast. Prüfe sie erneut.",
+      "forbidden": "Du kannst nur Dateien löschen, die du hochgeladen hast:",
+      "unavailable": "Die Nutzung lässt sich gerade nicht prüfen, daher wurde nichts gelöscht.",
+      "tooMany": "Lösche bis zu {{max}} Dateien auf einmal",
+      "notYours_one": "{{count}} ausgewählte Datei wurde von jemand anderem hochgeladen",
+      "notYours_other": "{{count}} ausgewählte Dateien wurden von jemand anderem hochgeladen"
+    },
+    "picker": {
+      "titleMultiple": "Aus Bibliothek hinzufügen",
+      "constraint": {
+        "image": "Bilder bis {{size}}",
+        "document": "Dokumente bis {{size}}",
+        "any": "Dateien bis {{size}}"
+      },
+      "selected_one": "{{count}} Datei ausgewählt",
+      "selected_other": "{{count}} Dateien ausgewählt",
+      "add_one": "{{count}} Datei hinzufügen",
+      "add_other": "{{count}} Dateien hinzufügen",
+      "tooMany_one": "Dieses Feld kann noch {{count}} Datei aufnehmen",
+      "tooMany_other": "Dieses Feld kann noch {{count}} Dateien aufnehmen",
+      "gone_one": "{{count}} Datei existiert nicht mehr und wurde aus der Auswahl entfernt",
+      "gone_other": "{{count}} Dateien existieren nicht mehr und wurden aus der Auswahl entfernt",
+      "choose": "Auswählen",
+      "waitUploads": "Warte, bis die Uploads abgeschlossen sind"
+    }
   }
 }

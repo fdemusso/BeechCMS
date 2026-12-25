@@ -221,7 +221,14 @@
         "empty": {
           "title": "No media"
         },
-        "emptyDesc": "Upload files to see them here"
+        "emptyDesc": "Upload files to see them here",
+        "deleteConfirm": {
+          "title": "Delete {{name}} permanently?"
+        },
+        "deleteConfirmDesc": "The file is removed from storage and cannot be recovered.",
+        "deleted": "{{name}} deleted",
+        "inUse": "{{name}} is in use now and was not deleted.",
+        "deleteFailed": "Could not delete the file. Try again."
       }
     },
     "widgetRegistry": {
@@ -558,7 +565,7 @@
       "invitations": "Invitations",
       "roles": "Roles",
       "usage": "Usage",
-      "orphans": "Orphan files",
+      "unused": "Unused files",
       "agentActions": "Pending agent actions",
       "connectedApps": "Connected apps",
       "twoFactor": "Two-factor authentication"
@@ -602,50 +609,21 @@
       "files": {
         "label": "Files stored"
       },
-      "orphans": {
-        "label": "Orphan files",
-        "title": "Orphan files"
-      },
       "progress": {
         "label": "Share of the free allowance ({{limit}})"
-      },
-      "file": {
-        "column": "File"
-      },
-      "type": {
-        "column": "Type"
-      },
-      "size": {
-        "column": "Size"
-      },
-      "select": {
-        "column": "Select"
-      },
-      "pages": {
-        "label": "Pages of orphan files"
-      },
-      "orphansList": {
-        "label": "Orphan files"
       },
       "usage": {
         "title": "Storage usage"
       },
       "usageDesc": "Space used by files uploaded to R2.",
-      "orphansDesc": "Files uploaded but not referenced by any content file field, live or draft. Review before deleting: a file may still be used elsewhere.",
       "fileCount": "{{count}} total files",
       "referenceVisual": "Cloudflare R2 has no size cap of its own: {{limit}} is the monthly free allowance of the plan, used here as the reference. Beyond it the storage is billed.",
-      "noOrphans": "No orphan files found",
-      "orphanCount": "{{count}} orphan files",
-      "pageRange": "{{start}}–{{end}} of {{total}}",
       "loadFailed": "Could not load storage information",
-      "selectOrphan": "Select {{filename}}",
-      "deleteSelected": "Delete {{count}} selected",
-      "delete": {
-        "title": "Delete {{count}} files permanently?"
+      "unused": {
+        "title": "Unused files",
+        "open": "Review unused files"
       },
-      "deleteDesc": "The files are removed from storage and cannot be recovered. If any selected file is referenced again or no longer tracked, nothing is deleted.",
-      "deleted": "{{count}} files deleted",
-      "deleteFailed": "Could not delete the selected files. The list has been refreshed: review it and try again.",
+      "unusedDesc": "Files nothing uses are reviewed and deleted in the media library, with the same checks as every other delete.",
       "exposure": {
         "title": "Public access",
         "desc": "Whether private files can be read without going through BeechCMS.",
@@ -856,7 +834,13 @@
         "reject": "Rejected",
         "mfa-enabled": "Two-factor authentication turned on",
         "mfa-disabled": "Two-factor authentication turned off",
-        "reauth": "Password confirmed"
+        "reauth": "Password confirmed",
+        "rename": "Renamed",
+        "move": "Moved",
+        "bulk_delete": "Files deleted",
+        "folder_create": "Folder created",
+        "folder_update": "Folder changed",
+        "folder_delete": "Folder deleted"
       },
       "reasons": {
         "wrong-password": "Wrong password",
@@ -867,12 +851,21 @@
       "orphans": "{{count}} orphan files",
       "detail": {
         "fields": "Fields: {{fields}}",
-        "resultStatus": "Result: HTTP {{status}}"
+        "resultStatus": "Result: HTTP {{status}}",
+        "renamedFrom": "Renamed from {{name}}",
+        "wasInUse": "was in use",
+        "mediaForced_one": "{{count}} was in use",
+        "mediaForced_other": "{{count}} were in use"
       },
       "sessionsRevoked": "other sessions signed out",
       "scope": {
         "all": "All content"
-      }
+      },
+      "mediaMoved_one": "{{count}} file moved",
+      "mediaMoved_other": "{{count}} files moved",
+      "mediaDeleted_one": "{{count}} file deleted",
+      "mediaDeleted_other": "{{count}} files deleted",
+      "mediaRoot": "Library root"
     },
     "security": {
       "sessions": {
@@ -1597,7 +1590,8 @@
     "toggle": "Toggle sidebar",
     "disabled": {
       "createContent": "You cannot create content here"
-    }
+    },
+    "mediaLibrary": "Media library"
   },
   "drafts": {
     "title": "Drafts",
@@ -1627,7 +1621,12 @@
     "errorNotImage": "Select an image (JPG, PNG, WebP, GIF)",
     "errorHttps": "The URL must start with https://",
     "errorNotRenderable": "URL not renderable as image",
-    "upload": "Upload file"
+    "upload": "Upload file",
+    "chooseFromLibrary": "Choose from library",
+    "fileLink": "File link",
+    "removeFile": "Remove file",
+    "errorNotAccepted": "This field does not accept this type of file",
+    "errorTooLarge": "The file is larger than this field allows"
   },
   "login": {
     "title": "Welcome back",
@@ -2819,7 +2818,8 @@
       "morePermissions": "+{{count}} more",
       "moreRoles": "+{{count}} more",
       "groupContent": "Content",
-      "groupSystem": "System"
+      "groupSystem": "System",
+      "groupMedia": "Media"
     },
     "invitations": {
       "description": "Invitations sent so far, and whether they were taken up.",
@@ -2869,6 +2869,11 @@
       "manage_roles": "Manage roles",
       "manage_layout": "Manage dashboard layout",
       "manage_seeds": "Manage content types",
+      "media:read": "Read media",
+      "media:upload": "Upload media",
+      "media:organize": "Organize media",
+      "media:delete": "Delete own media",
+      "media:delete_any": "Delete any media",
       "view_analytics": "View analytics"
     },
     "errors": {
@@ -2933,7 +2938,7 @@
       "startUpload": "Upload and start import",
       "uploading": "Uploading and starting the import job…",
       "openJobPage": "Open the full job page",
-      "presignPermissionWarning": "Uploading an import file currently requires the global content-create permission.",
+      "presignPermissionWarning": "Uploading an import file currently requires the global \"Upload media\" permission.",
       "errors": {
         "unknown": "Import failed",
         "storageNotConfigured": "Direct upload is not configured on this deployment. Ask an administrator to set up R2 S3 API credentials."
@@ -2982,5 +2987,284 @@
     "presetToday": "Today",
     "presetTomorrow": "Tomorrow",
     "presetInSevenDays": "In 7 days"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Media library",
+      "description": "Every file you have uploaded, in folders.",
+      "denied": {
+        "title": "You can't open the media library",
+        "description": "Ask an administrator for the Read media permission."
+      }
+    },
+    "upload": {
+      "button": "Upload",
+      "dropHint": "Drop files to upload them here",
+      "dropHintTo": "Drop files to upload them to {{folder}}",
+      "panelTitle": "Uploads",
+      "titleUploading_one": "Uploading {{count}} file",
+      "titleUploading_other": "Uploading {{count}} files",
+      "titleDone_one": "{{count}} file uploaded",
+      "titleDone_other": "{{count}} files uploaded",
+      "titleFailed_one": "{{count}} file not uploaded",
+      "titleFailed_other": "{{count}} files not uploaded",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "dismiss": "Dismiss",
+      "status": {
+        "queued": "Waiting",
+        "uploading": "Uploading",
+        "done": "Uploaded"
+      },
+      "failure": {
+        "empty": "The file is empty",
+        "typeNotAllowed": "This file type is not allowed",
+        "tooLarge": "The file is too large",
+        "contentRefused": "The file content does not match its type",
+        "folderGone": "The folder no longer exists",
+        "storage": "The file could not be stored",
+        "unknown": "The upload failed",
+        "notAccepted": "Not accepted by this field"
+      }
+    },
+    "nav": {
+      "jump": "Go to folder",
+      "search": "Search folders",
+      "none": "No folders found",
+      "subfolders": "Subfolders of {{name}}"
+    },
+    "tree": {
+      "label": "Folders",
+      "root": "Library",
+      "allFiles": "All files",
+      "expand": "Show subfolders of {{name}}",
+      "collapse": "Hide subfolders of {{name}}",
+      "loadFailed": "Folders could not be loaded"
+    },
+    "toolbar": {
+      "search": "Search files",
+      "folders": "Folders",
+      "newFolder": "New folder",
+      "tooDeep": "Folders can be nested {{max}} levels deep",
+      "type": {
+        "label": "File type",
+        "all": "All types",
+        "image": "Images",
+        "video": "Video",
+        "audio": "Audio",
+        "document": "Documents",
+        "other": "Other"
+      },
+      "sort": {
+        "label": "Sort",
+        "dateDesc": "Newest first",
+        "dateAsc": "Oldest first",
+        "nameAsc": "Name A–Z",
+        "nameDesc": "Name Z–A",
+        "sizeDesc": "Largest first",
+        "sizeAsc": "Smallest first"
+      },
+      "view": {
+        "label": "View",
+        "grid": "Grid",
+        "list": "List"
+      },
+      "unused": "Unused",
+      "unusedHint": "Files no entry or template uses"
+    },
+    "search": {
+      "scope": "Results from all folders"
+    },
+    "list": {
+      "columns": {
+        "name": "Name",
+        "type": "Type",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "folder": "Folder",
+        "usage": "Usage"
+      },
+      "unused": "Unused",
+      "usageUnknown": "Unknown",
+      "usageCount_one": "{{count}} use",
+      "usageCount_other": "{{count}} uses"
+    },
+    "file": {
+      "select": "Select {{name}}"
+    },
+    "actions": {
+      "rename": "Rename…",
+      "moveTo": "Move to…",
+      "delete": "Delete…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} file",
+      "fileCount_other": "{{count}} files",
+      "notEmpty": "Only empty folders can be deleted"
+    },
+    "selection": {
+      "count_one": "{{count}} selected",
+      "count_other": "{{count}} selected",
+      "clear": "Clear selection",
+      "tooMany": "Move up to {{max}} files at a time"
+    },
+    "empty": {
+      "library": {
+        "title": "No files yet",
+        "description": "Upload files, or drop them here."
+      },
+      "folder": {
+        "title": "This folder is empty",
+        "description": "Upload files, or drop them here."
+      },
+      "results": {
+        "title": "No files match",
+        "description": "Try another name or type.",
+        "clear": "Clear search and filters"
+      },
+      "unused": {
+        "title": "Nothing to clean up",
+        "description": "Every file is used somewhere.",
+        "showAll": "Show all files"
+      },
+      "noMatch": {
+        "title": "Nothing this field accepts here",
+        "description": "Open another folder, search, or upload a file."
+      }
+    },
+    "error": {
+      "files": "Files could not be loaded",
+      "folderGone": {
+        "title": "This folder no longer exists",
+        "action": "Open the library root"
+      },
+      "usageUnavailable": "Usage can't be checked right now, so unused files can't be listed."
+    },
+    "loadMore": "Load more",
+    "dialogs": {
+      "newFolder": {
+        "title": "New folder"
+      },
+      "renameFolder": {
+        "title": "Rename folder"
+      },
+      "folderName": "Name",
+      "renameFile": {
+        "title": "Rename file",
+        "name": "Display name",
+        "original": "Original name: {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Move {{count}} file",
+        "filesTitle_other": "Move {{count}} files",
+        "folderTitle": "Move {{name}}",
+        "submit": "Move here"
+      },
+      "deleteFolder": {
+        "title": "Delete {{name}}?",
+        "description": "The folder is empty. No file is affected."
+      }
+    },
+    "errors": {
+      "nameRequired": "Enter a name",
+      "nameTooLong": "Use at most {{max}} characters",
+      "nameInvalid": "Names cannot contain / or control characters",
+      "nameTaken": "A folder with this name already exists here",
+      "tooDeep": "Folders can be nested {{max}} levels deep",
+      "limitReached": "The library has reached its folder limit",
+      "cycle": "A folder cannot move into itself or its subfolders",
+      "folderGone": "That folder no longer exists",
+      "fileGone": "This file no longer exists",
+      "filesGone": "Some files no longer exist",
+      "notEmpty": "The folder is not empty any more",
+      "failed": "Something went wrong. Try again."
+    },
+    "toast": {
+      "moved_one": "Moved {{count}} file",
+      "moved_other": "Moved {{count}} files",
+      "renamed": "Renamed",
+      "folderCreated": "Folder created",
+      "folderRenamed": "Folder renamed",
+      "folderDeleted": "Folder deleted",
+      "deleted_one": "File deleted",
+      "deleted_other": "{{count}} files deleted",
+      "deleteFailed_one": "{{count}} file could not be deleted. It stays selected so you can try again.",
+      "deleteFailed_other": "{{count}} files could not be deleted. They stay selected so you can try again."
+    },
+    "unused": {
+      "summary_one": "{{count}} unused file across all folders · {{size}}",
+      "summary_other": "{{count}} unused files across all folders · {{size}}"
+    },
+    "details": {
+      "title": "Details",
+      "copyLink": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Couldn't copy the link",
+      "download": "Download",
+      "facts": {
+        "dimensions": "Dimensions",
+        "link": "Link",
+        "type": "Type",
+        "size": "Size",
+        "uploaded": "Uploaded",
+        "uploadedBy": "Uploaded by",
+        "folder": "Folder",
+        "originalName": "Original name"
+      },
+      "uploader": {
+        "you": "You",
+        "other": "Another user",
+        "unknown": "Unknown user"
+      },
+      "usedBy": "Used by",
+      "usageUnavailable": "Usage can't be checked right now."
+    },
+    "usage": {
+      "untitled": "Untitled entry",
+      "untitledTemplate": "Untitled template",
+      "inTrash": "In trash",
+      "template": "Template · {{seed}}",
+      "avatar": "A user's profile picture",
+      "avatarOf": "Profile picture of {{name}}",
+      "none": "Not used anywhere",
+      "hidden_one": "Used in {{count}} more place you can't open",
+      "hidden_other": "Used in {{count}} more places you can't open"
+    },
+    "delete": {
+      "title": "Delete \"{{name}}\"?",
+      "titleMany_one": "Delete {{count}} file?",
+      "titleMany_other": "Delete {{count}} files?",
+      "permanent_one": "The file is deleted for good. There is no trash for media.",
+      "permanent_other": "Files are deleted for good. There is no trash for media.",
+      "inUseTitle_one": "\"{{name}}\" is in use",
+      "inUseTitle_other": "{{count}} of these files are in use",
+      "consequence_one": "Entries that use it keep a link that will no longer open. This cannot be undone.",
+      "consequence_other": "Entries that use them keep a link that will no longer open. This cannot be undone.",
+      "anyway": "Delete anyway",
+      "usageChanged": "The usage changed since you looked. Check it again.",
+      "forbidden": "You can only delete files you uploaded:",
+      "unavailable": "Usage can't be checked right now, so nothing was deleted.",
+      "tooMany": "Delete up to {{max}} files at a time",
+      "notYours_one": "{{count}} selected file was uploaded by someone else",
+      "notYours_other": "{{count}} selected files were uploaded by someone else"
+    },
+    "picker": {
+      "titleMultiple": "Add from library",
+      "constraint": {
+        "image": "Images up to {{size}}",
+        "document": "Documents up to {{size}}",
+        "any": "Files up to {{size}}"
+      },
+      "selected_one": "{{count}} file selected",
+      "selected_other": "{{count}} files selected",
+      "add_one": "Add {{count}} file",
+      "add_other": "Add {{count}} files",
+      "tooMany_one": "This field can take {{count}} more file",
+      "tooMany_other": "This field can take {{count}} more files",
+      "gone_one": "{{count}} file no longer exists and was removed from the selection",
+      "gone_other": "{{count}} files no longer exist and were removed from the selection",
+      "choose": "Choose",
+      "waitUploads": "Wait for the uploads to finish"
+    }
   }
 }

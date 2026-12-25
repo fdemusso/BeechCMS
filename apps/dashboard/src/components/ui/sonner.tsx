@@ -11,6 +11,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // A panel docked in the same corner sets the variable to its own height, so toasts stack above it.
+      offset={{ bottom: "var(--toaster-bottom)" }}
+      mobileOffset={{ bottom: "var(--toaster-bottom)" }}
       icons={{
         success: (
           <CircleCheckIcon className="size-4" />

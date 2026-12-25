@@ -97,7 +97,7 @@ describe('D1RoleRepository', () => {
     expect(stillThere).not.toBeNull()
   })
 
-  it('the migration-seeded SuperAdmin role has exactly the 9 permissions, manage_seeds included, and isSystem true', async () => {
+  it('the migration-seeded SuperAdmin role has exactly the 14 permissions, media included, and isSystem true', async () => {
     const superAdmin = await db
       .prepare(`SELECT id FROM roles WHERE name = 'SuperAdmin'`)
       .first<{ id: string }>()
@@ -117,6 +117,11 @@ describe('D1RoleRepository', () => {
         'view_analytics',
         'manage_layout',
         'manage_seeds',
+        'media:read',
+        'media:upload',
+        'media:organize',
+        'media:delete',
+        'media:delete_any',
       ]),
     )
   })
@@ -135,6 +140,14 @@ describe('D1RoleRepository', () => {
     const found = await repo.findById(roleId)
 
     expect(found?.permissions).toEqual(['manage_seeds'])
+  })
+
+  it('the CHECK constraint accepts media:delete_any for a custom role', async () => {
+    const roleId = await repo.create({ name: 'Media cleaner', description: null, permissions: ['media:delete_any'] })
+
+    const found = await repo.findById(roleId)
+
+    expect(found?.permissions).toEqual(['media:delete_any'])
   })
 
   it('the CHECK constraint rejects an unknown permission', async () => {

@@ -95,7 +95,7 @@
   <g transform="translate(625, 165)">
     <rect width="220" height="95" rx="10" fill="url(#dashGrad)" filter="drop-shadow(0 4px 12px rgba(99, 102, 241, 0.25))"/>
     <text x="14" y="24" class="card-title" font-size="12.5px">Dashboard Telemetry</text>
-    <text x="14" y="44" class="card-desc">• /stats/unused-media detection</text>
+    <text x="14" y="44" class="card-desc">• Unused files in the media library</text>
     <text x="14" y="62" class="card-desc">• /stats/setup-checklist status</text>
     <text x="14" y="80" class="card-desc">• R2 &amp; D1 storage quota dials</text>
   </g>

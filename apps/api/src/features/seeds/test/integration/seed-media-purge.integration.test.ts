@@ -6,11 +6,12 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { defineSeed, generateSeedPurgeGuards, SystemIdGenerator } from '@beechcms/core'
+import { defineSeed, generateSeedPurgeGuards, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import { CANONICAL_SEEDS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
-import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
+import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
+import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
 import { R2BucketAdapter } from '../../../../shared/storage/r2-bucket'
 import { runSeedMediaPurgeStep } from '../../seed-media-purge'
@@ -18,6 +19,16 @@ import { runSeedMediaPurgeStep } from '../../seed-media-purge'
 // The canonical posts seed has an inbound self-relation, which deliberately blocks hard deletion.
 const mediaSeed = defineSeed({
   slug: 'purge_articles', label: 'Purge Article', displayNameAlias: 'title', allowDrafts: true,
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'image', label: 'Image', type: 'file' },
+    { id: 'br_03', alias: 'body', label: 'Body', type: 'richtext' },
+  ],
+})
+
+// Holds a file of the purged seed from outside it; the other tests never touch this seed.
+const keeperSeed = defineSeed({
+  slug: 'purge_keeper', label: 'Purge Keeper', displayNameAlias: 'title',
   branches: [
     { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
     { id: 'br_02', alias: 'image', label: 'Image', type: 'file' },
@@ -35,15 +46,15 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     // D1 persists for the file; a pending job's guards must be removed before harness reset.
     for (const sql of generateSeedPurgeGuards(mediaSeed).drop) await env.DB.prepare(sql).run()
     await env.DB.prepare('DELETE FROM seed_media_purge_jobs').run()
-    await env.DB.prepare("DELETE FROM media_objects WHERE key IN ('live.png', 'draft.png')").run()
+    await env.DB.prepare("DELETE FROM media_objects WHERE key IN ('live.png', 'draft.png', 'richtext.png')").run()
     __resetSeedRegistryCache()
     harness = await createTestHarness({
-      db: env.DB, seeds: [mediaSeed, ...CANONICAL_SEEDS],
+      db: env.DB, seeds: [mediaSeed, keeperSeed, ...CANONICAL_SEEDS],
       env: { MEDIA_BUCKET: (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET },
       createApp: authProviders => createBeechApp({ seeds: [], authProviders }),
     })
     // The harness provisions definitions as manifest-owned; this route requires a runtime seed.
-    await env.DB.prepare("UPDATE seeds SET source = 'runtime' WHERE slug = 'purge_articles'").run()
+    await env.DB.prepare("UPDATE seeds SET source = 'runtime' WHERE slug IN ('purge_articles', 'purge_keeper')").run()
     admin = await harness.asUser('admin')
     bucket = new R2BucketAdapter((env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET, 'http://localhost')
     repository = new D1SeedMediaPurgeRepository(env.DB)
@@ -69,7 +80,7 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     for (let step = 0; step < 10 && more; step++) {
       more = await runSeedMediaPurgeStep(jobId, {
         repository, bucket, clock: harness.clock, idGenerator: SystemIdGenerator,
-        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
+        mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()),
       })
     }
     return more
@@ -211,6 +222,72 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     expect(await env.MEDIA_BUCKET.get('draft.png')).toBeNull()
   })
 
+  it('keeps a staged file that a post of another seed references', async () => {
+    // The seed purge only checked entry templates, so a file shared with another seed's entry was deleted.
+    await arrangeMedia()
+    const keeper = await admin.post('/api/content/posts', { title: 'Keeper', image: 'http://localhost/api/media/live.png' })
+    if (keeper.status !== 201) throw new Error(`keeper create returned ${keeper.status}: ${await keeper.text()}`)
+    const jobId = await purgeArticlesSeed()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    const job = await repository.get(jobId)
+    expect(job?.phase).toBe('done')
+    expect(job?.purgedCount).toBe(1)
+    expect(await env.MEDIA_BUCKET.get('live.png')).not.toBeNull()
+    expect(await env.MEDIA_BUCKET.get('draft.png')).toBeNull()
+    const tracked = await env.DB.prepare("SELECT key FROM media_objects WHERE key IN ('live.png', 'draft.png')")
+      .all<{ key: string }>()
+    expect(tracked.results.map(row => row.key)).toEqual(['live.png'])
+  })
+
+  it('keeps a staged file that an entry of a soft-deleted seed references', async () => {
+    // The old scan listed active seeds only, so entries of a soft-deleted seed (still restorable) did not protect their files.
+    await arrangeMedia()
+    const keeper = await admin.post('/api/content/purge_keeper', { title: 'Keeper', image: 'http://localhost/api/media/live.png' })
+    if (keeper.status !== 201) throw new Error(`keeper create returned ${keeper.status}: ${await keeper.text()}`)
+    const softDeleted = await admin.delete('/api/seeds/purge_keeper')
+    if (softDeleted.status !== 200) throw new Error(`soft delete returned ${softDeleted.status}: ${await softDeleted.text()}`)
+    const jobId = await purgeArticlesSeed()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    const job = await repository.get(jobId)
+    expect(job?.phase).toBe('done')
+    expect(job?.purgedCount).toBe(1)
+    expect(await env.MEDIA_BUCKET.get('live.png')).not.toBeNull()
+    expect(await env.MEDIA_BUCKET.get('draft.png')).toBeNull()
+    const tracked = await env.DB.prepare("SELECT key FROM media_objects WHERE key IN ('live.png', 'draft.png')")
+      .all<{ key: string }>()
+    expect(tracked.results.map(row => row.key)).toEqual(['live.png'])
+  })
+
+  it("stages and deletes a file embedded only in the purged seed's rich text", async () => {
+    // Rich text was not a staging candidate, so a file embedded only in the purged seed's bodies leaked to the bucket.
+    await arrangeMedia()
+    await env.MEDIA_BUCKET.put('richtext.png', 'embedded')
+    await env.DB.prepare("INSERT INTO media_objects (key, filename, mime_type, size_bytes) VALUES ('richtext.png', 'richtext.png', 'image/png', 8)").run()
+    const embedded = await admin.post('/api/content/purge_articles', {
+      title: 'Embedded', slug: 'embedded',
+      body: '<p><img src="http://localhost/api/media/richtext.png"></p>',
+    })
+    if (embedded.status !== 201) throw new Error(`embedded create returned ${embedded.status}: ${await embedded.text()}`)
+    const jobId = await purgeArticlesSeed()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    const job = await repository.get(jobId)
+    expect(job?.phase).toBe('done')
+    expect(job?.stagedCount).toBe(3)
+    expect(job?.purgedCount).toBe(3)
+    expect(await env.MEDIA_BUCKET.get('richtext.png')).toBeNull()
+    const tracked = await env.DB.prepare("SELECT COUNT(*) AS n FROM media_objects WHERE key = 'richtext.png'").first<{ n: number }>()
+    expect(tracked?.n).toBe(0)
+  })
+
   it('persists a row cursor after one page while later rows and media remain intact', async () => {
     await arrangeMedia()
     for (let index = 0; index < 100; index++) {
@@ -227,7 +304,7 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
 
     const more = await runSeedMediaPurgeStep(jobId, { repository, bucket, clock: harness.clock,
       idGenerator: SystemIdGenerator,
-      entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock) })
+      mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()) })
 
     expect(more).toBe(true)
     const job = await repository.get(jobId)

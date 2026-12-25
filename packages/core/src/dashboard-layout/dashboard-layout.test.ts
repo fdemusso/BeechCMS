@@ -229,8 +229,8 @@ describe('generateDefaultDashboardLayout', () => {
     for (const w of seedBound) expect(w.config['seedSlug']).toBe('posts')
   })
 
-  it('a caller with content:read and view_analytics but no manage_users gets everything except the setup section', () => {
-    const analyst = authorityFrom({ permissions: ['content:read', 'view_analytics'], scope: '*' })
+  it('a caller with content:read, media:read and view_analytics but no manage_users gets everything except the setup section', () => {
+    const analyst = authorityFrom({ permissions: ['content:read', 'media:read', 'view_analytics'], scope: '*' })
 
     const layout = generateDefaultDashboardLayout([seedStub('articoli')], analyst, { newId: sequentialIds() })
 

@@ -51,6 +51,7 @@ describe('API Routes and Documentation Reference Parity (Fact-Checking)', () => 
       '/api/automations': 'automations-api.md',
       '/api/seeds': 'seed-builder.md',
       '/api/dashboard-layout': 'dashboard-layout.md',
+      '/api/media-library': 'media-engine.md',
     }
 
     for (const [routePrefix, docFile] of Object.entries(routeDocMap)) {

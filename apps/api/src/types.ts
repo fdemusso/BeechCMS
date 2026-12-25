@@ -10,7 +10,7 @@
  */
 
 /// <reference types="@cloudflare/workers-types" />
-import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IContentScanRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, IPasswordAttemptGuard, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, IMediaReferenceRepository, IMediaUrlSigner, IMediaPurgeQueue, IMediaCachePurger } from '@beechcms/core'
+import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, IPasswordAttemptGuard, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, IMediaReferenceRepository, IMediaUrlSigner, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import type { IRateLimiterRegistry } from './middleware/rate-limit.middleware'
 import type { IntentDispatcher } from './shared/agent-intents/replay'
 import type { ISetupChecklistRepository } from './shared/db/repositories/d1-setup-checklist.repository'
@@ -253,7 +253,7 @@ export interface Variables {
   /** Repository for analytics event storage/queries. */
   analyticsRepository: IAnalyticsRepository
   /** Repository for content scan results (e.g. broken links, validation issues). */
-  contentScanRepository: IContentScanRepository
+  mediaUsageRepository: IMediaUsageRepository
   /** Clock abstraction, used instead of `Date.now()` for testability. */
   clock: IClock
   /** Generates unique IDs for new records. */
@@ -280,6 +280,8 @@ export interface Variables {
   contentViewRepository: IContentViewRepository
   /** Repository for shared per-seed entry templates (`entry_templates`). */
   entryTemplateRepository: IEntryTemplateRepository
+  /** Library view of media files and their virtual folders. */
+  mediaLibraryRepository: IMediaLibraryRepository
   /** Revisions that key the public read edge cache; written by triggers, read per public read. */
   contentRevisionRepository: IContentRevisionRepository
   /** Repository for Seed (content type) definitions themselves. */

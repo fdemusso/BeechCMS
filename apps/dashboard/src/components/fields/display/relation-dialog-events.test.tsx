@@ -18,9 +18,10 @@ function FakeEntryEditorDialog() {
 const fieldsConfig = {
   useSchema: () => ({ data: [{ slug: "authors", displayNameAlias: "name", branches: [] }] }),
   useLocaleConfig: () => undefined,
+  useCanBrowseMedia: () => false,
   fetchById: async (_slug: string, id: string) => ({ id, data: { name: "Ada" } }),
   queryKeys: { detail: (slug: string, id: string) => ["detail", slug, id] },
-  components: { EntryEditorDialog: FakeEntryEditorDialog },
+  components: { EntryEditorDialog: FakeEntryEditorDialog, MediaPicker: () => null },
 } as unknown as FieldsContextType
 
 describe("RelationDisplay preview dialog", () => {

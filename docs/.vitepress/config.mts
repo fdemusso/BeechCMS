@@ -164,6 +164,7 @@ export default defineConfig({
             { text: 'Content Editor', link: '/manage/content-editor' },
             { text: 'Roles & Permissions', link: '/manage/roles-permissions' },
             { text: 'Two-Factor Authentication', link: '/manage/two-factor-authentication' },
+            { text: 'Data Handling', link: '/manage/data-handling' },
             { text: 'Environments', link: '/manage/environments' }
           ]
         }
@@ -174,6 +175,7 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/reference/' },
             { text: 'Security Stack', link: '/reference/security-stack' },
+            { text: 'Threat Map', link: '/reference/threat-map' },
             { text: 'Error Model', link: '/reference/error-model' },
             { text: 'Architecture', link: '/reference/architecture' }
           ]

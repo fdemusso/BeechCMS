@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { Branch, Seed } from '../engine/types.js'
+import type { Branch, BranchType, Seed } from '../engine/types.js'
 import { isBranchVisibleToPublic } from '../engine/privacy/policies.js'
 
 /**
@@ -13,8 +13,28 @@ import { isBranchVisibleToPublic } from '../engine/privacy/policies.js'
  * @see docs/features/media-engine.md#who-can-read-a-file
  */
 
-/** Branch types whose value can hold a media URL: a file, or a URL embedded in rich text, JSON, a group or repeater rows. */
-export const MEDIA_CARRYING_BRANCH_TYPES: ReadonlySet<Branch['type']> = new Set(['file', 'richtext', 'json', 'repeater', 'group'])
+/** Exhaustive on purpose: a new branch type does not compile until someone decides whether it can hold a media URL. */
+const CARRIES_MEDIA: Record<BranchType, boolean> = {
+  file: true,
+  richtext: true,
+  json: true,
+  repeater: true,
+  group: true,
+  text: false,
+  number: false,
+  boolean: false,
+  date: false,
+  tags: false,
+  relation: false,
+}
+
+/**
+ * Branch types whose value can hold a media URL: a file, or a URL embedded in rich text, JSON, a group or repeater rows.
+ * The only such list: who may read a file, where a file is used and what a purge deletes all follow it.
+ */
+export const MEDIA_CARRYING_BRANCH_TYPES: ReadonlySet<BranchType> = new Set(
+  (Object.keys(CARRIES_MEDIA) as BranchType[]).filter((type) => CARRIES_MEDIA[type]),
+)
 
 /**
  * The branches of `seed` whose media URLs an anonymous caller of the public API receives. Empty when the seed is

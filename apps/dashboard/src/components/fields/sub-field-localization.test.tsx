@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/upload", () => ({ uploadFile: vi.fn() }))
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, screen, waitFor } from "@testing-library/react"
+import { renderWithFields } from "@/test/render-with-fields"
 import type { Branch } from "@beechcms/core"
 import { CANONICAL_SEEDS } from "@beechcms/testing"
 import { uploadFile } from "@/lib/upload"
@@ -48,7 +49,7 @@ describe("GroupEdit with a localized sub-field", () => {
   it("shows the active language of alt and the shared image value", () => {
     const value = { image: IMAGE_URL, alt: { it: "Albero", en: "Tree" } }
 
-    const { container } = render(<GroupEdit branch={cover} value={value} onChange={vi.fn()} localization={ENGLISH} />)
+    const { container } = renderWithFields(<GroupEdit branch={cover} value={value} onChange={vi.fn()} localization={ENGLISH} />)
 
     expect(altInput()).toHaveValue("Tree")
     expect(container.querySelector(`img[src="${IMAGE_URL}"]`)).not.toBeNull()
@@ -56,7 +57,7 @@ describe("GroupEdit with a localized sub-field", () => {
 
   it("emits both languages when English is typed, with Italian unchanged", () => {
     const onChange = vi.fn()
-    render(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={ENGLISH} />)
+    renderWithFields(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={ENGLISH} />)
 
     fireEvent.change(altInput(), { target: { value: "Tree" } })
 
@@ -65,7 +66,7 @@ describe("GroupEdit with a localized sub-field", () => {
 
   it("keeps an unregistered stored language when another one is typed", () => {
     const onChange = vi.fn()
-    render(<GroupEdit branch={cover} value={{ alt: { fr: "Arbre" } }} onChange={onChange} localization={ENGLISH} />)
+    renderWithFields(<GroupEdit branch={cover} value={{ alt: { fr: "Arbre" } }} onChange={onChange} localization={ENGLISH} />)
 
     fireEvent.change(altInput(), { target: { value: "Tree" } })
 
@@ -73,7 +74,7 @@ describe("GroupEdit with a localized sub-field", () => {
   })
 
   it("shows the EN badge on Alt text and none on Image", () => {
-    render(<GroupEdit branch={cover} value={{}} onChange={vi.fn()} localization={ENGLISH} />)
+    renderWithFields(<GroupEdit branch={cover} value={{}} onChange={vi.fn()} localization={ENGLISH} />)
 
     expect(screen.getByText("Alt text").closest("label")).toHaveTextContent(/en$/)
     expect(screen.getByText("Image").closest("label")).toHaveTextContent(/^Image$/)
@@ -81,7 +82,7 @@ describe("GroupEdit with a localized sub-field", () => {
 
   it("emits the Italian text under English when Copy from default is clicked", () => {
     const onChange = vi.fn()
-    render(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={ENGLISH} />)
+    renderWithFields(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={ENGLISH} />)
 
     fireEvent.click(screen.getByRole("button", { name: /Copy from default \(IT\)/ }))
 
@@ -89,7 +90,7 @@ describe("GroupEdit with a localized sub-field", () => {
   })
 
   it("shows the missing note without a copy button when read-only", () => {
-    render(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={vi.fn()} localization={ENGLISH} readOnly />)
+    renderWithFields(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={vi.fn()} localization={ENGLISH} readOnly />)
 
     expect(rowOf("Alt text")).toHaveTextContent(/No EN value yet/)
     expect(screen.queryByRole("button", { name: /Copy from default/ })).toBeNull()
@@ -98,7 +99,7 @@ describe("GroupEdit with a localized sub-field", () => {
   it("edits the default translation and shows no badge with one language", () => {
     const onChange = vi.fn()
     const single: FieldLocalization = { config: { locales: ["it"], defaultLocale: "it" }, activeLocale: "it" }
-    render(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={single} />)
+    renderWithFields(<GroupEdit branch={cover} value={{ alt: { it: "Albero" } }} onChange={onChange} localization={single} />)
 
     fireEvent.change(altInput(), { target: { value: "Quercia" } })
 
@@ -125,7 +126,7 @@ describe("GroupEdit with a localized sub-field", () => {
         </>
       )
     }
-    render(<Harness />)
+    renderWithFields(<Harness />)
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "tree.png", { type: "image/png" })] } })
     fireEvent.click(screen.getByRole("button", { name: "switch" }))
     fireEvent.change(altInput(), { target: { value: "Tree" } })
@@ -141,7 +142,7 @@ describe("FieldEditRepeater with a localized sub-field", () => {
   it("emits English typed in the second row in that row only, with every _id unchanged", () => {
     const rows = [{ _id: "row-1", alt: { it: "Uno" } }, { _id: "row-2", alt: { it: "Due" } }]
     const onChange = vi.fn()
-    render(<FieldEditRepeater branch={gallery} value={rows} onChange={onChange} localization={ENGLISH} />)
+    renderWithFields(<FieldEditRepeater branch={gallery} value={rows} onChange={onChange} localization={ENGLISH} />)
 
     fireEvent.change(screen.getAllByText("Alt text")[1].closest("div.space-y-2")!.querySelector("input")!, {
       target: { value: "Two" },
@@ -163,7 +164,7 @@ describe("FieldEditRepeater with a localized sub-field", () => {
         />
       )
     }
-    render(<Harness />)
+    renderWithFields(<Harness />)
     fireEvent.click(screen.getByRole("button", { name: /Add/ }))
 
     fireEvent.change(altInput(), { target: { value: "New" } })

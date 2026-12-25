@@ -140,10 +140,10 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   },
   {
     id: "storage", groupId: "workspace", labelKey: "settings.tabs.storage", defaultLabel: "Storage", icon: HardDrive,
-    keywords: ["spazio", "archiviazione", "r2", "media", "quota", "usage", "orfani", "orphans"],
+    keywords: ["spazio", "archiviazione", "r2", "media", "quota", "usage", "orfani", "orphans", "unused", "inutilizzati"],
     sections: [
       section("usage", "settings.sections.usage", "Usage"),
-      section("orphans", "settings.sections.orphans", "Orphan files"),
+      section("unused", "settings.sections.unused", "Unused files", (g) => g.canGlobally("media:read")),
     ],
     isVisible: (g) => g.canGlobally("view_analytics"),
   },

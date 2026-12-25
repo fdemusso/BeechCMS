@@ -54,14 +54,16 @@ function DataTableInner<TData, TValue>(
         <div aria-hidden className={cn("min-h-0 flex-1", TAIL_SEPARATOR_CLASS)} />
       </div>
 
-      <DataTablePagination
-        table={table}
-        totalRows={props.totalRows}
-        selectedCount={selectedCount}
-        hidePagination={isGroupingActive}
-        pageIndex={table.getState().pagination.pageIndex}
-        pageCount={table.getPageCount()}
-      />
+      {!props.hideFooter && (
+        <DataTablePagination
+          table={table}
+          totalRows={props.totalRows}
+          selectedCount={selectedCount}
+          hidePagination={isGroupingActive}
+          pageIndex={table.getState().pagination.pageIndex}
+          pageCount={table.getPageCount()}
+        />
+      )}
     </div>
   )
 }

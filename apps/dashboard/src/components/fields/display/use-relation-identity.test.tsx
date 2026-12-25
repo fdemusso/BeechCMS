@@ -17,8 +17,10 @@ function wrapperFor(fetchById: FieldsContextType["fetchById"]) {
   const fieldsConfig = {
     useSchema: () => ({ data: [{ slug: "clienti", displayNameAlias: "name", branches: [] }] }),
     useLocaleConfig: () => undefined,
+    useCanBrowseMedia: () => false,
     fetchById,
     queryKeys: { detail: (slug: string, id: string) => ["detail", slug, id] },
+    components: { MediaPicker: () => null },
   } as unknown as FieldsContextType
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return ({ children }: { children: ReactNode }) => (

@@ -13,7 +13,7 @@ import { TEST_SEEDS, TEST_ENV } from '../../test/fixtures'
 describe('resolveRouteRule', () => {
   it('every route Hono mounts under /api resolves to a rule (fail-closed regression guard)', () => {
     const app = createBeechApp({ seeds: TEST_SEEDS })
-    const EXCLUDED = /^\/api\/(v1\/public|custom|webhooks|media)\b/
+    const EXCLUDED = /^\/api\/(v1\/public|custom|webhooks|media)(\/|$)/
     const unmapped = app.routes
       .filter(r => r.path.startsWith('/api') && !EXCLUDED.test(r.path) && r.method !== 'ALL')
       .filter(r => resolveRouteRule(r.method, r.path.replace(/:([^/]+)/g, 'x')) === null)
@@ -42,8 +42,6 @@ describe('resolveRouteRule — stats routes', () => {
     { method: 'GET', path: '/api/content/stats/total', requirement: { kind: 'authenticated' } },
     { method: 'GET', path: '/api/content/stats/breakdown', requirement: { kind: 'authenticated' } },
     { method: 'GET', path: '/api/content/stats/recent-activity', requirement: { kind: 'authenticated' } },
-    { method: 'GET', path: '/api/content/stats/media-library', requirement: { kind: 'permission', permission: 'content:read', scope: 'global' } },
-    { method: 'GET', path: '/api/content/stats/unused-media', requirement: { kind: 'permission', permission: 'content:read', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/setup-checklist', requirement: { kind: 'permission', permission: 'manage_users', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/health', requirement: { kind: 'permission', permission: 'view_analytics', scope: 'global' } },
     { method: 'GET', path: '/api/content/stats/cloudflare', requirement: { kind: 'permission', permission: 'view_analytics', scope: 'global' } },
@@ -54,6 +52,54 @@ describe('resolveRouteRule — stats routes', () => {
     const resolved = STATS_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
 
     expect(resolved).toEqual(STATS_REQUIREMENTS.map(({ requirement }) => requirement))
+  })
+})
+
+describe('resolveRouteRule — media routes', () => {
+  const uploadGate = { kind: 'permission', permission: 'media:upload', scope: 'global' }
+  const deleteGate = { kind: 'permission-any-global', permissions: ['media:delete', 'media:delete_any'] }
+  const MEDIA_REQUIREMENTS = [
+    { method: 'POST', path: '/api/upload', requirement: uploadGate },
+    { method: 'POST', path: '/api/upload/presign', requirement: uploadGate },
+    { method: 'POST', path: '/api/upload/confirm', requirement: uploadGate },
+    { method: 'GET', path: '/api/upload/download-url/some-key.png', requirement: { kind: 'permission', permission: 'media:read', scope: 'global' } },
+    { method: 'DELETE', path: '/api/upload/some-key.png', requirement: deleteGate },
+  ] as const
+
+  it('every media route resolves to its own requirement', () => {
+    const resolved = MEDIA_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
+
+    expect(resolved).toEqual(MEDIA_REQUIREMENTS.map(({ requirement }) => requirement))
+  })
+
+  it('resolves no rule for the retired orphan delete, so it is refused fail-closed', () => {
+    const rule = resolveRouteRule('POST', '/api/settings/storage/orphans/delete')
+
+    expect(rule).toBeNull()
+  })
+})
+
+describe('resolveRouteRule — media library routes', () => {
+  const readGate = { kind: 'permission', permission: 'media:read', scope: 'global' }
+  const organizeGate = { kind: 'permission', permission: 'media:organize', scope: 'global' }
+  const deleteGate = { kind: 'permission-any-global', permissions: ['media:delete', 'media:delete_any'] }
+  const LIBRARY_REQUIREMENTS = [
+    { method: 'GET', path: '/api/media-library/files', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/files/move', requirement: organizeGate },
+    { method: 'POST', path: '/api/media-library/files/lookup', requirement: readGate },
+    { method: 'PATCH', path: '/api/media-library/files/some-key.png', requirement: organizeGate },
+    { method: 'GET', path: '/api/media-library/files/some-key.png/usage', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/files/delete', requirement: deleteGate },
+    { method: 'GET', path: '/api/media-library/folders', requirement: readGate },
+    { method: 'POST', path: '/api/media-library/folders', requirement: organizeGate },
+    { method: 'PATCH', path: '/api/media-library/folders/f1', requirement: organizeGate },
+    { method: 'DELETE', path: '/api/media-library/folders/f1', requirement: organizeGate },
+  ] as const
+
+  it('every media library route resolves to its own requirement', () => {
+    const resolved = LIBRARY_REQUIREMENTS.map(({ method, path }) => resolveRouteRule(method, path)?.requirement)
+
+    expect(resolved).toEqual(LIBRARY_REQUIREMENTS.map(({ requirement }) => requirement))
   })
 })
 

@@ -6,11 +6,12 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { SystemIdGenerator } from '@beechcms/core'
+import { SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
-import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
+import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
+import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
 import { R2BucketAdapter } from '../../../../shared/storage/r2-bucket'
 import { runSeedMediaPurgeStep } from '../../seed-media-purge'
@@ -110,7 +111,7 @@ describe('seeds slice — schema atomicity (real D1)', () => {
     const bucket = new R2BucketAdapter((env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET, 'http://localhost')
     const more = await runSeedMediaPurgeStep(jobId, {
       repository, bucket, clock: harness.clock, idGenerator: SystemIdGenerator,
-      entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
+      mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()),
     })
 
     expect(more).toBe(false)

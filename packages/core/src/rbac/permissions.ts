@@ -21,6 +21,12 @@
  *
  * `manage_layout` edits the content of every dashboard tab; it is evaluated at the global
  * scope only (a seed-scoped grant confers nothing on the dashboard).
+ *
+ * Media is its own surface, evaluated at the global scope only, so a seed-scoped grant
+ * confers nothing. `media:read` covers browse, picker, "used by", copy URL and download;
+ * `media:upload` adds files; `media:organize` handles folders, moves and display names;
+ * `media:delete` deletes the actor's own uploads; `media:delete_any` deletes anyone's, on
+ * its own as well. Each is independent of the others and of `content:*`.
  */
 export const PERMISSIONS = [
   'content:read',
@@ -32,6 +38,11 @@ export const PERMISSIONS = [
   'view_analytics',
   'manage_layout',
   'manage_seeds',
+  'media:read',
+  'media:upload',
+  'media:organize',
+  'media:delete',
+  'media:delete_any',
 ] as const
 
 /** A single atomic permission drawn from the closed vocabulary. */

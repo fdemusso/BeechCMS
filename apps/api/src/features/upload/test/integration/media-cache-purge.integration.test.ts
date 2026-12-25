@@ -11,6 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { env } from 'cloudflare:test'
 import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import type { MediaFilesInUseResponse } from '@beechcms/core'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -161,8 +162,11 @@ describe('upload slice — media cache purge integration (real D1, real R2, fake
   it('deleting a file purges it from the CDN', async () => {
     const file = await upload('doomed.png')
     await publish('doomed-post', file.url)
+    // A file in use is deleted only by confirming the usage the refusal reported.
+    const refusal = await admin.post('/api/media-library/files/delete', { keys: [file.key] })
+    const { usageToken } = await refusal.json<MediaFilesInUseResponse>()
 
-    const response = await admin.delete(`/api/upload/${file.key}`)
+    const response = await admin.post('/api/media-library/files/delete', { keys: [file.key], confirmUsage: usageToken })
     expect(response.status).toBe(200)
     await settle()
 

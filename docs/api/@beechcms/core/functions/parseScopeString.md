@@ -6,7 +6,7 @@
 
 # Function: parseScopeString()
 
-> **parseScopeString**(`raw`): (`"content:read"` \| `"content:delete"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:read"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`)[] \| `null`
+> **parseScopeString**(`raw`): (`"content:read"` \| `"content:delete"` \| `"media:read"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`)[] \| `null`
 
 Parses an RFC 6749 §3.3 space-delimited scope string.
 Returns null if the string is empty or contains any unknown scope — callers
@@ -21,4 +21,4 @@ Duplicates are collapsed; order is not significant.
 
 ## Returns
 
-(`"content:read"` \| `"content:delete"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:read"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`)[] \| `null`
+(`"content:read"` \| `"content:delete"` \| `"media:read"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`)[] \| `null`

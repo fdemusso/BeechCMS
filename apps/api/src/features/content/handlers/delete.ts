@@ -6,7 +6,7 @@ import { Context } from 'hono'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
 import type { contentDeleteQuerySchema } from '../crud.schema'
 import { deleteR2Objects } from '../../../shared/storage/upload'
-import { withoutEntryTemplateMedia } from '../../../shared/storage/entry-template-media'
+import { withoutReferencedMedia } from '../../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { publicProblem } from '../../../public/errors/problem-details'
 import {
@@ -59,9 +59,9 @@ export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQu
     // (feature brief §4). Only a purge from the Trash touches the bucket.
     if (forcePurge) {
       try {
-        const r2ObjectKeys = await withoutEntryTemplateMedia(
+        const r2ObjectKeys = await withoutReferencedMedia(
           extractMediaKeysFromData(seed, row),
-          context.get('entryTemplateRepository'),
+          context.get('mediaUsageRepository'),
         )
         if (r2ObjectKeys.length > 0) await deleteR2Objects(context, r2ObjectKeys)
       } catch (error) {

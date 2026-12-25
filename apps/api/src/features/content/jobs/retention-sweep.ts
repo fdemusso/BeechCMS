@@ -3,9 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 import { EntryNotFoundError, resolveRetentionDays } from '@beechcms/core'
-import type { ContentRepository, ISiteSettingsRepository, Seed } from '@beechcms/core'
+import type { ContentRepository, IMediaUsageRepository, ISiteSettingsRepository, Seed } from '@beechcms/core'
 import { deleteR2Objects, type DeleteR2ObjectsContext } from '../../../shared/storage/upload'
-import { withoutEntryTemplateMedia, type EntryTemplateValuesSource } from '../../../shared/storage/entry-template-media'
+import { withoutReferencedMedia } from '../../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 
 /** Sweep cadence on the every-minute cron (wrangler.jsonc). Retention is day-granular; 5 min is plenty. */
@@ -23,8 +23,8 @@ export interface RetentionSweepDependencies {
   seeds: Seed[]
   /** Same structural context `deleteR2Objects` takes in the HTTP handlers. */
   media: DeleteR2ObjectsContext
-  /** Keeps files an entry template still references when an entry is purged. */
-  entryTemplateRepository: EntryTemplateValuesSource
+  /** Keeps files anything else still references when entries are purged. */
+  mediaUsageRepository: Pick<IMediaUsageRepository, 'scan'>
 }
 
 export interface RetentionSweepResult {
@@ -45,8 +45,8 @@ export function isRetentionSweepTick(scheduledTimeMs: number): boolean {
  * Stateless and bounded by {@link RETENTION_SWEEP_MAX_PURGES}: every run re-queries D1, so a crash or a
  * skipped tick loses nothing. Purges go through `ContentRepository.purge` with no actor (ledger
  * `actorId: null` marks a system purge). No hooks, automations or activity log run: those fired at
- * soft delete. R2 media cleanup is best effort, keeps files an entry template still references,
- * and never fails an already purged entry.
+ * soft delete. R2 media cleanup is best effort, runs once per run, keeps files anything else still
+ * references, and never fails an already purged entry.
  *
  * @param deps - Repositories, seeds and media context; see {@link RetentionSweepDependencies}.
  * @param nowSeconds - Unix seconds from the caller's clock.
@@ -56,12 +56,13 @@ export async function runRetentionSweep(
   deps: RetentionSweepDependencies,
   nowSeconds: number,
 ): Promise<RetentionSweepResult> {
-  const { repository, siteSettingsRepository, seeds, media, entryTemplateRepository } = deps
+  const { repository, siteSettingsRepository, seeds, media, mediaUsageRepository } = deps
   const result: RetentionSweepResult = { purged: [], failed: [] }
 
   // No fallback to the default on failure: a transient error must not purge what an admin kept with 0.
   const settings = await siteSettingsRepository.getAll()
   let remaining = RETENTION_SWEEP_MAX_PURGES
+  const candidateKeys: string[] = []
 
   for (const seed of seeds) {
     if (remaining === 0) break
@@ -89,17 +90,16 @@ export async function runRetentionSweep(
         continue
       }
       result.purged.push({ seedSlug: seed.slug, id })
-
-      try {
-        const keys = await withoutEntryTemplateMedia(
-          extractMediaKeysFromData(seed, purgedRow),
-          entryTemplateRepository,
-        )
-        if (keys.length > 0) await deleteR2Objects(media, keys)
-      } catch (error) {
-        console.warn('[retention-sweep] R2 cleanup failed (orphaned files)', { seed: seed.slug, id, error })
-      }
+      candidateKeys.push(...extractMediaKeysFromData(seed, purgedRow))
     }
+  }
+
+  // One fresh scan after the last purge replaces up to RETENTION_SWEEP_MAX_PURGES scans.
+  try {
+    const keys = await withoutReferencedMedia(candidateKeys, mediaUsageRepository)
+    if (keys.length > 0) await deleteR2Objects(media, keys)
+  } catch (error) {
+    console.warn('[retention-sweep] R2 cleanup failed (orphaned files)', { purged: result.purged.length, error })
   }
 
   logSummary(result)

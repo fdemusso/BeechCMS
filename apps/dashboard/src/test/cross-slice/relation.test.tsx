@@ -42,11 +42,12 @@ const get = vi.fn<(url: string, config?: { params: object }) => Promise<{ data: 
 const mockFieldsConfig: FieldsContextType = {
   useSchema,
   useLocaleConfig: () => undefined,
+  useCanBrowseMedia: () => false,
   fetchById: async (slug, id) => (await get(`/content/${slug}/${id}`)).data as RelationRecord,
   searchRelations: async (slug, params) =>
     ((await get(`/content/${slug}`, { params: { ...params, page: 1 } })).data as { items: RelationRecord[] }).items,
   queryKeys: { detail: CONTENT_QUERY_KEYS.detail, lists: CONTENT_QUERY_KEYS.lists },
-  components: { EntryEditorDialog: () => null, RichtextEditor: () => null },
+  components: { EntryEditorDialog: () => null, RichtextEditor: () => null, MediaPicker: () => null },
 }
 
 function wrapper(client: QueryClient, primeCache?: () => void) {

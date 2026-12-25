@@ -3,23 +3,59 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Field Renderer Edit per tipo `file`: supporta URL esterni e upload locale.
- * - URL esterno: validazione HTTPS + verifica render immagine prima del salvataggio.
+ * Field Renderer Edit per tipo `file`: tre vie d'ingresso (link, upload, "Choose from library").
+ * - URL esterno: validazione HTTPS + verifica render immagine (campi immagine) o estensione ammessa (altri).
  * - File locale: upload su R2 via POST /api/upload e salvataggio URL ritornato.
+ * - Libreria: il picker iniettato dal contesto restituisce gli URL dei file scelti.
  * - Asset list: quando il branch e multiplo, gestisce lista ordinabile di URL.
+ * Rispetta `fileOptions.accept` in anteprime, upload e link, e rifiuta upload oltre `maxSize`.
  */
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { ArrowDown, ArrowUp, Loader as Loader2, Upload, X } from '@/components/icons'
+import {
+  MAX_ASSET_LIST_ITEMS,
+  extensionFromUrl,
+  isExtensionAccepted,
+  isMimeAccepted,
+  resolveFileOptions,
+} from "@beechcms/core"
+import { ArrowDown, ArrowUp, File as FileIcon, Gallery, Loader as Loader2, Upload, X } from '@/components/icons'
 import { toast } from "sonner"
 import { uploadFile } from "@/lib/upload"
+import { fileInputAccept, isImageFileUrl } from "@/lib/file-accept"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
+import { useFieldsConfig } from "../context"
 import type { FieldEditProps } from "../types"
 
-const IMAGE_ACCEPT = "image/*"
 const URL_VALIDATION_TIMEOUT_MS = 8000
+
+/** The last path segment of a URL, decoded; the whole URL when it has none. */
+function fileNameOf(url: string): string {
+  const lastSegment = url.split(/[?#]/)[0].split("/").pop() ?? ""
+  try {
+    return decodeURIComponent(lastSegment) || url
+  } catch {
+    return lastSegment || url
+  }
+}
+
+/** Link to a non-image file, shown where an image preview would be. */
+function FileChip({ url, className }: { readonly url: string; readonly className?: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className={cn("flex min-w-0 items-center gap-2 text-sm", className)}
+    >
+      <FileIcon className="size-4 shrink-0 text-muted-foreground" />
+      <span className="truncate">{fileNameOf(url)}</span>
+    </a>
+  )
+}
 
 /** True when the branch represents a multi-image asset list rather than a single URL. */
 function isAssetListBranch(maybeBranch: { type: string; multiple?: boolean; format?: string }): boolean {
@@ -147,12 +183,19 @@ function moveItem(list: string[], from: number, to: number): string[] {
  * array of URLs, with drag/reorder controls per item.
  *
  * Both a manual URL input and drag-and-drop / file-picker upload share the
- * same validation path: HTTPS-only, and the image must actually load before
- * being accepted (see {@link canRenderImageUrl}).
+ * same validation path: HTTPS-only, and for image fields the image must actually
+ * load before being accepted (see {@link canRenderImageUrl}). Other kinds are
+ * checked by extension, like the server does.
  */
 export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
   const { t } = useTranslation()
   const domId = React.useId()
+  const { accept, maxSize } = resolveFileOptions(branch)
+  const { useCanBrowseMedia, components } = useFieldsConfig()
+  const MediaPicker = components.MediaPicker
+  const canBrowseMedia = useCanBrowseMedia()
+  const [isPickerOpen, setIsPickerOpen] = React.useState(false)
+  const showsImage = (candidate: string) => accept === "image" || isImageFileUrl(candidate)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const [isDragging, setIsDragging] = React.useState(false)
   const [isUploading, setIsUploading] = React.useState(false)
@@ -183,8 +226,12 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
 
   const handleFileUpload = React.useCallback(
     async (file: File) => {
-      if (!file.type.startsWith('image/')) {
-        setError(t('media.errorNotImage'))
+      if (!isMimeAccepted(file.type, accept)) {
+        setError(t(accept === "image" ? "media.errorNotImage" : "media.errorNotAccepted"))
+        return
+      }
+      if (file.size > maxSize) {
+        setError(t("media.errorTooLarge"))
         return
       }
       setError(null)
@@ -206,7 +253,32 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         setIsUploading(false)
       }
     },
-    [isMultiple, onChange, value, t]
+    [accept, isMultiple, maxSize, onChange, value, t]
+  )
+
+  const applyUrl = React.useCallback(
+    (candidate: string) => {
+      if (isMultiple) {
+        onChange(appendUniqueUrl(parseAssetListValue(value), candidate))
+        setUrlInput("")
+      } else {
+        onChange(candidate)
+      }
+    },
+    [isMultiple, onChange, value]
+  )
+
+  const handlePicked = React.useCallback(
+    (urls: readonly string[]) => {
+      setError(null)
+      if (isMultiple) {
+        onChange(urls.reduce(appendUniqueUrl, parseAssetListValue(value)))
+        setUrlInput("")
+      } else if (urls[0] !== undefined) {
+        onChange(urls[0])
+      }
+    },
+    [isMultiple, onChange, value]
   )
 
   const handleApplyUrl = React.useCallback(async () => {
@@ -231,6 +303,17 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
       return
     }
 
+    if (accept !== "image") {
+      const absolute = new URL(candidate, window.location.origin).href
+      if (!isExtensionAccepted(extensionFromUrl(absolute), accept)) {
+        setError(t("media.errorNotAccepted"))
+        return
+      }
+      setError(null)
+      applyUrl(candidate)
+      return
+    }
+
     setError(null)
     setIsValidatingUrl(true)
     try {
@@ -239,19 +322,13 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         setError(t("media.errorNotRenderable"))
         return
       }
-      if (isMultiple) {
-        const current = parseAssetListValue(value)
-        onChange(appendUniqueUrl(current, candidate))
-        setUrlInput("")
-      } else {
-        onChange(candidate)
-      }
+      applyUrl(candidate)
     } catch (err) {
       setError(t("media.errorNotRenderable"))
     } finally {
       setIsValidatingUrl(false)
     }
-  }, [isMultiple, onChange, urlInput, value, url, t])
+  }, [accept, applyUrl, isMultiple, onChange, urlInput, url, t])
 
   const handleDrop = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
@@ -327,13 +404,13 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         ref={inputRef}
         id={`${domId}-file`}
         type="file"
-        accept={IMAGE_ACCEPT}
+        accept={fileInputAccept(accept)}
         className="hidden"
         onChange={handleInputChange}
       />
 
       {/* Single image preview */}
-      {!isMultiple && hasImage && (
+      {!isMultiple && hasImage && showsImage(url) && (
         <div className="group relative h-48 w-full overflow-hidden rounded-lg border bg-muted transition-all">
           <img src={url} alt="Preview" className="size-full object-cover" />
           <div className="absolute top-2 right-2">
@@ -352,6 +429,24 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         </div>
       )}
 
+      {/* Single file chip */}
+      {!isMultiple && hasImage && !showsImage(url) && (
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-muted p-2">
+          <FileChip url={url} className="flex-1" />
+          <Button
+            type="button"
+            variant="destructive"
+            size="icon"
+            className="size-8 shrink-0"
+            onClick={handleRemove}
+            disabled={isBusy}
+            aria-label={t("media.removeFile")}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+      )}
+
       {/* Input box + upload button */}
       <div className="space-y-2">
         <div className="flex gap-2">
@@ -366,7 +461,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
               onDrop={handleDrop}
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
-              placeholder={t("media.imageLink")}
+              placeholder={t(accept === "image" ? "media.imageLink" : "media.fileLink")}
               disabled={isBusy}
               className={cn(
                 "pr-8 transition-all",
@@ -379,16 +474,38 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
               </div>
             )}
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={handleOpenPicker}
-            disabled={isBusy}
-            aria-label={t("media.upload")}
-            className="shrink-0"
-          >
-            <Upload className="size-4" />
-          </Button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleOpenPicker}
+                disabled={isBusy}
+                aria-label={t("media.upload")}
+                className="shrink-0"
+              >
+                <Upload className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("media.upload")}</TooltipContent>
+          </Tooltip>
+          {canBrowseMedia && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setIsPickerOpen(true)}
+                  disabled={isBusy || (isMultiple && assets.length >= MAX_ASSET_LIST_ITEMS)}
+                  aria-label={t("media.chooseFromLibrary")}
+                  className="shrink-0"
+                >
+                  <Gallery className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{t("media.chooseFromLibrary")}</TooltipContent>
+            </Tooltip>
+          )}
         </div>
         {error && <p className="text-sm text-status-danger-foreground">{error}</p>}
       </div>
@@ -398,7 +515,11 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
           {assets.map((assetUrl, index) => (
             <div key={assetUrl} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
-              <img src={assetUrl} alt="Preview" className="size-full object-cover" />
+              {showsImage(assetUrl) ? (
+                <img src={assetUrl} alt="Preview" className="size-full object-cover" />
+              ) : (
+                <FileChip url={assetUrl} className="size-full flex-col justify-center p-2" />
+              )}
               <div /* design-ok: dark overlay on a user image, not a modal backdrop */ className="absolute inset-0 flex items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100">
                 <Button
                   type="button"
@@ -437,6 +558,18 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
             </div>
           ))}
         </div>
+      )}
+
+      {isPickerOpen && (
+        <MediaPicker
+          open
+          onOpenChange={setIsPickerOpen}
+          selection={isMultiple ? "multiple" : "single"}
+          accept={accept}
+          maxSize={maxSize}
+          maxFiles={isMultiple ? MAX_ASSET_LIST_ITEMS - assets.length : 1}
+          onPick={handlePicked}
+        />
       )}
     </div>
   )

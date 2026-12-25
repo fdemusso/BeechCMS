@@ -223,7 +223,14 @@
         "empty": {
           "title": "Sin medios"
         },
-        "emptyDesc": "Sube archivos para verlos aquí"
+        "emptyDesc": "Sube archivos para verlos aquí",
+        "deleteConfirm": {
+          "title": "¿Eliminar {{name}} para siempre?"
+        },
+        "deleteConfirmDesc": "El archivo se quita del almacenamiento y no se puede recuperar.",
+        "deleted": "{{name}} eliminado",
+        "inUse": "{{name}} está en uso ahora y no se eliminó.",
+        "deleteFailed": "No se pudo eliminar el archivo. Inténtalo de nuevo."
       }
     },
     "widgetRegistry": {
@@ -561,7 +568,7 @@
       "invitations": "Invitaciones",
       "roles": "Roles",
       "usage": "Uso",
-      "orphans": "Archivos huérfanos",
+      "unused": "Archivos sin usar",
       "agentActions": "Acciones de agente pendientes",
       "connectedApps": "Aplicaciones conectadas",
       "twoFactor": "Autenticación de dos factores"
@@ -606,50 +613,21 @@
       "files": {
         "label": "Archivos almacenados"
       },
-      "orphans": {
-        "label": "Archivos huérfanos",
-        "title": "Archivos huérfanos"
-      },
       "progress": {
         "label": "Parte de la cuota gratuita ({{limit}})"
-      },
-      "file": {
-        "column": "Archivo"
-      },
-      "type": {
-        "column": "Tipo"
-      },
-      "size": {
-        "column": "Tamaño"
-      },
-      "select": {
-        "column": "Elegir"
-      },
-      "pages": {
-        "label": "Páginas de archivos huérfanos"
-      },
-      "orphansList": {
-        "label": "Archivos huérfanos"
       },
       "usage": {
         "title": "Uso del almacenamiento"
       },
       "usageDesc": "Espacio ocupado por los archivos subidos a R2.",
-      "orphansDesc": "Archivos subidos que ningún campo de archivo de contenido referencia, ni publicado ni en borrador. Revísalos antes de eliminarlos: un archivo puede seguir usándose en otro lugar.",
       "fileCount": "{{count}} archivos en total",
       "referenceVisual": "Cloudflare R2 no tiene un límite de tamaño propio: {{limit}} es la cuota gratuita mensual del plan, usada aquí como referencia. Por encima de ella, el almacenamiento se factura.",
-      "noOrphans": "No se encontraron archivos huérfanos",
-      "orphanCount": "{{count}} archivos huérfanos",
-      "pageRange": "{{start}}–{{end}} de {{total}}",
       "loadFailed": "No se pudo cargar la información de almacenamiento",
-      "selectOrphan": "Seleccionar {{filename}}",
-      "deleteSelected": "Eliminar {{count}} seleccionados",
-      "delete": {
-        "title": "¿Eliminar {{count}} archivos definitivamente?"
+      "unused": {
+        "title": "Archivos sin usar",
+        "open": "Revisar archivos sin usar"
       },
-      "deleteDesc": "Los archivos se eliminan del almacenamiento y no se pueden recuperar. Si algún archivo seleccionado vuelve a estar referenciado o ya no se registra, no se elimina nada.",
-      "deleted": "{{count}} archivos eliminados",
-      "deleteFailed": "No se pudieron eliminar los archivos seleccionados. La lista se ha actualizado: revísala e inténtalo de nuevo.",
+      "unusedDesc": "Los archivos que nada usa se revisan y eliminan en la biblioteca multimedia, con las mismas comprobaciones que cualquier otra eliminación.",
       "exposure": {
         "title": "Acceso público",
         "desc": "Indica si los archivos privados se pueden leer sin pasar por BeechCMS.",
@@ -861,7 +839,13 @@
         "reject": "Rechazada",
         "mfa-enabled": "Autenticación de dos factores activada",
         "mfa-disabled": "Autenticación de dos factores desactivada",
-        "reauth": "Contraseña confirmada"
+        "reauth": "Contraseña confirmada",
+        "rename": "Renombrado",
+        "move": "Movido",
+        "bulk_delete": "Archivos eliminados",
+        "folder_create": "Carpeta creada",
+        "folder_update": "Carpeta modificada",
+        "folder_delete": "Carpeta eliminada"
       },
       "reasons": {
         "wrong-password": "Contraseña incorrecta",
@@ -872,12 +856,24 @@
       "orphans": "{{count}} archivos huérfanos",
       "detail": {
         "fields": "Campos: {{fields}}",
-        "resultStatus": "Resultado: HTTP {{status}}"
+        "resultStatus": "Resultado: HTTP {{status}}",
+        "renamedFrom": "Renombrado desde {{name}}",
+        "wasInUse": "estaba en uso",
+        "mediaForced_one": "{{count}} estaba en uso",
+        "mediaForced_other": "{{count}} estaban en uso",
+        "mediaForced_many": "{{count}} estaban en uso"
       },
       "sessionsRevoked": "otras sesiones cerradas",
       "scope": {
         "all": "Todo el contenido"
-      }
+      },
+      "mediaMoved_one": "{{count}} archivo movido",
+      "mediaMoved_other": "{{count}} archivos movidos",
+      "mediaMoved_many": "{{count}} archivos movidos",
+      "mediaDeleted_one": "{{count}} archivo eliminado",
+      "mediaDeleted_other": "{{count}} archivos eliminados",
+      "mediaDeleted_many": "{{count}} archivos eliminados",
+      "mediaRoot": "Raíz de la biblioteca"
     },
     "security": {
       "sessions": {
@@ -1609,7 +1605,8 @@
     "toggle": "Mostrar/ocultar barra lateral",
     "disabled": {
       "createContent": "No puedes crear contenido aquí"
-    }
+    },
+    "mediaLibrary": "Biblioteca multimedia"
   },
   "drafts": {
     "title": "Borradores",
@@ -1639,7 +1636,12 @@
     "errorNotImage": "Selecciona una imagen (JPG, PNG, WebP, GIF)",
     "errorHttps": "La URL debe empezar por https://",
     "errorNotRenderable": "La URL no se puede mostrar como imagen",
-    "upload": "Subir archivo"
+    "upload": "Subir archivo",
+    "chooseFromLibrary": "Elegir de la biblioteca",
+    "fileLink": "Enlace de archivo",
+    "removeFile": "Quitar archivo",
+    "errorNotAccepted": "Este campo no acepta este tipo de archivo",
+    "errorTooLarge": "El archivo supera el tamaño que permite este campo"
   },
   "login": {
     "title": "Bienvenido de nuevo",
@@ -2834,7 +2836,8 @@
       "morePermissions": "+{{count}} más",
       "moreRoles": "+{{count}} más",
       "groupContent": "Contenido",
-      "groupSystem": "Sistema"
+      "groupSystem": "Sistema",
+      "groupMedia": "Multimedia"
     },
     "invitations": {
       "description": "Invitaciones enviadas hasta ahora y si se han aceptado.",
@@ -2884,6 +2887,11 @@
       "manage_roles": "Gestionar roles",
       "manage_layout": "Gestionar el diseño del panel",
       "manage_seeds": "Gestionar tipos de contenido",
+      "media:read": "Leer multimedia",
+      "media:upload": "Subir multimedia",
+      "media:organize": "Organizar multimedia",
+      "media:delete": "Eliminar multimedia propia",
+      "media:delete_any": "Eliminar cualquier multimedia",
       "view_analytics": "Ver analíticas"
     },
     "errors": {
@@ -2948,7 +2956,7 @@
       "startUpload": "Subir e iniciar la importación",
       "uploading": "Subiendo e iniciando el trabajo de importación…",
       "openJobPage": "Abrir la página completa del trabajo",
-      "presignPermissionWarning": "Subir un archivo de importación requiere actualmente el permiso global de creación de contenido.",
+      "presignPermissionWarning": "Subir un archivo de importación requiere actualmente el permiso global «Subir multimedia».",
       "errors": {
         "unknown": "La importación ha fallado",
         "storageNotConfigured": "La subida directa no está configurada en este despliegue. Pide a un administrador que configure las credenciales de la API S3 de R2."
@@ -2997,5 +3005,305 @@
     "presetToday": "Hoy",
     "presetTomorrow": "Mañana",
     "presetInSevenDays": "En 7 días"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Biblioteca multimedia",
+      "description": "Todos los archivos que has subido, en carpetas.",
+      "denied": {
+        "title": "No puedes abrir la biblioteca multimedia",
+        "description": "Pide a un administrador el permiso Leer multimedia."
+      }
+    },
+    "upload": {
+      "button": "Subir",
+      "dropHint": "Suelta los archivos para subirlos aquí",
+      "dropHintTo": "Suelta los archivos para subirlos a {{folder}}",
+      "panelTitle": "Subidas",
+      "titleUploading_one": "Subiendo {{count}} archivo",
+      "titleUploading_other": "Subiendo {{count}} archivos",
+      "titleUploading_many": "Subiendo {{count}} archivos",
+      "titleDone_one": "{{count}} archivo subido",
+      "titleDone_other": "{{count}} archivos subidos",
+      "titleDone_many": "{{count}} archivos subidos",
+      "titleFailed_one": "{{count}} archivo no subido",
+      "titleFailed_other": "{{count}} archivos no subidos",
+      "titleFailed_many": "{{count}} archivos no subidos",
+      "collapse": "Contraer",
+      "expand": "Expandir",
+      "dismiss": "Descartar",
+      "status": {
+        "queued": "En espera",
+        "uploading": "Subiendo",
+        "done": "Subido"
+      },
+      "failure": {
+        "empty": "El archivo está vacío",
+        "typeNotAllowed": "Este tipo de archivo no está permitido",
+        "tooLarge": "El archivo es demasiado grande",
+        "contentRefused": "El contenido del archivo no coincide con su tipo",
+        "folderGone": "La carpeta ya no existe",
+        "storage": "No se pudo guardar el archivo",
+        "unknown": "La subida ha fallado",
+        "notAccepted": "No lo acepta este campo"
+      }
+    },
+    "nav": {
+      "jump": "Ir a la carpeta",
+      "search": "Buscar carpetas",
+      "none": "No se encontraron carpetas",
+      "subfolders": "Subcarpetas de {{name}}"
+    },
+    "tree": {
+      "label": "Carpetas",
+      "root": "Biblioteca",
+      "allFiles": "Todos los archivos",
+      "expand": "Mostrar subcarpetas de {{name}}",
+      "collapse": "Ocultar subcarpetas de {{name}}",
+      "loadFailed": "No se pudieron cargar las carpetas"
+    },
+    "toolbar": {
+      "search": "Buscar archivos",
+      "folders": "Carpetas",
+      "newFolder": "Nueva carpeta",
+      "tooDeep": "Las carpetas pueden anidarse hasta {{max}} niveles",
+      "type": {
+        "label": "Tipo de archivo",
+        "all": "Todos los tipos",
+        "image": "Imágenes",
+        "video": "Vídeo",
+        "audio": "Audio",
+        "document": "Documentos",
+        "other": "Otros"
+      },
+      "sort": {
+        "label": "Ordenar",
+        "dateDesc": "Más recientes primero",
+        "dateAsc": "Más antiguos primero",
+        "nameAsc": "Nombre A–Z",
+        "nameDesc": "Nombre Z–A",
+        "sizeDesc": "Más grandes primero",
+        "sizeAsc": "Más pequeños primero"
+      },
+      "view": {
+        "label": "Vista",
+        "grid": "Cuadrícula",
+        "list": "Lista"
+      },
+      "unused": "Sin usar",
+      "unusedHint": "Archivos sin entrada ni plantilla"
+    },
+    "search": {
+      "scope": "Resultados de todas las carpetas"
+    },
+    "list": {
+      "columns": {
+        "name": "Nombre",
+        "type": "Tipo",
+        "size": "Tamaño",
+        "uploaded": "Subido",
+        "folder": "Carpeta",
+        "usage": "Uso"
+      },
+      "unused": "Sin usar",
+      "usageUnknown": "Desconocido",
+      "usageCount_one": "{{count}} uso",
+      "usageCount_other": "{{count}} usos",
+      "usageCount_many": "{{count}} usos"
+    },
+    "file": {
+      "select": "Seleccionar {{name}}"
+    },
+    "actions": {
+      "rename": "Renombrar…",
+      "moveTo": "Mover a…",
+      "delete": "Eliminar…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} archivo",
+      "fileCount_other": "{{count}} archivos",
+      "fileCount_many": "{{count}} archivos",
+      "notEmpty": "Solo se pueden eliminar carpetas vacías"
+    },
+    "selection": {
+      "count_one": "{{count}} seleccionado",
+      "count_other": "{{count}} seleccionados",
+      "count_many": "{{count}} seleccionados",
+      "clear": "Quitar selección",
+      "tooMany": "Mueve hasta {{max}} archivos a la vez"
+    },
+    "empty": {
+      "library": {
+        "title": "Aún no hay archivos",
+        "description": "Sube archivos o suéltalos aquí."
+      },
+      "folder": {
+        "title": "Esta carpeta está vacía",
+        "description": "Sube archivos o suéltalos aquí."
+      },
+      "results": {
+        "title": "Ningún archivo coincide",
+        "description": "Prueba con otro nombre o tipo.",
+        "clear": "Borrar búsqueda y filtros"
+      },
+      "unused": {
+        "title": "Nada que limpiar",
+        "description": "Todos los archivos se usan en algún sitio.",
+        "showAll": "Mostrar todos los archivos"
+      },
+      "noMatch": {
+        "title": "Aquí no hay nada que este campo acepte",
+        "description": "Abre otra carpeta, busca o sube un archivo."
+      }
+    },
+    "error": {
+      "files": "No se pudieron cargar los archivos",
+      "folderGone": {
+        "title": "Esta carpeta ya no existe",
+        "action": "Abrir la raíz de la biblioteca"
+      },
+      "usageUnavailable": "Ahora mismo no se puede comprobar el uso, así que no se pueden listar los archivos sin usar."
+    },
+    "loadMore": "Cargar más",
+    "dialogs": {
+      "newFolder": {
+        "title": "Nueva carpeta"
+      },
+      "renameFolder": {
+        "title": "Renombrar carpeta"
+      },
+      "folderName": "Nombre",
+      "renameFile": {
+        "title": "Renombrar archivo",
+        "name": "Nombre visible",
+        "original": "Nombre original: {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Mover {{count}} archivo",
+        "filesTitle_other": "Mover {{count}} archivos",
+        "filesTitle_many": "Mover {{count}} archivos",
+        "folderTitle": "Mover {{name}}",
+        "submit": "Mover aquí"
+      },
+      "deleteFolder": {
+        "title": "¿Eliminar {{name}}?",
+        "description": "La carpeta está vacía. Ningún archivo se ve afectado."
+      }
+    },
+    "errors": {
+      "nameRequired": "Introduce un nombre",
+      "nameTooLong": "Usa como máximo {{max}} caracteres",
+      "nameInvalid": "Los nombres no pueden contener / ni caracteres de control",
+      "nameTaken": "Ya existe una carpeta con este nombre aquí",
+      "tooDeep": "Las carpetas pueden anidarse hasta {{max}} niveles",
+      "limitReached": "La biblioteca ha alcanzado su límite de carpetas",
+      "cycle": "Una carpeta no se puede mover a sí misma ni a sus subcarpetas",
+      "folderGone": "Esa carpeta ya no existe",
+      "fileGone": "Este archivo ya no existe",
+      "filesGone": "Algunos archivos ya no existen",
+      "notEmpty": "La carpeta ya no está vacía",
+      "failed": "Algo salió mal. Inténtalo de nuevo."
+    },
+    "toast": {
+      "moved_one": "Movido {{count}} archivo",
+      "moved_other": "Movidos {{count}} archivos",
+      "moved_many": "Movidos {{count}} archivos",
+      "renamed": "Renombrado",
+      "folderCreated": "Carpeta creada",
+      "folderRenamed": "Carpeta renombrada",
+      "folderDeleted": "Carpeta eliminada",
+      "deleted_one": "Archivo eliminado",
+      "deleted_other": "{{count}} archivos eliminados",
+      "deleted_many": "{{count}} archivos eliminados",
+      "deleteFailed_one": "No se pudo eliminar {{count}} archivo. Sigue seleccionado para que puedas intentarlo de nuevo.",
+      "deleteFailed_other": "No se pudieron eliminar {{count}} archivos. Siguen seleccionados para que puedas intentarlo de nuevo.",
+      "deleteFailed_many": "No se pudieron eliminar {{count}} archivos. Siguen seleccionados para que puedas intentarlo de nuevo."
+    },
+    "unused": {
+      "summary_one": "{{count}} archivo sin usar en todas las carpetas · {{size}}",
+      "summary_other": "{{count}} archivos sin usar en todas las carpetas · {{size}}",
+      "summary_many": "{{count}} archivos sin usar en todas las carpetas · {{size}}"
+    },
+    "details": {
+      "title": "Detalles",
+      "copyLink": "Copiar enlace",
+      "copied": "Enlace copiado",
+      "copyFailed": "No se pudo copiar el enlace",
+      "download": "Descargar",
+      "facts": {
+        "dimensions": "Dimensiones",
+        "link": "Enlace",
+        "type": "Tipo",
+        "size": "Tamaño",
+        "uploaded": "Subido",
+        "uploadedBy": "Subido por",
+        "folder": "Carpeta",
+        "originalName": "Nombre original"
+      },
+      "uploader": {
+        "you": "Tú",
+        "other": "Otro usuario",
+        "unknown": "Usuario desconocido"
+      },
+      "usedBy": "Usado en",
+      "usageUnavailable": "Ahora mismo no se puede comprobar el uso."
+    },
+    "usage": {
+      "untitled": "Entrada sin título",
+      "untitledTemplate": "Plantilla sin título",
+      "inTrash": "En la papelera",
+      "template": "Plantilla · {{seed}}",
+      "avatar": "Foto de perfil de un usuario",
+      "avatarOf": "Foto de perfil de {{name}}",
+      "none": "No se usa en ningún sitio",
+      "hidden_one": "Se usa en {{count}} lugar más que no puedes abrir",
+      "hidden_other": "Se usa en {{count}} lugares más que no puedes abrir",
+      "hidden_many": "Se usa en {{count}} lugares más que no puedes abrir"
+    },
+    "delete": {
+      "title": "¿Eliminar \"{{name}}\"?",
+      "titleMany_one": "¿Eliminar {{count}} archivo?",
+      "titleMany_other": "¿Eliminar {{count}} archivos?",
+      "titleMany_many": "¿Eliminar {{count}} archivos?",
+      "permanent_one": "El archivo se elimina para siempre. Los medios no tienen papelera.",
+      "permanent_other": "Los archivos se eliminan para siempre. Los medios no tienen papelera.",
+      "permanent_many": "Los archivos se eliminan para siempre. Los medios no tienen papelera.",
+      "inUseTitle_one": "\"{{name}}\" está en uso",
+      "inUseTitle_other": "{{count}} de estos archivos están en uso",
+      "inUseTitle_many": "{{count}} de estos archivos están en uso",
+      "consequence_one": "Las entradas que lo usan conservarán un enlace que ya no se abrirá. No se puede deshacer.",
+      "consequence_other": "Las entradas que los usan conservarán un enlace que ya no se abrirá. No se puede deshacer.",
+      "consequence_many": "Las entradas que los usan conservarán un enlace que ya no se abrirá. No se puede deshacer.",
+      "anyway": "Eliminar de todos modos",
+      "usageChanged": "El uso ha cambiado desde que lo miraste. Compruébalo de nuevo.",
+      "forbidden": "Solo puedes eliminar los archivos que subiste:",
+      "unavailable": "Ahora mismo no se puede comprobar el uso, así que no se eliminó nada.",
+      "tooMany": "Elimina hasta {{max}} archivos a la vez",
+      "notYours_one": "{{count}} archivo seleccionado lo subió otra persona",
+      "notYours_other": "{{count}} archivos seleccionados los subió otra persona",
+      "notYours_many": "{{count}} archivos seleccionados los subió otra persona"
+    },
+    "picker": {
+      "titleMultiple": "Añadir desde la biblioteca",
+      "constraint": {
+        "image": "Imágenes de hasta {{size}}",
+        "document": "Documentos de hasta {{size}}",
+        "any": "Archivos de hasta {{size}}"
+      },
+      "selected_one": "{{count}} archivo seleccionado",
+      "selected_other": "{{count}} archivos seleccionados",
+      "selected_many": "{{count}} archivos seleccionados",
+      "add_one": "Añadir {{count}} archivo",
+      "add_other": "Añadir {{count}} archivos",
+      "add_many": "Añadir {{count}} archivos",
+      "tooMany_one": "Este campo admite {{count}} archivo más",
+      "tooMany_other": "Este campo admite {{count}} archivos más",
+      "tooMany_many": "Este campo admite {{count}} archivos más",
+      "gone_one": "{{count}} archivo ya no existe y se quitó de la selección",
+      "gone_other": "{{count}} archivos ya no existen y se quitaron de la selección",
+      "gone_many": "{{count}} archivos ya no existen y se quitaron de la selección",
+      "choose": "Elegir",
+      "waitUploads": "Espera a que terminen las subidas"
+    }
   }
 }

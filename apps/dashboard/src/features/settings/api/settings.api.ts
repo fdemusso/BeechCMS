@@ -53,13 +53,9 @@ export const settingsApi = {
     return response.json()
   },
 
-  getStorage: async (offset = 0): Promise<StorageStats> => {
-    const response = await rpc.api.settings.storage.$get({ query: { offset: String(offset) } })
+  getStorage: async (): Promise<StorageStats> => {
+    const response = await rpc.api.settings.storage.$get()
     return response.json()
-  },
-
-  deleteOrphans: async (keys: string[]): Promise<void> => {
-    await rpc.api.settings.storage.orphans.delete.$post({ json: { keys } })
   },
 
   getNotifications: async (): Promise<NotificationPrefs> => {

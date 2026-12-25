@@ -1,6 +1,6 @@
 # DataTable — note di progettazione e invarianti
 
-Tabella condivisa (TanStack Table). Usata dalla vista Table dei content (`features/content-management`).
+Tabella condivisa (TanStack Table). Usata dalla vista Table dei content (`features/content-management`) e dalla vista lista della libreria media (`features/media-library`).
 Questo file elenca le scelte **non ovvie** e il motivo: prima di cambiarne una, leggi il "Perché".
 Ogni invariante ha un test di regressione in `data-table-layout.test.tsx`.
 
@@ -74,3 +74,8 @@ restano fissi: le celle sticky hanno sfondo opaco e il bordo inferiore è un'omb
 - `DataTableRow` e `DataTablePagination` sono `React.memo`: passare loro prop stabili (callback con
   `useCallback`, insiemi con `useMemo`); una prop nuova a ogni render annulla il memo.
 - Il totale righe del footer attraversa tutte le righe: è calcolato solo se `selectedCount > 0`.
+
+## Prop per liste che caricano da sole
+- `hideFooter`: toglie il footer (paginazione e contatore selezione) per le liste con "carica altri" proprio. Con `manualPagination`, `pageSize = righe` e `totalRows = righe` non c'è né paginazione né padding.
+- `getRowProps(row)`: attributi extra per la riga (drag, drop, click). Sono sparsi **dopo** gli handler della tabella: un handler passato qui sostituisce quello della tabella per quella riga. La tabella non li legge mai.
+- Il menu contestuale di riga si monta solo se `renderRowContextMenuContent` ritorna contenuto: `null` = nessun menu su quella riga.

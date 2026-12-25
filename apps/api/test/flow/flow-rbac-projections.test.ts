@@ -154,7 +154,7 @@ describe('Flow: RBAC scoped projections', () => {
     const superMe = await superMeRes.json<{ permissions: { global: string[] }; manageableScopes: string[] }>()
     expect(superMe).not.toHaveProperty('isDeveloper')
     expect(superMe.permissions.global.sort()).toEqual(
-      ['content:read', 'content:create', 'content:update', 'content:delete', 'manage_users', 'manage_roles', 'view_analytics', 'manage_layout', 'manage_seeds'].sort(),
+      ['content:read', 'content:create', 'content:update', 'content:delete', 'manage_users', 'manage_roles', 'view_analytics', 'manage_layout', 'manage_seeds', 'media:read', 'media:upload', 'media:organize', 'media:delete', 'media:delete_any'].sort(),
     )
     // Global manage_users holder ⇒ '*' plus every seed slug, sorted.
     expect(superMe.manageableScopes).toEqual(['*', ...TEST_SEEDS.map(s => s.slug).sort()])

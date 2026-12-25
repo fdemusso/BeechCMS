@@ -59,7 +59,7 @@ export function ImportWizardDialog({ open, onOpenChange, seed, onImportCompleted
   const [format, setFormat] = React.useState<TransferFormat>(seedIsFlat ? "csv" : "ndjson")
   const [jobId, setJobId] = React.useState<string | null>(null)
 
-  const canUpload = canGlobally("content:create")
+  const canUpload = canGlobally("media:upload")
 
   const resetWizard = React.useCallback(() => {
     setStep("pick")

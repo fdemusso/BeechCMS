@@ -3,7 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
+import { renderWithFields } from "@/test/render-with-fields"
 import { generateDefaultLayout, type Branch } from "@beechcms/core"
 import { CANONICAL_SEEDS } from "@beechcms/testing"
 import { TabSections } from "../../renderer/layout-elements"
@@ -19,7 +20,7 @@ function rowOf(label: string): HTMLElement {
 }
 
 function renderTab(fieldErrors: Record<string, string>) {
-  return render(
+  return renderWithFields(
     <TabSections tab={layout.tabs[0]} branchById={branchById} formData={{}} fieldErrors={fieldErrors} onChange={vi.fn()} />,
   )
 }
@@ -52,7 +53,7 @@ describe("TabSections", () => {
       onCopyFromDefault: vi.fn(),
     }
 
-    render(
+    renderWithFields(
       <TabSections
         tab={layout.tabs[0]}
         branchById={{ [cover.id]: localizedCover }}

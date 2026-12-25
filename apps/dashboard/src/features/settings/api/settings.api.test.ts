@@ -55,27 +55,14 @@ describe("settings api", () => {
   })
 
   describe("getStorage", () => {
-    it("requests the selected orphan page", async () => {
-      const storage = { totalBytes: 510, fileCount: 51, orphans: [], orphanTotal: 51, orphanBytes: 510, orphanOffset: 50, orphanLimit: 50, mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null } }
+    it("requests the storage meter with no query", async () => {
+      const storage = { totalBytes: 510, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 51, mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null } }
       fetchMock.mockResolvedValueOnce(json(200, storage))
 
-      const result = await settingsApi.getStorage(50)
+      const result = await settingsApi.getStorage()
 
-      expect(String(fetchMock.mock.calls[0][0])).toBe("/api/settings/storage?offset=50")
+      expect(String(fetchMock.mock.calls[0][0])).toBe("/api/settings/storage")
       expect(result).toEqual(storage)
-    })
-  })
-
-  describe("deleteOrphans", () => {
-    it("posts the reviewed keys to the orphan cleanup route", async () => {
-      fetchMock.mockResolvedValueOnce(json(200, { deleted: ["media/a.png"], totalBytes: 0, fileCount: 0 }))
-
-      await settingsApi.deleteOrphans(["media/a.png"])
-
-      const [url, init] = fetchMock.mock.calls[0]
-      expect(String(url)).toBe("/api/settings/storage/orphans/delete")
-      expect(init?.method).toBe("POST")
-      expect(init?.body).toBe(JSON.stringify({ keys: ["media/a.png"] }))
     })
   })
 

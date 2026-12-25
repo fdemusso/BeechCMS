@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { RoleFormDialog } from "./role-form-dialog"
 
@@ -41,7 +41,7 @@ describe("RoleFormDialog", () => {
     await user.type(nameInput, "Author")
 
     // Select content:read permission
-    const readCheckbox = screen.getByRole("checkbox", { name: "read" })
+    const readCheckbox = within(screen.getByRole("group", { name: "Content" })).getByRole("checkbox", { name: "read" })
     await user.click(readCheckbox)
 
     // Click Save
@@ -78,7 +78,7 @@ describe("RoleFormDialog", () => {
 
     // Fill in name and permission
     await user.type(screen.getByLabelText("Name"), "Security Guard")
-    await user.click(screen.getByRole("checkbox", { name: "read" }))
+    await user.click(within(screen.getByRole("group", { name: "Content" })).getByRole("checkbox", { name: "read" }))
 
     await user.click(screen.getByRole("button", { name: "Save" }))
 

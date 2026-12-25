@@ -7,22 +7,17 @@ import { R2_FREE_ALLOWANCE_BYTES } from '../../shared/storage/limits'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { GLOBAL_SCOPE, hasPermission, MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
+import { MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
-import { deleteR2Objects } from '../../shared/storage/upload'
 import { probeMediaExposure } from '../../shared/services/media/media-exposure'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
-import { zodQuery } from '../../shared/utils/zod-query'
 import {
   MAX_LOCALES,
-  STORAGE_ORPHAN_PAGE_LIMIT,
   changePasswordRequestSchema,
-  deleteOrphansRequestSchema,
   PASSWORDS_REQUIRED_MESSAGE,
   rejectInvalidBody,
-  storageQuerySchema,
   updateAvatarRequestSchema,
   updateNotificationPrefsRequestSchema,
   updateProfileRequestSchema,
@@ -34,7 +29,6 @@ import { settingsSecurityApp } from './security.router'
 
 const SESSION_LIST_LIMIT = 20
 const ACTIVITY_LOG_LIMIT = 30
-const STORAGE_MEDIA_SCAN_BATCH = 200
 
 type AppContext = Context<{ Bindings: Env; Variables: Variables }>
 
@@ -78,10 +72,6 @@ function rejectInvalidProfile(context: AppContext, error: z.ZodError) {
 function rejectInvalidPasswordChange(context: AppContext, error: z.ZodError) {
   if (isNotAnObject(error)) return context.json({ error: 'Invalid JSON body' }, 400)
   return context.json({ error: error.issues[0].message }, 400)
-}
-
-function rejectInvalidOrphanKeys(context: AppContext) {
-  return context.json({ type: 'settings-storage-invalid-orphan-keys' }, 400)
 }
 
 /**
@@ -402,94 +392,19 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * GET /api/settings/storage
-   * Calculates storage usage and identifies orphaned media files. `mediaExposure` reports whether a private file
-   * is reachable through `MEDIA_CDN_URL` without a grant.
+   * Storage used against the free allowance, and the number of tracked files. No usage scan. `mediaExposure`
+   * reports whether a private file is reachable through `MEDIA_CDN_URL` without a grant.
    */
-  .get('/storage', zodQuery(storageQuerySchema), async (context) => {
-    const query = context.req.valid('query')
-    const requestedLimit = query.limit ?? String(STORAGE_ORPHAN_PAGE_LIMIT)
-    const requestedOffset = query.offset ?? '0'
-    const limit = Number(requestedLimit)
-    const offset = Number(requestedOffset)
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > STORAGE_ORPHAN_PAGE_LIMIT ||
-        !Number.isSafeInteger(offset) || offset < 0) {
-      return context.json({ type: 'settings-storage-invalid-pagination' }, 400)
-    }
-
-    const mediaRepo = context.get('mediaRepository')
-    const statsRepo = context.get('systemStatsRepository')
-
-    const totalStorageUsedBytes = await statsRepo.getStorageUsage()
-    const totalFileCount = await mediaRepo.count()
-
-    const registeredSeeds = context.get('seedRegistry').all()
-    const referencedMediaKeys = await context.get('contentScanRepository').getReferencedMediaKeys(registeredSeeds)
-
-    const orphans: Awaited<ReturnType<typeof mediaRepo.list>>['items'] = []
-    let orphanTotal = 0
-    let orphanBytes = 0
-    for (let mediaOffset = 0; mediaOffset < totalFileCount; mediaOffset += STORAGE_MEDIA_SCAN_BATCH) {
-      const { items } = await mediaRepo.list({ limit: STORAGE_MEDIA_SCAN_BATCH, offset: mediaOffset })
-      for (const mediaFile of items) {
-        if (referencedMediaKeys.has(mediaFile.key)) continue
-        if (orphanTotal >= offset && orphans.length < limit) orphans.push(mediaFile)
-        orphanTotal++
-        orphanBytes += mediaFile.size_bytes
-      }
-      if (items.length < STORAGE_MEDIA_SCAN_BATCH) break
-    }
+  .get('/storage', async (context) => {
+    const totalBytes = await context.get('systemStatsRepository').getStorageUsage()
+    const fileCount = await context.get('mediaRepository').count()
 
     return context.json({
-      totalBytes: totalStorageUsedBytes,
+      totalBytes,
       /** The allowance the meter is read against: R2 itself has no size cap. */
       limitBytes: R2_FREE_ALLOWANCE_BYTES,
-      fileCount: totalFileCount,
-      orphans,
-      orphanTotal,
-      orphanBytes,
-      orphanOffset: offset,
-      orphanLimit: limit,
+      fileCount,
       mediaExposure: await probeMediaExposure(context.env.MEDIA_CDN_URL, context.get('mediaReferenceRepository')),
-    }, 200)
-  })
-
-  /**
-   * POST /api/settings/storage/orphans/delete
-   * Deletes orphans a reviewer selected from the storage report. Every key is re-checked first:
-   * one that is untracked, referenced again, or not the caller's to delete refuses the whole selection.
-   */
-  .post('/storage/orphans/delete', zodJson(deleteOrphansRequestSchema, rejectInvalidOrphanKeys), async (context) => {
-    const { keys: selectedKeys } = context.req.valid('json')
-
-    const mediaRepo = context.get('mediaRepository')
-    const mediaFiles = await Promise.all(selectedKeys.map(key => mediaRepo.getByKey(key)))
-    const untrackedKeys = selectedKeys.filter((_, index) => !mediaFiles[index])
-    if (untrackedKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-not-found', keys: untrackedKeys }, 404)
-    }
-
-    // Same owner-or-`manage_users@*` rule as DELETE /api/upload/:key.
-    const { sub: userId } = context.get('jwtPayload')
-    const isGlobalAdministrator = hasPermission(await resolveEffectivePermissions(context), 'manage_users', GLOBAL_SCOPE)
-    const foreignKeys = isGlobalAdministrator ? [] : selectedKeys.filter((_, index) => mediaFiles[index]?.uploaded_by !== userId)
-    if (foreignKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-forbidden', keys: foreignKeys }, 403)
-    }
-
-    const referencedMediaKeys = await context.get('contentScanRepository').getReferencedMediaKeys(context.get('seedRegistry').all(), { fresh: true })
-    const referencedKeys = selectedKeys.filter(key => referencedMediaKeys.has(key))
-    if (referencedKeys.length > 0) {
-      return context.json({ type: 'settings-storage-orphan-referenced', keys: referencedKeys }, 409)
-    }
-
-    // Decrements the storage counter by each deleted file's tracked size.
-    await deleteR2Objects(context, selectedKeys)
-    logActivity(context, { action: 'purge', entityType: 'media', entityId: 'orphans', details: { op: 'orphans', count: selectedKeys.length } })
-
-    return context.json({
-      deleted: selectedKeys,
-      totalBytes: await context.get('systemStatsRepository').getStorageUsage(),
-      fileCount: await mediaRepo.count(),
     }, 200)
   })
 

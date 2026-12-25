@@ -65,6 +65,18 @@ describe("createNavigationProvider", () => {
     expect(targets).not.toContain("/media")
   })
 
+  it("media:read on * adds the nav:/media-library row", () => {
+    const items = itemsFor({ global: ["media:read"] })
+
+    expect(items.map((item) => item.id)).toContain("nav:/media-library")
+  })
+
+  it("media:read only under a seed scope adds no media row: the gate is global-only", () => {
+    const items = itemsFor({ byScope: { posts: ["media:read"] } })
+
+    expect(items.map((item) => item.id)).not.toContain("nav:/media-library")
+  })
+
   it("getStableItems lists the same rows as the idle root for the same authority", () => {
     const payload: PermissionsPayload = { global: ["view_analytics", "manage_seeds"], byScope: { posts: ["content:read"] } }
     const provider = createNavigationProvider({ t })

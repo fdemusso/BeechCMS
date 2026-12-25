@@ -29,7 +29,10 @@ export const presignRequestSchema = z.object(
 )
 
 /** Body of `POST /upload/confirm`. Whether the key is well formed is a rule of the handler. */
-export const confirmRequestSchema = z.object({ key: nonBlankString(KEY_REQUIRED) }, { error: KEY_REQUIRED })
+export const confirmRequestSchema = z.object(
+  { key: nonBlankString(KEY_REQUIRED), folderId: z.string().min(1).nullable().optional() },
+  { error: KEY_REQUIRED },
+)
 
 /** The message a refused body is answered with: the first rule it broke. */
 export function firstIssueMessage(error: z.ZodError): string {

@@ -9,7 +9,6 @@ import type { AppEnv } from '../../types'
 
 /** Upper bound on content locales: each localized value holds one validated value per locale. */
 export const MAX_LOCALES = 50
-export const STORAGE_ORPHAN_PAGE_LIMIT = 50
 
 const MIN_PASSWORD_LENGTH = 8
 const MAX_PASSWORD_LENGTH = 128
@@ -107,22 +106,4 @@ export const updateNotificationPrefsRequestSchema = z.object({
   contentUpdate: z.boolean().default(false),
   contentDelete: z.boolean().default(false),
   mediaUpload: z.boolean().default(false),
-})
-
-/** Body of `POST /settings/storage/orphans/delete`: 1..50 distinct, non-empty media keys. */
-export const deleteOrphansRequestSchema = z.object({
-  keys: z
-    .array(z.string().min(1))
-    .min(1)
-    .max(STORAGE_ORPHAN_PAGE_LIMIT)
-    .refine((keys) => new Set(keys).size === keys.length),
-})
-
-/**
- * Query of `GET /settings/storage`. Raw strings on purpose: the handler owns the numeric rules and
- * answers every bad value with the same pagination problem.
- */
-export const storageQuerySchema = z.object({
-  limit: z.string().optional(),
-  offset: z.string().optional(),
 })

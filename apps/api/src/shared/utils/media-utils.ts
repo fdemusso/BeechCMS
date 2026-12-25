@@ -8,22 +8,15 @@
  *
  * @see docs/media-engine.md
  */
-import type { BranchType, Seed } from '@beechcms/core'
+import { MEDIA_CARRYING_BRANCH_TYPES, type Seed } from '@beechcms/core'
+
+// Storage keys never contain these characters, so they end a key inside JSON escapes and comma lists.
+// `?` and `#` end it too: a transform URL (`/api/media/KEY?w=320`) maps to KEY.
+const MEDIA_KEY_CLASS = '[^?#\\s"\'`<>()[\\\\\\]{},]+'
 
 /** Pattern per estrarre la chiave R2 da URL in formato /api/media/KEY */
-const MEDIA_URL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/
-const MEDIA_URL_GLOBAL_PATTERN = /\/api\/media\/([^?#\s"'`<>()[\]{}]+)/g
-
-/**
- * Branch types whose value can hold `/api/media/…` URLs.
- * `richtext` stays out on purpose: including it would change the purge of existing seeds.
- */
-export const MEDIA_BEARING_BRANCH_TYPES: ReadonlySet<BranchType> = new Set<BranchType>([
-  'file',
-  'json',
-  'repeater',
-  'group',
-])
+const MEDIA_URL_PATTERN = new RegExp(`/api/media/(${MEDIA_KEY_CLASS})`)
+const MEDIA_URL_GLOBAL_PATTERN = new RegExp(`/api/media/(${MEDIA_KEY_CLASS})`, 'g')
 
 /** Decodes a key taken from a URL path, or `null` when it is not valid percent-encoding. */
 export function safeDecodeKey(rawKey: string): string | null {
@@ -102,7 +95,7 @@ function collectMediaKeysRecursive(value: unknown, collectedKeys: Set<string>): 
 
 /**
  * Estrae tutte le chiavi R2 dal data di un'entry.
- * Cerca nei campi `file` (stringa URL), `json` (array/oggetto con URL), `repeater` (array di record) e `group` (oggetto).
+ * Cerca nei campi dei tipi in `MEDIA_CARRYING_BRANCH_TYPES`: URL diretti, incorporati nel testo o annidati in JSON, righe e gruppi.
  * Il data è in formato DB o deserializzato (chiavi = branch alias).
  *
  * @param seed - Schema del tipo di contenuto
@@ -115,7 +108,7 @@ export function extractMediaKeysFromData(
 ): string[] {
   const r2Keys = new Set<string>()
   for (const branch of seed.branches) {
-    if (!MEDIA_BEARING_BRANCH_TYPES.has(branch.type)) continue
+    if (!MEDIA_CARRYING_BRANCH_TYPES.has(branch.type)) continue
     const fieldValue = Object.hasOwn(entryData, branch.alias) ? entryData[branch.alias] : undefined
     if (fieldValue == null) continue
     collectMediaKeysRecursive(fieldValue, r2Keys)

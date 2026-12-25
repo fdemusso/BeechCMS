@@ -61,7 +61,7 @@ const STATIC_CORE_REQUIREMENTS: ReadonlyMap<string, WidgetRequirement> = new Map
   ['core/system-health', globalPermission('view_analytics')],
   ['core/site-status', globalPermission('view_analytics')],
   ['core/storage', globalPermission('view_analytics')],
-  ['core/media-gallery', globalPermission('content:read')],
+  ['core/media-gallery', globalPermission('media:read')],
   ['core/line-chart', SEED_READ],
   ['core/bar-chart', SEED_READ],
   ['core/area-chart', SEED_READ],

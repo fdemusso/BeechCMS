@@ -4,13 +4,15 @@
 
 import {
   generateDropTable,
+  MEDIA_CARRYING_BRANCH_TYPES,
   type BeechBucket,
   type IClock,
   type IIdGenerator,
+  type IMediaUsageRepository,
   type ISeedMediaPurgeRepository,
 } from '@beechcms/core'
-import { withoutEntryTemplateMedia, type EntryTemplateValuesSource } from '../../shared/storage/entry-template-media'
-import { extractMediaKeysFromData, MEDIA_BEARING_BRANCH_TYPES } from '../../shared/utils/media-utils'
+import { withoutReferencedMedia } from '../../shared/storage/referenced-media'
+import { extractMediaKeysFromData } from '../../shared/utils/media-utils'
 
 export const SEED_MEDIA_PURGE_JOB = 'seed-media-purge'
 const ROW_PAGE_SIZE = 100
@@ -22,13 +24,13 @@ export interface SeedMediaPurgeDependencies {
   bucket: BeechBucket
   clock: IClock
   idGenerator: IIdGenerator
-  /** Keeps staged files that another seed's entry template still references. */
-  entryTemplateRepository: EntryTemplateValuesSource
+  /** Keeps staged files that anything else still references. */
+  mediaUsageRepository: Pick<IMediaUsageRepository, 'scan'>
 }
 
 /** Runs one bounded step; the persisted job survives transport failures and retries. */
 export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDependencies): Promise<boolean> {
-  const { repository, bucket, clock, idGenerator, entryTemplateRepository } = deps
+  const { repository, bucket, clock, idGenerator, mediaUsageRepository } = deps
   const token = idGenerator.uuid()
   const job = await repository.claim(id, token, clock.nowSeconds(), LEASE_SECONDS)
   if (!job) return false
@@ -36,8 +38,8 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
   try {
     if (job.phase === 'purging') {
       const keys = await repository.listKeys(id, KEY_PAGE_SIZE)
-      // Own templates are already gone, so any template left belongs to another seed.
-      const deletable = new Set(await withoutEntryTemplateMedia(keys, entryTemplateRepository))
+      // The seed's tables are dropped and its templates deleted, so any remaining reference is someone else's.
+      const deletable = new Set(await withoutReferencedMedia(keys, mediaUsageRepository))
       for (const key of keys) {
         if (deletable.has(key)) {
           await bucket.delete(key)
@@ -55,7 +57,7 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
 
     const table = `content_${job.slug}${job.phase === 'drafts' ? '_drafts' : ''}`
     const mediaAliases = job.definition.branches
-      .filter(branch => MEDIA_BEARING_BRANCH_TYPES.has(branch.type))
+      .filter(branch => MEDIA_CARRYING_BRANCH_TYPES.has(branch.type))
       .map(branch => branch.alias)
     const physicalColumns = mediaAliases.length ? await repository.getColumns(table) : null
     const columns = mediaAliases.filter(alias => physicalColumns?.has(alias))

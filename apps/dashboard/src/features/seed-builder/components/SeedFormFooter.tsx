@@ -35,7 +35,7 @@ function ShortcutKeys({ children }: { children?: ReactNode }) {
   )
 }
 
-const FOOTER_CLASS = "flex flex-shrink-0 items-center justify-between gap-3 border-t px-6 py-4"
+const FOOTER_CLASS = "flex flex-shrink-0 items-center justify-between gap-3 px-6 py-4"
 
 /** The Danger zone footer is the red delete button; every other tab has Back / Next / Save. */
 export function SeedFormFooter({ form, editRecord, onDelete }: SeedFormFooterProps) {

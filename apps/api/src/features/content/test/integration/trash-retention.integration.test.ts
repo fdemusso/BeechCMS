@@ -6,17 +6,19 @@
  * Content slice — Trash retention integration tier. Covers the effective `retentionDays` the trash
  * list exposes and the retention sweep against real D1 and a real (simulated) R2 ledger.
  * The cron has no HTTP surface, so the act of the sweep cases is the `runRetentionSweep` call itself.
- * Media deletion is covered in retention-sweep.test.ts because uploads need the forks tier.
+ * Media deletion is covered in retention-sweep.test.ts because uploads need the forks tier; only the
+ * guard that keeps referenced files runs here, against objects put straight into the bucket.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { defineSeed, SystemIdGenerator, type DeletionLedgerEvent } from '@beechcms/core'
-import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { defineSeed, UnconfiguredPrivacyService, type DeletionLedgerEvent } from '@beechcms/core'
+import { CANONICAL_USERS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { D1ContentRepository } from '../../../../shared/db/repositories/content.repository.d1'
-import { D1EntryTemplateRepository } from '../../../../shared/db/repositories/entry-template.repository.d1'
 import { D1MediaRepository } from '../../../../shared/db/repositories/media.repository.d1'
+import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
+import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
 import { D1MediaPurgeQueue } from '../../../../shared/db/repositories/media-purge-queue.repository.d1'
 import { D1SystemStatsRepository } from '../../../../shared/db/repositories/system-stats.repository.d1'
@@ -56,7 +58,15 @@ const retNeverSeed = defineSeed({
   branches: [...BRANCHES],
 })
 
-const SEEDS = [retDefaultSeed, retOverrideSeed, retNeverSeed]
+const retMediaSeed = defineSeed({
+  slug: 'ret_media',
+  label: 'Ret Media',
+  labelPlural: 'Ret Medias',
+  displayNameAlias: 'title',
+  branches: [...BRANCHES, { id: 'br_02', alias: 'photo', label: 'Photo', type: 'file' }],
+})
+
+const SEEDS = [retDefaultSeed, retOverrideSeed, retNeverSeed, retMediaSeed]
 
 describe('content slice — trash retention (real D1)', () => {
   let harness: TestHarness
@@ -97,7 +107,7 @@ describe('content slice — trash retention (real D1)', () => {
         repository: new D1ContentRepository(env.DB, undefined, undefined, undefined, new R2DeletionLedger(bucket), harness.clock),
         siteSettingsRepository: new D1SiteSettingsRepository(env.DB),
         seeds: SEEDS,
-        entryTemplateRepository: new D1EntryTemplateRepository(env.DB, SystemIdGenerator, harness.clock),
+        mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()),
         media: {
           var: {
             bucket,
@@ -212,6 +222,31 @@ describe('content slice — trash retention (real D1)', () => {
 
       expect(result.purged).toEqual([])
       expect(await rowCount('ret_default', id)).toBe(1)
+    })
+
+    it('the retention sweep keeps a file another live post references', async () => {
+      // The old sweep only protected entry templates, so a file shared with a live post was deleted with the purged row.
+      const key = 'retention-shared.png'
+      const url = `http://localhost/api/media/${key}`
+      await mediaBucket().put(key, 'x')
+      await harness.db.prepare(
+        'INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+      ).bind(key, key, 'image/png', 1, CANONICAL_USERS.admin.id, 100).run()
+      const keeper = await admin.post('/api/content/ret_media', { title: 'Keeper', slug: 'keeper', photo: url })
+      expect(keeper.status).toBe(201)
+      const created = await admin.post('/api/content/ret_media', { title: 'Old', slug: 'old', photo: url })
+      expect(created.status).toBe(201)
+      const { id } = await created.json<{ id: string }>()
+      const trashed = await admin.delete(`/api/content/ret_media/${id}`)
+      expect(trashed.status).toBe(200)
+
+      const result = await runSweep(daysFromNow(15))
+
+      expect(result.purged).toEqual([{ seedSlug: 'ret_media', id }])
+      expect(await rowCount('ret_media', id)).toBe(0)
+      expect(await mediaBucket().head(key)).not.toBeNull()
+      const tracked = await harness.db.prepare('SELECT COUNT(*) AS n FROM media_objects WHERE key = ?').bind(key).first<{ n: number }>()
+      expect(tracked?.n).toBe(1)
     })
 
     it('never touches a live entry whose created_at is older than the window', async () => {

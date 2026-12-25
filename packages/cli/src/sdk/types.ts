@@ -152,9 +152,19 @@ export interface TrashNamespace<R> {
 
 export interface MediaNamespace {
   presign(body: { filename: string; mimeType: string; sizeBytes: number; purpose?: 'import' }): Promise<WriteOutcome<{ uploadUrl: string; key: string; expiresIn: number }>>
-  confirm(body: { key: string }): Promise<WriteOutcome<{ url: string }>>
+  confirm(body: { key: string; folderId?: string | null }): Promise<WriteOutcome<{ url: string }>>
   downloadUrl(key: string): Promise<SdkJson>
   delete(key: string): Promise<WriteOutcome<SdkJson>>
+  list(query?: SdkQuery): Promise<SdkJson>
+  move(body: { keys: string[]; folderId: string | null }): Promise<WriteOutcome<SdkJson>>
+  rename(key: string, body: { displayName: string | null }): Promise<WriteOutcome<SdkJson>>
+  listFolders(): Promise<SdkJson>
+  createFolder(body: { name: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  updateFolder(folderId: string, body: { name?: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  deleteFolder(folderId: string): Promise<WriteOutcome<SdkJson>>
+  usage(key: string): Promise<SdkJson>
+  lookup(body: { keys: string[] }): Promise<SdkJson>
+  deleteFiles(body: { keys: string[]; confirmUsage?: string | null }): Promise<WriteOutcome<SdkJson>>
   // helper
   uploadFile(input: UploadFileInput): Promise<WriteOutcome<{ key: string; url: string }>>
 }
@@ -256,7 +266,6 @@ export interface SettingsNamespace {
   sessionsList(query?: SdkQuery): Promise<SdkJson>
   activity(query?: SdkQuery): Promise<SdkJson>
   storage(query?: SdkQuery): Promise<SdkJson>
-  storageOrphansDelete(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   notificationPrefsGet(query?: SdkQuery): Promise<SdkJson>
   notificationPrefsUpdate(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   uiPreferencesGet(query?: SdkQuery): Promise<SdkJson>
@@ -273,8 +282,6 @@ export interface AutomationsNamespace {
 }
 
 export interface StatsNamespace {
-  mediaLibrary(query?: SdkQuery): Promise<SdkJson>
-  unusedMedia(query?: SdkQuery): Promise<SdkJson>
   setupChecklist(query?: SdkQuery): Promise<SdkJson>
   total(query?: SdkQuery): Promise<SdkJson>
   recentActivity(query?: SdkQuery): Promise<SdkJson>

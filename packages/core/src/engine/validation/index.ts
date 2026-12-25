@@ -14,7 +14,7 @@ import { mintRowIds } from './repeater-rows.js'
 export { isEffectivelyEmpty }
 
 // Re-export the public file-branch symbol so the barrel surface stays complete.
-export { resolveFileOptions } from './file-branch.js'
+export { MAX_ASSET_LIST_ITEMS, resolveFileOptions } from './file-branch.js'
 
 export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 

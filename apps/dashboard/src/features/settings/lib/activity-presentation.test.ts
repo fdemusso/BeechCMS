@@ -151,3 +151,43 @@ describe("describeUserAgent", () => {
     expect(describeUserAgent(null)).toBeNull()
   })
 })
+
+describe("describeActivity — media library operations", () => {
+  const media = { entity_type: "media", entity_id: "k1" }
+
+  it("names a move by its file count and the destination folder", () => {
+    const moved = describeActivity(entry({ ...media, action: "update" }, { op: "move", count: 3, name: "Press" }), t)
+
+    expect(moved).toMatchObject({ title: "3 files moved", detail: "Press" })
+  })
+
+  it("names a move to the library root when no folder name was recorded", () => {
+    const moved = describeActivity(entry({ ...media, action: "update" }, { op: "move", count: 1 }), t)
+
+    expect(moved).toMatchObject({ title: "1 file moved", detail: "Library root" })
+  })
+
+  it("counts a bulk delete and says how many of the files were in use", () => {
+    const deleted = describeActivity(entry({ ...media, action: "delete" }, { op: "bulk_delete", count: 5, forced: 2 }), t)
+
+    expect(deleted).toMatchObject({ title: "5 files deleted", detail: "2 were in use" })
+  })
+
+  it("titles a rename with the new name and the previous one in the detail", () => {
+    const renamed = describeActivity(entry({ ...media, action: "update" }, { op: "rename", name: "Holiday", previous: "photo.png" }), t)
+
+    expect(renamed).toMatchObject({ title: "Holiday", detail: "Renamed from photo.png" })
+  })
+
+  it("titles a folder operation with the folder name and its operation", () => {
+    const created = describeActivity(entry({ ...media, action: "create" }, { op: "folder_create", name: "Press" }), t)
+
+    expect(created).toMatchObject({ title: "Press", detail: "Media · Folder created" })
+  })
+
+  it("adds was in use to a single delete that was forced", () => {
+    const deleted = describeActivity(entry({ ...media, action: "delete" }, { name: "cover.png", size: 2048, forced: true }), t)
+
+    expect(deleted).toMatchObject({ title: "cover.png", detail: "Media · 2.0 KB · was in use" })
+  })
+})
