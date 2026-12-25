@@ -98,4 +98,6 @@ export interface SchemaFormViewModel {
   headerSlot?: React.ReactNode
   /** Forwarded to LayoutRenderer; see {@link RendererLocalization}. */
   localization?: RendererLocalization
+  /** Rendered first in the form body, above the layout (the entry dialog's template name field). Absent: nothing. */
+  formLeadSlot?: React.ReactNode
 }

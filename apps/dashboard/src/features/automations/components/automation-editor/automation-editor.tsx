@@ -58,7 +58,7 @@ export function AutomationEditor({
               <DialogTitle asChild>
                 <Input
                   {...register('name')}
-                  className="text-xl font-medium border-0 bg-secondary dark:bg-secondary px-3 py-1.5 h-auto transition-colors focus-visible:ring-1 focus-visible:ring-ring shadow-none"
+                  className="text-xl font-medium border-0 bg-secondary dark:bg-secondary px-3 py-1.5 h-auto transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 shadow-none"
                   placeholder={t('automations.editor.name.placeholder')}
                 />
               </DialogTitle>
@@ -80,7 +80,7 @@ export function AutomationEditor({
             </ScrollArea>
 
             {/* Footer */}
-            <DialogFooter className="mx-0 mb-0 px-6 py-4 border-t">
+            <DialogFooter className="px-6 py-4">
               <Button
                 type="button"
                 variant={isEdit ? 'outline' : 'destructive'}

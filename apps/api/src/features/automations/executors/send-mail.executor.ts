@@ -4,6 +4,7 @@
 
 import type { AutomationAction } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
+import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { sendAutomationMail } from '../../../shared/email'
 import { interpolate } from '../engine/automation-runner.utils'
 
@@ -13,13 +14,15 @@ export async function executeSendMail(
   action: SendMailAction,
   context: ResolvedContext,
   env: Record<string, string | undefined>,
+  grantMedia?: DeliveryMediaGrantor,
 ): Promise<void> {
   const missingFields: string[] = []
   const logMissing = (field: string) => missingFields.push(field)
 
   const to = interpolate(action.to, context, { escape: 'none', defaultValue: '[missing]', onMissing: logMissing })
   const subject = interpolate(action.subject_template, context, { escape: 'none', defaultValue: '[missing]', onMissing: logMissing })
-  const body = interpolate(action.body_template, context, { escape: 'html', defaultValue: '[missing]', onMissing: logMissing })
+  const renderedBody = interpolate(action.body_template, context, { escape: 'html', defaultValue: '[missing]', onMissing: logMissing })
+  const body = grantMedia ? await grantMedia(renderedBody, { escapeHtml: true }) : renderedBody
 
   if (missingFields.length > 0) {
     console.warn('[automations:send_mail] placeholders evaluated to default value due to missing concrete data:', missingFields)

@@ -1,16 +1,11 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { MediaGalleryWidgetConfig } from "@beechcms/core"
 import { MediaGalleryWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { SeedSelect, VariantSelect } from "../../builder/config-fields"
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
-export const mediaGalleryConfigSchema = z.object({
-  seedSlug: z.string().catch(""),
-  variant: z.enum(["grid", "unused"]).optional().catch(undefined),
-})
-export type MediaGalleryConfig = z.infer<typeof mediaGalleryConfigSchema>
-
-export function MediaGalleryAdapter({ config }: DashboardWidgetProps<MediaGalleryConfig>) {
+export function MediaGalleryAdapter({ config }: DashboardWidgetProps<MediaGalleryWidgetConfig>) {
   return <MediaGalleryWidget seedSlug={config.seedSlug} variant={config.variant} />
 }
 
@@ -23,13 +18,13 @@ export function MediaGalleryConfigPanel({
   config,
   onChange,
 }: {
-  config: MediaGalleryConfig
-  onChange: (next: MediaGalleryConfig) => void
+  config: MediaGalleryWidgetConfig
+  onChange: (next: MediaGalleryWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       <VariantSelect
         label={t("dashboard.builder.config.variant")}
         value={config.variant ?? "grid"}

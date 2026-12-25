@@ -5,20 +5,11 @@ import type { IconComponent } from '@/lib/icon-registry'
 
 import { ChartBar as BarChart3 } from '@/components/icons'
 import { useTranslation } from "react-i18next"
-import type { AggregateFormula, TimeWindow } from "@beechcms/core"
+import type { StatWidgetConfig } from "@beechcms/core"
 import { useWidgetAggregate, useWidgetGrowth } from "../../hooks/use-widget-data"
 import { StatCard } from "../stat-card"
 import { WidgetError } from "./_parts/widget-error"
 import { resolveIcon as resolveRegistryIcon } from '@/lib/icon-registry'
-
-export interface StatWidgetFormulaConfig {
-  seedSlug: string
-  formula?: AggregateFormula
-  window?: TimeWindow
-  label?: string
-  icon?: string
-  showTrend?: boolean
-}
 
 function resolveIcon(name?: string): IconComponent {
   if (!name) return BarChart3
@@ -27,14 +18,15 @@ function resolveIcon(name?: string): IconComponent {
 }
 
 /** Formula-driven KPI card: value from `aggregate`, optional trend from `growth`. */
-export function StatWidget({ config }: { config: StatWidgetFormulaConfig }) {
+export function StatWidget({ config }: { config: StatWidgetConfig & { seedSlug: string } }) {
   const { t } = useTranslation()
   const formula = config.formula ?? { op: "count" }
   const window = config.window ?? "month"
-  const showTrend = config.showTrend ?? true
+  // "All time" has no earlier period to compare with.
+  const showTrend = (config.showTrend ?? true) && window !== "all"
 
-  const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window)
-  const growthQuery = useWidgetGrowth(config.seedSlug, formula, window)
+  const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window, config.filters)
+  const growthQuery = useWidgetGrowth(config.seedSlug, formula, window, config.filters)
 
   if (aggregateQuery.isError) {
     return <WidgetError onRetry={() => aggregateQuery.refetch()} />

@@ -84,7 +84,7 @@ describe('OPERATION_CATALOG', () => {
     expect(notStaticRead).toEqual([])
   })
 
-  it('requires a write-side scope on every mutating agent operation except the seeds.plan dry-run and intents.reject', () => {
+  it('requires a write-side scope on every mutating agent operation except the seeds.plan dry-run, media.lookup and intents.reject', () => {
     const mutatingAgentOperations = agentOperations.filter(operation => operation.method !== 'GET')
 
     const readScopedMutationIds = mutatingAgentOperations
@@ -92,8 +92,9 @@ describe('OPERATION_CATALOG', () => {
       .map(operation => operation.id)
 
     // seeds.plan keeps the 1.x contract: a POST that only computes a migration plan, so schema:read suffices.
+    // media.lookup is a bulk read that takes its keys in a POST body, so media:read suffices.
     // intents.reject acts only on the caller's own intents, so agent:read suffices.
-    expect(readScopedMutationIds).toEqual(['seeds.plan', 'intents.reject'])
+    expect(readScopedMutationIds).toEqual(['seeds.plan', 'media.lookup', 'intents.reject'])
   })
 
   it('gates every operation that grants a role behind a human approval in every environment', () => {
@@ -105,7 +106,7 @@ describe('OPERATION_CATALOG', () => {
     expect(risks).toEqual(grantIds.map(id => [id, 'destructive']))
   })
 
-  it('keeps the three request-dependent risk rules on content.create, content.update and content.delete only', () => {
+  it('keeps the request-dependent risk rules on content.create, content.update, content.delete and entrytemplates.createEntry only', () => {
     const ruleOperations = agentOperations.filter(operation => typeof operation.risk === 'function')
 
     const ruleNamesById = Object.fromEntries(
@@ -116,6 +117,7 @@ describe('OPERATION_CATALOG', () => {
       'content.create': 'publishWhenStatusPublished',
       'content.update': 'publishWhenStatusPublished',
       'content.delete': 'destructiveWhenPurge',
+      'entrytemplates.createEntry': 'publishWhenStatusPublished',
     })
   })
 

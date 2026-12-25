@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { Suspense, useEffect } from "react"
+import { lazy, Suspense, useEffect } from "react"
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useLocation, useNavigate, type LoaderFunction } from "react-router-dom"
 import { LoginForm } from "@/features/auth"
 import { AuthProvider, useAuth } from "@/lib/auth-context"
@@ -10,9 +10,9 @@ import { ContentListPage } from "@/pages/content-list"
 import {
   AnalyticsPage,
   ContentTrashPage,
-  CreateNewPage,
   DraftsListPage,
   ImportJobDetailPage,
+  MediaLibraryPage,
   ScheduledPage,
   SchemaPage,
   TestFieldsPage,
@@ -29,13 +29,31 @@ import { DashboardPage } from "@/features/dashboard"
 import { SettingsDialogHost, SettingsRedirect } from "@/features/settings"
 import { AppCommandPalette } from "./pages/app-command-palette"
 import { FieldsProvider } from "@/components/fields/context"
-import { useLocaleConfig, useSchema } from "@/features/shared"
+import type { MediaPickerProps } from "@/components/fields/types"
+import { useLocaleConfig, usePermissions, useSchema } from "@/features/shared"
 import { contentApi } from "@/features/content-management/api/content.api"
 import { CONTENT_QUERY_KEYS } from "@/features/content-management/consts/content.keys"
 import { EntryEditorDialog } from "@/features/entry-editor"
 import { RichtextEditor } from "@/features/richtext-editor"
 import { ConsentPage } from "@/features/oauth-consent"
 import "./App.css"
+
+const LazyMediaPickerDialog = lazy(() =>
+  import("@/features/media-library").then((module) => ({ default: module.MediaPickerDialog }))
+)
+
+/** Loads the library picker on first use, so the library stays out of the entry chunk. */
+function MediaPicker(props: MediaPickerProps) {
+  return (
+    <Suspense fallback={null}>
+      <LazyMediaPickerDialog {...props} />
+    </Suspense>
+  )
+}
+
+function useCanBrowseMedia(): boolean {
+  return usePermissions().canGlobally("media:read")
+}
 
 /**
  * Concrete implementation of {@link FieldsContextType} serving as the dependency
@@ -44,6 +62,7 @@ import "./App.css"
 const fieldsConfig = {
   useSchema,
   useLocaleConfig,
+  useCanBrowseMedia,
   fetchById: (slug: string, id: string) => contentApi.fetchById(slug, id),
   searchRelations: (slug: string, params: { search?: string; limit?: number }) =>
     contentApi.fetchList(slug, { ...params, page: 1 }).then((response) => response.items),
@@ -51,7 +70,7 @@ const fieldsConfig = {
     detail: CONTENT_QUERY_KEYS.detail,
     lists: CONTENT_QUERY_KEYS.lists,
   },
-  components: { EntryEditorDialog, RichtextEditor },
+  components: { EntryEditorDialog, RichtextEditor, MediaPicker },
 }
 
 function SplashScreen() {
@@ -210,20 +229,20 @@ const router = createBrowserRouter([
         ),
       },
       {
+        path: "/media-library",
+        loader: prefetchLoader,
+        element: (
+          <ProtectedRoute>
+            <MediaLibraryPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: "/drafts",
         loader: prefetchLoader,
         element: (
           <ProtectedRoute>
             <DraftsListPage />
-          </ProtectedRoute>
-        ),
-      },
-      {
-        path: "/content/create-new",
-        loader: prefetchLoader,
-        element: (
-          <ProtectedRoute>
-            <CreateNewPage />
           </ProtectedRoute>
         ),
       },
@@ -246,6 +265,14 @@ const router = createBrowserRouter([
       },
       {
         path: "/content/:slug/create",
+        element: (
+          <ProtectedRoute>
+            <ContentListPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/content/:slug/entry-templates/:templateId",
         element: (
           <ProtectedRoute>
             <ContentListPage />

@@ -52,7 +52,7 @@ const pillVariants = cva(
       },
       /** Highlights the pill, e.g. while its menu is open. */
       selected: {
-        true: "ring-2 ring-ring/50",
+        true: "ring-2 ring-ring/30",
         false: "",
       },
       /** Dimmed and unclickable. Set by the component for both `disabled` and `loading`. */
@@ -218,7 +218,7 @@ function Pill({
   )
 
   const mainClasses = cn(
-    "flex h-full min-w-0 items-center gap-1.5 rounded-full pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+    "flex h-full min-w-0 items-center gap-1.5 rounded-full pl-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
     // Static action sits inline (tight padding); animated action is absolutely positioned
     // and gets its room by growing the right padding on hover (`pr-7` ≈ size-6 icon + gap).
     hasAction && !animated ? "pr-1" : "pr-3",

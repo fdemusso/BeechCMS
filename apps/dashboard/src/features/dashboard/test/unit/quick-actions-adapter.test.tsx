@@ -18,6 +18,19 @@ describe("QuickActionsAdapter", () => {
     vi.clearAllMocks()
   })
 
+  it("dispatches the palette's Alt+N shortcut, without navigating, when the new-entry action is clicked", () => {
+    const onKeyDown = vi.fn()
+    document.addEventListener("keydown", onKeyDown)
+    render(<QuickActionsAdapter />)
+
+    fireEvent.click(screen.getByText("Nuovo Contenuto"))
+    document.removeEventListener("keydown", onKeyDown)
+
+    expect(onKeyDown).toHaveBeenCalledTimes(1)
+    expect(onKeyDown.mock.calls[0][0]).toMatchObject({ code: "KeyN", altKey: true, shiftKey: false })
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
   it("navigates to /settings when the media action is clicked", () => {
     render(<QuickActionsAdapter />)
 

@@ -14,11 +14,9 @@ import {
   generateConditionId,
   getConditionalToneStripClass,
   getGroupableColumns,
-  getOperatorOptions,
   moveViewId,
   normalizeConditionalTarget,
   normalizeTextStyles,
-  operatorRequiresValue,
 } from "@/features/content-toolbar/shared"
 
 describe("content-toolbar/shared", () => {
@@ -70,36 +68,6 @@ describe("content-toolbar/shared", () => {
     expect(ts).toBe("123")
     expect(Boolean(rand)).toBe(true)
     vi.restoreAllMocks()
-  })
-
-  it("gestisce operatori e require-value", () => {
-    expect(operatorRequiresValue("eq")).toBe(true)
-    expect(operatorRequiresValue("is_empty")).toBe(false)
-    expect(operatorRequiresValue("is_not_empty")).toBe(false)
-
-    const t = (key: string) => key
-    expect(getOperatorOptions("number", t).map((o) => o.value)).toEqual([
-      "gt",
-      "lt",
-      "gte",
-      "lte",
-      "eq",
-      "is_not_empty",
-      "is_empty",
-    ])
-    expect(getOperatorOptions("date", t)[0].value).toBe("gt")
-    expect(getOperatorOptions("tags", t).map((o) => o.value)).toEqual([
-      "contains",
-      "is_not_empty",
-      "is_empty",
-    ])
-    expect(getOperatorOptions("select", t).map((o) => o.value)).toEqual([
-      "eq",
-      "is_not_empty",
-      "is_empty",
-    ])
-    expect(getOperatorOptions("text", t)[0].value).toBe("contains")
-    expect(getOperatorOptions("system", t)[0].value).toBe("contains")
   })
 
   it("calcola groupable columns per branch/section", () => {

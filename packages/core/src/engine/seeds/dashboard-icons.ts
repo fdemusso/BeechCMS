@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import { closestNames } from './closest-names.js'
+
 /**
  * Icon names the dashboard resolves for `DashboardSeedConfig.icon` and a role `icon`.
  * Single source of truth: the dashboard types its `ICON_MAP` as `Record<DashboardIconName, …>`, so a name
@@ -31,30 +33,7 @@ export function isDashboardIconName(name: string): name is DashboardIconName {
   return ICON_NAME_SET.has(name)
 }
 
-function editDistance(a: string, b: string): number {
-  let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
-  for (let i = 1; i <= a.length; i++) {
-    const current = [i]
-    for (let j = 1; j <= b.length; j++) {
-      const substitution = previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
-      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, substitution)
-    }
-    previous = current
-  }
-  return previous[b.length]
-}
-
-/**
- * The valid icon names nearest to `name`, best first. Names that contain, or are contained in, the input
- * rank ahead of the rest, which are ordered by edit distance. Case-insensitive.
- */
+/** The valid icon names nearest to `name`, best first. */
 export function closestDashboardIconNames(name: string, limit = 3): DashboardIconName[] {
-  const needle = name.toLowerCase()
-  const scored = DASHBOARD_ICON_NAMES.map((candidate) => {
-    const hay = candidate.toLowerCase()
-    const related = needle.length > 0 && (hay.includes(needle) || needle.includes(hay))
-    return { candidate, rank: related ? 0 : 1, distance: editDistance(needle, hay) }
-  })
-  scored.sort((a, b) => a.rank - b.rank || a.distance - b.distance)
-  return scored.slice(0, limit).map((entry) => entry.candidate)
+  return closestNames(name, DASHBOARD_ICON_NAMES, limit)
 }

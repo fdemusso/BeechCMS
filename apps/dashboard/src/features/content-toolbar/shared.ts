@@ -12,7 +12,7 @@ import type {
 } from "@/lib/conditional-format"
 
 import type { ToolbarTool, ViewSetting } from "@/features/shared"
-import type { FilterableColumn } from "@/lib/filter-dsl"
+import type { FilterableColumn, FilterGroupType, FilterOperator } from "@/lib/filter-dsl"
 export type { ToolbarTool }
 
 export interface UserViewInstance {
@@ -32,25 +32,6 @@ export function moveViewId(ids: readonly string[], activeId: string, overId: str
   if (fromIndex === -1 || toIndex === -1) return null
   return arrayMove([...ids], fromIndex, toIndex)
 }
-
-export type FilterGroupType =
-  | "text"
-  | "number"
-  | "date"
-  | "boolean"
-  | "tags"
-  | "select"
-  | "system"
-
-export type FilterOperator =
-  | "eq"
-  | "gt"
-  | "gte"
-  | "lt"
-  | "lte"
-  | "contains"
-  | "is_empty"
-  | "is_not_empty"
 
 export interface ToolbarFilterCondition {
   id: string
@@ -158,57 +139,6 @@ export function buildConditionalRule(col: FilterableColumn, priority: number): C
 }
 
 export { buildFilterableColumns, type FilterableColumn } from "@/lib/filter-dsl"
-
-export function defaultOperatorForType(type: FilterGroupType): FilterOperator {
-  return type === "tags" ? "contains" : "eq"
-}
-
-export function operatorRequiresValue(op: FilterOperator): boolean {
-  return op !== "is_empty" && op !== "is_not_empty"
-}
-
-export function getOperatorOptions(
-  type: FilterGroupType,
-  t: (key: string) => string
-): Array<{ value: FilterOperator; label: string }> {
-  const baseOptions: Array<{ value: FilterOperator; label: string }> = [
-    { value: "eq", label: t("toolbar.operators.eq") },
-    { value: "is_not_empty", label: t("toolbar.operators.is_not_empty") },
-    { value: "is_empty", label: t("toolbar.operators.is_empty") },
-  ]
-
-  if (type === "number" || type === "date") {
-    return [
-      { value: "gt", label: t("toolbar.operators.gt") },
-      { value: "lt", label: t("toolbar.operators.lt") },
-      { value: "gte", label: t("toolbar.operators.gte") },
-      { value: "lte", label: t("toolbar.operators.lte") },
-      ...baseOptions,
-    ]
-  }
-
-  if (type === "tags") {
-    return [
-      { value: "contains", label: t("toolbar.operators.contains") },
-      { value: "is_not_empty", label: t("toolbar.operators.is_not_empty") },
-      { value: "is_empty", label: t("toolbar.operators.is_empty") },
-    ]
-  }
-
-  if (type === "select") {
-    return [
-      { value: "eq", label: t("toolbar.operators.eq") },
-      { value: "is_not_empty", label: t("toolbar.operators.is_not_empty") },
-      { value: "is_empty", label: t("toolbar.operators.is_empty") },
-    ]
-  }
-
-  if (type === "text" || type === "system") {
-    return [{ value: "contains", label: t("toolbar.operators.contains") }, ...baseOptions]
-  }
-
-  return baseOptions
-}
 
 type GroupableSection = "recommended" | "other"
 

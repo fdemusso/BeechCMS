@@ -8,6 +8,14 @@
 
 ## Properties
 
+### confirmedUntil?
+
+> `optional` **confirmedUntil?**: `number` \| `null`
+
+Carried over from the rotated session; omitted (null) for a new sign-in.
+
+***
+
 ### expiresAt
 
 > **expiresAt**: `number`

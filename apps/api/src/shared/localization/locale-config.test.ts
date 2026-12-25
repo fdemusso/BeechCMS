@@ -44,4 +44,18 @@ describe('loadLocaleConfig', () => {
 
     expect(result).toEqual({ locales: ['it', 'en'], defaultLocale: 'en' })
   })
+
+  it('loads the configuration for a seed whose only localized field is a sub-field', async () => {
+    const getAll = vi.fn<ISiteSettingsRepository['getAll']>().mockResolvedValue(SETTINGS)
+    const seed: Pick<Seed, 'branches'> = {
+      branches: [{
+        id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group',
+        fields: [{ id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', localized: true }],
+      }],
+    }
+
+    const result = await loadLocaleConfig({ getAll }, seed)
+
+    expect(result).toEqual({ locales: ['it', 'en'], defaultLocale: 'en' })
+  })
 })

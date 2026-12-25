@@ -163,7 +163,7 @@ describe('GET /list/:seed', () => {
     const res = await app.request('/list/posts?filters=%7B%22constructor%22%3A%7B%7D%7D')
     expect(res.status).toBe(400)
     const body = await res.json() as { detail: string }
-    expect(body.detail).toContain('must be an array')
+    expect(body.detail).toContain('Invalid filters')
   })
 
   it.each([
@@ -179,7 +179,7 @@ describe('GET /list/:seed', () => {
     const res = await app.request(`/list/posts?filters=${encodeURIComponent(raw)}`)
     expect(res.status).toBe(400)
     const body = await res.json() as { detail: string }
-    expect(body.detail).toContain('Invalid filters JSON')
+    expect(body.detail).toContain('Invalid filters')
     expect(repo.list).not.toHaveBeenCalled()
   })
 
@@ -216,7 +216,7 @@ describe('GET /aggregate/:seed', () => {
     const res = await app.request(`/aggregate/posts?formula=${encodeURIComponent(formulaJson)}`)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ value: 12, window: 'all' })
-    expect(repo.aggregate).toHaveBeenCalledWith(seed, { op: 'countWhere', column: 'title', value: 'hello' }, 'all')
+    expect(repo.aggregate).toHaveBeenCalledWith(seed, { op: 'countWhere', column: 'title', value: 'hello' }, 'all', undefined)
   })
 
   it('returns 400 problem+json when countWhere column is an unsafe or builtin prototype key', async () => {
@@ -334,7 +334,7 @@ describe('widget field visibility', () => {
   it.each(concealedColumns)('list rejects filter and orderBy on concealed column %s with 400', async (column) => {
     const repo = makeRepoStub()
     const { app } = buildApp({ repo, seeds })
-    const filters = encodeURIComponent(JSON.stringify([{ column, op: 'like', value: 'p%' }]))
+    const filters = encodeURIComponent(JSON.stringify([{ column, op: 'contains', compare: { kind: 'value', value: 'p' } }]))
 
     const responses = [
       await app.request(`/list/accounts?filters=${filters}`),

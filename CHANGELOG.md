@@ -1,5 +1,92 @@
 # Changelog
 
+## 0.13.0 — 2026-12-25
+
+Views & starting points (#1110): the Media Library, entry templates, redesigned import/export, draft comparison and bulk edit, dashboard widget contracts and filters, field constraints, and typed client queries. Also ships group fields with localized sub-fields and stable repeater rows, private media signed URLs and CDN hardening, security fixes, and dashboard polish merged on `devs` since `0.12.1`.
+
+Ships `@beechcms/core`, `@beechcms/client`, `@beechcms/widget-sdk`, `@beechcms/cli`, `@beechcms/api`, `@beechcms/dashboard` and `@beechcms/cms` `0.13.0`, `@beechcms/forms-react` `1.5.0`, and `@beechcms/mcp` `2.3.0`. `@beechcms/search-client` stays at `0.4.0`.
+
+### Added
+
+- **Media library** (#1108, #1109, #1144): a **Media library** page with folders, search, an **All files** view, an **Unused** filter, upload, rename, move and delete. File details list where each file is used: entries (including drafts, trash, and files inside `group` and `repeater` fields), entry templates and avatars. `file` fields offer **Choose from library** (also inside a group or repeater row).
+- **Media permissions and API** (#1144): five global media permissions (`media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`), backfilled for existing roles from their content permissions (see [Roles and permissions](/manage/roles-permissions)), and the `/api/media-library` routes (see [Media Engine reference](/reference/media-engine)).
+- **Entry templates** (#1104, #1106): shared, named, per-seed templates stored in `entry_templates` (`0051_entry_templates.sql`) with five management routes under `/api/content/:slug/entry-templates`, confidential values sealed via `IPrivacyService`, name uniqueness and a 20-per-seed cap. Adds `GET /:slug/entry-templates/:templateId/prefill` and `POST /:slug/entry-templates/:templateId/entries`, plus dynamic date expressions (`{{today}}`, `{{today±N}}`, `{{now}}`) resolved against the site timezone. The **New** split button lists templates, opens the create dialog pre-filled (with omitted values surfaced as errors) and lets content managers create, edit and delete templates. Template media is counted as a reference across storage reports and purges. See [Entry templates](/build/entry-templates).
+- **Entry templates for agents** (#1105, #1149): agents can list, create, edit, delete and use entry templates through MCP via `beech_search` (`entrytemplates.*`) and `beech run` scripts. The `beechcms-mcp` and `beechcms-scripts` agent skills document entry templates, field aliases, date expressions and overrides.
+- **Import, export, drafts and bulk edit** (#1033, #1155):
+  - Export applies the view's search and filters, can neutralize spreadsheet formulas and explains the row limit.
+  - Import previews the first rows with the columns that will be ignored, shows a progress bar against the file's row count and offers a downloadable error report.
+  - Drafts offer side-by-side comparison with the current version, a pending / never-published badge and an explained publish conflict.
+  - Bulk edit combines field and value in one step with a confirmation stating the new value, entry names and when a field is emptied.
+- **Field constraints on branches** (#975, #1154): `policies.unique` (partial unique index over active rows, blind index for encrypted fields), `default`, and `textOptions` (`pattern`, `minLength`, `maxLength`). Enforced by seed validation, payload validation and DDL (`409 content-unique-conflict` naming the field, `duplicate_value` on import, `422 unique-violates-existing-data` when turning `unique` on over duplicates and reported by `mcp-plan`). Public schema exposes `default` and `textOptions`; the seed builder gains controls for all three, and dashboard and `@beechcms/forms-react` create forms prefill defaults. See [Field policies](/build/field-policies) and [Schema modeling](/build/schema-modeling).
+- **Dashboard widget filters and catalog** (#973, #1150, #1151): filters on the number and table widgets comparing a field with a value, a relative day (`{{today+7}}`) or another field, available in the builder, layout API and `useWidgetAggregate`, `useWidgetGrowth` and `useWidgetList` hooks (see [Filters](/reference/widget-api#filters)). Adds the built-in widget catalog (`GET /api/dashboard-layout/widgets`, `beech.layout.widgets()`) with JSON Schema options and examples; `beech_search` also reports which operations require `{ ifMatch }`.
+- **Group fields, localized sub-fields and stable repeater rows** (#1142):
+  - A `group` field type (`defineField.group`) storing named sub-fields as JSON (`null` when absent), and `file` sub-fields in `group` and `repeater` fields with the same `accept`/`maxSize` rules and purge cleanup as top-level files.
+  - Every `repeater` row gets a stable `_id` preserved across edits, moves and additions (rows saved earlier derive one from position without migration).
+  - `text`, `richtext` and `json` sub-fields of a `group` or `repeater` can be `localized`, with per-language merges, repeater pairing by `_id`, default-language required checks and Public API flattening. Writes without `_id` that would drop translations answer `400`; bulk edit and `edit_field` refuse these fields.
+  - Dashboard support across the seed builder (including **Localized** switches and ready-made **Image with alt text**, **SEO** and **Button** groups), Entry Editor (grouped layout, file uploads, per-language editing with **Copy from default**), table summaries, entry templates, and cover rendering for groups holding an image (`seo`/`seo_*` groups go to the SEO tab).
+  - Added guide [Choosing a Field Structure](https://github.com/fdemusso/BeechCMS/blob/devs/docs/build/choosing-field-structure.md).
+- **Client SDK** (#1003, #1146): `.latest(n)` on the fluent builder, and `.listAll()`, which reads every page past the 100-entry limit of one request.
+- **Private media exposure report** (#1132, #1135): `GET /api/settings/storage` adds a `mediaExposure` report probing whether private files are reachable through a public bucket or bucket-fronting CDN; Storage settings displays an alert when `exposed`.
+- **Date picker calendar grids**: click the calendar caption to pick months and years from grids (years 1900 to 100 years ahead; typing dates outside that range still works).
+
+### Breaking
+
+- **First-run setup needs `SETUP_TOKEN` (#1112, #1147):** outside `ENV=development`, `POST /auth/setup` requires `SETUP_TOKEN` in `X-Setup-Token` and answers `503 setup-token-not-configured` if unset. Existing installations with an account are unaffected; pending, new or wiped databases must set the secret. Update `@beechcms/api` and `@beechcms/cli` together.
+- **Private media uses signed grants (#1114, #1125; #1131, #1134):** unused uploads, drafts, entry templates and avatars are now private and answer `404` anonymously; only files referenced by a public field of a published, non-trashed entry in an `allowPublicRead` seed remain public. Grants carry `kid` (grants issued before `kid` answer `404` until re-minted on the next read).
+- **`MEDIA_CDN_URL` must front the Worker route (#1123, #1130):** `getUrl()` now returns `${cdn}/api/media/<key>` instead of `${cdn}/<key>`, and media extractors no longer recognize previously stored bucket-fronting CDN URLs.
+- **VirusTotal `AntivirusStatus` adds `unknown` (#1113, #1145):** custom code switching exhaustively on `AntivirusStatus` must handle `unknown`.
+- **`DraftSummary` requires `hasPendingChanges` (#1033, #1155):** custom content repositories must return it.
+- **Export from the dashboard (#1033, #1155):** now applies the view's search and filters instead of exporting every entry.
+- **Widget filter contract (#973, #1151):** `filters` of `GET /api/widget/list/:seed` uses `compare` in place of `value` (and `/aggregate` and `/growth` accept it too). Operators `=`, `!=`, `neq`, `like`, `>` and `<` are removed, and unknown operators or fields answer `400` instead of being ignored.
+- **Dashboard layout validation (#973, #1150):** saving a dashboard layout refuses built-in widgets with wrong options or unknown widget types/fields with `422` and one `errors` item per issue.
+- **Media deletion and stats endpoints (#1144):** `DELETE /api/upload/:key` has no confirmation and answers `409 media_file_in_use` when referenced. `GET /stats/media-library` and `GET /stats/unused-media` are removed: use `GET /api/media-library/files` (with `unused=true`).
+- **Client SDK `.where()` (#1001, #1146):** with a typed registry, `.where()` no longer compiles with a field name that is neither a key of the row nor a system column.
+
+### Changed
+
+- The **Create New** sidebar entry and its placeholder page (`/content/create-new`) are removed (#1030, #1107, #1148). Use the **New** button of a list, BeechPal's **New content** (`Alt+N`) or a draft; the **Nuovo Contenuto** quick action now opens BeechPal.
+- Deleting a file that is still in use in the dashboard asks for confirmation (#1144).
+- Saving a dashboard layout returns a warning for custom widgets; a stored invalid built-in widget shows an error in its place and blocks saving until fixed or removed (#973, #1150).
+- The `cover` of the **Article** seed template is now a group (image, alt text, caption, credits) instead of a single file; existing content types are not changed (#1142).
+- Outgoing automation webhooks and emails grant private media URLs for 24 h at delivery time without persisting them (`webhook` signs the rendered body after granting; `send_mail` HTML-escapes the query separator) (#1124, #1129).
+- Dashboard focus rings are standardized to a thinner `ring-2` at 30% opacity across fields, buttons, tabs, toggles, editors and Kanban cards.
+
+### Security
+
+- **Private media signed URLs** (#1114, #1125): `GET /api/media/:key` inherits visibility from content (`media_public_references` index maintained by `mref_content_<slug>_*` triggers). Private files require a valid short-lived HMAC grant (`exp`, `sig`, `kid`, 15–30 min), are served `private` and never hit the shared edge cache; missing or invalid grants return `404` with `no-store`. `mediaGrantMiddleware` adds grants in authenticated JSON responses and strips them from JSON request bodies; `@beechcms/client` `media()` / `mediaSrcSet()` preserve grants. See [Who can read a file](/features/media-engine#who-can-read-a-file).
+- **Rotatable media signing keys** (#1131, #1134): `MEDIA_SIGNING_KEYS` accepts up to 3 `id:secret` pairs (first signs, all verify) so grant keys can be rotated or revoked without rotating `JWT_SECRET` or signing users out.
+- **Media CDN behind Worker and cache purge** (#1123, #1130; #1133, #1136): CDN links go through `/api/media/<key>` so access checks apply. Files that stop being public or are deleted are purged by prefix from the Cloudflare CDN cache (original and preset variants, batches of 30, queued in D1 and retried on rate limits or failures) when `CF_ZONE_ID` and `CF_API_TOKEN` (Cache Purge only) are set.
+- **VirusTotal hash-only lookup** (#1113, #1145): public form attachments are no longer uploaded to VirusTotal; only the SHA-256 hash is looked up. Unknown files return `unknown` and, like failed lookups, raise an **Attachment not verified** warning. Files uploaded by earlier releases stay at VirusTotal. See [Malware check](/features/forms#malware-check).
+- **First-run setup operator token** (#1112, #1147): `POST /auth/setup` requires `SETUP_TOKEN` in `X-Setup-Token` outside `ENV=development`. `beech setup:cloudflare` and `beech deploy` issue the token, and the setup wizard reads it from the URL fragment or asks for it.
+- **Durable per-account password attempt window** (#1115, #1120): password sign-in and `/api/settings` password re-checks share a limit of 10 checks per account per 15 minutes stored in D1 and shared across Worker isolates. The 11th check answers `429` with `Retry-After` (even with the right password); unknown addresses count the same way to avoid enumeration. A correct password or completed password reset clears the window; the dashboard displays a dedicated 429 message. See [Password attempt window](/reference/security-stack#password-attempt-window).
+- **Dependency security update** (#1140): bumped `hono` from `4.13.23` to `4.13.26` (GHSA-fchq-xxfc-3c5m in AWS Lambda adapters).
+
+### Fixed
+
+- Dashboard widget rename input is opaque in dark theme (`dark:bg-background`) and stays inside the card (`w-[calc(100%-2rem)]`) (#1156, #1157).
+- Number widget no longer shows "+100%" for the "All time" period, and its settings display the effective period when none was chosen (#973, #1151).
+- Italian list filter wording for "is empty" / "is not empty" now reads "È vuoto" / "Non è vuoto" (#973, #1151).
+- Demo releases are dated a few weeks before load time instead of December 1969 (#1152).
+- Date box no longer shifts a stored day back by one west of Greenwich (#973, #1151).
+- Dashboard table columns are picked from a list instead of a free-text alias box, and **Group by** / **Order by** include system columns (#973, #1151).
+- Dashboard chart widgets offer only count, sum and average (previously min, max, count where and percentage rendered a count) (#973, #1151).
+- View settings menu (**Filter**, **Sort**, **Visible columns**, and Kanban **Group by column** / card size) is usable from the keyboard (#1143).
+- Group summary in the content table is no longer truncated at 20 characters when there is room for more (#1142).
+- Adding a sub-field from the seed builder no longer makes saving the seed fail (#1142).
+
+### Upgrade
+
+1. Apply migrations `0051_entry_templates`, `0052_password_attempts`, `0053_media_public_references`, `0054_media_purge_pending`, `0055_media_permissions`, `0056_media_library_folders` and `0057_import_jobs_total_rows`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
+2. For any deployment outside `ENV=development` whose first-run setup is still pending (or any fresh/wiped database), set `SETUP_TOKEN` via `npx beech deploy` or `npx wrangler secret put SETUP_TOKEN` and send it in `X-Setup-Token`.
+3. If `MEDIA_CDN_URL` is set, ensure the CDN fronts the Worker route rather than the bucket directly. Optionally configure `MEDIA_SIGNING_KEYS` for independent key rotation and `CF_ZONE_ID` + `CF_API_TOKEN` (Cache Purge only) for automatic CDN cache purging.
+4. Run `beech agent setup --force` in existing projects to refresh agent skills with entry templates and field constraints.
+
+### Internal
+
+- Restored green CI on `devs`: fixed 9 dashboard `type-check` errors (including `createEntry` and entry-template handler return types), mapped the 7 `entrytemplates.*` operations in CLI `sdk-parity`, and rendered template date expressions literally in the VitePress docs build (#1119, #1121, #1122, #1128).
+- Renumbered duplicate `0052_media_public_references.sql` to `0053` and added `scripts/check-migration-numbering.mjs` (`pnpm lint:migrations`, pre-commit hook and CI) to fail on malformed, duplicate or gapped migration numbers (#1137, #1138).
+- Moved `packageManager` from `pnpm@11.25.0` to `pnpm@12.30.1` and aligned five stale `workspace:^` version specs to `0.12.0` (#1155).
+
 ## 0.12.1 — 2026-12-07
 
 A maintenance release: refreshed dependencies and a docs fix, with no new features, no API changes and no migrations. It ships `@beechcms/dashboard` and `@beechcms/cms` 0.12.1 with the new dependencies built in. `@beechcms/api` 0.12.1 carries no code change and is versioned to stay in step with them. `core`, `client`, `cli`, `mcp`, `forms-react` and `widget-sdk` stay at 0.12.0.

@@ -2,13 +2,35 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { DashboardView, Seed, TransferFormat } from "@beechcms/core"
+import type { DashboardView, Seed } from "@beechcms/core"
 import type { VisibilityState } from "@tanstack/react-table"
 import type { DateGroupPrecision } from "@/lib/dynamic-columns"
 import type { ConditionalFormatRule } from "@/lib/conditional-format"
 import type { UserViewInstance, ToolbarFiltersState } from "./shared"
 import type { ConditionalRuleEditRequest } from "./toolbar-hooks/use-conditional-formats"
 import type { TableDensity } from "@/lib/density"
+
+/** One entry template as the "New" menu lists it. */
+export interface NewEntryTemplateItem {
+  readonly id: string
+  readonly name: string
+}
+
+/** The template half of the "New" split button. Omitted: the caller cannot read this content type's templates, so there is no menu. */
+export interface NewEntryTemplateMenu {
+  /** In the order to show them (creation order); `undefined` while loading. */
+  readonly templates: readonly NewEntryTemplateItem[] | undefined
+  readonly isError: boolean
+  /** content:update on the seed: the "New template" item and the authoring empty state. */
+  readonly canManage: boolean
+  /** Pre-fills a new entry from the template. */
+  readonly onApply: (templateId: string) => void
+  readonly onNewTemplate: () => void
+  /** content:update only: opens the template in the entry dialog's template mode (its name and values). */
+  readonly onEdit: (templateId: string) => void
+  /** content:update only: asks to delete the template. The caller confirms; deletion is permanent. */
+  readonly onDelete: (templateId: string) => void
+}
 
 export interface ContentToolbarProps {
   seed: Seed
@@ -33,6 +55,8 @@ export interface ContentToolbarProps {
   /** false when the active view is the content type's only Table instance. */
   canDeleteView?: boolean
   onCreate: () => void
+  /** Present only on a single content type's views. Omitted (drafts list): no template menu. */
+  templateMenu?: NewEntryTemplateMenu
   onOpenFilters?: () => void
   onOpenSort?: () => void
   onOpenAutomation?: () => void
@@ -69,12 +93,10 @@ export interface ContentToolbarProps {
   renderSettingsSection?: (ctx: { close: () => void }) => React.ReactNode
   /** Opens the card-layout dialog; shown in the settings menu when the View Type lists `cardLayout`. */
   onOpenCardConfig?: () => void
-  /** Fires the export download. Optional: drafts-list.tsx renders this toolbar over a
+  /** Opens the export dialog. Optional: drafts-list.tsx renders this toolbar over a
    *  multi-seed list where a single-seed export has no meaning. */
-  onExport?: (format: TransferFormat) => void
+  onOpenExport?: () => void
   /** Opens the import wizard. Optional, for the same reason. */
   onOpenImport?: () => void
-  /** True while an export request is in flight, so the menu can show a spinner. */
-  isExportPending?: boolean
   children?: React.ReactNode
 }

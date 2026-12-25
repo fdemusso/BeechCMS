@@ -38,6 +38,8 @@ export interface AgentOperationSpec extends OperationBase {
   exposure: 'agent'
   scope: OAuthScope
   risk: OperationRiskRule
+  /** The API answers 428 without the current version of the resource. */
+  requiresVersion?: true
 }
 
 /** An operation no agent may call, whatever scope it holds. */

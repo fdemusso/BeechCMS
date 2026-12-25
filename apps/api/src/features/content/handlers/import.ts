@@ -107,6 +107,7 @@ export async function importHandler(context: Context<AppEnv, '/:slug/import', Zo
       [f.errorReport]: [],
       [f.createdBy]: context.get('jwtPayload').sub,
       [f.finishedAt]: null,
+      [f.totalRows]: null,
     })
   } catch (error) {
     console.error('Import job create error:', error)

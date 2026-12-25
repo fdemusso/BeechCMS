@@ -47,6 +47,18 @@ describe("StatWidget", () => {
     expect(screen.getByText("Posts")).toBeInTheDocument()
   })
 
+  it("shows no change over time when the period is all time", async () => {
+    widgetGet.mockImplementation((url: string) => {
+      if (url === "/widget/aggregate/posts") return Promise.resolve({ data: { value: 42, window: "all" } })
+      return Promise.resolve({ data: { current: 42, previous: 0, percentageChange: 100, trend: "up" } })
+    })
+
+    renderWithClient(<StatWidget config={{ seedSlug: "posts", label: "Posts", window: "all", showTrend: true }} />)
+
+    await waitFor(() => expect(screen.getByText("42")).toBeInTheDocument())
+    expect(screen.queryByText(/100%/)).not.toBeInTheDocument()
+  })
+
   it("renders an error state with retry when the aggregate request fails", async () => {
     ;widgetGet.mockRejectedValue(new Error("network error"))
 

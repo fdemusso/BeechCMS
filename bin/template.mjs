@@ -100,8 +100,10 @@ export function buildDevVars(cloudflare) {
   const SECRET_LINES = [
     '# This file is git-ignored and must never be committed.',
     '# In production, set each value with `npx wrangler secret put <NAME>`.',
+    '# Production also needs SETUP_TOKEN to create the first admin (`npx beech deploy` issues it); local development does not.',
     '',
-    '# Signs login tokens.',
+    '# Signs login tokens. Private media links use a separate key derived from it; to rotate those on their own,',
+    '# set MEDIA_SIGNING_KEYS=id:secret (see docs/features/media-engine.md#rotating-the-signing-keys).',
     `JWT_SECRET=${randomBytes(32).toString('hex')}`,
     '',
     '# Public API secret key: server-only, reads and writes, refused outside ENV=development.',

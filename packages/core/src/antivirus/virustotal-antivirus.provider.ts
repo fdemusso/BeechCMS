@@ -3,11 +3,15 @@
 
 import type { IAntivirusProvider, AntivirusScanResult } from './antivirus.interface.js'
 
+/**
+ * Looks files up on VirusTotal by SHA-256 hash. File content and filename are never sent:
+ * submitted files can be downloaded by third parties.
+ */
 export class VirusTotalAntivirusProvider implements IAntivirusProvider {
   readonly name = 'virustotal'
   constructor(private readonly apiKey?: string) {}
 
-  async scan(fileBuffer: ArrayBuffer | Uint8Array, filename: string): Promise<AntivirusScanResult> {
+  async scan(fileBuffer: ArrayBuffer | Uint8Array, _filename: string): Promise<AntivirusScanResult> {
     if (!this.apiKey) {
       return { status: 'skipped', provider: this.name, details: 'API key not configured' }
     }
@@ -28,21 +32,15 @@ export class VirusTotalAntivirusProvider implements IAntivirusProvider {
         if (malicious > 0) {
           return { status: 'infected', provider: this.name, details: `Detected by ${malicious} security engines` }
         }
+        // A hash VirusTotal holds but no engine has judged is not a pass.
+        if ((stats?.harmless ?? 0) + (stats?.undetected ?? 0) === 0) {
+          return { status: 'unknown', provider: this.name, details: 'VirusTotal has not analysed this file' }
+        }
         return { status: 'clean', provider: this.name }
       }
 
       if (res.status === 404) {
-        const formData = new FormData()
-        formData.append('file', new Blob([bytes as unknown as BlobPart]), filename)
-        const uploadRes = await fetch('https://www.virustotal.com/api/v3/files', {
-          method: 'POST',
-          headers: { 'x-apikey': this.apiKey },
-          body: formData,
-        })
-        if (!uploadRes.ok) {
-          return { status: 'error', provider: this.name, details: `Upload scan error: ${uploadRes.status}` }
-        }
-        return { status: 'clean', provider: this.name, details: 'Queued for background analysis' }
+        return { status: 'unknown', provider: this.name, details: 'VirusTotal has no record of this file' }
       }
 
       return { status: 'error', provider: this.name, details: `VirusTotal lookup returned ${res.status}` }

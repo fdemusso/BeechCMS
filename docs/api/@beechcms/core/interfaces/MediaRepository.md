@@ -64,16 +64,21 @@ Lists all tracked media with pagination.
 
 ### registerUpload()
 
-> **registerUpload**(`media`): `Promise`&lt;`boolean`&gt;
+> **registerUpload**(`media`, `folderId?`): `Promise`&lt;`boolean`&gt;
 
-Registers a file and counts its bytes toward total storage in one atomic step.
-Returns false, counting nothing, when the key is already registered.
+Registers a file and counts its bytes toward total storage in one atomic step, in `folderId`
+(null or omitted = root). Returns false, counting nothing, when the key is already registered
+or `folderId` names no folder.
 
 #### Parameters
 
 ##### media
 
 `Omit`&lt;[`MediaObject`](MediaObject.md), `"created_at"`&gt;
+
+##### folderId?
+
+`string` \| `null`
 
 #### Returns
 

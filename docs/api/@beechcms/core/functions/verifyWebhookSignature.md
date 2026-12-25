@@ -6,10 +6,10 @@
 
 # Function: verifyWebhookSignature()
 
-> **verifyWebhookSignature**(`body`, `signature`, `secret`): `Promise`&lt;`boolean`&gt;
+> **verifyWebhookSignature**(`body`, `signature`, `secret`, `options?`): `Promise`&lt;`boolean`&gt;
 
-Verifies an inbound signature against the recomputed HMAC.
-Accepts the `sha256=` prefix on the provided signature (optional).
+Verifies an inbound Stripe-style webhook signature (`t=<unix_sec>,v1=<hex>`)
+against `${timestamp}.${body}` and enforces a replay tolerance window (300s by default).
 
 ## Parameters
 
@@ -24,6 +24,10 @@ Accepts the `sha256=` prefix on the provided signature (optional).
 ### secret
 
 `string`
+
+### options?
+
+[`VerifyWebhookOptions`](../interfaces/VerifyWebhookOptions.md)
 
 ## Returns
 

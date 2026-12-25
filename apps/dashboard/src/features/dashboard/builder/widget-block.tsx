@@ -15,12 +15,14 @@ import {
   X,
 } from '@/components/icons'
 import {
+  checkWidgetConfig,
   DASHBOARD_WIDGET_TITLE_MAX,
   type DashboardPageLayout,
   type DashboardWidgetInstance,
   type EffectivePermissions,
 } from '@beechcms/core'
 import { Button } from '@/components/ui/button'
+import { useSchema } from '@/features/shared'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -39,6 +41,7 @@ import {
   isWidgetDisabled,
   listWidgetDefinitions,
 } from '../registry/widget-registry'
+import { widgetConfigStatus } from '../lib/widget-config-messages'
 import { WidgetGhost } from './ghosts/widget-ghost'
 import { dragIds } from './use-dashboard-dnd'
 import { isLockedWidget } from './locked-widgets'
@@ -235,6 +238,12 @@ export const WidgetBlock = React.memo(function WidgetBlock({
   const widgetId = widget.id
   const title = widget.title
 
+  const { data: seeds } = useSchema()
+  const status = React.useMemo(() => {
+    const issues = checkWidgetConfig({ id: widgetId, type: widget.type, config: widget.config }, seeds ?? null)
+    return issues.length > 0 ? widgetConfigStatus(issues) : undefined
+  }, [widgetId, widget.type, widget.config, seeds])
+
   const locked = isLockedWidget(widget)
   // Draggable and droppable, not sortable: a widget never moves while it is dragged (the column marks where it
   // would land), so there are no positions to recompute and nothing to animate. A locked widget is still a drop
@@ -297,7 +306,7 @@ export const WidgetBlock = React.memo(function WidgetBlock({
           ref={setNodeRef}
           style={style}
           aria-label={label}
-          className="group/widget relative min-w-0 max-w-full cursor-grab touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group/widget relative min-w-0 max-w-full cursor-grab touch-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
           onDoubleClick={startRename}
           onKeyDown={(e) => {
             if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
@@ -308,7 +317,7 @@ export const WidgetBlock = React.memo(function WidgetBlock({
           {...attributes}
           {...listeners}
         >
-          <WidgetGhost widget={widget} />
+          <WidgetGhost widget={widget} status={status} />
 
           {/* The handle's only visible hint: it appears with the other controls, on hover. */}
           <span className="absolute left-2 top-1/2 z-10 flex -translate-y-1/2 cursor-grab items-center rounded-control border bg-popover px-0.5 py-3 text-muted-foreground opacity-0 transition-opacity hover:bg-muted group-hover/widget:opacity-100">
@@ -332,7 +341,8 @@ export const WidgetBlock = React.memo(function WidgetBlock({
               maxLength={DASHBOARD_WIDGET_TITLE_MAX}
               value={renameValue}
               placeholder={def ? t(def.labelKey) : widget.type}
-              className="absolute left-4 right-4 top-3.5 h-7 rounded-control bg-background px-2 text-sm focus-visible:ring-1 focus-visible:ring-ring/30"
+              // Opaque in both themes (the old title is underneath), and an explicit width: the base input is w-full.
+              className="absolute left-4 top-3.5 h-7 w-[calc(100%-2rem)] rounded-control bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-background"
               onChange={(e) => setRenameValue(e.target.value)}
               onBlur={commitRename}
               onPointerDown={(e) => e.stopPropagation()}

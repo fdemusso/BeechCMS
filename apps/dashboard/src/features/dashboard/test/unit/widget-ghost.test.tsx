@@ -4,10 +4,10 @@
 
 import { describe, it, expect } from "vitest"
 import { render, screen } from "@testing-library/react"
-import type { DashboardWidgetInstance } from "@beechcms/core"
+import { CORE_WIDGET_CONTRACTS, isCoreWidgetAvailable, type DashboardWidgetInstance } from "@beechcms/core"
 import "@/features/dashboard/registry/builtin-widgets"
 import { WidgetGhost } from "@/features/dashboard/builder/ghosts/widget-ghost"
-import { pieShares, seededSeries, widgetNeedsSetup } from "@/features/dashboard/builder/ghosts/ghost-utils"
+import { pieShares, seededSeries } from "@/features/dashboard/builder/ghosts/ghost-utils"
 
 const widget = (over: Partial<DashboardWidgetInstance> & Pick<DashboardWidgetInstance, "type">): DashboardWidgetInstance => ({
   id: "w1",
@@ -74,13 +74,19 @@ describe("WidgetGhost", () => {
     expect(screen.getByText("articles")).toBeInTheDocument()
   })
 
-  it("flags a seed-bound widget whose seed has not been picked", () => {
-    const unpicked = widget({ type: "core/data-table", config: { seedSlug: "" } })
+  it.each([
+    ["needs-setup", "Needs setup"],
+    ["invalid", "Not configured correctly"],
+  ] as const)("tags a widget in the %s state", (status, label) => {
+    render(<WidgetGhost widget={widget({ type: "core/data-table", config: { seedSlug: "" } })} status={status} />)
 
-    render(<WidgetGhost widget={unpicked} />)
+    expect(screen.getByText(label)).toBeInTheDocument()
+  })
 
-    expect(widgetNeedsSetup(unpicked)).toBe(true)
-    expect(screen.getByText("Needs setup")).toBeInTheDocument()
+  it.each(Object.keys(CORE_WIDGET_CONTRACTS).filter(isCoreWidgetAvailable))("shows the tag of a broken %s", (type) => {
+    render(<WidgetGhost widget={widget({ type })} status="invalid" />)
+
+    expect(screen.getByText("Not configured correctly")).toBeInTheDocument()
   })
 
   it("draws a note with its real text", () => {

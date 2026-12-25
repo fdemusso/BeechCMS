@@ -8,6 +8,8 @@
 
 > **Listable**&lt;`TRow`&gt; = `object`
 
+Wire body of a list response from the Public API. The client unwraps it: it is not what `list()` returns.
+
 ## Type Parameters
 
 ### TRow

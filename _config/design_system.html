@@ -201,7 +201,7 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 <tr><td>Active sidebar item</td><td><code>bg-sidebar-active</code></td><td><code>bg-primary/10</code></td></tr>
 <tr><td>Avatar fallback</td><td><code>bg-category text-category-foreground</code></td><td><code>bg-primary</code></td></tr>
 <tr><td>Modal backdrop</td><td><code>bg-scrim</code></td><td><code>bg-black/10</code>, <code>bg-black/30</code></td></tr>
-<tr><td>Focus ring</td><td><code>focus-visible:border-ring focus-visible:ring-ring/50</code></td><td><code>ring-blue-500</code></td></tr>
+<tr><td>Focus ring</td><td><code>focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30</code></td><td><code>ring-blue-500</code></td></tr>
 <tr><td>Caption, metadata, table header text</td><td><code>text-xs</code></td><td><code>text-[10px]</code>, <code>text-[11px]</code></td></tr>
 <tr><td>Working text: rows, forms, buttons, navigation</td><td><code>text-sm</code></td><td><code>text-[13px]</code>, <code>text-[0.8rem]</code></td></tr>
 <tr><td>Long text, descriptions, rich text</td><td><code>text-base</code></td><td><code>text-[15px]</code></td></tr>
@@ -527,7 +527,7 @@ th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);ver
 
 <div class="comp" data-availability="exists"><h3>Overlays <span class="tag exists">exists</span></h3>
 <ul>
- <li><code>Dialog</code>: a short form or a focused task. <code>Sheet</code>: a side panel for details or a longer form. Both sit on <code>bg-scrim</code>.</li>
+ <li><code>Dialog</code>: a short form or a focused task. <code>Sheet</code>: a side panel for details or a longer form. Both sit on <code>bg-scrim</code>. The footer is just the buttons at the bottom right: no background and no divider of its own.</li>
  <li><code>ConfirmDialog</code> (<code>@/components/ui/confirm-dialog</code>) wraps <code>AlertDialog</code>: props <code>open</code>, <code>onOpenChange</code>, <code>title</code>, <code>description</code>, <code>confirmVariant</code>, <code>onConfirm</code>. Use <code>confirmVariant="destructive"</code> for irreversible actions.</li>
  <li><code>Popover</code> for rich floating content, <code>DropdownMenu</code> for a list of actions, <code>Tooltip</code> for a name on an icon or a short hint. A tooltip never holds an action.</li>
 </ul></div>

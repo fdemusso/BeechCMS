@@ -8,14 +8,7 @@ export interface DemoEntryFixture {
   data: Record<string, unknown>
 }
 
-const nowSec = Math.floor(Date.now() / 1000)
 const DAY = 86400
-
-const t_c01 = nowSec - 25 * DAY
-const t_c02 = nowSec - 18 * DAY
-const t_c03 = nowSec - 12 * DAY
-const t_c04 = nowSec - 6 * DAY
-const t_c05 = nowSec - 1 * DAY
 
 function toIsoDate(sec: number): string {
   return new Date(sec * 1000).toISOString().split('T')[0]
@@ -762,7 +755,7 @@ const DEMO_TICKET_FIXTURES: DemoEntryFixture[] = [
   },
 ]
 
-const DEMO_CHANGELOG_FIXTURES: DemoEntryFixture[] = [
+const changelogFixtures = (nowSec: number): DemoEntryFixture[] => [
   {
     id: 'ch100000-0000-4000-8000-000000000001',
     slug: 'v2-4-0-context-aware-privacy',
@@ -810,10 +803,16 @@ const DEMO_ARTICOLI_FIXTURES: DemoEntryFixture[] = [
   },
 ]
 
-export const DEMO_FIXTURES_BY_SEED_SLUG: Record<string, DemoEntryFixture[]> = {
-  clienti: DEMO_CLIENTI_FIXTURES,
-  abbonamenti: DEMO_ABBONAMENTI_FIXTURES,
-  ticket: DEMO_TICKET_FIXTURES,
-  changelog: DEMO_CHANGELOG_FIXTURES,
-  articoli: DEMO_ARTICOLI_FIXTURES,
+/**
+ * The demo entries by seed slug, with their dates relative to `nowSec` (Unix seconds). The caller reads the
+ * clock: a Worker answers 0 for `Date.now()` while a module loads, which dated the releases to 1969.
+ */
+export function demoFixturesBySeedSlug(nowSec: number): Record<string, DemoEntryFixture[]> {
+  return {
+    clienti: DEMO_CLIENTI_FIXTURES,
+    abbonamenti: DEMO_ABBONAMENTI_FIXTURES,
+    ticket: DEMO_TICKET_FIXTURES,
+    changelog: changelogFixtures(nowSec),
+    articoli: DEMO_ARTICOLI_FIXTURES,
+  }
 }

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { OPERATION_CATALOG } from '@beechcms/core'
 import { searchOperations, type OperationSearchOptions } from './catalog-search.js'
+import { SEARCH_DEFAULT_LIMIT } from './constants.js'
 
 const SIGNATURE_OPTIONS: OperationSearchOptions = { detail: 'signature', limit: 50, allowedScopes: null }
 
@@ -27,6 +28,37 @@ describe('searchOperations', () => {
     const download = hits.find(hit => hit.id === 'media.downloadUrl')
     expect(download?.pathParams).toEqual(['key'])
     expect(download?.docs?.startsWith('beechcms-docs://reference/')).toBe(true)
+  })
+
+  // The only way an agent learns these exist: there is no dedicated MCP tool for entry templates.
+  it.each([
+    ['list the templates of a seed', 'entrytemplates.list'],
+    ['create an entry template', 'entrytemplates.create'],
+    ['read an entry template', 'entrytemplates.get'],
+    ['update entry template', 'entrytemplates.update'],
+    ['delete entry template', 'entrytemplates.delete'],
+    ['prefill from template', 'entrytemplates.prefill'],
+    ['create entry from template', 'entrytemplates.createEntry'],
+  ])('the query "%s" finds %s with its SDK method', (query, id) => {
+    const hits = searchOperations(query, { detail: 'signature', limit: SEARCH_DEFAULT_LIMIT, allowedScopes: null })
+
+    expect(hits.find(hit => hit.id === id)?.sdk).toBe(`beech.${id}`)
+  })
+
+  it.each(['template', 'templates', 'entry template'])('the query "%s" returns all seven entry template operations within the default limit', (query) => {
+    const hits = searchOperations(query, { detail: 'name', limit: SEARCH_DEFAULT_LIMIT, allowedScopes: null })
+
+    expect(hits.map(hit => hit.id).filter(id => id.startsWith('entrytemplates.')).sort()).toEqual([
+      'entrytemplates.create', 'entrytemplates.createEntry', 'entrytemplates.delete', 'entrytemplates.get',
+      'entrytemplates.list', 'entrytemplates.prefill', 'entrytemplates.update',
+    ])
+  })
+
+  it('layout.update shows the precondition and layout.get does not', () => {
+    const hits = searchOperations('dashboard layout', SIGNATURE_OPTIONS)
+
+    expect(hits.find(hit => hit.id === 'layout.update')?.precondition).toContain('{ ifMatch }')
+    expect(hits.find(hit => hit.id === 'layout.get')).not.toHaveProperty('precondition')
   })
 
   it('excluded operations never appear', () => {

@@ -134,7 +134,7 @@ Open **Settings → Access**. Three entries appear there, each gated by what you
 
 ### Create a role
 
-In **Roles → Create role**, give it a name, pick an **icon**, and tick permissions grouped as **Content** (`content:read`, `content:create`, `content:update`, `content:delete`) and **System** (`manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `view_analytics`).
+In **Roles → Create role**, give it a name, pick an **icon**, and tick permissions grouped as **Content** (`content:read`, `content:create`, `content:update`, `content:delete`), **Media** (`media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`) and **System** (`manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `view_analytics`).
 
 For a blog editor, `content:read` + `content:create` + `content:update` is enough. A permission you do not hold yourself is disabled in the form — you can never mint a role more powerful than you are.
 
@@ -283,6 +283,17 @@ npx beech setup:cloudflare
 
 ```bash
 npx beech deploy
+```
+
+### Create the first administrator
+
+A deployed Worker creates the first account only for someone who holds its `SETUP_TOKEN` secret. While no administrator exists, `beech deploy` run in a terminal stores a new token and prints a link such as `https://<your-worker>/admin/setup#token=...`. Open it: the wizard reads the token from the link.
+
+If no link was printed (CI, `npm run deploy`, or a URL the CLI could not read), set the secret yourself, then open `/admin/setup` and type the same value:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+npx wrangler secret put SETUP_TOKEN
 ```
 
 Your CMS API and embedded Admin Dashboard are now live worldwide on Cloudflare's global edge network with zero cold starts!

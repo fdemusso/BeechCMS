@@ -1,6 +1,6 @@
 {
   "name": "@beechcms/cli",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "type": "module",
   "bin": {
     "beech": "./bin/beech.mjs"
@@ -28,10 +28,10 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@beechcms/core": "workspace:^0.12.0",
+    "@beechcms/core": "workspace:^0.13.0",
     "@clack/prompts": "^1.8.1",
     "picocolors": "^1.1.1",
-    "wrangler": "^4.100.0"
+    "wrangler": "^4.177.0"
   },
   "devDependencies": {
     "@beechcms/api-client": "workspace:^0.1.0",

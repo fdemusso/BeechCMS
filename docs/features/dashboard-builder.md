@@ -54,13 +54,34 @@ A widget in the builder is a **ghost**: inert, data-less, shaped like the card t
 - Real text where it is free: the title (or the user's override), the note widget's content. A note has no
   card on the dashboard and has none here.
 - The **bound seed** is a tag in the header; a seed-bound widget whose seed is not picked yet shows an amber
-  "Needs setup" tag.
+  "Needs setup" tag, and one with options that fail validation a red "Not configured correctly" tag.
 - **Variation is deterministic**: widths and heights come from the widget id (`seededSeries`), not
   `Math.random`. The drag overlay therefore draws exactly the original, and re-ordering never reshuffles
   skeletons. (The entry builder's text ghosts are random per mount; there the overlay differs slightly.)
 - `WidgetGhost` is memoised on exactly what it draws (`ghostKey`), because the builder clones the whole draft on
   every change and widget objects never keep their identity.
 - A widget whose `minColumnSpan` exceeds its column's span shows an amber hint (not blocking).
+
+## Invalid widgets
+
+A built-in widget has one contract in `@beechcms/core`: its options, and the fields of its content type each option
+may name. The server, the builder and the dashboard all check against it.
+
+- On the dashboard, a widget whose stored options fail the check shows an error **in place of the widget**: its
+  title, "Needs setup" (an option is missing) or "Not configured correctly", and up to three reasons. The other
+  widgets render normally. Nothing is replaced by the widget's default options.
+- In the builder the ghost carries the same tag, the settings sheet lists the reasons above the options, and **Save**
+  is refused with a message naming the first such widget. Fix the widget or remove it.
+- A widget becomes invalid without anyone editing it when a field or option it names is renamed or removed.
+- Changing a widget's content type clears the options that name fields of the previous one, filters included.
+
+## Filters and columns
+
+The number and table widgets can be limited to some entries, for example "stock below the minimum" or "expires within 7 days". Once a content type is chosen, their settings list **Filters**: a field, a condition, and what to compare it with (a fixed value, a day relative to today, or another field of the entry). Every filter must match. The rules are in [Filters](/reference/widget-api#filters).
+
+A number also has its **Time window**, which counts only entries created in that period: set it to all time when the number should count every matching entry, as the table does.
+
+The columns of a table are picked with checkboxes and shown in the order in which they were checked; with none checked, the table shows its first four fields.
 
 ## Widget block interactions
 

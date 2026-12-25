@@ -12,6 +12,14 @@ a human title, when it was last touched, and who touched it.
 
 ## Properties
 
+### hasPendingChanges
+
+> **hasPendingChanges**: `boolean`
+
+True when a saved draft waits on the entry; false for an entry that was simply never published.
+
+***
+
 ### id
 
 > **id**: `string`

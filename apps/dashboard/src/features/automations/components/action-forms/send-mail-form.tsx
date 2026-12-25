@@ -61,7 +61,7 @@ export function SendMailForm({ index }: SendMailFormProps) {
           {...register(`actions.${index}.body_template` as any)}
           rows={4}
           placeholder={t('automations.actions.mailBody.placeholder', { example: '{{title}}' })}
-          className="w-full rounded-control border border-input bg-background px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="w-full rounded-control border border-input bg-background px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         {actionErrors?.body_template && (
           <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.body_template.message)}</p>

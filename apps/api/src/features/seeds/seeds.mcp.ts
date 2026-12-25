@@ -15,6 +15,7 @@ import {
 } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import type { Env, Variables } from '../../types'
+import { findUniqueViolations, uniqueViolationMessage, uniqueViolationProblem } from '../../shared/seeds/unique-check'
 import { SLUG_RE, parseJsonObject, rejectMalformedBranches, actorFromContext, relationChangeReasons } from './seeds.helpers'
 
 /**
@@ -144,13 +145,19 @@ mcpApp.post('/:slug/mcp-plan', async (context) => {
     ? await schemaMutator.getColumns(`content_${slug}_drafts`)
     : null
 
+  // Data the DDL cannot be built over is reported here, so the plan never promises an apply that fails.
+  if (!issues.some(i => i.fatal)) {
+    const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, storedDef)
+    if (violations.length > 0) issues.push({ fatal: true, messages: violations.map(uniqueViolationMessage) })
+  }
+
   let statements: string[] = []
   let ftsRebuildNeeded = false
   if (blockedReasons.length === 0 && !issues.some(i => i.fatal)) {
     if (existingCols === null) {
       statements = planCreateSeed(candidate)
     } else {
-      const plan = planExtendSeed(candidate, existingCols, existingDraftCols)
+      const plan = planExtendSeed(candidate, existingCols, existingDraftCols, storedDef)
       statements = plan.statements
       ftsRebuildNeeded = plan.ftsRebuildNeeded
     }
@@ -265,12 +272,14 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
   const existingDraftCols = candidate.allowDrafts
     ? await schemaMutator.getColumns(`content_${slug}_drafts`)
     : null
+  const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, storedDef)
+  if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
   let ddl: string[]
   let ftsRebuildNeeded = false
   if (existingCols === null) {
     ddl = planCreateSeed(candidate)
   } else {
-    const plan = planExtendSeed(candidate, existingCols, existingDraftCols)
+    const plan = planExtendSeed(candidate, existingCols, existingDraftCols, storedDef)
     ddl = plan.statements
     ftsRebuildNeeded = plan.ftsRebuildNeeded
   }

@@ -29,6 +29,7 @@ import { repositoryMiddleware } from './middleware/repository.middleware'
 import { publicAuthRoutes, protectedRoutes } from './routes'
 import { seedRegistryMiddleware } from './middleware/seed-registry.middleware'
 import { storageMiddleware } from './middleware/storage.middleware'
+import { mediaGrantMiddleware, mediaReferenceDrainMiddleware } from './middleware/media-access.middleware'
 import { InMemorySeedRepository } from './shared/db/repositories/in-memory-seed.repository'
 import { authProvidersMiddleware } from './middleware/auth-providers.middleware'
 import { rateLimiterMiddleware } from './middleware/rate-limit.middleware'
@@ -144,6 +145,8 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
   }))
 
   app.use('*', queueMiddleware(config.jobs ?? {}))
+  // After a write, recompute which files the written entries make public (see media-access.middleware.ts).
+  app.use('*', mediaReferenceDrainMiddleware())
 
   app.use('*', authProvidersMiddleware(config.authProviders))
   app.use('*', rateLimiterMiddleware(config.rateLimiterRegistry ? { registry: config.rateLimiterRegistry } : undefined))
@@ -185,7 +188,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
         return null
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key'],
+      allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key', 'X-Setup-Token'],
       credentials: true,
     })(context, next)
   })
@@ -236,6 +239,8 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
   // subject, the OAuth scope gate has already refused off-limits tokens, and this
   // decides what the subject may do on the scope named by the route.
   apiProtected.use('*', permissionMiddleware())
+  // Grants for private files in responses, none in stored bodies. Before the intent gate, which stores the body.
+  apiProtected.use('*', mediaGrantMiddleware())
   // Order is load-bearing: after RBAC (an intent is only stored for something the user may do), before the routes.
   apiProtected.use('*', agentIntentGate({ dispatch: async (request, env, executionCtx) => app.fetch(request, env, executionCtx) }))
 
@@ -265,6 +270,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
 
     protectedRouter.use('*', authMiddleware())
     protectedRouter.use('*', requireActiveAccount())
+    protectedRouter.use('*', mediaGrantMiddleware())
 
     config.customRoutes({ publicRouter, protectedRouter })
 
@@ -292,7 +298,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     // ASSETS returns an immutable Response — wrap it to inject security headers
     const headers = new Headers(assetResponse.headers)
     headers.set('Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; connect-src 'self' http: https:; frame-ancestors 'none'"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; media-src 'self' http: https:; connect-src 'self' http: https:; frame-ancestors 'none'"
     )
     headers.set('X-Frame-Options', 'DENY')
     headers.set('X-Content-Type-Options', 'nosniff')

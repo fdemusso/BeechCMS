@@ -130,8 +130,33 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
       if (op === "orphans" && count !== null) {
         return { label, tone, title: t("settings.activity.orphans", { count }), detail: null }
       }
+      const name = text(details.name)
+      if (op === "move" && count !== null) {
+        return {
+          label, tone, title: t("settings.activity.mediaMoved", { count }),
+          detail: name ?? t("settings.activity.mediaRoot"),
+        }
+      }
+      if (op === "bulk_delete" && count !== null) {
+        const forced = typeof details.forced === "number" ? details.forced : 0
+        return {
+          label, tone, title: t("settings.activity.mediaDeleted", { count }),
+          detail: forced > 0 ? t("settings.activity.detail.mediaForced", { count: forced }) : null,
+        }
+      }
+      if (op === "rename") {
+        const previous = text(details.previous)
+        return {
+          label, tone, title: name ?? entry.entity_id,
+          detail: previous ? t("settings.activity.detail.renamedFrom", { name: previous }) : null,
+        }
+      }
+      if (op?.startsWith("folder_")) {
+        return { label, tone, title: name ?? entry.entity_id, detail: join([entityLabel, opLabel]) }
+      }
       const size = typeof details.size === "number" ? formatBytes(details.size) : null
-      return { label, tone, title: text(details.name) ?? entry.entity_id, detail: join([entityLabel, size]) }
+      const wasInUse = details.forced === true ? t("settings.activity.detail.wasInUse") : null
+      return { label, tone, title: name ?? entry.entity_id, detail: join([entityLabel, size, wasInUse]) }
     }
 
     case "seed":
@@ -166,6 +191,7 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
     case "role":
     case "automation":
     case "view":
+    case "entry_template":
       return { label, tone, title: text(details.name) ?? text(details.title) ?? entry.entity_id, detail: join([entityLabel, opLabel, entry.entity_slug]) }
 
     case "user":

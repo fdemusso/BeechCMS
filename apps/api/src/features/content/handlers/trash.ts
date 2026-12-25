@@ -7,11 +7,12 @@ import type { z } from 'zod'
 import { EntryNotFoundError, resolveRetentionDays, type ActorContext } from '@beechcms/core'
 import { toEntryEnvelope } from '../../../shared/policies/apply-policies'
 import { deleteR2Objects } from '../../../shared/storage/upload'
+import { withoutReferencedMedia } from '../../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { parsePositiveInt } from '../../../shared/utils/query-utils'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
-import { publicProblem } from '../../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { logContentActivity, dispatchContentAutomation, handleContentDatabaseError } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
@@ -125,7 +126,9 @@ export async function bulkRestoreHandler(context: BulkIdsContext<'/:slug/trash/b
 
   const failedProblems = failed.map(({ id, reason }) => ({
     id,
-    problem: { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-restore-error', detail: reason },
+    problem: reason.startsWith('unique-conflict:')
+      ? uniqueConflictProblem(reason.slice('unique-conflict:'.length))
+      : { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-restore-error', detail: reason },
   }))
 
   return context.json({ succeeded, failed: failedProblems }, 200)
@@ -142,14 +145,17 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
     logActivity(context, { action: 'purge', entityType: 'content', entityId: seed.slug, entitySlug: seed.slug, details: { op: 'bulk', count: succeeded.length } })
   }
 
-  const cdnUrl = context.env.MEDIA_CDN_URL
-  const allKeys = rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl))
-  if (allKeys.length > 0) {
-    await deleteR2Objects(context, allKeys).catch((error) => {
-      if (context.env.ENV !== 'production') {
-        console.warn('R2 cleanup on bulk purge failed (orphaned files):', error)
-      }
-    })
+  try {
+    // The guard scans after bulkPurge committed, so a file shared only among the purged rows is deleted.
+    const allKeys = await withoutReferencedMedia(
+      rows.flatMap((row) => extractMediaKeysFromData(seed, row)),
+      context.get('mediaUsageRepository'),
+    )
+    if (allKeys.length > 0) await deleteR2Objects(context, allKeys)
+  } catch (error) {
+    if (context.env.ENV !== 'production') {
+      console.warn('R2 cleanup on bulk purge failed (orphaned files):', error)
+    }
   }
 
   const failedProblems = failed.map(({ id, reason }) => ({

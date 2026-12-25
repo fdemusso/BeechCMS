@@ -3,6 +3,7 @@
 
 import type { ActorContext, Branch, DataClassification, Seed } from '../types.js'
 import { isLocaleDictionary, isLocalizedBranch } from '../localization/localization.js'
+import { isCompositeBranch } from '../validation/composite-branch.js'
 import { timingSafeEqual } from '../../webhooks/webhook-crypto.js'
 
 /**
@@ -101,9 +102,10 @@ export function resolveClassification(branch: Branch): ResolvedClassification {
  * @param branch - The seed branch definition to inspect.
  * @returns Complete required policies object for the branch.
  */
-export function resolvePolicies(branch: Branch): Required<NonNullable<Branch['policies']>> {
+// `unique` is left out: it is a storage constraint with no default to resolve, read from the branch itself.
+export function resolvePolicies(branch: Branch): Required<Omit<NonNullable<Branch['policies']>, 'unique'>> {
   const resolved = resolveClassification(branch)
-  const isRepeater = branch.type === 'repeater'
+  const isComposite = isCompositeBranch(branch)
   const isEncryptedOrHashed = resolved.storage !== 'plain'
 
   const defaultVisibility = resolved.authVisibility
@@ -113,9 +115,9 @@ export function resolvePolicies(branch: Branch): Required<NonNullable<Branch['po
   // Concealed values must not be queryable: filter/sort/search leak them
   const isConcealed = visibility === 'hidden' || visibility === 'masked'
 
-  const defaultFilter = branch.policies?.filter ?? (isRepeater || resolved.storage === 'hash' ? false : !isConcealed)
-  const defaultSort = branch.policies?.sort ?? (isRepeater || isEncryptedOrHashed ? false : !isConcealed)
-  const defaultSearch = branch.policies?.search ?? (isRepeater || isEncryptedOrHashed ? false : !isConcealed)
+  const defaultFilter = branch.policies?.filter ?? (isComposite || resolved.storage === 'hash' ? false : !isConcealed)
+  const defaultSort = branch.policies?.sort ?? (isComposite || isEncryptedOrHashed ? false : !isConcealed)
+  const defaultSearch = branch.policies?.search ?? (isComposite || isEncryptedOrHashed ? false : !isConcealed)
 
   // publicEdit default: true for public fields (unless public: false), false for confidential/internal/restricted
   const defaultPublicEdit = resolved.classification === 'public'
@@ -154,6 +156,16 @@ function maskValue(branch: Branch, value: unknown): unknown {
 }
 
 const SYSTEM_FIELDS = new Set(['id', 'slug', 'status', 'created_at', 'updated_at', 'version', 'has_pending_draft'])
+
+/**
+ * True when a public (anonymous) caller receives the branch's value, in clear or masked. The single rule behind
+ * {@link filterEntryForActor} for a public actor and behind which stored files are public (`media-access.ts`).
+ */
+export function isBranchVisibleToPublic(branch: Branch): boolean {
+  if (resolveClassification(branch).publicVisibility === 'hidden') return false
+  if (branch.policies?.public === false) return false
+  return branch.policies?.visibility !== 'hidden'
+}
 
 /**
  * Filters entry payload fields based on the caller's {@link ActorContext} and branch classification tier.
@@ -202,8 +214,7 @@ export function filterEntryForActor(
 
     // Public actor check
     if (isPublicActor) {
-      if (resolved.publicVisibility === 'hidden') continue
-      if (branch.policies?.public === false) continue
+      if (!isBranchVisibleToPublic(branch)) continue
     } else {
       // Authenticated actor check
       if (resolved.authVisibility === 'hidden') continue

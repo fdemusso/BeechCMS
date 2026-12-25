@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Seed } from '@beechcms/core'
 import { resolveVarAccess } from './var-access-resolver'
-import { parseTemplateKey } from './template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 import { materializeCollection } from '../executors/set-variable.executor'
 
 const SEED = {

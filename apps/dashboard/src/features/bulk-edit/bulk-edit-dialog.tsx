@@ -4,7 +4,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { isLocalizedBranch, resolvePolicies } from "@beechcms/core"
+import { carriesLocalizedContent, isEffectivelyEmpty, resolvePolicies } from "@beechcms/core"
 import type { Seed, Branch } from "@beechcms/core"
 
 import {
@@ -17,15 +17,14 @@ import { useBulkUpdate } from "@/features/content-management"
 import type { BulkMultiRelMode, BulkFieldValue } from "@/features/content-management"
 
 import {
-  BulkEditPickStep,
-  BulkEditValueStep,
+  BulkEditFormStep,
   BulkEditConfirmStep,
   BulkEditExecutingStep,
   BulkEditResultStep,
 } from "./bulk-edit-steps"
 
 /** Step identifiers representing the states of the bulk edit wizard. */
-type Step = "pick" | "edit" | "confirm" | "executing" | "result"
+type Step = "edit" | "confirm" | "executing" | "result"
 
 /** Properties for the {@link BulkEditDialog} component. */
 interface BulkEditDialogProps {
@@ -37,8 +36,8 @@ interface BulkEditDialogProps {
   seed: Seed
   /** List of entry IDs selected for bulk editing. */
   selectedIds: string[]
-  /** Optional display names for selected entries to show in the confirmation step. */
-  sampleLabels?: string[]
+  /** Display names by entry id; an id without one is shown as is. */
+  entryLabels?: Readonly<Record<string, string>>
 }
 
 /**
@@ -55,11 +54,11 @@ function isMultiRelBranch(branch: Branch): boolean {
  * Checks if a schema branch can be bulk edited based on its visibility and privacy policies.
  *
  * @param branch - The schema branch definition to inspect.
- * @returns True if the branch is visible, not encrypted, and not localized.
+ * @returns True if the branch is visible, not encrypted, and holds no localized content.
  */
 function isBulkEditable(branch: Branch): boolean {
-  // The API refuses localized fields in bulk edit (it cannot merge one value into every locale).
-  if (isLocalizedBranch(branch)) return false
+  // The API refuses localized fields and sub-fields in bulk edit (it cannot merge one value into every locale).
+  if (carriesLocalizedContent(branch)) return false
   const { visibility, privacy } = resolvePolicies(branch)
   if (visibility === "hidden") return false
   if (privacy !== "plain") return false
@@ -68,8 +67,8 @@ function isBulkEditable(branch: Branch): boolean {
 
 /**
  * BulkEditDialog component.
- * Provides a wizard to select a field, configure the new value (or relation changes),
- * confirm the selected entry IDs, and execute bulk update operations with progress monitoring.
+ * Provides a form to select a field and its new value (or relation changes),
+ * a confirmation that states the change and the entries, and execute bulk update operations with progress monitoring.
  *
  * @param props - Component properties conforming to {@link BulkEditDialogProps}.
  */
@@ -78,10 +77,10 @@ export function BulkEditDialog({
   onOpenChange,
   seed,
   selectedIds,
-  sampleLabels,
+  entryLabels,
 }: BulkEditDialogProps) {
   const { t: translate } = useTranslation()
-  const [step, setStep] = React.useState<Step>("pick")
+  const [step, setStep] = React.useState<Step>("edit")
   const [selectedAlias, setSelectedAlias] = React.useState<string>("")
   const [multiMode, setMultiMode] = React.useState<BulkMultiRelMode>("replace")
   const [fieldValue, setFieldValue] = React.useState<unknown>(null)
@@ -97,7 +96,7 @@ export function BulkEditDialog({
   if (prevOpen !== open) {
     setPrevOpen(open)
     if (!open) {
-      setStep("pick")
+      setStep("edit")
       setSelectedAlias("")
       setFieldValue(null)
       setResult(null)
@@ -117,13 +116,18 @@ export function BulkEditDialog({
 
   const isMulti = selectedBranch ? isMultiRelBranch(selectedBranch) : false
 
-  const handlePickNext = () => {
-    if (!selectedAlias) return
-    setFieldValue(isMulti ? [] : null)
-    setStep("edit")
+  // A value belongs to the field it was typed for: switching field starts it over.
+  const handleFieldChange = (alias: string) => {
+    const branch = seed.branches.find((candidate) => candidate.alias === alias)
+    setSelectedAlias(alias)
+    setMultiMode("replace")
+    setFieldValue(branch && isMultiRelBranch(branch) ? [] : null)
   }
 
-  const handleEditNext = () => setStep("confirm")
+  const isValueEmpty = selectedBranch ? isEffectivelyEmpty(fieldValue, selectedBranch.type) : true
+  // Adding or removing nothing changes nothing; replacing with nothing clears, which the confirm step says.
+  const canReview = !!selectedBranch && !(isMulti && multiMode !== "replace" && isValueEmpty)
+  const labelFor = (id: string) => entryLabels?.[id] ?? id
 
   const handleConfirm = async () => {
     if (!selectedBranch) return
@@ -147,54 +151,51 @@ export function BulkEditDialog({
         updated: 0,
         failed: selectedIds.map((id) => ({
           id,
-          problem: { status: 500, type: "error", detail: "Request failed" },
+          problem: { status: 500, type: "error", detail: translate("bulkEdit.requestFailed") },
         })),
       })
     }
     setStep("result")
   }
 
-  const sampleList = sampleLabels?.slice(0, 5) ?? selectedIds.slice(0, 5)
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+    <Dialog
+      open={open}
+      // Closing mid-request would drop the result the user has to see.
+      onOpenChange={(next) => {
+        if (next || step !== "executing") onOpenChange(next)
+      }}
+    >
+      <DialogContent className="max-w-lg" showCloseButton={step !== "executing"}>
         <DialogHeader>
           <DialogTitle>
             {translate("bulkEdit.title", { count: selectedIds.length })}
           </DialogTitle>
         </DialogHeader>
 
-        {/* Step 1 — Field picker */}
-        {step === "pick" && (
-          <BulkEditPickStep
-            selectedAlias={selectedAlias}
-            onSelectedAliasChange={setSelectedAlias}
+        {step === "edit" && (
+          <BulkEditFormStep
             editableBranches={editableBranches}
-            onCancel={() => onOpenChange(false)}
-            onNext={handlePickNext}
-          />
-        )}
-
-        {/* Step 2 — Value editor */}
-        {step === "edit" && selectedBranch && (
-          <BulkEditValueStep
             selectedBranch={selectedBranch}
+            onSelectedAliasChange={handleFieldChange}
             isMulti={isMulti}
             multiMode={multiMode}
             onMultiModeChange={setMultiMode}
             fieldValue={fieldValue}
             onFieldValueChange={setFieldValue}
-            onBack={() => setStep("pick")}
-            onNext={handleEditNext}
+            canContinue={canReview}
+            onCancel={() => onOpenChange(false)}
+            onNext={() => setStep("confirm")}
           />
         )}
 
-        {/* Step 3 — Confirmation */}
-        {step === "confirm" && (
+        {step === "confirm" && selectedBranch && (
           <BulkEditConfirmStep
-            selectedIds={selectedIds}
-            sampleList={sampleList}
+            branch={selectedBranch}
+            mode={isMulti ? multiMode : null}
+            value={fieldValue}
+            isValueEmpty={isValueEmpty}
+            entries={selectedIds.map((id) => ({ id, label: labelFor(id) }))}
             onBack={() => setStep("edit")}
             onConfirm={handleConfirm}
             isPending={isPending}
@@ -209,6 +210,7 @@ export function BulkEditDialog({
           <BulkEditResultStep
             result={result}
             selectedIds={selectedIds}
+            labelFor={labelFor}
             seedSlug={seed.slug}
             onClose={() => onOpenChange(false)}
           />

@@ -168,9 +168,8 @@ describe("builtin widget config panels", () => {
     expect(screen.getByText("Order by")).toBeInTheDocument()
     expect(screen.getByText("Order direction")).toBeInTheDocument()
 
-    const columnsInput = screen.getByPlaceholderText("Comma-separated column names (all if empty)")
-    await userEvent.type(columnsInput, "a")
-    expect(onConfigChange).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ["a"] }))
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Views" }))
+    expect(onConfigChange).toHaveBeenLastCalledWith(expect.objectContaining({ columns: ["views"] }))
   })
 
   it("core/text: renders content textarea and alignment select, updates content", async () => {

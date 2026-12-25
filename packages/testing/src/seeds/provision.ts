@@ -50,6 +50,15 @@ export async function resetSeedViews(db: D1Database): Promise<void> {
   }
 }
 
+/** Clears entry templates; D1 is isolated per test file, not per test. */
+export async function resetEntryTemplates(db: D1Database): Promise<void> {
+  try {
+    await db.prepare('DELETE FROM entry_templates').run()
+  } catch {
+    // Database migrated before 0051 (no entry_templates table): nothing to clear.
+  }
+}
+
 /**
  * Registers seeds in the `seeds` table (so seedRegistryMiddleware hydrates them from D1)
  * and materializes their physical storage via the engine's DDL planner.
@@ -122,4 +131,29 @@ export async function seedCanonicalEntries(
   }
 
   return seeded
+}
+
+let customRoleCounter = 0
+
+/**
+ * Creates a non-system role holding exactly `permissions` and assigns it to `userId` at `scope`.
+ * Returns the role id. Custom roles outlive a test, so a suite deletes `roles WHERE is_system = 0` in beforeEach.
+ */
+export async function grantCustomRole(
+  db: D1Database,
+  userId: string,
+  permissions: readonly string[],
+  scope = '*',
+): Promise<string> {
+  customRoleCounter += 1
+  const roleId = `custom-role-${customRoleCounter}`
+  await db.prepare('INSERT INTO roles (id, name) VALUES (?, ?)').bind(roleId, `Custom role ${customRoleCounter}`).run()
+  for (const permission of permissions) {
+    await db.prepare('INSERT INTO role_permissions (role_id, permission) VALUES (?, ?)').bind(roleId, permission).run()
+  }
+  await db
+    .prepare('INSERT INTO user_role_assignments (id, user_id, role_id, scope) VALUES (?, ?, ?, ?)')
+    .bind(`custom-ura-${customRoleCounter}`, userId, roleId, scope)
+    .run()
+  return roleId
 }

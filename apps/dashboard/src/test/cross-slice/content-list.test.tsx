@@ -17,6 +17,38 @@ const mockDeleteContent = vi.fn()
 const mockDeleteWithUndo = vi.fn()
 const mockToastSuccess = vi.fn()
 const mockToastError = vi.fn()
+const TEMPLATE_ID = "5c1e8a40-7d2b-4f63-9a0e-3b4d5c6e7f81"
+const TEMPLATE_PREFILL = {
+  values: { title: "Weekly digest" },
+  issues: [{ field: "count", message: "Expected number" }],
+  allValuesDiscarded: false,
+}
+const mockOpenNewTemplate = vi.fn()
+const mockDeleteTemplate = vi.fn()
+const mockApplyTemplate = vi.fn(
+  (_templateId: string, options?: { onSuccess?: (prefill: typeof TEMPLATE_PREFILL) => void }) => {
+    options?.onSuccess?.(TEMPLATE_PREFILL)
+  }
+)
+
+// Without this mock the workspace's template list query would make a real fetch.
+vi.mock("@/features/entry-templates", () => ({
+  useEntryTemplates: () => ({
+    data: [{ id: TEMPLATE_ID, seedSlug: "posts", name: "Weekly digest", createdAt: 1, updatedAt: 1, updatedBy: "u" }],
+    isError: false,
+  }),
+  useApplyEntryTemplate: () => ({ mutate: mockApplyTemplate, isPending: false }),
+  useEntryTemplate: () => ({ data: undefined, isError: false }),
+  useSaveEntryTemplate: () => ({ save: vi.fn(), isPending: false }),
+  useDeleteEntryTemplate: () => ({ mutate: mockDeleteTemplate }),
+  useEntryTemplateEditorRoute: () => ({
+    open: false,
+    target: null,
+    openNew: mockOpenNewTemplate,
+    openEdit: vi.fn(),
+    close: vi.fn(),
+  }),
+}))
 
 vi.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
@@ -160,6 +192,9 @@ vi.mock("@/features/content-toolbar", async (importOriginal) => {
         <button onClick={() => props.onReorderViews?.([GALLERY_VIEW_ID, TABLE_VIEW_ID])}>reorder-views</button>
         <button onClick={() => props.onDeleteView?.(props.activeViewId)}>delete-view</button>
         <button onClick={props.onCreate}>create-entry</button>
+        <button onClick={() => props.templateMenu?.onApply(TEMPLATE_ID)}>apply-template</button>
+        <button onClick={() => props.templateMenu?.onNewTemplate()}>new-template</button>
+        <button onClick={() => props.templateMenu?.onDelete(TEMPLATE_ID)}>delete-template</button>
         <button onClick={() => props.onSearchChange?.("ciao")}>search</button>
         <button onClick={() => props.onSortChange?.({ columnId: "title", desc: false })}>
           sort
@@ -288,6 +323,48 @@ describe("ContentListPage", () => {
     await waitFor(() => expect(mockFetchContentListServer).toHaveBeenCalled())
     fireEvent.click(screen.getByText("create-entry"))
     expect(mockNavigate).toHaveBeenCalledWith("/content/posts/create")
+  })
+
+  it("naviga alla create page con i valori e gli errori del template scelto", async () => {
+    renderWithProviders(<ContentListPage />)
+    await waitFor(() => expect(mockFetchContentListServer).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByText("apply-template"))
+
+    expect(mockApplyTemplate).toHaveBeenCalledWith(TEMPLATE_ID, expect.any(Object))
+    expect(mockNavigate).toHaveBeenCalledWith("/content/posts/create", {
+      state: { defaultValues: TEMPLATE_PREFILL.values, fieldErrors: TEMPLATE_PREFILL.issues },
+    })
+  })
+
+  it("opens the template editor when New template is chosen", async () => {
+    renderWithProviders(<ContentListPage />)
+    await waitFor(() => expect(mockFetchContentListServer).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByText("new-template"))
+
+    expect(mockOpenNewTemplate).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks for confirmation before deleting a template", async () => {
+    renderWithProviders(<ContentListPage />)
+    await waitFor(() => expect(mockFetchContentListServer).toHaveBeenCalled())
+
+    fireEvent.click(screen.getByText("delete-template"))
+
+    expect(await screen.findByRole("button", { name: "Confirm" })).toBeInTheDocument()
+    expect(mockDeleteTemplate).not.toHaveBeenCalled()
+  })
+
+  it("deletes the template once the confirmation is accepted", async () => {
+    renderWithProviders(<ContentListPage />)
+    await waitFor(() => expect(mockFetchContentListServer).toHaveBeenCalled())
+    fireEvent.click(screen.getByText("delete-template"))
+    const confirmButton = await screen.findByRole("button", { name: "Confirm" })
+
+    fireEvent.click(confirmButton)
+
+    expect(mockDeleteTemplate).toHaveBeenCalledWith(TEMPLATE_ID)
   })
 
   it("salva la vista scelta in localStorage, per seed, quando l'utente la cambia", async () => {

@@ -209,7 +209,8 @@
       "dataTable": {
         "empty": {
           "title": "Aucune entrée",
-          "description": "Cette collection n’a pas encore d’entrées"
+          "description": "Cette collection n’a pas encore d’entrées",
+          "filteredDescription": "Aucune entrée ne correspond aux filtres"
         }
       },
       "mediaGallery": {
@@ -223,7 +224,14 @@
         "empty": {
           "title": "Aucun média"
         },
-        "emptyDesc": "Téléversez des fichiers pour les voir ici"
+        "emptyDesc": "Téléversez des fichiers pour les voir ici",
+        "deleteConfirm": {
+          "title": "Supprimer {{name}} définitivement ?"
+        },
+        "deleteConfirmDesc": "Le fichier est retiré du stockage et ne peut pas être récupéré.",
+        "deleted": "{{name}} supprimé",
+        "inUse": "{{name}} est utilisé en ce moment et n'a pas été supprimé.",
+        "deleteFailed": "Impossible de supprimer le fichier. Réessayez."
       }
     },
     "widgetRegistry": {
@@ -329,7 +337,12 @@
       },
       "conflictDesc": "Un autre éditeur a enregistré le tableau de bord après que vous l’avez ouvert. Rechargez la dernière version, puis appliquez de nouveau vos modifications. Vos modifications non enregistrées seront perdues.",
       "save": {
-        "error": "Impossible d’enregistrer la mise en page du tableau de bord."
+        "error": "Impossible d’enregistrer la mise en page du tableau de bord.",
+        "invalidWidget": "Impossible d’enregistrer « {{title}} ». {{reason}}",
+        "moreWidgets_one": "{{count}} autre widget est à corriger.",
+        "moreWidgets_many": "{{count}} autres widgets sont à corriger.",
+        "moreWidgets_other": "{{count}} autres widgets sont à corriger.",
+        "moreWidgets": "{{count}} autres widgets sont à corriger."
       },
       "reset": "Réinitialiser",
       "resetDone": "Tableau de bord réinitialisé par défaut.",
@@ -448,9 +461,26 @@
         "color": "Couleur",
         "donut": "Style anneau",
         "limit": "Limite",
+        "systemColumns": {
+          "id": "ID"
+        },
+        "filters": {
+          "item": "Filtre {{number}}",
+          "itemPart": "Filtre {{number}} ({{part}})",
+          "condition": "Condition",
+          "compareWith": "Comparer avec",
+          "fixedValue": "Valeur fixe",
+          "relativeDay": "Jour par rapport à aujourd’hui",
+          "otherField": "Un autre champ",
+          "comparedField": "Champ de comparaison",
+          "day": "Jour",
+          "daysAfter": "Après aujourd’hui",
+          "daysBefore": "Avant aujourd’hui",
+          "dayCount": "Nombre de jours"
+        },
         "columns": {
           "label": "Colonnes",
-          "placeholder": "Noms de colonnes séparés par des virgules (toutes si vide)"
+          "hint": "Si vous n’en sélectionnez aucun, les quatre premiers champs sont affichés."
         },
         "pageSize": "Taille de page",
         "orderBy": {
@@ -481,7 +511,9 @@
           "left": "Gauche",
           "center": "Centre",
           "asc": "Croissant",
-          "desc": "Décroissant"
+          "desc": "Décroissant",
+          "true": "Vrai",
+          "false": "Faux"
         }
       },
       "warnPageLimit": "Un tableau de bord peut avoir au maximum 8 pages.",
@@ -489,6 +521,22 @@
       "warnColumnFull": "Cette colonne est pleine.",
       "column": {
         "drag": "Faites glisser pour déplacer la colonne"
+      }
+    },
+    "widgetConfig": {
+      "invalid": "Mal configuré",
+      "didYouMean": "Vouliez-vous dire « {{suggestion}} » ?",
+      "andMore_one": "et {{count}} autre",
+      "andMore_many": "et {{count}} autres",
+      "andMore_other": "et {{count}} autres",
+      "andMore": "et {{count}} autres",
+      "issues": {
+        "unknown_type": "Ce type de widget n’existe pas.",
+        "unknown_option": "{{option}} : ce widget n’a pas cette option.",
+        "missing_option": "{{option}} : une valeur est manquante.",
+        "invalid_value": "{{option}} : « {{received}} » n’est pas accepté.",
+        "unknown_column": "{{option}} : « {{received}} » n’est pas un champ de ce type de contenu.",
+        "unusable_column": "{{option}} : le champ « {{received}} » ne peut pas être utilisé ici."
       }
     }
   },
@@ -561,7 +609,7 @@
       "invitations": "Invitations",
       "roles": "Rôles",
       "usage": "Utilisation",
-      "orphans": "Fichiers orphelins",
+      "unused": "Fichiers inutilisés",
       "agentActions": "Actions d'agent en attente",
       "connectedApps": "Applications connectées",
       "twoFactor": "Authentification à deux facteurs"
@@ -606,50 +654,30 @@
       "files": {
         "label": "Fichiers stockés"
       },
-      "orphans": {
-        "label": "Fichiers orphelins",
-        "title": "Fichiers orphelins"
-      },
       "progress": {
         "label": "Part du quota gratuit ({{limit}})"
-      },
-      "file": {
-        "column": "Fichier"
-      },
-      "type": {
-        "column": "Type"
-      },
-      "size": {
-        "column": "Taille"
-      },
-      "select": {
-        "column": "Choisir"
-      },
-      "pages": {
-        "label": "Pages de fichiers orphelins"
-      },
-      "orphansList": {
-        "label": "Fichiers orphelins"
       },
       "usage": {
         "title": "Utilisation du stockage"
       },
       "usageDesc": "Espace occupé par les fichiers téléversés sur R2.",
-      "orphansDesc": "Fichiers téléversés qu’aucun champ fichier de contenu ne référence, ni en ligne ni en brouillon. Vérifiez avant de supprimer : un fichier peut encore servir ailleurs.",
       "fileCount": "{{count}} fichiers au total",
       "referenceVisual": "Cloudflare R2 n’a pas de limite de taille propre : {{limit}} est le quota gratuit mensuel de l’offre, utilisé ici comme référence. Au-delà, le stockage est facturé.",
-      "noOrphans": "Aucun fichier orphelin trouvé",
-      "orphanCount": "{{count}} fichiers orphelins",
-      "pageRange": "{{start}}–{{end}} sur {{total}}",
       "loadFailed": "Impossible de charger les informations de stockage",
-      "selectOrphan": "Sélectionner {{filename}}",
-      "deleteSelected": "Supprimer {{count}} sélectionnés",
-      "delete": {
-        "title": "Supprimer {{count}} fichiers définitivement ?"
+      "unused": {
+        "title": "Fichiers inutilisés",
+        "open": "Examiner les fichiers inutilisés"
       },
-      "deleteDesc": "Les fichiers sont retirés du stockage et ne peuvent pas être récupérés. Si un fichier sélectionné est de nouveau référencé ou n’est plus suivi, rien n’est supprimé.",
-      "deleted": "{{count}} fichiers supprimés",
-      "deleteFailed": "Impossible de supprimer les fichiers sélectionnés. La liste a été actualisée : vérifiez-la et réessayez."
+      "unusedDesc": "Les fichiers que rien n'utilise s'examinent et se suppriment dans la médiathèque, avec les mêmes vérifications que toute autre suppression.",
+      "exposure": {
+        "title": "Accès public",
+        "desc": "Indique si les fichiers privés peuvent être lus sans passer par BeechCMS.",
+        "exposed": {
+          "title": "Les fichiers privés sont accessibles publiquement",
+          "cause": "Le CDN ou le bucket derrière MEDIA_CDN_URL a servi un fichier privé sans URL signée (vérifié : {{key}}). Toute personne disposant du lien d’un fichier peut le lire.",
+          "remediation": "Faites pointer l’origine du CDN vers le Worker BeechCMS pour que les médias soient servis depuis MEDIA_CDN_URL/api/media/<key>, désactivez l’accès public au bucket (r2.dev et domaines personnalisés) puis purgez le cache du CDN."
+        }
+      }
     },
     "profile": {
       "info": {
@@ -816,6 +844,7 @@
         "automation": "Automatisation",
         "layout": "Mise en page du tableau de bord",
         "view": "Vue",
+        "entry_template": "Modèle d’entrée",
         "intent": "Action d'agent"
       },
       "ops": {
@@ -851,7 +880,13 @@
         "reject": "Rejetée",
         "mfa-enabled": "Authentification à deux facteurs activée",
         "mfa-disabled": "Authentification à deux facteurs désactivée",
-        "reauth": "Mot de passe confirmé"
+        "reauth": "Mot de passe confirmé",
+        "rename": "Renommé",
+        "move": "Déplacé",
+        "bulk_delete": "Fichiers supprimés",
+        "folder_create": "Dossier créé",
+        "folder_update": "Dossier modifié",
+        "folder_delete": "Dossier supprimé"
       },
       "reasons": {
         "wrong-password": "Mot de passe incorrect",
@@ -862,12 +897,24 @@
       "orphans": "{{count}} fichiers orphelins",
       "detail": {
         "fields": "Champs : {{fields}}",
-        "resultStatus": "Résultat : HTTP {{status}}"
+        "resultStatus": "Résultat : HTTP {{status}}",
+        "renamedFrom": "Renommé depuis {{name}}",
+        "wasInUse": "était utilisé",
+        "mediaForced_one": "{{count}} était utilisé",
+        "mediaForced_other": "{{count}} étaient utilisés",
+        "mediaForced_many": "{{count}} étaient utilisés"
       },
       "sessionsRevoked": "autres sessions déconnectées",
       "scope": {
         "all": "Tout le contenu"
-      }
+      },
+      "mediaMoved_one": "{{count}} fichier déplacé",
+      "mediaMoved_other": "{{count}} fichiers déplacés",
+      "mediaMoved_many": "{{count}} fichiers déplacés",
+      "mediaDeleted_one": "{{count}} fichier supprimé",
+      "mediaDeleted_other": "{{count}} fichiers supprimés",
+      "mediaDeleted_many": "{{count}} fichiers supprimés",
+      "mediaRoot": "Racine de la médiathèque"
     },
     "security": {
       "sessions": {
@@ -1024,6 +1071,15 @@
       "placeholder": "Écrivez votre contenu ici...",
       "writeField": "Écrire {{field}}...",
       "selectDate": "Sélectionner une date",
+      "templateMode": {
+        "newTitle": "Nouveau modèle de {{label}}",
+        "editTitle": "Modifier le modèle de {{label}}",
+        "nameLabel": "Nom du modèle",
+        "nameRequired": "Donnez un nom au modèle",
+        "expressionsHint": "Les champs texte et date acceptent {{today}}, {{offset}} et {{now}}, remplis à l’utilisation du modèle.",
+        "datePlaceholder": "Une date, ou {{example}}",
+        "save": "Enregistrer le modèle"
+      },
       "pendingDraftNotice": "Cette entrée a un brouillon en attente.",
       "draftModeNotice": "Modification du brouillon en attente : les changements ne seront en ligne qu’après publication.",
       "saveDraft": "Enregistrer le brouillon",
@@ -1216,7 +1272,13 @@
       "moreOptions": "Modèles",
       "templates": {
         "title": "Modèles pour {{label}}",
-        "description": "Créez un modèle d’entrée réutilisable pour ce type de contenu."
+        "description": "Créez un modèle d’entrée réutilisable pour ce type de contenu.",
+        "emptyReadOnly": "Aucun modèle pour l’instant. Les personnes qui peuvent modifier ce type de contenu peuvent en créer.",
+        "loadFailed": "Impossible de charger les modèles",
+        "actions": "Actions pour {{name}}",
+        "edit": "Modifier le modèle",
+        "delete": "Supprimer le modèle",
+        "limitReached": "Ce type de contenu a déjà le maximum de {{max}} modèles."
       },
       "newTemplate": "Nouveau modèle",
       "missingPermission": "Vous n’avez pas la permission de créer des entrées ici"
@@ -1340,6 +1402,32 @@
       "groupBy": "Grouper",
       "ungroup": "Dégrouper",
       "conditionalColor": "Couleur conditionnelle"
+    }
+  },
+  "entryTemplates": {
+    "apply": {
+      "allValuesDiscarded": "Les valeurs de ce modèle ne correspondent plus à ce type de contenu : l’entrée démarre vide.",
+      "valuesLeftOut_one": "{{count}} valeur du modèle ne correspond plus à son champ et a été ignorée",
+      "valuesLeftOut_many": "{{count}} de valeurs du modèle ne correspondent plus à leurs champs et ont été ignorées",
+      "valuesLeftOut_other": "{{count}} valeurs du modèle ne correspondent plus à leurs champs et ont été ignorées",
+      "notFound": "Ce modèle n’existe plus.",
+      "failed": "Impossible d’appliquer le modèle"
+    },
+    "editor": {
+      "created": "Modèle créé",
+      "saved": "Modèle enregistré",
+      "nameTaken": "Un autre modèle de ce type de contenu porte déjà ce nom",
+      "nameInvalid": "Utilisez de 1 à {{max}} caractères",
+      "limitReached": "Ce type de contenu a déjà {{max}} modèles. Supprimez-en un pour en ajouter un autre.",
+      "dangerousContent": "Un champ contient du balisage non autorisé",
+      "saveFailed": "Impossible d’enregistrer le modèle",
+      "loadFailed": "Impossible d’ouvrir le modèle"
+    },
+    "delete": {
+      "confirmTitle": "Supprimer ce modèle ?",
+      "confirmDescription": "« {{name}} » est supprimé pour tout le monde. Les entrées créées à partir de lui restent telles quelles.",
+      "done": "Modèle supprimé",
+      "failed": "Impossible de supprimer le modèle"
     }
   },
   "notifications": {
@@ -1551,14 +1639,11 @@
     "contents": "Contenus",
     "drafts": "Brouillons",
     "contentGroup": "Contenu",
-    "createNew": "Créer",
     "scheduled": "Planifiés",
     "analytics": "Analyses",
     "studio": "Studio",
     "toggle": "Afficher/masquer la barre latérale",
-    "disabled": {
-      "createContent": "Vous ne pouvez pas créer de contenu ici"
-    }
+    "mediaLibrary": "Médiathèque"
   },
   "drafts": {
     "title": "Brouillons",
@@ -1573,14 +1658,29 @@
       "edit": "Modifier",
       "publish": "Publier",
       "discard": "Abandonner",
-      "create": "Nouveau brouillon"
+      "create": "Nouveau brouillon",
+      "compare": "Comparer les modifications"
     },
     "selectType": "Sélectionner le type de contenu",
     "empty": "Aucun brouillon en attente",
     "discardConfirm": "Abandonner ce brouillon ? Cette action est irréversible.",
     "published": "Brouillon publié",
     "discarded": "Brouillon abandonné",
-    "error": "Échec de l’action"
+    "error": "Échec de l’action",
+    "state": {
+      "pending": "Modifications en attente",
+      "neverPublished": "Jamais publié"
+    },
+    "compare": {
+      "title": "Modifications dans « {{title}} »",
+      "description": "Ce que la publication de ce brouillon changerait.",
+      "current": "Version actuelle",
+      "draft": "Brouillon",
+      "empty": "Vide",
+      "none": "Le brouillon est identique à la version actuelle."
+    },
+    "conflict": "L’entrée a changé après la création de ce brouillon, il ne peut donc pas être publié. Comparez les deux, puis abandonnez le brouillon pour repartir de la version actuelle.",
+    "missingPermission": "Autorisation manquante : {{permission}}"
   },
   "media": {
     "imageLink": "Lien de l’image",
@@ -1588,7 +1688,12 @@
     "errorNotImage": "Sélectionnez une image (JPG, PNG, WebP, GIF)",
     "errorHttps": "L’URL doit commencer par https://",
     "errorNotRenderable": "URL non affichable comme image",
-    "upload": "Téléverser un fichier"
+    "upload": "Téléverser un fichier",
+    "chooseFromLibrary": "Choisir dans la médiathèque",
+    "fileLink": "Lien du fichier",
+    "removeFile": "Retirer le fichier",
+    "errorNotAccepted": "Ce champ n'accepte pas ce type de fichier",
+    "errorTooLarge": "Le fichier dépasse la taille autorisée par ce champ"
   },
   "login": {
     "title": "Bon retour",
@@ -1601,6 +1706,7 @@
     "showPassword": "Afficher le mot de passe",
     "signingIn": "Connexion...",
     "forgotPassword": "Mot de passe oublié ?",
+    "tooManyAttempts": "Trop de tentatives de connexion. Patientez jusqu’à 15 minutes, ou choisissez « Mot de passe oublié ? » pour vous connecter tout de suite.",
     "mfa": {
       "title": "Code à deux facteurs",
       "desc": "Saisissez le code à 6 chiffres de votre application d'authentification.",
@@ -1910,7 +2016,16 @@
     "executing": "Mise à jour…",
     "successAll": "{{count}} entrées mises à jour",
     "successPartial": "{{updated}} sur {{total}} mises à jour. {{failed}} ont échoué.",
-    "downloadReport": "Télécharger le rapport d’échecs"
+    "downloadReport": "Télécharger le rapport d’échecs",
+    "apply_one": "Mettre à jour {{count}} entrée",
+    "apply_other": "Mettre à jour {{count}} entrées",
+    "apply_many": "Mettre à jour {{count}} entrées",
+    "field": "Champ",
+    "willClear": "Cela vide « {{field}} » dans toutes les entrées sélectionnées.",
+    "andMore_one": "…et {{count}} autre",
+    "andMore_other": "…et {{count}} autres",
+    "andMore_many": "…et {{count}} autres",
+    "requestFailed": "Échec de la requête"
   },
   "setup": {
     "title": "Bienvenue dans Beech CMS",
@@ -1938,6 +2053,16 @@
     "currency": {
       "label": "Devise",
       "placeholder": "Sélectionner la devise"
+    },
+    "token": {
+      "label": "Jeton de configuration",
+      "hint": "Le secret SETUP_TOKEN de ce déploiement. Le lien affiché par beech deploy le remplit.",
+      "required": "Saisissez le jeton de configuration.",
+      "invalid": "Le jeton de configuration est incorrect."
+    },
+    "tokenNotConfigured": {
+      "title": "La configuration est verrouillée",
+      "description": "Ce déploiement n'a pas de jeton de configuration. Exécutez beech deploy, ou wrangler secret put SETUP_TOKEN, puis rechargez la page."
     },
     "devAlert": {
       "title": "Environnement de développement détecté"
@@ -2070,6 +2195,11 @@
     "relation": {
       "moreItems": "{{count}} de plus"
     },
+    "group": {
+      "empty": "Aucun sous-champ",
+      "filledCount_one": "{{count}} champ rempli",
+      "filledCount_other": "{{count}} champs remplis"
+    },
     "repeater": {
       "addItem": "Ajouter un élément",
       "removeItem": "Retirer l’élément",
@@ -2198,6 +2328,7 @@
       "hint": "Aide",
       "hintPlaceholder": "Texte d’aide sous le champ",
       "issues": {
+        "subFields": "Sous-champs incomplets",
         "alias": "Alias invalide",
         "reserved": "Alias réservé",
         "duplicate": "Alias en double",
@@ -2215,6 +2346,7 @@
       "label": "Libellé",
       "labelPlaceholder": "Libellé du champ",
       "repeaterFields": "Champs du répéteur",
+      "groupFields": "Champs du groupe",
       "minItems": "Nombre minimal d’éléments",
       "maxItems": "Nombre maximal d’éléments",
       "addSubField": "Ajouter un champ",
@@ -2263,9 +2395,25 @@
         "label": "Localisé",
         "hint": "Les éditeurs remplissent ce champ une fois par langue de contenu. Gérez-les dans <languages>Langues du contenu</languages>."
       },
-      "localizedBlockedSubField": "Les sous-champs d’un répéteur ne peuvent pas être localisés.",
+      "localizedBlockedContainer": "Ce groupe ou répéteur est confidentiel ou restreint : ses sous-champs ne peuvent donc pas être localisés.",
       "localizedBlockedClassification": "Les champs confidentiels et restreints sont stockés chiffrés ou hachés : ils ne peuvent donc pas être localisés.",
-      "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut."
+      "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut.",
+      "localizedDisableWarningSubField": "Les traductions existantes restent stockées. Une entrée qui en contient ne peut pas être enregistrée tant que vous n'avez pas remplacé la valeur de ce sous-champ ou réactivé la localisation.",
+      "localizedSubFields": "Sous-champs localisés",
+      "unique": {
+        "label": "Unique",
+        "hint": "Deux entrées actives ne peuvent pas avoir la même valeur."
+      },
+      "defaultValue": {
+        "label": "Valeur par défaut",
+        "none": "Aucune",
+        "true": "Oui",
+        "false": "Non"
+      },
+      "textOptions": "Options de texte",
+      "minLength": "Longueur minimale",
+      "maxLength": "Longueur maximale",
+      "pattern": "Motif (expression régulière)"
     },
     "policies": {
       "classification": "Classification des données",
@@ -2349,6 +2497,34 @@
         "state": "Statut"
       }
     },
+    "presets": {
+      "title": "Groupes prêts à l’emploi",
+      "image": {
+        "name": "Image avec texte alternatif",
+        "description": "Une image avec son texte alternatif, sa légende et ses crédits",
+        "label": "Image principale",
+        "imageLabel": "Image",
+        "altLabel": "Texte alternatif",
+        "altHint": "Décrivez l’image pour les personnes qui ne peuvent pas la voir.",
+        "captionLabel": "Légende",
+        "creditsLabel": "Crédits"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titre, description et image de partage pour les moteurs de recherche",
+        "label": "SEO",
+        "titleLabel": "Titre",
+        "descriptionLabel": "Description",
+        "imageLabel": "Image de partage"
+      },
+      "cta": {
+        "name": "Bouton",
+        "description": "Le libellé d’un bouton et l’adresse qu’il ouvre",
+        "label": "Bouton",
+        "labelLabel": "Libellé",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Texte",
       "richtext": "Texte enrichi",
@@ -2359,7 +2535,8 @@
       "tags": "Tags",
       "file": "Fichier / Médias",
       "relation": "Relation",
-      "repeater": "Répéteur"
+      "repeater": "Répéteur",
+      "group": "Groupe"
     },
     "delete": {
       "title": "Supprimer « {{label}} » ?",
@@ -2435,6 +2612,7 @@
         "displayName": "ce champ est le nom affiché du type de contenu.",
         "displayNameLink": "Choisir un autre champ →",
         "repeater": "les champs répéteur ne peuvent pas changer de type.",
+        "group": "les champs groupe ne peuvent pas changer de type.",
         "multiRelation": "une relation multiple vit dans une table de jonction : il n’y a donc pas de colonne dont changer le type.",
         "localized": "ce champ est localisé. Désactivez d’abord la localisation, puis changez le type."
       },
@@ -2743,7 +2921,8 @@
       "morePermissions": "+{{count}} de plus",
       "moreRoles": "+{{count}} de plus",
       "groupContent": "Contenu",
-      "groupSystem": "Système"
+      "groupSystem": "Système",
+      "groupMedia": "Médias"
     },
     "invitations": {
       "description": "Invitations envoyées jusqu’ici et si elles ont été acceptées.",
@@ -2793,6 +2972,11 @@
       "manage_roles": "Gérer les rôles",
       "manage_layout": "Gérer la mise en page du tableau de bord",
       "manage_seeds": "Gérer les types de contenu",
+      "media:read": "Lire les médias",
+      "media:upload": "Téléverser des médias",
+      "media:organize": "Organiser les médias",
+      "media:delete": "Supprimer ses propres médias",
+      "media:delete_any": "Supprimer tous les médias",
       "view_analytics": "Voir les analyses"
     },
     "errors": {
@@ -2837,12 +3021,23 @@
       "tooltip": "Exporter / Importer",
       "exportGroup": "Exporter",
       "csvDisabled": "CSV désactivé : {{branches}} ne peuvent pas être représentés en colonnes plates",
-      "import": "Importer…"
+      "import": "Importer…",
+      "export": "Exporter…"
     },
     "export": {
       "errors": {
-        "unknown": "Échec de l’export"
-      }
+        "unknown": "Échec de l’export",
+        "tooLarge": "{{total}} entrées correspondent, au-delà de la limite de {{max}}. Affinez la recherche ou les filtres."
+      },
+      "title": "Exporter {{label}}",
+      "scopeAll": "Toutes les entrées sont exportées.",
+      "scopeFiltered": "Seules les entrées correspondant à la recherche et aux filtres actuels sont exportées.",
+      "safe": {
+        "label": "Protéger les tableurs contre les formules",
+        "hint": "Les cellules commençant comme une formule reçoivent une apostrophe. Ne réimportez pas ce fichier."
+      },
+      "start": "Télécharger",
+      "pending": "Exportation…"
     },
     "import": {
       "title": "Importer dans {{label}}",
@@ -2857,10 +3052,18 @@
       "startUpload": "Téléverser et lancer l’import",
       "uploading": "Téléversement et lancement de la tâche d’import…",
       "openJobPage": "Ouvrir la page complète de la tâche",
-      "presignPermissionWarning": "Le téléversement d’un fichier d’import nécessite actuellement la permission globale de création de contenu.",
+      "presignPermissionWarning": "Le téléversement d’un fichier d’import nécessite actuellement la permission globale « Téléverser des médias ».",
       "errors": {
         "unknown": "Échec de l’import",
         "storageNotConfigured": "Le téléversement direct n’est pas configuré sur ce déploiement. Demandez à un administrateur de configurer les identifiants de l’API S3 de R2."
+      },
+      "preview": {
+        "title": "Aperçu des premières lignes",
+        "empty": "Aucune ligne trouvée dans ce fichier.",
+        "ignored": "Ignorées, ce ne sont pas des champs de ce type de contenu : {{columns}}",
+        "invalidRows_one": "{{count}} ligne n’est pas un objet JSON valide.",
+        "invalidRows_other": "{{count}} lignes ne sont pas des objets JSON valides.",
+        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides."
       }
     },
     "job": {
@@ -2882,13 +3085,331 @@
         "field": "Champ",
         "code": "Code",
         "message": "Message",
-        "capped": "{{count}} échecs supplémentaires ne sont pas listés"
+        "capped": "{{count}} échecs supplémentaires ne sont pas listés",
+        "download": "Télécharger le rapport d’erreurs"
       },
       "errors": {
         "forbidden": "Vous n’êtes pas autorisé à voir cette tâche",
         "notFound": "Cette tâche est introuvable",
         "unknown": "Impossible de charger la tâche"
+      },
+      "progress": "{{read}} lignes sur {{total}}"
+    }
+  },
+  "calendar": {
+    "chooseMonthYear": "Choisir le mois et l'année",
+    "chooseYear": "Choisir l'année",
+    "backToCalendar": "Retour au calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "previousYears": "Années précédentes",
+    "nextYears": "Années suivantes",
+    "months": "Mois",
+    "years": "Années",
+    "presetToday": "Aujourd'hui",
+    "presetTomorrow": "Demain",
+    "presetInSevenDays": "Dans 7 jours"
+  },
+  "mediaLibrary": {
+    "page": {
+      "title": "Médiathèque",
+      "description": "Tous les fichiers que vous avez importés, rangés en dossiers.",
+      "denied": {
+        "title": "Vous ne pouvez pas ouvrir la médiathèque",
+        "description": "Demandez à un administrateur l'autorisation Lire les médias."
       }
+    },
+    "upload": {
+      "button": "Importer",
+      "dropHint": "Déposez des fichiers pour les importer ici",
+      "dropHintTo": "Déposez des fichiers pour les importer dans {{folder}}",
+      "panelTitle": "Imports",
+      "titleUploading_one": "Import de {{count}} fichier",
+      "titleUploading_other": "Import de {{count}} fichiers",
+      "titleUploading_many": "Import de {{count}} fichiers",
+      "titleDone_one": "{{count}} fichier importé",
+      "titleDone_other": "{{count}} fichiers importés",
+      "titleDone_many": "{{count}} fichiers importés",
+      "titleFailed_one": "{{count}} fichier non importé",
+      "titleFailed_other": "{{count}} fichiers non importés",
+      "titleFailed_many": "{{count}} fichiers non importés",
+      "collapse": "Réduire",
+      "expand": "Développer",
+      "dismiss": "Masquer",
+      "status": {
+        "queued": "En attente",
+        "uploading": "Import en cours",
+        "done": "Importé"
+      },
+      "failure": {
+        "empty": "Le fichier est vide",
+        "typeNotAllowed": "Ce type de fichier n'est pas autorisé",
+        "tooLarge": "Le fichier est trop volumineux",
+        "contentRefused": "Le contenu du fichier ne correspond pas à son type",
+        "folderGone": "Le dossier n'existe plus",
+        "storage": "Le fichier n'a pas pu être enregistré",
+        "unknown": "L'import a échoué",
+        "notAccepted": "Non accepté par ce champ"
+      }
+    },
+    "nav": {
+      "jump": "Aller au dossier",
+      "search": "Rechercher des dossiers",
+      "none": "Aucun dossier trouvé",
+      "subfolders": "Sous-dossiers de {{name}}"
+    },
+    "tree": {
+      "label": "Dossiers",
+      "root": "Médiathèque",
+      "allFiles": "Tous les fichiers",
+      "expand": "Afficher les sous-dossiers de {{name}}",
+      "collapse": "Masquer les sous-dossiers de {{name}}",
+      "loadFailed": "Impossible de charger les dossiers"
+    },
+    "toolbar": {
+      "search": "Rechercher des fichiers",
+      "folders": "Dossiers",
+      "newFolder": "Nouveau dossier",
+      "tooDeep": "Les dossiers peuvent être imbriqués sur {{max}} niveaux",
+      "type": {
+        "label": "Type de fichier",
+        "all": "Tous les types",
+        "image": "Images",
+        "video": "Vidéo",
+        "audio": "Audio",
+        "document": "Documents",
+        "other": "Autres"
+      },
+      "sort": {
+        "label": "Trier",
+        "dateDesc": "Plus récents d'abord",
+        "dateAsc": "Plus anciens d'abord",
+        "nameAsc": "Nom A–Z",
+        "nameDesc": "Nom Z–A",
+        "sizeDesc": "Plus volumineux d'abord",
+        "sizeAsc": "Moins volumineux d'abord"
+      },
+      "view": {
+        "label": "Affichage",
+        "grid": "Grille",
+        "list": "Liste"
+      },
+      "unused": "Inutilisés",
+      "unusedHint": "Fichiers sans entrée ni modèle"
+    },
+    "search": {
+      "scope": "Résultats de tous les dossiers"
+    },
+    "list": {
+      "columns": {
+        "name": "Nom",
+        "type": "Type",
+        "size": "Taille",
+        "uploaded": "Importé",
+        "folder": "Dossier",
+        "usage": "Utilisation"
+      },
+      "unused": "Inutilisé",
+      "usageUnknown": "Inconnue",
+      "usageCount_one": "{{count}} utilisation",
+      "usageCount_other": "{{count}} utilisations",
+      "usageCount_many": "{{count}} utilisations"
+    },
+    "file": {
+      "select": "Sélectionner {{name}}"
+    },
+    "actions": {
+      "rename": "Renommer…",
+      "moveTo": "Déplacer vers…",
+      "delete": "Supprimer…"
+    },
+    "folder": {
+      "fileCount_one": "{{count}} fichier",
+      "fileCount_other": "{{count}} fichiers",
+      "fileCount_many": "{{count}} fichiers",
+      "notEmpty": "Seuls les dossiers vides peuvent être supprimés"
+    },
+    "selection": {
+      "count_one": "{{count}} sélectionné",
+      "count_other": "{{count}} sélectionnés",
+      "count_many": "{{count}} sélectionnés",
+      "clear": "Désélectionner",
+      "tooMany": "Déplacez jusqu'à {{max}} fichiers à la fois"
+    },
+    "empty": {
+      "library": {
+        "title": "Aucun fichier pour l'instant",
+        "description": "Importez des fichiers ou déposez-les ici."
+      },
+      "folder": {
+        "title": "Ce dossier est vide",
+        "description": "Importez des fichiers ou déposez-les ici."
+      },
+      "results": {
+        "title": "Aucun fichier ne correspond",
+        "description": "Essayez un autre nom ou type.",
+        "clear": "Effacer la recherche et les filtres"
+      },
+      "unused": {
+        "title": "Rien à nettoyer",
+        "description": "Chaque fichier est utilisé quelque part.",
+        "showAll": "Afficher tous les fichiers"
+      },
+      "noMatch": {
+        "title": "Rien ici que ce champ accepte",
+        "description": "Ouvrez un autre dossier, lancez une recherche ou importez un fichier."
+      }
+    },
+    "error": {
+      "files": "Impossible de charger les fichiers",
+      "folderGone": {
+        "title": "Ce dossier n'existe plus",
+        "action": "Ouvrir la racine de la médiathèque"
+      },
+      "usageUnavailable": "L'utilisation ne peut pas être vérifiée pour le moment, les fichiers inutilisés ne peuvent donc pas être listés."
+    },
+    "loadMore": "Charger plus",
+    "dialogs": {
+      "newFolder": {
+        "title": "Nouveau dossier"
+      },
+      "renameFolder": {
+        "title": "Renommer le dossier"
+      },
+      "folderName": "Nom",
+      "renameFile": {
+        "title": "Renommer le fichier",
+        "name": "Nom affiché",
+        "original": "Nom d'origine : {{name}}"
+      },
+      "move": {
+        "filesTitle_one": "Déplacer {{count}} fichier",
+        "filesTitle_other": "Déplacer {{count}} fichiers",
+        "filesTitle_many": "Déplacer {{count}} fichiers",
+        "folderTitle": "Déplacer {{name}}",
+        "submit": "Déplacer ici"
+      },
+      "deleteFolder": {
+        "title": "Supprimer {{name}} ?",
+        "description": "Le dossier est vide. Aucun fichier n'est touché."
+      }
+    },
+    "errors": {
+      "nameRequired": "Saisissez un nom",
+      "nameTooLong": "Utilisez {{max}} caractères au maximum",
+      "nameInvalid": "Les noms ne peuvent pas contenir / ni de caractères de contrôle",
+      "nameTaken": "Un dossier portant ce nom existe déjà ici",
+      "tooDeep": "Les dossiers peuvent être imbriqués sur {{max}} niveaux",
+      "limitReached": "La médiathèque a atteint sa limite de dossiers",
+      "cycle": "Un dossier ne peut pas être déplacé dans lui-même ni dans ses sous-dossiers",
+      "folderGone": "Ce dossier n'existe plus",
+      "fileGone": "Ce fichier n'existe plus",
+      "filesGone": "Certains fichiers n'existent plus",
+      "notEmpty": "Le dossier n'est plus vide",
+      "failed": "Une erreur s'est produite. Réessayez."
+    },
+    "toast": {
+      "moved_one": "{{count}} fichier déplacé",
+      "moved_other": "{{count}} fichiers déplacés",
+      "moved_many": "{{count}} fichiers déplacés",
+      "renamed": "Renommé",
+      "folderCreated": "Dossier créé",
+      "folderRenamed": "Dossier renommé",
+      "folderDeleted": "Dossier supprimé",
+      "deleted_one": "Fichier supprimé",
+      "deleted_other": "{{count}} fichiers supprimés",
+      "deleted_many": "{{count}} fichiers supprimés",
+      "deleteFailed_one": "{{count}} fichier n'a pas pu être supprimé. Il reste sélectionné pour que vous puissiez réessayer.",
+      "deleteFailed_other": "{{count}} fichiers n'ont pas pu être supprimés. Ils restent sélectionnés pour que vous puissiez réessayer.",
+      "deleteFailed_many": "{{count}} fichiers n'ont pas pu être supprimés. Ils restent sélectionnés pour que vous puissiez réessayer."
+    },
+    "unused": {
+      "summary_one": "{{count}} fichier inutilisé dans tous les dossiers · {{size}}",
+      "summary_other": "{{count}} fichiers inutilisés dans tous les dossiers · {{size}}",
+      "summary_many": "{{count}} fichiers inutilisés dans tous les dossiers · {{size}}"
+    },
+    "details": {
+      "title": "Détails",
+      "copyLink": "Copier le lien",
+      "copied": "Lien copié",
+      "copyFailed": "Impossible de copier le lien",
+      "download": "Télécharger",
+      "facts": {
+        "dimensions": "Dimensions",
+        "link": "Lien",
+        "type": "Type",
+        "size": "Taille",
+        "uploaded": "Importé",
+        "uploadedBy": "Importé par",
+        "folder": "Dossier",
+        "originalName": "Nom d'origine"
+      },
+      "uploader": {
+        "you": "Vous",
+        "other": "Un autre utilisateur",
+        "unknown": "Utilisateur inconnu"
+      },
+      "usedBy": "Utilisé par",
+      "usageUnavailable": "L'utilisation ne peut pas être vérifiée pour le moment."
+    },
+    "usage": {
+      "untitled": "Entrée sans titre",
+      "untitledTemplate": "Modèle sans titre",
+      "inTrash": "Dans la corbeille",
+      "template": "Modèle · {{seed}}",
+      "avatar": "Photo de profil d'un utilisateur",
+      "avatarOf": "Photo de profil de {{name}}",
+      "none": "Utilisé nulle part",
+      "hidden_one": "Utilisé à {{count}} autre endroit que vous ne pouvez pas ouvrir",
+      "hidden_other": "Utilisé à {{count}} autres endroits que vous ne pouvez pas ouvrir",
+      "hidden_many": "Utilisé à {{count}} autres endroits que vous ne pouvez pas ouvrir"
+    },
+    "delete": {
+      "title": "Supprimer « {{name}} » ?",
+      "titleMany_one": "Supprimer {{count}} fichier ?",
+      "titleMany_other": "Supprimer {{count}} fichiers ?",
+      "titleMany_many": "Supprimer {{count}} fichiers ?",
+      "permanent_one": "Le fichier est supprimé définitivement. Il n'y a pas de corbeille pour les médias.",
+      "permanent_other": "Les fichiers sont supprimés définitivement. Il n'y a pas de corbeille pour les médias.",
+      "permanent_many": "Les fichiers sont supprimés définitivement. Il n'y a pas de corbeille pour les médias.",
+      "inUseTitle_one": "« {{name}} » est utilisé",
+      "inUseTitle_other": "{{count}} de ces fichiers sont utilisés",
+      "inUseTitle_many": "{{count}} de ces fichiers sont utilisés",
+      "consequence_one": "Les entrées qui l'utilisent garderont un lien qui ne s'ouvrira plus. Cette action est irréversible.",
+      "consequence_other": "Les entrées qui les utilisent garderont un lien qui ne s'ouvrira plus. Cette action est irréversible.",
+      "consequence_many": "Les entrées qui les utilisent garderont un lien qui ne s'ouvrira plus. Cette action est irréversible.",
+      "anyway": "Supprimer quand même",
+      "usageChanged": "L'utilisation a changé depuis votre consultation. Vérifiez-la à nouveau.",
+      "forbidden": "Vous ne pouvez supprimer que les fichiers que vous avez importés :",
+      "unavailable": "L'utilisation ne peut pas être vérifiée pour le moment, rien n'a donc été supprimé.",
+      "tooMany": "Supprimez jusqu'à {{max}} fichiers à la fois",
+      "notYours_one": "{{count}} fichier sélectionné a été importé par quelqu'un d'autre",
+      "notYours_other": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre",
+      "notYours_many": "{{count}} fichiers sélectionnés ont été importés par quelqu'un d'autre"
+    },
+    "picker": {
+      "titleMultiple": "Ajouter depuis la médiathèque",
+      "constraint": {
+        "image": "Images jusqu'à {{size}}",
+        "document": "Documents jusqu'à {{size}}",
+        "any": "Fichiers jusqu'à {{size}}"
+      },
+      "selected_one": "{{count}} fichier sélectionné",
+      "selected_other": "{{count}} fichiers sélectionnés",
+      "selected_many": "{{count}} fichiers sélectionnés",
+      "add_one": "Ajouter {{count}} fichier",
+      "add_other": "Ajouter {{count}} fichiers",
+      "add_many": "Ajouter {{count}} fichiers",
+      "tooMany_one": "Ce champ peut encore accueillir {{count}} fichier",
+      "tooMany_other": "Ce champ peut encore accueillir {{count}} fichiers",
+      "tooMany_many": "Ce champ peut encore accueillir {{count}} fichiers",
+      "gone_one": "{{count}} fichier n'existe plus et a été retiré de la sélection",
+      "gone_other": "{{count}} fichiers n'existent plus et ont été retirés de la sélection",
+      "gone_many": "{{count}} fichiers n'existent plus et ont été retirés de la sélection",
+      "choose": "Choisir",
+      "waitUploads": "Attendez la fin des imports"
     }
   }
 }

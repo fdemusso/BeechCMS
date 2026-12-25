@@ -88,6 +88,8 @@
   /* ── Motion: entering takes 220ms, leaving 20% less ── */
   --duration-enter: 220ms;
   --duration-exit: calc(var(--duration-enter) * 0.8);
+  /* Distance of the toasts from the bottom edge; a panel docked in that corner raises it while it is shown. */
+  --toaster-bottom: 24px;
 
   /* ── Sidebar: aliases of the neutral levels ── */
   --sidebar: var(--muted);

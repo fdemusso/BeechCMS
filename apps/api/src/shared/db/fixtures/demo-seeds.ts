@@ -8,7 +8,7 @@ import type { Seed } from '@beechcms/core'
 /**
  * Canonical runtime Seed definitions for the onboarding demo dataset.
  * Provisioned into D1 (table + registry row) by `POST /auth/setup` when
- * `loadDemoData === true`, then populated via `DEMO_FIXTURES_BY_SEED_SLUG`.
+ * `loadDemoData === true`, then populated via `demoFixturesBySeedSlug`.
  */
 
 const clienti = defineSeed({

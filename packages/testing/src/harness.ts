@@ -9,7 +9,8 @@ import { FakeTokenService } from './services/fake-token.service'
 import { TEST_ENV, type TestEnv } from './env'
 import { CANONICAL_SEEDS } from './seeds/canonical.seeds'
 import { CANONICAL_USERS, type CanonicalUser, type CanonicalUserKey } from './seeds/canonical.data'
-import { provisionSeeds, resetContentTables, resetSeedViews, seedUsers } from './seeds/provision'
+import { provisionSeeds, resetContentTables, resetEntryTemplates, resetSeedViews, seedUsers } from './seeds/provision'
+import { resetMediaLibrary } from './seeds/media.provision'
 import { createTestClient, type TestClient } from './client/test-client'
 
 /** Structural type of a Hono app — keeps this package independent of `@beechcms/api`. */
@@ -52,8 +53,13 @@ export interface TestHarness {
   /**
    * Authenticated client. Injects `Authorization: Bearer <fake token>` on every request.
    * `sessionId` stamps `sid`; seed the matching `refresh_tokens` row yourself.
+   * `env` is merged over the harness bindings for this client only. It gets its own app instance (same D1,
+   * clock and token service), because the app caches `env`-derived services per instance.
    */
-  asUser(user: CanonicalUserKey | CanonicalUser, options?: { ttlSeconds?: number; sessionId?: string }): Promise<TestClient>
+  asUser(
+    user: CanonicalUserKey | CanonicalUser,
+    options?: { ttlSeconds?: number; sessionId?: string; env?: Record<string, unknown> },
+  ): Promise<TestClient>
   /** Unauthenticated client — for public-API and 401 assertions. */
   anonymous(): TestClient
 }
@@ -69,6 +75,8 @@ export async function createTestHarness(options: HarnessOptions): Promise<TestHa
   await provisionSeeds(options.db, seeds, clock.nowSeconds())
   await resetContentTables(options.db, seeds)
   await resetSeedViews(options.db)
+  await resetEntryTemplates(options.db)
+  await resetMediaLibrary(options.db)
   await seedUsers(options.db, options.users ?? Object.values(CANONICAL_USERS))
 
   const app = options.createApp({ clock, tokenService })
@@ -86,7 +94,10 @@ export async function createTestHarness(options: HarnessOptions): Promise<TestHa
         { sub: resolved.id, email: resolved.email, name: resolved.name, ...(tokenOptions?.sessionId === undefined ? {} : { sid: tokenOptions.sessionId }) },
         tokenOptions?.ttlSeconds === undefined ? undefined : { ttlSeconds: tokenOptions.ttlSeconds },
       )
-      return createTestClient(app, env, { Authorization: `Bearer ${token}` })
+      const envOverride = tokenOptions?.env
+      return envOverride === undefined
+        ? createTestClient(app, env, { Authorization: `Bearer ${token}` })
+        : createTestClient(options.createApp({ clock, tokenService }), { ...env, ...envOverride }, { Authorization: `Bearer ${token}` })
     },
   }
 }

@@ -15,9 +15,12 @@ import {
   generateJunctionIndexes,
   generateJunctionDraftTable,
   generateEnableSoftDelete,
+  generateDropUniqueIndex,
+  isUniqueBranch,
   indexableSearchBranches,
 } from './ddl.js'
 import { generateRevisionTable, generateRevisionTriggers } from './revision-ddl.js'
+import { generateMediaReferenceTables, generateMediaReferenceTriggers } from './media-reference-ddl.js'
 
 /**
  * Full create-from-scratch statement set for a seed. Mirrors the CLI's buildStatements.
@@ -40,6 +43,7 @@ export function planCreateSeed(seed: Seed): string[] {
     const dj = generateJunctionDraftTable(seed, branch)
     if (dj) stmts.push(dj)
   }
+  stmts.push(...generateMediaReferenceTables(), ...generateMediaReferenceTriggers(seed))
   // Last: the triggers name the content table and every junction table.
   stmts.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
   return stmts
@@ -62,11 +66,15 @@ export interface ExtendPlan {
  *
  * Draft tables: pass `existingDraftColumns` (PRAGMA table_info on content_{slug}_drafts) to have the
  * `live_snapshot_at` system column added retroactively; omit it to skip that check entirely.
+ *
+ * Unique indexes: pass `previous` (the stored definition) to drop the index of a branch that stopped being
+ * unique. Dropping an index removes a constraint, never data.
  */
 export function planExtendSeed(
   seed: Seed,
   existingColumns: Set<string>,
   existingDraftColumns?: Set<string> | null,
+  previous?: Seed | null,
 ): ExtendPlan {
   const statements: string[] = []
   let ftsRebuildNeeded = false
@@ -104,9 +112,17 @@ export function planExtendSeed(
   if (vector) {
     statements.push(vector)
   }
+  const stillUnique = new Set(seed.branches.filter(isUniqueBranch).map(b => b.alias))
+  for (const branch of previous?.branches ?? []) {
+    if (isUniqueBranch(branch) && !stillUnique.has(branch.alias)) {
+      statements.push(generateDropUniqueIndex(seed, branch.alias))
+    }
+  }
   // CREATE INDEX IF NOT EXISTS — idempotent, safe to re-run
   statements.push(...generateIndexes(seed))
-  // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the revision cache existed.
+  // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the media reference index or
+  // the revision cache existed.
+  statements.push(...generateMediaReferenceTables(), ...generateMediaReferenceTriggers(seed))
   statements.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
   return { statements, ftsRebuildNeeded }
 }

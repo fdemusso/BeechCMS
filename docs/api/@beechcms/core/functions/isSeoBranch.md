@@ -8,7 +8,7 @@
 
 > **isSeoBranch**(`branch`): `boolean`
 
-Branches considered SEO fields. Matches the existing rule in entry-editor.tsx.
+Branches considered SEO fields: `meta*` aliases, and groups aliased `seo` or `seo_*`.
 
 ## Parameters
 

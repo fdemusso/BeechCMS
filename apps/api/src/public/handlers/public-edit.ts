@@ -2,12 +2,12 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
-import type { LocaleConfig, Seed } from '@beechcms/core'
+import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, UniqueConflictError } from '@beechcms/core'
+import type { LocaleConfig, Seed, ValidationDetail } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail } from '../errors/problem-details'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, uniqueConflictProblem } from '../errors/problem-details'
 import { slugify } from '../utils/slug-utils'
 import { sanitizePublicPayload } from '../validation/sanitize'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
@@ -62,12 +62,17 @@ function resolveStatus(context: PublicCtx, body: Record<string, unknown>): Resol
   return { ok: true, value: statusValue as string }
 }
 
+function validationFailed(context: PublicCtx, errors: ValidationDetail[]): Response {
+  return publicProblem(context, { type: 'validation_failed', title: 'Bad Request', status: 400, detail: 'Validation failed', errors })
+}
+
+/** `written` is the data as the caller sent it, `data` its validated form (row ids already minted). */
 function resolveData(
   context: PublicCtx,
   seed: Seed,
   body: Record<string, unknown>,
   localeConfig: LocaleConfig | undefined
-): ResolveResult<Record<string, unknown>> {
+): ResolveResult<{ written: Record<string, unknown>; data: Record<string, unknown> }> {
   let rawData: Record<string, unknown> | null = null
 
   if (Object.hasOwn(body, 'data')) {
@@ -94,7 +99,7 @@ function resolveData(
       rawData = flatData
     } else {
       // No data update — return empty patch
-      return { ok: true, value: {} }
+      return { ok: true, value: { written: {}, data: {} } }
     }
   }
 
@@ -172,7 +177,7 @@ function resolveData(
     }
   }
 
-  return { ok: true, value: removeNullishFields(sanitized.data) }
+  return { ok: true, value: { written: rawData, data: removeNullishFields(sanitized.data) } }
 }
 
 export async function publicEditHandler(context: PublicCtx) {
@@ -224,15 +229,21 @@ export async function publicEditHandler(context: PublicCtx) {
       }
     }
 
+    const { written, data } = dataResult.value
+    const rowIssues = ambiguousRowIssues(seed, entry, written, localeConfig)
+    if (rowIssues.length > 0) return validationFailed(context, rowIssues)
+
     // Merged into the stored dictionaries so translations the caller does not mention survive (brief §2).
-    const updateData: Record<string, unknown> = { ...mergeLocalizedFields(seed, entry, dataResult.value, localeConfig) }
+    const updateData: Record<string, unknown> = { ...mergeLocalizedFields(seed, entry, data, localeConfig) }
+    const mergedIssues = mergedCompositeIssues(seed, entry, updateData, localeConfig)
+    if (mergedIssues.length > 0) return validationFailed(context, mergedIssues)
     if (slugResult.value.slugRequested) {
       (updateData as any).slug = slugResult.value.nextSlug
     }
 
     // Read-modify-write against `entry`: guard with the version merged against so a concurrent write
     // yields 409 instead of silently losing a translation.
-    const ifMatch = localeConfig && localizedAliasesIn(seed, dataResult.value).length > 0
+    const ifMatch = localeConfig && localizedAliasesIn(seed, data).length > 0
       ? (entry.updated_at as number)
       : undefined
     await repository.update(seed, id, updateData, statusResult.value, { ifMatch })
@@ -274,6 +285,9 @@ export async function publicEditHandler(context: PublicCtx) {
       meta: { seed: seedSlug },
     }, 200)
   } catch (error) {
+    if (error instanceof UniqueConflictError) {
+      return publicProblem(context, uniqueConflictProblem(error.field))
+    }
     if (error instanceof EntryConflictError) {
       return publicProblem(context, { type: 'entry-update-conflict', title: 'Conflict', status: 409, detail: `Entry '${id}' was modified concurrently. Re-read it and retry.` })
     }

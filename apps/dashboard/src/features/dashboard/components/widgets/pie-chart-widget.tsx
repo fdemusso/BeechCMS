@@ -5,7 +5,7 @@
 import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChartPie as PieChartIcon } from '@/components/icons'
-import type { TimeWindow, WidgetWindow } from "@beechcms/core"
+import type { PieChartWidgetConfig, WidgetWindow } from "@beechcms/core"
 import type { ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
@@ -22,17 +22,9 @@ const PIE_COLORS = [
   "var(--chart-5)",
 ]
 
-export interface PieChartConfig {
-  seedSlug: string
-  column: string
-  window?: TimeWindow
-  donut?: boolean
-  limit?: number
-}
-
 const RechartsPieChart = lazy(() => import("./pie-chart-recharts"))
 
-export function PieChartWidget({ config, title }: { config: PieChartConfig; title: string }) {
+export function PieChartWidget({ config, title }: { config: PieChartWidgetConfig; title: string }) {
   const { t } = useTranslation()
   const [window, setWindow] = useState<WidgetWindow>(config.window ?? "all")
   const donut = config.donut ?? true

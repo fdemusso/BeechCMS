@@ -6,6 +6,7 @@
 import { Hono } from 'hono'
 import type { Branch, Seed } from '@beechcms/core'
 import {
+  fieldConstraintIssues,
   generateDropColumn,
   generateDropOrphanColumn,
   draftTableName,
@@ -280,8 +281,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
    *
    * @remarks
    * Irreversible destructive operation.
-   * - Validates `newType` against supported types (`text`, `number`, `boolean`, `date`, `json`, `richtext`, `file`, `tags`, `relation`, `repeater`).
-   * - Rejects retyping to or from `'repeater'`, and retyping a multi-relation (it has no column).
+   * - Validates `newType` against supported types (`text`, `number`, `boolean`, `date`, `json`, `richtext`, `file`, `tags`, `relation`, `repeater`, `group`).
+   * - Rejects retyping to or from `'repeater'` or `'group'`, and retyping a multi-relation (it has no column).
    * - Retyping to `'relation'` is rejected by seed validation: a retype carries no `targetSeed`.
    * - Requires body `{ newType: string, confirm: "<slug>.<alias>" }`.
    * - Rejects with 422 if any existing value would be zeroed or truncated by the conversion.
@@ -307,12 +308,12 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       return publicProblem(context, { type: 'branch-not-found', title: 'Branch not found', status: 404, detail: `No branch with id '${branchId}' in seed '${slug}'.` })
     }
 
-    if (branch.type === 'repeater' || newType === 'repeater') {
+    if (branch.type === 'repeater' || branch.type === 'group' || newType === 'repeater' || newType === 'group') {
       return publicProblem(context, {
         type: 'retype-not-supported',
         title: 'Retype not supported',
         status: 422,
-        detail: "Retyping to or from 'repeater' is not supported in v1.",
+        detail: "Retyping to or from 'repeater' or 'group' is not supported.",
       })
     }
 
@@ -341,6 +342,16 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (confirmErr) return confirmErr
 
     const retypedBranch: Branch = { ...branch, type: newType }
+
+    const constraintIssues = fieldConstraintIssues({ ...existing.definition, branches: [retypedBranch] })
+    if (constraintIssues.length > 0) {
+      return publicProblem(context, {
+        type: 'retype-not-supported',
+        title: 'Retype not supported',
+        status: 422,
+        detail: `${constraintIssues.join('; ')}. Remove that setting before retyping.`,
+      })
+    }
 
     const incompatible = await context.get('schemaMutator').sumCounts(generateRetypeIncompatibleCount(existing.definition, retypedBranch))
     if (incompatible > 0) {

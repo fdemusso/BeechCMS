@@ -74,7 +74,7 @@ Hono route pattern, byte-identical to `createBeechApp().routes[].path`.
 
 ### scope
 
-> **scope**: `"content:read"` \| `"content:delete"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:read"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`
+> **scope**: `"content:read"` \| `"content:delete"` \| `"media:read"` \| `"schema:read"` \| `"schema:write"` \| `"content:write"` \| `"media:write"` \| `"automations:read"` \| `"automations:write"` \| `"users:read"` \| `"users:write"` \| `"settings:read"` \| `"settings:write"` \| `"analytics:read"` \| `"agent:read"` \| `"agent:approve"`
 
 ***
 

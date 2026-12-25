@@ -89,7 +89,7 @@ export function BuilderTabPill({
       style={style}
       role="button"
       tabIndex={0}
-      className={`group/tab flex h-8 shrink-0 items-center rounded-full px-3 text-sm cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+      className={`group/tab flex h-8 shrink-0 items-center rounded-full px-3 text-sm cursor-pointer select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30 ${
         isActive ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:text-foreground'
       }`}
       onClick={onSetActive}
@@ -102,7 +102,7 @@ export function BuilderTabPill({
         <Home className="mr-1.5 size-3.5 shrink-0" aria-label={labels.defaultBadge} />
       )}
       {isRenaming ? (
-        <Input autoFocus maxLength={maxLength} className="h-6 w-24 rounded-control px-1 text-sm focus-visible:ring-1 focus-visible:ring-ring/30" value={renameValue}
+        <Input autoFocus maxLength={maxLength} className="h-6 w-24 rounded-control px-1 text-sm focus-visible:ring-2 focus-visible:ring-ring/30" value={renameValue}
           onChange={(e) => onRenameChange(e.target.value)}
           onBlur={onRenameCommit}
           onClick={(e) => e.stopPropagation()}

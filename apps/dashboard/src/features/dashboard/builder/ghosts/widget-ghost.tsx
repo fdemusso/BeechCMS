@@ -7,7 +7,7 @@ import type { DashboardWidgetInstance } from '@beechcms/core'
 import { AlertTriangle } from '@/components/icons'
 import { Badge } from '@/components/ui/badge'
 import { resolveWidgetIcon } from '../widget-icon'
-import { widgetNeedsSetup } from './ghost-utils'
+import type { WidgetConfigStatus } from '../../lib/widget-config-messages'
 import { getWidgetDefinition, isWidgetDisabled } from '../../registry/widget-registry'
 import {
   ActionsGhost,
@@ -53,10 +53,15 @@ const ARCHETYPE_BY_TYPE: Record<string, { Ghost: React.ComponentType<ArchetypePr
 
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
+export interface WidgetGhostProps {
+  readonly widget: DashboardWidgetInstance
+  readonly status?: WidgetConfigStatus
+}
+
 /** What a ghost draws from: change any of it and the ghost redraws, change nothing else and it does not. */
-function ghostKey(widget: DashboardWidgetInstance): string {
+function ghostKey({ widget, status }: WidgetGhostProps): string {
   const c = widget.config ?? {}
-  return [widget.id, widget.type, widget.title, str(c.variant), str(c.seedSlug), str(c.content), str(c.align)].join('|')
+  return [widget.id, widget.type, widget.title, str(c.variant), str(c.seedSlug), str(c.content), str(c.align), status].join('|')
 }
 
 function UnavailableGhost({ widget, disabled }: { readonly widget: DashboardWidgetInstance; readonly disabled: boolean }) {
@@ -91,7 +96,7 @@ function UnavailableGhost({ widget, disabled }: { readonly widget: DashboardWidg
  * widget objects never keep their identity.
  */
 export const WidgetGhost = React.memo(
-  function WidgetGhost({ widget }: { readonly widget: DashboardWidgetInstance }) {
+  function WidgetGhost({ widget, status }: WidgetGhostProps) {
     const { t } = useTranslation()
     const def = getWidgetDefinition(widget.type)
     if (!def || isWidgetDisabled(widget.type)) return <UnavailableGhost widget={widget} disabled={Boolean(def)} />
@@ -101,13 +106,22 @@ export const WidgetGhost = React.memo(
     const seedSlug = str(widget.config?.seedSlug)
     const variant = entry?.variant ?? str(widget.config?.variant)
 
-    const tag = widgetNeedsSetup(widget) ? (
-      <Badge variant="outline" className="border-status-warning/60 text-xs text-status-warning-foreground">
-        {t('dashboard.builder.widget.needsSetup')}
-      </Badge>
-    ) : seedSlug ? (
-      <Badge variant="secondary" className="text-xs">{seedSlug}</Badge>
-    ) : undefined
+    let tag: React.ReactNode
+    if (status === 'needs-setup') {
+      tag = (
+        <Badge variant="outline" className="border-status-warning/60 text-xs text-status-warning-foreground">
+          {t('dashboard.builder.widget.needsSetup')}
+        </Badge>
+      )
+    } else if (status === 'invalid') {
+      tag = (
+        <Badge variant="outline" className="border-status-danger/60 text-xs text-status-danger-foreground">
+          {t('dashboard.widgetConfig.invalid')}
+        </Badge>
+      )
+    } else if (seedSlug) {
+      tag = <Badge variant="secondary" className="text-xs">{seedSlug}</Badge>
+    }
 
     const Icon = resolveWidgetIcon(def.icon)
     return (
@@ -122,5 +136,5 @@ export const WidgetGhost = React.memo(
       </div>
     )
   },
-  (prev, next) => ghostKey(prev.widget) === ghostKey(next.widget),
+  (prev, next) => ghostKey(prev) === ghostKey(next),
 )

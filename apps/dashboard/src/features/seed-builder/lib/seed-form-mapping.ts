@@ -34,14 +34,18 @@ export function seedToFormData(record: SeedRecordDTO | null): Record<string, unk
  * `defaultPublicStatus`, `dashboard.features`) are carried over from `base` instead of being silently wiped.
  */
 export function formDataToSeed(f: Record<string, unknown>, base?: Seed): Seed {
-  // Strip client-only ids from *new* branches (br_new_*) — the server assigns
-  // real br_NN ids (sprint 03). Mirrors SeedEditorDialog.buildSeed verbatim.
-  const rawBranches = (Array.isArray(f.branches) ? f.branches : []) as Branch[]
-  const branches = rawBranches.map((b) => {
+  // Strip client-only ids from *new* branches and sub-fields (br_new_*): the server mints the real
+  // br_NN ids (assignMissingBranchIds in apps/api/src/features/seeds/seeds.helpers.ts).
+  const withoutClientId = (b: Branch): Branch => {
     if (!b.id?.startsWith("br_new_")) return b
     const rest: Partial<Branch> = { ...b }
     delete rest.id
     return rest as Branch
+  }
+  const rawBranches = (Array.isArray(f.branches) ? f.branches : []) as Branch[]
+  const branches = rawBranches.map((b) => {
+    const stripped = withoutClientId(b)
+    return stripped.fields ? { ...stripped, fields: stripped.fields.map(withoutClientId) } : stripped
   })
   return {
     slug: String(f.slug ?? ""),

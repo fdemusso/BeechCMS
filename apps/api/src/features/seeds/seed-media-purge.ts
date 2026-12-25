@@ -4,11 +4,14 @@
 
 import {
   generateDropTable,
+  MEDIA_CARRYING_BRANCH_TYPES,
   type BeechBucket,
   type IClock,
   type IIdGenerator,
+  type IMediaUsageRepository,
   type ISeedMediaPurgeRepository,
 } from '@beechcms/core'
+import { withoutReferencedMedia } from '../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils'
 
 export const SEED_MEDIA_PURGE_JOB = 'seed-media-purge'
@@ -21,12 +24,13 @@ export interface SeedMediaPurgeDependencies {
   bucket: BeechBucket
   clock: IClock
   idGenerator: IIdGenerator
-  cdnUrl?: string
+  /** Keeps staged files that anything else still references. */
+  mediaUsageRepository: Pick<IMediaUsageRepository, 'scan'>
 }
 
 /** Runs one bounded step; the persisted job survives transport failures and retries. */
 export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDependencies): Promise<boolean> {
-  const { repository, bucket, clock, idGenerator, cdnUrl } = deps
+  const { repository, bucket, clock, idGenerator, mediaUsageRepository } = deps
   const token = idGenerator.uuid()
   const job = await repository.claim(id, token, clock.nowSeconds(), LEASE_SECONDS)
   if (!job) return false
@@ -34,9 +38,15 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
   try {
     if (job.phase === 'purging') {
       const keys = await repository.listKeys(id, KEY_PAGE_SIZE)
+      // The seed's tables are dropped and its templates deleted, so any remaining reference is someone else's.
+      const deletable = new Set(await withoutReferencedMedia(keys, mediaUsageRepository))
       for (const key of keys) {
-        await bucket.delete(key)
-        await repository.completeKey(id, token, key, clock.nowSeconds())
+        if (deletable.has(key)) {
+          await bucket.delete(key)
+          await repository.completeKey(id, token, key, clock.nowSeconds())
+        } else {
+          await repository.unstageKey(id, token, key, clock.nowSeconds())
+        }
       }
       if (keys.length < KEY_PAGE_SIZE) {
         await repository.finish(id, token, clock.nowSeconds())
@@ -47,14 +57,14 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
 
     const table = `content_${job.slug}${job.phase === 'drafts' ? '_drafts' : ''}`
     const mediaAliases = job.definition.branches
-      .filter(branch => branch.type === 'file' || branch.type === 'json' || branch.type === 'repeater')
+      .filter(branch => MEDIA_CARRYING_BRANCH_TYPES.has(branch.type))
       .map(branch => branch.alias)
     const physicalColumns = mediaAliases.length ? await repository.getColumns(table) : null
     const columns = mediaAliases.filter(alias => physicalColumns?.has(alias))
 
     if (columns.length > 0) {
       const rows = await repository.readPage(table, columns, job.cursor, ROW_PAGE_SIZE)
-      const keys = rows.flatMap(row => extractMediaKeysFromData(job.definition, row.data, cdnUrl))
+      const keys = rows.flatMap(row => extractMediaKeysFromData(job.definition, row.data))
       const cursor = rows.at(-1)?.rowid ?? job.cursor
       await repository.stagePage(id, token, cursor, keys, clock.nowSeconds())
       if (rows.length === ROW_PAGE_SIZE) return true

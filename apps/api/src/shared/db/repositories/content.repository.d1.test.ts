@@ -930,7 +930,7 @@ describe('D1ContentRepository', () => {
       const row = { id: 'e1', slug: 'p', status: 'published', title: 'T', items: '[{"question":"Why?"}]' }
       const { db } = makeMockDb({ firstResult: row })
       const result = await new D1ContentRepository(db).findById(REPEATER_SEED, 'e1')
-      expect(result.items).toEqual([{ question: 'Why?' }])
+      expect(result.items).toEqual([{ _id: 'row-0', question: 'Why?' }])
     })
 
     it('findById: deserializes a NULL repeater column into an empty array', async () => {
@@ -1269,8 +1269,8 @@ describe('D1ContentRepository', () => {
       const { db, allMock } = makeMockDb()
       allMock.mockResolvedValue({
         results: [
-          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e1', updatedAt: 1000, title: 'Hello', lastName: 'Jane', lastEmail: 'jane@test.com' },
-          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e2', updatedAt: 900, title: null, lastName: null, lastEmail: null },
+          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e1', updatedAt: 1000, title: 'Hello', hasChanges: 1, lastName: 'Jane', lastEmail: 'jane@test.com' },
+          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e2', updatedAt: 900, title: null, hasChanges: 0, lastName: null, lastEmail: null },
         ],
       })
 
@@ -1279,10 +1279,12 @@ describe('D1ContentRepository', () => {
       expect(result).toHaveLength(2)
       expect(result[0]).toEqual({
         id: 'e1', seedSlug: 'posts', seedLabel: 'Posts', title: 'Hello', updatedAt: 1000,
+        hasPendingChanges: true,
         lastModifiedBy: { name: 'Jane', email: 'jane@test.com' },
       })
       // Falls back to id when title is missing/blank
       expect(result[1].title).toBe('e2')
+      expect(result[1].hasPendingChanges).toBe(false)
       expect(result[1].lastModifiedBy).toEqual({ name: null, email: '' })
     })
 

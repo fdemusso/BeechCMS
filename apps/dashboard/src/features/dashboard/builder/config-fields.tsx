@@ -3,7 +3,13 @@
 
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AggregateFormula, Branch } from '@beechcms/core'
+import {
+  isWidgetColumnUsable,
+  WIDGET_SYSTEM_COLUMNS,
+  type TimeWindow,
+  type WidgetColumnRole,
+  type WidgetFormula,
+} from '@beechcms/core'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,14 +22,14 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSchema, usePermissions } from '@/features/shared'
-
-type TimeWindow = 'week' | 'month' | 'year' | 'all'
+import { widgetColumnLabel } from '../lib/widget-column-label'
 
 // â”€â”€ Generic field wrappers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface FieldRowProps {
   readonly label: string
-  readonly children: React.ReactNode
+  /** A function receives the id the label points to, for controls whose root does not take it (`Select`). */
+  readonly children: React.ReactNode | ((id: string) => React.ReactNode)
 }
 
 export function FieldRow({ label, children }: FieldRowProps) {
@@ -31,7 +37,11 @@ export function FieldRow({ label, children }: FieldRowProps) {
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      {React.isValidElement(children) ? React.cloneElement(children, { id } as Partial<unknown>) : children}
+      {typeof children === 'function'
+        ? children(id)
+        : React.isValidElement(children)
+          ? React.cloneElement(children, { id } as Partial<unknown>)
+          : children}
     </div>
   )
 }
@@ -67,7 +77,7 @@ export function TextAreaField({ label, value, onChange, placeholder, rows = 4 }:
         placeholder={placeholder}
         rows={rows}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full min-w-0 rounded-control border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+        className="w-full min-w-0 rounded-control border border-input bg-transparent px-3 py-2 text-xs shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-input/30"
       />
     </FieldRow>
   )
@@ -131,18 +141,20 @@ export function VariantSelect({ label, value, options, onChange }: VariantSelect
   const { t } = useTranslation()
   return (
     <FieldRow label={label}>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((opt) => (
-            <SelectItem key={opt.value} value={opt.value}>
-              {t(opt.labelKey)}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value} onValueChange={onChange}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {t(opt.labelKey)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -163,18 +175,20 @@ export function SeedSelect({ value, onChange, label }: SeedSelectProps) {
 
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.seed.label')}>
-      <Select value={value || undefined} onValueChange={onChange}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={t('dashboard.builder.config.seed.placeholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {readableSeeds.map((seed) => (
-            <SelectItem key={seed.slug} value={seed.slug}>
-              {seed.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value || undefined} onValueChange={onChange}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue placeholder={t('dashboard.builder.config.seed.placeholder')} />
+          </SelectTrigger>
+          <SelectContent>
+            {readableSeeds.map((seed) => (
+              <SelectItem key={seed.slug} value={seed.slug}>
+                {seed.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
@@ -186,7 +200,8 @@ export interface BranchAliasSelectProps {
   readonly value: string | undefined
   readonly onChange: (alias: string) => void
   readonly label?: string
-  readonly filter?: (branch: Branch) => boolean
+  /** Offers only the fields a widget can use this way. */
+  readonly role?: WidgetColumnRole
   readonly placeholder?: string
 }
 
@@ -195,40 +210,37 @@ export function BranchAliasSelect({
   value,
   onChange,
   label,
-  filter,
+  role,
   placeholder,
 }: BranchAliasSelectProps) {
   const { t } = useTranslation()
   const { data: seeds } = useSchema()
 
-  const branches = React.useMemo(() => {
-    const seed = (seeds ?? []).find((s) => s.slug === seedSlug)
-    const all = seed?.branches ?? []
-    return filter ? all.filter(filter) : all
-  }, [seeds, seedSlug, filter])
+  const seed = (seeds ?? []).find((s) => s.slug === seedSlug)
+  const fields = (seed?.branches ?? []).map((branch) => branch.alias)
+  // Only the pickers that order or group by time or rank offer the system columns.
+  const offered = seed && (role === 'date' || role === 'sort') ? [...new Set([...fields, ...WIDGET_SYSTEM_COLUMNS])] : fields
+  const aliases = seed && role ? offered.filter((alias) => isWidgetColumnUsable(seed, alias, role)) : offered
 
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.column')}>
-      <Select value={value || undefined} onValueChange={onChange} disabled={!seedSlug}>
-        <SelectTrigger className="w-full">
-          <SelectValue placeholder={placeholder ?? t('dashboard.builder.config.columnPlaceholder')} />
-        </SelectTrigger>
-        <SelectContent>
-          {branches.map((branch) => (
-            <SelectItem key={branch.id} value={branch.alias}>
-              {branch.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value || undefined} onValueChange={onChange} disabled={!seedSlug}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue placeholder={placeholder ?? t('dashboard.builder.config.columnPlaceholder')} />
+          </SelectTrigger>
+          <SelectContent>
+            {aliases.map((alias) => (
+              <SelectItem key={alias} value={alias}>
+                {widgetColumnLabel(seed!, alias, t)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
-
-const NUMERIC_BRANCH_TYPES = new Set(['number'])
-const isNumericBranch = (branch: Branch) => NUMERIC_BRANCH_TYPES.has(branch.type)
-
-// â”€â”€ WindowSelect â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface WindowSelectProps {
   readonly value: TimeWindow | undefined
@@ -240,37 +252,57 @@ export function WindowSelect({ value, onChange, label }: WindowSelectProps) {
   const { t } = useTranslation()
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.window')}>
-      <Select value={value ?? 'all'} onValueChange={(v) => onChange(v as TimeWindow)}>
-        <SelectTrigger className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="week">{t('dashboard.builder.config.windowWeek')}</SelectItem>
-          <SelectItem value="month">{t('dashboard.builder.config.windowMonth')}</SelectItem>
-          <SelectItem value="year">{t('dashboard.builder.config.windowYear')}</SelectItem>
-          <SelectItem value="all">{t('dashboard.builder.config.windowAll')}</SelectItem>
-        </SelectContent>
-      </Select>
+      {(id) => (
+        <Select value={value ?? 'all'} onValueChange={(v) => onChange(v as TimeWindow)}>
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="week">{t('dashboard.builder.config.windowWeek')}</SelectItem>
+            <SelectItem value="month">{t('dashboard.builder.config.windowMonth')}</SelectItem>
+            <SelectItem value="year">{t('dashboard.builder.config.windowYear')}</SelectItem>
+            <SelectItem value="all">{t('dashboard.builder.config.windowAll')}</SelectItem>
+          </SelectContent>
+        </Select>
+      )}
     </FieldRow>
   )
 }
 
 // â”€â”€ FormulaEditor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-type FormulaOp = AggregateFormula['op']
+type FormulaOp = WidgetFormula['op']
 
-const FORMULA_OPS: FormulaOp[] = ['count', 'sum', 'avg', 'min', 'max', 'countWhere', 'percentageOf']
+const FORMULA_OPS: readonly FormulaOp[] = ['count', 'sum', 'avg', 'min', 'max', 'countWhere', 'percentageOf']
+
+const BOOLEAN_OPTIONS = [
+  { value: 'true', labelKey: 'dashboard.builder.config.variants.true' },
+  { value: 'false', labelKey: 'dashboard.builder.config.variants.false' },
+]
 
 export interface FormulaEditorProps {
   readonly seedSlug: string | undefined
-  readonly value: AggregateFormula | undefined
-  readonly onChange: (formula: AggregateFormula | undefined) => void
+  readonly value: WidgetFormula | undefined
+  readonly onChange: (formula: WidgetFormula | undefined) => void
   readonly label?: string
+  /** The calculations this widget supports. */
+  readonly ops?: readonly FormulaOp[]
 }
 
-export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEditorProps) {
+export function FormulaEditor({ seedSlug, value, onChange, label, ops = FORMULA_OPS }: FormulaEditorProps) {
   const { t } = useTranslation()
+  const { data: seeds } = useSchema()
   const op = value?.op ?? 'count'
+
+  const column = value && 'column' in value ? value.column : undefined
+  const matchValue = value && 'value' in value ? value.value : undefined
+  const fieldType = (alias: string | undefined) =>
+    (seeds ?? []).find((seed) => seed.slug === seedSlug)?.branches.find((branch) => branch.alias === alias)?.type
+
+  /** A cleared value is left out of the config, so the check reports it as missing. */
+  function setMatch(nextColumn: string, nextValue: string | number | boolean | null | undefined) {
+    onChange({ op: 'countWhere', column: nextColumn, value: nextValue } as WidgetFormula)
+  }
 
   function setOp(nextOp: FormulaOp) {
     switch (nextOp) {
@@ -295,26 +327,28 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
   return (
     <div className="space-y-2">
       <FieldRow label={label ?? t('dashboard.builder.config.formula')}>
-        <Select value={op} onValueChange={(v) => setOp(v as FormulaOp)}>
-          <SelectTrigger className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {FORMULA_OPS.map((opOption) => (
-              <SelectItem key={opOption} value={opOption}>
-                {t(`dashboard.builder.config.formulaOps.${opOption}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {(id) => (
+          <Select value={op} onValueChange={(v) => setOp(v as FormulaOp)}>
+            <SelectTrigger id={id} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ops.map((opOption) => (
+                <SelectItem key={opOption} value={opOption}>
+                  {t(`dashboard.builder.config.formulaOps.${opOption}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </FieldRow>
 
       {(op === 'sum' || op === 'avg' || op === 'min' || op === 'max') && (
         <BranchAliasSelect
           seedSlug={seedSlug}
-          value={value && 'column' in value ? value.column : undefined}
+          value={column}
           onChange={(alias) => onChange({ op, column: alias })}
-          filter={isNumericBranch}
+          role="number"
           label={t('dashboard.builder.config.column')}
         />
       )}
@@ -323,23 +357,26 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
         <>
           <BranchAliasSelect
             seedSlug={seedSlug}
-            value={value && 'column' in value ? value.column : undefined}
-            onChange={(alias) =>
-              onChange({ op: 'countWhere', column: alias, value: value && 'value' in value ? value.value : '' })
-            }
+            value={column}
+            // A value typed for one kind of field does not fit another.
+            onChange={(alias) => setMatch(alias, fieldType(alias) === fieldType(column) ? matchValue : '')}
+            role="match"
             label={t('dashboard.builder.config.column')}
           />
-          <TextField
-            label={t('dashboard.builder.config.matchValue')}
-            value={value && 'value' in value ? String(value.value ?? '') : ''}
-            onChange={(text) =>
-              onChange({
-                op: 'countWhere',
-                column: value && 'column' in value ? value.column : '',
-                value: text,
-              })
-            }
-          />
+          {fieldType(column) === 'boolean' ? (
+            <VariantSelect
+              label={t('dashboard.builder.config.matchValue')}
+              value={typeof matchValue === 'boolean' ? String(matchValue) : ''}
+              options={BOOLEAN_OPTIONS}
+              onChange={(next) => setMatch(column ?? '', next === 'true')}
+            />
+          ) : (
+            <TextField
+              label={t('dashboard.builder.config.matchValue')}
+              value={String(matchValue ?? '')}
+              onChange={(text) => setMatch(column ?? '', text || undefined)}
+            />
+          )}
         </>
       )}
 
@@ -355,7 +392,7 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
                 denominatorColumn: value && 'denominatorColumn' in value ? value.denominatorColumn : '',
               })
             }
-            filter={isNumericBranch}
+            role="number"
             label={t('dashboard.builder.config.numerator')}
           />
           <BranchAliasSelect
@@ -368,7 +405,7 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
                 denominatorColumn: alias,
               })
             }
-            filter={isNumericBranch}
+            role="number"
             label={t('dashboard.builder.config.denominator')}
           />
         </>

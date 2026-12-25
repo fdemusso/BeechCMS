@@ -8,8 +8,12 @@ export { FieldDisplay } from "./FieldDisplay"
 export { FieldEdit } from "./FieldEdit"
 export { MultiRelationSkeleton } from "./edit/relation/relation-multi"
 export { FieldLabelRow } from "./field-label-row"
+export { RequiredMark } from "./required-mark"
+export { LocaleBadge, MissingTranslationNote } from "./localization-marks"
+export { errorsUnder } from "./sub-field-errors"
 export {
   getDisplayComponent,
   getEditComponent,
 } from "./registry"
 export { BranchEditorForm } from "./edit/repeater/repeater-branch-item"
+export type { DateExpressionBranch, FieldLocalization } from "./types"

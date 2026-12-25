@@ -98,11 +98,32 @@ export function isGalleryBranch(branch: Branch): boolean {
     && (branch.multiple === true || branch.format === 'asset-list')
 }
 
-/** True for a single-file image branch: the candidate cover of the default editor layout. */
-function isCoverImageBranch(branch: Branch): boolean {
+function isSingleImageFile(branch: Branch): boolean {
   return branch.type === 'file'
     && !isGalleryBranch(branch)
     && branch.fileOptions?.accept === 'image'
+}
+
+/** The single-image file that represents `branch`: itself, or the first single-image `file` sub-field of a group. */
+export function coverImageField(branch: Branch): Branch | null {
+  if (isSingleImageFile(branch)) return branch
+  if (branch.type !== 'group') return null
+  return branch.fields?.find(isSingleImageFile) ?? null
+}
+
+/** The image value of `branch` inside an entry: the value itself, or the one held by the group's cover image sub-field. */
+export function coverImageValue(branch: Branch, value: unknown): unknown {
+  if (branch.type !== 'group') return value
+  const imageField = coverImageField(branch)
+  if (!imageField || !value || typeof value !== 'object') return null
+  return (value as Record<string, unknown>)[imageField.alias] ?? null
+}
+
+/** Candidate cover of the default editor layout: a single image file, or a group that opens with one. */
+function isCoverImageBranch(branch: Branch): boolean {
+  if (branch.type !== 'group') return isSingleImageFile(branch)
+  const firstSubField = branch.fields?.[0]
+  return firstSubField !== undefined && coverImageField(branch) === firstSubField
 }
 
 /** Branch types currently unsupported in the Layout Builder. */
@@ -126,9 +147,10 @@ export function isFullWidthBranch(branch: Branch): boolean {
   return FULL_WIDTH_BRANCH_TYPES.has(branch.type) || isGalleryBranch(branch)
 }
 
-/** Branches considered SEO fields. Matches the existing rule in entry-editor.tsx. */
+/** Branches considered SEO fields: `meta*` aliases, and groups aliased `seo` or `seo_*`. */
 export function isSeoBranch(branch: Branch): boolean {
-  return branch.alias.startsWith('meta')
+  if (branch.alias.startsWith('meta')) return true
+  return branch.type === 'group' && (branch.alias === 'seo' || branch.alias.startsWith('seo_'))
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +159,7 @@ export function isSeoBranch(branch: Branch): boolean {
 
 export const METADATA_SLOT_CAP = 6
 
-const CARD_FORBIDDEN_TYPES = new Set<Branch['type']>(['richtext', 'json', 'repeater'])
+const CARD_FORBIDDEN_TYPES = new Set<Branch['type']>(['richtext', 'json', 'repeater', 'group'])
 
 export function isCardEligibleBranch(branch: Branch): boolean {
   if (SYSTEM_ALIASES.has(branch.alias)) return false
@@ -152,6 +174,15 @@ export function isImageMediaBranch(branch: Branch): boolean {
     && branch.type === 'file'
     && !isGalleryBranch(branch)
     && branch.fileOptions?.accept === 'image'
+}
+
+/** Branches the card Media slot can show as an image: a single image file, or a group that holds one. */
+export function isCardMediaBranch(branch: Branch): boolean {
+  if (isImageMediaBranch(branch)) return true
+  return branch.type === 'group'
+    && !SYSTEM_ALIASES.has(branch.alias)
+    && branch.policies?.visibility !== 'hidden'
+    && coverImageField(branch) !== null
 }
 
 export interface ValidateCardConfigOptions {
@@ -171,18 +202,22 @@ export function validateCardConfigAgainstSeed(
   const errors: string[] = []
   const seen = new Set<string>()
 
-  const keepSingle = (f: CardSlotField | null | undefined): CardSlotField | null => {
+  const keepSingle = (
+    f: CardSlotField | null | undefined,
+    accepts: (branch: Branch) => boolean = isCardEligibleBranch,
+  ): CardSlotField | null => {
     if (!f) return null
     const b = findBranchById(seed, f.branchId)
-    if (!b || !isCardEligibleBranch(b)) return null
+    if (!b || !accepts(b)) return null
     if (seen.has(f.branchId)) { errors.push(`Branch ${f.branchId} placed more than once.`); return null }
     seen.add(f.branchId)
     return { branchId: f.branchId }
   }
 
-  const mediaBranch = config.media ? findBranchById(seed, config.media.branchId) : null
-  const mediaAllowed = !options.mediaImageOnly || (mediaBranch !== null && isImageMediaBranch(mediaBranch))
-  const media    = mediaAllowed ? keepSingle(config.media) : null
+  const acceptsMedia = options.mediaImageOnly
+    ? isCardMediaBranch
+    : (branch: Branch) => isCardEligibleBranch(branch) || isCardMediaBranch(branch)
+  const media    = keepSingle(config.media, acceptsMedia)
   const header   = keepSingle(config.header)
   const subtitle = keepSingle(config.subtitle)
 
@@ -319,8 +354,8 @@ function buildSectionsForBranches(
 /**
  * Builds the default editor layout for a Seed with no custom `layout`: full-width branches
  * (richtext, json, galleries) each get their own dedicated section, the remaining branches are
- * packed three per section in seed order, and a single main non-gallery image file branch
- * (`fileOptions.accept === 'image'`) leads the Data tab alone in its own full-width section.
+ * packed three per section in seed order, and a single main cover candidate (a non-gallery image file,
+ * or a group whose first sub-field is one) leads the Data tab alone in its own full-width section.
  */
 export function generateDefaultLayout(
   seed: Seed,

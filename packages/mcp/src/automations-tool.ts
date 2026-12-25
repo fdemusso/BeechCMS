@@ -53,7 +53,7 @@ export const AUTOMATIONS_GUIDE = {
     edit_field: {
       required: ['type: "edit_field"', 'field', 'value'],
       optional: [],
-      notes: 'Updates the triggering entry only (no parent/sibling updates). Refuses localized fields. String value supports {{...}}.',
+      notes: 'Updates the triggering entry only (no parent/sibling updates). Refuses localized fields, including groups and repeaters with localized sub-fields. String value supports {{...}}.',
     },
     create_entry: {
       required: ['type: "create_entry"', 'seed_slug', 'field_map'],
@@ -83,7 +83,7 @@ export const AUTOMATIONS_GUIDE = {
     'No arithmetic in templates (e.g. {{this.stock - 1}} is invalid); use repository.mutateField for atomic counters.',
     'No previous/old entry values in WhenNode conditions.',
     'set_variable variables are available only to later actions, not inside trigger_conditions.',
-    'edit_field refuses localized fields; create_entry.field_map does not evaluate {{...}} templates.',
+    'edit_field refuses localized fields, including groups and repeaters with localized sub-fields; create_entry.field_map does not evaluate {{...}} templates.',
   ],
   writeViaScript: {
     sdkMethods: ['beech.automations.list', 'beech.automations.get', 'beech.automations.create', 'beech.automations.update', 'beech.automations.toggle', 'beech.automations.delete'],

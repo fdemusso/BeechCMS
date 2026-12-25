@@ -34,6 +34,8 @@ export interface OperationSearchHit {
   /** `beech.<id>` (method name = catalog id, sprint 06), null when scripts cannot call it. */
   sdk?: string | null
   note?: string
+  /** Set when the call needs the current version of the resource. */
+  precondition?: string
   // 'full' only:
   pathParams?: string[]
   /** `beechcms-docs://reference/<file>` or null. */
@@ -86,6 +88,9 @@ function pathParams(path: string): string[] {
   return [...path.matchAll(PATH_PARAM)].map(match => match[1])
 }
 
+const PRECONDITION_NOTE =
+  'Pass { ifMatch } as the last argument: the updatedAt you read, or null for a first save.'
+
 function toHit(operation: AgentOperationSpec, detail: SearchDetail): OperationSearchHit {
   const hit: OperationSearchHit = { id: operation.id, summary: operation.summary }
   if (detail === 'name') return hit
@@ -98,6 +103,7 @@ function toHit(operation: AgentOperationSpec, detail: SearchDetail): OperationSe
   hit.approval = approvalRule(operation.risk)
   hit.sdk = unavailableNote === undefined ? `beech.${operation.id}` : null
   if (unavailableNote !== undefined) hit.note = unavailableNote
+  if (operation.requiresVersion) hit.precondition = PRECONDITION_NOTE
   if (detail === 'signature') return hit
 
   hit.pathParams = pathParams(operation.path)

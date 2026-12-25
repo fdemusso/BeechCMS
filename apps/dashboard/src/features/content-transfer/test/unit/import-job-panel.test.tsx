@@ -18,6 +18,7 @@ function job(overrides: Partial<ImportJobResponse>): ImportJobResponse {
     format: "ndjson",
     state: "processing",
     rowsRead: 0,
+    totalRows: null,
     insertedRows: 0,
     failedRows: 0,
     errors: [],
@@ -66,6 +67,14 @@ describe("ImportJobPanel", () => {
 
     const progress = screen.getByRole("progressbar")
     expect(progress).not.toHaveAttribute("aria-valuenow")
+  })
+
+  it("shows how many rows of the total were read once the file is counted", () => {
+    mockQuery(job({ state: "processing", rowsRead: 50, totalRows: 200 }))
+
+    render(<ImportJobPanel jobId="job-1" />)
+
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25")
   })
 
   it("fires onCompleted exactly once for a completed job across a re-render", () => {

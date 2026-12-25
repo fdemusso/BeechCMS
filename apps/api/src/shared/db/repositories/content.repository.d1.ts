@@ -8,6 +8,7 @@ import {
   EntryNotFoundError,
   RepositoryError,
   SlugConflictError,
+  UniqueConflictError,
   RelationTargetNotFoundError,
   DraftConflictError,
   DraftSaveConflictError,
@@ -891,7 +892,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           failed.push({ id, reason: 'not-found' })
         } else {
           const isFk = /FOREIGN KEY constraint failed/i.test(msg)
-          failed.push({ id, reason: isFk ? `relation-target-not-found:${id}` : `error:${msg}` })
+          const mapped = this.mapError(err, `bulkUpdate(${seed.slug}, ${id})`)
+          if (mapped instanceof UniqueConflictError) failed.push({ id, reason: `unique-conflict:${mapped.field}` })
+          else failed.push({ id, reason: isFk ? `relation-target-not-found:${id}` : `error:${msg}` })
         }
       }
     }
@@ -1110,10 +1113,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       if (!(conflict instanceof SlugConflictError)) throw conflict
 
       const renamed = `${originalSlug}-restored-${id.slice(0, 8)}`
-      await this.database
-        .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, updated_at = (unixepoch()) WHERE id = ?`)
-        .bind(renamed, id)
-        .run()
+      try {
+        await this.database
+          .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, updated_at = (unixepoch()) WHERE id = ?`)
+          .bind(renamed, id)
+          .run()
+      } catch (retryError) {
+        // SQLite reports one violated index at a time: a unique field may still collide after the rename.
+        throw this.mapError(retryError, `restore(${seed.slug}, ${id})`)
+      }
       entryRow.slug = renamed
     }
 
@@ -1194,7 +1202,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         await this.restore(seed, id, options)
         succeeded.push(id)
       } catch (error) {
-        failed.push({ id, reason: error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message) })
+        let reason = error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message)
+        if (error instanceof UniqueConflictError) reason = `unique-conflict:${error.field}`
+        failed.push({ id, reason })
       }
     }
 
@@ -1835,7 +1845,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
             ? AS seed_label,
             COALESCE(d.entry_id, l.id) AS id,
             COALESCE(d.updated_at, l.updated_at) AS updated_at,
-            ${titleExpr} AS title
+            ${titleExpr} AS title,
+            d.entry_id IS NOT NULL AS has_changes
           FROM ${liveTable} l
           LEFT JOIN ${draftTable} d ON d.entry_id = l.id
           WHERE l.status = 'draft' OR d.entry_id IS NOT NULL
@@ -1853,6 +1864,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           ad.id          AS id,
           ad.updated_at  AS updatedAt,
           ad.title       AS title,
+          ad.has_changes AS hasChanges,
           al.user_name   AS lastName,
           al.user_email  AS lastEmail
         FROM all_drafts ad
@@ -1876,6 +1888,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         seedLabel: String(row.seedLabel),
         title: row.title != null && String(row.title).trim() ? String(row.title) : String(row.id),
         updatedAt: Number(row.updatedAt),
+        hasPendingChanges: Boolean(row.hasChanges),
         lastModifiedBy: {
           name: row.lastName ?? null,
           email: row.lastEmail ?? '',

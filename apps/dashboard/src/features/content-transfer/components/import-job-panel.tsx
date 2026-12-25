@@ -7,7 +7,9 @@ import { useTranslation } from "react-i18next"
 import { Loader, AlertTriangle } from "@/components/icons"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
+import { downloadCsv } from "@/lib/download-csv"
 
 import { useImportJob } from "../hooks/use-import-job"
 import { readProblem, type ImportJobResponse, type ImportJobState } from "../api/transfer.api"
@@ -93,10 +95,18 @@ export function ImportJobPanel({ jobId, onCompleted }: ImportJobPanelProps) {
         </div>
       </dl>
 
-      {job.state === "processing" && (
-        // Indeterminate: the job record carries an offset, never a total (no denominator to show).
-        <Progress value={undefined} className="animate-pulse" />
-      )}
+      {(job.state === "pending" || job.state === "processing") &&
+        (job.totalRows ? (
+          <div className="space-y-1">
+            <Progress value={Math.min(100, (job.rowsRead / job.totalRows) * 100)} />
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {t("transfer.job.progress", { read: job.rowsRead, total: job.totalRows })}
+            </p>
+          </div>
+        ) : (
+          // Indeterminate until the first chunk has counted the file.
+          <Progress value={undefined} className="animate-pulse" />
+        ))}
 
       {job.errors.length > 0 && (
         <div className="rounded-control border">
@@ -111,7 +121,7 @@ export function ImportJobPanel({ jobId, onCompleted }: ImportJobPanelProps) {
             </thead>
             <tbody>
               {job.errors.map((rowError) => (
-                <tr key={`${rowError.row}-${rowError.code}`} className="border-b last:border-0">
+                <tr key={`${rowError.row}-${rowError.field}-${rowError.code}`} className="border-b last:border-0">
                   <td className="px-2 py-1.5 tabular-nums">{rowError.row}</td>
                   <td className="px-2 py-1.5">{rowError.field ?? "—"}</td>
                   <td className="px-2 py-1.5 font-mono">{rowError.code}</td>
@@ -121,6 +131,26 @@ export function ImportJobPanel({ jobId, onCompleted }: ImportJobPanelProps) {
             </tbody>
           </table>
         </div>
+      )}
+
+      {job.errors.length > 0 && (
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            downloadCsv(`import-errors-${job.targetSeed}.csv`, [
+              ["row", "field", "code", "message"],
+              ...job.errors.map((rowError) => [
+                String(rowError.row),
+                rowError.field ?? "",
+                rowError.code,
+                rowError.message,
+              ]),
+            ])
+          }
+        >
+          {t("transfer.job.errorTable.download")}
+        </Button>
       )}
 
       {unlistedFailures > 0 && (

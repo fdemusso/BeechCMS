@@ -1,16 +1,11 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { PendingDraftsWidgetConfig } from "@beechcms/core"
 import { PendingDraftsWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { SeedSelect, VariantSelect } from "../../builder/config-fields"
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
-export const pendingDraftsConfigSchema = z.object({
-  seedSlug: z.string().catch(""),
-  variant: z.enum(["counter", "list"]).optional().catch(undefined),
-})
-export type PendingDraftsConfig = z.infer<typeof pendingDraftsConfigSchema>
-
-export function PendingDraftsAdapter({ instance, config }: DashboardWidgetProps<PendingDraftsConfig>) {
+export function PendingDraftsAdapter({ instance, config }: DashboardWidgetProps<PendingDraftsWidgetConfig>) {
   return <PendingDraftsWidget seedSlug={config.seedSlug} variant={config.variant} title={instance.title} />
 }
 
@@ -23,13 +18,13 @@ export function PendingDraftsConfigPanel({
   config,
   onChange,
 }: {
-  config: PendingDraftsConfig
-  onChange: (next: PendingDraftsConfig) => void
+  config: PendingDraftsWidgetConfig
+  onChange: (next: PendingDraftsWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       <VariantSelect
         label={t("dashboard.builder.config.variant")}
         value={config.variant ?? "list"}

@@ -20,7 +20,8 @@ function mapBranchTypeToFilterType(type: BranchType): FilterType {
     case 'date': return 'date'
     case 'tags': return 'tags'
     case 'json': return 'json'
-    case 'repeater': return 'repeater'
+    case 'repeater':
+    case 'group': return 'repeater'
     default: return 'text'
   }
 }

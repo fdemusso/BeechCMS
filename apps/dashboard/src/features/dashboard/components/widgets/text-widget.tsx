@@ -2,13 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import type { TextWidgetConfig } from "@beechcms/core"
 import { cn } from "@/lib/utils"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
-
-export interface TextWidgetConfig {
-  content: string
-  align?: "left" | "center"
-}
 
 /** Plain-text note widget. No HTML/TipTap rendering — text only. */
 export function TextWidget({ config }: { config: TextWidgetConfig }) {

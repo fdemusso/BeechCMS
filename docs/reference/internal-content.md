@@ -81,7 +81,7 @@ by contract — export paging relies on a unique, monotonic keyset cursor, so a 
 is not offered. An export is the whole matching set by definition; a paginated subset is
 [`GET /api/content/:seed`](#list-entries) with different query parameters.
 
-**The flat-seed rule.** CSV cannot represent a `relation`, `repeater`, `tags` or `json` branch, or
+**The flat-seed rule.** CSV cannot represent a `relation`, `repeater`, `group`, `tags` or `json` branch, or
 a `file` branch with `multiple: true` — there is no CSV cell shape for a collection or a nested
 document. Requesting `format=csv` on a seed with any such branch returns:
 
@@ -177,7 +177,7 @@ Header `Location: /api/content/import-jobs/<jobId>` points at the job status end
 | `400` | `content-invalid-json` | Body is not valid JSON. |
 | `400` | `content-import-object-key-required` | `objectKey` missing or blank. |
 | `400` | `content-invalid-import-format` | `format` is neither `csv` nor `ndjson`. |
-| `400` | `content-csv-requires-flat-seed` | `format: 'csv'` against a seed with a relation, repeater, tags, `json`, or multi-file branch. |
+| `400` | `content-csv-requires-flat-seed` | `format: 'csv'` against a seed with a relation, repeater, group, tags, `json`, or multi-file branch. |
 | `404` | `content-import-object-not-found` | No object exists at `objectKey`. |
 | `413` | `content-import-file-too-large` | Object size exceeds `IMPORT_MAX_BYTES` (default 50 MB). |
 
@@ -311,6 +311,7 @@ Content-Type: application/json
 - `slug` is optional; auto-generated from `displayNameAlias`, `title`, `name`, or a random UUID if absent. A slug is lower-cased, URL-safe, and cut at 80 characters. An explicit `slug` goes through the same rule.
 - Keys must match valid aliases defined in the Seed; unknown aliases return `400 Bad Request`.
 - Required fields (`required_on_create`) must be provided and non-empty.
+- A `repeater` row may omit `_id`: the server generates it. A list with a repeated or malformed `_id` returns `400`.
 
 **Response `201 Created`**
 
@@ -333,6 +334,10 @@ Content-Type: application/json
 ## Update Entry — `PUT /api/content/:seed/:id`
 
 Partially updates an existing entry. Only fields present in the payload are updated; omitted fields retain their stored values. Fields sent as `null` are cleared in SQLite. Content fields must be sent flat at the root of the JSON body.
+
+Entries are read with an `_id` on every `repeater` row. Send it back to keep the row's identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
+
+Localized sub-fields of groups and rows are merged per language, and rows without `_id` that would drop translations return `400`. See [Localized sub-fields](/features/localization#localized-sub-fields).
 
 **Request**
 
@@ -417,7 +422,7 @@ Deletes a content entry. **Reversible**: stamps `deleted_at`, renames the slug t
 |---|---|---|---|
 | `purge` | `"true"` | — | Erases an entry that is already in the Trash: drops the row, cascades junction and draft rows, cleans up R2 media, and appends an event to the deletion ledger. Answers `404 content-not-found` on an entry that is not in the Trash. |
 
-**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, and `repeater` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A **soft** delete never touches the bucket.
+**Cascade behaviour (purge only):** the API extracts media keys from `file`, `json`, `repeater`, and `group` branch values of the deleted entry and issues deletion commands against Cloudflare R2 (`bucket.delete(key)`). If R2 deletion fails, the content row remains deleted (best-effort media cleanup). Images embedded in `<img src="...">` inside `richtext` fields are not parsed during cascade deletion. A key that an entry template still references is skipped, so the template and the entries created from it keep the file. A **soft** delete never touches the bucket.
 
 Both the move to the Trash and the purge run the `beforeDelete` / `afterDelete` lifecycle hooks.
 
@@ -613,7 +618,7 @@ Content-Type: application/json
 }
 ```
 
-R2 media for every successfully purged entry are deleted best-effort after the batch commits.
+R2 media for every successfully purged entry are deleted best-effort after the batch commits. A key that an entry template still references is skipped, so the template and the entries created from it keep the file.
 
 **Permission:** `content:delete` on the Seed scope.
 
@@ -650,6 +655,160 @@ Authorization: Bearer eyJ...
 `nextCursor` is absent on the last page. The route has no dashboard UI by design.
 
 **Permission:** `content:delete` on the Seed scope.
+
+---
+
+## Entry Templates {#entry-templates}
+
+An entry template is a shared, named set of pre-filled values for one content type. Templates are used through the prefill and create-from-template routes below. Text and date values may hold date expressions, resolved when the template is used (see **Date expressions**).
+
+Entry templates are not Seed Builder seed templates: those scaffold a whole content type, an entry template only holds field values for entries of an existing one.
+
+The dashboard lists a content type's templates in the menu next to **New** for users with `content:read` and `content:create`. Picking one calls `…/prefill` and opens the entry dialog pre-filled. Values listed in `issues` show as field errors, and nothing is created until the user saves. Users with `content:update` also create, edit and delete templates from the same menu. Editing opens the entry dialog in template mode: a name, no required fields, and date fields that also take a typed expression. Confidential fields are shown only to users with `content:read` and `content:create`. Deleting asks for confirmation and is permanent.
+
+| Route | Permission on the seed |
+|---|---|
+| `GET /api/content/:seed/entry-templates` | `content:read` |
+| `POST /api/content/:seed/entry-templates` | `content:update` |
+| `GET /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `PATCH /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `DELETE /api/content/:seed/entry-templates/:templateId` | `content:update` |
+| `GET /api/content/:seed/entry-templates/:templateId/prefill` | `content:create` and `content:read` |
+| `POST /api/content/:seed/entry-templates/:templateId/entries` | `content:create` and `content:read` |
+
+**Request bodies**
+
+```json
+{ "name": "Weekly digest", "values": { "title": "Weekly digest", "view_count": 0 } }
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | `string` | Trimmed, 1–80 characters, unique per seed (case-insensitive). On `PATCH`, optional |
+| `values` | `object` | Alias-keyed values, the shape of an entry write body without `slug` and `status`. Defaults to `{}`. On `PATCH`, optional and replaces the whole set |
+
+A `PATCH` must carry at least one of `name` and `values`. A content type holds at most 20 entry templates.
+
+**Responses**
+
+The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `201`, and `GET` and `PATCH` answer `200`, with an `EntryTemplate`. `DELETE` answers `204`.
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "seedSlug": "posts",
+  "name": "Weekly digest",
+  "values": { "title": "Weekly digest" },
+  "concealed": [],
+  "createdAt": 1767225600,
+  "updatedAt": 1767225600,
+  "updatedBy": "8e001bb7-f5f5-49cc-8eca-f985c14a6d90"
+}
+```
+
+`EntryTemplateSummary` is the same object without `values` and `concealed`. `concealed` lists the aliases of confidential values the caller may not see.
+
+**Using a template**
+
+`GET …/prefill` answers `200` `{ values, issues, allValuesDiscarded }`. Nothing is created.
+
+```json
+{
+  "values": { "title": "Weekly digest" },
+  "issues": [{ "field": "view_count", "expected": "number", "received": "string", "message": "Expected number" }],
+  "allValuesDiscarded": false
+}
+```
+
+- `issues` items have the shape of `content-validation-failed.errors`. Values that no longer fit their field are left out and listed in `issues`. Values of deleted fields are dropped silently.
+- `allValuesDiscarded` is true when the template stored values and none survived.
+
+`POST …/entries` takes an entry write body (alias-keyed fields plus optional `slug`, `status`); send `{}` for no overrides. A body key replaces the template value for that field, all locales included. The result is validated and created exactly like `POST /api/content/:seed` and answers `201 { id }`. Required fields and stale template values not overridden fail with `400 content-validation-failed`.
+
+Confidential values are applied decrypted. The caller holds `content:read` and `content:create` by construction.
+
+::: v-pre
+
+**Date expressions**
+
+| Token | Resolves to |
+|---|---|
+| `{{today}}` | The calendar date in the site timezone, `YYYY-MM-DD` |
+| `{{today+N}}`, `{{today-N}}` | The same date shifted by `N` calendar days (`N` ≤ 9999) |
+| `{{now}}` | The current instant in UTC, `YYYY-MM-DDTHH:mm:ssZ` |
+
+- **Where they are allowed:** in a `date` field the expression must be the whole value; in a `text` field it may sit inside other text, and each locale of a localized text resolves on its own. Any other field type refuses them, including inside JSON, rich text, repeater and group values.
+- **Precision:**
+
+  | Field | `{{today}}` / `{{today±N}}` | `{{now}}` |
+  |---|---|---|
+  | `text` | date | instant |
+  | `date` with `format: 'datetime'` | date | instant |
+  | other `date` | date | date |
+
+- **Timezone:** `today` uses `site_settings.timezone` and falls back to UTC when the zone is unknown. `now` is always UTC. Offsets are calendar days, so a daylight-saving change never shifts them.
+- **Escape:** `\{{` is a literal `{{`. In JSON it is written `"\\{{"`. It is the only escape. Any other `{{` in a text or date value that is not a date expression is refused.
+- **When they resolve:** authoring reads (`GET`, `POST` and `PATCH` responses) return expressions as written. `prefill` and `POST …/entries` resolve them at the moment of the call. Save checks them against the field, so a result that cannot fit (too long, wrong type) is refused with `400`.
+- **Errors:** a refused save answers `400 content-validation-failed`, and `errors[].expected` is one of:
+
+  | `expected` | Meaning |
+  |---|---|
+  | `entry-template-expression` | Malformed placeholder, or a key that is not a date expression. `received` is the offending fragment |
+  | `entry-template-expression-field` | A date expression in a field type that takes none. `received` is the field type |
+  | `entry-template-expression-whole-value` | A date field holding an expression plus other text |
+
+  If a field changes type after save, `prefill` leaves the value out and lists it in `issues` with the same tokens; `POST …/entries` answers `400` unless the body overrides that field.
+
+```json
+{ "name": "Weekly report", "values": { "title": "Weekly report {{today}}", "publish_on": "{{today+7}}" } }
+```
+
+:::
+
+`GET …/prefill` on 2026-03-29, site timezone `Europe/Rome`:
+
+```json
+{
+  "values": { "title": "Weekly report 2026-03-29", "publish_on": "2026-04-05" },
+  "issues": [],
+  "allValuesDiscarded": false
+}
+```
+
+**Rules**
+
+- A template may be partial, or empty: required fields are not enforced. Values are validated like an entry write.
+- Fields classified `restricted` (hashed) cannot be pre-filled. Aliases the content type lacks, including `slug` and `status`, are refused.
+- Confidential values are encrypted at rest. Only a caller holding `content:read` and `content:create` on the seed reads or writes them. Any other caller sees them in `concealed`, and a `PATCH` from such a caller leaves them untouched.
+- Values are stored against the field id, so renaming a field never breaks a template. The value of a deleted field disappears on read.
+- Hard-deleting a content type deletes its templates. Soft delete keeps them.
+
+**Error responses:**
+
+| Status | `type` | Cause |
+|---|---|---|
+| `400` | `content-invalid-body` | Body is not JSON |
+| `400` | `content-invalid-json` | Body of `POST …/entries` is not JSON |
+| `400` | `content-validation-failed` | A value does not fit its field type, or a date expression is invalid or misplaced |
+| `403` | `forbidden` (`error`) | Caller lacks `content:create` or `content:read` on the seed (use routes) |
+| `403` | `content-entry-template-confidential-forbidden` | Confidential value sent without `content:read` and `content:create` |
+| `404` | `content-seed-not-found` | Seed slug not found |
+| `404` | `content-entry-template-not-found` | No such template for this seed |
+| `409` | `content-entry-template-name-taken` | Another template of the seed has this name |
+| `409` | `content-entry-template-limit-reached` | The seed already has 20 templates |
+| `422` | `content-invalid-entry-template` | Body fails the schema (name length, empty `PATCH`) |
+| `422` | `content-entry-template-unknown-field` | An alias the content type lacks |
+| `422` | `content-entry-template-restricted-field` | A restricted field |
+| `422` | `content-dangerous-content` | Dangerous markup in a value |
+
+Every create error of `POST /api/content/:seed` also applies to `POST …/entries`.
+
+### Media references
+
+- A file inside a template value counts as referenced. The library's `Unused` filter and every delete path treat it as in use (`409 media_file_in_use`).
+- Entry purges (single, bulk, and the retention sweep) and seed purges keep a file that an entry template references.
+- Sealed (confidential) values are decrypted for the check; a value that cannot be decrypted fails the check instead of reporting its file unused.
+- A file used only by a purged seed's own templates stays in storage and is listed by the library's `Unused` filter.
 
 ---
 

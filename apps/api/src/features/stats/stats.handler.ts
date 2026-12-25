@@ -4,24 +4,22 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { R2_FREE_ALLOWANCE_BYTES } from '../../shared/storage/limits'
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import {
     GLOBAL_SCOPE,
     SystemClock,
     hasPermission,
     type ActivityLogVisibility,
     type EffectivePermissions,
-    type MediaObject,
-    type MediaRepository,
     type Seed,
 } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
 import { publicProblem } from '../../public/errors/problem-details'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { filterSeedsByPermission } from '../../shared/rbac/scoped-projection'
-import { cleanStr, parsePositiveInt } from '../../shared/utils/query-utils'
+import { cleanStr } from '../../shared/utils/query-utils'
 import { zodQuery } from '../../shared/utils/zod-query'
-import { mediaLibraryQuerySchema, recentActivityQuerySchema } from './stats.schema'
+import { recentActivityQuerySchema } from './stats.schema'
 
 const DATABASE_ERROR = 'Database error'
 const INTERNAL_SERVER_ERROR = 'Internal Server Error'
@@ -32,42 +30,8 @@ const SECONDS_PER_DAY = 24 * SECONDS_PER_HOUR
 const HOURS_24_IN_SECONDS = 24 * SECONDS_PER_HOUR
 const DAYS_7_IN_SECONDS = 7 * SECONDS_PER_DAY
 const DAYS_30_IN_SECONDS = 30 * SECONDS_PER_DAY
-const MEDIA_SCAN_BATCH = 200
-const DEFAULT_LIMIT = 12
-const MAX_LIMIT = 100
 const R2_STORAGE_LIMIT = R2_FREE_ALLOWANCE_BYTES
 const D1_MONTHLY_REQUESTS_LIMIT = 1000000 // 1M requests/month
-
-/** Origin the media is served from: the configured media base URL, else the request's own origin. */
-function resolveMediaBaseUrl(context: Context<{ Bindings: Env; Variables: Variables }>): string {
-    return (context.env.MEDIA_BASE_URL?.trim().replace(/\/+$/, '')) ?? new URL(context.req.url).origin
-}
-
-function mediaUrl(mediaBaseUrl: string, key: string): string {
-    return `${mediaBaseUrl}/api/media/${encodeURIComponent(key)}`
-}
-
-function getMimeType(extension: string): string {
-    if (extension === 'pdf') {
-        return 'application/pdf'
-    }
-    const type = extension === 'jpg' ? 'jpeg' : (extension || 'jpeg')
-    return `image/${type}`
-}
-
-/**
- * Reads every tracked upload, one repository page at a time, so the reports
- * never drop rows beyond a fixed scan window.
- */
-async function listAllTrackedMedia(mediaRepository: MediaRepository): Promise<MediaObject[]> {
-    const trackedMedia: MediaObject[] = []
-    for (let mediaOffset = 0; ; mediaOffset += MEDIA_SCAN_BATCH) {
-        const { items, total } = await mediaRepository.list({ limit: MEDIA_SCAN_BATCH, offset: mediaOffset })
-        trackedMedia.push(...items)
-        if (items.length < MEDIA_SCAN_BATCH || mediaOffset + MEDIA_SCAN_BATCH >= total) break
-    }
-    return trackedMedia
-}
 
 /**
  * Activity rows a caller may see: every seed slug for a global reader, else only the
@@ -86,94 +50,6 @@ function activityVisibility(
 const DASHBOARD_FEED_ENTITY_TYPES = ['content', 'media', 'seed'] as const
 
 const statsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
-
-  /**
-   * GET /stats/media-library - Lists all files present in R2:
-   * combines media_objects (tracked uploads) + /api/media/ URLs found in file columns of each seed
-   */
-  .get('/stats/media-library', zodQuery(mediaLibraryQuerySchema), async (context) => {
-    try {
-        const mediaRepository = context.get('mediaRepository')
-        const query = context.req.valid('query')
-        const limit = Math.min(parsePositiveInt(query.limit, DEFAULT_LIMIT), MAX_LIMIT)
-        // parsePositiveInt rejects 0, which is also the fallback, so offset=0 and invalid values both give the first page.
-        const offset = parsePositiveInt(query.offset, 0)
-        const mediaBaseUrl = resolveMediaBaseUrl(context)
-
-        // 1. Files tracked in the media library
-        const mediaRows = await listAllTrackedMedia(mediaRepository)
-
-        const trackedKeys = new Set<string>()
-        const allItems: Array<{ key: string; filename: string; mime_type: string; size_bytes: number; created_at: number; url: string }> = []
-
-        for (const mediaRow of mediaRows) {
-            trackedKeys.add(mediaRow.key)
-            allItems.push({ ...mediaRow, url: mediaUrl(mediaBaseUrl, mediaRow.key) })
-        }
-
-        // 2. /api/media/ URLs in the file columns of each seed (v0.4.0 — real columns)
-        const seeds = context.get('seedRegistry').all()
-        const contentScanRepository = context.get('contentScanRepository')
-        const referencedKeysFromContent = await contentScanRepository.getReferencedMediaKeys(seeds)
-
-        for (const key of referencedKeysFromContent) {
-            if (trackedKeys.has(key)) continue
-            trackedKeys.add(key)
-            const filename = key.replace(/^\d+-/, '')
-            const extension = filename.split('.').pop()?.toLowerCase() ?? ''
-            const mimeType = getMimeType(extension)
-            const createdAt = Number.parseInt(key.split('-')[0], 10) || 0
-            allItems.push({
-                key,
-                filename,
-                mime_type: mimeType,
-                size_bytes: 0,
-                created_at: createdAt,
-                url: mediaUrl(mediaBaseUrl, key)
-            })
-        }
-
-        allItems.sort((a, b) => b.created_at - a.created_at)
-        const total = allItems.length
-        const paginatedItems = allItems.slice(offset, offset + limit)
-
-        return context.json({ items: paginatedItems, total }, 200)
-    } catch (error) {
-        console.error('Media library error:', error)
-        return context.json({ error: INTERNAL_SERVER_ERROR }, 500)
-    }
-  })
-
-  /**
-   * GET /stats/unused-media - Finds media in media_objects not referenced in any file column
-   */
-  .get('/stats/unused-media', async (context) => {
-    try {
-        const mediaRepository = context.get('mediaRepository')
-        const seeds = context.get('seedRegistry').all()
-
-        // All tracked media keys
-        const mediaRows = await listAllTrackedMedia(mediaRepository)
-
-        if (mediaRows.length === 0) {
-            return context.json({ items: [] }, 200)
-        }
-
-        // Collect all referenced keys in the file columns of each seed
-        const contentScanRepository = context.get('contentScanRepository')
-        const referencedKeys = await contentScanRepository.getReferencedMediaKeys(seeds)
-
-        // Every item carries the url it is served from, like media-library: the widget renders it as an <img src>.
-        const mediaBaseUrl = resolveMediaBaseUrl(context)
-        const unusedMedia = mediaRows
-            .filter(mediaItem => !referencedKeys.has(mediaItem.key))
-            .map(mediaItem => ({ ...mediaItem, url: mediaUrl(mediaBaseUrl, mediaItem.key) }))
-        return context.json({ items: unusedMedia }, 200)
-    } catch (error) {
-        console.error('Unused media error:', error)
-        return context.json({ error: INTERNAL_SERVER_ERROR }, 500)
-    }
-  })
 
   /**
    * GET /stats/setup-checklist - Project setup status for "Project Health" widget

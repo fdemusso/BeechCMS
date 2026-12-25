@@ -52,3 +52,28 @@ describe("branchIssue", () => {
     expect(branchIssue(field("owner", { type: "relation" }), [])).toBe("target")
   })
 })
+
+describe("branchIssue for composite fields", () => {
+  it("returns subFields for a group without sub-fields", () => {
+    const group = field("cover", { type: "group", fields: [] })
+
+    expect(branchIssue(group, [group])).toBe("subFields")
+  })
+
+  it.each([
+    ["an empty alias", [field("")]],
+    ["a duplicate alias", [field("alt"), { ...field("alt"), id: "br_new_other" }]],
+  ])("returns subFields for a sub-field with %s in the same container", (_name, fields) => {
+    const group = field("cover", { type: "group", fields })
+
+    const issue = branchIssue(group, [group])
+
+    expect(issue).toBe("subFields")
+  })
+
+  it("returns null for a repeater without sub-fields", () => {
+    const repeater = field("items", { type: "repeater", fields: [] })
+
+    expect(branchIssue(repeater, [repeater])).toBeNull()
+  })
+})

@@ -199,6 +199,8 @@ npx beech setup:cloudflare
 npx beech deploy
 ```
 
+The first administrator can be created only with the `SETUP_TOKEN` secret. In a terminal, `setup:cloudflare` stores one and shows it, and `deploy` replaces it while setup is still pending and prints the wizard link that carries it (`/admin/setup#token=...`). Once an administrator exists neither the deploy nor the token changes anything. Outside a terminal (CI) no token is generated, so it never lands in logs: set it with `npx wrangler secret put SETUP_TOKEN` (add `--env production` if your `deploy` script uses it).
+
 ### 6. Schema Evolution & GitOps Migrations
 
 > [!NOTE]
@@ -272,6 +274,8 @@ For the full agent workflow (setup, consent, approvals), see [Working with an Ag
 Exit codes: `0` for `ok`, including pending intents; `1` for `error` or a usage error. A script can never approve an intent: the CLI OAuth client lacks `agent:approve` and the SDK has no approve method.
 
 #### Writes that need `ifMatch`
+
+Read `beech.layout.widgets()` before writing a layout: it lists the built-in widgets, the JSON Schema of their options and an example of each. A save with a wrong option answers `422` and `error.body.errors` lists every problem (see the [Dashboard Layout API](/reference/dashboard-layout)).
 
 `beech.layout.update(body, { ifMatch })` and `beech.layout.reset({ ifMatch })` change the Dashboard Composer layout, which the API only writes against the version the caller read. `ifMatch` is the `updatedAt` returned by `beech.layout.get()`, or `null` for a first save (nothing stored yet, sent as `If-None-Match: *`). The SDK refuses a call without it before any request is sent (`layout.update needs { ifMatch }`); a raw HTTP call without a precondition header is answered `428`.
 

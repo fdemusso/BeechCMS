@@ -47,7 +47,7 @@ function writeFilterBannerDismissed() {
 }
 
 export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
-  const { seed, views, children, filters = EMPTY_FILTERS, availableTagsByColumnId = EMPTY_TAGS_BY_COLUMN, onExport, onOpenImport, isExportPending } = props
+  const { seed, views, children, filters = EMPTY_FILTERS, availableTagsByColumnId = EMPTY_TAGS_BY_COLUMN, onOpenExport, onOpenImport } = props
   const { t } = useTranslation()
   const toolbarState = useContentToolbar(props)
   const [isFilterBannerDismissed, setIsFilterBannerDismissed] = useState(readFilterBannerDismissed)
@@ -67,6 +67,7 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
     onDeleteView,
     canDeleteView,
     onCreate,
+    templateMenu,
     onOpenAutomation,
     onOpenFilters,
     onOpenSort,
@@ -263,9 +264,8 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
             {isToolEnabled("transfer") && (
               <TransferMenu
                 seed={seed}
-                onExport={onExport}
+                onOpenExport={onOpenExport}
                 onOpenImport={onOpenImport}
-                isExportPending={isExportPending}
               />
             )}
 
@@ -333,7 +333,12 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
             )}
 
             {isToolEnabled("create") && (
-              <NewEntryButton canCreate={canCreate} onCreate={onCreate} seedLabel={seed.labelPlural ?? seed.label} />
+              <NewEntryButton
+                canCreate={canCreate}
+                onCreate={onCreate}
+                seedLabel={seed.labelPlural ?? seed.label}
+                templateMenu={templateMenu}
+              />
             )}
           </div>
         </div>

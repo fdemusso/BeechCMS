@@ -3,7 +3,7 @@
 
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from '@/components/icons'
-import type { DashboardWidgetInstance } from '@beechcms/core'
+import { checkWidgetConfig, type DashboardWidgetInstance } from '@beechcms/core'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,8 @@ import {
   SheetTitle,
   SheetFooter,
 } from '@/components/ui/sheet'
+import { useSchema } from '@/features/shared'
+import { widgetIssueText } from '../lib/widget-config-messages'
 import { TextField } from './config-fields'
 import { getWidgetDefinition } from '../registry/widget-registry'
 
@@ -34,6 +36,8 @@ export function WidgetConfigSheet({
   const { t } = useTranslation()
   const def = widget ? getWidgetDefinition(widget.type) : undefined
   const ConfigPanel = def?.ConfigPanel
+  const { data: seeds } = useSchema()
+  const issues = widget ? checkWidgetConfig(widget, seeds ?? null) : []
 
   return (
     <Sheet open={widget !== null} onOpenChange={onOpenChange}>
@@ -45,6 +49,14 @@ export function WidgetConfigSheet({
         </SheetHeader>
         {widget && (
           <div className="px-4 pb-4 space-y-4">
+            {issues.length > 0 && (
+              <ul className="space-y-1 rounded-lg border border-dashed border-status-warning/60 p-3 text-xs text-muted-foreground">
+                {issues.map((issue) => (
+                  <li key={issue.message}>{widgetIssueText(issue, t)}</li>
+                ))}
+              </ul>
+            )}
+
             <TextField
               label={t('dashboard.builder.config.title')}
               value={widget.title}

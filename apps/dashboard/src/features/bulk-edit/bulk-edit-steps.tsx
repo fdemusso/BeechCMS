@@ -15,96 +15,19 @@ import {
 } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
-import { FieldEdit } from "@/components/fields"
+import { Label } from "@/components/ui/label"
+import { FieldDisplay, FieldEdit } from "@/components/fields"
+import { downloadCsv } from "@/lib/download-csv"
 import type { BulkMultiRelMode } from "@/features/content-management"
 
-/**
- * Generates and triggers a browser download for a CSV report containing the bulk-edit failure details.
- *
- * @param failed - Array of failed update items.
- * @param slug - The schema slug of the seed being edited.
- */
-function downloadCsv(
-  failed: Array<{ id: string; problem: { status: number; type: string; detail: string } }>,
-  slug: string
-) {
-  const rows = [
-    ["id", "type", "detail"],
-    ...failed.map((failure) => [failure.id, failure.problem.type, failure.problem.detail]),
-  ]
-  const csvContent = rows
-    .map((row) => row.map((cellValue) => `"${String(cellValue).replace(/"/g, '""')}"`).join(","))
-    .join("\n")
-  const blob = new Blob([csvContent], { type: "text/csv" })
-  const url = URL.createObjectURL(blob)
-  const downloadAnchor = document.createElement("a")
-  downloadAnchor.href = url
-  downloadAnchor.download = `bulk-edit-failures-${slug}.csv`
-  downloadAnchor.click()
-  URL.revokeObjectURL(url)
-}
-
-/**
- * Properties for the {@link BulkEditPickStep} component.
- */
-export interface BulkEditPickStepProps {
-  /** The currently chosen field alias. */
-  selectedAlias: string
-  /** Callback triggered when field selection changes. */
-  onSelectedAliasChange: (alias: string) => void
+/** Properties for the {@link BulkEditFormStep} component. */
+export interface BulkEditFormStepProps {
   /** List of branches available for bulk editing. */
   editableBranches: Branch[]
-  /** Callback to close the bulk edit dialog. */
-  onCancel: () => void
-  /** Callback to move to the edit/value input step. */
-  onNext: () => void
-}
-
-/**
- * Wizard Step 1: Allows selecting which field to update from the available bulk-editable branches.
- */
-export function BulkEditPickStep({
-  selectedAlias,
-  onSelectedAliasChange,
-  editableBranches,
-  onCancel,
-  onNext,
-}: BulkEditPickStepProps) {
-  const { t: translate } = useTranslation()
-
-  return (
-    <div className="space-y-4 py-2">
-      <p className="text-sm text-muted-foreground">{translate("bulkEdit.pickField")}</p>
-      <Select value={selectedAlias} onValueChange={onSelectedAliasChange}>
-        <SelectTrigger>
-          <SelectValue placeholder={translate("bulkEdit.pickField")} />
-        </SelectTrigger>
-        <SelectContent>
-          {editableBranches.map((branch) => (
-            <SelectItem key={branch.alias} value={branch.alias}>
-              {branch.label ?? branch.alias}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <DialogFooter>
-        <Button variant="outline" onClick={onCancel}>
-          {translate("common.action.cancel")}
-        </Button>
-        <Button onClick={onNext} disabled={!selectedAlias}>
-          {translate("common.action.confirm")}
-        </Button>
-      </DialogFooter>
-    </div>
-  )
-}
-
-/**
- * Properties for the {@link BulkEditValueStep} component.
- */
-export interface BulkEditValueStepProps {
-  /** The selected branch descriptor. */
-  selectedBranch: Branch
+  /** The selected branch, or null before one is picked. */
+  selectedBranch: Branch | null
+  /** Callback triggered when field selection changes. */
+  onSelectedAliasChange: (alias: string) => void
   /** True if the selected branch is a multi-value relation. */
   isMulti: boolean
   /** Mode to apply to multi-value relation fields (replace, add, remove). */
@@ -115,36 +38,55 @@ export interface BulkEditValueStepProps {
   fieldValue: unknown
   /** Callback triggered when the field value changes. */
   onFieldValueChange: (value: unknown) => void
-  /** Callback to return to the field selection step. */
-  onBack: () => void
+  /** False while there is no change to review. */
+  canContinue: boolean
+  /** Callback to close the bulk edit dialog. */
+  onCancel: () => void
   /** Callback to move to the confirmation step. */
   onNext: () => void
 }
 
-/**
- * Wizard Step 2: Renders the input control corresponding to the selected field type.
- */
-export function BulkEditValueStep({
+/** Step 1: the field to update and its new value. */
+export function BulkEditFormStep({
+  editableBranches,
   selectedBranch,
+  onSelectedAliasChange,
   isMulti,
   multiMode,
   onMultiModeChange,
   fieldValue,
   onFieldValueChange,
-  onBack,
+  canContinue,
+  onCancel,
   onNext,
-}: BulkEditValueStepProps) {
+}: BulkEditFormStepProps) {
   const { t: translate } = useTranslation()
 
   return (
     <div className="space-y-4 py-2">
+      <div className="space-y-2">
+        <Label>{translate("bulkEdit.field")}</Label>
+        <Select value={selectedBranch?.alias ?? ""} onValueChange={onSelectedAliasChange}>
+          <SelectTrigger aria-label={translate("bulkEdit.field")}>
+            <SelectValue placeholder={translate("bulkEdit.pickField")} />
+          </SelectTrigger>
+          <SelectContent>
+            {editableBranches.map((branch) => (
+              <SelectItem key={branch.alias} value={branch.alias}>
+                {branch.label ?? branch.alias}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       {isMulti && (
         <div className="flex gap-2">
           {(["replace", "add", "remove"] as BulkMultiRelMode[]).map((mode) => (
             <Button
               key={mode}
               size="sm"
-              variant={multiMode === mode ? "default" : "outline"}
+              variant={multiMode === mode ? "secondary" : "ghost"}
+              aria-pressed={multiMode === mode}
               onClick={() => onMultiModeChange(mode)}
             >
               {translate(`bulkEdit.mode.${mode}`)}
@@ -152,26 +94,39 @@ export function BulkEditValueStep({
           ))}
         </div>
       )}
-      <FieldEdit branch={selectedBranch} value={fieldValue} onChange={onFieldValueChange} />
+      {selectedBranch && (
+        <FieldEdit
+          key={selectedBranch.alias}
+          branch={selectedBranch}
+          value={fieldValue}
+          onChange={onFieldValueChange}
+        />
+      )}
       <DialogFooter>
-        <Button variant="outline" onClick={onBack}>
-          {translate("common.action.back")}
+        <Button variant="outline" onClick={onCancel}>
+          {translate("common.action.cancel")}
         </Button>
-        <Button onClick={onNext}>{translate("common.action.confirm")}</Button>
+        <Button onClick={onNext} disabled={!canContinue}>
+          {translate("common.next")}
+        </Button>
       </DialogFooter>
     </div>
   )
 }
 
-/**
- * Properties for the {@link BulkEditConfirmStep} component.
- */
+/** Properties for the {@link BulkEditConfirmStep} component. */
 export interface BulkEditConfirmStepProps {
-  /** List of entry IDs selected for update. */
-  selectedIds: string[]
-  /** Sample titles or identifiers for preview. */
-  sampleList: string[]
-  /** Callback to return to the value editor step. */
+  /** The field being written. */
+  branch: Branch
+  /** Relation mode for multi-value relations, null for every other field. */
+  mode: BulkMultiRelMode | null
+  /** The new value. */
+  value: unknown
+  /** True when the new value is empty. */
+  isValueEmpty: boolean
+  /** Every selected entry with its display name. */
+  entries: ReadonlyArray<{ id: string; label: string }>
+  /** Callback to return to the form. */
   onBack: () => void
   /** Callback to trigger execution of the bulk updates. */
   onConfirm: () => void
@@ -179,35 +134,58 @@ export interface BulkEditConfirmStepProps {
   isPending: boolean
 }
 
-/**
- * Wizard Step 3: Displays a preview of selected entries and prompts for final confirmation.
- */
+/** How many entries the confirmation names before it only counts them. */
+const SAMPLE_SIZE = 5
+
+/** Step 2: what will change, and on which entries. */
 export function BulkEditConfirmStep({
-  selectedIds,
-  sampleList,
+  branch,
+  mode,
+  value,
+  isValueEmpty,
+  entries,
   onBack,
   onConfirm,
   isPending,
 }: BulkEditConfirmStepProps) {
   const { t: translate } = useTranslation()
+  const fieldLabel = branch.label ?? branch.alias
 
   return (
     <div className="space-y-4 py-2">
-      <p className="text-sm">{translate("bulkEdit.confirm", { count: selectedIds.length })}</p>
+      <p className="text-sm">{translate("bulkEdit.confirm", { count: entries.length })}</p>
+      <div className="rounded-lg border border-border p-3 space-y-1">
+        <p className="text-xs text-muted-foreground">
+          {mode ? `${fieldLabel} · ${translate(`bulkEdit.mode.${mode}`)}` : fieldLabel}
+        </p>
+        {isValueEmpty ? (
+          <p className="text-sm text-status-danger-foreground">
+            {translate("bulkEdit.willClear", { field: fieldLabel })}
+          </p>
+        ) : (
+          <div className="text-sm">
+            <FieldDisplay branch={branch} value={value} />
+          </div>
+        )}
+      </div>
       <ul className="text-sm text-muted-foreground list-disc list-inside space-y-0.5">
-        {sampleList.map((label) => (
-          <li key={label} className="truncate">
-            {label}
+        {entries.slice(0, SAMPLE_SIZE).map((entry) => (
+          <li key={entry.id} className="truncate">
+            {entry.label}
           </li>
         ))}
-        {selectedIds.length > 5 && <li className="text-xs">…and {selectedIds.length - 5} more</li>}
+        {entries.length > SAMPLE_SIZE && (
+          <li className="text-xs">
+            {translate("bulkEdit.andMore", { count: entries.length - SAMPLE_SIZE })}
+          </li>
+        )}
       </ul>
       <DialogFooter>
         <Button variant="outline" onClick={onBack}>
           {translate("common.action.back")}
         </Button>
         <Button onClick={onConfirm} disabled={isPending}>
-          {translate("common.action.confirm")}
+          {translate("bulkEdit.apply", { count: entries.length })}
         </Button>
       </DialogFooter>
     </div>
@@ -215,7 +193,7 @@ export function BulkEditConfirmStep({
 }
 
 /**
- * Wizard Step 4: Displays progress loading state while bulk update request is running.
+ * Step 3: Displays progress loading state while bulk update request is running.
  */
 export function BulkEditExecutingStep() {
   const { t: translate } = useTranslation()
@@ -239,6 +217,8 @@ export interface BulkEditResultStepProps {
   }
   /** List of entry IDs selected for update. */
   selectedIds: string[]
+  /** Display name of an entry. */
+  labelFor: (id: string) => string
   /** Slug of the schema seed being updated. */
   seedSlug: string
   /** Callback to close the dialog. */
@@ -246,11 +226,12 @@ export interface BulkEditResultStepProps {
 }
 
 /**
- * Wizard Step 5: Shows execution results including success counts and lists any failures with report download.
+ * Step 4: Shows execution results including success counts and lists any failures with report download.
  */
 export function BulkEditResultStep({
   result,
   selectedIds,
+  labelFor,
   seedSlug,
   onClose,
 }: BulkEditResultStepProps) {
@@ -273,12 +254,17 @@ export function BulkEditResultStep({
           </p>
           <div className="rounded-control border p-3 space-y-1 max-h-40 overflow-y-auto">
             {result.failed.map((failure) => (
-              <p key={failure.id} className="text-xs text-status-danger-foreground font-mono truncate">
-                {failure.id}: {failure.problem.detail}
+              <p key={failure.id} className="text-xs text-status-danger-foreground truncate">
+                {labelFor(failure.id)}: {failure.problem.detail}
               </p>
             ))}
           </div>
-          <Button size="sm" variant="outline" onClick={() => downloadCsv(result.failed, seedSlug)}>
+          <Button size="sm" variant="outline" onClick={() =>
+              downloadCsv(`bulk-edit-failures-${seedSlug}.csv`, [
+                ["id", "type", "detail"],
+                ...result.failed.map((failure) => [failure.id, failure.problem.type, failure.problem.detail]),
+              ])
+            }>
             {translate("bulkEdit.downloadReport")}
           </Button>
         </div>

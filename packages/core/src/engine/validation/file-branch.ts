@@ -112,7 +112,7 @@ export function extractFileCandidate(candidate: unknown): FileCandidate | null {
 }
 
 /** Maximum number of items accepted in an asset list to prevent unbounded processing. */
-const MAX_ASSET_LIST_ITEMS = 100
+export const MAX_ASSET_LIST_ITEMS = 100
 
 /**
  * Collects and deduplicates valid file candidates (url + optional size) from a raw

@@ -181,3 +181,131 @@ describe('validateAndSanitizeSeedPayload — localized branches', () => {
     expect(result.requiredFieldsMissing).toEqual(['summary'])
   })
 })
+
+describe('validateAndSanitizeSeedPayload — localized sub-fields', () => {
+  const fields: Seed['branches'] = [
+    { id: 'br_image', alias: 'image', label: 'Image', type: 'file' },
+    { id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', localized: true, requiredOnCreate: true, requiredOnUpdate: true },
+    { id: 'br_note', alias: 'note', label: 'Note', type: 'richtext', localized: true },
+    { id: 'br_data', alias: 'data', label: 'Data', type: 'json', localized: true },
+  ]
+  const seed: Seed = {
+    slug: 'media',
+    label: 'Media',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_title', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group', fields },
+      { id: 'br_gallery', alias: 'gallery', label: 'Gallery', type: 'repeater', fields },
+    ],
+  }
+  const requiredGroupSeed: Seed = {
+    ...seed,
+    branches: [{ id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group', requiredOnUpdate: true, fields }],
+  }
+  const create = { localeConfig: CONFIG }
+  const update = { localeConfig: CONFIG, operation: 'update', allowNull: true } as const
+
+  it('wraps a plain sub-field value under the default language', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: 'Scarpa' } }, create)
+
+    expect(result.details).toEqual([])
+    expect(result.data.cover).toEqual({ alt: { it: 'Scarpa' } })
+  })
+
+  it('reports a wrong type at cover.alt.en', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: { it: 'Scarpa', en: 42 } } }, create)
+
+    expect(result.details).toContainEqual(expect.objectContaining({ field: 'cover.alt.en', expected: 'string' }))
+  })
+
+  it('reports a wrong type at gallery[0].alt.en', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { gallery: [{ alt: { it: 'Scarpa', en: 42 } }] }, create)
+
+    expect(result.details).toContainEqual(expect.objectContaining({ field: 'gallery[0].alt.en' }))
+  })
+
+  it('marks a dangerous richtext translation of a sub-field', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: 'x', note: { en: DANGEROUS_DOC } } }, create)
+
+    expect(result.dangerousFields).toEqual(['cover.note.en'])
+  })
+
+  it('reports cover.alt on create when only a non-default language is sent', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: { en: 'Shoe' } } }, create)
+
+    expect(result.details).toContainEqual(expect.objectContaining({ field: 'cover.alt' }))
+  })
+
+  it('treats an optional group holding only empty translations as absent on create', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { title: 'x', cover: { image: '', alt: { it: null } } }, create)
+
+    expect(result.details).toEqual([])
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('reports cover.alt as non-empty(required) on create when the key is missing', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { note: SAFE_DOC } }, create)
+
+    expect(result.details).toContainEqual(expect.objectContaining({ field: 'cover.alt', expected: 'non-empty(required)' }))
+  })
+
+  it('accepts a partial group on update without reporting required sub-fields', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: { en: 'Shoe' } } }, update)
+
+    expect(result.details).toEqual([])
+    expect(result.data.cover).toEqual({ alt: { en: 'Shoe' } })
+  })
+
+  it.each([
+    ['accepts', 'an object', {}, []],
+    ['reports', 'null', null, ['cover']],
+  ])('%s a required group sent as %s on update', (_outcome, _label, cover, missing) => {
+    const result = validateAndSanitizeSeedPayload(requiredGroupSeed, { cover }, update)
+
+    expect(result.requiredFieldsMissing).toEqual(missing)
+  })
+
+  it('reports an omitted required group on update', () => {
+    const result = validateAndSanitizeSeedPayload(requiredGroupSeed, {}, update)
+
+    expect(result.requiredFieldsMissing).toEqual(['cover'])
+  })
+
+  it('treats a group of empty translations as absent on update when null is not allowed', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { title: 'x', cover: { alt: { it: null } } }, {
+      ...update,
+      allowNull: false,
+    })
+
+    expect(result.data).not.toHaveProperty('cover')
+  })
+
+  it('accepts a partial row on update without reporting required sub-fields', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { gallery: [{ _id: 'a', alt: { en: 'Shoe' } }] }, update)
+
+    expect(result.details).toEqual([])
+  })
+
+  it('drops an unregistered language in a group and in a repeater row', () => {
+    const result = validateAndSanitizeSeedPayload(
+      seed,
+      { cover: { alt: { it: 'A', de: 'B' } }, gallery: [{ alt: { it: 'C', de: 'D' } }] },
+      create,
+    )
+
+    expect(result.data).toEqual({ cover: { alt: { it: 'A' } }, gallery: [{ alt: { it: 'C' } }] })
+  })
+
+  it('treats a json object with no registered language as the default value', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: 'x', data: { url: 'u' } } }, create)
+
+    expect(result.data.cover).toEqual({ alt: { it: 'x' }, data: { it: { url: 'u' } } })
+  })
+
+  it('validates sub-fields as their base type without a language configuration', () => {
+    const result = validateAndSanitizeSeedPayload(seed, { cover: { alt: 'Scarpa' } })
+
+    expect(result.data.cover).toEqual({ alt: 'Scarpa' })
+  })
+})

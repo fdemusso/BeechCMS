@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest"
 
 import { defaultCardConfig, resolveCardFields } from "@/features/content-gallery/resolve-card-fields"
 import type { Branch, Seed } from "@beechcms/core"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -194,5 +195,38 @@ describe("resolveCardFields", () => {
     it("senza card metadataBranches è vuoto", () => {
       expect(resolveCardFields(seed).metadataBranches).toEqual([])
     })
+  })
+})
+
+describe("resolveCardFields with a cover group", () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
+  const cover = posts.branches.find((branch) => branch.alias === "cover")!
+  const withoutImageField: Seed = { ...posts, branches: posts.branches.filter((branch) => branch.alias !== "image") }
+
+  it("infers a cover group with an image as the cover branch", () => {
+    const result = resolveCardFields(withoutImageField)
+
+    expect(result.coverBranch?.id).toBe(cover.id)
+  })
+
+  it("does not infer a group aliased cover that has no image, returning null", () => {
+    const textOnly: Branch = { ...cover, fields: cover.fields!.filter((field) => field.type === "text") }
+    const seed = makeSeed([textOnly])
+
+    const result = resolveCardFields(seed)
+
+    expect(result.coverBranch).toBeNull()
+  })
+})
+
+describe("defaultCardConfig with a cover group", () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
+  const cover = posts.branches.find((branch) => branch.alias === "cover")!
+  const withoutImageField: Seed = { ...posts, branches: posts.branches.filter((branch) => branch.alias !== "image") }
+
+  it("offers the cover group as the Media slot", () => {
+    const config = defaultCardConfig(withoutImageField)
+
+    expect(config.media).toEqual({ branchId: cover.id })
   })
 })

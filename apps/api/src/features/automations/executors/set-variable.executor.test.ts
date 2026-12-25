@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { executeSetVariable, materializeCollection } from './set-variable.executor'
 import { resolveAutomationContext } from '../evaluator/context-resolver'
 import { resolveVarAccess } from '../evaluator/var-access-resolver'
-import { parseTemplateKey } from '../evaluator/template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 import type { ContentRepository, Seed, SelectOptions } from '@beechcms/core'
 
 const MOCK_SEED: Seed = {

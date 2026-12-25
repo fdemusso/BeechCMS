@@ -14,6 +14,9 @@ import { hydrateEffectivePermissions } from "@/features/shared/hooks/use-permiss
 import { FULL_AUTHORITY } from "@/test/me-payload"
 import type { UseDashboardBuilderResult } from "@/features/dashboard/builder"
 
+// The blocks read the schema to check their options; these cases need no content type.
+vi.mock("@/features/shared/hooks/use-schema", () => ({ useSchema: () => ({ data: undefined }) }))
+
 // Radix DropdownMenu relies on pointer-event timing that jsdom doesn't replicate well; render a plain,
 // always-open menu instead so item callbacks (onSelect) can be exercised directly via click.
 vi.mock("@/components/ui/dropdown-menu", () => ({

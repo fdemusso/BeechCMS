@@ -16,7 +16,7 @@ export const CONTENT_ERRORS = {
   BULK_SIZE_EXCEEDED: 'Cannot edit more than 500 entries at once',
   FIELD_NOT_BULK_EDITABLE: 'Field cannot be bulk-edited',
   INVALID_EXPORT_FORMAT: 'Unsupported export format',
-  CSV_REQUIRES_FLAT_SEED: 'CSV cannot represent relation, repeater, tags or json fields — request format=ndjson',
+  CSV_REQUIRES_FLAT_SEED: 'CSV cannot represent relation, repeater, group, tags or json fields — request format=ndjson',
   EXPORT_TOO_LARGE: 'Export exceeds the synchronous row limit — narrow the filter or search range',
   INVALID_IMPORT_FORMAT: 'Unsupported import format',
   IMPORT_OBJECT_KEY_REQUIRED: 'objectKey is required',
@@ -31,6 +31,13 @@ export const CONTENT_ERRORS = {
   VIEW_TYPE_NOT_AUTHORIZED: 'This view type is not authorized for this content type',
   VIEW_LAST_TABLE: 'A content type must keep at least one Table view',
   VIEW_ORDER_MISMATCH: 'The order must list every visible view of this content type exactly once',
+  INVALID_ENTRY_TEMPLATE: 'Invalid entry template payload',
+  ENTRY_TEMPLATE_NOT_FOUND: 'Entry template not found',
+  ENTRY_TEMPLATE_NAME_TAKEN: 'An entry template with this name already exists for this content type',
+  ENTRY_TEMPLATE_LIMIT_REACHED: 'A content type can have at most 20 entry templates',
+  ENTRY_TEMPLATE_UNKNOWN_FIELD: 'This content type has no field with this name',
+  ENTRY_TEMPLATE_RESTRICTED_FIELD: 'Restricted fields cannot be pre-filled by an entry template',
+  ENTRY_TEMPLATE_CONFIDENTIAL_FORBIDDEN: 'Writing confidential values requires read and create access on this content type',
 } as const
 
 /**

@@ -6,7 +6,9 @@
 
 # Function: fetchWithCache()
 
-> **fetchWithCache**(`url`, `etag?`): `Promise`&lt;`ArrayBuffer`&gt;
+> **fetchWithCache**(`url`, `etag?`, `headers?`): `Promise`&lt;`ArrayBuffer`&gt;
+
+`headers` are sent on every request (e.g. `X-API-Key` for the Worker-served index).
 
 ## Parameters
 
@@ -17,6 +19,10 @@
 ### etag?
 
 `string`
+
+### headers?
+
+`HeadersInit`
 
 ## Returns
 

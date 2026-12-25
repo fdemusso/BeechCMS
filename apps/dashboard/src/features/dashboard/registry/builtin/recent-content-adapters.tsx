@@ -1,16 +1,11 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { RecentContentWidgetConfig } from "@beechcms/core"
 import { RecentContentWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { SeedSelect, VariantSelect } from "../../builder/config-fields"
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
-export const recentContentConfigSchema = z.object({
-  seedSlug: z.string().catch(""),
-  variant: z.enum(["list", "cards"]).optional().catch(undefined),
-})
-export type RecentContentConfig = z.infer<typeof recentContentConfigSchema>
-
-export function RecentContentAdapter({ instance, config }: DashboardWidgetProps<RecentContentConfig>) {
+export function RecentContentAdapter({ instance, config }: DashboardWidgetProps<RecentContentWidgetConfig>) {
   return <RecentContentWidget seedSlug={config.seedSlug} variant={config.variant} title={instance.title} />
 }
 
@@ -23,13 +18,13 @@ export function RecentContentConfigPanel({
   config,
   onChange,
 }: {
-  config: RecentContentConfig
-  onChange: (next: RecentContentConfig) => void
+  config: RecentContentWidgetConfig
+  onChange: (next: RecentContentWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       <VariantSelect
         label={t("dashboard.builder.config.variant")}
         value={config.variant ?? "list"}

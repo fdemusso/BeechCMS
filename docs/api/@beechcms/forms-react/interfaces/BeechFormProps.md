@@ -50,6 +50,26 @@
 
 ***
 
+### clock?
+
+> `optional` **clock?**: `object`
+
+Time source for the time-trap checks. Defaults to `Date.now`; inject one in tests instead of faking timers.
+
+#### now()
+
+> **now**(): `number`
+
+##### Returns
+
+`number`
+
+#### Inherited from
+
+[`UseBeechFormOptions`](UseBeechFormOptions.md).[`clock`](UseBeechFormOptions.md#clock)
+
+***
+
 ### disableAntiBot?
 
 > `optional` **disableAntiBot?**: `boolean`
@@ -70,6 +90,18 @@
 
 ***
 
+### draftTtlMs?
+
+> `optional` **draftTtlMs?**: `number`
+
+Idle time after which a stored draft is discarded. Defaults to 24 hours.
+
+#### Inherited from
+
+[`UseBeechFormOptions`](UseBeechFormOptions.md).[`draftTtlMs`](UseBeechFormOptions.md#draftttlms)
+
+***
+
 ### excludeFields?
 
 > `optional` **excludeFields?**: `string`[]
@@ -77,6 +109,18 @@
 #### Inherited from
 
 [`UseBeechFormOptions`](UseBeechFormOptions.md).[`excludeFields`](UseBeechFormOptions.md#excludefields)
+
+***
+
+### excludeFromDraft?
+
+> `optional` **excludeFromDraft?**: `string`[]
+
+Field aliases never written to the local draft, on top of every branch classified above `public`.
+
+#### Inherited from
+
+[`UseBeechFormOptions`](UseBeechFormOptions.md).[`excludeFromDraft`](UseBeechFormOptions.md#excludefromdraft)
 
 ***
 

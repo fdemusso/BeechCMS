@@ -100,7 +100,7 @@ export function RelationAvatarGroup({ targetSlug, ids, labelAlias, avatarAlias, 
                 type="button"
                 {...triggerProps}
                 onClick={(event) => event.stopPropagation()}
-                className="relative z-0 flex size-6 cursor-pointer select-none items-center justify-center rounded-full bg-muted text-xs text-muted-foreground ring-2 ring-background transition-transform hover:z-10 hover:scale-105 focus-visible:outline-none focus-visible:ring-ring"
+                className="relative z-0 flex size-6 cursor-pointer select-none items-center justify-center rounded-full bg-muted text-xs text-muted-foreground ring-2 ring-background transition-transform hover:z-10 hover:scale-105 focus-visible:outline-none focus-visible:ring-ring/30"
                 aria-label={t("fields.relation.moreItems", { count: remaining.length })}
               >
                 +{remaining.length}

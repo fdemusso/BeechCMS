@@ -2,6 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
 import { useEntryEditorDialog } from "./hooks/use-entry-editor-dialog"
+import type { ApiFieldError } from "./lib/localized-form"
+import type { EntryDialogTemplateMode } from "./lib/template-values"
 import { SchemaFormShell } from "./renderer/schema-form-shell"
 
 export interface EntryEditorDialogProps {
@@ -14,10 +16,25 @@ export interface EntryEditorDialogProps {
   onSaved?: (info: { entryId?: string; data: Record<string, unknown>; isCreate: boolean }) => void
   /** Pre-seed values for CREATE mode (e.g. kanban column axis value). Ignored in edit mode. */
   defaultValues?: Record<string, unknown>
+  /** Field errors shown when CREATE mode opens (values the server could not pre-fill). Ignored in edit mode. */
+  initialFieldErrors?: readonly ApiFieldError[]
+  /** Edits an entry template instead of an entry; see {@link EntryDialogTemplateMode}. Callers pass no `entryId`. */
+  templateMode?: EntryDialogTemplateMode
 }
 
 export function EntryEditorDialog(props: Readonly<EntryEditorDialogProps>) {
-  const { schemaSlug, entryId, isDraftContext, open, onClose, readonly, onSaved, defaultValues } = props
-  const vm = useEntryEditorDialog({ schemaSlug, entryId, isDraftContext, onClose, readonly, onSaved, defaultValues, open })
+  const { schemaSlug, entryId, isDraftContext, open, onClose, readonly, onSaved, defaultValues, initialFieldErrors, templateMode } = props
+  const vm = useEntryEditorDialog({
+    schemaSlug,
+    entryId,
+    isDraftContext,
+    onClose,
+    readonly,
+    onSaved,
+    defaultValues,
+    initialFieldErrors,
+    templateMode,
+    open,
+  })
   return <SchemaFormShell vm={vm} open={open} />
 }

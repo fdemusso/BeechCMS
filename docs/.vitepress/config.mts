@@ -95,6 +95,7 @@ export default defineConfig({
           text: 'Content Modeling',
           items: [
             { text: 'Schema Modeling', link: '/build/schema-modeling' },
+            { text: 'Choosing a Field Structure', link: '/build/choosing-field-structure' },
             { text: 'Schema Manifest (beech.schema.ts)', link: '/build/schema-manifest' },
             { text: 'Field Policies & Encryption', link: '/build/field-policies' }
           ]
@@ -103,6 +104,7 @@ export default defineConfig({
           text: 'Extension & Customization',
           items: [
             { text: 'Business Rules & Hooks', link: '/build/business-rules' },
+            { text: 'Entry Templates', link: '/build/entry-templates' },
             { text: 'Custom Widgets', link: '/build/custom-widgets' }
           ]
         },
@@ -163,6 +165,7 @@ export default defineConfig({
             { text: 'Content Editor', link: '/manage/content-editor' },
             { text: 'Roles & Permissions', link: '/manage/roles-permissions' },
             { text: 'Two-Factor Authentication', link: '/manage/two-factor-authentication' },
+            { text: 'Data Handling', link: '/manage/data-handling' },
             { text: 'Environments', link: '/manage/environments' }
           ]
         }
@@ -173,6 +176,7 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/reference/' },
             { text: 'Security Stack', link: '/reference/security-stack' },
+            { text: 'Threat Map', link: '/reference/threat-map' },
             { text: 'Error Model', link: '/reference/error-model' },
             { text: 'Architecture', link: '/reference/architecture' }
           ]

@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { useQuery } from '@tanstack/react-query'
-import { isDateRange, type AggregateFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice } from '@beechcms/core'
+import { isDateRange, type AggregateFormula, type TimeseriesFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice, type WidgetFilter } from '@beechcms/core'
 import { useWidgetSdkClient, type WidgetSdkClient } from '../provider.js'
 
 const STALE_TIME = 60 * 1000
@@ -15,6 +15,11 @@ export interface WidgetAggregateResponse {
 /** Serialises a {@link WidgetWindow} into the route's `window` or `from`/`to` query params. */
 function windowParams(window: WidgetWindow): { window?: string; from?: string; to?: string } {
   return isDateRange(window) ? { from: String(window.from), to: String(window.to) } : { window }
+}
+
+/** No filter sends no parameter. */
+function filterParams(filters: readonly WidgetFilter[] | undefined): { filters?: string } {
+  return filters?.length ? { filters: JSON.stringify(filters) } : {}
 }
 
 export interface WidgetGrowthResponse {
@@ -52,16 +57,18 @@ export interface WidgetListParams {
   search?: string
   orderByColumn?: string
   orderDirection?: 'ASC' | 'DESC'
+  /** Only the entries that match every filter. */
+  filters?: readonly WidgetFilter[]
 }
 
 /** Translates the formula into the timeseries route's flat `formula`/`valueColumn` params. */
-function timeseriesFormulaParams(formula: AggregateFormula): { formula: string; valueColumn?: string } {
+function timeseriesFormulaParams(formula: TimeseriesFormula): { formula: string; valueColumn?: string } {
   switch (formula.op) {
+    case 'count':
+      return { formula: 'count' }
     case 'sum':
     case 'avg':
       return { formula: formula.op, valueColumn: formula.column }
-    default:
-      return { formula: 'count' }
   }
 }
 
@@ -70,10 +77,11 @@ async function fetchWidgetAggregate(
   seedSlug: string,
   formula: AggregateFormula,
   window: WidgetWindow,
+  filters?: readonly WidgetFilter[],
 ): Promise<WidgetAggregateResponse> {
   const res = await client.aggregate[':seed'].$get({
     param: { seed: seedSlug },
-    query: { formula: JSON.stringify(formula), ...windowParams(window) },
+    query: { formula: JSON.stringify(formula), ...windowParams(window), ...filterParams(filters) },
   })
   return res.json()
 }
@@ -83,10 +91,11 @@ async function fetchWidgetGrowth(
   seedSlug: string,
   formula: AggregateFormula,
   window: WidgetWindow,
+  filters?: readonly WidgetFilter[],
 ): Promise<WidgetGrowthResponse> {
   const res = await client.growth[':seed'].$get({
     param: { seed: seedSlug },
-    query: { formula: JSON.stringify(formula), ...windowParams(window) },
+    query: { formula: JSON.stringify(formula), ...windowParams(window), ...filterParams(filters) },
   })
   return res.json()
 }
@@ -94,7 +103,7 @@ async function fetchWidgetGrowth(
 async function fetchWidgetTimeseries(
   client: WidgetSdkClient,
   seedSlug: string,
-  formula: AggregateFormula,
+  formula: TimeseriesFormula,
   window: WidgetWindow,
   groupColumn: string,
 ): Promise<WidgetTimeseriesResponse> {
@@ -132,26 +141,37 @@ async function fetchWidgetList(
       search: params.search,
       orderBy: params.orderByColumn,
       orderDir: params.orderDirection?.toLowerCase(),
+      ...filterParams(params.filters),
     },
   })
   return res.json()
 }
 
-export function useWidgetAggregate(seedSlug: string, formula: AggregateFormula, window: WidgetWindow) {
+export function useWidgetAggregate(
+  seedSlug: string,
+  formula: AggregateFormula,
+  window: WidgetWindow,
+  filters?: readonly WidgetFilter[],
+) {
   const client = useWidgetSdkClient()
   return useQuery({
-    queryKey: ['widget', 'aggregate', seedSlug, formula, window],
-    queryFn: () => fetchWidgetAggregate(client, seedSlug, formula, window),
+    queryKey: ['widget', 'aggregate', seedSlug, formula, window, filters ?? []],
+    queryFn: () => fetchWidgetAggregate(client, seedSlug, formula, window, filters),
     enabled: !!seedSlug,
     staleTime: STALE_TIME,
   })
 }
 
-export function useWidgetGrowth(seedSlug: string, formula: AggregateFormula, window: WidgetWindow) {
+export function useWidgetGrowth(
+  seedSlug: string,
+  formula: AggregateFormula,
+  window: WidgetWindow,
+  filters?: readonly WidgetFilter[],
+) {
   const client = useWidgetSdkClient()
   return useQuery({
-    queryKey: ['widget', 'growth', seedSlug, formula, window],
-    queryFn: () => fetchWidgetGrowth(client, seedSlug, formula, window),
+    queryKey: ['widget', 'growth', seedSlug, formula, window, filters ?? []],
+    queryFn: () => fetchWidgetGrowth(client, seedSlug, formula, window, filters),
     enabled: !!seedSlug,
     staleTime: STALE_TIME,
   })
@@ -159,7 +179,7 @@ export function useWidgetGrowth(seedSlug: string, formula: AggregateFormula, win
 
 export function useWidgetTimeseries(
   seedSlug: string,
-  formula: AggregateFormula,
+  formula: TimeseriesFormula,
   window: WidgetWindow,
   groupColumn: string,
 ) {

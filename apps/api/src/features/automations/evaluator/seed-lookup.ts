@@ -5,8 +5,8 @@
 import { findUnappliedFilters } from '@beechcms/core'
 import type { Automation, ContentRepository, FilterGroup, Seed, WhenNode } from '@beechcms/core'
 import { conditionToFilterGroup } from '../filters/filter-translation'
-import { parseTemplateKey } from './template-grammar'
-import type { AutomationContextSelector, ParsedKey } from './template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
+import type { AutomationContextSelector, ParsedKey } from '../../../shared/template-grammar/template-grammar'
 
 export interface SeedLookupDeps {
   repository: ContentRepository

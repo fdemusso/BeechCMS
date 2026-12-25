@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineSeed, EntryNotFoundError, type ContentRepository, type ISiteSettingsRepository, type Seed, type SiteSettings } from '@beechcms/core'
+import { defineSeed, EntryNotFoundError, type ContentRepository, type IMediaUsageRepository, type ISiteSettingsRepository, type MediaUsageIndex, type Seed, type SiteSettings } from '@beechcms/core'
 import {
   isRetentionSweepTick,
   runRetentionSweep,
@@ -37,6 +37,10 @@ function makeMediaSeed(slug: string): Seed {
   })
 }
 
+function usageIndexOf(...keys: string[]): MediaUsageIndex {
+  return { references: new Map(keys.map(key => [key, [{ kind: 'avatar' as const, userId: 'u1' }]])) }
+}
+
 function idsFor(prefix: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => `${prefix}-${index + 1}`)
 }
@@ -59,6 +63,7 @@ describe('runRetentionSweep', () => {
   const getByKey = vi.fn()
   const untrack = vi.fn()
   const decrementStorage = vi.fn()
+  const scan = vi.fn<IMediaUsageRepository['scan']>()
   let deps: RetentionSweepDependencies
 
   function settingsWith(trashRetentionDays: number): SiteSettings {
@@ -88,6 +93,7 @@ describe('runRetentionSweep', () => {
     getByKey.mockResolvedValue({ size_bytes: 10 })
     untrack.mockResolvedValue(undefined)
     decrementStorage.mockResolvedValue(undefined)
+    scan.mockResolvedValue(usageIndexOf())
     deps = {
       repository: { findExpiredByRetention, purge } as unknown as ContentRepository,
       siteSettingsRepository: { getAll } as unknown as ISiteSettingsRepository,
@@ -99,6 +105,7 @@ describe('runRetentionSweep', () => {
           systemStatsRepository: { decrementStorage },
         },
       } as unknown as RetentionSweepDependencies['media'],
+      mediaUsageRepository: { scan },
     }
   })
 
@@ -214,6 +221,48 @@ describe('runRetentionSweep', () => {
 
     expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
     expect(result.failed).toEqual([])
+  })
+
+  it("keeps a purged entry's file the usage index still references and deletes the other", async () => {
+    deps.seeds = [makeMediaSeed('gallery')]
+    findExpiredByRetention.mockResolvedValue(['g1'])
+    purge.mockResolvedValue({
+      row: { id: 'g1', photo: JSON.stringify(['/api/media/uploads/a.png', '/api/media/uploads/b.png']) },
+      ledgerWritten: true,
+    })
+    scan.mockResolvedValue(usageIndexOf('uploads/a.png'))
+
+    const result = await runRetentionSweep(deps, NOW_SECONDS)
+
+    expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
+    expect(bucketDelete).toHaveBeenCalledTimes(1)
+    expect(bucketDelete).toHaveBeenCalledWith('uploads/b.png')
+  })
+
+  it('deletes no file and still reports the entry purged when the usage scan fails', async () => {
+    deps.seeds = [makeMediaSeed('gallery')]
+    findExpiredByRetention.mockResolvedValue(['g1'])
+    purge.mockResolvedValue({ row: { id: 'g1', photo: '/api/media/uploads/a.png' }, ledgerWritten: true })
+    scan.mockRejectedValue(new Error('d1 unavailable'))
+
+    const result = await runRetentionSweep(deps, NOW_SECONDS)
+
+    expect(result.purged).toEqual([{ seedSlug: 'gallery', id: 'g1' }])
+    expect(result.failed).toEqual([])
+    expect(bucketDelete).not.toHaveBeenCalled()
+  })
+
+  it('scans usage once per run, after the last purge of the run', async () => {
+    deps.seeds = [makeMediaSeed('gallery')]
+    findExpiredByRetention.mockResolvedValue(['g1', 'g2'])
+    purge.mockImplementation(async (_seed, id) => ({ row: { id, photo: `/api/media/uploads/${id}.png` }, ledgerWritten: true }))
+
+    await runRetentionSweep(deps, NOW_SECONDS)
+
+    expect(scan).toHaveBeenCalledTimes(1)
+    expect(scan).toHaveBeenCalledWith({ fresh: true })
+    expect(Math.max(...purge.mock.invocationCallOrder)).toBeLessThan(scan.mock.invocationCallOrder[0])
+    expect(bucketDelete.mock.calls.map(([key]) => key)).toEqual(['uploads/g1.png', 'uploads/g2.png'])
   })
 
   it('rejects on a settings read failure and purges nothing', async () => {

@@ -12,6 +12,7 @@ import type {
   IClock,
 } from '@beechcms/core'
 import { resolveAutomationContext, withVariables } from '../evaluator/context-resolver'
+import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { executeAction } from '../executors/index'
 import { evaluateWhen } from '../filters/when-evaluator'
 
@@ -22,6 +23,7 @@ export interface AutomationRunnerDeps {
   idGenerator: IIdGenerator
   clock?: IClock
   env: Record<string, string | undefined>
+  grantMedia?: DeliveryMediaGrantor
 }
 
 export class AutomationRunner implements IAutomationRunner {
@@ -57,6 +59,7 @@ export class AutomationRunner implements IAutomationRunner {
             seed,
             idGenerator: this.deps.idGenerator,
             clock: this.deps.clock,
+            grantMedia: this.deps.grantMedia,
             context: withVariables(resolved, variables),
             variables,
           })

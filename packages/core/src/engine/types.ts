@@ -13,7 +13,7 @@ import type { DashboardView } from '../dashboard-layout/view-authorization.js'
 import type { LocaleConfig } from './localization/localization.js'
 
 /** All supported field value types for a Branch. */
-export type BranchType = 'text' | 'number' | 'boolean' | 'json' | 'date' | 'richtext' | 'file' | 'tags' | 'relation' | 'repeater'
+export type BranchType = 'text' | 'number' | 'boolean' | 'json' | 'date' | 'richtext' | 'file' | 'tags' | 'relation' | 'repeater' | 'group'
 
 /** Specialized configuration for a branch of type 'number'. */
 export interface NumberFieldOptions {
@@ -83,6 +83,19 @@ export interface TagOption {
   color: string
 }
 
+/** Value constraints of a `text` branch, enforced on every write. Empty values are left to `requiredOnCreate`. */
+export interface TextFieldOptions {
+  /** Regular expression (`u` flag) the whole value must match, as with the HTML `pattern` attribute. */
+  pattern?: string
+  /** Minimum number of characters. */
+  minLength?: number
+  /** Maximum number of characters. A `pattern` without it caps values at `PATTERN_DEFAULT_MAX_LENGTH`. */
+  maxLength?: number
+}
+
+/** Literal value a `default` can declare. */
+export type BranchDefaultValue = string | number | boolean | string[]
+
 /** Branch: definition of a single field. `alias` is the SQL column name. */
 export interface Branch {
   /**
@@ -147,7 +160,19 @@ export interface Branch {
     public?: boolean
     /** Whether the field can be updated via public edit endpoints. Default: false for confidential/internal/restricted, true for public. */
     publicEdit?: boolean
+    /**
+     * No two active (not trashed) entries may hold the same value. Exact comparison. Default: false.
+     * Top-level `text | number | date | relation` (single) branches only; enforced by a partial unique index.
+     */
+    unique?: boolean
   }
+  /**
+   * Value stored when a create does not send the field. An explicit value, `null` included, is kept.
+   * Top-level `text | number | boolean | date | tags` branches only.
+   */
+  default?: BranchDefaultValue
+  /** Value constraints for text fields. Valid only when type === 'text'. */
+  textOptions?: TextFieldOptions
   /** Advanced options for number fields. Ignored if type !== 'number'. */
   numberOptions?: NumberFieldOptions
   /** Advanced options for file fields. Ignored if type !== 'file'. */
@@ -156,9 +181,9 @@ export interface Branch {
    * Field-level localization. When true, the branch's existing column stores a locale dictionary
    * (`{"it": "Scarpa", "en": "Shoe"}`) instead of a single value. Metadata-only: toggling it never
    * emits DDL and never rewrites rows — values written before the toggle stay readable as-is.
-   * Valid only on top-level `text | richtext | json` branches with `plain` storage (not
-   * `confidential` / `restricted`); never on repeater sub-fields. Enforced by seed-validation.ts
-   * (Fatal 17). Default: false.
+   * Valid on `text | richtext | json` branches, either top-level with `plain` storage (not
+   * `confidential` / `restricted`) or as a sub-field of a `repeater` or `group` with `plain` storage.
+   * Enforced by seed-validation.ts (Fatal 17). Default: false.
    */
   localized?: boolean
 
@@ -189,11 +214,11 @@ export interface Branch {
   onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT'
 
   /**
-   * Sub-schema for `type === 'repeater'`. Each item of the repeater's array
-   * value is a record keyed by sub-branch alias, validated against this list.
-   * Sub-branches are restricted to leaf/scalar types (no nested `repeater`,
-   * `relation`, or `file`) — enforced by validation.ts and seed-validation.ts.
-   * Ignored for any other branch type.
+   * Sub-schema for `type === 'repeater'` (each item of the array value) and `type === 'group'` (the single
+   * object value). Each is a record keyed by sub-branch alias, validated against this list.
+   * Sub-branches may be any type except `repeater`, `group` and `relation` (rule in
+   * `composite-branch.ts`, enforced by seed-validation.ts and schema-builders.ts).
+   * Required and non-empty for `group`. Ignored for any other branch type.
    */
   fields?: Branch[]
 
@@ -206,7 +231,7 @@ export interface Branch {
    * `requiredOnCreate` / `requiredOnUpdate` is also set. To model "exactly one
    * required object", combine `minItems: 1, maxItems: 1, requiredOnCreate: true`.
    * Must be a non-negative integer and `<= maxItems` when both are set
-   * (enforced at boot by seed-validation.ts).
+   * (enforced at boot by seed-validation.ts). A `group` does not accept it (warning).
    */
   minItems?: number
 

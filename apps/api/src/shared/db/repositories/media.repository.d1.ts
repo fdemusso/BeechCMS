@@ -29,21 +29,25 @@ export class D1MediaRepository implements MediaRepository {
   /**
    * Registers a media upload and adds its size to total storage in one D1 batch (one transaction).
    * The storage bump is guarded by the key being absent and runs before the insert, so of several
-   * racing registrations only the one that inserts the row also counts the bytes.
+   * racing registrations only the one that inserts the row also counts the bytes. Both statements
+   * also require `folderId` to be null or an existing folder, so a missing folder registers and counts nothing.
    */
-  async registerUpload(mediaObject: Omit<MediaObject, 'created_at'>): Promise<boolean> {
+  async registerUpload(mediaObject: Omit<MediaObject, 'created_at'>, folderId: string | null = null): Promise<boolean> {
     const [, insertResult] = await this.database.batch([
       this.database.prepare(
-        "UPDATE system_stats SET value = CAST(value AS INTEGER) + ? WHERE id = 'total_storage_bytes' AND NOT EXISTS (SELECT 1 FROM media_objects WHERE key = ?)"
-      ).bind(mediaObject.size_bytes, mediaObject.key),
+        "UPDATE system_stats SET value = CAST(value AS INTEGER) + ? WHERE id = 'total_storage_bytes' AND NOT EXISTS (SELECT 1 FROM media_objects WHERE key = ?) AND (? IS NULL OR EXISTS (SELECT 1 FROM media_folders WHERE id = ?))"
+      ).bind(mediaObject.size_bytes, mediaObject.key, folderId, folderId),
       this.database.prepare(
-        'INSERT OR IGNORE INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)'
+        'INSERT OR IGNORE INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by, folder_id) SELECT ?, ?, ?, ?, ?, ? WHERE (? IS NULL OR EXISTS (SELECT 1 FROM media_folders WHERE id = ?))'
       ).bind(
         mediaObject.key,
         mediaObject.filename,
         mediaObject.mime_type,
         mediaObject.size_bytes,
-        mediaObject.uploaded_by
+        mediaObject.uploaded_by,
+        folderId,
+        folderId,
+        folderId
       ),
     ])
     return insertResult.meta.changes === 1

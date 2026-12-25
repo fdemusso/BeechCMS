@@ -24,8 +24,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { BranchEditorForm } from "@/components/fields"
 import { useSettingsDialog } from "@/features/settings"
 import { branchIssue, deriveAlias } from "../lib/field-alias"
+import { FIELD_PRESET_ALIASES, buildFieldPreset, type FieldPresetId, type PresetLabel } from "../lib/field-presets"
 import { FIELD_TYPES, FIELD_TYPE_ICONS } from "../lib/field-types"
+import { newFieldId } from "../lib/new-field-id"
 import { SEED_TEMPLATE_IDS, buildTemplate, type BuiltTemplate, type SeedTemplateId } from "../lib/seed-templates"
+import { FieldPresetMenu } from "./FieldPresetMenu"
 import { FieldRow } from "./FieldRow"
 
 export interface FieldsStepProps {
@@ -40,9 +43,6 @@ export interface FieldsStepProps {
   /** Jumps to the Danger zone tab, where a stored field is renamed or retyped. */
   onOpenDangerZone?: () => void
 }
-
-let newFieldCounter = 0
-const newFieldId = () => `br_new_${Date.now()}_${newFieldCounter++}`
 
 /**
  * The "Fields" step: type a name and press Enter to add a field, pick the type with one click, then open a
@@ -72,14 +72,30 @@ export function FieldsStep({
 
   const selected = branches.find((b) => b.id === selectedId) ?? null
 
-  function addField() {
-    const label = name.trim()
-    if (!label) return
-    const taken = new Set(branches.map((b) => b.alias))
-    const branch: Branch = { id: newFieldId(), alias: deriveAlias(label, taken), label, type }
+  const presetLabel: PresetLabel = (key) => t(`seedBuilder.presets.${key}`)
+
+  const takenAliases = () => new Set(branches.map((b) => b.alias))
+
+  function appendField(branch: Branch) {
     onChange([...branches, branch])
     setSelectedId(branch.id)
     setName("")
+  }
+
+  function addField() {
+    const label = name.trim()
+    if (!label) return
+    appendField({ id: newFieldId(), alias: deriveAlias(label, takenAliases()), label, type })
+  }
+
+  /** A typed name becomes the group's label and alias; otherwise the preset brings its own. */
+  function addPreset(id: FieldPresetId) {
+    const typedName = name.trim()
+    const identity = {
+      label: typedName || presetLabel(`${id}.label`),
+      alias: deriveAlias(typedName || FIELD_PRESET_ALIASES[id], takenAliases()),
+    }
+    appendField(buildFieldPreset(id, identity, presetLabel))
   }
 
   function updateBranch(updated: Branch) {
@@ -134,7 +150,11 @@ export function FieldsStep({
               size="sm"
               className="rounded-full"
               onClick={() => {
-                const template = buildTemplate(id, (templateId, alias) => t(`seedBuilder.templates.${templateId}.${alias}`))
+                const template = buildTemplate(
+                  id,
+                  (templateId, alias) => t(`seedBuilder.templates.${templateId}.${alias}`),
+                  presetLabel
+                )
                 onApplyTemplate(template)
                 setSelectedId(template.branches[0]?.id ?? null)
               }}
@@ -195,6 +215,7 @@ export function FieldsStep({
           <Plus className="size-4" />
           {t("seedBuilder.fields.add.label")}
         </Button>
+        <FieldPresetMenu onSelect={addPreset} />
       </div>
 
       {branches.length === 0 ? (

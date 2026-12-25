@@ -4,9 +4,13 @@
 
 [BeechCMS](../../../index.md) / [@beechcms/client](../index.md) / ServerContentResource
 
-# Interface: ServerContentResource&lt;TRow&gt;
+# ~~Interface: ServerContentResource&lt;TRow&gt;~~
 
 Server Client Content Resource: Content mutation and query operations (create, update, list, get).
+
+## Deprecated
+
+Unused: `BeechServerClient.collection()` returns a `FluentQuery` with `create`/`update`. Removed in the next breaking release.
 
 ## Type Parameters
 
@@ -16,7 +20,7 @@ Server Client Content Resource: Content mutation and query operations (create, u
 
 ## Methods
 
-### create()
+### ~~create()~~
 
 > **create**(`input`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
 
@@ -36,7 +40,7 @@ Server Client Content Resource: Content mutation and query operations (create, u
 
 ***
 
-### get()
+### ~~get()~~
 
 > **get**(`selector`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
 
@@ -56,7 +60,7 @@ Server Client Content Resource: Content mutation and query operations (create, u
 
 ***
 
-### list()
+### ~~list()~~
 
 > **list**(`query?`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Listable`](../type-aliases/Listable.md)&lt;`TRow`&gt;&gt;&gt;
 
@@ -76,7 +80,7 @@ Server Client Content Resource: Content mutation and query operations (create, u
 
 ***
 
-### update()
+### ~~update()~~
 
 > **update**(`id`, `input`, `options?`): `Promise`&lt;[`BeechResult`](../type-aliases/BeechResult.md)&lt;[`Single`](../type-aliases/Single.md)&lt;`TRow`&gt;&gt;&gt;
 

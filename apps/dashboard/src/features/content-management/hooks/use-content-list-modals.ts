@@ -10,6 +10,18 @@ import type { RowSelectionState } from "@tanstack/react-table"
 import { useDeleteContent } from "./use-content-facets"
 import { useDeleteWithUndo } from "./use-delete-with-undo"
 
+/** A field error a create form opens with (a pre-filled value left out by the server). */
+export interface CreateFieldError {
+  readonly field: string
+  readonly message: string
+}
+
+/** Values a create form opens with, and the errors of values that could not be pre-filled. */
+export interface CreatePrefill {
+  readonly defaultValues: Record<string, unknown>
+  readonly fieldErrors: readonly CreateFieldError[]
+}
+
 export function useContentListModals(slug: string | undefined) {
   const { t } = useTranslation()
   const { id: entryId } = useParams<{ slug: string; id?: string }>()
@@ -22,6 +34,7 @@ export function useContentListModals(slug: string | undefined) {
 
   const isDraftContext = !!(location.state as { isDraftContext?: boolean } | null)?.isDraftContext
   const createDefaults = (location.state as { defaultValues?: Record<string, unknown> } | null)?.defaultValues
+  const createFieldErrors = (location.state as { fieldErrors?: readonly CreateFieldError[] } | null)?.fieldErrors
 
   const handleDialogClose = React.useCallback(
     // Conserva i parametri (es. la cartella aperta nella galleria) al ritorno dal modulo.
@@ -114,6 +127,16 @@ export function useContentListModals(slug: string | undefined) {
     [slug, navigate, location.search],
   )
 
+  const handleCreatePrefilled = React.useCallback(
+    (prefill: CreatePrefill) => {
+      if (!slug) return
+      navigate(`/content/${slug}/create${location.search}`, {
+        state: { defaultValues: prefill.defaultValues, fieldErrors: prefill.fieldErrors },
+      })
+    },
+    [slug, navigate, location.search],
+  )
+
   const handleConfirmDelete = React.useCallback(async () => {
     if (!slug || !entryIdsToDelete || entryIdsToDelete.length === 0) return
 
@@ -156,8 +179,10 @@ export function useContentListModals(slug: string | undefined) {
     dialogOpen,
     target,
     createDefaults,
+    createFieldErrors,
     handleDialogClose,
     handleCreate,
+    handleCreatePrefilled,
     handleEdit,
     handleDelete,
     handleBulkDelete,

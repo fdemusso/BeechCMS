@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import {
+  isCoreWidgetAvailable,
   isWidgetRequirementMet,
   resolveCoreWidgetRequirement,
   type EffectivePermissions,
@@ -34,20 +35,9 @@ export function registerWidget<TConfig>(definition: WidgetDefinition<TConfig>): 
   definitions.set(definition.type, resolved)
 }
 
-/** Widgets temporarily switched off: hidden from the picker and rendered as
- *  a "not working in this version" notice in existing layouts. Remove a type
- *  from this set to re-enable it. */
-const DISABLED_WIDGET_TYPES: ReadonlySet<string> = new Set([
-  "core/activity-feed",
-  "core/ai-insights",
-  "core/media-gallery",
-  "core/system-health",
-  "core/site-status",
-  "core/storage",
-])
-
+/** A switched-off built-in is hidden from the picker and shown as "not working in this version" in layouts. */
 export function isWidgetDisabled(type: string): boolean {
-  return DISABLED_WIDGET_TYPES.has(type)
+  return !isCoreWidgetAvailable(type)
 }
 
 export function getWidgetDefinition(type: string): WidgetDefinition | undefined {

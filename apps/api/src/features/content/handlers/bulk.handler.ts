@@ -5,13 +5,14 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
 import {
+  hasLocalizedSubFields,
   isEffectivelyEmpty,
   isLocalizedBranch,
   resolvePolicies,
   validateAndSanitizeSeedPayload,
   type BulkFieldUpdate,
 } from '@beechcms/core'
-import { publicProblem } from '../../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { contentValidationProblem } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
@@ -106,6 +107,14 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
         detail: `Field '${alias}' is localized and cannot be bulk-edited`,
       })
     }
+    if (hasLocalizedSubFields(branch)) {
+      return publicProblem(context, {
+        type: 'field-not-bulk-editable',
+        title: 'Bad Request',
+        status: 400,
+        detail: `Field '${alias}' has localized sub-fields and cannot be bulk-edited`,
+      })
+    }
 
     // Multi-relation branches accept a { mode, value } wrapper or a plain array (treated as replace)
     const branchAny = branch as { type: string; multiple?: boolean }
@@ -195,15 +204,17 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
   // ── Build structured failure objects ─────────────────────────────────────────
   const failedProblems = failed.map(({ id, reason }) => ({
     id,
-    problem: {
-      status: 422,
-      type: reason.startsWith('relation-target-not-found')
-        ? 'relation-target-not-found'
-        : reason === 'not-found'
-          ? 'content-not-found'
-          : 'bulk-update-error',
-      detail: reason,
-    },
+    problem: reason.startsWith('unique-conflict:')
+      ? uniqueConflictProblem(reason.slice('unique-conflict:'.length))
+      : {
+          status: 422,
+          type: reason.startsWith('relation-target-not-found')
+            ? 'relation-target-not-found'
+            : reason === 'not-found'
+              ? 'content-not-found'
+              : 'bulk-update-error',
+          detail: reason,
+        },
   }))
 
   return context.json({ updated, failed: failedProblems }, 200)

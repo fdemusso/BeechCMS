@@ -5,29 +5,34 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
+import {
+  MEDIA_LIBRARY_ALL_FOLDERS,
+  MEDIA_LIBRARY_ERRORS,
+  type MediaFilesDeleteResponse,
+  type MediaLibraryFile,
+  type MediaLibraryFilesResponse,
+} from "@beechcms/core"
 import { Images, Trash2 } from '@/components/icons'
 import { rpc } from "@/lib/rpc"
-import { deleteUpload } from "@/lib/upload"
+import { isApiError } from "@/lib/http/api-error"
 import { Button } from "@/components/ui/button"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { usePermissions } from "@/features/shared"
 import { cn } from "@/lib/utils"
 import { WidgetEmpty } from "./_parts/widget-empty"
 import { WidgetError } from "./_parts/widget-error"
 
 export interface MediaGalleryWidgetProps {
+  /** Ignored: media belongs to no seed. Kept because stored layouts and core's default layout carry it. */
   readonly seedSlug?: string
   readonly variant?: "grid" | "unused"
   readonly onOpen?: (key: string) => void
 }
 
-interface MediaObject {
-  readonly key: string
-  readonly filename: string
-  readonly mime_type: string
-  readonly size_bytes: number
-  readonly created_at: number
-  readonly url: string
-}
+/** Files shown per tab. */
+const WIDGET_FILE_LIMIT = "12"
 
 const SKELETON_ITEMS = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"] as const
 
@@ -42,9 +47,7 @@ function MediaGalleryLoading() {
 }
 
 interface MediaGridProps {
-  readonly items: readonly MediaObject[]
-  readonly isDeletingPending: boolean
-  readonly deletingVariables?: string
+  readonly items: readonly MediaLibraryFile[]
   readonly onOpen?: (key: string) => void
   readonly emptyTitle: string
   readonly emptyDesc: string
@@ -52,8 +55,6 @@ interface MediaGridProps {
 
 function MediaGrid({
   items,
-  isDeletingPending,
-  deletingVariables,
   onOpen,
   emptyTitle,
   emptyDesc,
@@ -71,23 +72,19 @@ function MediaGrid({
   return (
     <div className="grid grid-cols-4 gap-2">
       {items.map((item) => {
-        const isDeleting = isDeletingPending && deletingVariables === item.key
-        const isImage = item.mime_type.startsWith("image/")
+        const isImage = item.mimeType.startsWith("image/")
 
         return (
           <button
             key={item.key}
             type="button"
-            className={cn(
-              "group relative aspect-square overflow-hidden rounded-lg bg-muted/50 border border-border/50 cursor-pointer transition-all hover:ring-2 hover:ring-primary/20 p-0 text-left w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-              isDeleting && "opacity-50 grayscale pointer-events-none"
-            )}
+            className="group relative aspect-square overflow-hidden rounded-lg bg-muted/50 border border-border/50 cursor-pointer transition-all hover:ring-2 hover:ring-primary/20 p-0 text-left w-full h-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             onClick={() => onOpen?.(item.key)}
           >
             {isImage ? (
               <img
                 src={item.url}
-                alt={item.filename}
+                alt={item.name}
                 className="h-full w-full object-cover transition-transform group-hover:scale-110"
               />
             ) : (
@@ -96,7 +93,7 @@ function MediaGrid({
               </div>
             )}
             <div /* design-ok: legibility gradient over a user image */ className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 pt-6 opacity-0 group-hover:opacity-100 transition-opacity">
-              <p /* design-ok: text on the image gradient above */ className="text-xs text-white font-medium truncate">{item.filename}</p>
+              <p /* design-ok: text on the image gradient above */ className="text-xs text-white font-medium truncate">{item.name}</p>
             </div>
           </button>
         )
@@ -106,22 +103,23 @@ function MediaGrid({
 }
 
 interface UnusedGridProps {
-  readonly items: readonly MediaObject[]
-  readonly isDeletingPending: boolean
-  readonly deletingVariables?: string
-  readonly onDelete: (key: string, label: string) => void
+  readonly items: readonly MediaLibraryFile[]
+  readonly deletingKey?: string
+  /** Absent when the viewer may not delete: the tiles then have no delete button. */
+  readonly onDelete?: (file: MediaLibraryFile) => void
   readonly emptyTitle: string
   readonly emptyDesc: string
 }
 
 function UnusedGrid({
   items,
-  isDeletingPending,
-  deletingVariables,
+  deletingKey,
   onDelete,
   emptyTitle,
   emptyDesc,
 }: UnusedGridProps) {
+  const { t } = useTranslation()
+
   if (items.length === 0) {
     return (
       <WidgetEmpty
@@ -135,8 +133,8 @@ function UnusedGrid({
   return (
     <div className="grid grid-cols-4 gap-2">
       {items.map((item) => {
-        const isImage = item.mime_type.startsWith("image/")
-        const isDeleting = isDeletingPending && deletingVariables === item.key
+        const isImage = item.mimeType.startsWith("image/")
+        const isDeleting = deletingKey === item.key
 
         return (
           <div
@@ -149,7 +147,7 @@ function UnusedGrid({
             {isImage ? (
               <img
                 src={item.url}
-                alt={item.filename}
+                alt={item.name}
                 className="h-full w-full object-cover transition-transform group-hover:scale-110"
               />
             ) : (
@@ -158,18 +156,20 @@ function UnusedGrid({
               </div>
             )}
             <div /* design-ok: legibility gradient over a user image */ className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 pt-6 opacity-0 group-hover:opacity-100 transition-opacity">
-              <p /* design-ok: text on the image gradient above */ className="text-xs text-white font-medium truncate mb-1.5">{item.filename}</p>
-              <Button
-                variant="destructive"
-                size="sm"
-                className="h-6 w-full text-xs gap-1 px-1.5"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onDelete(item.key, item.filename)
-                }}
-              >
-                <Trash2 className="size-3" /> Elimina
-              </Button>
+              <p /* design-ok: text on the image gradient above */ className="text-xs text-white font-medium truncate mb-1.5">{item.name}</p>
+              {onDelete && (
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-6 w-full text-xs gap-1 px-1.5"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDelete(item)
+                  }}
+                >
+                  <Trash2 className="size-3" /> {t("common.action.delete")}
+                </Button>
+              )}
             </div>
           </div>
         )
@@ -178,48 +178,56 @@ function UnusedGrid({
   )
 }
 
-export function MediaGalleryWidget({ seedSlug = "", variant: initialVariant = "grid", onOpen }: Readonly<MediaGalleryWidgetProps>) {
+export function MediaGalleryWidget({ variant: initialVariant = "grid", onOpen }: Readonly<MediaGalleryWidgetProps>) {
   const [variant, setVariant] = useState(initialVariant)
+  const [fileToDelete, setFileToDelete] = useState<MediaLibraryFile | null>(null)
   const { t } = useTranslation()
+  const { canGlobally } = usePermissions()
   const queryClient = useQueryClient()
+  const canDelete = canGlobally("media:delete") || canGlobally("media:delete_any")
 
   const mediaQuery = useQuery({
-    queryKey: ["widget", "media-library"],
-    queryFn: async (): Promise<MediaObject[]> => {
-      const response = await rpc.api.content.stats["media-library"].$get({ query: { limit: "12" } })
-      return (await response.json()).items
+    queryKey: ["widget", "media-gallery", "all"],
+    queryFn: async (): Promise<readonly MediaLibraryFile[]> => {
+      const response = await rpc.api["media-library"].files.$get({
+        query: { folder: MEDIA_LIBRARY_ALL_FOLDERS, sort: "date", order: "desc", limit: WIDGET_FILE_LIMIT },
+      })
+      return ((await response.json()) as MediaLibraryFilesResponse).items
     },
     staleTime: 3 * 60 * 1000,
     enabled: variant === "grid",
   })
 
   const unusedQuery = useQuery({
-    queryKey: ["widget", "media-gallery", seedSlug, "unused"],
-    queryFn: async (): Promise<MediaObject[]> => {
-      const response = await rpc.api.content.stats["unused-media"].$get()
-      return (await response.json()).items
+    queryKey: ["widget", "media-gallery", "unused"],
+    queryFn: async (): Promise<readonly MediaLibraryFile[]> => {
+      const response = await rpc.api["media-library"].files.$get({
+        query: { unused: "true", sort: "date", order: "desc", limit: WIDGET_FILE_LIMIT },
+      })
+      return ((await response.json()) as MediaLibraryFilesResponse).items
     },
     staleTime: 0,
-    enabled: variant === "unused" && !!seedSlug,
+    enabled: variant === "unused",
   })
 
   const deleteMutation = useMutation({
-    mutationFn: async (key: string) => {
-      await deleteUpload(key)
+    mutationFn: async (file: MediaLibraryFile): Promise<MediaFilesDeleteResponse> => {
+      const response = await rpc.api["media-library"].files.delete.$post({ json: { keys: [file.key], confirmUsage: null } })
+      return (await response.json()) as MediaFilesDeleteResponse
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["widget", "media-library"] })
+    onSuccess: (result, file) => {
+      if (result.deleted.includes(file.key)) toast.success(t("dashboard.widgets.mediaGallery.deleted", { name: file.name }))
+      else toast.error(t("dashboard.widgets.mediaGallery.deleteFailed"))
     },
-  })
-
-  const deleteUnusedMutation = useMutation({
-    mutationFn: async (key: string) => {
-      await deleteUpload(key)
+    onError: (error, file) => {
+      // Used since the list was read: forcing belongs to the library's dialog.
+      if (isApiError(error) && error.data?.error === MEDIA_LIBRARY_ERRORS.FILE_IN_USE) {
+        toast.error(t("dashboard.widgets.mediaGallery.inUse", { name: file.name }))
+      } else {
+        toast.error(t("dashboard.widgets.mediaGallery.deleteFailed"))
+      }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["widget", "media-gallery", seedSlug] })
-      queryClient.invalidateQueries({ queryKey: ["widget", "media-library"] })
-    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["widget", "media-gallery"] }),
   })
 
   const isLoading = variant === "grid" ? mediaQuery.isLoading : unusedQuery.isLoading
@@ -239,8 +247,6 @@ export function MediaGalleryWidget({ seedSlug = "", variant: initialVariant = "g
       return (
         <MediaGrid
           items={mediaQuery.data ?? []}
-          isDeletingPending={deleteMutation.isPending}
-          deletingVariables={deleteMutation.variables}
           onOpen={onOpen}
           emptyTitle={t("dashboard.widgets.mediaGallery.empty.title")}
           emptyDesc={t("dashboard.widgets.mediaGallery.emptyDesc")}
@@ -251,13 +257,8 @@ export function MediaGalleryWidget({ seedSlug = "", variant: initialVariant = "g
     return (
       <UnusedGrid
         items={unusedQuery.data ?? []}
-        isDeletingPending={deleteUnusedMutation.isPending}
-        deletingVariables={deleteUnusedMutation.variables}
-        onDelete={(key, label) => {
-          if (confirm(`Eliminare definitivamente ${label}?`)) {
-            deleteUnusedMutation.mutate(key)
-          }
-        }}
+        deletingKey={deleteMutation.isPending ? deleteMutation.variables.key : undefined}
+        onDelete={canDelete ? setFileToDelete : undefined}
         emptyTitle={t("dashboard.widgets.mediaGallery.allInUse.title")}
         emptyDesc={t("dashboard.widgets.mediaGallery.allInUseDesc")}
       />
@@ -294,6 +295,18 @@ export function MediaGalleryWidget({ seedSlug = "", variant: initialVariant = "g
       <div className="flex-1 p-3 overflow-y-auto min-h-0">
         {renderContent()}
       </div>
+
+      <ConfirmDialog
+        open={fileToDelete !== null}
+        onOpenChange={(open) => { if (!open) setFileToDelete(null) }}
+        title={t("dashboard.widgets.mediaGallery.deleteConfirm.title", { name: fileToDelete?.name ?? "" })}
+        description={t("dashboard.widgets.mediaGallery.deleteConfirmDesc")}
+        confirmVariant="destructive"
+        onConfirm={() => {
+          if (fileToDelete) deleteMutation.mutate(fileToDelete)
+          setFileToDelete(null)
+        }}
+      />
     </div>
   )
 }

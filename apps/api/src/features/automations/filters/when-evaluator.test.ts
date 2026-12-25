@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import type { WhenNode } from '@beechcms/core'
 import { evaluateWhen } from './when-evaluator'
 import type { ResolvedContext } from '../evaluator/context-resolver'
-import { parseTemplateKey } from '../evaluator/template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 
 // ---------------------------------------------------------------------------
 // Minimal ResolvedContext builder for testing

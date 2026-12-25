@@ -15,10 +15,12 @@ import {
   localizedAliasesIn,
   mergeLocalizedFields,
   resolveLocalizedFields,
+  ambiguousRowIssues,
   resolveClassification,
   type Seed,
+  UniqueConflictError,
 } from '@beechcms/core'
-import { publicProblem } from '../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../public/errors/problem-details'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { applyVisibility } from '../../shared/policies/apply-policies'
 import { AppEnv } from '../../types'
@@ -186,7 +188,18 @@ const draftApp = new Hono<AppEnv>()
         repository.findById(seed, id),
         repository.getDraftUpdatedAt(seed, id),
       ])
-      draftData = mergeLocalizedFields(seed, { ...live, ...(pending ?? {}) }, validation.data, localeConfig)
+      const base = { ...live, ...(pending ?? {}) }
+      const rowIssues = ambiguousRowIssues(seed, base, bodyForData, localeConfig)
+      if (rowIssues.length > 0) {
+        return publicProblem(context, {
+          type: 'content-validation-failed',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'Validation failed',
+          errors: rowIssues
+        })
+      }
+      draftData = mergeLocalizedFields(seed, base, validation.data, localeConfig)
       // This is a read-modify-write against `pending`: without a version guard, a concurrent draft
       // save landing in between would lose its translation silently. Fall back to the version we
       // merged against when the client sent no explicit guard, turning that race into a 409.
@@ -261,6 +274,9 @@ const draftApp = new Hono<AppEnv>()
             'The live entry was modified after this draft was created. Discard the draft and ' +
             're-open the entry to start from the current version.',
         })
+      }
+      if (err instanceof UniqueConflictError) {
+        return publicProblem(context, uniqueConflictProblem(err.field))
       }
       if (err instanceof EntryNotFoundError) {
         return publicProblem(context, {

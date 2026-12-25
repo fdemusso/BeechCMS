@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import type { WhenNode } from '@beechcms/core'
 import { isPrivateHost } from '@beechcms/core'
-import { AUTOMATION_RESERVED_WORDS } from '../evaluator/template-grammar'
+import { AUTOMATION_RESERVED_WORDS } from '../../../shared/template-grammar/template-grammar'
 import { isValidCronExpression } from '../engine/cron-runner.utils'
 
 // ---------------------------------------------------------------------------

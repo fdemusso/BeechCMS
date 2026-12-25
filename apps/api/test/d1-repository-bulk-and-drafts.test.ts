@@ -262,8 +262,8 @@ describe('D1ContentRepository — findPendingDrafts', () => {
     ;(db as any).prepare = vi.fn(() => stmt)
     allMock.mockResolvedValueOnce({
       results: [
-        { seedSlug: 'articles', seedLabel: 'Articles', id: '1', updatedAt: 1000, title: 'My Title', lastName: 'Bob', lastEmail: 'bob@x.com' },
-        { seedSlug: 'articles', seedLabel: 'Articles', id: '2', updatedAt: 2000, title: null, lastName: null, lastEmail: null },
+        { seedSlug: 'articles', seedLabel: 'Articles', id: '1', updatedAt: 1000, title: 'My Title', hasChanges: 1, lastName: 'Bob', lastEmail: 'bob@x.com' },
+        { seedSlug: 'articles', seedLabel: 'Articles', id: '2', updatedAt: 2000, title: null, hasChanges: 0, lastName: null, lastEmail: null },
       ],
     })
 
@@ -271,8 +271,8 @@ describe('D1ContentRepository — findPendingDrafts', () => {
     const drafts = await repo.findPendingDrafts([ARTICLE_SEED])
 
     expect(drafts).toEqual([
-      { id: '1', seedSlug: 'articles', seedLabel: 'Articles', title: 'My Title', updatedAt: 1000, lastModifiedBy: { name: 'Bob', email: 'bob@x.com' } },
-      { id: '2', seedSlug: 'articles', seedLabel: 'Articles', title: '2', updatedAt: 2000, lastModifiedBy: { name: null, email: '' } },
+      { id: '1', seedSlug: 'articles', seedLabel: 'Articles', title: 'My Title', updatedAt: 1000, hasPendingChanges: true, lastModifiedBy: { name: 'Bob', email: 'bob@x.com' } },
+      { id: '2', seedSlug: 'articles', seedLabel: 'Articles', title: '2', updatedAt: 2000, hasPendingChanges: false, lastModifiedBy: { name: null, email: '' } },
     ])
   })
 })

@@ -59,8 +59,8 @@ describe('content slice — import integration (real D1, real R2)', () => {
       const { jobId } = await response.json<{ jobId: string }>()
 
       const status = await admin.get(`/api/content/import-jobs/${jobId}`)
-      const statusBody = await status.json<{ state: string; rowsRead: number; insertedRows: number; failedRows: number }>()
-      expect(statusBody).toMatchObject({ state: 'completed', rowsRead: 5, insertedRows: 5, failedRows: 0 })
+      const statusBody = await status.json<{ state: string; rowsRead: number; totalRows: number; insertedRows: number; failedRows: number }>()
+      expect(statusBody).toMatchObject({ state: 'completed', rowsRead: 5, totalRows: 5, insertedRows: 5, failedRows: 0 })
 
       const list = await admin.get('/api/content/categories')
       const items = await list.json<Array<{ data: { name: string } }>>()

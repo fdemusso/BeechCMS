@@ -10,6 +10,12 @@
 JWT_SECRET=sviluppo-secret-cambiami-almeno-32-byte-per-sicurezza-hono
 
 # =============================================================================
+# Primo setup — SETUP_TOKEN. In locale (ENV=development) non serve.
+# In produzione creare il primo amministratore lo richiede: `beech deploy` ne genera uno,
+# oppure wrangler secret put SETUP_TOKEN con un valore casuale.
+# =============================================================================
+
+# =============================================================================
 # Public API — BEECH_SECRET_KEY (chiave segreta: letture e scritture, solo lato server).
 # Valore locale `beech_sk_dev`: rifiutato fuori da ENV=development.
 # La chiave pubblicabile (sola lettura) è BEECH_PUBLISHABLE_KEY, già in wrangler.jsonc vars.
@@ -80,6 +86,11 @@ SMTP_HOST=localhost
 SMTP_PORT=8025
 EMAIL_FROM=Beech CMS <dev@beech.local>
 
+# --- Antivirus (opzionale) ---
+# Con la chiave, per ogni allegato dei form pubblici VirusTotal riceve solo l'hash SHA-256:
+# mai il file né il suo nome. Un file che VirusTotal non conosce risulta "non verificato", non pulito.
+# VIRUSTOTAL_API_KEY=
+
 # --- Webhook tester (Sprint 03, solo dev/test) ---
 WEBHOOK_TESTER_URL=http://localhost:8084
 
@@ -95,3 +106,10 @@ QSTASH_CALLBACK_URL=
 # QSTASH_TOKEN=<your-qstash-token>
 # QSTASH_CURRENT_SIGNING_KEY=<sig_...>
 # QSTASH_NEXT_SIGNING_KEY=<sig_...>
+
+# =============================================================================
+# Media — MEDIA_SIGNING_KEYS (opzionale). Chiavi dei grant dei media privati: `id:secret` separati da virgola
+# (max 3, secret >= 16 caratteri). La prima firma, tutte verificano. Senza, una chiave `default` derivata da JWT_SECRET.
+# Rotazione: aggiungi la nuova in testa, attendi 24h + 15 min, rimuovi la vecchia.
+# =============================================================================
+# MEDIA_SIGNING_KEYS=2026b:cambiami-almeno-16-caratteri,2026a:vecchia-chiave-ancora-valida

@@ -3,20 +3,29 @@
 // See LICENSE in the repository root for license terms.
 
 import { createBeechApp } from './factory'
-import { createTolerantSeedRegistry, SystemClock, SystemIdGenerator } from '@beechcms/core'
+import { createTolerantSeedRegistry, PrivacyService, SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type { JobHandler, QueueMessage } from '@beechcms/core'
 import { runCronAutomations } from './features/automations/engine/cron-runner'
 import { D1AutomationRepository } from './shared/db/repositories/automations.repository.d1'
 import { D1ContentRepository } from './shared/db/repositories/content.repository.d1'
 import { D1SeedRepository } from './shared/db/repositories/seed.repository.d1'
 import { warnQuarantinedSeeds } from './shared/services/cache/seed-registry-cache'
+import { D1MediaUsageRepository } from './shared/db/repositories/d1-media-usage.repository'
 import { D1SeedMediaPurgeRepository } from './shared/db/repositories/seed-media-purge.repository.d1'
 import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
 import { createBucketProvider } from './shared/storage/factory'
 import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue-service'
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
+import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
+import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
+import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
+import { createDeliveryMediaGrantor, mediaOriginsOf } from './shared/services/media/delivery-media-grants'
+import { drainMediaReferences, ensureMediaReferenceIndex, mediaPublicationOf } from './shared/services/media/media-reference-index'
+import { D1MediaPurgeQueue } from './shared/db/repositories/media-purge-queue.repository.d1'
+import { createMediaCachePurger } from './shared/services/media/cloudflare-media-cache-purger'
+import { drainMediaPurges } from './shared/services/media/media-purge-drain'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
 import { R2DeletionLedger } from './shared/storage/deletion-ledger'
@@ -25,6 +34,10 @@ import { contentImportJobs } from './features/content/jobs/import-chunk.worker'
 import type { Env } from './types'
 
 const jobs = { ...semanticSearchJobs, ...contentImportJobs }
+
+// Same resolution as repositoryMiddleware: a configured master key, else a service that fails on sealed values.
+const privacyServiceFor = (env: Env) =>
+  env.PRIVACY_MASTER_KEY ? new PrivacyService(env.PRIVACY_MASTER_KEY) : new UnconfiguredPrivacyService()
 
 const app = createBeechApp({ seeds: [], jobs, hooks: semanticSearchHooks })
 
@@ -89,7 +102,7 @@ export default {
         bucket: context.bucket,
         clock: context.clock,
         idGenerator: context.idGenerator,
-        cdnUrl: env.MEDIA_CDN_URL,
+        mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), privacyServiceFor(env)),
       })
       if (more) await context.queue.enqueue(SEED_MEDIA_PURGE_JOB, payload)
     }
@@ -114,6 +127,8 @@ export default {
     const getSeed = (slug: string) => registry.get(slug) ?? null
 
     const purgeRepository = new D1SeedMediaPurgeRepository(env.DB)
+    // Fresh on every guard call, so no cache wraps it in these contexts.
+    const mediaUsageRepository = new D1MediaUsageRepository(env.DB, seedRepository, privacyServiceFor(env))
     const pendingPurges = await purgeRepository.listPendingIds(10)
     const bucket = createBucketProvider(env, env.MEDIA_BASE_URL ?? '')
     const purgeQueue = env.QUEUE
@@ -124,7 +139,7 @@ export default {
         try {
           const more = await runSeedMediaPurgeStep(jobId, {
             repository: purgeRepository, bucket, clock: SystemClock,
-            idGenerator: SystemIdGenerator, cdnUrl: env.MEDIA_CDN_URL,
+            idGenerator: SystemIdGenerator, mediaUsageRepository,
           })
           if (more) await purgeQueue?.enqueue(SEED_MEDIA_PURGE_JOB, { jobId })
         } catch (error) {
@@ -132,6 +147,8 @@ export default {
         }
       })())
     }
+
+    const mediaPurgeQueue = new D1MediaPurgeQueue(env.DB, SystemClock)
 
     if (isRetentionSweepTick(scheduledTime)) {
       ctx.waitUntil((async () => {
@@ -147,9 +164,10 @@ export default {
                   bucket,
                   mediaRepository: new D1MediaRepository(env.DB),
                   systemStatsRepository: new D1SystemStatsRepository(env.DB),
+                  mediaPurgeQueue,
                 },
               },
-              cdnUrl: env.MEDIA_CDN_URL,
+              mediaUsageRepository,
             },
             Math.floor(scheduledTime / 1000),
           )
@@ -159,18 +177,49 @@ export default {
       })())
     }
 
-    ctx.waitUntil(
-      runCronAutomations(
-        {
-          automationRepository,
-          contentRepository,
-          getSeed,
-          env: env as unknown as Record<string, string | undefined>,
-          idGenerator: SystemIdGenerator,
-          clock: SystemClock,
-        },
-        scheduledTime,
-      ),
+    if (isPasswordAttemptPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        prunePasswordAttempts(env.DB, SystemClock).catch((error) => {
+          console.error('[password-attempts] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    const mediaSigner = createMediaUrlSigner(env, SystemClock)
+    const automations = runCronAutomations(
+      {
+        automationRepository,
+        contentRepository,
+        getSeed,
+        env: env as unknown as Record<string, string | undefined>,
+        idGenerator: SystemIdGenerator,
+        clock: SystemClock,
+        grantMedia: mediaSigner
+          ? createDeliveryMediaGrantor(mediaSigner, () => mediaOriginsOf(env.MEDIA_BASE_URL, env.APP_URL))
+          : undefined,
+      },
+      scheduledTime,
     )
+    ctx.waitUntil(automations)
+
+    // Backstop of the public media index: whatever a request could not finish (a large import, a schema change
+    // on a big seed, a failed recompute) is drained here, after the writes the automations of this tick make.
+    ctx.waitUntil((async () => {
+      try {
+        const mediaReferences = new D1MediaReferenceRepository(env.DB, SystemClock)
+        const publication = mediaPublicationOf(env)
+        await ensureMediaReferenceIndex(mediaReferences, registry, publication)
+        await automations.catch(() => undefined)
+        await drainMediaReferences({ repository: mediaReferences, registry, publication })
+      } catch (error) {
+        console.error('[media-references] drain failed; next cron tick retries', error)
+      }
+      // After the references: dropping them queues the files whose cached copies must go.
+      try {
+        await drainMediaPurges({ queue: mediaPurgeQueue, purger: createMediaCachePurger(env) }, 10)
+      } catch (error) {
+        console.error('[media-purge] drain failed; next cron tick retries', error)
+      }
+    })())
   },
 } satisfies ExportedHandler<Env>

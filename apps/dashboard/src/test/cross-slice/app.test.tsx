@@ -67,6 +67,7 @@ describe("App router", () => {
         "/login",
         "/",
         "/content/:slug/create",
+        "/content/:slug/entry-templates/:templateId",
         "/content/:slug/:id",
         "/content/:slug",
         "/test-fields",

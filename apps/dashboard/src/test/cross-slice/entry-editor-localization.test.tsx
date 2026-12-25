@@ -70,6 +70,7 @@ vi.mock("@/components/ui/select", async () => {
 })
 
 import { EntryEditorDialog } from "@/features/entry-editor"
+import { ApiError } from "@/lib/http/api-error"
 
 const ENTRY_ID = "3f1c2a4e-9b7d-4c1e-8a2f-5d6e7f8a9b0c"
 const SEED: Seed = {
@@ -87,27 +88,32 @@ const ENTRY = {
   created_at: 1700000000, updated_at: 1700000100,
 }
 
-function routeApi(settings: LocaleSettings) {
+function routeApi(settings: LocaleSettings, seed: Seed = SEED, entry: object = ENTRY) {
   mocked.entryGet.mockImplementation(async ({ param }: { param: { slug: string; id: string } }) => {
-    if (param.slug === "loc_posts" && param.id === ENTRY_ID) return { json: async () => ENTRY }
+    if (param.slug === seed.slug && param.id === ENTRY_ID) return { json: async () => entry }
     throw new Error(`unexpected request: ${param.slug}/${param.id}`)
   })
-  mocked.schema.mockResolvedValue({ json: async () => [SEED] })
+  mocked.schema.mockResolvedValue({ json: async () => [seed] })
   mocked.settings.mockResolvedValue({ json: async () => settings })
 }
 
-function renderEditor(entryId?: string): RenderResult {
+function renderEditor(
+  entryId?: string,
+  createProps: { defaultValues?: Record<string, unknown>; initialFieldErrors?: { field: string; message: string }[] } = {},
+  schemaSlug = "loc_posts",
+): RenderResult {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     createElement(
       QueryClientProvider,
       { client: queryClient },
       createElement(EntryEditorDialog, {
-        schemaSlug: "loc_posts",
+        schemaSlug,
         entryId,
         isDraftContext: false,
         open: true,
         onClose: vi.fn(),
+        ...createProps,
       }),
     ),
   )
@@ -228,5 +234,124 @@ describe("EntryEditorDialog — content localization", () => {
     expect(payload.title).toEqual({ it: "Scarpa Rossa" })
     expect(payload.slug).toBe("scarpa-rossa")
     expect(payload).not.toHaveProperty("summary")
+  })
+
+  it("creating with a pre-filled translated title sends both locales untouched and omits the summary", async () => {
+    renderEditor(undefined, { defaultValues: { title: { it: "Scarpa", en: "Shoe" } } })
+    await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue("Scarpa"))
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+
+    // Regression guard: the create form used to reset the touched locales and drop pre-filled translations.
+    await waitFor(() => expect(mocked.entryPost).toHaveBeenCalledTimes(1))
+    const payload = payloadOf(mocked.entryPost)
+    expect(payload.title).toEqual({ it: "Scarpa", en: "Shoe" })
+    expect(payload).not.toHaveProperty("summary")
+  })
+
+  it("opening create with an initial error on a translation shows it on that field", async () => {
+    renderEditor(undefined, { initialFieldErrors: [{ field: "summary.en", message: "Expected text" }] })
+
+    const message = await screen.findByText("EN: Expected text")
+
+    expect(message).toBeInTheDocument()
+  })
+})
+
+// Text sub-fields only: the file editor needs endpoints this harness does not serve.
+const GROUP_SEED: Seed = {
+  slug: "loc_pages", label: "Page", displayNameAlias: "name",
+  branches: [
+    { id: "br_01", alias: "name", label: "Name", type: "text" },
+    {
+      id: "br_02", alias: "cover", label: "Cover", type: "group",
+      fields: [
+        { id: "br_02a", alias: "alt", label: "Alt text", type: "text", localized: true },
+        { id: "br_02b", alias: "credit", label: "Credit", type: "text" },
+      ],
+    },
+  ],
+}
+const GROUP_ENTRY = { ...ENTRY, data: { name: "Home", cover: { alt: { it: "Albero", en: "Tree" }, credit: "Ada" } } }
+
+describe("EntryEditorDialog — localized sub-fields", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    routeApi(BILINGUAL, GROUP_SEED, GROUP_ENTRY)
+    mocked.entryPut.mockResolvedValue({ json: async () => ({ success: true }) })
+    mocked.entryPost.mockResolvedValue({ json: async () => ({ id: ENTRY_ID }) })
+  })
+
+  async function openGroupEntry() {
+    renderEditor(ENTRY_ID, {}, GROUP_SEED.slug)
+    await waitFor(() => expect(inputOf("Alt text")).toHaveValue("Albero"))
+  }
+
+  // Sub-field labels carry no `htmlFor` match, so the input is found through its row.
+  function inputOf(label: string): HTMLInputElement {
+    return screen.getByText(label).closest("div.space-y-2")!.querySelector("input")!
+  }
+
+  it("shows the locale switcher for a seed whose only localized content is a sub-field", async () => {
+    renderEditor(ENTRY_ID, {}, GROUP_SEED.slug)
+
+    const option = await screen.findByRole("option", { name: /^EN/ })
+
+    expect(option).toBeInTheDocument()
+  })
+
+  it("shows the English alt and leaves Credit unchanged after switching to EN", async () => {
+    renderEditor(ENTRY_ID, {}, GROUP_SEED.slug)
+    await waitFor(() => expect(inputOf("Alt text")).toHaveValue("Albero"))
+
+    fireEvent.click(screen.getByRole("option", { name: /^EN/ }))
+
+    expect(inputOf("Alt text")).toHaveValue("Tree")
+    expect(inputOf("Credit")).toHaveValue("Ada")
+  })
+
+  it("sends { cover: { credit, alt: { en } } } without Italian after typing the English alt", async () => {
+    renderEditor(ENTRY_ID, {}, GROUP_SEED.slug)
+    await waitFor(() => expect(inputOf("Alt text")).toHaveValue("Albero"))
+    fireEvent.click(screen.getByRole("option", { name: /^EN/ }))
+    fireEvent.change(inputOf("Alt text"), { target: { value: "Oak" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(mocked.entryPut).toHaveBeenCalledTimes(1))
+    expect(payloadOf(mocked.entryPut).cover).toEqual({ credit: "Ada", alt: { en: "Oak" } })
+  })
+
+  it("sends both languages when creating with a pre-filled translated group", async () => {
+    const cover = { alt: { it: "Albero", en: "Tree" }, credit: "Ada" }
+    renderEditor(undefined, { defaultValues: { cover } }, GROUP_SEED.slug)
+    await waitFor(() => expect(inputOf("Alt text")).toHaveValue("Albero"))
+
+    fireEvent.click(screen.getByRole("button", { name: "Create" }))
+
+    await waitFor(() => expect(mocked.entryPost).toHaveBeenCalledTimes(1))
+    expect(payloadOf(mocked.entryPost).cover).toEqual(cover)
+  })
+
+  it("shows the message of a 400 on cover.alt.en on Alt text, prefixed by EN", async () => {
+    mocked.entryPut.mockRejectedValueOnce(new ApiError(400, { errors: [{ field: "cover.alt.en", message: "Too long" }] }))
+    await openGroupEntry()
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    const message = await screen.findByText("EN: Too long")
+    expect(screen.getByText("Alt text").closest("div.space-y-2")).toContainElement(message)
+  })
+
+  it("saves a typed alt under the default locale and shows no switcher with one content language", async () => {
+    routeApi({ locales: ["it"], defaultLocale: "it", defaultLanguage: "it" }, GROUP_SEED, GROUP_ENTRY)
+    await openGroupEntry()
+    fireEvent.change(inputOf("Alt text"), { target: { value: "Quercia" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(mocked.entryPut).toHaveBeenCalledTimes(1))
+    expect(payloadOf(mocked.entryPut).cover).toEqual({ credit: "Ada", alt: { it: "Quercia" } })
+    expect(screen.queryAllByRole("option")).toHaveLength(0)
   })
 })

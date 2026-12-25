@@ -7,7 +7,7 @@ import { AutomationRunner } from './automation-runner'
 import type { AutomationRunnerDeps } from './automation-runner'
 import type { IAutomationRepository, ContentRepository, Seed, IIdGenerator, Automation } from '@beechcms/core'
 import { resolveVarAccess } from '../evaluator/var-access-resolver'
-import { parseTemplateKey } from '../evaluator/template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 
 function makeAutomation(overrides: Partial<Automation> = {}): Automation {
   return {

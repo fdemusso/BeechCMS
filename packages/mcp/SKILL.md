@@ -23,9 +23,55 @@ Write `.beech/scripts/<task>.ts` with `defineScript` and run `pnpm beech run <ta
 writes). Read `result`, `calls` and `pendingIntents` from the report. One tool call per operation is the wrong
 pattern for more than a couple of calls.
 
-`beech.layout.update(body, { ifMatch })` and `beech.layout.reset({ ifMatch })` take `{ ifMatch }` as the last argument:
-the `updatedAt` read with `beech.layout.get()`, or `null` for a first save (which needs `manage_roles` at `*`). A stale
-value answers 409 `layout-conflict`: read again and re-apply the edit.
+### Build the dashboard home
+1. `beech.layout.widgets()`: the built-in widgets, their options (JSON Schema) and an example of each. Never guess an
+   option or a widget type.
+2. `beech.layout.get()`: the current `layout` and its `updatedAt`.
+3. Edit the returned layout instead of writing a new one: saving replaces it whole.
+   The number (`core/stat`) and table (`core/data-table`) widgets take `filters`, all of which an entry must match.
+   `compare` is one of three operands:
+   - a value: `{ column: 'status', op: 'eq', compare: { kind: 'value', value: 'published' } }`
+   - a day relative to today: `{ column: 'expires_on', op: 'lte', compare: { kind: 'date', expression: '{{today+7}}' } }`
+   - another field: `{ column: 'stock', op: 'lt', compare: { kind: 'field', column: 'minimum_stock' } }`
+   A number counts only this month's entries unless it says `window: 'all'`.
+4. `beech.layout.update(layout, { ifMatch: updatedAt })`. A first save passes `ifMatch: null` and needs `manage_roles`
+   at `*`; `beech.layout.reset({ ifMatch })` takes the same argument.
+5. On `422`, read `error.body.errors` (one item per wrong widget option), correct every item and save again.
+6. On `409` `layout-conflict`, read again and re-apply the edit.
+
+A warning about a custom widget means the server did not check its options.
+
+### Entry templates
+An entry template is a named set of pre-filled values for entries of one existing seed, at most 20 per seed. It is not a
+Seed Builder seed template, which creates a whole content type. Find the operations with `beech_search "entry template"`;
+they are `beech.entrytemplates.*`.
+
+| Task | SDK call | Permission on the seed |
+|---|---|---|
+| List (names and ids, no values) | `list(seed)` | `content:read` |
+| Read the stored values, expressions unresolved | `get(seed, id)` | `content:update` |
+| Create | `create(seed, { name, values })` | `content:update` |
+| Rename or replace the values | `update(seed, id, { name, values })` | `content:update` |
+| Delete | `delete(seed, id)` | `content:update` |
+| Preview what it fills in; nothing is created | `prefill(seed, id)` | `content:create` + `content:read` |
+| Create an entry from it | `createEntry(seed, id, overrides)` | `content:create` + `content:read` |
+
+- `values` and overrides are keyed by field **alias**, shaped like an entry write. A template may be partial: required
+  fields are only enforced when an entry is created from it.
+- `text` and `date` values may hold date expressions: `{{today}}`, `{{today+7}}`, `{{today-1}}`, `{{now}}`. A `date` field
+  takes the expression as its whole value. Keep the expression in the template instead of computing the date yourself.
+  `\{{` is a literal `{{`.
+- `createEntry` takes `{}` for no overrides. A key replaces the template value of that field; `slug` and `status` go here,
+  never in `values`. A required field in neither one answers `400 content-validation-failed` and creates nothing.
+- When the seed has a template for the content the user asks for, create the entry from it.
+- `update` replaces the whole `values` object: `get` first and send every value you keep.
+- `delete` is permanent and asks no approval: delete only a template the user told you to delete.
+
+```ts
+const templates = await beech.entrytemplates.list('posts')
+// pick the id by name, then:
+const outcome = await beech.entrytemplates.createEntry('posts', templateId, { title: 'Release 2.0' })
+```
 
 ## 4. Approval
 `pendingIntents` did not run. Call `beech_confirm` with their ids: the human sees one dialog built from what the
@@ -80,6 +126,7 @@ Never conclude that BeechCMS lacks validation rules, atomic stock/counter update
 
 | Need | Mechanism | Deploy needed? |
 |---|---|---|
+| One field: unique value, default, pattern or length | **Schema branch**: `policies.unique`, `default`, `textOptions: { pattern, minLength, maxLength }` | No (`beech_schema_apply`) |
 | Cross-field validation (`422` + `errors[]`), derived fields, pre-write aborts | **Lifecycle hooks**: `createBeechApp({ hooks })` (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `after*`) + `HookValidationError` | Yes (code in `hooks.ts` -> `worker.ts`) |
 | Atomic `field ± n` counters with `min`/`max` guard (stock, balances) | `ctx.repository.mutateField(seed, id, field, op, { min, max })` in a hook or `customRoutes` | Yes |
 | Multi-seed atomic writes (`create` / `update` / `mutateField`) | `ctx.repository.runBatch([...])` in a hook or `customRoutes` | Yes |
@@ -92,7 +139,7 @@ Hard constraints:
 - **No rollback for `after*` hooks** on D1 — put checks that must abort the write in `before*`.
 - **`mutateField` and `runBatch` skip document-level hooks** (`before*` / `after*`).
 - **`BeechHooks` is global** across all seeds — always scope callbacks with `ctx.seed.slug`.
-- **Automation limits**: `edit_field` acts on the triggering entry only (no child-to-parent updates) and refuses localized fields; `send_mail.to` supports `{{...}}` placeholders while `webhook.url` must be static `https://`; `create_entry.field_map` does not evaluate `{{...}}` and creates `'draft'` entries; no template arithmetic; no previous values in `WhenNode`.
+- **Automation limits**: `edit_field` acts on the triggering entry only (no child-to-parent updates) and refuses localized fields (groups and repeaters with localized sub-fields too); `send_mail.to` supports `{{...}}` placeholders while `webhook.url` must be static `https://`; `create_entry.field_map` does not evaluate `{{...}}` and creates `'draft'` entries; no template arithmetic; no previous values in `WhenNode`.
 - To scaffold hooks for a developer to review and deploy, run `npx beech hooks init` (creates typed `hooks.ts` and wires `worker.ts`).
 
 ## 7. Safety

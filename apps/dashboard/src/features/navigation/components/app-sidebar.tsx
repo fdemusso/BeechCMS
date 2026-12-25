@@ -63,8 +63,8 @@ export const AppSidebar = React.memo(function AppSidebar({ ...props }: React.Com
   const gates: MenuGates = React.useMemo(() => ({
     viewAnalytics: canGlobally('view_analytics'),
     readContent: canAnywhere('content:read'),
-    createContent: canAnywhere('content:create'),
     manageSeeds: canGlobally('manage_seeds'),
+    readMedia: canGlobally('media:read'),
   }), [canGlobally, canAnywhere])
 
   const fullName = profile

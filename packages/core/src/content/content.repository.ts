@@ -18,6 +18,8 @@ export interface DraftSummary {
     name: string | null
     email: string
   }
+  /** True when a saved draft waits on the entry; false for an entry that was simply never published. */
+  hasPendingChanges: boolean
 }
 
 /**
@@ -47,6 +49,16 @@ export class SlugConflictError extends RepositoryError {
   constructor(message: string) {
     super(message)
     this.name = 'SlugConflictError'
+  }
+}
+
+/**
+ * Thrown when a write would give a `policies.unique` field a value another active entry holds.
+ */
+export class UniqueConflictError extends RepositoryError {
+  constructor(message: string, readonly field: string) {
+    super(message)
+    this.name = 'UniqueConflictError'
   }
 }
 

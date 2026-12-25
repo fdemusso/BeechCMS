@@ -94,6 +94,15 @@ export default defineWidget<WidgetConfig>({
 })
 ```
 
+#### When a stored config does not parse
+
+The dashboard parses each widget's stored `config` with its `configSchema`. When that fails, it shows an error in
+place of the widget. `defaultConfig` is only the starting point of a newly added widget: it never replaces a stored
+config. If you change the schema, keep it able to read the configs already saved, or give the new option a default in
+the schema.
+
+The server cannot see a custom widget's schema, so saving a layout does not check these options.
+
 #### Permission requirements
 
 `requires` declares what a caller needs to use the widget. It is optional: when absent, every caller can use it. Three kinds exist:
@@ -120,6 +129,15 @@ This is cosmetic. The dashboard evaluates `requires` with `isWidgetRequirementMe
 | `WidgetShell` | Component | Standard container providing card styling, title, icon, and actions. |
 | `WidgetEmpty` | Component | Empty state placeholder with optional icon and call-to-action. |
 | `WidgetError` | Component | Error fallback with automatic retry button. |
+
+`useWidgetAggregate` and `useWidgetGrowth` take `filters` as their last argument, and `useWidgetList` takes it in its parameters. It is a `WidgetFilter[]` (see [Filters](/reference/widget-api#filters)) and is part of the query key; an empty list sends nothing.
+
+```tsx
+const filters: WidgetFilter[] = [{ column: 'stock', op: 'lt', compare: { kind: 'field', column: 'minimum_stock' } }]
+
+const total = useWidgetAggregate('products', { op: 'count' }, 'all', filters)
+const rows = useWidgetList('products', { limit: 5, offset: 0, filters })
+```
 
 ### 3. Registration in Dashboard
 

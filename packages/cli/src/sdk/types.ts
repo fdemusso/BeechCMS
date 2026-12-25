@@ -152,9 +152,19 @@ export interface TrashNamespace<R> {
 
 export interface MediaNamespace {
   presign(body: { filename: string; mimeType: string; sizeBytes: number; purpose?: 'import' }): Promise<WriteOutcome<{ uploadUrl: string; key: string; expiresIn: number }>>
-  confirm(body: { key: string }): Promise<WriteOutcome<{ url: string }>>
+  confirm(body: { key: string; folderId?: string | null }): Promise<WriteOutcome<{ url: string }>>
   downloadUrl(key: string): Promise<SdkJson>
   delete(key: string): Promise<WriteOutcome<SdkJson>>
+  list(query?: SdkQuery): Promise<SdkJson>
+  move(body: { keys: string[]; folderId: string | null }): Promise<WriteOutcome<SdkJson>>
+  rename(key: string, body: { displayName: string | null }): Promise<WriteOutcome<SdkJson>>
+  listFolders(): Promise<SdkJson>
+  createFolder(body: { name: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  updateFolder(folderId: string, body: { name?: string; parentId?: string | null }): Promise<WriteOutcome<SdkJson>>
+  deleteFolder(folderId: string): Promise<WriteOutcome<SdkJson>>
+  usage(key: string): Promise<SdkJson>
+  lookup(body: { keys: string[] }): Promise<SdkJson>
+  deleteFiles(body: { keys: string[]; confirmUsage?: string | null }): Promise<WriteOutcome<SdkJson>>
   // helper
   uploadFile(input: UploadFileInput): Promise<WriteOutcome<{ key: string; url: string }>>
 }
@@ -182,6 +192,16 @@ export interface ViewsNamespace {
   delete(slug: string, viewId: string, query?: SdkQuery): Promise<WriteOutcome<SdkJson>>
 }
 
+export interface EntryTemplatesNamespace {
+  list(slug: string, query?: SdkQuery): Promise<SdkJson>
+  create(slug: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
+  get(slug: string, templateId: string, query?: SdkQuery): Promise<SdkJson>
+  update(slug: string, templateId: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
+  delete(slug: string, templateId: string, query?: SdkQuery): Promise<WriteOutcome<SdkJson>>
+  prefill(slug: string, templateId: string, query?: SdkQuery): Promise<SdkJson>
+  createEntry(slug: string, templateId: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
+}
+
 export interface SeedsNamespace {
   list(query?: SdkQuery): Promise<SdkJson>
   get(slug: string, query?: SdkQuery): Promise<SdkJson>
@@ -207,6 +227,8 @@ export interface SchemaNamespace {
 export interface LayoutNamespace {
   get(query?: SdkQuery): Promise<SdkJson>
   roles(query?: SdkQuery): Promise<SdkJson>
+  /** The built-in widgets with their options (JSON Schema) and an example config. */
+  widgets(query?: SdkQuery): Promise<SdkJson>
   /** Needs the `updatedAt` from `get()` as `ifMatch`; a stale version answers 409 `layout-conflict`. */
   update(body: SdkBody, options: SdkPreconditionOptions): Promise<WriteOutcome<SdkJson>>
   reset(options: SdkPreconditionOptions): Promise<WriteOutcome<SdkJson>>
@@ -246,7 +268,6 @@ export interface SettingsNamespace {
   sessionsList(query?: SdkQuery): Promise<SdkJson>
   activity(query?: SdkQuery): Promise<SdkJson>
   storage(query?: SdkQuery): Promise<SdkJson>
-  storageOrphansDelete(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   notificationPrefsGet(query?: SdkQuery): Promise<SdkJson>
   notificationPrefsUpdate(body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   uiPreferencesGet(query?: SdkQuery): Promise<SdkJson>
@@ -263,8 +284,6 @@ export interface AutomationsNamespace {
 }
 
 export interface StatsNamespace {
-  mediaLibrary(query?: SdkQuery): Promise<SdkJson>
-  unusedMedia(query?: SdkQuery): Promise<SdkJson>
   setupChecklist(query?: SdkQuery): Promise<SdkJson>
   total(query?: SdkQuery): Promise<SdkJson>
   recentActivity(query?: SdkQuery): Promise<SdkJson>
@@ -297,6 +316,7 @@ export interface NotificationsNamespace {
 
 export interface BeechSdk<R = SeedRegistryShape> {
   content: ContentNamespace<R>; trash: TrashNamespace<R>; drafts: DraftsNamespace; views: ViewsNamespace
+  entrytemplates: EntryTemplatesNamespace
   seeds: SeedsNamespace; schema: SchemaNamespace; layout: LayoutNamespace
   users: UsersNamespace; roles: RolesNamespace; assignments: AssignmentsNamespace; invitations: InvitationsNamespace
   settings: SettingsNamespace; automations: AutomationsNamespace

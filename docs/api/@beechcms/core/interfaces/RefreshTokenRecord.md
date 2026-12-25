@@ -8,6 +8,14 @@
 
 ## Properties
 
+### confirmedUntil
+
+> **confirmedUntil**: `number` \| `null`
+
+End (epoch seconds) of the confirmation window, or null when none was opened.
+
+***
+
 ### createdAt
 
 > **createdAt**: `number`

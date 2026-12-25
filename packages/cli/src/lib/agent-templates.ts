@@ -55,16 +55,48 @@ set it (terminal client: → opens the field, ↑/↓ choose, Enter confirms) an
 decision and run in the order of the ids. An outcome of \`failed\` means the approved request was refused: the intent is
 spent, so fix the cause and run the script again.
 
-## Dashboard layout
+## Entry templates
 
-\`beech.layout.update(body, { ifMatch })\` and \`beech.layout.reset({ ifMatch })\` take \`{ ifMatch }\` as the last argument:
-the \`updatedAt\` read with \`beech.layout.get()\`, or \`null\` for a first save (needs \`manage_roles\` at \`*\`). A stale value
-answers 409 \`layout-conflict\`: read again and re-apply the edit.
+An entry template is a named set of pre-filled values for entries of one existing seed (at most 20 per seed). It is not a
+Seed Builder seed template, which creates a whole content type. When the seed has a template for the content the user
+asks for, create the entry from it.
+
+- \`beech.entrytemplates.list(seed)\`: names and ids, without values (\`content:read\`).
+- \`get(seed, id)\`, \`create(seed, { name, values })\`, \`update(seed, id, { name, values })\`, \`delete(seed, id)\`:
+  manage templates (\`content:update\`). \`update\` replaces the whole \`values\` object, so read it with \`get\` first.
+  \`delete\` is permanent and asks no approval: delete only a template the user told you to delete.
+- \`prefill(seed, id)\`: the values it would fill in, with date expressions resolved; creates nothing.
+  \`createEntry(seed, id, overrides)\`: creates the entry (both need \`content:create\` and \`content:read\`).
+- \`values\` and \`overrides\` are keyed by field alias. An override replaces the template value of that field; \`slug\` and
+  \`status\` are overrides only; send \`{}\` for none. A required field in neither one answers
+  \`400 content-validation-failed\` and creates nothing.
+- \`text\` and \`date\` values may hold \`{{today}}\`, \`{{today+N}}\`, \`{{today-N}}\` or \`{{now}}\`, resolved when the template
+  is used; a \`date\` field takes the expression as its whole value, and \`\\{{\` is a literal \`{{\`.
+
+## Build the dashboard home
+
+1. \`beech.layout.widgets()\`: the built-in widgets, their options (JSON Schema) and an example of each. Never guess
+   an option or a widget type.
+2. \`beech.layout.get()\`: the current \`layout\` and its \`updatedAt\`.
+3. Edit the returned layout instead of writing a new one: saving replaces it whole.
+   The number (\`core/stat\`) and table (\`core/data-table\`) widgets take \`filters\`, all of which an entry must match.
+   \`compare\` is one of three operands:
+   - a value: \`{ column: 'status', op: 'eq', compare: { kind: 'value', value: 'published' } }\`
+   - a day relative to today: \`{ column: 'expires_on', op: 'lte', compare: { kind: 'date', expression: '{{today+7}}' } }\`
+   - another field: \`{ column: 'stock', op: 'lt', compare: { kind: 'field', column: 'minimum_stock' } }\`
+   A number counts only this month's entries unless it says \`window: 'all'\`.
+4. \`beech.layout.update(layout, { ifMatch: updatedAt })\`. A first save passes \`ifMatch: null\` and needs
+   \`manage_roles\` at \`*\`; \`beech.layout.reset({ ifMatch })\` takes the same argument.
+5. On \`422\`, read \`error.body.errors\` (one item per wrong widget option), correct every item and save again.
+6. On \`409\` \`layout-conflict\`, read again and re-apply the edit.
+
+A warning about a custom widget means the server did not check its options.
 
 ## Business rules (hooks vs automations vs scripts)
 
 Do not assume BeechCMS lacks cross-field validation, atomic counters, computed fields, or custom endpoints (\`beech_docs_search "business rules"\` or \`beechcms-docs://build/business-rules.md\`):
 
+- **Single-field rules need no code**: set \`policies.unique\`, \`default\` or \`textOptions: { pattern, minLength, maxLength }\` on the branch with \`beech_schema_apply\`.
 - **Lifecycle hooks** (\`createBeechApp({ hooks })\` in \`hooks.ts\` -> \`worker.ts\`, scaffold with \`npx beech hooks init\`): use \`beforeCreate\` / \`beforeUpdate\` / \`beforeDelete\` and \`HookValidationError\` (maps to \`422\` with \`errors[]\`) for cross-field rules and derived fields. Always filter by \`ctx.seed.slug\` (\`BeechHooks\` is global). \`after*\` hooks run post-commit with **no rollback** on D1.
 - **Atomic counters & multi-seed batches**: use \`ctx.repository.mutateField(seed, id, field, { type: 'increment' | 'decrement', value }, { min, max })\` for race-safe stock/balances, and \`ctx.repository.runBatch([...])\` for multi-seed atomic D1 batches. Both bypass document-level hooks.
 - **Custom endpoints & queues**: use \`createBeechApp({ customRoutes, jobs })\` when logic needs its own route or async queue job.

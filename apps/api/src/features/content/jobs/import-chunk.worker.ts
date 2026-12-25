@@ -8,6 +8,7 @@ import {
   EntryNotFoundError,
   LineReader,
   SlugConflictError,
+  UniqueConflictError,
   fromCsvCells,
   mergeLocalizedFields,
   parseNdjsonLine,
@@ -61,6 +62,26 @@ async function fallbackSlugSeed(jobId: string, rowNumber: number): Promise<strin
   const bytes = new TextEncoder().encode(`${jobId}:${rowNumber}`)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** Counts the data records of an import file exactly as the row loop numbers them. */
+async function countDataRows(body: ReadableStream, format: ImportJobRecord['format']): Promise<number> {
+  const reader = format === 'ndjson' ? new LineReader() : new CsvRowReader()
+  const decoder = new TextDecoder('utf-8')
+  let records = 0
+  const chunks = body.getReader()
+  for (;;) {
+    const { done, value } = await chunks.read()
+    if (done) break
+    records += reader.push(decoder.decode(value, { stream: true })).length
+  }
+  records += reader.end().length
+  // The first CSV row is the header.
+  return format === 'csv' ? Math.max(records - 1, 0) : records
+}
+
+function toStream(body: NonNullable<Awaited<ReturnType<JobContext['bucket']['get']>>>['body']): ReadableStream {
+  return body instanceof ReadableStream ? body : new Blob([body]).stream()
 }
 
 /** Terminates a job before the row loop ever ran (missing seed, object, or unsupported branch). */
@@ -150,7 +171,14 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
     return
   }
 
-  const bodyStream = object.body instanceof ReadableStream ? object.body : new Blob([object.body]).stream()
+  // Counted once, on the first chunk, from its own read of the file: the progress denominator.
+  let totalRows = job.totalRows
+  if (totalRows === null) {
+    const counted = await context.bucket.get(job.objectKey)
+    if (counted) totalRows = await countDataRows(toStream(counted.body), job.format)
+  }
+
+  const bodyStream = toStream(object.body)
   const chunkRowLimit = resolveImportChunkRows(context.env)
 
   let seen = 0
@@ -179,6 +207,7 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
         enforceRequiredFields: true,
         idGenerator: context.idGenerator,
         localeConfig,
+        applyDefaults: true,
       })
 
       if (validation.dangerousFields.length > 0) {
@@ -210,6 +239,8 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
     } catch (error) {
       if (error instanceof SlugConflictError) {
         newErrors.push({ row: rowNumber, code: 'duplicate_slug', message: error.message })
+      } else if (error instanceof UniqueConflictError) {
+        newErrors.push({ row: rowNumber, code: 'duplicate_value', field: error.field, message: `Another entry already has this value for '${error.field}'.` })
       } else {
         newErrors.push({ row: rowNumber, code: 'insert_failed', message: error instanceof Error ? error.message : String(error) })
       }
@@ -305,6 +336,7 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
   const nextState = reachedEof ? 'completed' : 'processing'
   await context.repository.update(jobSeed, job.id, {
     [f.rowOffset]: job.rowOffset + processed,
+    [f.totalRows]: totalRows,
     [f.insertedRows]: job.insertedRows + inserted,
     [f.failedRows]: job.failedRows + failed,
     [f.errorReport]: appendErrorSamples(job.errors, newErrors),

@@ -16,7 +16,7 @@ function makeCtx(overrides: Partial<ActionContext> = {}): ActionContext {
   const entry: Record<string, unknown> = entryOverride ?? { id: 'entry-1', title: 'Test Entry', status: 'published' }
   const context = contextOverride ?? {
     triggerEntry: entry,
-    lookup(parsed: import('../evaluator/template-grammar').ParsedKey, onMissing?: (f: string) => void) {
+    lookup(parsed: import('../../../shared/template-grammar/template-grammar').ParsedKey, onMissing?: (f: string) => void) {
       if (parsed.kind === 'simple') {
         const val = entry[parsed.path]
         if (val == null && onMissing) onMissing(parsed.path)
@@ -228,6 +228,22 @@ describe('edit_field executor', () => {
     })
 
     await expect(executeAction({ type: 'edit_field', field: 'title', value: 'x' }, ctx)).rejects.toThrow(/localized/)
+    expect(ctx.repository.update).not.toHaveBeenCalled()
+  })
+
+  it.each(['group', 'repeater'] as const)('rejects a %s with localized sub-fields and never writes', async (type) => {
+    const ctx = makeCtx({
+      entry: { id: 'entry-1' },
+      seed: {
+        slug: 'posts',
+        branches: [{
+          id: 'br_cover', alias: 'cover', label: 'Cover', type,
+          fields: [{ id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', localized: true }],
+        }],
+      } as unknown as Seed,
+    })
+
+    await expect(executeAction({ type: 'edit_field', field: 'cover', value: 'x' }, ctx)).rejects.toThrow(/localized sub-fields/)
     expect(ctx.repository.update).not.toHaveBeenCalled()
   })
 

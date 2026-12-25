@@ -5,8 +5,8 @@ import { describe, it, expect } from 'vitest'
 import { PERMISSIONS, isPermission } from './permissions.js'
 
 describe('PERMISSIONS', () => {
-  it('lists exactly the nine permissions of the closed vocabulary, manage_seeds last', () => {
-    expect(PERMISSIONS).toHaveLength(9)
+  it('lists exactly the fourteen permissions of the closed vocabulary, media:delete_any last', () => {
+    expect(PERMISSIONS).toHaveLength(14)
     expect(PERMISSIONS).toEqual([
       'content:read',
       'content:create',
@@ -17,6 +17,11 @@ describe('PERMISSIONS', () => {
       'view_analytics',
       'manage_layout',
       'manage_seeds',
+      'media:read',
+      'media:upload',
+      'media:organize',
+      'media:delete',
+      'media:delete_any',
     ])
   })
 })

@@ -6,7 +6,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
-import { isSearchSupported, type ContentView, type DashboardView, type Seed, type TransferFormat } from "@beechcms/core"
+import { isSearchSupported, type ContentView, type DashboardView, type Seed } from "@beechcms/core"
 import { useSchema } from "@/features/shared/hooks/use-schema"
 import type { ViewColumnActions, ViewEntryActions, ViewEntrySavedInfo } from "@/features/shared"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
@@ -17,17 +17,32 @@ import {
   getGroupableColumns,
   isFormattableColumn,
   type ConditionalRuleEditRequest,
+  type NewEntryTemplateItem,
+  type NewEntryTemplateMenu,
   type UserViewInstance,
 } from "@/features/content-toolbar"
 import { useContentListQuery, useContentListModals, ContentListModals } from "@/features/content-management"
 import { toContentViewConfig, toViewToolbarState, useViewConfigAutosave, useViewLayoutState } from "@/features/content-views"
 import { FOLDER_PARAM, folderCreateDefaults } from "@/features/content-gallery"
-import { downloadExport, readProblem } from "@/features/content-transfer"
+import {
+  useApplyEntryTemplate,
+  useDeleteEntryTemplate,
+  useEntryTemplate,
+  useEntryTemplateEditorRoute,
+  useEntryTemplates,
+  useSaveEntryTemplate,
+} from "@/features/entry-templates"
+import { EntryEditorDialog, type EntryDialogTemplateMode } from "@/features/entry-editor"
+import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { ExportDialog } from "@/features/content-transfer"
 import { compileElementFormatter, type ConditionalFormatRule } from "@/lib/conditional-format"
 import { viewRegistry } from "./view-registry"
 
 /** The content list API caps one request at 100 rows. */
 const GROUPED_FETCH_LIMIT = 100
+
+/** Stable identity of "no values yet" for a new template; the dialog's init tracks it. */
+const NO_TEMPLATE_VALUES: Record<string, unknown> = {}
 
 export interface ContentViewWorkspaceProps {
   seed: Seed
@@ -62,22 +77,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
     [seed, seeds]
   )
 
-  const [isExportPending, setIsExportPending] = React.useState(false)
-  const handleExport = React.useCallback(
-    async (format: TransferFormat) => {
-      if (!slug) return
-      setIsExportPending(true)
-      try {
-        await downloadExport(slug, format)
-      } catch (error) {
-        const problem = readProblem(error)
-        toast.error(problem?.detail ?? t("transfer.export.errors.unknown"))
-      } finally {
-        setIsExportPending(false)
-      }
-    },
-    [slug, t],
-  )
+  const [exportDialogOpen, setExportDialogOpen] = React.useState(false)
 
   const layout = useViewLayoutState(initial, seed)
   const query = useContentListQuery(slug, seed, {
@@ -149,11 +149,84 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
   // Gallery con cartella aperta: "Nuovo" precompila il campo "Raggruppa per" con il valore della cartella.
   const [searchParams] = useSearchParams()
   const folderParam = searchParams.get(FOLDER_PARAM)
+  const folderDefaults = React.useMemo(
+    () => (view.type === "gallery" ? folderCreateDefaults(seed, query.data, layout.groupBy, folderParam) : undefined),
+    [view.type, seed, query.data, layout.groupBy, folderParam]
+  )
   const handleToolbarCreate = React.useCallback(() => {
-    const defaults =
-      view.type === "gallery" ? folderCreateDefaults(seed, query.data, layout.groupBy, folderParam) : undefined
-    modals.handleCreate(defaults)
-  }, [view.type, seed, query.data, layout.groupBy, folderParam, modals.handleCreate])
+    modals.handleCreate(folderDefaults)
+  }, [folderDefaults, modals.handleCreate])
+
+  const canReadTemplates = can("content:read", slug)
+  const canUseTemplates = canReadTemplates && can("content:create", slug)
+  const canManageTemplates = can("content:update", slug)
+  const templates = useEntryTemplates(slug, { enabled: canUseTemplates })
+  const applyTemplate = useApplyEntryTemplate(slug)
+  const templateEditor = useEntryTemplateEditorRoute(slug)
+  const editingTemplateId = templateEditor.target?.templateId
+  const editedTemplate = useEntryTemplate(slug, editingTemplateId, { enabled: canManageTemplates })
+  const saveTemplate = useSaveEntryTemplate(slug)
+  const deleteTemplate = useDeleteEntryTemplate(slug)
+  const [templatePendingDelete, setTemplatePendingDelete] = React.useState<NewEntryTemplateItem | null>(null)
+  const handleApplyTemplate = React.useCallback(
+    (templateId: string) => {
+      if (applyTemplate.isPending) return
+      applyTemplate.mutate(templateId, {
+        onSuccess: (prefill) =>
+          modals.handleCreatePrefilled({
+            // Template values win over the folder default on the same alias.
+            defaultValues: { ...folderDefaults, ...prefill.values },
+            fieldErrors: prefill.issues,
+          }),
+      })
+    },
+    [applyTemplate, folderDefaults, modals.handleCreatePrefilled]
+  )
+  const templateMenu = React.useMemo<NewEntryTemplateMenu | undefined>(
+    () =>
+      canReadTemplates
+        ? {
+            templates: templates.data?.map(({ id, name }) => ({ id, name })),
+            isError: templates.isError,
+            canManage: canManageTemplates,
+            onApply: handleApplyTemplate,
+            onNewTemplate: templateEditor.openNew,
+            onEdit: templateEditor.openEdit,
+            onDelete: (id) =>
+              setTemplatePendingDelete(templates.data?.find((template) => template.id === id) ?? null),
+          }
+        : undefined,
+    [
+      canReadTemplates,
+      templates.data,
+      templates.isError,
+      canManageTemplates,
+      handleApplyTemplate,
+      templateEditor.openNew,
+      templateEditor.openEdit,
+    ]
+  )
+  const templateMode = React.useMemo<EntryDialogTemplateMode | undefined>(
+    () =>
+      templateEditor.target
+        ? {
+            name: editedTemplate.data?.name ?? "",
+            values: editingTemplateId ? editedTemplate.data?.values : NO_TEMPLATE_VALUES,
+            isExisting: editingTemplateId !== undefined,
+            // The server's read+create rule: without it confidential values are neither shown nor sent.
+            showsConfidential: canUseTemplates,
+            onSubmit: (submission) => saveTemplate.save({ templateId: editingTemplateId, ...submission }),
+          }
+        : undefined,
+    [templateEditor.target, editedTemplate.data, editingTemplateId, canUseTemplates, saveTemplate.save]
+  )
+  const { isError: templateLoadFailed } = editedTemplate
+  const { close: closeTemplateEditor } = templateEditor
+  React.useEffect(() => {
+    if (!templateLoadFailed) return
+    toast.error(t("entryTemplates.editor.loadFailed"))
+    closeTemplateEditor()
+  }, [templateLoadFailed, closeTemplateEditor, t])
   const [configDialogOpen, setConfigDialogOpen] = React.useState(false)
 
   const savedListenersRef = React.useRef(new Set<(info: ViewEntrySavedInfo) => void>())
@@ -181,6 +254,19 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
      modals.rowSelection, modals.setRowSelection, modals.selectedIds, subscribeSaved]
   )
 
+  // Names for the bulk edit dialog; a selected entry outside the loaded page keeps its id.
+  const entryLabels = React.useMemo(
+    () =>
+      Object.fromEntries(
+        query.data.flatMap((row) => {
+          // The list query already resolves localized values to one language.
+          const label = row.data[seed.displayNameAlias]
+          return typeof label === "string" && label ? [[row.id, label]] : []
+        })
+      ),
+    [query.data, seed.displayNameAlias]
+  )
+
   const SettingsSection = definition?.SettingsSection
   const renderSettingsSection = SettingsSection
     ? ({ close }: { close: () => void }) => (
@@ -204,6 +290,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         onConditionalFormatsChange={handleConditionalFormatsChange}
         conditionalRuleEditRequest={ruleEditRequest}
         onCreate={handleToolbarCreate}
+        templateMenu={templateMenu}
         searchValue={query.tableSearch}
         onSearchChange={query.setTableSearch}
         searchDisabled={searchDisabled}
@@ -230,9 +317,8 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         onDensityChange={layout.setDensity}
         renderSettingsSection={renderSettingsSection}
         onOpenCardConfig={() => setConfigDialogOpen(true)}
-        onExport={handleExport}
+        onOpenExport={() => setExportDialogOpen(true)}
         onOpenImport={() => modals.setImportWizardOpen(true)}
-        isExportPending={isExportPending}
       >
         {query.error ? (
           <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
@@ -258,6 +344,14 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         )}
       </ContentToolbar>
 
+      <ExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        seed={seed}
+        search={query.debouncedSearch.trim() || undefined}
+        filters={query.toolbarFilters}
+      />
+
       <ContentListModals
         seed={seed}
         slug={slug}
@@ -271,16 +365,40 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
           if (!open) modals.setRowSelection({})
         }}
         selectedIds={modals.selectedIds}
+        entryLabels={entryLabels}
         automationPanelOpen={modals.automationPanelOpen}
         onOpenChangeAutomation={modals.setAutomationPanelOpen}
         target={modals.target}
         dialogOpen={modals.dialogOpen}
         onCloseEntryEditor={modals.handleDialogClose}
         createDefaults={modals.createDefaults}
+        createFieldErrors={modals.createFieldErrors}
         readonly={!can("content:update", modals.target?.schemaSlug ?? "")}
         onSaved={handleSaved}
         importWizardOpen={modals.importWizardOpen}
         onOpenChangeImportWizard={modals.setImportWizardOpen}
+      />
+      {templateMode && canManageTemplates && (
+        <EntryEditorDialog
+          schemaSlug={slug}
+          entryId={undefined}
+          isDraftContext={false}
+          open={templateEditor.open}
+          onClose={templateEditor.close}
+          templateMode={templateMode}
+        />
+      )}
+      <ConfirmDialog
+        open={templatePendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setTemplatePendingDelete(null) }}
+        title={t("entryTemplates.delete.confirmTitle")}
+        description={t("entryTemplates.delete.confirmDescription", { name: templatePendingDelete?.name ?? "" })}
+        confirmVariant="destructive"
+        onConfirm={() => {
+          if (!templatePendingDelete) return
+          deleteTemplate.mutate(templatePendingDelete.id)
+          setTemplatePendingDelete(null)
+        }}
       />
     </>
   )

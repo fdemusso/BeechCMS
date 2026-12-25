@@ -136,16 +136,19 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
     const drop = statements.map(sql => this.db.prepare(sql))
     const deleteSeed = this.db.prepare(`DELETE FROM seeds WHERE slug =
       (SELECT slug FROM seed_media_purge_jobs WHERE id = ?)`).bind(id)
-    // Slug-keyed rows are never cascaded: a re-created seed would inherit stale br_* references.
+    // Slug-keyed rows (layouts, views, entry templates) are never cascaded: a re-created seed would
+    // inherit stale br_* references.
     const deleteLayout = this.db.prepare(`DELETE FROM seed_layouts WHERE slug =
       (SELECT slug FROM seed_media_purge_jobs WHERE id = ?)`).bind(id)
     const deleteViews = this.db.prepare(`DELETE FROM seed_views WHERE seed_slug =
+      (SELECT slug FROM seed_media_purge_jobs WHERE id = ?)`).bind(id)
+    const deleteEntryTemplates = this.db.prepare(`DELETE FROM entry_templates WHERE seed_slug =
       (SELECT slug FROM seed_media_purge_jobs WHERE id = ?)`).bind(id)
     const bump = this.db.prepare(`UPDATE seed_meta SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)
       WHERE id = 'registry_version'`)
     const advance = this.db.prepare(`UPDATE seed_media_purge_jobs SET phase = 'purging', cursor = 0,
       updated_at = ? WHERE id = ? AND lease_token = ?`).bind(now, id, token)
-    await this.db.batch([guard, ...drop, deleteSeed, deleteLayout, deleteViews, bump, advance])
+    await this.db.batch([guard, ...drop, deleteSeed, deleteLayout, deleteViews, deleteEntryTemplates, bump, advance])
   }
 
   async abortDrop(id: string, token: string, now: number): Promise<void> {
@@ -184,6 +187,10 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
       WHERE id = 'total_storage_bytes' AND EXISTS (
         SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
       )`).bind(key, id, key)
+    // The object is gone from the bucket: queue its cached copies for a purge, in the same transaction as the untrack.
+    const queuePurge = this.db.prepare(`INSERT INTO media_purge_pending (object_key, reason, created_at)
+      SELECT ?, 'deleted', ? WHERE EXISTS (SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?)
+      ON CONFLICT(object_key) DO UPDATE SET reason = 'deleted'`).bind(key, now, id, key)
     const untrack = this.db.prepare(`DELETE FROM media_objects WHERE key = ? AND EXISTS (
       SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
     )`).bind(key, id, key)
@@ -192,7 +199,21 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
     const update = this.db.prepare(`UPDATE seed_media_purge_jobs SET updated_at = ?, purged_count =
       staged_count - (SELECT COUNT(*) FROM seed_media_purge_keys WHERE job_id = ?)
       WHERE id = ? AND lease_token = ?`).bind(now, id, id, token)
-    await this.db.batch([guard, decrement, untrack, ack, update])
+    await this.db.batch([guard, decrement, queuePurge, untrack, ack, update])
+  }
+
+  async unstageKey(id: string, token: string, key: string, now: number): Promise<void> {
+    const guard = this.db.prepare(`INSERT INTO seed_meta (id, value)
+      SELECT 'registry_version', 'stale-purge-lease' WHERE NOT EXISTS (
+        SELECT 1 FROM seed_media_purge_jobs WHERE id = ? AND lease_token = ? AND phase = 'purging'
+      )`).bind(id, token)
+    const decrement = this.db.prepare(`UPDATE seed_media_purge_jobs SET staged_count = staged_count - 1, updated_at = ?
+      WHERE id = ? AND lease_token = ? AND EXISTS (
+        SELECT 1 FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?
+      )`).bind(now, id, token, id, key)
+    const release = this.db.prepare('DELETE FROM seed_media_purge_keys WHERE job_id = ? AND object_key = ?')
+      .bind(id, key)
+    await this.db.batch([guard, decrement, release])
   }
 
   async finish(id: string, token: string, now: number): Promise<void> {

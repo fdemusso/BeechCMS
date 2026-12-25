@@ -167,6 +167,15 @@ describe('SDK invocation', () => {
   })
 
   describe('layout preconditions', () => {
+    it('layout.widgets reads the widget catalog route', async () => {
+      const { requests, transport } = recordingTransport()
+      const { sdk } = createBeechSdk({ transport })
+
+      await sdk.layout.widgets()
+
+      expect(requests[0]).toMatchObject({ method: 'GET', path: '/api/dashboard-layout/widgets' })
+    })
+
     it('layout.update sends the updatedAt it was given as a quoted If-Match', async () => {
       const { requests, transport } = recordingTransport()
       const { sdk } = createBeechSdk({ transport })

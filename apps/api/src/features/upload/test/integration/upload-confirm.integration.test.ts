@@ -114,5 +114,50 @@ describe('upload slice — confirm integration (real D1 + R2)', () => {
       expect(await bucket.head(OBJECT_KEY)).toBeNull()
       expect(await mediaRows()).toBe(0)
     })
+
+    describe('with a folder', () => {
+      const confirmInto = (folderId: string) => admin.post('/api/upload/confirm', { key: OBJECT_KEY, folderId })
+
+      const folderOf = async () =>
+        (await env.DB.prepare('SELECT folder_id FROM media_objects WHERE key = ?').bind(OBJECT_KEY).first<{ folder_id: string | null }>())?.folder_id
+
+      async function createFolder(): Promise<string> {
+        const response = await admin.post('/api/media-library/folders', { name: 'Brand' })
+        return (await response.json<{ id: string }>()).id
+      }
+
+      it('confirm with folderId registers the file in that folder and counts its bytes once', async () => {
+        const folderId = await createFolder()
+
+        const response = await confirmInto(folderId)
+
+        expect(response.status).toBe(200)
+        expect(await folderOf()).toBe(folderId)
+        expect(await storageBytes()).toBe(OBJECT_BYTES.byteLength)
+      })
+
+      it('confirm with an unknown folderId answers 404 media_folder_not_found and keeps the object in the bucket', async () => {
+        const response = await confirmInto('ghost')
+
+        expect(response.status).toBe(404)
+        expect((await response.json<{ error: string }>()).error).toBe('media_folder_not_found')
+        expect(await mediaRows()).toBe(0)
+        expect(await storageBytes()).toBe(0)
+        expect(await bucket.head(OBJECT_KEY)).not.toBeNull()
+      })
+
+      it('re-confirming a registered key with another folderId answers 200 and leaves its folder unchanged', async () => {
+        const firstFolderId = await createFolder()
+        await confirmInto(firstFolderId)
+        const otherFolderResponse = await admin.post('/api/media-library/folders', { name: 'Press' })
+        const otherFolderId = (await otherFolderResponse.json<{ id: string }>()).id
+
+        const response = await confirmInto(otherFolderId)
+
+        expect(response.status).toBe(200)
+        expect(await folderOf()).toBe(firstFolderId)
+        expect(await storageBytes()).toBe(OBJECT_BYTES.byteLength)
+      })
+    })
   })
 })

@@ -14,7 +14,7 @@ export const NEW_ALIAS_DETAIL = `newAlias must match ${BRANCH_ALIAS_RE.source} (
 
 /** Every `BranchType`, so a retype can name one. `satisfies` keeps the list a subset of the union. */
 export const BRANCH_TYPES = [
-  'text', 'number', 'boolean', 'date', 'json', 'richtext', 'file', 'tags', 'relation', 'repeater',
+  'text', 'number', 'boolean', 'date', 'json', 'richtext', 'file', 'tags', 'relation', 'repeater', 'group',
 ] as const satisfies readonly BranchType[]
 export const NEW_TYPE_DETAIL = `newType must be one of: ${BRANCH_TYPES.join(', ')}.`
 

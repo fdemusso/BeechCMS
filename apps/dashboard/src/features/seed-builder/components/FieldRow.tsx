@@ -59,7 +59,7 @@ export function FieldRow({ branch, selected, issue, removable, onSelect, onRemov
         data-field-row=""
         aria-current={selected}
         onClick={onSelect}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-3.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
       >
         <TypeIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">

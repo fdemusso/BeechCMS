@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { ParsedKey, InlineCondition } from './template-grammar'
+import type { ParsedKey, InlineCondition } from '../../../shared/template-grammar/template-grammar'
 import { rematerializeSubset } from '../executors/set-variable.executor'
 import { getOwn } from '../engine/automation-runner.utils'
 import { numericValue } from './numeric'

@@ -84,9 +84,10 @@ let mockFetchById: (slug: string, id: string) => Promise<{ id: string; data: Rec
 const fieldsConfig = {
   useSchema: () => ({ data: mockSeeds }),
   useLocaleConfig: () => undefined,
+  useCanBrowseMedia: () => false,
   fetchById: (slug: string, id: string) => mockFetchById(slug, id),
   queryKeys: { detail: (slug: string, id: string) => ['detail', slug, id] },
-  components: {},
+  components: { MediaPicker: () => null },
 } as unknown as FieldsContextType
 
 function renderPanel(props: {

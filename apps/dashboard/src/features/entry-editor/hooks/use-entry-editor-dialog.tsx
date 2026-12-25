@@ -12,6 +12,8 @@ import { isApiError } from "@/lib/http/api-error"
 import {
   slugify,
   generateDefaultLayout,
+  carriesLocalizedContent,
+  hasLocalizedSubFields,
   isLocalizedBranch,
   type Branch,
   type FormLayout,
@@ -34,20 +36,23 @@ import { useDeclarePageActions } from "@/features/shared/hooks/use-page-actions"
 import { Loader as Loader2 } from '@/components/icons'
 import type { RendererBranchMap, RendererLocalization } from "../renderer/layout-renderer"
 import { LocaleSwitcher } from "../renderer/locale-switcher"
+import { TemplateNameField } from "../renderer/template-name-field"
 import {
   buildLocalizedPatch,
   findInvalidLocalizedJson,
   foldFieldErrors,
   localeCompletion,
-  localeValue,
   localizedFieldStates,
   markTouched,
   projectLocale,
-  withLocaleValue,
+  touchedLocalesOf,
   type ApiFieldError,
   type TouchedLocales,
 } from "../lib/localized-form"
+import { localeValue, withLocaleValue } from "@/lib/localized-value"
+import { buildCompositePatch } from "../lib/localized-composites"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
+import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
 
 export interface UseEntryEditorDialogProps {
@@ -59,6 +64,10 @@ export interface UseEntryEditorDialogProps {
   onSaved?: (info: { entryId?: string; data: Record<string, unknown>; isCreate: boolean }) => void
   /** Pre-seed values for CREATE mode (e.g. kanban column axis value). Ignored in edit mode. */
   defaultValues?: Record<string, unknown>
+  /** Field errors shown when CREATE mode opens (values the server could not pre-fill). Ignored in edit mode. */
+  initialFieldErrors?: readonly ApiFieldError[]
+  /** Edits an entry template instead of an entry; see {@link EntryDialogTemplateMode}. Callers pass no `entryId`. */
+  templateMode?: EntryDialogTemplateMode
   /** While true the editor publishes its actions to the command palette. Omitted: never published. */
   open?: boolean
 }
@@ -84,7 +93,10 @@ function createEmptyRichtextDoc(): Record<string, unknown> {
 function createInitialFormData(branches: EditorBranch[]): Record<string, unknown> {
   const initial: Record<string, unknown> = {}
   for (const branch of branches) {
-    if (branch.type === "boolean") {
+    // The server applies defaults only to absent fields, and the form sends every field: prefill them here.
+    if (branch.default !== undefined) {
+      initial[branch.alias] = branch.default
+    } else if (branch.type === "boolean") {
       initial[branch.alias] = false
     } else if (branch.type === "richtext") {
       initial[branch.alias] = createEmptyRichtextDoc()
@@ -122,6 +134,22 @@ export function getInitialStatus(
   return isDraftContext ? "draft" : "published"
 }
 
+/** The JSON editor emits text: parse the `json` sub-fields of one record. Invalid text is kept, so the server reports it. */
+function parseJsonSubFields(fields: readonly Branch[], record: unknown): unknown {
+  if (typeof record !== "object" || record === null || Array.isArray(record)) return record
+  const parsed: Record<string, unknown> = { ...record }
+  for (const sub of fields) {
+    const text = parsed[sub.alias]
+    if (sub.type !== "json" || typeof text !== "string") continue
+    try {
+      parsed[sub.alias] = text.trim() ? JSON.parse(text) : ""
+    } catch {
+      // not JSON yet: sent as typed
+    }
+  }
+  return parsed
+}
+
 export function prepareSubmissionPayload({
   branches,
   formData,
@@ -153,6 +181,10 @@ export function prepareSubmissionPayload({
       } else {
         processed[branch.alias] = value
       }
+    } else if (branch.type === "group") {
+      if (value !== undefined) processed[branch.alias] = parseJsonSubFields((branch.fields ?? []) as Branch[], value)
+    } else if (branch.type === "repeater" && Array.isArray(value)) {
+      processed[branch.alias] = value.map((item) => parseJsonSubFields((branch.fields ?? []) as Branch[], item))
     } else if (value !== undefined) {
       processed[branch.alias] = value
     }
@@ -193,11 +225,14 @@ export function useEntryEditorDialog({
   readonly,
   onSaved,
   defaultValues,
+  initialFieldErrors,
+  templateMode,
   open,
 }: UseEntryEditorDialogProps): SchemaFormViewModel {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const isCreate = !entryId
+  const isTemplateMode = templateMode !== undefined
 
   const { seed, isLoading: isSeedLoading } = useActiveSeed(schemaSlug)
 
@@ -238,6 +273,10 @@ export function useEntryEditorDialog({
   const [builderMode, setBuilderMode] = React.useState(false)
   const [isReadOnly, setIsReadOnly] = React.useState(readonly ?? false)
   const hasJustSavedRef = React.useRef(false)
+  const [templateName, setTemplateName] = React.useState("")
+  const [templateNameError, setTemplateNameError] = React.useState<string | undefined>(undefined)
+  const [templateAliases, setTemplateAliases] = React.useState<ReadonlySet<string>>(() => new Set())
+  const [isSavingTemplate, setIsSavingTemplate] = React.useState(false)
 
   React.useEffect(() => {
     setIsReadOnly(readonly ?? false)
@@ -254,29 +293,40 @@ export function useEntryEditorDialog({
   )
 
   const seedBranches = React.useMemo<readonly Branch[]>(() => seed?.branches ?? [], [seed])
+  const templateShowsConfidential = templateMode?.showsConfidential
+  const formBranches = React.useMemo<readonly Branch[]>(
+    () =>
+      templateShowsConfidential === undefined
+        ? seedBranches
+        : templateModeBranches(seedBranches, templateShowsConfidential),
+    [seedBranches, templateShowsConfidential]
+  )
   const localizedByAlias = React.useMemo(
     () => new Map(seedBranches.filter(isLocalizedBranch).map((branch) => [branch.alias, branch])),
     [seedBranches]
   )
+  const seedCarriesLocalized = React.useMemo(() => seedBranches.some(carriesLocalizedContent), [seedBranches])
   const projectLocaleConfig = useLocaleConfig()
-  // Scoped to the active seed: a seed without localized branches edits exactly as before, even when another seed is localized.
-  const localeConfig = localizedByAlias.size > 0 ? projectLocaleConfig : undefined
-  const isLocaleConfigPending = localizedByAlias.size > 0 && !projectLocaleConfig
+  // Scoped to the active seed: a seed without localized content edits exactly as before, even when another seed is localized.
+  const localeConfig = seedCarriesLocalized ? projectLocaleConfig : undefined
+  const isLocaleConfigPending = seedCarriesLocalized && !projectLocaleConfig
   const [selectedLocale, setSelectedLocale] = React.useState<string | undefined>(undefined)
   const activeLocale = localeConfig
     ? (selectedLocale && localeConfig.locales.includes(selectedLocale) ? selectedLocale : localeConfig.defaultLocale)
     : undefined
   const [touchedLocales, setTouchedLocales] = React.useState<TouchedLocales>({})
+  // The server values the form opened with: composites send only the languages that differ from them.
+  const [openedValues, setOpenedValues] = React.useState<Record<string, unknown>>({})
 
   // Build branchById map keyed by branch.id
   const branchById = React.useMemo<RendererBranchMap>(() => {
     if (!seed) return Object.create(null)
     const map = Object.create(null)
-    for (const b of seed.branches) {
+    for (const b of formBranches) {
       map[b.id] = b
     }
     return map
-  }, [seed])
+  }, [seed, formBranches])
 
   // Resolve the layout: use seed.layout if present, otherwise generate default
   const layout = React.useMemo(() => {
@@ -295,8 +345,11 @@ export function useEntryEditorDialog({
     } else {
       setFormData((prev) => ({ ...prev, [alias]: value }))
     }
+    if (isTemplateMode) {
+      setTemplateAliases((prev) => (prev.has(alias) ? prev : new Set(prev).add(alias)))
+    }
     setIsDirty(true)
-  }, [localizedByAlias, localeConfig, activeLocale])
+  }, [localizedByAlias, localeConfig, activeLocale, isTemplateMode])
 
   /** "Copy from default": writes the default-locale value into the active locale (a touched edit like any other). */
   const handleCopyFromDefault = React.useCallback((alias: string) => {
@@ -319,7 +372,9 @@ export function useEntryEditorDialog({
       toast.error(t("content.editor.save.error"))
       return
     }
-    setFormData({ ...live.data.data, ...draft.data })
+    const reloaded = { ...live.data.data, ...draft.data }
+    setFormData(reloaded)
+    setOpenedValues(reloaded)
     setStatus(live.data.status ?? "draft")
     setSlug(live.data.slug ?? "")
     setFieldErrors({})
@@ -406,15 +461,10 @@ export function useEntryEditorDialog({
 
     if (entryData) {
       const liveData = entryData.data ?? {}
-      if (effectiveDraftContext) {
-        const activeDraft = (draftData as Record<string, unknown> | undefined) || {}
-        setFormData({
-          ...liveData,
-          ...activeDraft,
-        })
-      } else {
-        setFormData(liveData)
-      }
+      const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
+      const serverValues = activeDraft ? { ...liveData, ...activeDraft } : liveData
+      setFormData(serverValues)
+      setOpenedValues(serverValues)
       setStatus(entryData.status ?? "draft")
       setSlug(entryData.slug ?? "")
       setIsDirty(false)
@@ -430,25 +480,45 @@ export function useEntryEditorDialog({
   const [prevIsCreate, setPrevIsCreate] = React.useState<boolean | undefined>(undefined)
   const [prevBranches, setPrevBranches] = React.useState<EditorBranch[] | undefined>(undefined)
   const [prevDefaultValues, setPrevDefaultValues] = React.useState<Record<string, unknown> | undefined>(undefined)
+  const [prevInitialFieldErrors, setPrevInitialFieldErrors] = React.useState<readonly ApiFieldError[] | undefined>(
+    undefined
+  )
   const [prevIsDraftContext, setPrevIsDraftContext] = React.useState<boolean | undefined>(undefined)
+  const openingValues = isTemplateMode ? templateMode.values : defaultValues
+  // Template values still loading: leave the markers alone so the block runs again once they arrive.
+  const isAwaitingTemplateValues = isTemplateMode && openingValues === undefined
   if (
-    seed !== prevSeed ||
-    isCreate !== prevIsCreate ||
-    branches !== prevBranches ||
-    defaultValues !== prevDefaultValues ||
-    isDraftContext !== prevIsDraftContext
+    !isAwaitingTemplateValues &&
+    (seed !== prevSeed ||
+      isCreate !== prevIsCreate ||
+      branches !== prevBranches ||
+      openingValues !== prevDefaultValues ||
+      initialFieldErrors !== prevInitialFieldErrors ||
+      isDraftContext !== prevIsDraftContext)
   ) {
     setPrevSeed(seed)
     setPrevIsCreate(isCreate)
     setPrevBranches(branches)
-    setPrevDefaultValues(defaultValues)
+    setPrevDefaultValues(openingValues)
+    setPrevInitialFieldErrors(initialFieldErrors)
     setPrevIsDraftContext(isDraftContext)
-    if (seed && isCreate) {
+    if (seed && isCreate && isTemplateMode) {
+      const values = openingValues ?? {}
+      setFormData({ ...createInitialFormData(branches), ...values })
+      setOpenedValues({})
+      setTouchedLocales(touchedLocalesOf(seedBranches, values))
+      setTemplateAliases(new Set(Object.keys(values)))
+      setTemplateName(templateMode.name)
+      setTemplateNameError(undefined)
+      setFieldErrors({})
+    } else if (seed && isCreate) {
       setFormData({ ...createInitialFormData(branches), ...(defaultValues ?? {}) })
+      setOpenedValues({})
       setStatus(getInitialStatus(defaultValues, isDraftContext))
       setSlug("")
       setSlugTouched(false)
-      setTouchedLocales({})
+      setTouchedLocales(touchedLocalesOf(seedBranches, defaultValues ?? {}))
+      setFieldErrors(foldFieldErrors(initialFieldErrors ?? [], seedBranches))
     }
   }
 
@@ -477,7 +547,10 @@ export function useEntryEditorDialog({
     onClose()
   }
 
-  /** Non-localized branches keep today's payload rules; localized ones send only the touched locales (patch semantics). */
+  /**
+   * Non-localized branches keep today's payload rules; localized ones send only the touched locales, and localized
+   * sub-fields only the changed ones (patch semantics).
+   */
   const buildPayload = (): Record<string, unknown> => {
     const payload = prepareSubmissionPayload({
       branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
@@ -485,9 +558,12 @@ export function useEntryEditorDialog({
       slug,
       status,
     })
-    return localeConfig
-      ? { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
-      : payload
+    if (!localeConfig) return payload
+    for (const branch of seedBranches.filter(hasLocalizedSubFields)) {
+      if (!Object.hasOwn(payload, branch.alias)) continue
+      payload[branch.alias] = buildCompositePatch(branch, payload[branch.alias], openedValues[branch.alias], localeConfig)
+    }
+    return { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
   }
 
   /** Toasts and returns true when a json field, or one touched json translation, holds invalid JSON. */
@@ -585,9 +661,40 @@ export function useEntryEditorDialog({
     }
   }
 
+  const handleSaveTemplate = async () => {
+    if (!templateMode || hasInvalidJson()) return
+    const name = templateName.trim()
+    if (!name) {
+      setTemplateNameError(t("content.editor.templateMode.nameRequired"))
+      return
+    }
+    setFieldErrors({})
+    setTemplateNameError(undefined)
+    setIsSavingTemplate(true)
+    try {
+      const values = pickTemplateValues(seedBranches, buildPayload(), templateAliases)
+      const result = await templateMode.onSubmit({ name, values })
+      if (result.ok) {
+        setIsDirty(false)
+        hasJustSavedRef.current = true
+        onClose()
+        return
+      }
+      if (result.nameError) setTemplateNameError(result.nameError)
+      if (result.fieldErrors && result.fieldErrors.length > 0) {
+        setFieldErrors(foldFieldErrors(result.fieldErrors, seedBranches))
+        toast.error(t("content.editor.validation.error", { count: result.fieldErrors.length }))
+      }
+    } finally {
+      setIsSavingTemplate(false)
+    }
+  }
+
   /** The submit button's path, shared with the palette's save action. */
   const handleSave = async () => {
-    if (effectiveDraftContext) {
+    if (isTemplateMode) {
+      await handleSaveTemplate()
+    } else if (effectiveDraftContext) {
       await handleSaveDraftOnly()
     } else {
       await handleSaveLive()
@@ -599,11 +706,16 @@ export function useEntryEditorDialog({
     await handleSave()
   }
 
-  const isBusy = isSaving || isSavingDraft || isPublishing
+  const isBusy = isSaving || isSavingDraft || isPublishing || isSavingTemplate
   const hasSaveDropdown = effectiveDraftContext && !isCreate && !!entryId && !!seed?.allowDrafts
 
+  const templateTitleKey = templateMode?.isExisting
+    ? "content.editor.templateMode.editTitle"
+    : "content.editor.templateMode.newTitle"
   const title = seed
-    ? (isCreate
+    ? (isTemplateMode
+      ? t(templateTitleKey, { label: seed.label })
+      : isCreate
       ? t("content.editor.newEntry", { label: seed.label })
       : t("content.editor.editEntry", { label: seed.label }))
     : ""
@@ -618,6 +730,8 @@ export function useEntryEditorDialog({
         {t("content.editor.saving")}
       </>
     )
+  } else if (isTemplateMode) {
+    saveLabel = t("content.editor.templateMode.save")
   } else if (effectiveDraftContext || (isDraftContext && isCreate)) {
     saveLabel = t("content.editor.saveDraft")
   } else if (isCreate) {
@@ -640,8 +754,14 @@ export function useEntryEditorDialog({
   )
   // With one content language, dictionaries are still edited (under the default locale), but there is nothing to switch.
   const isMultilingual = localeConfig !== undefined && localeConfig.locales.length > 1
-  const localization: RendererLocalization | undefined = isMultilingual && activeLocale
-    ? { activeLocale, fields: fieldStates, onCopyFromDefault: handleCopyFromDefault }
+  const localization: RendererLocalization | undefined = localeConfig && activeLocale
+    ? {
+        config: localeConfig,
+        activeLocale,
+        // With one language the top-level fields show no locale signals.
+        fields: isMultilingual ? fieldStates : {},
+        onCopyFromDefault: handleCopyFromDefault,
+      }
     : undefined
   const headerSlot = isMultilingual && localeConfig && activeLocale ? (
     <LocaleSwitcher
@@ -653,13 +773,21 @@ export function useEntryEditorDialog({
     />
   ) : undefined
 
-  const capabilities: SchemaFormCapabilities = {
-    drafts: true,
-    backrefs: true,
-    delete: true,
-    layoutBuilder: true,
-    dangerZone: false,
-  }
+  const capabilities: SchemaFormCapabilities = isTemplateMode
+    ? { drafts: false, backrefs: false, delete: false, layoutBuilder: false, dangerZone: false }
+    : { drafts: true, backrefs: true, delete: true, layoutBuilder: true, dangerZone: false }
+
+  const formLeadSlot = isTemplateMode ? (
+    <TemplateNameField
+      value={templateName}
+      error={templateNameError}
+      onChange={(name) => {
+        setTemplateName(name)
+        setTemplateNameError(undefined)
+        setIsDirty(true)
+      }}
+    />
+  ) : undefined
 
   // Handlers are re-created every render; the ref keeps the declaration from re-publishing per keystroke.
   const latestHandlers = {
@@ -708,7 +836,8 @@ export function useEntryEditorDialog({
       hasSaveDropdown, hasPendingDraftNotice, hasRestrictedRefs, isReadOnly, isWorking, pageActionHandlers,
     ],
   )
-  useDeclarePageActions(open ? declaration : null)
+  // The palette's entry actions (publish, delete) do not apply to a template.
+  useDeclarePageActions(open && !isTemplateMode ? declaration : null)
 
   return {
     t,
@@ -716,7 +845,7 @@ export function useEntryEditorDialog({
     isCreate,
     isDraftContext,
     seed,
-    isSeedLoading: isSeedLoading || isLocaleConfigPending,
+    isSeedLoading: isSeedLoading || isLocaleConfigPending || (isTemplateMode && templateMode.values === undefined),
     isLoadingEntry,
     errorEntry,
     notFoundLabel,
@@ -754,5 +883,6 @@ export function useEntryEditorDialog({
     setIsReadOnly,
     headerSlot,
     localization,
+    formLeadSlot,
   }
 }

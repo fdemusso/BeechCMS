@@ -85,7 +85,7 @@ export function IconBadgeGroup({ items, max = 3, moreLabel, className }: IconBad
             <button
               type="button"
               {...triggerProps}
-              className="relative z-0 ring-1 ring-border size-6 rounded-control bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground text-xs font-medium inline-flex items-center justify-center transition-transform hover:z-10 hover:scale-105 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative z-0 ring-1 ring-border size-6 rounded-control bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground text-xs font-medium inline-flex items-center justify-center transition-transform hover:z-10 hover:scale-105 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
               aria-label={moreLabel(remaining.length)}
             >
               +{remaining.length}

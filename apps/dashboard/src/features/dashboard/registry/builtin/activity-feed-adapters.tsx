@@ -1,17 +1,11 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { ActivityFeedWidgetConfig } from "@beechcms/core"
 import { ActivityFeedWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { SeedSelect, VariantSelect, NumberField } from "../../builder/config-fields"
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
-export const activityFeedConfigSchema = z.object({
-  seedSlug: z.string().catch(""),
-  variant: z.enum(["feed", "compact"]).optional().catch(undefined),
-  limit: z.number().int().positive().optional().catch(undefined),
-})
-export type ActivityFeedConfig = z.infer<typeof activityFeedConfigSchema>
-
-export function ActivityFeedAdapter({ instance, config }: DashboardWidgetProps<ActivityFeedConfig>) {
+export function ActivityFeedAdapter({ instance, config }: DashboardWidgetProps<ActivityFeedWidgetConfig>) {
   return <ActivityFeedWidget seedSlug={config.seedSlug} variant={config.variant} limit={config.limit} title={instance.title} />
 }
 
@@ -24,13 +18,13 @@ export function ActivityFeedConfigPanel({
   config,
   onChange,
 }: {
-  config: ActivityFeedConfig
-  onChange: (next: ActivityFeedConfig) => void
+  config: ActivityFeedWidgetConfig
+  onChange: (next: ActivityFeedWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       <VariantSelect
         label={t("dashboard.builder.config.variant")}
         value={config.variant ?? "feed"}

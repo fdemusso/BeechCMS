@@ -81,6 +81,7 @@ function DataTableRowInner<TData, TValue>({
     onCellActivate,
     cellActivateExcludedColumnIds,
     renderRowContextMenuContent,
+    getRowProps,
     rowContextMenuExcludedColumnIds,
     enableColumnResizing,
   } = props
@@ -133,6 +134,7 @@ function DataTableRowInner<TData, TValue>({
         selection.cancelPendingRowClick()
         onRowDoubleClick?.(row.original)
       }}
+      {...getRowProps?.(row.original)}
     >
       {row.getVisibleCells().map((cell) => {
         const cellInner = flexRender(cell.column.columnDef.cell, cell.getContext())
@@ -164,9 +166,13 @@ function DataTableRowInner<TData, TValue>({
           }, CELL_CLICK_DELAY_MS)
         }
 
-        const shouldWrapWithContextMenu = !!renderRowContextMenuContent && !excludedContextMenuColumnIds.has(cell.column.id)
+        const menuContent =
+          renderRowContextMenuContent && !excludedContextMenuColumnIds.has(cell.column.id)
+            ? renderRowContextMenuContent(row.original, cell.column.id)
+            : null
 
-        if (!shouldWrapWithContextMenu) {
+        // A row with nothing to offer gets no menu, rather than an empty one.
+        if (menuContent == null) {
           return (
             <TableCell key={cell.id} className={cellClassName} style={cellStyle} onClick={handleCellClick}>
               {cellInner}
@@ -187,7 +193,7 @@ function DataTableRowInner<TData, TValue>({
               </TableCell>
             </ContextMenuTrigger>
             <ContextMenuContent>
-              {renderRowContextMenuContent(row.original, cell.column.id)}
+              {menuContent}
             </ContextMenuContent>
           </ContextMenu>
         )

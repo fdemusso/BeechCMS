@@ -11,6 +11,7 @@
 
 export type {
   AggregateFormula,
+  TimeseriesFormula,
   TimeWindow,
   DateRange,
   WidgetWindow,
@@ -18,6 +19,9 @@ export type {
   TimeseriesPoint,
   DashboardWidgetInstance,
   WidgetRequirement,
+  WidgetFilter,
+  WidgetFilterOperand,
+  WidgetFilterOperator,
 } from '@beechcms/core'
 export { isDateRange } from '@beechcms/core'
 

@@ -23,7 +23,7 @@ import { fieldBadges } from "../lib/field-badges"
 import type { DangerDraft } from "../lib/seed-draft"
 import { FIELD_TYPE_ICONS } from "../lib/field-types"
 
-/** What a retype can target: a relation needs a target seed and a repeater needs sub-fields, neither of which a retype carries. */
+/** What a retype can target: a relation needs a target seed and a repeater or group needs sub-fields, neither of which a retype carries. */
 const RETYPE_TARGETS: BranchType[] = ["text", "richtext", "number", "boolean", "date", "json", "tags", "file"]
 
 type Operation = "rename" | "retype" | "drop"
@@ -39,6 +39,7 @@ function blockedReasons(branch: Branch, displayNameAlias: string, t: (key: strin
   const reasons: Partial<Record<Operation, string>> = {}
   if (branch.alias === displayNameAlias) reasons.drop = t("seedBuilder.dangerZone.blocked.displayName")
   if (branch.type === "repeater") reasons.retype = t("seedBuilder.dangerZone.blocked.repeater")
+  else if (branch.type === "group") reasons.retype = t("seedBuilder.dangerZone.blocked.group")
   else if (branch.type === "relation" && branch.multiple === true) reasons.retype = t("seedBuilder.dangerZone.blocked.multiRelation")
   else if (branch.localized === true) reasons.retype = t("seedBuilder.dangerZone.blocked.localized")
   return reasons
@@ -293,7 +294,7 @@ function FieldOperationPanel({ branch, mode, onModeChange, slug, displayNameAlia
       value={op}
       disabled={blocked[op] !== undefined}
       className={cn(
-        "relative z-10 flex-1 rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40",
+        "relative z-10 flex-1 rounded-[calc(var(--radius-control)-3px)] px-3 py-1 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-40",
         mode === op && (op === "drop" ? "text-status-danger-foreground" : "text-foreground")
       )}
     >

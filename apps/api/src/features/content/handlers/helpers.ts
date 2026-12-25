@@ -3,8 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import { Context } from 'hono'
-import { EntryNotFoundError, SlugConflictError, HookValidationError, EntryConflictError, type ActivityAction, type Seed } from '@beechcms/core'
-import { publicProblem, fkProblemOrNull } from '../../../public/errors/problem-details'
+import { EntryNotFoundError, SlugConflictError, HookValidationError, EntryConflictError, UniqueConflictError, type ActivityAction, type Seed } from '@beechcms/core'
+import { publicProblem, fkProblemOrNull, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { D1BackrefRepository } from '../../../shared/db/repositories/d1-backref.repository'
 import { CONTENT_ERRORS } from '../constants'
 import { resolveIfMatch } from '../../../shared/utils/occ'
@@ -118,6 +118,9 @@ export function handleContentDatabaseError(context: Context<AppEnv>, error: unkn
       status: 409,
       detail: CONTENT_ERRORS.SLUG_CONFLICT,
     })
+  }
+  if (error instanceof UniqueConflictError) {
+    return publicProblem(context, uniqueConflictProblem(error.field))
   }
   if (error instanceof EntryConflictError) {
     return publicProblem(context, {

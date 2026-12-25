@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { Seed } from '../engine/types.js'
+import type { SelectLocale, Seed } from '../engine/types.js'
+import type { WidgetFilterOperator } from '../dashboard-layout/widget-filters.js'
 
 /**
  * Discriminated union describing the aggregate to compute over a content table.
@@ -18,6 +19,9 @@ export type AggregateFormula =
   | { op: 'max'; column: string }
   | { op: 'countWhere'; column: string; value: unknown }
   | { op: 'percentageOf'; numeratorColumn: string; denominatorColumn: string }
+
+/** The aggregates the timeseries route computes. */
+export type TimeseriesFormula = Extract<AggregateFormula, { op: 'count' | 'sum' | 'avg' }>
 
 /**
  * Time range applied as a WHERE filter for widget queries.
@@ -66,17 +70,24 @@ export interface TimeseriesPoint {
   value: number
 }
 
-export interface WidgetListFilter {
-  column: string
-  op: string
-  value: unknown
+/** Operands already resolved: no expression and no time zone reaches the repository. */
+export type ResolvedWidgetFilter =
+  | { column: string; op: 'is_empty' | 'is_not_empty' }
+  | { column: string; op: WidgetFilterOperator; value: string | number | boolean }
+  | { column: string; op: 'eq' | 'gt' | 'gte' | 'lt' | 'lte'; range: { start: number; end: number } } // unix seconds, end excluded
+  | { column: string; op: 'eq' | 'gt' | 'gte' | 'lt' | 'lte'; otherColumn: string }
+
+/** The entries a widget reads. `locale` is set when a filtered text field is translatable. */
+export interface WidgetFilterScope {
+  filters: readonly ResolvedWidgetFilter[]
+  locale?: SelectLocale
 }
 
 export interface WidgetListOptions {
   limit: number
   offset: number
   search?: string
-  filters?: WidgetListFilter[]
+  scope?: WidgetFilterScope
   orderByColumn?: string
   orderDirection?: 'ASC' | 'DESC'
 }
@@ -109,7 +120,7 @@ export interface IWidgetRepository {
    * Returns the formula result for the given time window. Always returns a
    * number; implementations must return 0 when the query produces no rows.
    */
-  aggregate(seed: Seed, formula: AggregateFormula, window: WidgetWindow): Promise<number>
+  aggregate(seed: Seed, formula: AggregateFormula, window: WidgetWindow, scope?: WidgetFilterScope): Promise<number>
 
   /**
    * Evaluates the formula twice — once for the current window period and once
@@ -117,7 +128,12 @@ export interface IWidgetRepository {
    * Implementations must return { currentValue: 0, previousValue: 0 } on
    * empty results.
    */
-  growth(seed: Seed, formula: AggregateFormula, window: WidgetWindow): Promise<GrowthResult>
+  growth(
+    seed: Seed,
+    formula: AggregateFormula,
+    window: WidgetWindow,
+    scope?: WidgetFilterScope,
+  ): Promise<GrowthResult>
 
   /**
    * Returns entries sorted by scoreColumn, excluding nulls. label resolves

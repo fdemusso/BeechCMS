@@ -137,6 +137,8 @@ GET /api/v1/public/posts/schema
 }
 ```
 
+A branch also carries `default` and `textOptions` (`pattern`, `minLength`, `maxLength`) when the seed declares them, so a form can prefill and check the value before sending it.
+
 Branch keys specific to `tags`:
 
 | Key | Value | Present when |
@@ -216,6 +218,8 @@ X-API-Key: beech_pk_dev
 ```
 
 > **Note:** The response is **flat** — content fields are projected at the root of `data` alongside system properties (`id`, `slug`, `status`).
+
+Every row of a `repeater` field carries an `_id`. Send it back when you write the list, so each row keeps its identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
 
 **List request:**
 
@@ -370,6 +374,8 @@ X-API-Key: beech_pk_dev
 }
 ```
 
+Localized [sub-fields](/features/localization#localized-sub-fields) of a group or repeater are flattened the same way (`cover.alt`, `gallery[0].alt`).
+
 ### Every language — `?lang=all`
 
 `?lang=all` (or `?lang=*`) returns each localized field as its full `{ locale: value }` dictionary, including translations for locales no longer registered. A legacy plain value is returned as `{ "<defaultLocale>": value }`, an empty field as `null`:
@@ -385,6 +391,8 @@ X-API-Key: beech_pk_dev
   "meta": { "seed": "products" }
 }
 ```
+
+A localized sub-field is returned as its dictionary inside the group or row: `"cover": { "image": "…", "alt": { "it": "Scarpa", "en": "Shoe" } }`.
 
 ### Filters, sort, search and includes
 
@@ -424,6 +432,8 @@ Details that matter in production:
 | Dictionary (`{ "en": "Trail shoe" }`) | Sets each named registered locale; unnamed locales are kept; unregistered keys are dropped |
 | `{ "fr": null }` | Clears that locale only |
 | `null` for the field | Clears every translation |
+
+The localized sub-fields of a `group` are merged by the same rules, and an omitted one stays stored; its other sub-fields are replaced, so send them back. `repeater` rows are paired with their stored row by `_id`, never by position. A write with rows lacking `_id` that would drop a stored row's translations is refused with `400 validation_failed`. See [Localized sub-fields](/features/localization#localized-sub-fields).
 
 ```http
 PUT /api/v1/public/products/edit/550e8400-e29b-41d4-a716-446655440000?lang=en
@@ -539,6 +549,7 @@ Partially updates an existing entry. Requires `allowPublicEdit: true` and the se
 - Fields present in `data` overwrite existing values.
 - Omitted fields retain current values.
 - Fields explicitly sent as `null` are cleared in SQLite.
+- A `repeater` list is replaced as a whole. Send each existing row with the `_id` you read, and new rows without one.
 
 **Request**
 

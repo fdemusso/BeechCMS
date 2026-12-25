@@ -108,6 +108,8 @@ BeechCMS enforces strict security rules on all outbound webhooks:
 
 Every outgoing webhook includes the header `X-BeechCMS-Signature: t=<unix_sec>,v1=<hex>` when `WEBHOOK_SECRET` is configured in your Worker, computed as HMAC-SHA256 over `${t}.${rawBody}`.
 
+**Files in webhooks and emails**: a media URL of this Worker that a template inserts (a `file` field) is delivered with a read grant minted at delivery time and valid for 24 hours, so the receiver can open a private file. The signature covers the body with the grants in it. Stored entries keep bare URLs. After expiry the receiver fetches the entry through the authenticated API for a fresh URL. See [Who can read a file](/features/media-engine#who-can-read-a-file).
+
 Set the secret in production:
 
 ```bash

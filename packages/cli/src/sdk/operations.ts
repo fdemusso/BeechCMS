@@ -7,6 +7,7 @@
  * parity with {@link BeechSdk}; id and route correctness is enforced by `sdk-parity.test.ts`.
  */
 
+import { OPERATION_CATALOG } from '@beechcms/core'
 import type { BeechSdk } from './types.js'
 
 export const SDK_HELPER_METHODS = ['content.listAll', 'content.importFile', 'content.waitForImport', 'media.uploadFile'] as const
@@ -32,6 +33,15 @@ export const SDK_OPERATIONS = {
     export: 'content.export',
     import: 'content.import',
     importStatus: 'content.importStatus',
+  },
+  entrytemplates: {
+    list: 'entrytemplates.list',
+    create: 'entrytemplates.create',
+    get: 'entrytemplates.get',
+    update: 'entrytemplates.update',
+    delete: 'entrytemplates.delete',
+    prefill: 'entrytemplates.prefill',
+    createEntry: 'entrytemplates.createEntry',
   },
   trash: {
     list: 'trash.list',
@@ -77,6 +87,7 @@ export const SDK_OPERATIONS = {
   layout: {
     get: 'layout.get',
     roles: 'layout.roles',
+    widgets: 'layout.widgets',
     update: 'layout.update',
     reset: 'layout.reset',
   },
@@ -110,7 +121,6 @@ export const SDK_OPERATIONS = {
     sessionsList: 'settings.sessionsList',
     activity: 'settings.activity',
     storage: 'settings.storage',
-    storageOrphansDelete: 'settings.storageOrphansDelete',
     notificationPrefsGet: 'settings.notificationPrefsGet',
     notificationPrefsUpdate: 'settings.notificationPrefsUpdate',
     uiPreferencesGet: 'settings.uiPreferencesGet',
@@ -125,8 +135,6 @@ export const SDK_OPERATIONS = {
     delete: 'automations.delete',
   },
   stats: {
-    mediaLibrary: 'stats.mediaLibrary',
-    unusedMedia: 'stats.unusedMedia',
     setupChecklist: 'stats.setupChecklist',
     total: 'stats.total',
     recentActivity: 'stats.recentActivity',
@@ -158,6 +166,16 @@ export const SDK_OPERATIONS = {
     confirm: 'media.confirm',
     downloadUrl: 'media.downloadUrl',
     delete: 'media.delete',
+    list: 'media.list',
+    move: 'media.move',
+    rename: 'media.rename',
+    listFolders: 'media.listFolders',
+    createFolder: 'media.createFolder',
+    updateFolder: 'media.updateFolder',
+    deleteFolder: 'media.deleteFolder',
+    usage: 'media.usage',
+    lookup: 'media.lookup',
+    deleteFiles: 'media.deleteFiles',
   },
   intents: {
     list: 'intents.list',
@@ -172,7 +190,9 @@ export const SDK_OPERATIONS = {
  * `{ ifMatch }` as its last argument and turns it into `If-Match` / `If-None-Match`. For a DELETE there is no
  * query argument: the options come first.
  */
-export const PRECONDITION_OPERATIONS: ReadonlySet<string> = new Set(['layout.update', 'layout.reset'])
+export const PRECONDITION_OPERATIONS: ReadonlySet<string> = new Set(
+  OPERATION_CATALOG.flatMap((operation) => (operation.exposure === 'agent' && operation.requiresVersion ? [operation.id] : [])),
+)
 
 /** Agent operations deliberately without an SDK method, with the reason. Exactly these two. */
 export const SDK_OMITTED_OPERATIONS: Readonly<Record<string, string>> = {

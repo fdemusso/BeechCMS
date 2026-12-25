@@ -143,6 +143,34 @@ describe('content slice — views (real D1)', () => {
       expect(JSON.parse(row?.config ?? '{}').filters).toHaveLength(1)
     })
 
+    it('saves a gallery card whose media is the cover group, and stores its branch id', async () => {
+      const response = await admin.post('/api/content/posts/views', {
+        type: 'gallery',
+        config: { card: { version: 1, media: { branchId: 'br_12' }, metadata: [] } },
+      })
+
+      expect(response.status).toBe(201)
+      const view = await response.json<ViewBody & { config: { card: { media: { branchId: string } | null } } }>()
+      expect(view.config.card.media).toEqual({ branchId: 'br_12' })
+
+      const row = await harness.db.prepare('SELECT config FROM seed_views WHERE id = ?').bind(view.id).first<{ config: string }>()
+      expect(JSON.parse(row?.config ?? '{}').card.media).toEqual({ branchId: 'br_12' })
+    })
+
+    it('drops the cover group from the header of a gallery card, and stores the header as null', async () => {
+      const response = await admin.post('/api/content/posts/views', {
+        type: 'gallery',
+        config: { card: { version: 1, header: { branchId: 'br_12' }, metadata: [] } },
+      })
+
+      expect(response.status).toBe(201)
+      const view = await response.json<ViewBody & { config: { card: { header: { branchId: string } | null } } }>()
+      expect(view.config.card.header).toBeNull()
+
+      const row = await harness.db.prepare('SELECT config FROM seed_views WHERE id = ?').bind(view.id).first<{ config: string }>()
+      expect(JSON.parse(row?.config ?? '{}').card.header).toBeNull()
+    })
+
     it('refuses a type the seed does not authorize and stores no instance of it', async () => {
       const response = await admin.post('/api/content/posts/views', { type: 'kanban' })
 

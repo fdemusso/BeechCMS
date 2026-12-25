@@ -122,6 +122,29 @@ See the [auth endpoints](/reference/auth-endpoints#post-auth-mfa-verify) and [Tw
 
 ---
 
+## Password attempt window
+
+The token buckets in front of `POST /auth/login` live in the memory of one Worker isolate. Production runs many isolates in many locations, and each one starts with full buckets, so they slow down one client but cannot bound the guesses against one account. The bound that holds everywhere is a durable window in D1:
+
+- **10 password checks per account per 15 minutes.** The window opens at the first check and is fixed: it is not extended by later checks. The 11th check inside it answers `429` with `Retry-After` set to the seconds left, **even when the password is right**, so a guess cannot be confirmed during the window.
+- **Spent before the password hash is compared**, by sign-in and by every password re-check (`POST /api/settings/reauth`, `POST /api/settings/mfa/disable`, `PUT /api/settings/password`). Both use the same window, so a stolen access token gets no guesses of its own.
+- **Unknown addresses are counted the same way.** The window is keyed on the SHA-256 of the normalized email, so a `429` never tells whether an account exists. Addresses are never stored in clear.
+- **Cleared** by a correct password and by a completed password reset. The cron deletes windows that have elapsed.
+
+The limits come from the defaults of large identity providers (10 failures, as in Microsoft Entra and Auth0) and stay far below the ceiling NIST SP 800-63B-4 allows.
+
+**The trade-off:** anyone who knows an account's email can keep it in a full window by sending wrong passwords, and so block password sign-in for that account. The block never lasts more than 15 minutes after the attacker stops. The way out is **Forgot password** (it needs SMTP or Resend configured): the reset link proves control of the inbox, and completing the reset clears the window. To clear it by hand as the developer, with the same `--remote` / `--local` flag rules as the other D1 commands:
+
+```bash
+# The key is the SHA-256 of the email, trimmed and lowercased.
+KEY=$(printf '%s' 'user@example.com' | shasum -a 256 | cut -d' ' -f1)
+npx wrangler d1 execute DB --remote --command "DELETE FROM password_attempts WHERE account_key = '$KEY';"
+```
+
+The second factor has its own window of 5 code checks: see [Attempt limits and the lockout trade-off](/manage/two-factor-authentication#attempt-limits-and-the-lockout-trade-off). With two-factor on, a password guessed through this window still does not open a session.
+
+---
+
 ## Security Hardening Summary
 
 | Measure | Implementation |
@@ -129,11 +152,11 @@ See the [auth endpoints](/reference/auth-endpoints#post-auth-mfa-verify) and [Tw
 | Password hashing | bcrypt, 10 salt rounds via `IHashProvider` (`BcryptHashProvider`) — passwords never stored in plaintext |
 | Timing attack prevention | `IHashProvider.verify` always runs against a dummy hash when the user does not exist (`DUMMY_PASSWORD_HASH`) |
 | SQL injection prevention | All D1 queries use `.prepare(...).bind(...)` prepared statements — no string interpolation |
-| User enumeration prevention | Returns identical `401 Invalid credentials` whether the user is not found or the password does not match |
+| User enumeration prevention | Returns identical `401 Invalid credentials` whether the user is not found or the password does not match. The password attempt window counts unknown addresses too, so its `429` says nothing either |
 | Token storage | Refresh token: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/auth` cookie. Access token: in-memory only (`_accessToken` in dashboard client) |
 | JWT hardening | Algorithm locked to `HS256`; `typ: JWT` stamped in header |
 | Short-lived access tokens | 15-minute TTL reduces the attack window |
-| Rate limiting (login) | Dual-Key Token Bucket: IP bucket (capacity 10, refill 0.2/s) + Account bucket (capacity 5, refill 0.1/s) via in-engine `TokenBucketRateLimiter` |
+| Rate limiting (login) | A durable window of 10 password checks per account per 15 minutes, stored in D1 and shared across Worker instances: the only global bound. In front of it, an IP bucket (capacity 10, refill 0.2/s) and an account bucket (capacity 5, refill 0.1/s), both in-memory `TokenBucketRateLimiter`s held **per isolate**. See [Password attempt window](#password-attempt-window) |
 | Rate limiting (refresh) | Token Bucket: IP bucket (capacity 20, refill 0.5/s) |
 | Rate limiting (second factor) | An IP and an account token bucket stricter than login, plus a durable window of 5 code checks per account per 15 minutes stored on `user_mfa` and shared across Worker instances. See [the lockout trade-off](/manage/two-factor-authentication#attempt-limits-and-the-lockout-trade-off) |
 | TOTP secrets at rest | AES-GCM with `MFA_ENCRYPTION_KEY` (never in D1), `v1:` version prefix, bound to the user id. Codes are accepted once per 30-second step |

@@ -47,7 +47,6 @@ describe("createNavigationProvider", () => {
 
     const ids = items.map((item) => item.id)
     expect(ids).toContain("nav:/drafts")
-    expect(ids).not.toContain("nav:/content/create-new")
     expect(ids).not.toContain("nav:/scheduled")
   })
 
@@ -63,6 +62,18 @@ describe("createNavigationProvider", () => {
 
     const targets = items.map((item) => (item.perform.kind === "navigate" ? item.perform.to : null))
     expect(targets).not.toContain("/media")
+  })
+
+  it("media:read on * adds the nav:/media-library row", () => {
+    const items = itemsFor({ global: ["media:read"] })
+
+    expect(items.map((item) => item.id)).toContain("nav:/media-library")
+  })
+
+  it("media:read only under a seed scope adds no media row: the gate is global-only", () => {
+    const items = itemsFor({ byScope: { posts: ["media:read"] } })
+
+    expect(items.map((item) => item.id)).not.toContain("nav:/media-library")
   })
 
   it("getStableItems lists the same rows as the idle root for the same authority", () => {

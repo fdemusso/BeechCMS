@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import type { IClock, IIdGenerator, ISessionRepository, ITokenService, IUserRepository, UserRecord } from '@beechcms/core'
-import { MFA_VERIFY_ATTEMPT_LIMIT, MfaNotConfiguredError, sha256hex, type MfaVerifyResult } from '@beechcms/core'
+import { MFA_VERIFY_ATTEMPT_LIMIT, MfaNotConfiguredError, sha256hex, type MfaVerifyResult, type PasswordAttemptDecision } from '@beechcms/core'
 import { authApp } from './auth.app'
 import { InMemoryHashProvider } from './__fixtures__/in-memory-hash-provider'
 import type { Env, Variables } from '../types'
@@ -46,6 +46,11 @@ describe('authApp', () => {
     verifyCode: vi.fn(async () => 'ok' as MfaVerifyResult),
   }
 
+  const passwordAttemptGuard = {
+    reserve: vi.fn(async (): Promise<PasswordAttemptDecision> => ({ allowed: true })),
+    clear: vi.fn(async () => {}),
+  }
+
   function buildApp() {
     const app = new Hono<{ Bindings: Env; Variables: Variables }>()
     app.use('*', async (c, next) => {
@@ -58,6 +63,7 @@ describe('authApp', () => {
       c.set('clock', clock)
       c.set('idGenerator', idGenerator)
       c.set('mfaService', mfaService as unknown as Variables['mfaService'])
+      c.set('passwordAttemptGuard', passwordAttemptGuard as unknown as Variables['passwordAttemptGuard'])
       await next()
     })
     app.route('/', authApp)
@@ -72,6 +78,7 @@ describe('authApp', () => {
     sessionRepository.revokeByHash.mockResolvedValue(true)
     mfaService.getStatus.mockResolvedValue('none')
     mfaService.verifyCode.mockResolvedValue('ok')
+    passwordAttemptGuard.reserve.mockResolvedValue({ allowed: true })
   })
 
   const login = (app: ReturnType<typeof buildApp>, body: unknown) =>
@@ -80,6 +87,13 @@ describe('authApp', () => {
     app.request('/auth/refresh', { method: 'POST', headers: { Cookie: REFRESH_COOKIE } })
 
   describe('POST /auth/login', () => {
+    it('a correct password clears the password attempt window of the address', async () => {
+      const response = await login(buildApp(), { email: user.email, password: 'password123' })
+
+      expect(response.status).toBe(200)
+      expect(passwordAttemptGuard.clear).toHaveBeenCalledWith(user.email)
+    })
+
     it('stamps the session id and expiry from the injected idGenerator and clock', async () => {
       const app = buildApp()
 
@@ -292,6 +306,27 @@ describe('authApp', () => {
 
       expect(response.status).toBe(401)
       expect(sessionRepository.saveRefreshToken).not.toHaveBeenCalled()
+      expect(passwordAttemptGuard.clear).not.toHaveBeenCalled()
+    })
+
+    it('answers 429 with the window Retry-After when the password attempt window is full, before any user lookup', async () => {
+      passwordAttemptGuard.reserve.mockResolvedValue({ allowed: false, retryAfterSeconds: 480 })
+
+      const response = await login(buildApp(), { email: user.email, password: 'password123' })
+
+      expect(response.status).toBe(429)
+      expect(response.headers.get('Retry-After')).toBe('480')
+      expect(passwordAttemptGuard.reserve).toHaveBeenCalledWith(user.email)
+      expect(userRepository.findByEmail).not.toHaveBeenCalled()
+    })
+
+    it('a correct password for an inactive account leaves the password attempt window as it is', async () => {
+      userRepository.findByEmail.mockResolvedValue({ ...user, isActive: false })
+
+      const response = await login(buildApp(), { email: user.email, password: 'password123' })
+
+      expect(response.status).toBe(401)
+      expect(passwordAttemptGuard.clear).not.toHaveBeenCalled()
     })
 
     it('answers 500 when persisting the session fails', async () => {

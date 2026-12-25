@@ -16,7 +16,7 @@
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
-  "dependencies": { "@beechcms/core": "workspace:^0.9.6" },
+  "dependencies": { "@beechcms/core": "workspace:*" },
   "devDependencies": {
     "@types/node": "^26.5.1",
     "esbuild": "^0.28.1",

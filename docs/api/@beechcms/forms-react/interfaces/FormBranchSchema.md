@@ -28,6 +28,14 @@ True for `tags` branches: the value is submitted as `string[]`.
 
 ***
 
+### classification?
+
+> `optional` **classification?**: [`FormDataClassification`](../type-aliases/FormDataClassification.md)
+
+Anything other than `public` is kept out of the local draft.
+
+***
+
 ### defaultValue?
 
 > `optional` **defaultValue?**: `unknown`

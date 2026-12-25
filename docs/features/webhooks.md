@@ -41,6 +41,10 @@ BeechCMS delivers real-time notifications to external systems whenever content e
 }
 ```
 
+### Files in the payload
+
+A media URL of this Worker in a payload (for example a `file` field in the body template of an automation `webhook` action) is delivered with a read grant (`exp` and `sig` query parameters) minted at delivery time, so the receiver can download the file even when it is private, for example a file in an `internal` field. The grant lives 24 hours (up to 15 minutes more) and is never stored. The signature header covers the body with the grants in it. Once the grant has expired, the receiver fetches the entry through the authenticated API, which returns URLs with fresh grants. See [Who can read a file](/features/media-engine#who-can-read-a-file).
+
 Headers sent with every delivery:
 
 ```http

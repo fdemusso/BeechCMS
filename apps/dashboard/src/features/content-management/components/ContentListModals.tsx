@@ -22,12 +22,14 @@ export interface ContentListModalsProps {
   bulkEditOpen: boolean
   onOpenChangeBulkEdit: (open: boolean) => void
   selectedIds: string[]
+  entryLabels?: Readonly<Record<string, string>>
   automationPanelOpen: boolean
   onOpenChangeAutomation: (open: boolean) => void
   target: { schemaSlug: string; entryId: string | undefined; isDraftContext: boolean } | null
   dialogOpen: boolean
   onCloseEntryEditor: () => void
   createDefaults?: Record<string, unknown>
+  createFieldErrors?: readonly { field: string; message: string }[]
   readonly: boolean
   onSaved?: (info: ViewEntrySavedInfo) => void
   importWizardOpen: boolean
@@ -44,12 +46,14 @@ export function ContentListModals({
   bulkEditOpen,
   onOpenChangeBulkEdit,
   selectedIds,
+  entryLabels,
   automationPanelOpen,
   onOpenChangeAutomation,
   target,
   dialogOpen,
   onCloseEntryEditor,
   createDefaults,
+  createFieldErrors,
   readonly,
   onSaved,
   importWizardOpen,
@@ -89,6 +93,7 @@ export function ContentListModals({
         onOpenChange={onOpenChangeBulkEdit}
         seed={seed}
         selectedIds={selectedIds}
+        entryLabels={entryLabels}
       />
 
       <AutomationPanel
@@ -107,6 +112,7 @@ export function ContentListModals({
           open={dialogOpen}
           onClose={onCloseEntryEditor}
           defaultValues={createDefaults}
+          initialFieldErrors={createFieldErrors}
           readonly={readonly}
           onSaved={onSaved}
         />

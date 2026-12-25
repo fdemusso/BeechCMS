@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Automation } from '@beechcms/core'
 import { resolveAutomationContext, deriveEntryContext } from './context-resolver'
-import { parseTemplateKey } from './template-grammar'
+import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
 
 function makeAutomation(overrides: Partial<Automation> = {}): Automation {
   return {

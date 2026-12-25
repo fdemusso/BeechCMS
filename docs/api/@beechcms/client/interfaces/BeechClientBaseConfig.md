@@ -70,3 +70,12 @@ Options shared by the browser and the server client.
 ### headers?
 
 > `optional` **headers?**: `Record`&lt;`string`, `string`&gt; \| `Headers`
+
+***
+
+### schemaFingerprint?
+
+> `optional` **schemaFingerprint?**: `string`
+
+`SCHEMA_FINGERPRINT` exported by `beech types generate`. When set, a response whose `X-Schema-Revision`
+differs returns a 409 `schema_drift` problem instead of data typed against a stale schema.

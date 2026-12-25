@@ -1,15 +1,10 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { SetupChecklistWidgetConfig } from "@beechcms/core"
 import { SetupChecklistWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { VariantSelect } from "../../builder/config-fields"
 
-export const setupChecklistConfigSchema = z.object({
-  variant: z.enum(["full", "compact"]).optional().catch(undefined),
-})
-export type SetupChecklistConfig = z.infer<typeof setupChecklistConfigSchema>
-
-export function SetupChecklistAdapter({ config }: DashboardWidgetProps<SetupChecklistConfig>) {
+export function SetupChecklistAdapter({ config }: DashboardWidgetProps<SetupChecklistWidgetConfig>) {
   return <SetupChecklistWidget variant={config.variant} />
 }
 
@@ -22,8 +17,8 @@ export function SetupChecklistConfigPanel({
   config,
   onChange,
 }: {
-  config: SetupChecklistConfig
-  onChange: (next: SetupChecklistConfig) => void
+  config: SetupChecklistWidgetConfig
+  onChange: (next: SetupChecklistWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (

@@ -5,6 +5,7 @@
 import * as React from "react"
 import type { LocaleConfig, Seed } from "@beechcms/core"
 import type { UseQueryResult } from "@tanstack/react-query"
+import type { MediaPickerProps } from "./types"
 
 /**
  * Structured record representing a resolved content entry used for field relation resolution.
@@ -83,6 +84,9 @@ export interface FieldsContextType {
     lists: () => readonly unknown[]
   }
 
+  /** True when the viewer holds media:read at the global scope: file fields then offer "Choose from library". */
+  useCanBrowseMedia: () => boolean
+
   /**
    * Component slots injected into the fields component tree to render complex UI parts
    * without direct dependency imports.
@@ -92,6 +96,8 @@ export interface FieldsContextType {
     EntryEditorDialog: React.ComponentType<any>
     /** Rich text editor input component. */
     RichtextEditor: React.ComponentType<any>
+    /** The media library picker; rendered by file fields only while it is open. */
+    MediaPicker: React.ComponentType<MediaPickerProps>
   }
 }
 

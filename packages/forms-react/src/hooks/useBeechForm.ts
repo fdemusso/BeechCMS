@@ -171,6 +171,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
                 placeholder: typeof b.placeholder === 'string' ? b.placeholder : undefined,
                 options: optionsList,
                 arrayValue: typeStr === 'tags',
+                defaultValue: b.default,
                 helpText: typeof b.helpText === 'string' ? b.helpText : undefined,
                 accept: typeof b.accept === 'string' ? b.accept : undefined,
               }

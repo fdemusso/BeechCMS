@@ -3,7 +3,7 @@ import type { IconComponent } from '@/lib/icon-registry'
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { Category as LayoutDashboard, Layers, Settings, PenLine, Plus, Calendar, ChartBar as BarChart2 } from '@/components/icons'
+import { Category as LayoutDashboard, Layers, Settings, PenLine, Calendar, ChartBar as BarChart2, Gallery } from '@/components/icons'
 import type { Seed } from "@beechcms/core"
 import { resolveIcon } from "@/lib/icon-registry"
 
@@ -14,12 +14,6 @@ export interface NavItem {
   icon: IconComponent
   isActive?: boolean
   items?: { title: string; url: string }[]
-  /** Rendered greyed and unclickable instead of hidden: the caller can see the surface
-   *  this belongs to, but may not perform the action. Section-level absence is HIDDEN
-   *  instead — the two are never mixed. */
-  disabled?: boolean
-  /** Tooltip shown on a disabled item; must name the missing authority. */
-  disabledReason?: string
   /** Feature not built yet: the item stays visible but, instead of navigating, the sidebar
    *  shows a "not implemented" toast. Remove the flag when the page is implemented. */
   notImplemented?: boolean
@@ -34,14 +28,14 @@ export interface NavItem {
  *  - `viewAnalytics`  → perm('view_analytics','global')  (`/api/content/stats/{health,cloudflare,storage/sync}`, `/api/settings/storage`)
  *  - `readContent`    → content:read on at least one seed (`GET /api/content/drafts`,
  *                       whose in-handler projection returns [] for a caller with none)
- *  - `createContent`  → content:create on at least one seed (`POST /api/content/:slug`)
  *  - `manageSeeds`    → perm('manage_seeds','global') (`/api/seeds/*`)
+ *  - `readMedia`      → perm('media:read','global') (`GET /api/media-library/*`)
  */
 export interface MenuGates {
   viewAnalytics: boolean
   readContent: boolean
-  createContent: boolean
   manageSeeds: boolean
+  readMedia: boolean
 }
 
 /** Grouped block of nav items — maps to one NavSection in the sidebar */
@@ -64,20 +58,16 @@ export function getStaticMenu(t: (key: string) => string, gates: MenuGates): Nav
 export function getContentCategoryMenu(t: (key: string) => string, gates: MenuGates): NavItem[] {
   // Axis one: no readable seed anywhere ⇒ the whole content axis is absent for this
   // account (zero-trust, brief §2). Nothing to disable, because nothing is visible.
-  if (!gates.readContent) return []
+  const contentItems: NavItem[] = gates.readContent ? getContentItems(t) : []
+  // Media is its own global-only surface, independent of any seed.
+  const mediaItems: NavItem[] = gates.readMedia
+    ? [{ title: t("sidebar.mediaLibrary"), url: "/media-library", icon: Gallery }]
+    : []
+  return [...contentItems, ...mediaItems]
+}
 
+function getContentItems(t: (key: string) => string): NavItem[] {
   return [
-    {
-      title: t("sidebar.createNew"),
-      url: "/content/create-new",
-      icon: Plus,
-      // Axis two: the caller sees content, so the feature is shown to exist and is
-      // greyed rather than removed (the demo/read-only persona, brief §3).
-      disabled: !gates.createContent,
-      disabledReason: gates.createContent ? undefined : t("sidebar.disabled.createContent"),
-      // Placeholder page only: notify instead of navigating until the feature exists.
-      notImplemented: true,
-    },
     { title: t("sidebar.drafts"), url: "/drafts", icon: PenLine },
     // Placeholder page only: notify instead of navigating until the feature exists.
     { title: t("sidebar.scheduled"), url: "/scheduled", icon: Calendar, notImplemented: true },

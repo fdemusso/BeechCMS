@@ -9,7 +9,7 @@
  * no settings access — callers pass the project's {@link LocaleConfig}.
  */
 
-import type { Branch, BranchType, Seed } from '../types.js'
+import type { Branch, BranchType } from '../types.js'
 import { cleanString, isPlainObject } from '../validation/primitives.js'
 
 /**
@@ -183,36 +183,6 @@ export function applyLocalizedPatch(
   return compactLocalizedDictionary(merged)
 }
 
-/** Aliases of the localized branches a write carries — the fields it must merge rather than replace. */
-export function localizedAliasesIn(seed: Pick<Seed, 'branches'>, data: Record<string, unknown>): string[] {
-  return seed.branches
-    .filter((branch) => isLocalizedBranch(branch) && Object.hasOwn(data, branch.alias) && data[branch.alias] !== undefined)
-    .map((branch) => branch.alias)
-}
-
-/**
- * Returns `data` with every localized branch it carries merged into `stored` via
- * {@link applyLocalizedPatch}; other keys pass through untouched. `stored` is the entry's current values
- * (`null` on create, which only compacts). Returns `data` itself when `config` is undefined or no localized
- * branch is written.
- */
-export function mergeLocalizedFields(
-  seed: Pick<Seed, 'branches'>,
-  stored: Record<string, unknown> | null,
-  data: Record<string, unknown>,
-  config: LocaleConfig | undefined,
-): Record<string, unknown> {
-  if (!config) return data
-  const aliases = localizedAliasesIn(seed, data)
-  if (aliases.length === 0) return data
-  const merged: Record<string, unknown> = { ...data }
-  for (const branch of seed.branches) {
-    if (!aliases.includes(branch.alias)) continue
-    merged[branch.alias] = applyLocalizedPatch(branch, stored?.[branch.alias], data[branch.alias], config)
-  }
-  return merged
-}
-
 /**
  * Resolves a stored localized value to one language: the requested locale, then the default locale, then the
  * first stored translation (stored key order), then `null`. A legacy value that is not a dictionary is returned
@@ -235,27 +205,6 @@ export function resolveLocalizedValue(
 }
 
 /**
- * Returns a copy of `data` with every localized branch resolved to `locale` (default: the default locale)
- * via {@link resolveLocalizedValue}. Returns `data` itself when `config` is undefined.
- */
-export function resolveLocalizedFields(
-  seed: Pick<Seed, 'branches'>,
-  data: Record<string, unknown>,
-  config: LocaleConfig | undefined,
-  locale?: string,
-): Record<string, unknown> {
-  if (!config) return data
-  const target = locale ?? config.defaultLocale
-  const resolved: Record<string, unknown> = { ...data }
-  for (const branch of seed.branches) {
-    if (isLocalizedBranch(branch) && Object.hasOwn(resolved, branch.alias)) {
-      resolved[branch.alias] = resolveLocalizedValue(branch, resolved[branch.alias], target, config)
-    }
-  }
-  return resolved
-}
-
-/**
  * The whole dictionary of a stored localized value, for readers asking every language (`?lang=all`):
  * a stored dictionary as-is — unregistered locales included, nothing is hidden (brief §2) — a legacy
  * value as `{ [defaultLocale]: value }` (the write path's reading of it), a blank value as `null`.
@@ -269,19 +218,4 @@ export function asLocaleDictionary(
   if (!isLocalizedBranch(branch)) return value
   if (isStoredLocaleDictionary(branch, value, config)) return value
   return isBlankLocaleValue(value) ? null : { [config.defaultLocale]: value }
-}
-
-/** Returns a copy of `data` with every localized branch it carries passed through {@link asLocaleDictionary}. */
-export function asLocaleDictionaries(
-  seed: Pick<Seed, 'branches'>,
-  data: Record<string, unknown>,
-  config: LocaleConfig,
-): Record<string, unknown> {
-  const expanded: Record<string, unknown> = { ...data }
-  for (const branch of seed.branches) {
-    if (isLocalizedBranch(branch) && Object.hasOwn(expanded, branch.alias)) {
-      expanded[branch.alias] = asLocaleDictionary(branch, expanded[branch.alias], config)
-    }
-  }
-  return expanded
 }

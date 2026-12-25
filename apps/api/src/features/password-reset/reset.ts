@@ -96,6 +96,9 @@ export async function resetPassword(
     return context.json({ error: 'Invalid or expired token' }, 400)
   }
 
+  // The reset link proved control of the inbox: it is the way out of a window filled by someone else's guesses.
+  await context.get('passwordAttemptGuard').clear(tokenRecord.email)
+
   const resetActor = { id: tokenRecord.userId, email: tokenRecord.email }
   if (hasActiveSecondFactor) {
     emitSecurityEvent(context, { type: 'password_reset_with_mfa', actor: resetActor })

@@ -4,7 +4,7 @@
 
 import type { BranchType, DataClassification } from "@beechcms/core"
 import {
-  Calendar, CheckCircle, Code, Document, FileText, Globe, Hashtag, Image, Key, Layers, Link, Lock, Shield, Tag,
+  Box, Calendar, CheckCircle, Code, Document, FileText, Globe, Hashtag, Image, Key, Layers, Link, Lock, Shield, Tag,
   type IconProps,
 } from "@/components/icons"
 import type { ComponentType } from "react"
@@ -13,7 +13,7 @@ type Icon = ComponentType<IconProps>
 
 /** Field types in the order the quick-add chooser shows them: the common ones first. */
 export const FIELD_TYPES: readonly BranchType[] = [
-  "text", "richtext", "number", "boolean", "date", "tags", "file", "relation", "json", "repeater",
+  "text", "richtext", "number", "boolean", "date", "tags", "file", "relation", "json", "repeater", "group",
 ]
 
 export const FIELD_TYPE_ICONS: Record<BranchType, Icon> = {
@@ -27,6 +27,7 @@ export const FIELD_TYPE_ICONS: Record<BranchType, Icon> = {
   file: Image,
   relation: Link,
   repeater: Layers,
+  group: Box,
 }
 
 /** One icon per privacy tier, from open (globe) to sealed (key). */

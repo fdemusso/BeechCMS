@@ -82,21 +82,55 @@ describe('Antivirus Providers', () => {
       expect(result.details).toContain('Detected by 7 security engines')
     })
 
-    it('uploads file for scanning when hash is not found (404)', async () => {
-      globalThis.fetch = vi.fn()
-        .mockResolvedValueOnce({
-          status: 404,
-          ok: false,
-        } as Response)
-        .mockResolvedValueOnce({
-          status: 200,
-          ok: true,
-        } as Response)
+    // SHA-256 of the bytes 01 02 03.
+    const SAMPLE_HASH = '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81'
 
+    it('sends VirusTotal only the hash lookup for an unknown file and reports it unknown', async () => {
+      const fetchSpy = vi.fn()
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValue(new Response(null, { status: 200 }))
+      globalThis.fetch = fetchSpy
       const provider = new VirusTotalAntivirusProvider('test-api-key')
-      const result = await provider.scan(new Uint8Array([1, 2, 3]), 'newfile.pdf')
-      expect(result.status).toBe('clean')
-      expect(result.details).toContain('Queued for background analysis')
+
+      const result = await provider.scan(new Uint8Array([1, 2, 3]), 'jane-doe-cv.pdf')
+
+      expect(result.status).toBe('unknown')
+      // The whole request list: no upload, no body and no filename may leave the Worker.
+      expect(fetchSpy.mock.calls).toEqual([
+        [`https://www.virustotal.com/api/v3/files/${SAMPLE_HASH}`, { headers: { 'x-apikey': 'test-api-key' } }],
+      ])
+    })
+
+    it.each([
+      ['no analysis statistics', {}],
+      ['no engine verdict yet', { last_analysis_stats: { malicious: 0, suspicious: 0, undetected: 0, harmless: 0, timeout: 70 } }],
+    ])('reports a known hash with %s as unknown', async (_label, attributes) => {
+      globalThis.fetch = vi.fn().mockResolvedValue(Response.json({ data: { attributes } }))
+      const provider = new VirusTotalAntivirusProvider('test-api-key')
+
+      const result = await provider.scan(new Uint8Array([1, 2, 3]), 'test.pdf')
+
+      expect(result.status).toBe('unknown')
+    })
+
+    it.each([204, 401, 403, 429, 500, 503])('reports a %i answer as error after a single lookup', async (status) => {
+      const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status }))
+      globalThis.fetch = fetchSpy
+      const provider = new VirusTotalAntivirusProvider('test-api-key')
+
+      const result = await provider.scan(new Uint8Array([1, 2, 3]), 'test.pdf')
+
+      expect(result.status).toBe('error')
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports a 200 answer that is not JSON as error', async () => {
+      globalThis.fetch = vi.fn().mockResolvedValue(new Response('<html>blocked</html>', { status: 200 }))
+      const provider = new VirusTotalAntivirusProvider('test-api-key')
+
+      const result = await provider.scan(new Uint8Array([1, 2, 3]), 'test.pdf')
+
+      expect(result.status).toBe('error')
     })
 
     it('returns error when fetch throws', async () => {

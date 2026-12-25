@@ -20,8 +20,19 @@ export {
 } from './seeds/canonical.data'
 export type { CanonicalUser, CanonicalUserKey, CanonicalEntry, CanonicalClaims } from './seeds/canonical.data'
 
-export { provisionSeeds, resetContentTables, seedUsers, seedCanonicalEntries } from './seeds/provision'
+export { provisionSeeds, resetContentTables, seedUsers, seedCanonicalEntries, grantCustomRole } from './seeds/provision'
 export type { SeededCanonicalEntry } from './seeds/provision'
+
+export {
+  createEntryTemplateWith,
+  createEntryWith,
+  localMediaUrl,
+  resetMediaLibrary,
+  saveDraftWith,
+  setAvatar,
+  trackMediaFile,
+} from './seeds/media.provision'
+export type { TrackedMediaFile } from './seeds/media.provision'
 
 export { TEST_MFA_SECRET, seedActiveMfaEnrolment, testTotpCode } from './seeds/mfa.provision'
 

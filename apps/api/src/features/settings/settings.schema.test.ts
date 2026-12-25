@@ -5,7 +5,6 @@
 import { describe, it, expect } from 'vitest'
 import {
   changePasswordRequestSchema,
-  deleteOrphansRequestSchema,
   updateAvatarRequestSchema,
   updateNotificationPrefsRequestSchema,
   updateProfileRequestSchema,
@@ -205,27 +204,5 @@ describe('updateNotificationPrefsRequestSchema', () => {
     const result = updateNotificationPrefsRequestSchema.safeParse({ contentCreate: 'true' })
 
     expect(result.success).toBe(false)
-  })
-})
-
-describe('deleteOrphansRequestSchema', () => {
-  it.each([
-    ['no keys', []],
-    ['an empty key', ['']],
-    ['a repeated key', ['a', 'a']],
-    ['more keys than a page', Array.from({ length: 51 }, (_, index) => `key-${index}`)],
-    ['a key that is not text', [1]],
-  ])('refuses %s', (_label, keys) => {
-    const result = deleteOrphansRequestSchema.safeParse({ keys })
-
-    expect(result.success).toBe(false)
-  })
-
-  it('accepts a full page of distinct keys', () => {
-    const keys = Array.from({ length: 50 }, (_, index) => `key-${index}`)
-
-    const result = deleteOrphansRequestSchema.safeParse({ keys })
-
-    expect(result.data).toEqual({ keys })
   })
 })
