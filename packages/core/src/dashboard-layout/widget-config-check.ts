@@ -115,6 +115,7 @@ function expectedOf(issue: ZodIssue): string {
         ? `one of: ${issue.options.map(String).join(', ')}`
         : 'a non-empty string, a number, a boolean or null'
     case 'too_small':
+      if (issue.origin === 'string' && issue.minimum === 1) return 'a non-empty string'
       return `at least ${issue.minimum}${unitOf(issue.origin)}`
     case 'too_big':
       return `at most ${issue.maximum}${unitOf(issue.origin)}`

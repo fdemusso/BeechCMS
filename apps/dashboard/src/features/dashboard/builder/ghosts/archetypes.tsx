@@ -42,8 +42,8 @@ export function StatGhost({ seed, shell }: ArchetypeProps) {
         </div>
         <Skeleton className="size-10 shrink-0 rounded-lg" />
       </div>
-      <div className="mt-6 flex items-end justify-between">
-        <Skeleton className="h-3 w-28" />
+      <div className="mt-6 flex items-end justify-between gap-3">
+        {shell.tag ?? <Skeleton className="h-3 w-28" />}
         <Skeleton className="h-6 w-20" />
       </div>
     </div>
@@ -217,10 +217,11 @@ export function GalleryGhost({ shell }: ArchetypeProps) {
 // ── text, form, actions, checklist ──────────────────────────────────────────
 
 /** A note is drawn with its real text: it has no card of its own on the dashboard. */
-export function TextGhost({ seed, text, align }: ArchetypeProps) {
+export function TextGhost({ seed, text, align, shell }: ArchetypeProps) {
   if (text?.trim()) {
     return (
       <div className={cn('line-clamp-6 min-h-16 whitespace-pre-wrap p-5 text-sm text-muted-foreground', align === 'center' && 'text-center')}>
+        {shell.tag && <div className="mb-2">{shell.tag}</div>}
         {text}
       </div>
     )
@@ -228,6 +229,7 @@ export function TextGhost({ seed, text, align }: ArchetypeProps) {
   const widths = seededSeries(seed, 3, 45, 95)
   return (
     <div className="min-h-16 space-y-2 p-5">
+      {shell.tag}
       {widths.map((w, i) => <Skeleton key={i} className="h-3" style={{ width: `${w}%` }} />)}
     </div>
   )

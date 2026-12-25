@@ -50,7 +50,7 @@ describe("WidgetConfigError", () => {
   it("shows the reason in place of an invalid widget while its neighbour renders", () => {
     renderWidgets({ id: "w1", type: "core/text", config: { content: "x", align: "diagonal" } }, NEIGHBOUR)
 
-    expect(screen.getByRole("alert")).toHaveTextContent('Alignment: "diagonal" is not accepted.')
+    expect(screen.getByRole("alert")).toHaveTextContent('Alignment: “diagonal” is not accepted.')
     expect(screen.getByText("Still here")).toBeInTheDocument()
   })
 
@@ -65,6 +65,6 @@ describe("WidgetConfigError", () => {
 
     const alert = await screen.findByRole("alert")
 
-    expect(alert).toHaveTextContent('Column: "gone" is not a field of this content type.')
+    expect(alert).toHaveTextContent('Column: “gone” is not a field of this content type.')
   })
 })

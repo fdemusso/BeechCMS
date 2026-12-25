@@ -511,9 +511,9 @@
         "unknown_type": "Questo tipo di widget non esiste.",
         "unknown_option": "{{option}}: questo widget non ha questa opzione.",
         "missing_option": "{{option}}: manca un valore.",
-        "invalid_value": "{{option}}: {{received}} non è un valore accettato.",
-        "unknown_column": "{{option}}: {{received}} non è un campo di questo tipo di contenuto.",
-        "unusable_column": "{{option}}: il campo {{received}} non può essere usato qui."
+        "invalid_value": "{{option}}: «{{received}}» non è un valore accettato.",
+        "unknown_column": "{{option}}: «{{received}}» non è un campo di questo tipo di contenuto.",
+        "unusable_column": "{{option}}: il campo «{{received}}» non può essere usato qui."
       }
     }
   },

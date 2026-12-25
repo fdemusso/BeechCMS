@@ -511,9 +511,9 @@
         "unknown_type": "Diesen Widget-Typ gibt es nicht.",
         "unknown_option": "{{option}}: Dieses Widget hat keine solche Option.",
         "missing_option": "{{option}}: Ein Wert fehlt.",
-        "invalid_value": "{{option}}: {{received}} ist nicht zulässig.",
-        "unknown_column": "{{option}}: {{received}} ist kein Feld dieses Inhaltstyps.",
-        "unusable_column": "{{option}}: Das Feld {{received}} kann hier nicht verwendet werden."
+        "invalid_value": "{{option}}: „{{received}}“ ist nicht zulässig.",
+        "unknown_column": "{{option}}: „{{received}}“ ist kein Feld dieses Inhaltstyps.",
+        "unusable_column": "{{option}}: Das Feld „{{received}}“ kann hier nicht verwendet werden."
       }
     }
   },

@@ -48,7 +48,8 @@ export function widgetIssueText(issue: WidgetConfigIssue, t: TFunction): string 
   const labelKey = OPTION_LABEL_KEYS[issue.option.replace(/\.\d+$/, "")]
   const text = t(`dashboard.widgetConfig.issues.${issue.code}`, {
     option: labelKey ? t(labelKey) : issue.option,
-    received: issue.received,
+    // The texts carry their own quotation marks.
+    received: issue.received.replace(/^"(.*)"$/, "$1"),
   })
   if (!issue.suggestion) return text
   return `${text} ${t("dashboard.widgetConfig.didYouMean", { suggestion: issue.suggestion })}`

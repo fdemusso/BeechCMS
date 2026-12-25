@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from "vitest"
 import { render, screen } from "@testing-library/react"
-import type { DashboardWidgetInstance } from "@beechcms/core"
+import { CORE_WIDGET_CONTRACTS, isCoreWidgetAvailable, type DashboardWidgetInstance } from "@beechcms/core"
 import "@/features/dashboard/registry/builtin-widgets"
 import { WidgetGhost } from "@/features/dashboard/builder/ghosts/widget-ghost"
 import { pieShares, seededSeries } from "@/features/dashboard/builder/ghosts/ghost-utils"
@@ -81,6 +81,12 @@ describe("WidgetGhost", () => {
     render(<WidgetGhost widget={widget({ type: "core/data-table", config: { seedSlug: "" } })} status={status} />)
 
     expect(screen.getByText(label)).toBeInTheDocument()
+  })
+
+  it.each(Object.keys(CORE_WIDGET_CONTRACTS).filter(isCoreWidgetAvailable))("shows the tag of a broken %s", (type) => {
+    render(<WidgetGhost widget={widget({ type })} status="invalid" />)
+
+    expect(screen.getByText("Not configured correctly")).toBeInTheDocument()
   })
 
   it("draws a note with its real text", () => {
