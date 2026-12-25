@@ -2,13 +2,13 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { useSortable } from "@dnd-kit/sortable"
 import { CSS } from "@dnd-kit/utilities"
 import { SortV as GripVertical, Trash2 } from '@/components/icons'
 import type { Branch } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
+import { useLatestRef } from "@/hooks/use-latest-ref"
 import type { FieldLocalization } from "../../types"
 import { SubFieldList } from "../sub-field-list"
 import { withSubFieldValue } from "../sub-field-value"
@@ -54,11 +54,10 @@ export function GenericItemRow({ id, subBranches, value, onChange, onRemove, dis
 
   // Patch a single sub-field alias, preserving the rest of the record. The merge starts from the latest
   // record, not the render-time one, so an async sub-field (file upload) cannot overwrite later edits.
-  const latest = useRef(value)
-  latest.current = value
+  const latestRef = useLatestRef(value)
   function setField(alias: string, fieldValue: unknown) {
-    latest.current = withSubFieldValue(subBranches, latest.current, alias, fieldValue, localization)
-    onChange(latest.current)
+    latestRef.current = withSubFieldValue(subBranches, latestRef.current, alias, fieldValue, localization)
+    onChange(latestRef.current)
   }
 
   return (

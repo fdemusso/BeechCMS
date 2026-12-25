@@ -2,8 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useRef } from "react"
 import { useTranslation } from "react-i18next"
+import { useLatestRef } from "@/hooks/use-latest-ref"
 import type { FieldEditProps } from "../types"
 import { SubFieldList } from "./sub-field-list"
 import { withSubFieldValue } from "./sub-field-value"
@@ -23,13 +23,12 @@ export function GroupEdit({ branch, value, onChange, errors, disabled, readOnly,
   const subFields = branch.fields ?? []
   // A sub-field's handler may fire after an async step (a file upload); merging into the render-time
   // object would drop whatever was typed meanwhile, so the merge starts from the latest value.
-  const latest = useRef(current)
-  latest.current = current
+  const latestRef = useLatestRef(current)
 
   function setSubField(alias: string, next: unknown) {
     // `localization` is this render's: a late callback writes its own language onto the latest value.
-    latest.current = withSubFieldValue(subFields, latest.current, alias, next, localization)
-    onChange(latest.current)
+    latestRef.current = withSubFieldValue(subFields, latestRef.current, alias, next, localization)
+    onChange(latestRef.current)
   }
 
   return (

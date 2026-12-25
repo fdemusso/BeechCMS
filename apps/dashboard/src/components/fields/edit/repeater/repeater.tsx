@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import {
   DndContext,
@@ -16,6 +16,7 @@ import { SortableContext, verticalListSortingStrategy, arrayMove } from "@dnd-ki
 import { Plus } from '@/components/icons'
 import type { Branch, Seed } from "@beechcms/core"
 import { Button } from "@/components/ui/button"
+import { useLatestRef } from "@/hooks/use-latest-ref"
 import type { FieldEditProps } from "../../types"
 import { BranchItemRow } from "./repeater-branch-item"
 import { GenericItemRow } from "./repeater-generic-item"
@@ -90,17 +91,16 @@ export function FieldEditRepeater({ branch, value, onChange, errors, disabled, r
   const canRemove = items.length > minItems
 
   // Row handlers can fire after an async step (file upload); they must patch the latest list, not the render-time one.
-  const latestItems = useRef(items)
-  latestItems.current = items
+  const latestItemsRef = useLatestRef(items)
 
   // Addressed by row key, not index: the row may have moved, or be gone, since the handler was created.
   function update(key: string, next: unknown) {
-    const index = latestItems.current.findIndex((item, i) => keyOf(item, i) === key)
+    const index = latestItemsRef.current.findIndex((item, i) => keyOf(item, i) === key)
     if (index === -1) return
     if (itemKind !== "branch" && typeof next === "object" && next !== null) rowKeys.set(next, key)
-    const copy = latestItems.current.slice()
+    const copy = latestItemsRef.current.slice()
     copy[index] = next
-    latestItems.current = copy
+    latestItemsRef.current = copy
     onChange(copy)
   }
   function remove(index: number) {
