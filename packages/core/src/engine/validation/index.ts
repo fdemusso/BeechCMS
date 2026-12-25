@@ -10,6 +10,7 @@ import { isEffectivelyEmpty } from './emptiness.js'
 import { isPlainObject } from './primitives.js'
 import { isPartialCompositeWrite } from './schema-builders.js'
 import { mintRowIds } from './repeater-rows.js'
+import { withBranchDefaults } from './field-constraints.js'
 
 export { isEffectivelyEmpty }
 
@@ -17,6 +18,15 @@ export { isEffectivelyEmpty }
 export { MAX_ASSET_LIST_ITEMS, resolveFileOptions } from './file-branch.js'
 
 export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
+
+export {
+  PATTERN_MAX_SOURCE_LENGTH,
+  PATTERN_DEFAULT_MAX_LENGTH,
+  UNIQUE_BRANCH_TYPES,
+  DEFAULT_BRANCH_TYPES,
+  compileTextPattern,
+  withBranchDefaults,
+} from './field-constraints.js'
 
 // Re-export the composite-branch vocabulary so dashboard and API share one definition.
 export {
@@ -92,6 +102,12 @@ export interface ValidateSeedPayloadOptions {
    * contract. `requiredOnCreate` / `requiredOnUpdate` then check the default locale only.
    */
   localeConfig?: LocaleConfig
+  /**
+   * Fills absent fields with their `Branch.default`. Set it only where an entry is being created:
+   * checking a partial set of values must not invent the others.
+   * @default false
+   */
+  applyDefaults?: boolean
 }
 
 /**
@@ -450,7 +466,10 @@ export function validateAndSanitizeSeedPayload(
     localeConfig: options.localeConfig,
   }
 
-  const { filtered, unknown: preUnknown, details: preDetails } = splitUnknownAliases(seed, payload)
+  const sent = splitUnknownAliases(seed, payload)
+  const { unknown: preUnknown, details: preDetails } = sent
+  const input = options.applyDefaults ? withBranchDefaults(seed.branches, payload) : payload
+  const filtered = options.applyDefaults ? withBranchDefaults(seed.branches, sent.filtered) : sent.filtered
 
   const schema = compileSeedSchema(seed, resolved)
   const parsed = schema.safeParse(filtered)
@@ -477,12 +496,14 @@ export function validateAndSanitizeSeedPayload(
 
   let requiredFieldsMissing: string[] = []
   if (resolved.enforceRequiredFields) {
-    const requiredOutcome = detectMissingRequired(seed, payload, filtered, data, parsed.success, resolved)
+    const requiredOutcome = detectMissingRequired(seed, input, filtered, data, parsed.success, resolved)
     requiredFieldsMissing = requiredOutcome.missing
     accumulatedDetails.push(...requiredOutcome.details)
   }
 
-  if (resolved.requireAtLeastOneValidField && Object.keys(data).length === 0) {
+  // Defaults do not count: a create has to carry something the caller sent.
+  const hasSentField = Object.keys(data).some((alias) => Object.hasOwn(sent.filtered, alias))
+  if (resolved.requireAtLeastOneValidField && !hasSentField) {
     accumulatedDetails.push({
       field: 'data',
       expected: 'at-least-one-valid-field',

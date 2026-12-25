@@ -137,6 +137,8 @@ GET /api/v1/public/posts/schema
 }
 ```
 
+A branch also carries `default` and `textOptions` (`pattern`, `minLength`, `maxLength`) when the seed declares them, so a form can prefill and check the value before sending it.
+
 Branch keys specific to `tags`:
 
 | Key | Value | Present when |

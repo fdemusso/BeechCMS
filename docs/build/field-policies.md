@@ -18,6 +18,7 @@ policies?: {
   filter?: boolean
   sort?: boolean
   search?: boolean
+  unique?: boolean
 }
 ```
 
@@ -33,9 +34,20 @@ policies?: {
 | `filter` | `boolean` | `false` | Generates a dedicated B-tree index (`idx_{seed}_{alias}`) in D1 for fast SQL `WHERE` queries. |
 | `sort` | `boolean` | `false` | When `true`, enables SQL `ORDER BY` operations on this column. |
 | `search` | `boolean` | `false` | Includes this field in SQLite FTS5 full-text indexing and search ranking. |
+| `unique` | `boolean` | `false` | No two active entries may hold the same value. See [Unique fields](#unique-fields). |
 
 > [!NOTE]
-> Custom branches do not support a `unique` policy in D1 (only the system `slug` carries a `UNIQUE` constraint). For full public read isolation, combine `public: false` with `classification: 'internal'` or `classification: 'confidential'`. Note that `classification: 'confidential'` automatically implies storage `'encrypt'`.
+> For full public read isolation, combine `public: false` with `classification: 'internal'` or `classification: 'confidential'`. Note that `classification: 'confidential'` automatically implies storage `'encrypt'`.
+
+### Unique fields
+
+`unique: true` creates a partial unique index on the column, so the rule holds for every write path, scripts and hooks included.
+
+- **Allowed on** top-level `text`, `number`, `date` and single `relation` fields. Not on localized fields. An encrypted field is checked through its blind index, so it cannot set `filter: false`.
+- **Exact comparison**: `ab123cd` and `AB123CD` are two values. Restrict the case with `textOptions.pattern` when it matters.
+- **Empty values** (`null`, `''`) never collide. **Trashed entries** release their value; restoring one whose value was taken meanwhile is refused.
+- **Conflicts** answer `409 content-unique-conflict` with the field in `errors[]`. On a public form this tells the sender that the value is already registered: do not mark a field unique on an anonymous form when that fact is sensitive.
+- **Existing data**: turning it on while active entries share a value is refused with `422 unique-violates-existing-data`. Turning it off drops the index.
 
 ---
 

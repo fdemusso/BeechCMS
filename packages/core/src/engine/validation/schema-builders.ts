@@ -19,6 +19,7 @@ import { isEffectivelyEmpty } from './emptiness.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { sanitizeRichtext } from './richtext-sanitizer.js'
+import { textConstraintViolation } from './field-constraints.js'
 import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { REPEATER_ROW_ID_KEY, REPEATER_ROW_ID_RE } from './repeater-rows.js'
 import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFileCandidate } from './file-branch.js'
@@ -86,12 +87,17 @@ function withEmptyPreprocessing<T extends z.ZodTypeAny>(schema: T, allowNull: bo
  * @param allowNull - Whether null values are allowed.
  * @returns The compiled text schema.
  */
-function textSchema(options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny {
+function textSchema(branch: Branch, options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny {
+  const constraints = branch.textOptions
   const inner = z
     .string()
     .transform((value) => cleanString(value))
-    .refine((value) => byteLength(value) <= options.maxTextLength, {
-      message: `Expected string(max:${options.maxTextLength})`,
+    .superRefine((value, ctx) => {
+      // The global cap goes first: nothing longer may reach the pattern.
+      const violation = byteLength(value) > options.maxTextLength
+        ? `string(max:${options.maxTextLength})`
+        : constraints && textConstraintViolation(value, constraints)
+      if (violation) ctx.addIssue({ code: 'custom', message: `Expected ${violation}` })
     })
   return withNullable(inner, allowNull)
 }
@@ -557,7 +563,7 @@ function groupSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
 
 /** Mapping of branch types to their respective schema compilation functions. */
 const BRANCH_SCHEMA_BUILDERS: Record<string, (branch: Branch, options: ResolvedOptions) => z.ZodTypeAny> = {
-  text: (_branch, options) => textSchema(options, options.allowNull),
+  text: (branch, options) => textSchema(branch, options, options.allowNull),
   richtext: (_branch, options) => richtextSchema(options, options.allowNull),
   number: (branch, options) => numberSchema(branch, options.allowNull),
   boolean: (_branch, options) => booleanSchema(options.allowNull),

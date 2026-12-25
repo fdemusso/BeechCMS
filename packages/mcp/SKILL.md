@@ -126,6 +126,7 @@ Never conclude that BeechCMS lacks validation rules, atomic stock/counter update
 
 | Need | Mechanism | Deploy needed? |
 |---|---|---|
+| One field: unique value, default, pattern or length | **Schema branch**: `policies.unique`, `default`, `textOptions: { pattern, minLength, maxLength }` | No (`beech_schema_apply`) |
 | Cross-field validation (`422` + `errors[]`), derived fields, pre-write aborts | **Lifecycle hooks**: `createBeechApp({ hooks })` (`beforeCreate`, `beforeUpdate`, `beforeDelete`, `after*`) + `HookValidationError` | Yes (code in `hooks.ts` -> `worker.ts`) |
 | Atomic `field ± n` counters with `min`/`max` guard (stock, balances) | `ctx.repository.mutateField(seed, id, field, op, { min, max })` in a hook or `customRoutes` | Yes |
 | Multi-seed atomic writes (`create` / `update` / `mutateField`) | `ctx.repository.runBatch([...])` in a hook or `customRoutes` | Yes |

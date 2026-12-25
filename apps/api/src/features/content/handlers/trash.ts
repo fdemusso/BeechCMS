@@ -12,7 +12,7 @@ import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 import { parsePositiveInt } from '../../../shared/utils/query-utils'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
-import { publicProblem } from '../../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { logContentActivity, dispatchContentAutomation, handleContentDatabaseError } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
@@ -126,7 +126,9 @@ export async function bulkRestoreHandler(context: BulkIdsContext<'/:slug/trash/b
 
   const failedProblems = failed.map(({ id, reason }) => ({
     id,
-    problem: { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-restore-error', detail: reason },
+    problem: reason.startsWith('unique-conflict:')
+      ? uniqueConflictProblem(reason.slice('unique-conflict:'.length))
+      : { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-restore-error', detail: reason },
   }))
 
   return context.json({ succeeded, failed: failedProblems }, 200)

@@ -2355,7 +2355,21 @@
       "localizedBlockedClassification": "I campi riservati e ristretti sono salvati cifrati o come hash, quindi non possono essere localizzati.",
       "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo.",
       "localizedDisableWarningSubField": "Le traduzioni esistenti restano salvate. Un contenuto che le contiene non si può salvare finché non sostituisci il valore di questo sotto-campo o riattivi la localizzazione.",
-      "localizedSubFields": "Sotto-campi localizzati"
+      "localizedSubFields": "Sotto-campi localizzati",
+      "unique": {
+        "label": "Univoco",
+        "hint": "Due contenuti attivi non possono avere lo stesso valore."
+      },
+      "defaultValue": {
+        "label": "Valore predefinito",
+        "none": "Nessuno",
+        "true": "Sì",
+        "false": "No"
+      },
+      "textOptions": "Opzioni di testo",
+      "minLength": "Lunghezza minima",
+      "maxLength": "Lunghezza massima",
+      "pattern": "Schema (espressione regolare)"
     },
     "policies": {
       "classification": "Classificazione dati",

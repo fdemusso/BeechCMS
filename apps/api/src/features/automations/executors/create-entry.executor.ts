@@ -34,6 +34,7 @@ export async function executeCreateEntry(
     requireAtLeastOneValidField: true,
     enforceRequiredFields: false,
     idGenerator,
+    applyDefaults: true,
   })
   if (validation.dangerousFields.length > 0) {
     throw new Error(`create_entry: seed '${action.seed_slug}' received dangerous content and was rejected`)

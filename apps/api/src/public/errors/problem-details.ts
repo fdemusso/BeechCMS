@@ -171,3 +171,18 @@ export function timeTrapNotConfiguredProblem(c: Context): Response {
     detail: 'Time-Trap is not configured. Set PUBLIC_TIME_TRAP_SECRET (wrangler secret or .dev.vars).',
   })
 }
+
+/**
+ * 409 body for a `policies.unique` violation. It names the field and never the value: anonymous callers get
+ * this answer too.
+ */
+export function uniqueConflictProblem(field: string) {
+  const message = `Another entry already has this value for '${field}'.`
+  return {
+    type: 'content-unique-conflict',
+    title: 'Conflict',
+    status: 409 as const,
+    detail: message,
+    errors: [{ field, expected: 'unique', received: 'duplicate', message }],
+  }
+}

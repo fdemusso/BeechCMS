@@ -18,8 +18,9 @@ import {
   ambiguousRowIssues,
   resolveClassification,
   type Seed,
+  UniqueConflictError,
 } from '@beechcms/core'
-import { publicProblem } from '../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../public/errors/problem-details'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { applyVisibility } from '../../shared/policies/apply-policies'
 import { AppEnv } from '../../types'
@@ -273,6 +274,9 @@ const draftApp = new Hono<AppEnv>()
             'The live entry was modified after this draft was created. Discard the draft and ' +
             're-open the entry to start from the current version.',
         })
+      }
+      if (err instanceof UniqueConflictError) {
+        return publicProblem(context, uniqueConflictProblem(err.field))
       }
       if (err instanceof EntryNotFoundError) {
         return publicProblem(context, {

@@ -96,6 +96,7 @@ A warning about a custom widget means the server did not check its options.
 
 Do not assume BeechCMS lacks cross-field validation, atomic counters, computed fields, or custom endpoints (\`beech_docs_search "business rules"\` or \`beechcms-docs://build/business-rules.md\`):
 
+- **Single-field rules need no code**: set \`policies.unique\`, \`default\` or \`textOptions: { pattern, minLength, maxLength }\` on the branch with \`beech_schema_apply\`.
 - **Lifecycle hooks** (\`createBeechApp({ hooks })\` in \`hooks.ts\` -> \`worker.ts\`, scaffold with \`npx beech hooks init\`): use \`beforeCreate\` / \`beforeUpdate\` / \`beforeDelete\` and \`HookValidationError\` (maps to \`422\` with \`errors[]\`) for cross-field rules and derived fields. Always filter by \`ctx.seed.slug\` (\`BeechHooks\` is global). \`after*\` hooks run post-commit with **no rollback** on D1.
 - **Atomic counters & multi-seed batches**: use \`ctx.repository.mutateField(seed, id, field, { type: 'increment' | 'decrement', value }, { min, max })\` for race-safe stock/balances, and \`ctx.repository.runBatch([...])\` for multi-seed atomic D1 batches. Both bypass document-level hooks.
 - **Custom endpoints & queues**: use \`createBeechApp({ customRoutes, jobs })\` when logic needs its own route or async queue job.
