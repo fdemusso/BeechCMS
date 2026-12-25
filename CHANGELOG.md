@@ -4,6 +4,7 @@
 
 ### Added
 
+- Client SDK: `.latest(n)` on the fluent builder, and `.listAll()`, which reads every page past the 100-entry limit of one request.
 - A **Media library** page: folders, search, an **All files** view, an **Unused** filter, upload, rename, move and delete. The details of a file list where it is used: entries (also drafts and trash, and files inside `group` and `repeater` fields), entry templates and avatars.
 - `file` fields offer **Choose from library**, also inside a group or a repeater row.
 - Five global media permissions: `media:read`, `media:upload`, `media:organize`, `media:delete` and `media:delete_any`. The migration gives each role the ones that match what it could already do. See [Roles and permissions](/manage/roles-permissions).
@@ -11,6 +12,7 @@
 
 ### Changed
 
+- Client SDK: with a typed registry, `.where()` no longer compiles with a field name that is neither a key of the row nor a system column. The server ignored such a condition, so the query was not filtered by it.
 - Deleting a file that is still in use asks for confirmation. `DELETE /api/upload/:key` has no confirmation and answers `409 media_file_in_use`.
 - `GET /stats/media-library` and `GET /stats/unused-media` are removed: use `GET /api/media-library/files`, with `unused=true` for the files nothing uses.
 
