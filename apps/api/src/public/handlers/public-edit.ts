@@ -2,12 +2,12 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues } from '@beechcms/core'
+import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, UniqueConflictError } from '@beechcms/core'
 import type { LocaleConfig, Seed, ValidationDetail } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail } from '../errors/problem-details'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, uniqueConflictProblem } from '../errors/problem-details'
 import { slugify } from '../utils/slug-utils'
 import { sanitizePublicPayload } from '../validation/sanitize'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
@@ -285,6 +285,9 @@ export async function publicEditHandler(context: PublicCtx) {
       meta: { seed: seedSlug },
     }, 200)
   } catch (error) {
+    if (error instanceof UniqueConflictError) {
+      return publicProblem(context, uniqueConflictProblem(error.field))
+    }
     if (error instanceof EntryConflictError) {
       return publicProblem(context, { type: 'entry-update-conflict', title: 'Conflict', status: 409, detail: `Entry '${id}' was modified concurrently. Re-read it and retry.` })
     }

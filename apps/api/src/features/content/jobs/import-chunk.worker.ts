@@ -8,6 +8,7 @@ import {
   EntryNotFoundError,
   LineReader,
   SlugConflictError,
+  UniqueConflictError,
   fromCsvCells,
   mergeLocalizedFields,
   parseNdjsonLine,
@@ -206,6 +207,7 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
         enforceRequiredFields: true,
         idGenerator: context.idGenerator,
         localeConfig,
+        applyDefaults: true,
       })
 
       if (validation.dangerousFields.length > 0) {
@@ -237,6 +239,8 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
     } catch (error) {
       if (error instanceof SlugConflictError) {
         newErrors.push({ row: rowNumber, code: 'duplicate_slug', message: error.message })
+      } else if (error instanceof UniqueConflictError) {
+        newErrors.push({ row: rowNumber, code: 'duplicate_value', field: error.field, message: `Another entry already has this value for '${error.field}'.` })
       } else {
         newErrors.push({ row: rowNumber, code: 'insert_failed', message: error instanceof Error ? error.message : String(error) })
       }

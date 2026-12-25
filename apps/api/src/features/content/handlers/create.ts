@@ -74,6 +74,7 @@ export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Re
     enforceRequiredFields: true,
     idGenerator: context.get('idGenerator'),
     localeConfig,
+    applyDefaults: true,
   })
 
   if (validation.dangerousFields.length > 0) {

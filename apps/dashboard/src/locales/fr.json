@@ -2399,7 +2399,21 @@
       "localizedBlockedClassification": "Les champs confidentiels et restreints sont stockés chiffrés ou hachés : ils ne peuvent donc pas être localisés.",
       "localizedDisableWarning": "Les traductions existantes restent stockées. Tant que vous ne réactivez pas la localisation, ce champ les affiche comme texte brut.",
       "localizedDisableWarningSubField": "Les traductions existantes restent stockées. Une entrée qui en contient ne peut pas être enregistrée tant que vous n'avez pas remplacé la valeur de ce sous-champ ou réactivé la localisation.",
-      "localizedSubFields": "Sous-champs localisés"
+      "localizedSubFields": "Sous-champs localisés",
+      "unique": {
+        "label": "Unique",
+        "hint": "Deux entrées actives ne peuvent pas avoir la même valeur."
+      },
+      "defaultValue": {
+        "label": "Valeur par défaut",
+        "none": "Aucune",
+        "true": "Oui",
+        "false": "Non"
+      },
+      "textOptions": "Options de texte",
+      "minLength": "Longueur minimale",
+      "maxLength": "Longueur maximale",
+      "pattern": "Motif (expression régulière)"
     },
     "policies": {
       "classification": "Classification des données",

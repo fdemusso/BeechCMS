@@ -53,6 +53,16 @@ export class SlugConflictError extends RepositoryError {
 }
 
 /**
+ * Thrown when a write would give a `policies.unique` field a value another active entry holds.
+ */
+export class UniqueConflictError extends RepositoryError {
+  constructor(message: string, readonly field: string) {
+    super(message)
+    this.name = 'UniqueConflictError'
+  }
+}
+
+/**
  * Thrown by publishDraft when a non-null relation value points to a missing
  * target row. Mapped to 422 Unprocessable Entity by the API problem-mapper.
  */

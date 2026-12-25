@@ -14,6 +14,7 @@ import {
   EntryNotFoundError,
   NoOpQueueService,
   SlugConflictError,
+  UniqueConflictError,
   MAX_JOB_ERROR_SAMPLES,
   SystemIdGenerator,
   type BeechBucket,
@@ -301,6 +302,22 @@ describe('contentImportChunkJob', () => {
     expect(job[IMPORT_JOB_FIELDS.insertedRows]).toBe(1)
     expect(job[IMPORT_JOB_FIELDS.failedRows]).toBe(1)
     expect(job[IMPORT_JOB_FIELDS.errorReport]).toMatchObject([{ code: 'duplicate_slug' }])
+  })
+
+  it('a UniqueConflictError from repository.create is reported as duplicate_value on its field', async () => {
+    const { context, repository, tables } = buildContext({ bodyText: '{"title":"A"}\n' })
+    await seedJobRow(repository)
+    const create = repository.create.bind(repository)
+    repository.create = async (seed, ...rest) => {
+      if (seed.slug === 'posts') throw new UniqueConflictError('taken', 'title')
+      return create(seed, ...rest)
+    }
+
+    await contentImportChunkJob({ jobId: 'job-1' }, context)
+
+    const job = getRow(tables, IMPORT_JOBS_SLUG, 'job-1')
+    expect(job[IMPORT_JOB_FIELDS.failedRows]).toBe(1)
+    expect(job[IMPORT_JOB_FIELDS.errorReport]).toMatchObject([{ code: 'duplicate_value', field: 'title' }])
   })
 
   it('a malformed NDJSON line is counted failed and the following valid line still inserts', async () => {

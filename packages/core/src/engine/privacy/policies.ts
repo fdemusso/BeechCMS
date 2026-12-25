@@ -102,7 +102,8 @@ export function resolveClassification(branch: Branch): ResolvedClassification {
  * @param branch - The seed branch definition to inspect.
  * @returns Complete required policies object for the branch.
  */
-export function resolvePolicies(branch: Branch): Required<NonNullable<Branch['policies']>> {
+// `unique` is left out: it is a storage constraint with no default to resolve, read from the branch itself.
+export function resolvePolicies(branch: Branch): Required<Omit<NonNullable<Branch['policies']>, 'unique'>> {
   const resolved = resolveClassification(branch)
   const isComposite = isCompositeBranch(branch)
   const isEncryptedOrHashed = resolved.storage !== 'plain'

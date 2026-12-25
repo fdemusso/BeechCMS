@@ -11,6 +11,7 @@ import { sortSeedsByDependencies } from './seed-registry.js'
 import { isImageMediaBranch } from '../../dashboard-layout/seed-layout.js'
 import { isCompositeBranch, SUBFIELD_DISALLOWED_TYPES } from '../validation/composite-branch.js'
 import { tagOptionsIssues } from './tag-options.js'
+import { fieldConstraintIssues } from './field-constraint-rules.js'
 import { SQL_RESERVED_WORDS } from '../sql-reserved-words.js'
 import { DEFAULT_DASHBOARD_ICON, closestDashboardIconNames, isDashboardIconName } from './dashboard-icons.js'
 
@@ -439,6 +440,12 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
   // ── Fatal 18: tags options / cardinality ───────────────────────────────────
   for (const seed of seeds) {
     const messages = seed.branches.flatMap(branch => tagOptionsIssues(branch))
+    if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
+  }
+
+  // ── Fatal 20: unique / default / textOptions ───────────────────────────────
+  for (const seed of seeds) {
+    const messages = fieldConstraintIssues(seed)
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
 

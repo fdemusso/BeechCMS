@@ -54,6 +54,8 @@ publicApp.get('/:seed/schema', (c) => {
         multiple: branch.type === 'tags' ? !isSingleChoiceTags(branch) : undefined,
         helpText: typeof rawBranch.helpText === 'string' ? rawBranch.helpText : undefined,
         requiredOnCreate: branch.requiredOnCreate ?? false,
+        default: branch.default,
+        textOptions: branch.textOptions,
         policies: {
           classification: resolveClassification(branch).classification,
           public: branch.policies?.public ?? true,

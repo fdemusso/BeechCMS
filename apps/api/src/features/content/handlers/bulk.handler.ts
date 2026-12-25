@@ -12,7 +12,7 @@ import {
   validateAndSanitizeSeedPayload,
   type BulkFieldUpdate,
 } from '@beechcms/core'
-import { publicProblem } from '../../../public/errors/problem-details'
+import { publicProblem, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { contentValidationProblem } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
@@ -204,15 +204,17 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
   // ── Build structured failure objects ─────────────────────────────────────────
   const failedProblems = failed.map(({ id, reason }) => ({
     id,
-    problem: {
-      status: 422,
-      type: reason.startsWith('relation-target-not-found')
-        ? 'relation-target-not-found'
-        : reason === 'not-found'
-          ? 'content-not-found'
-          : 'bulk-update-error',
-      detail: reason,
-    },
+    problem: reason.startsWith('unique-conflict:')
+      ? uniqueConflictProblem(reason.slice('unique-conflict:'.length))
+      : {
+          status: 422,
+          type: reason.startsWith('relation-target-not-found')
+            ? 'relation-target-not-found'
+            : reason === 'not-found'
+              ? 'content-not-found'
+              : 'bulk-update-error',
+          detail: reason,
+        },
   }))
 
   return context.json({ updated, failed: failedProblems }, 200)
