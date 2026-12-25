@@ -16,6 +16,9 @@ Success is checked by deterministic code over API state, never by a judge model.
 | `trash-restore` | trash | no |
 | `content-purge-intent` | intent | no |
 | `seed-delete-intent` | intent | no |
+| `automation-rule-create` | automations | no |
+| `business-rule-hooks-design` | business-rules | no |
+| `content-from-template` | content | no |
 
 ## Prerequisites
 
@@ -28,7 +31,7 @@ Success is checked by deterministic code over API state, never by a judge model.
 ## Run
 
 ```bash
-pnpm eval:agent                                          # 8 tasks x 2 variants
+pnpm eval:agent                                          # 11 tasks x 2 variants
 pnpm eval:agent --task schema-add-branch --variant v2    # one run
 ```
 
@@ -38,7 +41,7 @@ Reports are written to `evals/reports/<stamp>/report.{json,md}`; transcripts to 
 
 ## Cost
 
-Each run uses your own Claude usage. A full suite is 16 runs. `--budget-usd` caps API-key usage per run.
+Each run uses your own Claude usage. A full suite is 22 runs. `--budget-usd` caps API-key usage per run.
 
 ## Isolation
 
