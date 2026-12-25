@@ -9,14 +9,15 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { RowVertical as Rows3, Eye, EyeOff, Check, Layout as LayoutIcon, SliderHorizontal } from "@/components/icons"
+import { RowVertical as Rows3, Eye, Layout as LayoutIcon, SliderHorizontal } from "@/components/icons"
 import type { ViewSettingsSectionProps } from "@/features/shared"
 
 /** The Kanban View Type's own settings-menu items (axis group-by, visible columns, card display and layout). The menu hosts them in its "Layout & style" group. */
@@ -36,8 +37,28 @@ export function KanbanSettingsSection({ seed, layout, onClose, onOpenConfigDialo
   const wrapTitle = layout.kanban.wrapTitle ?? true
   const showFieldLabels = layout.kanban.showFieldLabels ?? true
   const patch = (next: Partial<typeof layout.kanban>) => layout.setKanban({ ...layout.kanban, ...next })
-  // Checkbox items toggle in place: the menu stays open so several options can be set in one visit.
+  // Display options apply in place: the menu stays open so several can be set in one visit.
   const keepOpen = (event: Event) => event.preventDefault()
+  // A new axis has its own columns, so the sort and the hidden columns of the old one do not carry over.
+  const selectAxis = (axisBranchId: string) => {
+    patch({
+      axisBranchId,
+      sort: null,
+      hiddenColumnValues: [],
+      collapsedColumnValues: layout.kanban.collapsedColumnValues ?? [],
+    })
+    onClose()
+  }
+  const setColumnVisible = (value: string, visible: boolean) => {
+    const hidden = new Set(hiddenColumnValues)
+    if (visible) hidden.delete(value)
+    else hidden.add(value)
+    patch({
+      sort: null,
+      hiddenColumnValues: [...hidden],
+      collapsedColumnValues: layout.kanban.collapsedColumnValues ?? [],
+    })
+  }
 
   return (
     <>
@@ -47,37 +68,15 @@ export function KanbanSettingsSection({ seed, layout, onClose, onOpenConfigDialo
           {t("toolbar.settings.groupBy")}
         </DropdownMenuSubTrigger>
         <DropdownMenuPortal>
-          <DropdownMenuSubContent className="w-64 p-2">
-            <DropdownMenuLabel className="px-0 pb-2 pt-0 text-xs font-medium text-muted-foreground">
-              {t("toolbar.settings.groupBy")}
-            </DropdownMenuLabel>
-            <div className="flex flex-col gap-1">
-              {candidates.map((c) => {
-                const isSelected = layout.kanban.axisBranchId === c.branchId
-                return (
-                  <Button
-                    key={c.branchId}
-                    type="button"
-                    variant={isSelected ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-8 w-full justify-between px-2 text-xs"
-                    onClick={() => {
-                      layout.setKanban({
-                        ...layout.kanban,
-                        axisBranchId: c.branchId,
-                        sort: null,
-                        hiddenColumnValues: [],
-                        collapsedColumnValues: layout.kanban.collapsedColumnValues ?? [],
-                      })
-                      onClose()
-                    }}
-                  >
-                    <span className="truncate">{c.label}</span>
-                    {isSelected && <Check className="size-3.5 shrink-0 text-muted-foreground" />}
-                  </Button>
-                )
-              })}
-            </div>
+          <DropdownMenuSubContent className="w-64">
+            <DropdownMenuLabel>{t("toolbar.settings.groupBy")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={layout.kanban.axisBranchId ?? ""} onValueChange={selectAxis}>
+              {candidates.map((c) => (
+                <DropdownMenuRadioItem key={c.branchId} value={c.branchId}>
+                  <span className="truncate">{c.label}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuPortal>
       </DropdownMenuSub>
@@ -89,46 +88,21 @@ export function KanbanSettingsSection({ seed, layout, onClose, onOpenConfigDialo
             {t("toolbar.settings.visibleColumns")}
           </DropdownMenuSubTrigger>
           <DropdownMenuPortal>
-            <DropdownMenuSubContent className="w-64 p-2">
-              <DropdownMenuLabel className="px-0 pb-2 pt-0 text-xs font-medium text-muted-foreground">
-                {t("toolbar.settings.columnVisibility")}
-              </DropdownMenuLabel>
-              <ScrollArea className="max-h-56 pr-2">
-                <div className="flex flex-col gap-1 py-1">
-                  {kanbanCols.filter((c) => c.value !== null).map((c) => {
-                    const isHidden = hiddenColumnValues.has(c.value!)
-                    return (
-                      <Button
-                        key={c.value}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 justify-between px-2 text-xs"
-                        onClick={() => {
-                          const hiddenSet = new Set(layout.kanban.hiddenColumnValues ?? [])
-                          if (hiddenSet.has(c.value!)) {
-                            hiddenSet.delete(c.value!)
-                          } else {
-                            hiddenSet.add(c.value!)
-                          }
-                          layout.setKanban({
-                            ...layout.kanban,
-                            sort: null,
-                            hiddenColumnValues: Array.from(hiddenSet),
-                            collapsedColumnValues: layout.kanban.collapsedColumnValues ?? [],
-                          })
-                        }}
-                      >
-                        <span className="truncate">{c.label}</span>
-                        {!isHidden ? (
-                          <Eye className="size-3.5 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <EyeOff className="size-3.5 shrink-0 text-muted-foreground" />
-                        )}
-                      </Button>
-                    )
-                  })}
-                </div>
+            <DropdownMenuSubContent className="w-64">
+              <DropdownMenuLabel>{t("toolbar.settings.columnVisibility")}</DropdownMenuLabel>
+              <ScrollArea className="max-h-56">
+                {kanbanCols.map(({ value, label }) =>
+                  value === null ? null : (
+                    <DropdownMenuCheckboxItem
+                      key={value}
+                      checked={!hiddenColumnValues.has(value)}
+                      onSelect={keepOpen}
+                      onCheckedChange={(visible) => setColumnVisible(value, visible)}
+                    >
+                      <span className="truncate">{label}</span>
+                    </DropdownMenuCheckboxItem>
+                  )
+                )}
               </ScrollArea>
             </DropdownMenuSubContent>
           </DropdownMenuPortal>
@@ -141,25 +115,22 @@ export function KanbanSettingsSection({ seed, layout, onClose, onOpenConfigDialo
           {t("toolbar.settings.kanbanCardDisplay")}
         </DropdownMenuSubTrigger>
         <DropdownMenuPortal>
-          <DropdownMenuSubContent className="w-64 p-2">
-            <DropdownMenuLabel className="px-0 pb-2 pt-0 text-xs font-medium text-muted-foreground">
-              {t("toolbar.settings.kanbanCardSize")}
-            </DropdownMenuLabel>
-            <div className="flex flex-col gap-1 pb-1">
+          <DropdownMenuSubContent className="w-64">
+            <DropdownMenuLabel>{t("toolbar.settings.kanbanCardSize")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={cardSize}>
               {(["comfortable", "compact"] as const).map((size) => (
-                <Button
+                <DropdownMenuRadioItem
                   key={size}
-                  type="button"
-                  variant={cardSize === size ? "secondary" : "ghost"}
-                  size="sm"
-                  className="h-8 w-full justify-between px-2 text-xs"
-                  onClick={() => patch({ cardSize: size })}
+                  value={size}
+                  onSelect={(event) => {
+                    keepOpen(event)
+                    patch({ cardSize: size })
+                  }}
                 >
                   <span className="truncate">{t(`toolbar.settings.kanbanCardSize_${size}`)}</span>
-                  {cardSize === size && <Check className="size-3.5 shrink-0 text-muted-foreground" />}
-                </Button>
+                </DropdownMenuRadioItem>
               ))}
-            </div>
+            </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <DropdownMenuCheckboxItem
               checked={colorColumns && !conditionalFormatsActive}

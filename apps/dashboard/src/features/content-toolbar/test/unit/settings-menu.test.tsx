@@ -4,10 +4,13 @@
 
 import { describe, it, expect, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { SettingsMenu } from "@/features/content-toolbar/toolbar-components/settings-menu"
 import type { ViewSetting } from "@/features/shared"
+
+type SettingsMenuProps = React.ComponentProps<typeof SettingsMenu>
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -21,7 +24,8 @@ function renderSettingsMenu(
     closeSettingsMenu?: () => void
     onDeleteView?: () => void
     canDeleteView?: boolean
-  } = {}
+  } = {},
+  menuProps: Partial<SettingsMenuProps> = {}
 ) {
   return render(
     <TooltipProvider>
@@ -79,10 +83,22 @@ function renderSettingsMenu(
         renderSettingsSection={overrides.renderSettingsSection}
         onDeleteView={overrides.onDeleteView}
         canDeleteView={overrides.canDeleteView}
+        {...menuProps}
       />
     </TooltipProvider>
   )
 }
+
+/** Opens a submenu from the keyboard; Radix moves the focus to its first item. */
+async function openSubmenu(name: string) {
+  screen.getByRole("menuitem", { name }).focus()
+  await userEvent.keyboard("{ArrowRight}")
+  await screen.findByRole("menu", { name })
+}
+
+const SORTABLE = [{ alias: "title", label: "Title" }, { alias: "status", label: "Status" }]
+const FILTERABLE = [{ columnId: "title", label: "Title" }, { columnId: "status", label: "Status" }]
+const TABLE_COLUMNS = [{ id: "title", label: "Title" }, { id: "status", label: "Status" }]
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -174,5 +190,83 @@ describe("SettingsMenu", () => {
     for (const separator of separators) {
       expect(separator.nextElementSibling).not.toHaveAttribute("data-slot", "dropdown-menu-separator")
     }
+  })
+
+  it.each([
+    ["the mouse", () => userEvent.click(screen.getByRole("menuitem", { name: "Status" }))],
+    ["the keyboard", () => userEvent.keyboard("{ArrowDown}{Enter}")],
+  ])("picking a filter column with %s adds its condition and closes the menu", async (_input, pick) => {
+    const props = { visibleFilterColumns: FILTERABLE, addConditionToColumn: vi.fn(), setOpenPillId: vi.fn(), closeSettingsMenu: vi.fn() }
+    renderSettingsMenu([], {}, props)
+    await openSubmenu("Filter")
+
+    await pick()
+
+    expect(props.addConditionToColumn).toHaveBeenCalledExactlyOnceWith("status")
+    expect(props.setOpenPillId).toHaveBeenCalledExactlyOnceWith("status")
+    expect(props.closeSettingsMenu).toHaveBeenCalled()
+  })
+
+  it.each([
+    ["the mouse", () => userEvent.click(screen.getByRole("menuitemradio", { name: "Status" }))],
+    ["the keyboard", () => userEvent.keyboard("{ArrowDown}{Enter}")],
+  ])("picking a sort column with %s sorts by it and keeps the menu open", async (_input, pick) => {
+    const handleSortColumnSelect = vi.fn()
+    renderSettingsMenu([], {}, { filteredSortableColumns: SORTABLE, handleSortColumnSelect })
+    await openSubmenu("Sort")
+
+    await pick()
+
+    expect(handleSortColumnSelect).toHaveBeenCalledExactlyOnceWith("status")
+    expect(screen.getByRole("menu", { name: "Sort" })).toBeInTheDocument()
+  })
+
+  it("inverting the sort order from the keyboard keeps the menu open", async () => {
+    const handleToggleSortDirection = vi.fn()
+    renderSettingsMenu([], {}, {
+      filteredSortableColumns: SORTABLE,
+      sortState: { columnId: "title", desc: true },
+      handleToggleSortDirection,
+    })
+    await openSubmenu("Sort")
+
+    await userEvent.keyboard("{Home}{Enter}")
+
+    expect(handleToggleSortDirection).toHaveBeenCalledOnce()
+    expect(screen.getByRole("menu", { name: "Sort" })).toBeInTheDocument()
+  })
+
+  it("hiding a table column from the keyboard stores it and keeps the menu open", async () => {
+    const onColumnVisibilityChange = vi.fn()
+    renderSettingsMenu(["columns"], {}, { filteredTableColumns: TABLE_COLUMNS, onColumnVisibilityChange })
+    await openSubmenu("Visible columns")
+
+    await userEvent.keyboard("{ArrowDown}{Enter}")
+
+    expect(onColumnVisibilityChange).toHaveBeenCalledExactlyOnceWith({ status: false })
+    expect(screen.getByRole("menu", { name: "Visible columns" })).toBeInTheDocument()
+  })
+
+  it("typing in a submenu search keeps the focus in the field", async () => {
+    const setFilterColumnSearchTerm = vi.fn()
+    renderSettingsMenu([], {}, { visibleFilterColumns: FILTERABLE, setFilterColumnSearchTerm })
+    await openSubmenu("Filter")
+    const search = screen.getByRole("textbox", { name: "Search column..." })
+
+    await userEvent.type(search, "s")
+
+    // The menu's own type-ahead would move the focus to "Status".
+    expect(setFilterColumnSearchTerm).toHaveBeenCalledExactlyOnceWith("s")
+    expect(search).toHaveFocus()
+  })
+
+  it("ArrowDown in a submenu search moves the focus to the first column", async () => {
+    renderSettingsMenu([], {}, { visibleFilterColumns: FILTERABLE })
+    await openSubmenu("Filter")
+    await userEvent.click(screen.getByRole("textbox", { name: "Search column..." }))
+
+    await userEvent.keyboard("{ArrowDown}")
+
+    expect(screen.getByRole("menuitem", { name: "Title" })).toHaveFocus()
   })
 })
