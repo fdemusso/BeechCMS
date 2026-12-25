@@ -1,8 +1,7 @@
 # Sprint Plan — SubfieldLocalizationServer
 
-Sprint 4 di 6 della serie `group` (`ROADMAP.md` §4). Pianificato il 2026-12-25 e rivisto lo stesso giorno: le righe del
-repeater si uniscono per `_id`, non si sostituiscono più. **In attesa:** si esegue dopo `RepeaterRowIdentity` (§3). I numeri
-di riga si riferiscono al commit `efd108dc`: ricontrollarli quando il piano torna in `output/`.
+Sprint 4 di 6 della serie `group` (`ROADMAP.md` §4). Pianificato il 2026-12-25 e ricontrollato lo stesso giorno sul codice dopo
+`RepeaterRowIdentity` (§3, completato). Branch `feature/group-field-dashboard`; i numeri di riga si riferiscono al commit `fcce0994`.
 
 ### Pre-Computation Analysis
 
@@ -16,7 +15,7 @@ di riga si riferiscono al commit `efd108dc`: ricontrollarli quando il piano torn
 | `loadLocaleConfig()` | `apps/api/src/shared/localization/locale-config.ts:14` | Cancello di tutte le scritture: se torna `undefined`, validazione, merge e risoluzione non fanno nulla. |
 | `mergeLocalizedFields()` / `resolveLocalizedFields()` | `localization.ts:199`, `:241` | Unici punti di merge in scrittura e di risoluzione in lettura. |
 | `compileSeedSchema()` | `packages/core/src/engine/validation/cache.ts:153` | Oggi unico chiamante di `localizedSchema()`. |
-| `compositeObjectSchema()` / `groupSchema()` | `packages/core/src/engine/validation/schema-builders.ts:425`, `:485` | Compilano i sotto-campi, senza conoscere la lingua. |
+| `compositeObjectSchema()` / `groupSchema()` | `packages/core/src/engine/validation/schema-builders.ts:427`, `:514` | Compilano i sotto-campi, senza conoscere la lingua. |
 
 **b) Confini toccati**
 
@@ -30,14 +29,18 @@ di riga si riferiscono al commit `efd108dc`: ricontrollarli quando il piano torn
 
 - `mergeLocalizedFields()` → `createEntry`, `updateHandler`, `publicAddHandler`, `publicEditHandler`; più
   `import-chunk.worker.ts:197` e `draft.handler.ts:189`, trovati leggendo il codice (il grafo non li collega). Le firme
-  non cambiano: create, import, draft e public add ricevono il comportamento nuovo senza essere modificati.
+  non cambiano: create, import e public add ricevono il comportamento nuovo senza essere modificati; il draft aggiunge solo il controllo sulle righe.
 - `resolveLocalizedFields()` → gli stessi, più `localizePublicEntry()` → `toFlatPublicEntry()`: letture pubbliche,
   `?include` ed echo delle scritture sono coperti dal core.
 - `localizedAliasesIn()` → guardia di versione in `update.ts:145`, `public-edit.ts:235`, `draft.handler.ts:181` ed echo in
   `public-add.ts:421`. Includendo i contenitori, tutti e quattro si estendono da soli.
-- `isGroupValueEmpty()` → anche dashboard (`display/group.tsx`, `localized-form.ts:84`, `template-values.ts`): il risultato
+- `isGroupValueEmpty()` → anche dashboard (`display/group.tsx:23`, `localized-form.ts:90`, usato da `template-values.ts`): il risultato
   cambia solo per sotto-campi localizzati, che la dashboard non crea ancora.
-- `loadLocaleConfig()` → `list.ts:111` legge una volta in più le impostazioni per i seed coinvolti. Accettato.
+- `loadLocaleConfig()` → `list.ts:184` legge una volta in più le impostazioni per i seed coinvolti. Accettato.
+- `registryUsesLocalization()` → anche `public/cache/revision-scopes.ts:40`: la chiave di cache segue le impostazioni delle lingue
+  anche quando il solo campo localizzato è un sotto-campo. È l'effetto voluto e non richiede modifiche in quel file.
+- Entry template: salvataggio (`entry-templates.ts:139`) e uso (`entry-template.ts:218`) validano con `operation: 'update'` ma
+  `allowNull: false`. Non sono modifiche parziali di un valore salvato: il Task 3 li esclude con quella condizione.
 
 **Test esistenti che asseriscono un comportamento cambiato** (l'executor può modificarli):
 
@@ -45,11 +48,27 @@ di riga si riferiscono al commit `efd108dc`: ricontrollarli quando il piano torn
 |---|---|
 | `packages/core/src/engine/seeds/seed-validation.test.ts:441` "a localized sub-field inside a group is fatal" | Diventa: accettato. |
 | `packages/core/src/engine/seeds/seed-validation.test.ts:838` "fatal: localized on a repeater sub-field of text type" | Diventa: accettato. |
-| `apps/api/src/features/seeds/test/integration/seed-localization.integration.test.ts:46` | Il caso `loc_bad_sub` usa un sotto-campo `number` localizzato (resta 422); aggiornare il titolo. |
+| `apps/api/src/features/seeds/test/integration/seed-localization.integration.test.ts:46` | Il caso `loc_bad_sub` (`:63`) usa un sotto-campo `number` localizzato (resta 422); aggiornare il titolo. |
 | `apps/api/src/features/seeds/test/integration/seed-repeater.integration.test.ts:204` | Il sotto-campo `name` passa a `type: 'number'`; il titolo dice "localized number sub-field". |
-| `packages/core/src/engine/localization/localization.test.ts:191`, `:207`, `:269`, `:284` | I quattro `describe` si spostano, invariati, in `localized-fields.test.ts` (Task 1). |
+| `packages/core/src/engine/localization/localization.test.ts:191`, `:207`, `:269`, `:284` | I quattro `describe` si spostano, invariati, in `localized-fields.test.ts` (Task 1); in `localization.test.ts` si tolgono anche i loro import (`:15`, `:16`, `:18`, `:20`) e il tipo `Seed` se resta inutilizzato. |
+| `apps/api/src/features/draft/test/integration/draft-localization.integration.test.ts:38` | Solo il seed del `beforeEach`: riceve `cover` e `gallery` (Task 8). Nessuna attesa cambia. |
+| `apps/api/src/features/content/handlers/update.test.ts:44` | Solo l'helper `put()`: accetta `seed` e `current` facoltativi, con gli attuali come default. Nessuna attesa cambia. |
 
-**Migrazioni:** `origin/devs` usa già 0052, 0053 e 0054. Questo sprint non ne crea.
+Ai file di test nominati nel Task 8 si possono aggiungere casi e fixture; le attese dei test già presenti non si toccano, salvo le
+righe di questa tabella. La ricerca di `localized: true` dentro `fields` in tutti i test del repository trova solo i quattro casi qui sopra.
+
+**Migrazioni:** il branch contiene già 0052, 0053 e 0054. Questo sprint non ne crea.
+
+**d) Scelte significative**
+
+| Scelta | Motivo |
+|---|---|
+| Le righe si uniscono per `_id`, mai per posizione. | Dopo uno spostamento la posizione assegnerebbe le traduzioni alla riga sbagliata. L'identità dello sprint 3 esiste per questo. |
+| Una scrittura senza `_id` che farebbe perdere traduzioni dà 400. | In Payload un utente segnala che, senza gli id, l'aggiornamento sovrascrive l'altra lingua ([segnalazione](https://payloadcms.com/community-help/discord/copy-document-structure-for-localizations)). Un errore esplicito costa meno di una traduzione persa. |
+| L'obbligatorietà di una modifica parziale si controlla sul valore unito. | Lo schema vede solo la parte inviata e non sa se il risultato è completo. |
+| Una traduzione predefinita che mancava già nel valore salvato non blocca la modifica. | Altrimenti, dopo un cambio della lingua predefinita, modificare una riga fallirebbe per le altre: è la regressione #439/#441 spostata nei sotto-campi. |
+| "Modifica parziale" significa `update` con `allowNull: true`. | Solo chi può cancellare modifica un valore salvato. I template validano con `allowNull: false` e restano come oggi. |
+| Un contenitore obbligatorio omesso in un update resta un errore. | È il contratto di ogni campo non localizzato; il contenitore ha anche dati non localizzati. |
 
 ### VETO Audit
 
@@ -82,39 +101,48 @@ La colonna fisica non cambia, quindi attivare o disattivare `localized` su un so
 SECTION 2 — CURRENT STATE (verified via graphify)
 ==========================================================================
 
-**Precondizione:** `RepeaterRowIdentity` completato. Ogni riga letta ha un `_id` unico nella lista e ogni scrittura validata con
-un `idGenerator` lo assegna alle righe nuove. L'allineamento a `devs` è già fatto (commit `a6c16945`).
+**Identità di riga (sprint 3, commit `373b73e6`)**
+
+- `repeater-rows.ts` esporta `REPEATER_ROW_ID_KEY` (`'_id'`), `withPositionalRowIds` e `mintRowIds`.
+- **Lettura:** `deserializeFromDb` (`serialize.ts:154`) dà un `_id` a ogni riga; quelle salvate senza ricevono `row-N`. Il valore
+  salvato che gli handler passano al merge (`findById`, `getDraft`) ha quindi sempre un `_id` per riga.
+- **Scrittura:** `validateAndSanitizeSeedPayload` genera gli `_id` mancanti **dopo** il parse (`index.ts:464`). Nei dati validati una
+  riga inviata senza `_id` non si distingue più da una con un `_id` nuovo: `ambiguousRowIssues` deve leggere il corpo grezzo.
+- `compositeObjectSchema()` ha un terzo parametro `identity`, che `repeaterSchema()` (`schema-builders.ts:487`) usa per `_id`. Non cambia.
+- `_id` ripetuto o di forma errata è già un 400; `null` e `''` valgono come assente.
 
 **Localizzazione di primo livello, il modello da estendere**
 
-- `localizedSchema()` (`schema-builders.ts:537`) accetta un valore semplice (→ lingua predefinita) o un dizionario e produce
+- `localizedSchema()` (`schema-builders.ts:566`) accetta un valore semplice (→ lingua predefinita) o un dizionario e produce
   un `LocalizedPatch`. Lo chiama solo `compileSeedSchema()` (`cache.ts:184`).
 - `applyLocalizedPatch()` (`localization.ts:172`) unisce il patch al dizionario salvato: le lingue non nominate restano, `null`
   cancella una lingua, le lingue non più registrate restano.
 - `resolveLocalizedValue()` (`localization.ts:222`): lingua richiesta → predefinita → prima salvata → `null`.
 - `asLocaleDictionary()` (`localization.ts:264`): la forma `?lang=all`.
-- `detectMissingRequired()` (`validation/index.ts:145`): l'obbligatorietà guarda la lingua predefinita; un update che non la
+- `detectMissingRequired()` (`validation/index.ts:146`): l'obbligatorietà guarda la lingua predefinita; un update che non la
   nomina la lascia com'è (correzioni #439 e #441).
 
 **Contenitori**
 
-- `compositeObjectSchema()` (`schema-builders.ts:425`) usa `schemaForBranch` per ogni sotto-campo e riceve già
-  `options.localeConfig`, che ignora. L'obbligatorietà dei sotto-campi è nel suo `superRefine` (`:443`).
-- `groupSchema()` (`:485`) trasforma un gruppo vuoto in assente tramite `isGroupValueEmpty()` (`composite-branch.ts:36`).
+- `compositeObjectSchema()` (`schema-builders.ts:427`) usa `schemaForBranch` per ogni sotto-campo e riceve già
+  `options.localeConfig`, che ignora. L'obbligatorietà dei sotto-campi è nel suo `superRefine` (`:449`).
+- `groupSchema()` (`:514`) trasforma un gruppo vuoto in assente tramite `isGroupValueEmpty()` (`composite-branch.ts:36`).
 - `buildBranchFingerprint()` (`cache.ts:97`) include già `lo` dei sotto-campi: la cache distingue gli schemi.
 - `projectBranch()` (`schema-fingerprint.ts:70`) è ricorsiva e include già `localized` dei sotto-campi: l'impronta cambia da
   sola. `SCHEMA_FINGERPRINT_VERSION` resta 2.
-- `serializeForDb`/`deserializeFromDb` (`serialize.ts:89`, `:149`) trattano il contenitore come JSON opaco: un dizionario
+- `serializeForDb`/`deserializeFromDb` (`serialize.ts:90`, `:150`) trattano il contenitore come JSON opaco: un dizionario
   annidato va e torna senza modifiche.
 
 **Superfici verificate che non richiedono codice**
 
 - **Generatore tipi:** descrive la forma piatta in una lingua, come al primo livello. Con `?lang=all` serve un cast (già documentato).
+- **Media:** la purge (`media-utils.ts:68`) cerca gli URL in modo ricorsivo dentro il valore, quindi anche nei dizionari dei
+  sotto-campi. L'indice dei file pubblici elenca i branch per tipo e non guarda `localized`.
 - **CSV:** un seed con `group` o `repeater` non è mai "piatto" (`flat-seed.ts:14`). NDJSON esporta il documento intero.
 - **Ricerca full-text:** `indexableSearchBranches()` (`ddl.ts:121`) indicizza solo `text` e `richtext` di primo livello. I
   sotto-campi non sono indicizzati: limite già scritto in `docs/build/schema-modeling.md`, da estendere alla localizzazione.
 - **Privacy:** Fatal 17 garantisce storage `plain`. Un contenitore `masked` torna `null` da `maskValue()`.
-- **Retype:** da e verso `group`/`repeater` è già 422.
+- **Retype:** da e verso `group`/`repeater` è già 422 (`seeds.destructive.ts:310`).
 
 **Contesto degli handler:** `context.get('siteSettingsRepository')`, `context.get('repository')`, `context.get('idGenerator')`.
 Nessun middleware nuovo e nessun cambio di ordine.
@@ -129,7 +157,7 @@ SECTION 3 — DELIVERABLES
 - `packages/core/src/engine/validation/composite-branch.ts`
 - `packages/core/src/engine/validation/schema-builders.ts`
 - `packages/core/src/engine/validation/merged-composites.ts` (nuovo)
-- `packages/core/src/engine/validation/index.ts` (solo re-export)
+- `packages/core/src/engine/validation/index.ts` (re-export e `detectMissingRequired`)
 - `packages/core/src/engine/seeds/seed-validation.ts`
 - `packages/core/src/engine/types.ts` (solo commento)
 - `packages/core/src/entry-templates/entry-template.ts`
@@ -148,7 +176,7 @@ SECTION 3 — DELIVERABLES
 
 **Documentazione**
 - `docs/features/localization.md`, `docs/build/schema-modeling.md`, `docs/build/business-rules.md`
-- `docs/reference/public-api.md`, `docs/reference/client-sdk.md`, `docs/reference/automations-api.md`
+- `docs/reference/public-api.md`, `docs/reference/internal-content.md`, `docs/reference/client-sdk.md`, `docs/reference/automations-api.md`
 - `packages/mcp/SKILL.md`, `packages/mcp/src/automations-tool.ts`
 - `CHANGELOG.md`
 - `docs/api/**` e `packages/mcp/resources/**`, solo rigenerati dai comandi
@@ -178,7 +206,7 @@ export function carriesLocalizedContent(branch: Pick<Branch, 'type' | 'localized
 ```
 
 - `hasLocalizedSubFields` è falsa su un tipo non composito, anche se porta un `fields` spurio.
-- `packages/core/src/index.ts:20`: aggiungere l'export di `localized-fields.js` accanto a quello di `localization.js`.
+- `packages/core/src/index.ts:21`: aggiungere l'export di `localized-fields.js` accanto a quello di `localization.js`.
 - In core nessun altro file importa le quattro funzioni spostate, a parte `localization.test.ts`. API e dashboard importano da
   `@beechcms/core` e non cambiano.
 - Direzione degli import: `localized-fields` → `composite-branch` → `localization` → `primitives`. Mai il contrario.
@@ -214,22 +242,35 @@ sotto-campo di un `group`/`repeater` con storage `plain`.
 **Scelta:** riusare `localizedSchema()` per il sotto-campo. Motivo: stessa normalizzazione, stessi limiti di testo, stesso
 controllo XSS e stessa forma degli errori del primo livello.
 
-In `compositeObjectSchema()` (`schema-builders.ts:425`), con `options.localeConfig` presente e sotto-campo localizzato, lo schema è
+In `compositeObjectSchema()` (`schema-builders.ts:427`), con `options.localeConfig` presente e sotto-campo localizzato, lo schema è
 `localizedSchema(...)` invece di `schemaForBranch(...)`. Senza `localeConfig` resta il tipo base, come al primo livello.
 
-**Obbligatorietà.** Il `superRefine` (`:443`) valuta, per un sotto-campo localizzato, la traduzione nella lingua predefinita.
-Messaggio e percorso restano gli attuali (`Expected non-empty(required)`, `cover.alt`).
+**Obbligatorietà.** Il `superRefine` (`:449`) valuta, per un sotto-campo localizzato, la traduzione nella lingua predefinita.
+Messaggio e percorso restano gli attuali (`Expected non-empty(required)`, `cover.alt`). La chiave di un sotto-campo localizzato è sempre
+`.optional()` nella forma dell'oggetto, anche se obbligatoria, e resta in `requiredSubs`. Motivo: verificato con zod, una chiave assente
+su uno schema `any().transform()` non facoltativo dà `expected 'nonoptional'` invece di `non-empty(required)`.
 
 **Lingue non registrate:** scartate dall'input, come al primo livello, sia nei gruppi sia nelle righe. Sono già nel valore salvato
 e il merge le conserva. La firma di `localizedSchema` non cambia.
 
-**Update con sotto-campi localizzati, gruppo e repeater.** Quando `options.operation === 'update'`, `options.localeConfig` è presente
-e `hasLocalizedSubFields(branch)`, il valore inviato è una modifica parziale e lo schema non può sapere se il risultato è completo:
+**Modifica parziale, gruppo e repeater.** Una sola funzione, esportata da `schema-builders.ts` ma non dal package, decide:
+
+```ts
+/** True when a write to `branch` patches its stored value, so only the merged value tells whether it is complete. */
+export function isPartialCompositeWrite(branch: Branch, options: ResolvedOptions): boolean
+```
+
+Vera quando `operation === 'update'`, `allowNull` è `true`, `localeConfig` è presente e `hasLocalizedSubFields(branch)`. Vale quindi per
+update, edit pubblico e bozza; non per entry template, create e import. La chiave di cache contiene già tutte queste opzioni. In quel caso:
 
 - per un gruppo solo `null`, `undefined` e `''` contano come assente; ogni altro oggetto passa alla validazione dei tipi;
 - i sotto-campi sono compilati con `enforceRequiredFields: false`; l'obbligatorietà passa al Task 4, sul valore unito.
 
-Create, import e contenitori senza sotto-campi localizzati mantengono il controllo nello schema.
+Create, import, entry template e contenitori senza sotto-campi localizzati mantengono il comportamento attuale.
+
+**`detectMissingRequired()` (`validation/index.ts:146`).** Per un `group` obbligatorio con `isPartialCompositeWrite` vera e un valore che
+è un oggetto, saltare il controllo di vuoto (`:190`): `{}` o una sola lingua cancellata si giudicano sul valore unito. `null` e `''`
+restano "obbligatorio vuoto"; il contenitore omesso resta `missing`; una lista vuota per un repeater obbligatorio resta "vuoto".
 
 Percorsi degli errori: `cover.alt.en` e `gallery[0].alt.en` per un dizionario, `cover.alt` per un valore semplice. `buildFieldPath` li produce già.
 
@@ -251,7 +292,7 @@ Firma invariata. Per ogni alias scritto:
 | Sotto-campo localizzato inviato | `applyLocalizedPatch` sul sotto-campo salvato: le altre lingue restano. |
 | Sotto-campo localizzato omesso | Il valore salvato resta. |
 | Sotto-campo localizzato `null` | Cancella tutte le sue traduzioni. |
-| Sotto-campo non localizzato | Come oggi: vale quello inviato; se omesso, viene tolto. |
+| Sotto-campo non localizzato | Come oggi: vale quello inviato; se omesso, viene tolto. Se è obbligatorio, l'omissione dà 400 (`cover.image`). |
 
 - Un sotto-campo localizzato senza più traduzioni viene **tolto dall'oggetto**, non salvato come `null`. Motivo: l'import valida
   con `allowNull: false`, e un `null` annidato renderebbe non reimportabile un export NDJSON.
@@ -265,10 +306,12 @@ salvata appartiene ognuna.
 | Riga inviata | Effetto |
 |---|---|
 | `_id` presente nella lista salvata | Unita alla riga salvata con le stesse regole di un gruppo: le lingue non inviate restano. |
-| `_id` sconosciuto o assente | Riga nuova: `compactLocalizedDictionary` su ogni dizionario, nessuna traduzione ereditata. |
+| `_id` sconosciuto (anche appena generato dal server) | Riga nuova: `compactLocalizedDictionary` su ogni dizionario, nessuna traduzione ereditata. |
 | Riga salvata non inviata | Eliminata con le sue traduzioni. |
 
-Le righe non si abbinano mai per posizione. Un sotto-campo senza più traduzioni viene tolto dalla riga; `_id` resta sempre.
+Le righe non si abbinano mai per posizione. Un sotto-campo senza più traduzioni viene tolto dalla riga; `_id` resta sempre, come prima
+chiave. Una riga non diventa mai `null` e non viene eliminata perché vuota. `null` e `[]` svuotano la lista come oggi. In creazione
+(`stored` null) ogni gruppo e ogni riga segue le regole di un valore nuovo.
 
 **Scrittura ambigua, rifiutata.** Se la richiesta contiene righe senza `_id` **e** non rimanda una riga salvata che ha traduzioni
 in una lingua diversa dalla predefinita, il server non può distinguere "eliminata e sostituita" da "stessa riga, identificativo
@@ -292,6 +335,11 @@ Un'issue per ogni riga senza `_id`:
 `{ field: 'gallery[0]._id', expected: 'row-id', received: 'missing', message: "Send '_id' for every row of 'gallery': a stored row with translations is missing" }`.
 Vive in `merged-composites.ts`. Per una riga davvero nuova il client genera un `_id` proprio.
 
+- `_id` assente, `null` o `''` nel corpo grezzo significano "senza identificativo".
+- Una riga salvata "ha traduzioni" quando un suo sotto-campo localizzato, letto con `asLocaleDictionary`, ha un valore non vuoto in una
+  lingua diversa dalla predefinita, registrata o no.
+- Senza `config`, senza lista salvata, o con un valore inviato che non è una lista, torna `[]`. Non lancia mai.
+
 **Lingua di un testo semplice:** come al primo livello, un testo semplice va nella lingua predefinita. Chi modifica l'inglese invia
 `{ "en": "…" }`. Da documentare.
 
@@ -311,10 +359,12 @@ File nuovo `packages/core/src/engine/validation/merged-composites.ts`, riesporta
 ```ts
 /**
  * Required-field issues of the groups and repeater rows with localized sub-fields in `merged` (the output of `mergeLocalizedFields`
- * on an update). Such a write is partial, so only the merged value tells whether it is complete.
+ * on an update). Such a write is partial, so only the merged value tells whether it is complete. A default translation already
+ * missing in `stored` is not reported: the write did not cause it.
  */
 export function mergedCompositeIssues(
   seed: Pick<Seed, 'branches'>,
+  stored: Record<string, unknown> | null,
   merged: Record<string, unknown>,
   config: LocaleConfig | undefined,
 ): ValidationDetail[]
@@ -324,6 +374,9 @@ export function mergedCompositeIssues(
 - Gruppo `null`: un'issue se il branch ha `requiredOnUpdate`, altrimenti nessuna.
 - Gruppo presente: un'issue per ogni sotto-campo con `requiredOnUpdate` vuoto. Per un sotto-campo localizzato conta la lingua
   predefinita di `asLocaleDictionary(...)`; per gli altri il valore. Vuoto secondo `isEffectivelyEmpty(valore, sub.type)`.
+- **Mancanza già salvata:** per un sotto-campo localizzato, nessuna issue se lo stesso gruppo (o la riga con lo stesso `_id`) esisteva in
+  `stored` ed era già privo della lingua predefinita. Gruppo o riga nuovi, e traduzione cancellata da questa scrittura, danno l'issue.
+  I sotto-campi non localizzati si controllano sempre, perché il client li rimanda interi.
 - Repeater: stesso controllo su ogni riga, con percorso `gallery[0].alt`. `minItems`/`maxItems` restano nello schema.
 - I sotto-campi dei tipi in `SUBFIELD_DISALLOWED_TYPES` sono ignorati, come nello schema.
 
@@ -342,13 +395,19 @@ accetterebbe e resterebbe salvato un gruppo senza l'alt obbligatorio.
 - **`locale-config.ts:18`**: `isLocalizedBranch` → `carriesLocalizedContent`. Aggiornare il JSDoc.
 - **`public-language.ts:99`**: stesso cambio in `registryUsesLocalization`. Aggiornare i due commenti che dicono "localized branch"
   (`:8`, `:97`). Senza questo, una lettura pubblica non negozierebbe la lingua e la cache edge servirebbe una lingua sola.
-- **`update.ts:148`**: subito dopo `mergeLocalizedFields`, prima di copiare in `mergedData`, chiamare `mergedCompositeIssues`; con
-  issue tornare `contentValidationProblem(context, issues)`, come a `:128`. Niente viene scritto.
-- **`public-edit.ts:228`**: stessa chiamata sul risultato del merge, prima di aggiungere lo slug. Con issue tornare
+- **`update.ts:148`**: subito dopo `mergeLocalizedFields`, prima di copiare in `mergedData`, chiamare `mergedCompositeIssues(seed, current,
+  patch, localeConfig)`; con issue tornare `contentValidationProblem(context, issues)`, come a `:128`. Niente viene scritto.
+- **`public-edit.ts:228`**: stessa chiamata, con `entry` come valore salvato, sul risultato del merge, prima di aggiungere lo slug. Con issue tornare
   `publicProblem` con `type: 'validation_failed'`, `title: 'Bad Request'`, `status: 400`, `detail: 'Validation failed'`,
   `errors: issues`: la stessa risposta di `resolveData` (`:163-172`).
-- **`ambiguousRowIssues`**: in `update.ts`, `public-edit.ts` e nel PUT di `draft.handler.ts`, prima del merge, con il corpo della
-  richiesta non ancora validato e lo stesso valore salvato usato dal merge. Stessa forma di risposta degli altri errori di validazione.
+- **`ambiguousRowIssues`**: dopo la validazione riuscita e prima del merge, con il corpo grezzo e lo stesso valore salvato usato dal merge.
+  Stessa forma di risposta degli altri errori di validazione dello stesso handler.
+  - `update.ts`: corpo grezzo `bodyForData`, valore salvato `current`.
+  - `public-edit.ts`: `resolveData` (`:65`, privata) oggi torna solo i dati validati, che hanno già gli `_id` generati. Il suo valore diventa
+    `{ written, data }`: `written` è `rawData` (`{}` quando non ci sono dati), `data` il risultato attuale. Aggiornare i tre usi di
+    `dataResult.value` (`:228`, `:235` e il nuovo controllo). Valore salvato `entry`.
+  - `draft.handler.ts`: dentro il blocco `:181`, con `bodyForData` e la base `{ ...live, ...(pending ?? {}) }`, calcolata una volta sola e usata
+    anche dal merge a `:189`. Risposta come a `:168`.
 - **Draft:** nessun altro cambio. Una bozza non impone gli obbligatori, e il merge parte già dalla bozza pendente sopra il valore
   live (`draft.handler.ts:189`).
 - **`create.ts`, `import-chunk.worker.ts`, `public-add.ts`:** nessuna modifica.
@@ -372,13 +431,13 @@ contenitori, su ogni sotto-campo localizzato del gruppo o di ogni riga:
 - le righe del repeater restano, anche se perdono un sotto-campo;
 - senza `localeConfig` il valore passa invariato.
 
-`checkEntryTemplateValuesForUse` e `prepareValues` (`entry-templates.ts:109`) non cambiano. Le espressioni `{{today}}` restano
+`checkEntryTemplateValuesForUse` e `prepareValues` (`entry-templates.ts:112`) non cambiano. Le espressioni `{{today}}` restano
 rifiutate dentro gruppi e repeater, come oggi.
 
 ## Task 8 — Test
 
 Seguire `_config/testing_conventions.md`. Core non può importare i seed canonici (dipendenza circolare): usare seed locali, come
-`localized-schema.test.ts:12`. Le integration creano il seed dalla route reale, come `provision()` in
+`localized-schema.test.ts:11`. Le integration creano il seed dalla route reale, come `provision()` in
 `content-localization.integration.test.ts:47`. Non modificare i seed canonici.
 
 ### Unit — core
@@ -410,6 +469,7 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 - non eredita traduzioni per un `_id` sconosciuto
 - conserva in una riga una lingua non più registrata
 - toglie dalla riga un sotto-campo senza traduzioni e ne conserva l'`_id`
+- in creazione compatta i dizionari di group e righe e toglie i sotto-campi senza traduzioni
 
 `resolveLocalizedFields`
 - appiattisce i sotto-campi di un group nella lingua richiesta
@@ -432,7 +492,11 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 - marca come pericoloso un richtext in una traduzione di un sotto-campo
 - in creazione segnala `cover.alt` quando c'è solo una lingua non predefinita
 - in creazione tratta come assente un gruppo facoltativo con sole traduzioni vuote
+- in creazione segnala `cover.alt` con `non-empty(required)` quando la chiave manca del tutto
 - in aggiornamento accetta un gruppo parziale senza segnalare i sotto-campi obbligatori
+- in aggiornamento non segnala come vuoto un gruppo obbligatorio inviato come oggetto, e segnala `null`
+- in aggiornamento segnala un gruppo obbligatorio omesso
+- in aggiornamento con `allowNull: false` tratta come assente un gruppo di sole traduzioni vuote
 - in aggiornamento accetta una riga parziale senza segnalare i sotto-campi obbligatori
 - scarta una lingua non registrata in un group e in una riga di repeater
 - tratta un oggetto json senza lingue registrate come valore predefinito
@@ -446,13 +510,17 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 - accetta un valore semplice salvato prima dell'attivazione
 - ignora un gruppo senza sotto-campi localizzati
 - torna un elenco vuoto senza configurazione delle lingue
-- segnala `gallery[1].alt` quando a una riga unita manca la lingua predefinita obbligatoria
+- segnala `gallery[1].alt` quando una riga nuova non ha la lingua predefinita obbligatoria
+- segnala la lingua predefinita cancellata da questa scrittura
+- non segnala una lingua predefinita che mancava già nel gruppo o nella riga salvati
 
 `ambiguousRowIssues`
 - segnala le righe senza `_id` quando manca una riga salvata con traduzioni
 - accetta righe nuove senza `_id` quando tutte le righe salvate sono presenti
 - accetta l'eliminazione di una riga quando ogni riga inviata ha il suo `_id`
 - accetta righe senza `_id` quando le righe salvate hanno solo la lingua predefinita
+- tratta `_id` null o vuoto come assente
+- accetta una lista vuota
 
 **`packages/core/src/engine/seeds/seed-validation.test.ts`**
 - accetta sotto-campi text, richtext e json localizzati in un group (sostituisce `:441`)
@@ -470,6 +538,8 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 - omette un gruppo rimasto senza valori dopo la pulizia
 - conserva una riga di repeater che ha perso il sotto-campo localizzato
 
+Usare un seed locale nuovo nel file: `CONTACTS` (`:21`) resta invariato.
+
 ### Unit — api
 
 **`apps/api/src/shared/localization/locale-config.test.ts`**
@@ -480,6 +550,8 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 
 **`apps/api/src/features/content/handlers/update.test.ts`**
 - protegge con l'`updated_at` letto una scrittura su un gruppo con sotto-campi localizzati
+- risponde 400 e non scrive quando il gruppo unito resta senza la lingua predefinita obbligatoria
+- risponde 400 e non scrive quando righe senza `_id` farebbero perdere traduzioni
 
 **`apps/api/src/features/automations/executors/action-executors.test.ts`** (accanto a `:224`)
 - rifiuta un group con sotto-campi localizzati e non scrive
@@ -488,7 +560,8 @@ Seguire `_config/testing_conventions.md`. Core non può importare i seed canonic
 ### Integration — D1 reale
 
 **`apps/api/src/features/content/test/integration/content-subfield-localization.integration.test.ts`** (nuovo). Seed con `cover`
-(`image` file obbligatorio, `alt` text localizzato obbligatorio, `caption` text localizzato) e `gallery` (`image`, `alt` localizzato).
+(`image` file obbligatorio, `alt` text localizzato obbligatorio, `caption` text localizzato) e `gallery` (`image`, `alt` localizzato e
+obbligatorio). "Obbligatorio" vale sia in creazione sia in aggiornamento; i due contenitori sono facoltativi.
 Ogni test di scrittura legge anche la colonna salvata.
 
 - POST salva l'alt semplice sotto la lingua predefinita
@@ -498,6 +571,7 @@ Ogni test di scrittura legge anche la colonna salvata.
 - PUT con il solo alt inglese su una entry senza cover dà 400 e lascia la colonna NULL
 - PUT che cancella la lingua predefinita obbligatoria dà 400 e lascia la riga invariata
 - PUT con `cover: null` svuota la colonna
+- dopo un cambio della lingua predefinita, PUT che modifica una sola riga riesce anche se le altre non hanno la nuova lingua
 - PUT conserva una traduzione in una lingua tolta dalle impostazioni, nel gruppo
 - PUT con le righe in ordine inverso e il solo italiano conserva l'inglese sulla riga giusta
 - PUT di una gallery senza `_id` che perderebbe traduzioni dà 400 e lascia la colonna invariata
@@ -506,7 +580,7 @@ Ogni test di scrittura legge anche la colonna salvata.
 - l'export NDJSON contiene i dizionari dei sotto-campi
 
 **`apps/api/src/public/test/integration/public-subfield-localization.integration.test.ts`** (nuovo; setup come
-`public-localization-write.integration.test.ts:29`)
+`public-localization-write.integration.test.ts:29`, con `allowPublicRead: true` ed entry `published` per le GET)
 
 - GET con `?lang=en` torna `cover.alt` e `gallery[0].alt` come stringhe in inglese e `Content-Language: en`
 - GET senza traduzione inglese ripiega sull'italiano
@@ -521,8 +595,8 @@ Ogni test di scrittura legge anche la colonna salvata.
 - pubblicare la bozza conserva tutte le traduzioni del gruppo
 - una bozza con righe senza `_id` che perderebbe traduzioni dà 400
 
-Il `beforeEach` di quel file crea un seed con il solo `title`: aggiungere a quel seed un gruppo facoltativo `cover` con `alt`
-localizzato. I test esistenti non lo valorizzano e restano validi.
+Il `beforeEach` di quel file crea un seed con il solo `title` (`:38`): aggiungere un gruppo facoltativo `cover` (`image`, `alt` localizzato) e
+un repeater facoltativo `gallery` (`image`, `alt` localizzato). I test esistenti non li valorizzano e restano validi.
 
 **`apps/api/src/features/seeds/test/integration/seed-localization.integration.test.ts`**
 - aggiornare il test a `:46`
@@ -537,13 +611,16 @@ Testi in inglese, senza riferimenti allo sprint.
 
 - **`docs/features/localization.md`**: sostituire la regola "Only top-level branches" (`:99`) con quella nuova, compreso il
   contenitore `plain`. Aggiungere una sezione "Localized sub-fields" con: tabelle di merge del gruppo e delle righe (Task 4),
-  con l'esempio di due righe riordinate; quando una scrittura senza `_id` viene rifiutata; un testo semplice va nella lingua predefinita; obbligatorietà sulla lingua predefinita;
+  con l'esempio di due righe riordinate; quando una scrittura senza `_id` viene rifiutata; un testo semplice va nella lingua predefinita; obbligatorietà sulla lingua predefinita, e
+  che una mancanza già salvata non blocca le altre modifiche; i sotto-campi non localizzati vanno sempre rimandati;
   un esempio con un gruppo immagine e alt; limiti (nessuna ricerca full-text, filtro o ordinamento per sotto-campo). Nella parte
   "Turning it off" dire che un sotto-campo mostra il dizionario grezzo e che salvare quel gruppo viene rifiutato finché il
   sotto-campo non riceve testo semplice o la localizzazione torna attiva.
-- **`docs/build/schema-modeling.md`**: riga `localized` della tabella; in "Group values" la frase "Updating a group replaces the
+- **`docs/build/schema-modeling.md`**: riga `localized` della tabella (`:98`); in "Row identity" (`:127`) una frase: con sotto-campi
+  localizzati omettere `_id` può essere rifiutato; in "Group values" (`:123`) la frase "Updating a group replaces the
   whole stored object" riceve l'eccezione dei sotto-campi localizzati.
 - **`docs/reference/public-api.md`**: forma dei sotto-campi con `?lang` e `?lang=all`; merge del gruppo e delle righe per `_id` in "Writing localized fields".
+- **`docs/reference/internal-content.md:338`**: una frase con rimando alla sezione "Localized sub-fields" per l'unione e il 400 senza `_id`.
 - **`docs/reference/client-sdk.md`**: due frasi nella sezione `.lang()` su gruppi e repeater, incluso il cast con `'all'`.
 - **`docs/build/business-rules.md:123`, `docs/reference/automations-api.md:119`, `packages/mcp/SKILL.md:95`,
   `packages/mcp/src/automations-tool.ts:56` e `:86`**: `edit_field` rifiuta anche i gruppi e i repeater con sotto-campi localizzati.
@@ -555,22 +632,24 @@ SECTION 5 — VALIDATION
 ==========================================================================
 
 ```bash
-pnpm --filter @beechcms/core build
-pnpm --filter @beechcms/testing build
-pnpm --filter @beechcms/core type-check
-pnpm --filter @beechcms/api type-check
-pnpm --filter @beechcms/dashboard type-check
+pnpm build
+pnpm type-check
 pnpm --filter @beechcms/core test
 pnpm --filter @beechcms/api test
 pnpm --filter @beechcms/dashboard test
-pnpm beech test --diff
+node scripts/test-coverage-diff.mjs --base origin/devs
 pnpm lint
 pnpm docs:generate
 pnpm --filter @beechcms/mcp build
 pnpm docs:check
 ```
 
-- **Tier workerd:** `pnpm beech test --diff` può segnare "NON MISURATI" i file di `apps/api` coperti solo dalle integration.
+- **Base della copertura:** il `devs` locale è indietro e `pnpm beech test --diff` non inoltra `--base`: usare lo script diretto.
+- **File non tracciati:** lo script vede solo i file noti a git. Per misurare quelli nuovi senza toccare l'indice reale, eseguirlo con una
+  copia dell'indice (`GIT_INDEX_FILE`) e `git add -N` sui file nuovi, come nello sprint 3.
+- **Tipi della dashboard:** `pnpm type-check` è il controllo reale; `tsc --noEmit` lì non controlla nessun file.
+- **`pnpm-lock.yaml`:** ha già una riga `deprecated:` modificata prima dello sprint; non fa parte del lavoro.
+- **Tier workerd:** lo script può segnare "NON MISURATI" i file di `apps/api` coperti solo dalle integration.
   Verificare che i due file di integration nuovi siano stati davvero eseguiti.
 - **Database:** `pnpm beech db:migrate` non serve.
 
@@ -585,18 +664,19 @@ SECTION 6 — ACCEPTANCE CRITERIA
 - [ ] Aggiornare una lingua di una riga conserva le altre, anche se la riga è stata spostata; le traduzioni non passano mai a un'altra riga.
 - [ ] Una scrittura senza `_id` che farebbe perdere traduzioni dà 400 e non salva nulla.
 - [ ] La lingua predefinita di un sotto-campo obbligatorio è imposta in create, update, Public API e import; un update che non la
-      nomina non fallisce se è già salvata.
-- [ ] Un update non può lasciare salvato un gruppo o una riga incompleti: 400 con `cover.alt` o `gallery[0].alt`, valore salvato invariato.
+      nomina non fallisce se è già salvata, né se mancava già.
+- [ ] Un update non può rendere incompleto un gruppo o una riga, né crearne di incompleti: 400 con `cover.alt` o `gallery[0].alt`, valore salvato invariato.
 - [ ] `?lang`, `Accept-Language` e il default danno sotto-campi piatti con ripiego; `?lang=all` dà i dizionari.
 - [ ] La negoziazione della lingua e la cache pubblica si attivano anche se il solo campo localizzato è un sotto-campo.
 - [ ] `edit_field` e la modifica in blocco rifiutano i contenitori con sotto-campi localizzati, senza scrivere.
+- [ ] Gli entry template con gruppi localizzati si salvano e si usano come oggi: un gruppo vuoto non viene salvato.
 - [ ] Un gruppo con traduzioni cancellate non contiene `null` annidati al posto dei sotto-campi localizzati.
 - [ ] Nessuna migrazione D1; `SCHEMA_FINGERPRINT_VERSION` resta 2; i seed senza sotto-campi localizzati hanno la stessa impronta.
 - [ ] Nessun ciclo tra `localization.ts`, `localized-fields.ts` e `composite-branch.ts`; nessuna dipendenza nuova in core; nessun `any`.
 - [ ] Nessun file di `apps/dashboard` modificato.
 - [ ] Sono stati modificati solo i test esistenti nominati nel piano; i nuovi rispettano `_config/testing_conventions.md`.
 - [ ] Documentazione, `CHANGELOG.md`, typedoc e risorse MCP aggiornati; `pnpm docs:check` passa.
-- [ ] Build, `type-check` di core e api, test e lint verdi; nessun errore di tipo nuovo nella dashboard.
+- [ ] `pnpm build`, `pnpm type-check`, test, copertura rispetto a `origin/devs` e lint verdi.
 
 ==========================================================================
 SECTION 7 — OUT OF SCOPE

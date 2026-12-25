@@ -66,26 +66,28 @@ API) e la dashboard modifica un `group` esistente con l'editor JSON (ponte di co
   righe già salvate, senza migrazione; `_id` in ogni lettura, export e tipo generato; la dashboard lo assegna alle righe nuove.
 - **Depends on:** Sprint 1 e 2. Branch allineato a `devs` il 2026-12-25 (commit `a6c16945`).
 
-## 4. `SubfieldLocalizationServer` — **NEXT** (piano: `stages/01_sprint_planning/output/SubfieldLocalizationServer.md`)
+## 4. `SubfieldLocalizationServer` — **DONE** (2026-12-25; la review chiedeva solo correzioni di forma nei test, fatte senza una nuova review; archivio: `docs/Sprints/SubfieldLocalizationServer/`)
 
 - **Goal:** un sotto-campo `text`/`richtext`/`json` di `group` o `repeater` può essere `localized`; scritture,
   obbligatorietà, lettura con `?lang` / `Accept-Language` e ripiego si comportano come al primo livello.
 - **Deliverables summary:** Fatal 17 rivisto (sotto-campo localizzabile solo sui tipi testuali; contenitore con
   sotto-campi localizzati obbligatoriamente `plain`, rifiuto esplicito); schema dei valori localizzati nei sotto-campi;
   semantica di scrittura (gruppo: merge per sotto-campo e per lingua col valore salvato; repeater: merge
-  riga per riga tramite `_id`, rifiuto di una scrittura senza `_id` che perderebbe traduzioni); obbligatorietà sulla lingua predefinita senza ripetere la regressione
-  #439/#441; risoluzione piatta in lettura (dashboard, API pubblica, SDK) e `?lang=all`; generatore tipi e impronta;
+  riga per riga tramite `_id`, rifiuto di una scrittura senza `_id` che perderebbe traduzioni); obbligatorietà sulla lingua predefinita,
+  controllata sul valore unito, senza ripetere la regressione #439/#441 (una mancanza già salvata non blocca); risoluzione piatta in lettura (dashboard, API pubblica, SDK) e `?lang=all`; generatore tipi e impronta;
   CSV; `edit_field` rifiuta un contenitore con sotto-campi localizzati; ricerca full-text documentata come limite
   (oggi i sotto-campi non sono indicizzati: `search` di default `false` sui compositi).
-- **Depends on:** Sprint 1 e 3. Ordinato dopo lo Sprint 2 per evitare conflitti nei renderer dei sotto-campi.
+- **Stato:** piano ricontrollato il 2026-12-25 sul commit `fcce0994`, dopo lo Sprint 3. Pronto per l'esecuzione.
+- **Depends on:** Sprint 1 e 3 (completati). Ordinato dopo lo Sprint 2 per evitare conflitti nei renderer dei sotto-campi.
 
-## 5. `SubfieldLocalizationDashboard`
+## 5. `SubfieldLocalizationDashboard` — **NEXT**
 
 - **Goal:** il seed builder attiva `localized` sui sotto-campi; il selettore di lingua dell'Entry Editor vale anche
   dentro `group` e `repeater`, con le stesse indicazioni "non ancora tradotto".
 - **Deliverables summary:** interruttore `localized` per i sotto-campi (oggi `repeater-localization.ts` lo toglie);
-  editor dei sotto-campi localizzati con la lingua dell'header; patch di scrittura coerente con lo Sprint 4 (ogni riga con il suo `_id`); tabella e
-  riepiloghi nella lingua attiva.
+  editor dei sotto-campi localizzati con la lingua dell'header; patch di scrittura coerente con lo Sprint 4 (ogni riga con il suo `_id`,
+  sotto-campi non localizzati sempre rimandati, `null` per svuotare un gruppo); tabella e riepiloghi nella lingua attiva; cancelli della
+  dashboard che oggi guardano solo il primo livello (`use-locale-config.ts:28`, `use-content-list.ts:77`, `bulk-edit-dialog.tsx:62`).
 - **Depends on:** Sprint 2 e Sprint 4.
 
 ## 6. `GroupTemplatesAndGuide`
