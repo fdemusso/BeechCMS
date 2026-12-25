@@ -5,6 +5,7 @@
 import { useTranslation } from "react-i18next"
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
@@ -18,16 +19,18 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Settings, Filter, Grid as LayoutGrid, SortV as ArrowUpDown, RowVertical as Rows3, Eye, EyeOff, RowVertical as Rows2, AlignLeft as AlignJustify, Minus, Plus, Trash2 } from '@/components/icons'
+import { Settings, Filter, Grid as LayoutGrid, SortV as ArrowUpDown, RowVertical as Rows3, Eye, RowVertical as Rows2, AlignLeft as AlignJustify, Minus, Plus, Trash2 } from '@/components/icons'
 
 import type { VisibilityState } from "@tanstack/react-table"
 import type { TableDensity } from "@/lib/density"
 import type { ConditionalFormatRule } from "@/lib/conditional-format"
 import type { ViewSetting } from "@/features/shared"
+import { cn } from "@/lib/utils"
+import { SubmenuSearchInput } from "./submenu-search-input"
 import { ConditionalColorsSubmenu, ConditionalRuleDialog } from "./conditional-formats-editor"
 import type { DatePrecisionMode } from "../toolbar-hooks/use-toolbar-groupby"
 
@@ -166,6 +169,8 @@ export function SettingsMenu({
   // separator, which then already stands alone before delete). So delete needs its own separator
   // iff the display group rendered, regardless of what rendered before it.
   const deleteSeparatorAlreadyEmitted = !showDisplayGroup
+  // Sorting and column visibility apply in place: the menu stays open so several can be set in one visit.
+  const keepOpen = (event: Event) => event.preventDefault()
   return (
     <>
     <DropdownMenu
@@ -238,10 +243,10 @@ export function SettingsMenu({
                 <DropdownMenuLabel className="px-0 pb-2 pt-0 text-xs font-medium text-muted-foreground">
                   {t("toolbar.filter.label")}
                 </DropdownMenuLabel>
-                <Input
+                <SubmenuSearchInput
                   placeholder={t("toolbar.filter.search.placeholder")}
                   value={filterColumnSearchTerm}
-                  onChange={(e) => setFilterColumnSearchTerm(e.target.value)}
+                  onValueChange={setFilterColumnSearchTerm}
                   className="h-8 text-sm"
                 />
                 <DropdownMenuSeparator className="my-2" />
@@ -253,13 +258,10 @@ export function SettingsMenu({
                   ) : (
                     <div className="flex flex-col gap-1 py-1">
                       {visibleFilterColumns.map((col: any) => (
-                        <Button
+                        <DropdownMenuItem
                           key={col.columnId}
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 justify-between px-2 text-xs"
-                          onClick={() => {
+                          className="justify-between"
+                          onSelect={() => {
                             addConditionToColumn(col.columnId)
                             setFilterColumnSearchTerm("")
                             setOpenPillId(col.columnId)
@@ -272,7 +274,7 @@ export function SettingsMenu({
                               {filters[col.columnId].conditions.length}
                             </span>
                           ) : null}
-                        </Button>
+                        </DropdownMenuItem>
                       ))}
                     </div>
                   )}
@@ -292,23 +294,23 @@ export function SettingsMenu({
                     {t("toolbar.sort.label")}
                   </DropdownMenuLabel>
                   <div className="flex items-center gap-2">
-                    <Input
+                    <SubmenuSearchInput
                       placeholder={t("toolbar.sort.search.placeholder")}
                       value={sortColumnSearchTerm}
-                      onChange={(e) => setSortColumnSearchTerm(e.target.value)}
+                      onValueChange={setSortColumnSearchTerm}
                       className="h-8 flex-1 text-sm"
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon-sm"
-                      className="h-8 w-8 shrink-0"
+                    <DropdownMenuItem
+                      className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }), "size-8 shrink-0")}
                       aria-label={t("toolbar.sort.invertOrder")}
-                      onClick={handleToggleSortDirection}
+                      onSelect={(event) => {
+                        keepOpen(event)
+                        handleToggleSortDirection()
+                      }}
                       disabled={!sortState?.columnId}
                     >
                       <ArrowUpDown className="size-3.5" />
-                    </Button>
+                    </DropdownMenuItem>
                   </div>
                   <DropdownMenuSeparator className="my-2" />
                   <ScrollArea className="max-h-56 pr-2">
@@ -317,17 +319,18 @@ export function SettingsMenu({
                         {t("toolbar.sort.noColumns")}
                       </div>
                     ) : (
-                      <div className="flex flex-col gap-1 py-1">
+                      <DropdownMenuRadioGroup value={sortState?.columnId ?? ""} className="flex flex-col gap-1 py-1">
                         {filteredSortableColumns.map((branch: any) => {
                           const isSelected = sortState?.columnId === branch.alias
                           return (
-                            <Button
+                            <DropdownMenuRadioItem
                               key={branch.alias}
-                              type="button"
-                              variant={isSelected ? "secondary" : "ghost"}
-                              size="sm"
-                              className="h-8 justify-between px-2 text-xs"
-                              onClick={() => handleSortColumnSelect(branch.alias)}
+                              value={branch.alias}
+                              className="justify-between"
+                              onSelect={(event) => {
+                                keepOpen(event)
+                                handleSortColumnSelect(branch.alias)
+                              }}
                             >
                               <span className="truncate">{branch.label}</span>
                               {isSelected && (
@@ -335,10 +338,10 @@ export function SettingsMenu({
                                   {sortState?.desc ? "DESC" : "ASC"}
                                 </span>
                               )}
-                            </Button>
+                            </DropdownMenuRadioItem>
                           )
                         })}
-                      </div>
+                      </DropdownMenuRadioGroup>
                     )}
                   </ScrollArea>
                 </DropdownMenuSubContent>
@@ -483,10 +486,10 @@ export function SettingsMenu({
                       <DropdownMenuLabel className="px-0 pb-2 pt-0 text-xs font-medium text-muted-foreground">
                         {t("toolbar.settings.columnVisibility")}
                       </DropdownMenuLabel>
-                      <Input
+                      <SubmenuSearchInput
                         placeholder={t("toolbar.settings.columnSearch")}
                         value={columnSearchTerm}
-                        onChange={(e) => setColumnSearchTerm(e.target.value)}
+                        onValueChange={setColumnSearchTerm}
                         className="h-8 text-sm"
                       />
                       <DropdownMenuSeparator className="my-2" />
@@ -500,27 +503,14 @@ export function SettingsMenu({
                             {filteredTableColumns.map((col: any) => {
                               const isVisible = columnVisibility[col.id] ?? true
                               return (
-                                <Button
+                                <DropdownMenuCheckboxItem
                                   key={col.id}
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  className="h-8 justify-between px-2 text-xs"
-                                  onClick={() => {
-                                    const nextVisibility: VisibilityState = {
-                                      ...columnVisibility,
-                                      [col.id]: !isVisible,
-                                    }
-                                    onColumnVisibilityChange(nextVisibility)
-                                  }}
+                                  checked={isVisible}
+                                  onSelect={keepOpen}
+                                  onCheckedChange={(checked) => onColumnVisibilityChange({ ...columnVisibility, [col.id]: checked })}
                                 >
                                   <span className="truncate">{col.label}</span>
-                                  {isVisible ? (
-                                    <Eye className="size-3.5 shrink-0 text-muted-foreground" />
-                                  ) : (
-                                    <EyeOff className="size-3.5 shrink-0 text-muted-foreground" />
-                                  )}
-                                </Button>
+                                </DropdownMenuCheckboxItem>
                               )
                             })}
                           </div>

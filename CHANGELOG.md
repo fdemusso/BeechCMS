@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- In the Kanban view settings, **Group by column**, **Visible columns** and the card size can be chosen from the keyboard. They were plain buttons inside the menu, which its arrow keys and Enter skipped, so the choice was never applied.
+- In the view settings menu, **Filter**, **Sort** and **Visible columns**, and in the Kanban view also **Group by column** and the card size, can be chosen from the keyboard. They were plain buttons inside the menu, which its arrow keys and Enter skipped, so the choice was never applied.
 - A file that stops being public (its entry is unpublished or trashed, or its field stops being public) or is deleted is purged from the Cloudflare CDN cache, instead of staying served for up to a year (`max-age=31536000`) (#1133). Set `CF_ZONE_ID` and `CF_API_TOKEN` (Cache Purge only) to enable it: the original and its preset variants are purged by prefix, in batches of 30, queued in D1 and retried on rate limits or failures. See [Who can read a file](/features/media-engine#who-can-read-a-file).
 
 ### Upgrade
