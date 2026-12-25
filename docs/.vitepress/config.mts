@@ -104,6 +104,7 @@ export default defineConfig({
           text: 'Extension & Customization',
           items: [
             { text: 'Business Rules & Hooks', link: '/build/business-rules' },
+            { text: 'Entry Templates', link: '/build/entry-templates' },
             { text: 'Custom Widgets', link: '/build/custom-widgets' }
           ]
         },

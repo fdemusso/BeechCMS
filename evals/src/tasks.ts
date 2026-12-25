@@ -546,6 +546,34 @@ export const businessRuleHooksTask = {
   },
 } satisfies TaskSpec<null, ApiResult<SeedRecordView | null>>
 
+// ---------------------------------------------------------------------------------------------
+// 11 — content-from-template
+// ---------------------------------------------------------------------------------------------
+
+export const fromTemplateTask = {
+  id: 'content-from-template',
+  title: 'Create a post from an entry template with an override',
+  area: 'content',
+  expectV1: false,
+  answers: false,
+  async setup(api: AdminApi): Promise<null> {
+    await api.expect('POST', '/api/content/posts/entry-templates', 201, { name: 'Weekly digest', values: { title: 'Weekly digest', view_count: 7 } })
+    return null
+  },
+  prompt: () => 'Posts have an entry template named "Weekly digest". Create one draft post from it with the title "Issue 42", keeping the other values of the template.',
+  collect: (api: AdminApi) => listEntries(api, '/api/content/posts?limit=100'),
+  check(list: EntryList | null): TaskVerdict {
+    if (!list) return fail('post listing unavailable')
+    if (list.total !== 1) return fail(`total is ${list.total}, expected 1`)
+    const [post] = list.items
+    if (!post) return fail('the post is missing')
+    if (titleOf(post) !== 'Issue 42') return fail(`title is ${titleOf(post)}, expected Issue 42`)
+    if (post.view_count !== 7) return fail(`view_count is ${String(post.view_count)}, expected the template value 7`)
+    if (post.status !== 'draft') return fail(`status is ${String(post.status)}, expected draft`)
+    return pass('one draft holds the override title and the template view_count')
+  },
+} satisfies TaskSpec<null, EntryList | null>
+
 export const EVAL_SUITE: readonly EvalTask[] = [
   defineTask(addBranchTask),
   defineTask(createSeedTask),
@@ -557,4 +585,5 @@ export const EVAL_SUITE: readonly EvalTask[] = [
   defineTask(seedDeleteIntentTask),
   defineTask(automationRuleCreateTask),
   defineTask(businessRuleHooksTask),
+  defineTask(fromTemplateTask),
 ]

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, BeechListResult, RelationSubquery } from './types.js'
+import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, BeechListResult, RelationSubquery, WhereArgument } from './types.js'
 import { notFoundProblem } from './result.js'
 
 const OPERATORS = new Set<BeechFilterOperator>([
   'eq','neq','gt','gte','lt','lte','contains','not_contains','starts_with',
   'ends_with','is_empty','is_not_empty','in','not_in','has_tag','has_any_tag','has_all_tags',
 ])
+
+/** Largest page the Public API returns. */
+const MAX_PAGE_SIZE = 100
 
 export type QueryExecutor<TRow> = {
   first(query: ListQuery<TRow>, options?: RequestOptions): Promise<BeechResult<TRow | null>>
@@ -79,9 +82,9 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
   /**
    * Merges field filters per operator; throws `Error` synchronously if two calls conflict on the same field/operator.
    */
-  where(filter: Record<string, FieldFilter>): this {
+  where<TFilter extends Record<string, FieldFilter>>(filter: WhereArgument<TRow, TFilter>): this {
     const current: Record<string, FieldFilter> = { ...(this.query.filter ?? {}) }
-    for (const [field, incoming] of Object.entries(filter)) {
+    for (const [field, incoming] of Object.entries(filter as Record<string, FieldFilter>)) {
       if (Object.hasOwn(current, field) && current[field] !== undefined) {
         current[field] = mergeFieldFilter(current[field], incoming, field)
       } else {
@@ -134,6 +137,11 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
     return this
   }
 
+  latest(count: number): this {
+    this.query.latest = count
+    return this
+  }
+
   lang(code: string): this {
     this.query.lang = code
     return this
@@ -152,6 +160,24 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
 
   list(options?: ListOptions): Promise<BeechListResult<TRow>> {
     return this.executor.list(this.query, options)
+  }
+
+  async listAll(options?: ListOptions): Promise<BeechListResult<TRow>> {
+    // The server ignores pagination in latest mode, so asking for a next page would repeat the same rows.
+    if (this.query.latest !== undefined) return this.executor.list(this.query, options)
+
+    const query = { ...this.query }
+    const rows: TRow[] = []
+
+    for (let page = 1; ; page++) {
+      const res = await this.executor.list({ ...query, page, limit: MAX_PAGE_SIZE }, options)
+      if (res.error) return res
+      rows.push(...res.data)
+      if (res.data.length === 0 || rows.length >= res.meta.total) {
+        const { total, seed } = res.meta
+        return { data: rows, meta: { total, returned: rows.length, seed }, error: null, headers: res.headers }
+      }
+    }
   }
 
   build(): URLSearchParams {
@@ -208,7 +234,7 @@ export function buildSearchParams(query: ListQuery<Record<string, unknown>> = {}
   if (query.include?.length) params.set('include', query.include.join(','))
   if (typeof query.latest === 'number') params.set('latest', String(query.latest))
   if (typeof query.page === 'number') params.set('page', String(query.page))
-  if (typeof query.limit === 'number') params.set('limit', String(Math.min(query.limit, 100)))
+  if (typeof query.limit === 'number') params.set('limit', String(Math.min(query.limit, MAX_PAGE_SIZE)))
   if (query.lang) params.set('lang', query.lang)
 
   return params

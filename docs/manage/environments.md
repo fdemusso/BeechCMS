@@ -64,6 +64,7 @@ Declared in `wrangler.toml` and bound at runtime:
 | `JWT_SECRET` | Yes | 256-bit secret key used to sign and verify HMAC-SHA256 JWT tokens. |
 | `PRIVACY_MASTER_KEY` | Required for protected fields | 256-bit key (64 hex chars) used for field encryption and blind indexes. Without it, reads and writes on seeds with protected fields fail. See [Field Policies](../build/field-policies.md#master-key-provisioning). |
 | `MFA_ENCRYPTION_KEY` | Required for two-factor | 256-bit key (64 hex chars) that encrypts stored TOTP secrets. Without it, users without two-factor sign in as before, starting a setup answers `mfa-not-configured`, and enrolled users cannot complete sign-in. See [Two-Factor Authentication](two-factor-authentication.md#the-encryption-key). |
+| `SETUP_TOKEN` | Required for first-run setup | Secret the setup wizard asks for to create the first administrator, required outside `ENV=development`. Unset: setup is closed (`503 setup-token-not-configured`). `beech deploy` issues one while no administrator exists. Not used after that. |
 | `MEDIA_SIGNING_KEYS` | Optional | Keys that sign the read grants of private media: ordered `id:secret` entries separated by commas, at most 3. The first signs, all verify. Unset: one key `default` derived from `JWT_SECRET`. Lets you rotate or revoke grants without signing users out. See [Rotating the signing keys](../features/media-engine.md#rotating-the-signing-keys). |
 | `JWT_ISSUER` | Optional | Value validated against the `iss` claim (default: `beechcms`). |
 | `JWT_AUDIENCE` | Optional | Value validated against the `aud` claim (default: `beechcms-api`). |
@@ -135,6 +136,9 @@ In production on Cloudflare Workers, sensitive keys must never be stored in plai
 ```bash
 # Set JWT signing secret
 npx wrangler secret put JWT_SECRET --env production
+
+# Set the one-time setup token (only until the first administrator exists; `beech deploy` does this)
+npx wrangler secret put SETUP_TOKEN --env production
 
 # Set Resend email key
 npx wrangler secret put RESEND_API_KEY --env production

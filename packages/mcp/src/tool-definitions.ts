@@ -104,7 +104,7 @@ export const TOOLS = [
   {
     name: 'beech_search',
     annotations: READ_ONLY,
-    description: 'Search the BeechCMS operation catalog and docs (including business rules, lifecycle hooks, mutateField, runBatch, and automations). Returns operation id, SDK method (beech.<id>), HTTP route, scope, risk and approval rule, plus matching beechcms-docs:// resources. Use it to write .beech/scripts/*.ts instead of guessing endpoints.',
+    description: 'Search the BeechCMS operation catalog and docs (including entry templates, business rules, lifecycle hooks, mutateField, runBatch, and automations). Returns operation id, SDK method (beech.<id>), HTTP route, scope, risk and approval rule, plus matching beechcms-docs:// resources. Use it to write .beech/scripts/*.ts instead of guessing endpoints.',
     inputSchema: {
       type: 'object',
       properties: {

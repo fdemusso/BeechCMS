@@ -1973,6 +1973,16 @@
       "label": "Valuta",
       "placeholder": "Seleziona valuta"
     },
+    "token": {
+      "label": "Token di setup",
+      "hint": "Il secret SETUP_TOKEN di questa installazione. Il link stampato da beech deploy lo compila.",
+      "required": "Inserisci il token di setup.",
+      "invalid": "Il token di setup non è corretto."
+    },
+    "tokenNotConfigured": {
+      "title": "Setup bloccato",
+      "description": "Questa installazione non ha un token di setup. Esegui beech deploy, oppure wrangler secret put SETUP_TOKEN, poi ricarica la pagina."
+    },
     "devAlert": {
       "title": "Ambiente sviluppatore rilevato"
     },

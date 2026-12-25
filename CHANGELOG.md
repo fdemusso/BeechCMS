@@ -4,6 +4,8 @@
 
 ### Added
 
+- Agents can list, create, edit, delete and use entry templates through MCP (#1105). As for other content writes there is no dedicated tool: `beech_search` finds the `entrytemplates.*` operations and a `beech run` script calls them. The `beechcms-mcp` and `beechcms-scripts` agent skills describe entry templates, field aliases, date expressions and creating an entry with overrides. Run `beech agent setup --force` to refresh the skill in an existing project.
+- Client SDK: `.latest(n)` on the fluent builder, and `.listAll()`, which reads every page past the 100-entry limit of one request.
 - A **Media library** page: folders, search, an **All files** view, an **Unused** filter, upload, rename, move and delete. The details of a file list where it is used: entries (also drafts and trash, and files inside `group` and `repeater` fields), entry templates and avatars.
 - `file` fields offer **Choose from library**, also inside a group or a repeater row.
 - Five global media permissions: `media:read`, `media:upload`, `media:organize`, `media:delete` and `media:delete_any`. The migration gives each role the ones that match what it could already do. See [Roles and permissions](/manage/roles-permissions).
@@ -12,6 +14,7 @@
 ### Changed
 
 - The **Create New** sidebar entry and its placeholder page (`/content/create-new`) are removed. To create content use the **New** button of a list, BeechPal's **New content** (`Alt+N`) or a draft. The **Nuovo Contenuto** quick action now opens BeechPal.
+- Client SDK: with a typed registry, `.where()` no longer compiles with a field name that is neither a key of the row nor a system column. The server ignored such a condition, so the query was not filtered by it.
 - Deleting a file that is still in use asks for confirmation. `DELETE /api/upload/:key` has no confirmation and answers `409 media_file_in_use`.
 - `GET /stats/media-library` and `GET /stats/unused-media` are removed: use `GET /api/media-library/files`, with `unused=true` for the files nothing uses.
 
@@ -28,6 +31,8 @@
 
 ### Security
 
+- The VirusTotal check no longer uploads anything (#1113). A public form attachment that VirusTotal did not know was sent in full, with its filename, and reported `clean`. Now only the SHA-256 hash is looked up, and such a file is `unknown`, a new `AntivirusStatus` value that custom code switching on the status must handle. An attachment that is `unknown`, or whose lookup fails, raises an **Attachment not verified** warning. Files uploaded by earlier releases stay at VirusTotal. See [Malware check](/features/forms#malware-check).
+- Creating the first administrator requires an operator secret outside `ENV=development`: whoever sent the first `POST /auth/setup` to a fresh deployment became Super Admin (#1112). The request must carry `SETUP_TOKEN` in the `X-Setup-Token` header; without the secret, setup is closed with `503 setup-token-not-configured`. `beech setup:cloudflare` and `beech deploy` issue the token, and the setup wizard reads it from the URL fragment or asks for it.
 - Password sign-in has a durable limit of 10 checks per account per 15 minutes, stored in D1 and shared by every Worker instance. The per-account limit was an in-memory bucket per isolate, so guesses spread over many IPs and isolates got a multiple of the documented budget (#1115). The 11th check answers `429` with `Retry-After`, even with the right password. Unknown addresses are counted the same way, so the `429` does not reveal which accounts exist. Password re-checks in `/api/settings` share the same limit. A correct password or a completed password reset clears it: see [Password attempt window](/reference/security-stack#password-attempt-window).
 
 ### Fixed
@@ -47,6 +52,7 @@ A maintenance release: refreshed dependencies and a docs fix, with no new featur
 
 ### Changed
 
+- **First-run setup needs `SETUP_TOKEN` (#1112).** Installations that already have an account need nothing. A deployment whose setup is still pending, and any new or wiped database outside `ENV=development` (also a staging one, or one provisioned by a script calling `POST /auth/setup`), must set the secret: run `npx beech deploy` in a terminal, or `npx wrangler secret put SETUP_TOKEN` (with `--env production` if you deploy that environment) and send the same value in `X-Setup-Token`. Update `@beechcms/api` and `@beechcms/cli` together.
 - The dashboard bundle takes the routine dependency updates: React Router 7.18.7 (the advisories against React Router below 7.18.5 no longer apply), Tiptap 3.35, Radix UI 1.8.2, i18next 26.7, Recharts 3.11 and `reicon-react` 1.2.7 (#1101).
 - `reicon-react` 1.2.7 formats each icon's SVG markup over several lines. Nothing changes on screen, but the `textContent` of an element that holds an icon now starts with whitespace, so eight dashboard tests compare it trimmed.
 
