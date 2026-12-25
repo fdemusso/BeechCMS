@@ -8,7 +8,7 @@
 
 > **asLocaleDictionaries**(`seed`, `data`, `config`): `Record`&lt;`string`, `unknown`&gt;
 
-Returns a copy of `data` with every localized branch it carries passed through [asLocaleDictionary](asLocaleDictionary.md).
+Returns a copy of `data` with every localized branch and sub-field passed through [asLocaleDictionary](asLocaleDictionary.md).
 
 ## Parameters
 

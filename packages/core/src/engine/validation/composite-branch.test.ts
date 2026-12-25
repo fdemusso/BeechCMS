@@ -55,6 +55,25 @@ describe('isGroupValueEmpty', () => {
   })
 })
 
+describe('isGroupValueEmpty — localized sub-fields', () => {
+  const localizedFields: Branch[] = [
+    { id: 'br_a', alias: 'image', label: 'Image', type: 'file' },
+    { id: 'br_b', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+  ]
+
+  it('is true when the localized sub-field holds only empty translations', () => {
+    const result = isGroupValueEmpty({ image: '', alt: { it: null, en: '  ' } }, localizedFields)
+
+    expect(result).toBe(true)
+  })
+
+  it('is false when a single translation has a value', () => {
+    const result = isGroupValueEmpty({ alt: { it: null, en: 'Shoe' } }, localizedFields)
+
+    expect(result).toBe(false)
+  })
+})
+
 describe('isCompositeBranch', () => {
   it.each([
     ['repeater', true],

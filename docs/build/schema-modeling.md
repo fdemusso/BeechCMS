@@ -95,7 +95,7 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 | `options` | `{ value: string, color: string }[]` | — | Closed vocabulary, valid **only** on `tags` (any other type is a fatal seed error). Non-empty, at most 50 entries, unique `value`s, `color` as `#RRGGBB`. Each `value` must already be in canonical tag form (see [Tag values](#tag-values)) and at most 25 characters, otherwise the seed is rejected with the corrected value in the message. Written values must be one of the option values (exact, case-sensitive match); duplicates and values outside the list are rejected with `400`. Static seed metadata — never persisted in entries; generates a TS union in generated types. |
 | `requiredOnCreate` | `boolean` | — | Generates `NOT NULL` in the physical column. |
 | `requiredOnUpdate` | `boolean` | — | Enforced at the API validation layer on update payloads. |
-| `localized` | `boolean` | — | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. Top-level `text`, `richtext` and `json` branches with `plain` storage only — never sub-fields of a repeater or group, or `confidential`/`restricted` fields (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
+| `localized` | `boolean` | — | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. `text`, `richtext` and `json` only, at top level or as a sub-field of a repeater or group; the field, or the container of a sub-field, needs `plain` storage, so never `confidential`/`restricted` (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
 | `policies` | `object` | — | Access/handling policy — see [Policies & Data Classification](#policies--data-classification). All sub-fields optional, resolved with defaults via `resolvePolicies()`. |
 | `numberOptions` | `NumberFieldOptions` | — | Only meaningful when `type: 'number'`. Ignored otherwise. |
 | `fileOptions` | `FileFieldOptions` | — | Only meaningful when `type: 'file'`. Ignored otherwise. |
@@ -122,11 +122,11 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 
 ### Group values
 
-A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the dashboard, the seed builder creates a group with the "Group" type and its sub-fields in the field panel, and the Entry Editor shows it as one block of labelled sub-fields with each error at its own sub-field.
+A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object, except its [localized sub-fields](/features/localization#localized-sub-fields), which are merged per language. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the dashboard, the seed builder creates a group with the "Group" type and its sub-fields in the field panel, and the Entry Editor shows it as one block of labelled sub-fields with each error at its own sub-field.
 
 ### Row identity
 
-Every row of a `repeater` carries an `_id`, so a row can be told apart from its position in the list:
+Every row of a `repeater` carries an `_id`, so a row can be told apart from its position in the list. When rows have [localized sub-fields](/features/localization#repeater-rows), a write that omits `_id` can be refused:
 
 ```json
 [

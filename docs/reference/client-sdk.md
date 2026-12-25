@@ -317,6 +317,8 @@ const names = (all.data as unknown as { name: Record<string, string> } | null)?.
 
 **Repeater rows.** Every row of a `repeater` field has an `_id`; send it back on `update()` to keep the row's identity. Regenerate your types to see `_id` on the row type.
 
+**Groups and repeaters.** Localized sub-fields are flattened with the rest, and `update()` merges them per language, pairing repeater rows by `_id`. Under `.lang('all')` they are dictionaries inside the group or row, so cast there too.
+
 **Writing translations.** `create()` and `update()` accept a plain value (stored as the default-locale translation) or a dictionary for each localized field. Writes merge: locales you do not name are kept, and `{ fr: null }` clears one locale. `update()` has no `.lang()`; pass `Accept-Language` in `RequestOptions.headers` to choose the language of the echoed `data`. With a generated registry, cast the dictionary input, since the row types model the single-language shape:
 
 ```typescript

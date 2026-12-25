@@ -7,12 +7,16 @@ import type { IIdGenerator } from '../../common/id-generator.js'
 import { isLocalizedBranch, toLocalizedPatch, type LocaleConfig } from '../localization/localization.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
+import { isPlainObject } from './primitives.js'
+import { isPartialCompositeWrite } from './schema-builders.js'
 import { mintRowIds } from './repeater-rows.js'
 
 export { isEffectivelyEmpty }
 
 // Re-export the public file-branch symbol so the barrel surface stays complete.
 export { resolveFileOptions } from './file-branch.js'
+
+export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 
 // Re-export the composite-branch vocabulary so dashboard and API share one definition.
 export {
@@ -187,6 +191,8 @@ function detectMissingRequired(
       if (op === 'update' && !Object.hasOwn(patch, defaultLocale)) continue
       candidate = patch[defaultLocale]
     }
+    // `{}` or a single cleared language may still be complete once merged: mergedCompositeIssues judges it.
+    if (branch.type === 'group' && isPlainObject(candidate) && isPartialCompositeWrite(branch, options)) continue
     if (isEffectivelyEmpty(candidate, branch.type)) {
       missing.push(branch.alias)
       details.push({

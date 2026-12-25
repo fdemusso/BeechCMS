@@ -19,6 +19,7 @@ export * from './engine/engine.js'
 export * from './engine/validation/index.js'
 export * from './engine/validation/repeater-rows.js'
 export * from './engine/localization/localization.js'
+export * from './engine/localization/localized-fields.js'
 export * from './content/richtext/richtext.js'
 
 export * from './content/slug-utils.js'

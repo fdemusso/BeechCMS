@@ -5,12 +5,12 @@
 /**
  * @module public/public-language
  * Response-language negotiation for the Public API: `?lang` → `Accept-Language` → the project default
- * locale, or every language with `?lang=all` / `?lang=*`. Active only when some seed has a localized branch;
+ * locale, or every language with `?lang=all` / `?lang=*`. Active only when some seed has a localized branch or sub-field;
  * otherwise nothing here reads settings, changes the cache key or adds a header.
  */
 
 import type { Context } from 'hono'
-import { asLocaleDictionaries, isLocaleCode, isLocalizedBranch, resolveLocaleConfig, resolveLocalizedFields } from '@beechcms/core'
+import { asLocaleDictionaries, carriesLocalizedContent, isLocaleCode, resolveLocaleConfig, resolveLocalizedFields } from '@beechcms/core'
 import type { ISeedRegistry, ISiteSettingsRepository, LocaleConfig, Seed, SelectLocale } from '@beechcms/core'
 
 export type PublicLanguage =
@@ -94,9 +94,9 @@ export function negotiatePublicLanguage(
   return { ok: true, language: { mode: 'single', locale: config.defaultLocale, config } }
 }
 
-/** True when some seed has a localized branch — the only case where a public read depends on language. */
+/** True when some seed has a localized branch or sub-field — the only case where a public read depends on language. */
 export function registryUsesLocalization(registry: Pick<ISeedRegistry, 'all'>): boolean {
-  return registry.all().some((seed) => seed.branches.some(isLocalizedBranch))
+  return registry.all().some((seed) => seed.branches.some(carriesLocalizedContent))
 }
 
 /**

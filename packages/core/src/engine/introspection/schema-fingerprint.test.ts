@@ -155,6 +155,18 @@ describe('computeSchemaFingerprint', () => {
     expect(twoSeeds).not.toBe(oneSeed)
   })
 
+  it('changes the fingerprint when a sub-field becomes localized', async () => {
+    const group = (localized: boolean): Branch => ({
+      id: 'br_02', alias: 'cover', label: 'Cover', type: 'group',
+      fields: [textBranch({ id: 'br_03', alias: 'alt', localized })],
+    })
+    const baseline = await computeSchemaFingerprint([baseSeed({ branches: [group(false)] })])
+
+    const localized = await computeSchemaFingerprint([baseSeed({ branches: [group(true)] })])
+
+    expect(localized).not.toBe(baseline)
+  })
+
   it('changes the fingerprint when a branch becomes localized', async () => {
     const baseline = await computeSchemaFingerprint([baseSeed()])
     const localized = await computeSchemaFingerprint([baseSeed({ branches: [textBranch({ localized: true })] })])

@@ -385,8 +385,8 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
 
   // ── Fatal 17: field-level localization constraints ─────────────────────────
   // A localized value is a readable locale dictionary. Encrypted or hashed storage turns it into an
-  // opaque blob: per-locale extraction would be meaningless and would break decryption. Repeater
-  // sub-fields are excluded by domain rule, whatever their type.
+  // opaque blob: per-locale extraction would be meaningless and would break decryption. A sub-field of a
+  // repeater or group may be localized, and then the same rule applies to the container's storage.
   for (const seed of seeds) {
     const messages: string[] = []
     for (const branch of seed.branches) {
@@ -408,11 +408,27 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
           }
         }
       }
+      let hasLocalizedSubField = false
       for (const sub of branch.fields ?? []) {
-        if (sub.localized !== undefined && sub.localized !== false) {
+        if (sub.localized !== undefined && typeof sub.localized !== 'boolean') {
+          messages.push(`branch '${branch.alias}': sub-field '${sub.alias}': localized must be a boolean`)
+        } else if (sub.localized === true) {
+          if (LOCALIZABLE_BRANCH_TYPES.has(sub.type)) {
+            hasLocalizedSubField = true
+          } else {
+            messages.push(
+              `branch '${branch.alias}': sub-field '${sub.alias}': localized is only supported on text, richtext ` +
+              `and json sub-fields (got '${sub.type}').`,
+            )
+          }
+        }
+      }
+      if (hasLocalizedSubField) {
+        const { classification, storage } = resolveClassification(branch)
+        if (storage !== 'plain') {
           messages.push(
-            `branch '${branch.alias}': sub-field '${sub.alias}' cannot be localized. ` +
-            `Sub-fields of a repeater or group are never localized.`,
+            `branch '${branch.alias}': localized sub-fields cannot be combined with '${classification}' classification ` +
+            `(values are stored ${storage === 'encrypt' ? 'encrypted' : 'hashed'}).`,
           )
         }
       }

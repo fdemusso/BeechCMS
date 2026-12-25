@@ -3,6 +3,7 @@
 
 import type { Branch, BranchType } from '../types.js'
 import { isEffectivelyEmpty } from './emptiness.js'
+import { isLocaleDictionary, isLocalizedBranch } from '../localization/localization.js'
 import { isPlainObject } from './primitives.js'
 
 /** Branch types whose value is a JSON document of named sub-fields (`fields`). */
@@ -24,7 +25,8 @@ export function isCompositeBranch(branch: Pick<Branch, 'type'>): boolean {
 /**
  * True when a `group` value carries nothing: null, undefined, '' or a plain object whose every DECLARED sub-field
  * is effectively empty. A boolean sub-field counts as empty when it is `false`, so a form left blank with a
- * switched-off toggle does not make an optional group "present".
+ * switched-off toggle does not make an optional group "present". A localized sub-field holding a locale
+ * dictionary is empty when every translation in it is.
  *
  * Anything that is not a plain object (array, number, non-empty string, boolean) is NOT empty, so the schema can
  * report the wrong type instead of swallowing it.
@@ -38,6 +40,9 @@ export function isGroupValueEmpty(value: unknown, fields: readonly Branch[]): bo
   if (!isPlainObject(value)) return false
   return fields.every((sub) => {
     const subValue = value[sub.alias]
+    if (isLocalizedBranch(sub) && isLocaleDictionary(subValue)) {
+      return Object.values(subValue).every((translation) => isEffectivelyEmpty(translation, sub.type))
+    }
     return isEffectivelyEmpty(subValue, sub.type) || (sub.type === 'boolean' && subValue === false)
   })
 }

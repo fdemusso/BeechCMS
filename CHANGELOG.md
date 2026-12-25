@@ -4,6 +4,7 @@
 
 ### Added
 
+- `text`, `richtext` and `json` sub-fields of a `group` or `repeater` can be `localized`. Writes merge them per language, pairing repeater rows by `_id`, required checks use the default language on the merged value, and the Public API flattens them to the requested language. A write without `_id` that would drop translations answers `400`; bulk edit and `edit_field` refuse these fields.
 - A `group` field type: one object of named sub-fields (for example an image with its alt text), stored as JSON and read back as an object, or `null` when absent. `defineField.group` declares it in code.
 - `file` sub-fields in `group` and `repeater` fields, with the same `accept` and `maxSize` rules as a top-level file. Their media is removed from storage when an entry or a seed is purged.
 - Every `repeater` row has an `_id` that follows it when rows are edited, moved or added. The server generates it, clients send it back to keep a row's identity, and rows saved earlier get one from their position without a migration. Reads of a `repeater` field now have this extra key in each row.

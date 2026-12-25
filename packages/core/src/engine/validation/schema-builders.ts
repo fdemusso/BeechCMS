@@ -6,7 +6,14 @@ import type { Branch } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import type { ResolvedOptions } from './index.js'
 import { extensionFromUrl, isExtensionAccepted } from '../../media/file-types.js'
-import { isLocalizedWriteDictionary, toLocalizedPatch, type LocaleConfig, type LocalizedPatch } from '../localization/localization.js'
+import {
+  isLocalizedBranch,
+  isLocalizedWriteDictionary,
+  toLocalizedPatch,
+  type LocaleConfig,
+  type LocalizedPatch,
+} from '../localization/localization.js'
+import { hasLocalizedSubFields } from '../localization/localized-fields.js'
 import { cleanString, stripControlChars, byteLength, isPlainObject, exceedsMaxDepth } from './primitives.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
@@ -417,7 +424,8 @@ function fileSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
 
 /**
  * Compiles the object schema shared by a `repeater` item and a `group` value: one key per sub-field,
- * required sub-fields per `options.operation`, sub-fields of a disallowed type skipped.
+ * required sub-fields per `options.operation`, sub-fields of a disallowed type skipped. With a language
+ * configuration, a localized sub-field validates like a localized branch and is required in the default locale.
  *
  * @param fields - The composite branch's declared sub-fields.
  * @param options - The resolved validation options.
@@ -435,9 +443,12 @@ function compositeObjectSchema(
   const shape: Record<string, z.ZodTypeAny> = { ...identity }
   const requiredSubs: Branch[] = []
   for (const sub of subBranches) {
-    const subSchema = schemaForBranch(sub, options)
+    const localeConfig = isLocalizedBranch(sub) ? options.localeConfig : undefined
+    const subSchema = localeConfig ? localizedSchema(sub, options, localeConfig) : schemaForBranch(sub, options)
     const isRequired = options.enforceRequiredFields && sub[requiredFlag]
-    shape[sub.alias] = isRequired ? subSchema : subSchema.optional()
+    // A required localized key stays optional: zod reports an absent transform as `nonoptional`, hiding the
+    // `non-empty(required)` issue the refinement below raises.
+    shape[sub.alias] = isRequired && !localeConfig ? subSchema : subSchema.optional()
     if (isRequired) requiredSubs.push(sub)
   }
   // z.object() strips unknown keys by default — old item shapes from a renamed/
@@ -448,7 +459,11 @@ function compositeObjectSchema(
   // required branches get from detectMissingRequired (issue #444).
   return z.object(shape).superRefine((item, ctx) => {
     for (const sub of requiredSubs) {
-      if (isEffectivelyEmpty(item[sub.alias], sub.type)) {
+      let value: unknown = item[sub.alias]
+      if (options.localeConfig && isLocalizedBranch(sub) && isPlainObject(value)) {
+        value = value[options.localeConfig.defaultLocale]
+      }
+      if (isEffectivelyEmpty(value, sub.type)) {
         ctx.addIssue({ code: 'custom', path: [sub.alias], message: 'Expected non-empty(required)' })
       }
     }
@@ -477,6 +492,21 @@ function rejectDuplicateRowIds(rows: unknown[], ctx: z.RefinementCtx): void {
   })
 }
 
+/** True when a write to `branch` patches its stored value, so only the merged value tells whether it is complete. */
+export function isPartialCompositeWrite(branch: Branch, options: ResolvedOptions): boolean {
+  return (
+    options.operation === 'update' &&
+    options.allowNull &&
+    options.localeConfig !== undefined &&
+    hasLocalizedSubFields(branch)
+  )
+}
+
+/** Options the sub-fields of `branch` compile with: a partial write leaves "required" to the merged value. */
+function subFieldOptions(branch: Branch, options: ResolvedOptions): ResolvedOptions {
+  return isPartialCompositeWrite(branch, options) ? { ...options, enforceRequiredFields: false } : options
+}
+
 /**
  * Compiles a Zod validation schema for repeater branches, validating arrays of items matching sub-fields.
  *
@@ -485,7 +515,9 @@ function rejectDuplicateRowIds(rows: unknown[], ctx: z.RefinementCtx): void {
  * @returns The compiled repeater schema.
  */
 function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
-  const rowSchema = compositeObjectSchema(branch.fields ?? [], options, { [REPEATER_ROW_ID_KEY]: repeaterRowIdSchema })
+  const rowSchema = compositeObjectSchema(branch.fields ?? [], subFieldOptions(branch, options), {
+    [REPEATER_ROW_ID_KEY]: repeaterRowIdSchema,
+  })
   let arraySchema = z.array(rowSchema)
   if (Number.isInteger(branch.minItems) && (branch.minItems as number) >= 0) {
     arraySchema = arraySchema.min(branch.minItems as number, {
@@ -506,6 +538,7 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
  * An empty group (see {@link isGroupValueEmpty}) is treated as absent, so an optional group never validates its
  * sub-fields and a required one fails top-level required detection. Unlike `withEmptyPreprocessing`, `null` is
  * also folded to `undefined` when `allowNull` is false, so a value read back (`cover: null`) can be re-sent.
+ * On a partial write ({@link isPartialCompositeWrite}) only `null`, `undefined` and `''` count as absent.
  *
  * @param branch - The group branch definition.
  * @param options - The resolved validation options.
@@ -514,9 +547,12 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
 function groupSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
   const fields = branch.fields ?? []
   const fallback = options.allowNull ? null : undefined
-  const objectSchema = compositeObjectSchema(fields, options)
+  const objectSchema = compositeObjectSchema(fields, subFieldOptions(branch, options))
+  const isPartial = isPartialCompositeWrite(branch, options)
+  const isAbsent = (value: unknown): boolean =>
+    isPartial ? value === null || value === undefined || value === '' : isGroupValueEmpty(value, fields)
   const wrapped: z.ZodTypeAny = options.allowNull ? objectSchema.optional().nullable() : objectSchema.optional()
-  return z.preprocess((val) => (isGroupValueEmpty(val, fields) ? fallback : val), wrapped)
+  return z.preprocess((val) => (isAbsent(val) ? fallback : val), wrapped)
 }
 
 /** Mapping of branch types to their respective schema compilation functions. */
@@ -550,8 +586,7 @@ export function schemaForBranch(branch: Branch, options: ResolvedOptions): z.Zod
 }
 
 /**
- * Compiles the schema of a localized branch. Top level only: `compileSeedSchema` is the sole caller, so
- * repeater and group sub-fields (validated through `schemaForBranch`) can never reach it.
+ * Compiles the schema of a localized branch or of a localized sub-field of a repeater or group.
  *
  * Accepts a plain value (→ default locale) or a locale dictionary, normalises it with
  * {@link toLocalizedPatch}, and validates every non-null locale value with the branch's base-type schema.

@@ -337,6 +337,8 @@ Partially updates an existing entry. Only fields present in the payload are upda
 
 Entries are read with an `_id` on every `repeater` row. Send it back to keep the row's identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
 
+Localized sub-fields of groups and rows are merged per language, and rows without `_id` that would drop translations return `400`. See [Localized sub-fields](/features/localization#localized-sub-fields).
+
 **Request**
 
 ```http

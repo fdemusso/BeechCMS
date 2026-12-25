@@ -438,7 +438,7 @@ describe('validateSeedDefinitions', () => {
     expect(fatal.some(i => i.messages.some(m => m.includes("sub-field alias 'Bad Alias' is invalid")))).toBe(true)
   })
 
-  it('a localized sub-field inside a group is fatal', () => {
+  it('accepts localized text, richtext and json sub-fields inside a group', () => {
     const seeds = [
       makeSeed({
         slug: 'posts',
@@ -446,6 +446,48 @@ describe('validateSeedDefinitions', () => {
           { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
           {
             id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+              { id: 'br_04', alias: 'body', label: 'Body', type: 'richtext', localized: true },
+              { id: 'br_05', alias: 'data', label: 'Data', type: 'json', localized: true },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
+  })
+
+  it.each(['number', 'boolean', 'date', 'file', 'tags'] as const)('fatal: localized %s sub-field', (type) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [{ id: 'br_03', alias: 'alt', label: 'Alt', type, localized: true }] },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain(`branch 'cover': sub-field 'alt': localized is only supported on text, richtext and json sub-fields (got '${type}').`)
+  })
+
+  it.each([
+    ['confidential', 'encrypted'],
+    ['restricted', 'hashed'],
+  ] as const)('fatal: %s container with a localized sub-field', (classification, stored) => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', policies: { classification }, fields: [
               { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
             ],
           },
@@ -455,8 +497,49 @@ describe('validateSeedDefinitions', () => {
 
     const issues = validateSeedDefinitions(seeds)
 
-    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
-    expect(fatal.some(i => i.messages.some(m => m.includes('cannot be localized')))).toBe(true)
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain(`branch 'cover': localized sub-fields cannot be combined with '${classification}' classification (values are stored ${stored}).`)
+  })
+
+  it('accepts an internal container with a localized sub-field', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', policies: { classification: 'internal' }, fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: true },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
+  })
+
+  it('fatal: non-boolean localized on a sub-field', () => {
+    const seeds = [
+      makeSeed({
+        slug: 'posts',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          {
+            id: 'br_02', alias: 'cover', label: 'Cover', type: 'group', fields: [
+              { id: 'br_03', alias: 'alt', label: 'Alt', type: 'text', localized: 'yes' as unknown as boolean },
+            ],
+          },
+        ],
+      }),
+    ]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    const messages = issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)
+    expect(messages).toContain("branch 'cover': sub-field 'alt': localized must be a boolean")
   })
 
   it('minItems on a group is a non-fatal warning', () => {
@@ -835,7 +918,7 @@ describe('validateSeedDefinitions', () => {
     }
   })
 
-  it('fatal: localized on a repeater sub-field of text type', () => {
+  it('accepts localized text sub-fields in a repeater', () => {
     const seeds = [
       makeSeed({
         slug: 'posts',
@@ -851,9 +934,10 @@ describe('validateSeedDefinitions', () => {
         ],
       }),
     ]
+
     const issues = validateSeedDefinitions(seeds)
-    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
-    expect(fatal.some(i => i.messages.some(m => m.includes('Sub-fields of a repeater or group are never localized')))).toBe(true)
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts')).toEqual([])
   })
 
   it('fatal: non-boolean localized', () => {

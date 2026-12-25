@@ -201,7 +201,7 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
       expect(table).toBeNull()
     })
 
-    it('rejects a localized repeater sub-field with 422 Fatal 17 and creates no table', async () => {
+    it('rejects a localized number sub-field with 422 Fatal 17 and creates no table', async () => {
       const response = await admin.post('/api/seeds', {
         slug: 'loc_rep',
         label: 'Localized Repeater',
@@ -213,7 +213,7 @@ describe('seeds slice — repeater definitions and sub-field ids (real D1)', () 
             type: 'repeater',
             label: 'Items',
             fields: [
-              { id: 'br_sub1', alias: 'name', type: 'text', label: 'Name', localized: true },
+              { id: 'br_sub1', alias: 'name', type: 'number', label: 'Name', localized: true },
             ],
           },
         ],
