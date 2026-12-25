@@ -140,7 +140,7 @@ From there a request takes one of these paths:
 **Open gaps**
 
 - **The origin check is advisory.** `ALLOWED_ORIGINS` is enforced only when the request carries `Origin` or `Referer`; a script that sends neither passes. The real defenses are the Time-Trap, the honeypot and the rate limit, and a scripted bot can fetch a Time-Trap token and wait 1.5 seconds. For forms that attract spam, put [Turnstile](https://developers.cloudflare.com/turnstile/) or a WAF rule in front.
-- **Antivirus scanning is not a quarantine.** When `VIRUSTOTAL_API_KEY` is set, attachments are scanned *after* the entry is saved, in the background, and an infected result only raises a notification; the entry and its file stay. See also the privacy note in [Data Handling](/manage/data-handling#third-parties-that-receive-data).
+- **Antivirus scanning is not a quarantine.** When `VIRUSTOTAL_API_KEY` is set, the hash of each attachment is looked up *after* the entry is saved, in the background. A result that is infected or could not be verified only raises a notification; the entry and its file stay. A file VirusTotal does not know gets no verdict. See [Malware check](/features/forms#malware-check) and [Data Handling](/manage/data-handling#third-parties-that-receive-data).
 
 ### 8. Protected CMS API
 
@@ -228,7 +228,7 @@ The gaps above, in one list. None is a known exploited vulnerability; each is a 
 | 2 | Media files are public by URL whatever the field classification ([#1114](https://github.com/fdemusso/BeechCMS/issues/1114)) | [Media serving](#_9-media-serving) | High | Private media served through presigned URLs for files referenced by `restricted` or confidential fields |
 | 3 | Deleted media stays in caches for up to a year ([#1114](https://github.com/fdemusso/BeechCMS/issues/1114), [#895](https://github.com/fdemusso/BeechCMS/issues/895)) | [Media serving](#_9-media-serving) | Medium | Purge by URL on delete when a cache purge token is configured |
 | 4 | Account-level login, MFA IP, OAuth token and invitation limiters are per isolate ([#1115](https://github.com/fdemusso/BeechCMS/issues/1115)) | [Login](#_1-login-and-session) | Medium | Durable per-account counter, as the MFA window already does |
-| 5 | Antivirus runs after save and does not quarantine; unknown files are uploaded to VirusTotal and reported clean; dashboard uploads are not scanned ([#1113](https://github.com/fdemusso/BeechCMS/issues/1113), [#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Hash-only lookup by default; scan before the entry is visible, or mark it quarantined until clean |
+| 5 | Antivirus is a hash lookup that runs after save and does not quarantine; dashboard uploads are not scanned ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Scan before the entry is visible, or mark it quarantined until clean |
 | 6 | Dashboard CSP allows inline scripts | [Dashboard](#_14-dashboard-spa) | Medium | Nonce-based CSP, explicit `connect-src` |
 | 7 | Form origin check passes requests without `Origin`/`Referer` | [Forms](#_7-public-form-submissions) | Low | Document as advisory; offer Turnstile |
 | 8 | Webhook host check is name-based | [Outbound webhooks](#_12-outbound-webhooks-and-automations) | Low | Accept as residual on Workers |

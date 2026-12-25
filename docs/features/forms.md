@@ -240,6 +240,19 @@ sequenceDiagram
 
 The time-trap token is single use and valid from 1.5 seconds to 1 hour after it is issued. `useBeechForm` fetches one on mount and a new one after every submit the server answers (success or failure), so a second submission after `reset()` and a retry after an error both work in the same page. A token close to the end of its hour is replaced at submit time; because the new token is younger than 1.5 seconds, that submit shows the `timeTrapWarning` message and the next click goes through. Tests can pass a `clock` (`{ now(): number }`) instead of faking timers.
 
+### Malware Check
+
+With `VIRUSTOTAL_API_KEY` set, each attachment of a public submission is looked up on VirusTotal **by its SHA-256 hash**. The file and its filename are never sent. It runs after the entry is saved and does not block or quarantine anything:
+
+| Verdict | Meaning | What happens |
+| :--- | :--- | :--- |
+| `infected` | VirusTotal knows the hash and engines flag it | An error notification |
+| `clean` | VirusTotal has analysed this exact file and no engine flags it | Nothing |
+| `unknown` | VirusTotal has no record or no analysis of it. Expect this for personal documents such as a CV or a signed contract | An **Attachment not verified** warning |
+| `error` | The lookup failed: network error, rate limit, rejected key or any other unexpected answer | An **Attachment not verified** warning |
+
+Treat an unverified attachment as untrusted. A hash lookup only recognises files VirusTotal has already seen, so it does not protect against new or targeted malware.
+
 ---
 
 ## Related Guides

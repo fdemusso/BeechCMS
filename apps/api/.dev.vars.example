@@ -86,6 +86,11 @@ SMTP_HOST=localhost
 SMTP_PORT=8025
 EMAIL_FROM=Beech CMS <dev@beech.local>
 
+# --- Antivirus (opzionale) ---
+# Con la chiave, per ogni allegato dei form pubblici VirusTotal riceve solo l'hash SHA-256:
+# mai il file né il suo nome. Un file che VirusTotal non conosce risulta "non verificato", non pulito.
+# VIRUSTOTAL_API_KEY=
+
 # --- Webhook tester (Sprint 03, solo dev/test) ---
 WEBHOOK_TESTER_URL=http://localhost:8084
 
