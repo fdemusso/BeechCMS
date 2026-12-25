@@ -7,6 +7,7 @@
  * parity with {@link BeechSdk}; id and route correctness is enforced by `sdk-parity.test.ts`.
  */
 
+import { OPERATION_CATALOG } from '@beechcms/core'
 import type { BeechSdk } from './types.js'
 
 export const SDK_HELPER_METHODS = ['content.listAll', 'content.importFile', 'content.waitForImport', 'media.uploadFile'] as const
@@ -86,6 +87,7 @@ export const SDK_OPERATIONS = {
   layout: {
     get: 'layout.get',
     roles: 'layout.roles',
+    widgets: 'layout.widgets',
     update: 'layout.update',
     reset: 'layout.reset',
   },
@@ -188,7 +190,9 @@ export const SDK_OPERATIONS = {
  * `{ ifMatch }` as its last argument and turns it into `If-Match` / `If-None-Match`. For a DELETE there is no
  * query argument: the options come first.
  */
-export const PRECONDITION_OPERATIONS: ReadonlySet<string> = new Set(['layout.update', 'layout.reset'])
+export const PRECONDITION_OPERATIONS: ReadonlySet<string> = new Set(
+  OPERATION_CATALOG.flatMap((operation) => (operation.exposure === 'agent' && operation.requiresVersion ? [operation.id] : [])),
+)
 
 /** Agent operations deliberately without an SDK method, with the reason. Exactly these two. */
 export const SDK_OMITTED_OPERATIONS: Readonly<Record<string, string>> = {

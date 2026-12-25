@@ -97,6 +97,7 @@ describe('oauthScopeMiddleware (v2 catalog gate)', () => {
 
   it.each([
     ['content:read', 'GET', '/api/content/posts'],
+    ['settings:read', 'GET', '/api/dashboard-layout/widgets'],
     ['media:read', 'GET', '/api/upload/download-url/a.png'],
     ['users:read', 'GET', '/api/rbac/users'],
   ] as const)('allows %s on %s %s', async (scope, method, path) => {

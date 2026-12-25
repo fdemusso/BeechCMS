@@ -227,6 +227,8 @@ export interface SchemaNamespace {
 export interface LayoutNamespace {
   get(query?: SdkQuery): Promise<SdkJson>
   roles(query?: SdkQuery): Promise<SdkJson>
+  /** The built-in widgets with their options (JSON Schema) and an example config. */
+  widgets(query?: SdkQuery): Promise<SdkJson>
   /** Needs the `updatedAt` from `get()` as `ifMatch`; a stale version answers 409 `layout-conflict`. */
   update(body: SdkBody, options: SdkPreconditionOptions): Promise<WriteOutcome<SdkJson>>
   reset(options: SdkPreconditionOptions): Promise<WriteOutcome<SdkJson>>
