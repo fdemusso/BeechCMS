@@ -17,26 +17,18 @@ vi.mock("sonner", () => ({ toast: { info: vi.fn() } }))
 const t = (key: string) => key
 
 function gates(overrides: Partial<MenuGates> = {}): MenuGates {
-  return { viewAnalytics: false, readContent: false, createContent: false, manageSeeds: false, readMedia: false, ...overrides }
+  return { viewAnalytics: false, readContent: false, manageSeeds: false, readMedia: false, ...overrides }
 }
 
-describe("getContentCategoryMenu (HIDE/DISABLE split)", () => {
+describe("getContentCategoryMenu (hide by permission)", () => {
   it("readContent: false ⇒ [] (axis one, zero-trust)", () => {
     expect(getContentCategoryMenu(t, gates({ readContent: false }))).toEqual([])
   })
 
-  it("readContent: true, createContent: false ⇒ 3 items, Create New disabled with a reason (axis two, present not filtered)", () => {
-    const items = getContentCategoryMenu(t, gates({ readContent: true, createContent: false }))
-    expect(items).toHaveLength(3)
-    const createNew = items.find((i) => i.url === "/content/create-new")
-    expect(createNew?.disabled).toBe(true)
-    expect(createNew?.disabledReason).toBeTruthy()
-  })
+  it("readContent: true ⇒ Drafts and Scheduled, with no Create New entry", () => {
+    const items = getContentCategoryMenu(t, gates({ readContent: true }))
 
-  it("readContent: true, createContent: true ⇒ 3 items, none disabled", () => {
-    const items = getContentCategoryMenu(t, gates({ readContent: true, createContent: true }))
-    expect(items).toHaveLength(3)
-    expect(items.every((i) => !i.disabled)).toBe(true)
+    expect(items.map((i) => i.url)).toEqual(["/drafts", "/scheduled"])
   })
 
   it("readMedia: true without readContent ⇒ only the Media library item, linking to /media-library", () => {
@@ -45,11 +37,11 @@ describe("getContentCategoryMenu (HIDE/DISABLE split)", () => {
     expect(items.map((i) => i.url)).toEqual(["/media-library"])
   })
 
-  it("readMedia: true with readContent: true ⇒ Media library after the three content items", () => {
+  it("readMedia: true with readContent: true ⇒ Media library after the two content items", () => {
     const items = getContentCategoryMenu(t, gates({ readMedia: true, readContent: true }))
 
-    expect(items).toHaveLength(4)
-    expect(items[3].url).toBe("/media-library")
+    expect(items).toHaveLength(3)
+    expect(items[2].url).toBe("/media-library")
   })
 })
 
@@ -68,29 +60,9 @@ describe("getStaticMenu (axis one)", () => {
   })
 })
 
-describe("NavSection disabled rendering", () => {
-  it("a disabled item renders no anchor/link and carries aria-disabled=true", () => {
-    const items = getContentCategoryMenu(t, gates({ readContent: true, createContent: false }))
-    render(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement(
-          TooltipProvider,
-          null,
-          createElement(SidebarProvider, null, createElement(NavSection, { items })),
-        ),
-      ),
-    )
-    expect(screen.queryByRole("link", { name: /sidebar.createNew/i })).toBeNull()
-    const disabledButton = screen.getByText("sidebar.createNew").closest("button")
-    expect(disabledButton).toHaveAttribute("aria-disabled", "true")
-  })
-})
-
 describe("NavSection not-implemented rendering", () => {
-  it("Scheduled and Create New show a toast instead of linking", () => {
-    const items = getContentCategoryMenu(t, gates({ readContent: true, createContent: true }))
+  it("Scheduled shows a toast instead of linking, and there is no Create New entry", () => {
+    const items = getContentCategoryMenu(t, gates({ readContent: true }))
     render(
       createElement(
         MemoryRouter,
@@ -102,13 +74,11 @@ describe("NavSection not-implemented rendering", () => {
         ),
       ),
     )
+    expect(screen.queryByText("sidebar.createNew")).toBeNull()
     expect(screen.queryByRole("link", { name: /sidebar.scheduled/i })).toBeNull()
-    expect(screen.queryByRole("link", { name: /sidebar.createNew/i })).toBeNull()
 
     fireEvent.click(screen.getByText("sidebar.scheduled"))
-    fireEvent.click(screen.getByText("sidebar.createNew"))
 
-    expect(toast.info).toHaveBeenCalledTimes(2)
-    expect(toast.info).toHaveBeenCalledWith("This feature is not implemented yet.")
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith("This feature is not implemented yet.")
   })
 })

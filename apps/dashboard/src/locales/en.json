@@ -1583,14 +1583,10 @@
     "contents": "Contents",
     "drafts": "Drafts",
     "contentGroup": "Content",
-    "createNew": "Create New",
     "scheduled": "Scheduled",
     "analytics": "Analytics",
     "studio": "Studio",
     "toggle": "Toggle sidebar",
-    "disabled": {
-      "createContent": "You cannot create content here"
-    },
     "mediaLibrary": "Media library"
   },
   "drafts": {

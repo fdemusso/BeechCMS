@@ -76,7 +76,6 @@ The sidebar organizes everything you need into clear, functional sections:
   - **Dashboard**: Your home overview with personalized greetings, quick statistics, and recent content activity.
   - **Analytics**: Key traffic, publication trends, and activity metrics.
 - **Content Quick Access**:
-  - **Create New**: Fast entry point to create content across any Seed.
   - **Drafts**: A centralized hub showing all work-in-progress drafts across all content types.
   - **Scheduled**: Content queued for automatic future publishing.
 - **Content Groups (Seeds)**:
@@ -147,11 +146,7 @@ Imagine you want to publish a new blog post or create a release note. Here is th
 
 ### Open Form
 - From the Seed listing page (e.g., **Articoli**), click the **+ New Entry** (or **+ Articolo**) button in the top right.
-- Alternatively, go to **Create New** in the sidebar and pick your desired Seed.
-
-<p align="center">
-  <img src="/images/create-new-button.png" alt="Create New Entry Button" style="width: 100%; max-width: 820px; margin: 16px 0; border-radius: 8px;" />
-</p>
+- Alternatively, press `Alt + N` anywhere in the app (or choose **New content** in the Command Palette) and pick your desired Seed.
 
 ### Fill Fields
 BeechCMS dynamically builds the form based on the Seed:
