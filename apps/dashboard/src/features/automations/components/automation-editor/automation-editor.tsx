@@ -80,7 +80,7 @@ export function AutomationEditor({
             </ScrollArea>
 
             {/* Footer */}
-            <DialogFooter className="mx-0 mb-0 px-6 py-4 border-t">
+            <DialogFooter className="px-6 py-4">
               <Button
                 type="button"
                 variant={isEdit ? 'outline' : 'destructive'}

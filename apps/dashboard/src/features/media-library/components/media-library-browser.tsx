@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { MAX_MEDIA_FOLDER_DEPTH, MEDIA_BULK_LIMIT, type MediaFolder, type MediaLibraryFile } from "@beechcms/core"
 import { Loader } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { fileInputAccept } from "@/lib/file-accept"
 import { isApiError } from "@/lib/http/api-error"
 import { usePermissions } from "@/features/shared"
 import { useFileSelection } from "../hooks/use-file-selection"
@@ -297,7 +298,9 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
               onOpenAllFiles={openAllFiles}
             />
           }
-          onUploadFiles={onUploadFiles && !pick ? (picked) => onUploadFiles(picked, location.folderId) : undefined}
+          onUploadFiles={onUploadFiles && ((picked) => onUploadFiles(picked, location.folderId))}
+          uploadAccept={pick && fileInputAccept(pick.constraint.accept)}
+          surface={pick ? "dialog" : "page"}
           types={pick ? constraintTypes(pick.constraint) : undefined}
           showUnused={!pick}
         />

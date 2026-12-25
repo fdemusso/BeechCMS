@@ -88,7 +88,7 @@ function BuilderFooter({
   const { t } = useTranslation()
   // Back set apart, then Preview, Reset and Save together.
   return (
-  <div className="flex shrink-0 items-center justify-end gap-4 border-t px-6 py-4">
+  <div className="flex shrink-0 items-center justify-end gap-4 px-6 py-4">
     {firstSaveBlocked && (
       <p className="mr-auto text-sm text-muted-foreground">{t('dashboard.builder.firstSaveNeedsRoles')}</p>
     )}

@@ -97,7 +97,7 @@ describe("MediaDeleteDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "common.action.delete" }))
 
-    expect(await screen.findByText("mediaLibrary.delete.consequence")).toBeInTheDocument()
+    expect(await screen.findByText(/^mediaLibrary\.delete\.consequence.*"count":2/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Entry of a.png" })).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Entry of b.png" })).toBeInTheDocument()
   })
@@ -138,7 +138,9 @@ describe("MediaDeleteDialog", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "common.action.delete" }))
 
-    expect(await screen.findByText(/mediaLibrary\.delete\.forbidden.*b\.png/)).toBeInTheDocument()
+    expect(await screen.findByText("mediaLibrary.delete.forbidden")).toBeInTheDocument()
+    expect(screen.getByText("b.png")).toBeInTheDocument()
+    expect(screen.queryByText("a.png")).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "common.action.delete" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "mediaLibrary.delete.anyway" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "common.action.close" })).toBeInTheDocument()

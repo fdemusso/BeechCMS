@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { SearchBar, ToolbarStrip, useToolbarSearch } from "@/features/content-toolbar"
 import { cn } from "@/lib/utils"
@@ -36,8 +37,12 @@ export interface MediaLibraryToolbarProps {
   readonly onNewFolder: () => void
   /** Where the viewer is and how to jump elsewhere: the folder picker, at the start of the left side. */
   readonly leading?: ReactNode
-  /** Present when the viewer holds media:upload: the primary action. The picker has its own upload button and leaves it out. */
+  /** Present when the viewer holds media:upload: the upload action. */
   readonly onUploadFiles?: (files: readonly File[]) => void
+  /** The `accept` attribute of the upload input: the picker narrows it to what its field takes. */
+  readonly uploadAccept?: string
+  /** In a dialog the footer holds the one filled button, so Upload is outlined. Defaults to "page". */
+  readonly surface?: "page" | "dialog"
   /** Types the type filter offers; one type or fewer hides the filter. Defaults to every library type. */
   readonly types?: readonly MediaLibraryType[]
   /** The Unused toggle; the picker leaves it out. Defaults to true. */
@@ -63,6 +68,8 @@ export function MediaLibraryToolbar({
   onNewFolder,
   leading,
   onUploadFiles,
+  uploadAccept,
+  surface = "page",
   types = MEDIA_LIBRARY_TYPES,
   showUnused = true,
 }: MediaLibraryToolbarProps) {
@@ -112,6 +119,7 @@ export function MediaLibraryToolbar({
         <div className="inline-flex">
           <Button
             type="button"
+            variant={surface === "dialog" ? "outline" : "default"}
             size="sm"
             className={organize ? "gap-1.5 rounded-r-none bg-clip-border" : "gap-1.5"}
             onClick={() => uploadInputRef.current?.click()}
@@ -169,34 +177,38 @@ export function MediaLibraryToolbar({
   }
 
   return (
-    <ToolbarStrip>
+    <ToolbarStrip surface={surface}>
       <div className="flex items-center justify-between gap-2">
         {/* Left: where to look, like the view tabs of the content editor. */}
         <div className="flex min-w-0 items-center gap-1">
           {leading}
           {leading && types.length > 1 && <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-5" />}
           {types.length > 1 && (
-            <div
-              role="tablist"
-              aria-label={t("mediaLibrary.toolbar.type.label")}
-              className="flex min-w-0 items-center gap-0.5 overflow-x-auto"
-            >
-              {[null, ...types].map((type) => {
-                const selected = type === activeType
-                return (
-                  <button
-                    key={type ?? "all"}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    className={cn(TAB_CLASS, selected ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
-                    onClick={() => onLocationChange({ ...location, type })}
-                  >
-                    {t(`mediaLibrary.toolbar.type.${type ?? "all"}`)}
-                  </button>
-                )
-              })}
-            </div>
+            // The padding gives the scrollbar its own line under the tabs; the margin keeps the row's height.
+            <ScrollArea type="auto" className="-mb-2.5 min-w-0" viewportProps={{ className: "pb-2.5" }}>
+              <div role="tablist" aria-label={t("mediaLibrary.toolbar.type.label")} className="flex w-max items-center gap-0.5">
+                {[null, ...types].map((type) => {
+                  const selected = type === activeType
+                  return (
+                    <button
+                      key={type ?? "all"}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      className={cn(TAB_CLASS, selected ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+                      onClick={(event) => {
+                        // A tab cut by the edge comes fully into view once chosen.
+                        event.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+                        onLocationChange({ ...location, type })
+                      }}
+                    >
+                      {t(`mediaLibrary.toolbar.type.${type ?? "all"}`)}
+                    </button>
+                  )
+                })}
+              </div>
+              <ScrollBar orientation="horizontal" className="data-horizontal:h-1.5" />
+            </ScrollArea>
           )}
         </div>
 
@@ -292,7 +304,7 @@ export function MediaLibraryToolbar({
           </ToggleGroup>
 
           {renderPrimaryAction()}
-          {onUploadFiles && <input ref={uploadInputRef} type="file" multiple hidden onChange={handleUploadChange} />}
+          {onUploadFiles && <input ref={uploadInputRef} type="file" accept={uploadAccept} multiple hidden onChange={handleUploadChange} />}
         </div>
       </div>
     </ToolbarStrip>

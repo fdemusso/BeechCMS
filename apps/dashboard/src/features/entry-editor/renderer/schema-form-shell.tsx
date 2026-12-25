@@ -360,7 +360,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
 
           {activeTabId !== "__danger_zone__" && !vm.isReadOnly && (
             // Same row as the layout builder's footer: outline buttons, normal weight, capped radius.
-            <div className="flex-shrink-0 flex items-center justify-end px-6 py-4 border-t">
+            <div className="flex-shrink-0 flex items-center justify-end px-6 py-4">
               <ButtonGroup>
                 {capabilities.delete && !isCreate && !effectiveDraftContext && (
                   <ButtonGroup>

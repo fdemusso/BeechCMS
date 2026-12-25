@@ -55,16 +55,12 @@ export function MediaLibraryPage() {
           title={title}
           description={t("mediaLibrary.page.description")}
         />
-        {queue.items.length > 0 && (
-          <div className="mb-6">
-            <MediaUploadPanel queue={queue} />
-          </div>
-        )}
         <MediaLibraryBrowser
           location={location}
           onLocationChange={handleLocationChange}
           onUploadFiles={canUpload ? queue.add : undefined}
         />
+        <MediaUploadPanel queue={queue} placement="page" />
       </PageBody>
     </AppShell>
   )

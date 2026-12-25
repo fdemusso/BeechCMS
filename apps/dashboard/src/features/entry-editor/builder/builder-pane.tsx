@@ -261,7 +261,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
       </div>
 
       {/* ── Footer — same layout as the form footer ── */}
-      <div className="flex-shrink-0 flex items-center justify-end px-6 py-4 border-t">
+      <div className="flex-shrink-0 flex items-center justify-end px-6 py-4">
         <ButtonGroup>
           <ButtonGroup>
             <Button

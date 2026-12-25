@@ -736,7 +736,8 @@ describe("MediaLibraryBrowser", () => {
 
     await screen.findByText("mediaLibrary.empty.noMatch.title")
 
-    expect(screen.getByRole("button", { name: "mediaLibrary.upload.button" })).toBeInTheDocument()
+    // The toolbar's upload action and the empty state's own call to action.
+    expect(screen.getAllByRole("button", { name: "mediaLibrary.upload.button" })).toHaveLength(2)
     expect(screen.queryByText("mediaLibrary.empty.folder.title")).not.toBeInTheDocument()
   })
 

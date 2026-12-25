@@ -6,11 +6,14 @@ import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import type { MediaUsageReport, MediaUsageSource } from "@beechcms/core"
 import { StatusBadge } from "@/components/ui/status-badge"
+import { cn } from "@/lib/utils"
 
 export interface MediaUsageListProps {
   readonly report: MediaUsageReport
   /** Called when the viewer follows a link out of the library, so the panel or dialog can close. */
   readonly onNavigate?: () => void
+  /** `boxed` draws the sources as rows of one bordered list, for a dialog. */
+  readonly variant?: "plain" | "boxed"
 }
 
 const LINK_CLASS = "text-foreground font-medium hover:underline"
@@ -57,14 +60,19 @@ function UsageSource({ source, onNavigate }: { readonly source: MediaUsageSource
 }
 
 /** Where a file is used, in the server's order: entries, then templates, then profile pictures. */
-export function MediaUsageList({ report, onNavigate }: MediaUsageListProps) {
+export function MediaUsageList({ report, onNavigate, variant = "plain" }: MediaUsageListProps) {
   const { t } = useTranslation()
 
   if (report.total === 0) return <p className="text-sm text-muted-foreground">{t("mediaLibrary.usage.none")}</p>
 
   return (
     <div className="flex flex-col gap-2">
-      <ul className="flex flex-col gap-2 text-sm">
+      <ul
+        className={cn(
+          "flex flex-col text-sm",
+          variant === "boxed" ? "divide-y divide-border rounded-control border border-border *:px-3 *:py-2" : "gap-2",
+        )}
+      >
         {report.sources.map((source) => (
           <UsageSource key={sourceKey(source)} source={source} onNavigate={onNavigate} />
         ))}

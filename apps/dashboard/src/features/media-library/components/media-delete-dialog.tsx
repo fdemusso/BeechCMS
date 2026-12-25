@@ -5,7 +5,7 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { MEDIA_LIBRARY_ERRORS, type MediaFilesInUseResponse, type MediaLibraryFile } from "@beechcms/core"
-import { Loader } from "@/components/icons"
+import { AlertTriangle, Loader } from "@/components/icons"
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { useDeleteMediaFiles } from "../hooks/use-media-library"
 import { mediaErrorCode, readInUseRefusal, readRefusedKeys } from "../lib/media-error"
 import { MediaUsageList } from "./media-usage-list"
@@ -71,42 +72,65 @@ export function MediaDeleteDialog({ files, open, onOpenChange, onDeleted }: Medi
   const pending = deleteFiles.isPending
   const title =
     step.kind === "inUse"
-      ? t("mediaLibrary.delete.inUseTitle", { count: step.refusal.files.length })
+      ? t("mediaLibrary.delete.inUseTitle", { count: step.refusal.files.length, name: nameOf(step.refusal.files[0].key) })
       : files.length === 1
         ? t("mediaLibrary.delete.title", { name: files[0].name })
         : t("mediaLibrary.delete.titleMany", { count: files.length })
 
-  const renderBody = () => {
+  /** The one sentence under the title: what happens, or what went wrong. */
+  const renderDescription = () => {
     switch (step.kind) {
       case "confirm":
-        return <AlertDialogDescription>{t("mediaLibrary.delete.permanent")}</AlertDialogDescription>
+        return <AlertDialogDescription>{t("mediaLibrary.delete.permanent", { count: files.length })}</AlertDialogDescription>
       case "inUse":
         return (
-          <>
-            <AlertDialogDescription className="text-status-danger-foreground">
-              {t("mediaLibrary.delete.consequence")}
-            </AlertDialogDescription>
-            {step.usageChanged && <p className="text-sm font-medium">{t("mediaLibrary.delete.usageChanged")}</p>}
-            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
-              {step.refusal.files.map((report) => (
-                <div key={report.key} className="flex flex-col gap-1">
-                  <p className="truncate text-sm font-medium">{nameOf(report.key)}</p>
-                  <MediaUsageList report={report} onNavigate={() => onOpenChange(false)} />
-                </div>
-              ))}
-            </div>
-          </>
-        )
-      case "refused":
-        return (
-          <AlertDialogDescription className="text-status-danger-foreground">
-            {t(step.messageKey)}
-            {step.keys.length > 0 && ` ${step.keys.map(nameOf).join(", ")}`}
+          <AlertDialogDescription>
+            {t("mediaLibrary.delete.consequence", { count: step.refusal.files.length })}
           </AlertDialogDescription>
         )
+      case "refused":
       case "failed":
         return <AlertDialogDescription className="text-status-danger-foreground">{t(step.messageKey)}</AlertDialogDescription>
     }
+  }
+
+  const renderDetails = () => {
+    if (step.kind === "refused" && step.keys.length > 0) {
+      return (
+        <ul className="flex flex-col gap-1 text-sm font-medium">
+          {step.keys.map((key) => (
+            <li key={key} className="truncate">
+              {nameOf(key)}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    if (step.kind !== "inUse") return null
+    const reports = step.refusal.files
+    return (
+      <>
+        {step.usageChanged && (
+          <p className="flex items-center gap-2 rounded-control bg-status-warning-soft px-3 py-2 text-sm text-status-warning-foreground">
+            <AlertTriangle className="size-4 shrink-0" />
+            {t("mediaLibrary.delete.usageChanged")}
+          </p>
+        )}
+        <ScrollArea className="max-h-[50vh]">
+          <div className="flex flex-col gap-4">
+            {reports.map((report) => (
+              <section key={report.key} className="flex min-w-0 flex-col gap-2">
+                {/* One file is already named by the title. */}
+                <p className={reports.length === 1 ? "text-xs font-medium text-muted-foreground" : "truncate text-sm font-medium"}>
+                  {reports.length === 1 ? t("mediaLibrary.details.usedBy") : nameOf(report.key)}
+                </p>
+                <MediaUsageList report={report} onNavigate={() => onOpenChange(false)} variant="boxed" />
+              </section>
+            ))}
+          </div>
+        </ScrollArea>
+      </>
+    )
   }
 
   const renderAction = () => {
@@ -143,9 +167,10 @@ export function MediaDeleteDialog({ files, open, onOpenChange, onDeleted }: Medi
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="data-[size=default]:sm:max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle className="text-xl font-bold break-words">{title}</AlertDialogTitle>
+          {renderDescription()}
         </AlertDialogHeader>
-        {renderBody()}
+        {renderDetails()}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{t(closeLabel)}</AlertDialogCancel>
           {renderAction()}

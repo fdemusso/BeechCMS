@@ -10,7 +10,6 @@ import { Loader } from "@/components/icons"
 import type { MediaPickerProps } from "@/components/fields/types"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { fileInputAccept } from "@/lib/file-accept"
 import { usePermissions } from "@/features/shared"
 import { lookupMediaFiles } from "../api/media-library.api"
 import { MEDIA_LIBRARY_QUERY_KEYS } from "../consts/media-library.keys"
@@ -20,7 +19,6 @@ import { DEFAULT_MEDIA_LIBRARY_LOCATION, type MediaLibraryLocation } from "../li
 import type { MediaLibraryConstraint, MediaPickedFile } from "../lib/media-picker"
 import { MediaLibraryBrowser } from "./media-library-browser"
 import { MediaUploadPanel } from "./media-upload-panel"
-import { UploadFilesButton } from "./upload-files-button"
 
 const PICKER_START_LOCATION: MediaLibraryLocation = { ...DEFAULT_MEDIA_LIBRARY_LOCATION, allFolders: true }
 
@@ -91,25 +89,18 @@ export function MediaPickerDialog({
           <DialogDescription>
             {t(`mediaLibrary.picker.constraint.${accept}`, { size: formatMediaBytes(maxSize, i18n.language) })}
           </DialogDescription>
-          {canUpload && (
-            <div className="pt-2">
-              <UploadFilesButton
-                variant="outline"
-                accept={fileInputAccept(accept)}
-                onFiles={(files) => queue.add(files, location.folderId)}
-              />
-            </div>
-          )}
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-          {queue.items.length > 0 && <MediaUploadPanel queue={queue} />}
-          <MediaLibraryBrowser
-            location={location}
-            onLocationChange={setLocation}
-            onUploadFiles={canUpload ? queue.add : undefined}
-            pick={{ selection, constraint, picked, onPickedChange: setPicked }}
-          />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <MediaLibraryBrowser
+              location={location}
+              onLocationChange={setLocation}
+              onUploadFiles={canUpload ? queue.add : undefined}
+              pick={{ selection, constraint, picked, onPickedChange: setPicked }}
+            />
+          </div>
+          <MediaUploadPanel queue={queue} placement="dialog" />
         </div>
 
         <DialogFooter className="items-center sm:justify-between">
