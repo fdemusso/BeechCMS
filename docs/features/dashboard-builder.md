@@ -73,7 +73,15 @@ may name. The server, the builder and the dashboard all check against it.
 - In the builder the ghost carries the same tag, the settings sheet lists the reasons above the options, and **Save**
   is refused with a message naming the first such widget. Fix the widget or remove it.
 - A widget becomes invalid without anyone editing it when a field or option it names is renamed or removed.
-- Changing a widget's content type clears the options that name fields of the previous one.
+- Changing a widget's content type clears the options that name fields of the previous one, filters included.
+
+## Filters and columns
+
+The number and table widgets can be limited to some entries, for example "stock below the minimum" or "expires within 7 days". Once a content type is chosen, their settings list **Filters**: a field, a condition, and what to compare it with (a fixed value, a day relative to today, or another field of the entry). Every filter must match. The rules are in [Filters](/reference/widget-api#filters).
+
+A number also has its **Time window**, which counts only entries created in that period: set it to all time when the number should count every matching entry, as the table does.
+
+The columns of a table are picked with checkboxes and shown in the order in which they were checked; with none checked, the table shows its first four fields.
 
 ## Widget block interactions
 

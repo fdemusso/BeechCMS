@@ -65,6 +65,7 @@ Evaluates a single aggregate formula against all entries of a seed within a time
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `formula` | JSON string | Yes | — | JSON-encoded `AggregateFormula` |
+| `filters` | JSON array | No | — | `WidgetFilter[]`, see [Filters](#filters) |
 | `window` | `TimeWindow` | No | `'all'` | Predefined time window |
 | `from` | integer | No | — | Start timestamp in epoch seconds |
 | `to` | integer | No | — | End timestamp in epoch seconds |
@@ -116,6 +117,7 @@ Runs the formula twice — once for the current period and once for the equivale
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `formula` | JSON string | Yes | — | JSON-encoded `AggregateFormula` |
+| `filters` | JSON array | No | — | `WidgetFilter[]`, see [Filters](#filters) |
 | `window` | `TimeWindow` | No | `'all'` | Determines the period split boundary |
 | `from` / `to` | integer | No | — | Custom date range bounds |
 
@@ -137,6 +139,41 @@ Runs the formula twice — once for the current period and once for the equivale
   - If `current < 0`: `percentageChange = -100`, `trend = "down"`.
   - If `current === 0`: `percentageChange = 0`, `trend = "flat"`.
 - Otherwise: `trend` is `"up"` when `percentageChange > 0`, `"down"` when `< 0`, and `"flat"` when `== 0`.
+
+---
+
+## Filters
+
+`/aggregate`, `/growth` and `/list` take `filters`, the JSON of up to 10 `WidgetFilter`. An entry is read only when it matches every one; the calculation (`sum`, `countWhere`, `percentageOf`, …) and both periods of `/growth` run inside those entries.
+
+```ts
+interface WidgetFilter {
+  column: string // field alias, or `id`, `slug`, `status`, `created_at`, `updated_at`
+  op: 'eq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'is_empty' | 'is_not_empty'
+  compare?:
+    | { kind: 'value'; value: string | number | boolean }
+    | { kind: 'date'; expression: string } // `{{today}}`, `{{today+7}}`, `{{today-30}}`
+    | { kind: 'field'; column: string }
+}
+```
+
+| Column | Operators, besides `is_empty` and `is_not_empty` | `value` |
+|---|---|---|
+| `text`, single `relation`, `id`, `slug`, `status` | `eq`, `contains` | non-empty string (a relation: the id of the target) |
+| `number` | `eq`, `gt`, `gte`, `lt`, `lte` | number |
+| `date`, `created_at`, `updated_at` | `eq`, `gt`, `gte`, `lt`, `lte` | `YYYY-MM-DD` |
+| `boolean` | `eq` | boolean |
+| `tags` | `contains` (the entry has the tag) | non-empty string |
+
+Rich text, JSON, repeater, group, file and multiple relation fields cannot be filtered, nor can encrypted, hashed, masked or hidden fields and fields with `policies.filter: false`.
+
+- `compare` is required, except with `is_empty` and `is_not_empty`, where it is refused.
+- A date is compared as a whole day. For a field with `format: 'date'` that is the calendar date; for the other date fields and `created_at` / `updated_at` it is the day in the site time zone. `lte` includes the named day, `lt` does not.
+- `{{today}}` is today in the site time zone, so a saved filter moves with the calendar. N goes up to 9999; `{{now}}` is not accepted.
+- `kind: 'field'` compares two fields of the same entry and of the same kind. A day-only field cannot be compared with a date and time one, and it does not apply to `tags` or `contains`. An entry where either side is missing or empty does not match.
+- `contains` matches `%` and `_` literally. A translatable text field is compared in the default language.
+
+A filter that cannot be applied as written (unknown operator or field, hidden field, wrong value) answers `400` with a `detail` naming the filter. Nothing is skipped.
 
 ---
 
@@ -174,23 +211,13 @@ Paginated list of entries with optional search, structured filters, and sorting.
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `search` | string | No | — | LIKE filter on `displayNameAlias` (`%value%`, with escaped wildcards) |
-| `filters` | JSON array | No | — | Array of `{ column, op, value }` filter rules |
+| `filters` | JSON array | No | — | `WidgetFilter[]`, see [Filters](#filters) |
 | `orderBy` | string (alias) | No | `created_at` | Sort column alias or system column |
 | `orderDir` | `'asc'` \| `'desc'` | No | `'asc'` | Sort direction |
 | `limit` | integer | No | `25` | Page size (clamped 1–100) |
 | `offset` | integer | No | `0` | Pagination offset |
 
-**Supported filter operators (`op`):**
-
-| `op` | SQL Equivalent |
-|---|---|
-| `eq` or `=` | `= ?` |
-| `neq` or `!=` | `!= ?` |
-| `like` | `LIKE ?` (wildcard matching) |
-| `gt` or `>` | `CAST(col AS REAL) > ?` |
-| `lt` or `<` | `CAST(col AS REAL) < ?` |
-
-Unknown operators are silently ignored.
+See [Filters](#filters) for the operators.
 
 **Response `200`:**
 

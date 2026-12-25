@@ -4,6 +4,7 @@
 
 ### Added
 
+- Filters on the number and table dashboard widgets: compare a field with a value, with a day relative to today (`{{today+7}}`) or with another field of the entry. Available in the builder, in the layout API and in the `useWidgetAggregate`, `useWidgetGrowth` and `useWidgetList` hooks. See [Filters](/reference/widget-api#filters) (#973).
 - A catalog of the built-in dashboard widgets with their options (JSON Schema) and an example: `GET /api/dashboard-layout/widgets`, `beech.layout.widgets()` for scripts. `beech_search` also says which operations need `{ ifMatch }` (#973).
 - Agents can list, create, edit, delete and use entry templates through MCP (#1105). As for other content writes there is no dedicated tool: `beech_search` finds the `entrytemplates.*` operations and a `beech run` script calls them. The `beechcms-mcp` and `beechcms-scripts` agent skills describe entry templates, field aliases, date expressions and creating an entry with overrides. Run `beech agent setup --force` to refresh the skill in an existing project.
 - Client SDK: `.latest(n)` on the fluent builder, and `.listAll()`, which reads every page past the 100-entry limit of one request.
@@ -14,6 +15,7 @@
 
 ### Changed
 
+- `filters` of `GET /api/widget/list/:seed` has a new shape (`compare` in place of `value`), and `/aggregate` and `/growth` take it too. The operators `=`, `!=`, `neq`, `like`, `>` and `<` are gone, and an unknown operator or field answers `400` instead of being ignored (#973).
 - Saving a dashboard layout refuses a built-in widget with wrong options (an unknown option or widget type, a missing value, a field the content type does not have) with `422` and one `errors` item for each. A custom widget is saved with a warning. A stored invalid widget shows an error in its place on the dashboard, instead of being drawn with its default options, and the builder cannot save until it is fixed or removed (#973).
 - The **Create New** sidebar entry and its placeholder page (`/content/create-new`) are removed. To create content use the **New** button of a list, BeechPal's **New content** (`Alt+N`) or a draft. The **Nuovo Contenuto** quick action now opens BeechPal.
 - Client SDK: with a typed registry, `.where()` no longer compiles with a field name that is neither a key of the row nor a system column. The server ignored such a condition, so the query was not filtered by it.
@@ -39,6 +41,7 @@
 
 ### Fixed
 
+- The columns of a dashboard table are picked from a list, in place of a text box that expected field aliases. **Group by** and **Order by** also offer the system columns, such as the creation date (#973).
 - A dashboard chart set to minimum, maximum, count where or percentage showed a count. A chart now offers only count, sum and average (#973).
 - In the view settings menu, **Filter**, **Sort** and **Visible columns**, and in the Kanban view also **Group by column** and the card size, can be chosen from the keyboard. They were plain buttons inside the menu, which its arrow keys and Enter skipped, so the choice was never applied.
 - A group's summary in the content table is no longer cut at 20 characters when there is room for more.
