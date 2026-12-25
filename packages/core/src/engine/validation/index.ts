@@ -7,6 +7,7 @@ import type { IIdGenerator } from '../../common/id-generator.js'
 import { isLocalizedBranch, toLocalizedPatch, type LocaleConfig } from '../localization/localization.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
+import { mintRowIds } from './repeater-rows.js'
 
 export { isEffectivelyEmpty }
 
@@ -408,6 +409,14 @@ function processZodIssues(
   return { details, unknown, dangerous }
 }
 
+/** Gives every row of every repeater present in `data` an `_id`. */
+function mintRepeaterRowIds(seed: Seed, data: Record<string, unknown>, idGenerator: IIdGenerator): void {
+  for (const branch of seed.branches) {
+    const rows = data[branch.alias]
+    if (branch.type === 'repeater' && Array.isArray(rows)) data[branch.alias] = mintRowIds(rows, idGenerator)
+  }
+}
+
 /**
  * Validates and sanitizes a seed payload against its schema definition.
  *
@@ -451,6 +460,8 @@ export function validateAndSanitizeSeedPayload(
         data[key] = value
       }
     }
+    // Minted after the parse: compiled schemas are cached and shared between id generators.
+    if (resolved.idGenerator) mintRepeaterRowIds(seed, data, resolved.idGenerator)
   } else {
     const zodOutcome = processZodIssues(seed, parsed.error.issues, filtered, resolved)
     accumulatedDetails.push(...zodOutcome.details)

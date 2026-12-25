@@ -311,6 +311,7 @@ Content-Type: application/json
 - `slug` is optional; auto-generated from `displayNameAlias`, `title`, `name`, or a random UUID if absent. A slug is lower-cased, URL-safe, and cut at 80 characters. An explicit `slug` goes through the same rule.
 - Keys must match valid aliases defined in the Seed; unknown aliases return `400 Bad Request`.
 - Required fields (`required_on_create`) must be provided and non-empty.
+- A `repeater` row may omit `_id`: the server generates it. A list with a repeated or malformed `_id` returns `400`.
 
 **Response `201 Created`**
 
@@ -333,6 +334,8 @@ Content-Type: application/json
 ## Update Entry — `PUT /api/content/:seed/:id`
 
 Partially updates an existing entry. Only fields present in the payload are updated; omitted fields retain their stored values. Fields sent as `null` are cleared in SQLite. Content fields must be sent flat at the root of the JSON body.
+
+Entries are read with an `_id` on every `repeater` row. Send it back to keep the row's identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
 
 **Request**
 

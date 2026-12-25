@@ -17,6 +17,7 @@ export * from './engine/seeds/define-seed.js'
 export * from './engine/seeds/seeds.js'
 export * from './engine/engine.js'
 export * from './engine/validation/index.js'
+export * from './engine/validation/repeater-rows.js'
 export * from './engine/localization/localization.js'
 export * from './content/richtext/richtext.js'
 

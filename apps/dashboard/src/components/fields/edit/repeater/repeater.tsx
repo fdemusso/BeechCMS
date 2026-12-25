@@ -65,6 +65,8 @@ export function FieldEditRepeater({ branch, value, onChange, errors, disabled, r
   function keyOf(item: unknown, index: number): string {
     if (itemKind === "branch") return (item as Branch).id
     if (typeof item !== "object" || item === null) return `item-${index}`
+    const rowId = (item as Record<string, unknown>)._id
+    if (typeof rowId === "string" && rowId) return rowId
     let key = rowKeys.get(item)
     if (!key) {
       key = `row-${++lastRowKey}`
@@ -113,7 +115,8 @@ export function FieldEditRepeater({ branch, value, onChange, errors, disabled, r
       return
     }
     // Generic item — seed a record with empty values per sub-branch.
-    const blank: Record<string, unknown> = {}
+    // The id is minted here so two saves in a row still describe one row, not two.
+    const blank: Record<string, unknown> = { _id: crypto.randomUUID() }
     for (const f of subFields) blank[f.alias] = f.type === "boolean" ? false : ""
     onChange([...items, blank])
   }

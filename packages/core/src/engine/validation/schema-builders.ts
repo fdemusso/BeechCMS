@@ -13,6 +13,7 @@ import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { sanitizeRichtext } from './richtext-sanitizer.js'
 import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
+import { REPEATER_ROW_ID_KEY, REPEATER_ROW_ID_RE } from './repeater-rows.js'
 import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFileCandidate } from './file-branch.js'
 
 /**
@@ -420,13 +421,18 @@ function fileSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
  *
  * @param fields - The composite branch's declared sub-fields.
  * @param options - The resolved validation options.
+ * @param identity - Extra keys the object accepts besides its sub-fields (a repeater row's `_id`).
  * @returns The compiled object schema.
  */
-function compositeObjectSchema(fields: Branch[], options: ResolvedOptions): z.ZodTypeAny {
+function compositeObjectSchema(
+  fields: Branch[],
+  options: ResolvedOptions,
+  identity: Record<string, z.ZodTypeAny> = {},
+): z.ZodTypeAny {
   const requiredFlag = options.operation === 'create' ? 'requiredOnCreate' : 'requiredOnUpdate'
   const subBranches = fields.filter((sub) => !SUBFIELD_DISALLOWED_TYPES.has(sub.type))
 
-  const shape: Record<string, z.ZodTypeAny> = {}
+  const shape: Record<string, z.ZodTypeAny> = { ...identity }
   const requiredSubs: Branch[] = []
   for (const sub of subBranches) {
     const subSchema = schemaForBranch(sub, options)
@@ -449,6 +455,28 @@ function compositeObjectSchema(fields: Branch[], options: ResolvedOptions): z.Zo
   })
 }
 
+/** A row's `_id`: optional, with `null` and `''` meaning "no identity yet". */
+const repeaterRowIdSchema = z.preprocess(
+  (val) => (val === null || val === '' ? undefined : val),
+  z
+    .string({ message: 'Expected valid-row-id' })
+    .regex(REPEATER_ROW_ID_RE, { message: 'Expected valid-row-id' })
+    .optional(),
+)
+
+/** Rejects a repeated `_id`: choosing which copy is the original would attach row data at random. */
+function rejectDuplicateRowIds(rows: unknown[], ctx: z.RefinementCtx): void {
+  const seen = new Set<unknown>()
+  rows.forEach((row, index) => {
+    const id = (row as Record<string, unknown>)[REPEATER_ROW_ID_KEY]
+    if (id === undefined) return
+    if (seen.has(id)) {
+      ctx.addIssue({ code: 'custom', path: [index, REPEATER_ROW_ID_KEY], message: 'Expected unique-row-id' })
+    }
+    seen.add(id)
+  })
+}
+
 /**
  * Compiles a Zod validation schema for repeater branches, validating arrays of items matching sub-fields.
  *
@@ -457,7 +485,8 @@ function compositeObjectSchema(fields: Branch[], options: ResolvedOptions): z.Zo
  * @returns The compiled repeater schema.
  */
 function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
-  let arraySchema = z.array(compositeObjectSchema(branch.fields ?? [], options))
+  const rowSchema = compositeObjectSchema(branch.fields ?? [], options, { [REPEATER_ROW_ID_KEY]: repeaterRowIdSchema })
+  let arraySchema = z.array(rowSchema)
   if (Number.isInteger(branch.minItems) && (branch.minItems as number) >= 0) {
     arraySchema = arraySchema.min(branch.minItems as number, {
       message: `Expected array(min:${branch.minItems})`,
@@ -468,7 +497,7 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
       message: `Expected array(max:${branch.maxItems})`,
     })
   }
-  return withEmptyPreprocessing(arraySchema, options.allowNull)
+  return withEmptyPreprocessing(arraySchema.superRefine(rejectDuplicateRowIds), options.allowNull)
 }
 
 /**

@@ -6,6 +6,7 @@
 
 - A `group` field type: one object of named sub-fields (for example an image with its alt text), stored as JSON and read back as an object, or `null` when absent. `defineField.group` declares it in code.
 - `file` sub-fields in `group` and `repeater` fields, with the same `accept` and `maxSize` rules as a top-level file. Their media is removed from storage when an entry or a seed is purged.
+- Every `repeater` row has an `_id` that follows it when rows are edited, moved or added. The server generates it, clients send it back to keep a row's identity, and rows saved earlier get one from their position without a migration. Reads of a `repeater` field now have this extra key in each row.
 - The seed builder creates `group` fields and `file` sub-fields. The Entry Editor shows a group as one block of labelled sub-fields with the required sign and each error at its sub-field, and uploads files inside groups and repeater rows. The table summarises a group with the thumbnail and the first text, and an entry template can hold a group.
 
 ### Security

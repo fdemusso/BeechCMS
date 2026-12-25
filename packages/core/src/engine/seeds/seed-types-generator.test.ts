@@ -44,7 +44,7 @@ describe('tsTypeForBranch — type mapping matrix', () => {
         b({ alias: 'count', type: 'number' }),
       ],
     })
-    expect(tsTypeForBranch(branch)).toBe("Array<{ name: string; count?: number }>")
+    expect(tsTypeForBranch(branch)).toBe("Array<{ _id?: string; name: string; count?: number }>")
   })
 
   it('repeater with a file sub-field → Array<{ image: string; … }>', () => {
@@ -56,7 +56,7 @@ describe('tsTypeForBranch — type mapping matrix', () => {
       ],
     })
 
-    expect(tsTypeForBranch(branch)).toBe("Array<{ image: string; alt?: string }>")
+    expect(tsTypeForBranch(branch)).toBe("Array<{ _id?: string; image: string; alt?: string }>")
   })
 
   it('group → an object type with per-sub-field optionality, not an Array', () => {

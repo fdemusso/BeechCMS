@@ -12,9 +12,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
 import { defineSeed } from '@beechcms/core'
-import { createTestHarness, UUID_V4_PATTERN, type TestClient, type TestHarness } from '@beechcms/testing'
+import { createTestHarness, CANONICAL_USERS, UUID_V4_PATTERN, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
+import { contentImportJobs } from '../../jobs/import-chunk.worker'
 
 const faqSeed = defineSeed({
   slug: 'faq_articles',
@@ -91,7 +92,7 @@ describe('content slice — repeater fields (real D1)', () => {
       db: env.DB,
       seeds: [faqSeed, profileSeed, recipeSeed],
       env: { MEDIA_BUCKET: (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET },
-      createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
+      createApp: (authProviders) => createBeechApp({ seeds: [], authProviders, jobs: contentImportJobs }),
     })
     admin = await harness.asUser('admin')
   })
@@ -115,8 +116,8 @@ describe('content slice — repeater fields (real D1)', () => {
       expect(row).not.toBeNull()
       const parsed = JSON.parse(row!.questions)
       expect(parsed).toHaveLength(2)
-      expect(parsed[0]).toEqual({ q: 'How to pay?', a: 'Via Credit Card', order: 1, verified: true })
-      expect(parsed[1]).toEqual({ q: 'Can I get a refund?', a: 'Yes within 30 days', order: 2, verified: false })
+      expect(parsed[0]).toEqual({ _id: expect.stringMatching(UUID_V4_PATTERN), q: 'How to pay?', a: 'Via Credit Card', order: 1, verified: true })
+      expect(parsed[1]).toEqual({ _id: expect.stringMatching(UUID_V4_PATTERN), q: 'Can I get a refund?', a: 'Yes within 30 days', order: 2, verified: false })
     })
 
     it('reads back the entry with deserialized repeater array', async () => {
@@ -132,7 +133,7 @@ describe('content slice — repeater fields (real D1)', () => {
       const body = await response.json<{ id: string; data: { topic: string; questions: Array<{ q: string; a: string }> } }>()
       expect(body.id).toBe(id)
       expect(body.data.topic).toBe('Shipping')
-      expect(body.data.questions).toEqual([{ q: 'Where do you ship?', a: 'Worldwide', order: 1, verified: true }])
+      expect(body.data.questions).toEqual([{ _id: expect.stringMatching(UUID_V4_PATTERN), q: 'Where do you ship?', a: 'Worldwide', order: 1, verified: true }])
     })
 
     it('updates an entry replacing all repeater items', async () => {
@@ -197,6 +198,109 @@ describe('content slice — repeater fields (real D1)', () => {
       const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM content_faq_articles WHERE id = ?').bind(id)
         .first<{ n: number }>()
       expect(count?.n).toBe(0)
+    })
+  })
+
+  describe('row identity', () => {
+    /** Creates a two-row entry and returns its id with the row ids the server minted. */
+    async function createTwoRows(): Promise<{ id: string; rowIds: string[] }> {
+      const created = await admin.post('/api/content/faq_articles', {
+        topic: 'Team',
+        questions: [{ q: 'Anna', a: 'Lead' }, { q: 'Marco', a: 'Dev' }],
+      })
+      const { id } = await created.json<{ id: string }>()
+      return { id, rowIds: (await storedRows(id)).map((row) => row._id!) }
+    }
+
+    async function storedRows(id: string): Promise<Array<{ _id?: string; q: string; a: string }>> {
+      const row = await env.DB.prepare('SELECT questions FROM content_faq_articles WHERE id = ?').bind(id)
+        .first<{ questions: string }>()
+      return JSON.parse(row!.questions)
+    }
+
+    it('POST without ids stores a different _id for each row', async () => {
+      const response = await admin.post('/api/content/faq_articles', {
+        topic: 'Team',
+        questions: [{ q: 'Anna', a: 'Lead' }, { q: 'Marco', a: 'Dev' }],
+      })
+
+      expect(response.status).toBe(201)
+      const { id } = await response.json<{ id: string }>()
+      const [first, second] = await storedRows(id)
+      expect(first._id).toMatch(UUID_V4_PATTERN)
+      expect(second._id).toMatch(UUID_V4_PATTERN)
+      expect(first._id).not.toBe(second._id)
+    })
+
+    it('PUT with the rows reversed keeps their ids and stores the new order', async () => {
+      const { id, rowIds: [anna, marco] } = await createTwoRows()
+
+      const response = await admin.put(`/api/content/faq_articles/${id}`, {
+        topic: 'Team',
+        questions: [{ _id: marco, q: 'Marco', a: 'Dev' }, { _id: anna, q: 'Anna', a: 'Lead' }],
+      })
+
+      expect(response.status).toBe(200)
+      expect((await storedRows(id)).map((row) => [row._id, row.q])).toEqual([[marco, 'Marco'], [anna, 'Anna']])
+    })
+
+    it('PUT adding a row leaves the other ids unchanged', async () => {
+      const { id, rowIds: [anna, marco] } = await createTwoRows()
+
+      const response = await admin.put(`/api/content/faq_articles/${id}`, {
+        topic: 'Team',
+        questions: [{ _id: anna, q: 'Anna', a: 'Lead' }, { q: 'Sara', a: 'QA' }, { _id: marco, q: 'Marco', a: 'Dev' }],
+      })
+
+      expect(response.status).toBe(200)
+      const ids = (await storedRows(id)).map((row) => row._id)
+      expect(ids).toEqual([anna, expect.stringMatching(UUID_V4_PATTERN), marco])
+    })
+
+    it('a row stored without _id reads as row-0 and is saved with it on the next write', async () => {
+      const { id } = await createTwoRows()
+      await env.DB.prepare('UPDATE content_faq_articles SET questions = ? WHERE id = ?')
+        .bind(JSON.stringify([{ q: 'Anna', a: 'Lead' }]), id).run()
+      const read = await admin.get(`/api/content/faq_articles/${id}`)
+      const { data } = await read.json<{ data: { questions: Array<{ _id: string; q: string; a: string }> } }>()
+
+      const response = await admin.put(`/api/content/faq_articles/${id}`, {
+        topic: 'Team',
+        questions: [{ ...data.questions[0], a: 'Head' }],
+      })
+
+      expect(response.status).toBe(200)
+      expect(data.questions[0]._id).toBe('row-0')
+      expect(await storedRows(id)).toEqual([{ _id: 'row-0', q: 'Anna', a: 'Head' }])
+    })
+
+    it('PUT with a repeated _id receives 400 and leaves the column unchanged', async () => {
+      const { id, rowIds: [anna] } = await createTwoRows()
+      const before = await storedRows(id)
+
+      const response = await admin.put(`/api/content/faq_articles/${id}`, {
+        topic: 'Team',
+        questions: [{ _id: anna, q: 'Anna', a: 'Lead' }, { _id: anna, q: 'Copy', a: 'Lead' }],
+      })
+
+      expect(response.status).toBe(400)
+      const body = await response.json<{ type: string }>()
+      expect(body.type).toContain('content-validation-failed')
+      expect(await storedRows(id)).toEqual(before)
+    })
+
+    it('an NDJSON export imported again keeps the row ids', async () => {
+      const { rowIds } = await createTwoRows()
+      const exported = await admin.get('/api/content/faq_articles/export?format=ndjson')
+      const objectKey = `imports/${CANONICAL_USERS.admin.id}/faq.ndjson`
+      await (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET.put(objectKey, await exported.text())
+      await env.DB.prepare('DELETE FROM content_faq_articles').run()
+
+      const response = await admin.post('/api/content/faq_articles/import', { objectKey, format: 'ndjson' })
+
+      expect(response.status).toBe(202)
+      const row = await env.DB.prepare('SELECT questions FROM content_faq_articles').first<{ questions: string }>()
+      expect((JSON.parse(row!.questions) as Array<{ _id: string }>).map((item) => item._id)).toEqual(rowIds)
     })
   })
 
@@ -382,7 +486,7 @@ describe('content slice — repeater fields (real D1)', () => {
       const row = await env.DB.prepare('SELECT questions FROM content_faq_articles WHERE id = ?').bind(id)
         .first<{ questions: string }>()
       const parsed = JSON.parse(row!.questions)
-      expect(parsed[0]).toEqual({ q: 'Clean question?', a: 'Clean answer', order: 1 })
+      expect(parsed[0]).toEqual({ _id: expect.stringMatching(UUID_V4_PATTERN), q: 'Clean question?', a: 'Clean answer', order: 1 })
       expect(parsed[0].unauthorizedKey).toBeUndefined()
       expect(parsed[0].__proto_hack).toBeUndefined()
     })
@@ -513,7 +617,7 @@ describe('content slice — repeater fields (real D1)', () => {
       expect(lines.length).toBeGreaterThan(0)
       const last = JSON.parse(lines.at(-1)!)
       expect(last.topic).toBe('Export FAQ')
-      expect(last.questions).toEqual([{ q: 'Export Q?', a: 'Export A' }])
+      expect(last.questions).toEqual([{ _id: expect.stringMatching(UUID_V4_PATTERN), q: 'Export Q?', a: 'Export A' }])
     })
   })
 

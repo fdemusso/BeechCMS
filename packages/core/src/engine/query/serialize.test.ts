@@ -85,7 +85,7 @@ describe('Serialize', () => {
       const repeaterBranch: Branch = { id: 'br_r', alias: 'r', type: 'repeater', label: 'R' }
       expect(serializeForDb(repeaterBranch, [{ name: 'a' }])).toBe('[{"name":"a"}]')
       expect(serializeForDb(repeaterBranch, 'not-an-array')).toBe('[]')
-      expect(deserializeFromDb(repeaterBranch, '[{"name":"a"}]')).toEqual([{ name: 'a' }])
+      expect(deserializeFromDb(repeaterBranch, '[{"name":"a"}]')).toEqual([{ _id: 'row-0', name: 'a' }])
       expect(deserializeFromDb(repeaterBranch, '')).toEqual([])
       expect(deserializeFromDb(repeaterBranch, '{"not":"an-array"}')).toEqual([])
     })

@@ -131,7 +131,7 @@ is not active. A window that started `limit.windowSeconds` or more ago restarts 
 
 ##### limit
 
-[`MfaAttemptLimit`](MfaAttemptLimit.md)
+[`AttemptLimit`](AttemptLimit.md)
 
 #### Returns
 

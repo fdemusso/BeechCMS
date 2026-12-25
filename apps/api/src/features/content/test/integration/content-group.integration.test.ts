@@ -98,9 +98,9 @@ describe('content slice — group fields (real D1)', () => {
       const { id } = await response.json<{ id: string }>()
       const read = await admin.get(`/api/content/posts/${id}`)
       const body = await read.json<{ data: { gallery: unknown[] } }>()
-      expect(body.data.gallery).toEqual(gallery.map((item) => ({ ...item, image: signed(item.image) })))
+      expect(body.data.gallery).toEqual(gallery.map((item) => ({ _id: expect.any(String), ...item, image: signed(item.image) })))
       const row = await env.DB.prepare('SELECT gallery FROM content_posts WHERE id = ?').bind(id).first<{ gallery: string }>()
-      expect(JSON.parse(row!.gallery)).toEqual(gallery)
+      expect(JSON.parse(row!.gallery)).toEqual(gallery.map((item) => ({ _id: expect.any(String), ...item })))
     })
   })
 

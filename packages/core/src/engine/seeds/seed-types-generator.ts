@@ -3,6 +3,7 @@
 
 import type { Seed, Branch } from '../types.js'
 import { tagOptionValues } from './tag-options.js'
+import { REPEATER_ROW_ID_KEY } from '../validation/repeater-rows.js'
 
 const HEADER =
   '// Questo file è generato automaticamente da BeechCMS CLI. Non modificarlo direttamente.\n'
@@ -53,7 +54,8 @@ export function tsTypeForBranch(branch: Branch): string {
     case 'relation':
       return branch.multiple ? 'string[]' : 'string'
     case 'repeater':
-      return `Array<${objectTypeFor(branch.fields ?? [])}>`
+      // Optional: the same type describes create and update input, where a new row has no id.
+      return `Array<${objectTypeFor(branch.fields ?? [], [`${REPEATER_ROW_ID_KEY}?: string`])}>`
     case 'group':
       return objectTypeFor(branch.fields ?? [])
     default: {
@@ -64,8 +66,8 @@ export function tsTypeForBranch(branch: Branch): string {
   }
 }
 
-function objectTypeFor(fields: Branch[]): string {
-  const inner = fields.map(f => `${propName(f)}${optional(f)}: ${tsTypeForBranch(f)}`).join('; ')
+function objectTypeFor(fields: Branch[], leadingProps: string[] = []): string {
+  const inner = [...leadingProps, ...fields.map(f => `${propName(f)}${optional(f)}: ${tsTypeForBranch(f)}`)].join('; ')
   return `{ ${inner} }`
 }
 

@@ -875,3 +875,47 @@ describe('explicit null when allowNull is false (issue #182)', () => {
     expect(r.data.items).toBeUndefined()
   })
 })
+describe('repeater row identity', () => {
+  const SEED: Seed = {
+    slug: 'team',
+    label: 'Team',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_title', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_items', alias: 'items', label: 'Items', type: 'repeater', fields: [{ id: 'br_n', alias: 'name', label: 'Name', type: 'text' }] },
+      { id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group', fields: [{ id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text' }] },
+    ],
+  }
+
+  it('keeps the _id sent with a row', () => {
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ _id: 'anna', name: 'Anna' }] })
+
+    expect(result.details).toEqual([])
+    expect(result.data.items).toEqual([{ _id: 'anna', name: 'Anna' }])
+  })
+
+  it.each([null, ''])('treats an _id of %j as absent', (_id) => {
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ _id, name: 'Anna' }] })
+
+    expect(result.details).toEqual([])
+    expect(result.data.items).toStrictEqual([{ _id: undefined, name: 'Anna' }])
+  })
+
+  it('reports a malformed _id at items[0]._id', () => {
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ _id: 'not valid', name: 'Anna' }] }, { requireAtLeastOneValidField: false })
+
+    expect(result.details).toEqual([expect.objectContaining({ field: 'items[0]._id', expected: 'valid-row-id' })])
+  })
+
+  it('reports a repeated _id on the second row', () => {
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ _id: 'anna' }, { _id: 'anna' }] }, { requireAtLeastOneValidField: false })
+
+    expect(result.details).toEqual([expect.objectContaining({ field: 'items[1]._id', expected: 'unique-row-id' })])
+  })
+
+  it('strips _id inside a group', () => {
+    const result = validateAndSanitizeSeedPayload(SEED, { cover: { _id: 'x', alt: 'A' } })
+
+    expect(result.data.cover).toStrictEqual({ alt: 'A' })
+  })
+})

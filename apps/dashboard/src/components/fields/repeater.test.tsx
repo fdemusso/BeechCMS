@@ -2,10 +2,24 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
+import type { DragEndEvent } from "@dnd-kit/core"
 import { beforeEach, describe, it, expect, vi } from "vitest"
 
 vi.mock("@/lib/upload", () => ({ uploadFile: vi.fn() }))
+
+// jsdom has no layout, so a pointer drag cannot be simulated: the handler is captured and called directly.
+const dnd = vi.hoisted(() => ({ onDragEnd: undefined as ((event: DragEndEvent) => void) | undefined }))
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>()
+  return {
+    ...actual,
+    DndContext: (props: ComponentProps<typeof actual.DndContext>) => {
+      dnd.onDragEnd = props.onDragEnd
+      return <actual.DndContext {...props} />
+    },
+  }
+})
 
 import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { FieldEditRepeater } from "@/components/fields/edit/repeater"
@@ -273,7 +287,21 @@ describe("FieldEditRepeater (itemKind: fields)", () => {
     const onChange = vi.fn()
     render(<FieldEditRepeater branch={repeaterBranch} value={[]} onChange={onChange} />)
     fireEvent.click(screen.getByRole("button", { name: /add item/i }))
-    expect(onChange).toHaveBeenCalledWith([{ question: "", answer: "" }])
+    expect(onChange).toHaveBeenCalledWith([{ _id: expect.any(String), question: "", answer: "" }])
+  })
+
+  it("keeps a row's _id through an edit and a move", () => {
+    const changes = vi.fn()
+    function Harness() {
+      const [value, setValue] = useState<unknown>([{ _id: "anna", question: "Anna" }, { _id: "marco", question: "Marco" }])
+      return <FieldEditRepeater branch={repeaterBranch} value={value} onChange={(next) => { setValue(next); changes(next) }} />
+    }
+    render(<Harness />)
+    fireEvent.change(screen.getByDisplayValue("Marco"), { target: { value: "Marco R." } })
+
+    act(() => dnd.onDragEnd?.({ active: { id: "marco" }, over: { id: "anna" } } as DragEndEvent))
+
+    expect(changes).toHaveBeenLastCalledWith([{ _id: "marco", question: "Marco R." }, { _id: "anna", question: "Anna" }])
   })
 })
 

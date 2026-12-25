@@ -217,6 +217,8 @@ X-API-Key: beech_pk_dev
 
 > **Note:** The response is **flat** — content fields are projected at the root of `data` alongside system properties (`id`, `slug`, `status`).
 
+Every row of a `repeater` field carries an `_id`. Send it back when you write the list, so each row keeps its identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
+
 **List request:**
 
 ```http
@@ -539,6 +541,7 @@ Partially updates an existing entry. Requires `allowPublicEdit: true` and the se
 - Fields present in `data` overwrite existing values.
 - Omitted fields retain current values.
 - Fields explicitly sent as `null` are cleared in SQLite.
+- A `repeater` list is replaced as a whole. Send each existing row with the `_id` you read, and new rows without one.
 
 **Request**
 

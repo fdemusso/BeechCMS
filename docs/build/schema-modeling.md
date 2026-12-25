@@ -124,6 +124,24 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 
 A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the dashboard, the seed builder creates a group with the "Group" type and its sub-fields in the field panel, and the Entry Editor shows it as one block of labelled sub-fields with each error at its own sub-field.
 
+### Row identity
+
+Every row of a `repeater` carries an `_id`, so a row can be told apart from its position in the list:
+
+```json
+[
+  { "_id": "6f1c9a52-3b7e-4f0a-9d21-8c4b5e6a7f10", "name": "Anna" },
+  { "_id": "row-1", "name": "Marco" }
+]
+```
+
+- **Who creates it.** The server generates one for every row written without it. A client can also send its own: 1 to 64 characters among letters, digits, `_` and `-`.
+- **Uniqueness.** An `_id` is unique within its list, not across entries, so copying a list into another entry is safe. A list with a repeated or malformed `_id` is rejected with `400`, naming the row (`items[1]._id`).
+- **Keeping it.** Send the `_id` back to keep a row's identity when you edit, move or add rows. A row sent without one is treated as a new row.
+- **Rows saved earlier.** A row stored without an `_id` reads as `row-0`, `row-1` and so on, from its position. It keeps that id once a write sends it back. No migration is needed.
+
+A `group` has no rows, so it has no `_id`.
+
 ### Tag values
 
 Tags are short labels. Every `tags` value goes through one canonical rule, `normalizeTagValue()` in `@beechcms/core`, shared by payload validation, seed option validation and query filters:

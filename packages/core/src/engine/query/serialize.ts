@@ -11,6 +11,7 @@ import type {
 } from '../types.js';
 import { isPlainObject } from '../validation/primitives.js'
 import { compactLocalizedDictionary, isLocaleDictionary, isLocalizedBranch } from '../localization/localization.js'
+import { withPositionalRowIds } from '../validation/repeater-rows.js'
 
 
 /**
@@ -150,7 +151,7 @@ export function deserializeFromDb(branch: Branch, value: unknown): unknown {
   if (branch.type === 'repeater') {
     if (typeof value !== 'string' || value.length === 0) return []
     const parsed = parseJsonSafe(value)
-    return Array.isArray(parsed) ? parsed : []
+    return Array.isArray(parsed) ? withPositionalRowIds(parsed) : []
   }
 
   if (value === null || value === undefined) return null
