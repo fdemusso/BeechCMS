@@ -164,7 +164,7 @@ describe("DashboardBuilderDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
-      "“Welcome note” cannot be saved. Content: a value is missing. 1 more widget needs fixing.",
+      '"Welcome note" cannot be saved. Content: a value is missing. 1 more widget needs fixing.',
     ))
     expect(mocked.saveLayout).not.toHaveBeenCalled()
   })

@@ -339,6 +339,7 @@
         "error": "Impossible d’enregistrer la mise en page du tableau de bord.",
         "invalidWidget": "Impossible d’enregistrer « {{title}} ». {{reason}}",
         "moreWidgets_one": "{{count}} autre widget est à corriger.",
+        "moreWidgets_many": "{{count}} autres widgets sont à corriger.",
         "moreWidgets_other": "{{count}} autres widgets sont à corriger.",
         "moreWidgets": "{{count}} autres widgets sont à corriger."
       },
@@ -508,6 +509,7 @@
       "invalid": "Mal configuré",
       "didYouMean": "Vouliez-vous dire « {{suggestion}} » ?",
       "andMore_one": "et {{count}} autre",
+      "andMore_many": "et {{count}} autres",
       "andMore_other": "et {{count}} autres",
       "andMore": "et {{count}} autres",
       "issues": {

@@ -337,8 +337,9 @@
       "conflictDesc": "Otro editor guardó el panel después de que lo abrieras. Recarga la última versión y vuelve a aplicar tus cambios. Se perderán las ediciones sin guardar.",
       "save": {
         "error": "No se pudo guardar el diseño del panel.",
-        "invalidWidget": "No se puede guardar «{{title}}». {{reason}}",
+        "invalidWidget": "No se puede guardar \"{{title}}\". {{reason}}",
         "moreWidgets_one": "Hay {{count}} widget más por corregir.",
+        "moreWidgets_many": "Hay {{count}} widgets más por corregir.",
         "moreWidgets_other": "Hay {{count}} widgets más por corregir.",
         "moreWidgets": "Hay {{count}} widgets más por corregir."
       },
@@ -506,17 +507,18 @@
     },
     "widgetConfig": {
       "invalid": "Configuración incorrecta",
-      "didYouMean": "¿Querías decir «{{suggestion}}»?",
+      "didYouMean": "¿Querías decir \"{{suggestion}}\"?",
       "andMore_one": "y {{count}} más",
+      "andMore_many": "y {{count}} más",
       "andMore_other": "y {{count}} más",
       "andMore": "y {{count}} más",
       "issues": {
         "unknown_type": "Este tipo de widget no existe.",
         "unknown_option": "{{option}}: este widget no tiene esa opción.",
         "missing_option": "{{option}}: falta un valor.",
-        "invalid_value": "{{option}}: «{{received}}» no es un valor admitido.",
-        "unknown_column": "{{option}}: «{{received}}» no es un campo de este tipo de contenido.",
-        "unusable_column": "{{option}}: el campo «{{received}}» no se puede usar aquí."
+        "invalid_value": "{{option}}: \"{{received}}\" no es un valor admitido.",
+        "unknown_column": "{{option}}: \"{{received}}\" no es un campo de este tipo de contenido.",
+        "unusable_column": "{{option}}: el campo \"{{received}}\" no se puede usar aquí."
       }
     }
   },

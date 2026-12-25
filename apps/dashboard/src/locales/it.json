@@ -335,7 +335,7 @@
       "conflictDesc": "Un altro editor ha salvato la dashboard dopo che l'hai aperta. Ricarica l'ultima versione e riapplica le tue modifiche. Le modifiche non salvate andranno perse.",
       "save": {
         "error": "Impossibile salvare il layout della dashboard.",
-        "invalidWidget": "Impossibile salvare «{{title}}». {{reason}}",
+        "invalidWidget": "Impossibile salvare \"{{title}}\". {{reason}}",
         "moreWidgets_one": "C’è {{count}} altro widget da correggere.",
         "moreWidgets_other": "Ci sono altri {{count}} widget da correggere.",
         "moreWidgets": "Ci sono altri {{count}} widget da correggere."
@@ -503,7 +503,7 @@
     },
     "widgetConfig": {
       "invalid": "Configurazione non valida",
-      "didYouMean": "Intendevi «{{suggestion}}»?",
+      "didYouMean": "Intendevi \"{{suggestion}}\"?",
       "andMore_one": "e {{count}} altro",
       "andMore_other": "e altri {{count}}",
       "andMore": "e altri {{count}}",
@@ -511,9 +511,9 @@
         "unknown_type": "Questo tipo di widget non esiste.",
         "unknown_option": "{{option}}: questo widget non ha questa opzione.",
         "missing_option": "{{option}}: manca un valore.",
-        "invalid_value": "{{option}}: «{{received}}» non è un valore accettato.",
-        "unknown_column": "{{option}}: «{{received}}» non è un campo di questo tipo di contenuto.",
-        "unusable_column": "{{option}}: il campo «{{received}}» non può essere usato qui."
+        "invalid_value": "{{option}}: \"{{received}}\" non è un valore accettato.",
+        "unknown_column": "{{option}}: \"{{received}}\" non è un campo di questo tipo di contenuto.",
+        "unusable_column": "{{option}}: il campo \"{{received}}\" non può essere usato qui."
       }
     }
   },

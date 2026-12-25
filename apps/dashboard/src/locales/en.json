@@ -335,7 +335,7 @@
       "conflictDesc": "Another editor saved the dashboard after you opened it. Reload the latest version, then apply your changes again. Your unsaved edits will be lost.",
       "save": {
         "error": "Could not save the dashboard layout.",
-        "invalidWidget": "“{{title}}” cannot be saved. {{reason}}",
+        "invalidWidget": "\"{{title}}\" cannot be saved. {{reason}}",
         "moreWidgets_one": "{{count}} more widget needs fixing.",
         "moreWidgets_other": "{{count}} more widgets need fixing.",
         "moreWidgets": "{{count}} more widgets need fixing."
@@ -503,7 +503,7 @@
     },
     "widgetConfig": {
       "invalid": "Not configured correctly",
-      "didYouMean": "Did you mean “{{suggestion}}”?",
+      "didYouMean": "Did you mean \"{{suggestion}}\"?",
       "andMore_one": "and {{count}} more",
       "andMore_other": "and {{count}} more",
       "andMore": "and {{count}} more",
@@ -511,9 +511,9 @@
         "unknown_type": "This widget type does not exist.",
         "unknown_option": "{{option}}: this widget has no such option.",
         "missing_option": "{{option}}: a value is missing.",
-        "invalid_value": "{{option}}: “{{received}}” is not accepted.",
-        "unknown_column": "{{option}}: “{{received}}” is not a field of this content type.",
-        "unusable_column": "{{option}}: the field “{{received}}” cannot be used here."
+        "invalid_value": "{{option}}: \"{{received}}\" is not accepted.",
+        "unknown_column": "{{option}}: \"{{received}}\" is not a field of this content type.",
+        "unusable_column": "{{option}}: the field \"{{received}}\" cannot be used here."
       }
     }
   },
