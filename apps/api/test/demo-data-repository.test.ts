@@ -48,6 +48,20 @@ describe('D1DemoDataRepository (Repository-Driven Ingestion)', () => {
     expect(elisa?.data.email).toBe('elisa.colombo@vertexdigital.com')
   })
 
+  it('dates the demo releases from the moment of the load', async () => {
+    vi.useFakeTimers({ now: new Date('2030-06-30T12:00:00Z') })
+    try {
+      const create = vi.fn()
+      const getSeed = (slug: string) => ({ slug }) as Seed
+      await new D1DemoDataRepository().loadDemoData({ create } as unknown as ContentRepository, getSeed)
+
+      const releaseDates = create.mock.calls.filter(([seed]) => seed.slug === 'changelog').map((call) => call[4].release_date)
+      expect(releaseDates).toEqual(['2030-06-08', '2030-06-22'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('throws feature-not-implemented error when any demo seed is missing from seed registry', async () => {
     const repo = new D1DemoDataRepository({} as any)
     const mockContentRepo: Partial<ContentRepository> = { create: vi.fn() }

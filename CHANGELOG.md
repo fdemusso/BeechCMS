@@ -43,6 +43,7 @@
 
 - The number widget no longer shows a "+100%" change when its period is "All time", which has no earlier period, and its settings show the period it really uses when none was chosen (#973).
 - In Italian, the "is empty" and "is not empty" conditions of the list filters were worded confusingly: they now read "È vuoto" and "Non è vuoto" (#973).
+- The releases of the demo data are dated a few weeks before the installation instead of December 1969.
 - A date box no longer moves a stored day back by one west of Greenwich (#973).
 - The columns of a dashboard table are picked from a list, in place of a text box that expected field aliases. **Group by** and **Order by** also offer the system columns, such as the creation date (#973).
 - A dashboard chart set to minimum, maximum, count where or percentage showed a count. A chart now offers only count, sum and average (#973).
