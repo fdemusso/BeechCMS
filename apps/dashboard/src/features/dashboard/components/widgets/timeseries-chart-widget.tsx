@@ -6,7 +6,7 @@ import type { IconComponent } from '@/lib/icon-registry'
 import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { AggregateFormula, TimeWindow, WidgetWindow, TimeseriesPoint } from "@beechcms/core"
+import type { ChartWidgetConfig, WidgetWindow, TimeseriesPoint } from "@beechcms/core"
 import type { ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
@@ -17,16 +17,8 @@ import { WidgetError } from "./_parts/widget-error"
 
 export type TimeseriesChartKind = "line" | "bar" | "area"
 
-interface TimeseriesChartConfig {
-  seedSlug: string
-  formula?: AggregateFormula
-  window?: TimeWindow
-  groupColumn?: string
-  color?: string
-}
-
 export interface TimeseriesChartWidgetProps {
-  config: TimeseriesChartConfig
+  config: ChartWidgetConfig
   kind: TimeseriesChartKind
   title: string
   icon: IconComponent

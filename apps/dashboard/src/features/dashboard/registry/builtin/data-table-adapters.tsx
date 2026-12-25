@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import { MAX_TABLE_WIDGET_PAGE_SIZE, type DataTableWidgetConfig } from "@beechcms/core"
 import { DataTableWidget } from "../../components/widgets/data-table-widget"
 import type { DashboardWidgetProps } from "../widget-definition"
 import {
@@ -9,15 +9,7 @@ import {
   NumberField,
   VariantSelect,
 } from "../../builder/config-fields"
-
-export const dataTableConfigSchema = z.object({
-  seedSlug: z.string(),
-  columns: z.array(z.string()).optional(),
-  pageSize: z.number().optional(),
-  orderByColumn: z.string().optional(),
-  orderDirection: z.enum(["ASC", "DESC"]).optional(),
-})
-export type DataTableWidgetConfig = z.infer<typeof dataTableConfigSchema>
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
 export function DataTableAdapter({ instance, config }: DashboardWidgetProps<DataTableWidgetConfig>) {
   return <DataTableWidget config={config} title={instance.title} />
@@ -38,13 +30,14 @@ export function DataTableConfigPanel({
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       <TextField
         label={t("dashboard.builder.config.columns.label")}
         value={(config.columns ?? []).join(", ")}
-        onChange={(value) =>
-          onChange({ ...config, columns: value.split(",").map((c) => c.trim()).filter(Boolean) })
-        }
+        onChange={(value) => {
+          const columns = value.split(",").map((c) => c.trim()).filter(Boolean)
+          onChange({ ...config, columns: columns.length > 0 ? columns : undefined })
+        }}
         placeholder={t("dashboard.builder.config.columns.placeholder")}
       />
       <NumberField
@@ -52,12 +45,14 @@ export function DataTableConfigPanel({
         value={config.pageSize}
         onChange={(pageSize) => onChange({ ...config, pageSize })}
         min={1}
+        max={MAX_TABLE_WIDGET_PAGE_SIZE}
       />
       <BranchAliasSelect
         seedSlug={config.seedSlug}
         value={config.orderByColumn}
         onChange={(orderByColumn) => onChange({ ...config, orderByColumn })}
         label={t("dashboard.builder.config.orderBy.column")}
+        role="sort"
       />
       <VariantSelect
         label={t("dashboard.builder.config.orderDirection")}

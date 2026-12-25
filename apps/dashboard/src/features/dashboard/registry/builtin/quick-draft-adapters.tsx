@@ -1,7 +1,6 @@
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
-import type { Seed } from "@beechcms/core"
+import type { QuickDraftWidgetConfig, Seed } from "@beechcms/core"
 import { useSchema } from "@/features/shared"
 import { QuickDraftWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
@@ -9,12 +8,7 @@ import { VariantSelect } from "../../builder/config-fields"
 
 const EMPTY_SEEDS: Seed[] = []
 
-export const quickDraftConfigSchema = z.object({
-  variant: z.enum(["minimal", "expanded"]).optional().catch(undefined),
-})
-export type QuickDraftConfig = z.infer<typeof quickDraftConfigSchema>
-
-export function QuickDraftAdapter({ config }: DashboardWidgetProps<QuickDraftConfig>) {
+export function QuickDraftAdapter({ config }: DashboardWidgetProps<QuickDraftWidgetConfig>) {
   const { data: seeds = EMPTY_SEEDS } = useSchema()
   const seedOptions = useMemo(
     () =>
@@ -41,8 +35,8 @@ export function QuickDraftConfigPanel({
   config,
   onChange,
 }: {
-  config: QuickDraftConfig
-  onChange: (next: QuickDraftConfig) => void
+  config: QuickDraftWidgetConfig
+  onChange: (next: QuickDraftWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (

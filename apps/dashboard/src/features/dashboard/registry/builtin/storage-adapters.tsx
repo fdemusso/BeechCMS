@@ -1,16 +1,10 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { StorageWidgetConfig } from "@beechcms/core"
 import { StorageWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { NumberField, VariantSelect } from "../../builder/config-fields"
 
-export const storageConfigSchema = z.object({
-  variant: z.enum(["bar", "gauge"]).optional().catch(undefined),
-  totalBytes: z.number().positive().optional().catch(undefined),
-})
-export type StorageConfig = z.infer<typeof storageConfigSchema>
-
-export function StorageAdapter({ config }: DashboardWidgetProps<StorageConfig>) {
+export function StorageAdapter({ config }: DashboardWidgetProps<StorageWidgetConfig>) {
   return <StorageWidget variant={config.variant} totalBytes={config.totalBytes} />
 }
 
@@ -23,8 +17,8 @@ export function StorageConfigPanel({
   config,
   onChange,
 }: {
-  config: StorageConfig
-  onChange: (next: StorageConfig) => void
+  config: StorageWidgetConfig
+  onChange: (next: StorageWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (

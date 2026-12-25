@@ -6,29 +6,54 @@
 // the per-widget adapter components are imported from the ./builtin module.
 /* eslint-disable react-refresh/only-export-components */
 
-import { z } from "zod"
+import {
+  activityFeedWidgetConfigSchema,
+  chartWidgetConfigSchema,
+  dataTableWidgetConfigSchema,
+  emptyWidgetConfigSchema,
+  mediaGalleryWidgetConfigSchema,
+  pendingDraftsWidgetConfigSchema,
+  pieChartWidgetConfigSchema,
+  publicationStatsWidgetConfigSchema,
+  quickDraftWidgetConfigSchema,
+  recentContentWidgetConfigSchema,
+  setupChecklistWidgetConfigSchema,
+  siteStatusWidgetConfigSchema,
+  statWidgetConfigSchema,
+  storageWidgetConfigSchema,
+  textWidgetConfigSchema,
+  type ActivityFeedWidgetConfig,
+  type ChartWidgetConfig,
+  type DataTableWidgetConfig,
+  type EmptyWidgetConfig,
+  type MediaGalleryWidgetConfig,
+  type PendingDraftsWidgetConfig,
+  type PieChartWidgetConfig,
+  type PublicationStatsWidgetConfig,
+  type QuickDraftWidgetConfig,
+  type RecentContentWidgetConfig,
+  type SetupChecklistWidgetConfig,
+  type SiteStatusWidgetConfig,
+  type StatWidgetConfig,
+  type StorageWidgetConfig,
+  type TextWidgetConfig,
+} from "@beechcms/core"
 import { ChartLine as LineChart, ChartBar as BarChart3, Chart as AreaChart } from '@/components/icons'
 
 import { registerWidget } from "./widget-registry"
 
-import { statConfigSchema, StatWidgetAdapter, StatConfigPanel } from "./builtin/stat-adapters"
-import type { StatConfig } from "./builtin/stat-adapters"
+import { StatWidgetAdapter, StatConfigPanel } from "./builtin/stat-adapters"
 
 import {
-  timeseriesChartConfigSchema,
   makeTimeseriesChartAdapter,
   TimeseriesChartConfigPanel,
 } from "./builtin/timeseries-chart-adapters"
-import type { TimeseriesChartWidgetConfig } from "./builtin/timeseries-chart-adapters"
 
-import { pieChartConfigSchema, PieChartAdapter, PieChartConfigPanel } from "./builtin/pie-chart-adapters"
-import type { PieChartWidgetConfig } from "./builtin/pie-chart-adapters"
+import { PieChartAdapter, PieChartConfigPanel } from "./builtin/pie-chart-adapters"
 
-import { dataTableConfigSchema, DataTableAdapter, DataTableConfigPanel } from "./builtin/data-table-adapters"
-import type { DataTableWidgetConfig } from "./builtin/data-table-adapters"
+import { DataTableAdapter, DataTableConfigPanel } from "./builtin/data-table-adapters"
 
-import { textConfigSchema, TextAdapter, TextConfigPanel } from "./builtin/text-adapters"
-import type { TextWidgetConfig } from "./builtin/text-adapters"
+import { TextAdapter, TextConfigPanel } from "./builtin/text-adapters"
 
 import { RecentActivityAdapter } from "./builtin/recent-activity-adapter"
 import { SystemHealthAdapter } from "./builtin/system-health-adapter"
@@ -36,86 +61,40 @@ import { ContentPulseAdapter } from "./builtin/content-pulse-adapter"
 import { AIInsightsAdapter } from "./builtin/ai-insights-adapter"
 import { QuickActionsAdapter } from "./builtin/quick-actions-adapter"
 
-import {
-  recentContentConfigSchema,
-  RecentContentAdapter,
-  RecentContentConfigPanel,
-} from "./builtin/recent-content-adapters"
-import type { RecentContentConfig } from "./builtin/recent-content-adapters"
+import { RecentContentAdapter, RecentContentConfigPanel } from "./builtin/recent-content-adapters"
+
+import { QuickDraftAdapter, QuickDraftConfigPanel } from "./builtin/quick-draft-adapters"
+
+import { PendingDraftsAdapter, PendingDraftsConfigPanel } from "./builtin/pending-drafts-adapters"
 
 import {
-  quickDraftConfigSchema,
-  QuickDraftAdapter,
-  QuickDraftConfigPanel,
-} from "./builtin/quick-draft-adapters"
-import type { QuickDraftConfig } from "./builtin/quick-draft-adapters"
-
-import {
-  pendingDraftsConfigSchema,
-  PendingDraftsAdapter,
-  PendingDraftsConfigPanel,
-} from "./builtin/pending-drafts-adapters"
-import type { PendingDraftsConfig } from "./builtin/pending-drafts-adapters"
-
-import {
-  publicationStatsConfigSchema,
   PublicationStatsAdapter,
   PublicationStatsConfigPanel,
 } from "./builtin/publication-stats-adapters"
-import type { PublicationStatsConfig } from "./builtin/publication-stats-adapters"
+
+import { SiteStatusAdapter, SiteStatusConfigPanel } from "./builtin/site-status-adapters"
+
+import { StorageAdapter, StorageConfigPanel } from "./builtin/storage-adapters"
+
+import { MediaGalleryAdapter, MediaGalleryConfigPanel } from "./builtin/media-gallery-adapters"
+
+import { ActivityFeedAdapter, ActivityFeedConfigPanel } from "./builtin/activity-feed-adapters"
 
 import {
-  siteStatusConfigSchema,
-  SiteStatusAdapter,
-  SiteStatusConfigPanel,
-} from "./builtin/site-status-adapters"
-import type { SiteStatusConfig } from "./builtin/site-status-adapters"
-
-import {
-  storageConfigSchema,
-  StorageAdapter,
-  StorageConfigPanel,
-} from "./builtin/storage-adapters"
-import type { StorageConfig } from "./builtin/storage-adapters"
-
-import {
-  mediaGalleryConfigSchema,
-  MediaGalleryAdapter,
-  MediaGalleryConfigPanel,
-} from "./builtin/media-gallery-adapters"
-import type { MediaGalleryConfig } from "./builtin/media-gallery-adapters"
-
-import {
-  activityFeedConfigSchema,
-  ActivityFeedAdapter,
-  ActivityFeedConfigPanel,
-} from "./builtin/activity-feed-adapters"
-import type { ActivityFeedConfig } from "./builtin/activity-feed-adapters"
-
-import {
-  setupChecklistConfigSchema,
   SetupChecklistAdapter,
   SetupChecklistConfigPanel,
 } from "./builtin/setup-checklist-adapters"
-import type { SetupChecklistConfig } from "./builtin/setup-checklist-adapters"
-
-// ---------------------------------------------------------------------------
-// Shared "no config" schema for static widgets
-// ---------------------------------------------------------------------------
-
-const emptyConfigSchema = z.object({})
-type EmptyConfig = z.infer<typeof emptyConfigSchema>
 
 // ---------------------------------------------------------------------------
 // core/stat
 // ---------------------------------------------------------------------------
 
-registerWidget<StatConfig>({
+registerWidget<StatWidgetConfig>({
   type: "core/stat",
   labelKey: "dashboard.widgetRegistry.widgets.stat.label",
   icon: "BarChart3",
   category: "stats",
-  configSchema: statConfigSchema,
+  configSchema: statWidgetConfigSchema,
   defaultConfig: { statKey: "total" },
   component: StatWidgetAdapter,
   minColumnSpan: 3,
@@ -126,36 +105,36 @@ registerWidget<StatConfig>({
 // core/line-chart, core/bar-chart, core/area-chart
 // ---------------------------------------------------------------------------
 
-registerWidget<TimeseriesChartWidgetConfig>({
+registerWidget<ChartWidgetConfig>({
   type: "core/line-chart",
   labelKey: "dashboard.widgetRegistry.widgets.lineChart.label",
   icon: "LineChart",
   category: "charts",
-  configSchema: timeseriesChartConfigSchema,
+  configSchema: chartWidgetConfigSchema,
   defaultConfig: { seedSlug: "" },
   component: makeTimeseriesChartAdapter("line", "dashboard.widgetRegistry.widgets.lineChart.label", LineChart),
   minColumnSpan: 4,
   ConfigPanel: TimeseriesChartConfigPanel,
 })
 
-registerWidget<TimeseriesChartWidgetConfig>({
+registerWidget<ChartWidgetConfig>({
   type: "core/bar-chart",
   labelKey: "dashboard.widgetRegistry.widgets.barChart.label",
   icon: "BarChart3",
   category: "charts",
-  configSchema: timeseriesChartConfigSchema,
+  configSchema: chartWidgetConfigSchema,
   defaultConfig: { seedSlug: "" },
   component: makeTimeseriesChartAdapter("bar", "dashboard.widgetRegistry.widgets.barChart.label", BarChart3),
   minColumnSpan: 4,
   ConfigPanel: TimeseriesChartConfigPanel,
 })
 
-registerWidget<TimeseriesChartWidgetConfig>({
+registerWidget<ChartWidgetConfig>({
   type: "core/area-chart",
   labelKey: "dashboard.widgetRegistry.widgets.areaChart.label",
   icon: "AreaChart",
   category: "charts",
-  configSchema: timeseriesChartConfigSchema,
+  configSchema: chartWidgetConfigSchema,
   defaultConfig: { seedSlug: "" },
   component: makeTimeseriesChartAdapter("area", "dashboard.widgetRegistry.widgets.areaChart.label", AreaChart),
   minColumnSpan: 4,
@@ -171,7 +150,7 @@ registerWidget<PieChartWidgetConfig>({
   labelKey: "dashboard.widgetRegistry.widgets.pieChart.label",
   icon: "PieChart",
   category: "charts",
-  configSchema: pieChartConfigSchema,
+  configSchema: pieChartWidgetConfigSchema,
   defaultConfig: { seedSlug: "", column: "" },
   component: PieChartAdapter,
   minColumnSpan: 4,
@@ -187,7 +166,7 @@ registerWidget<DataTableWidgetConfig>({
   labelKey: "dashboard.widgetRegistry.widgets.dataTable.label",
   icon: "Table",
   category: "content",
-  configSchema: dataTableConfigSchema,
+  configSchema: dataTableWidgetConfigSchema,
   defaultConfig: { seedSlug: "" },
   component: DataTableAdapter,
   minColumnSpan: 4,
@@ -203,7 +182,7 @@ registerWidget<TextWidgetConfig>({
   labelKey: "dashboard.widgetRegistry.widgets.text.label",
   icon: "Type",
   category: "system",
-  configSchema: textConfigSchema,
+  configSchema: textWidgetConfigSchema,
   defaultConfig: { content: "" },
   component: TextAdapter,
   minColumnSpan: 2,
@@ -214,12 +193,12 @@ registerWidget<TextWidgetConfig>({
 // core/recent-activity
 // ---------------------------------------------------------------------------
 
-registerWidget<EmptyConfig>({
+registerWidget<EmptyWidgetConfig>({
   type: "core/recent-activity",
   labelKey: "dashboard.widgetRegistry.widgets.recentActivity.label",
   icon: "History",
   category: "content",
-  configSchema: emptyConfigSchema,
+  configSchema: emptyWidgetConfigSchema,
   defaultConfig: {},
   component: RecentActivityAdapter,
   minColumnSpan: 6,
@@ -229,12 +208,12 @@ registerWidget<EmptyConfig>({
 // core/system-health
 // ---------------------------------------------------------------------------
 
-registerWidget<EmptyConfig>({
+registerWidget<EmptyWidgetConfig>({
   type: "core/system-health",
   labelKey: "dashboard.widgetRegistry.widgets.systemHealth.label",
   icon: "HeartPulse",
   category: "system",
-  configSchema: emptyConfigSchema,
+  configSchema: emptyWidgetConfigSchema,
   defaultConfig: {},
   component: SystemHealthAdapter,
   minColumnSpan: 4,
@@ -244,12 +223,12 @@ registerWidget<EmptyConfig>({
 // core/content-pulse
 // ---------------------------------------------------------------------------
 
-registerWidget<EmptyConfig>({
+registerWidget<EmptyWidgetConfig>({
   type: "core/content-pulse",
   labelKey: "dashboard.widgetRegistry.widgets.contentPulse.label",
   icon: "PieChart",
   category: "charts",
-  configSchema: emptyConfigSchema,
+  configSchema: emptyWidgetConfigSchema,
   defaultConfig: {},
   component: ContentPulseAdapter,
   minColumnSpan: 4,
@@ -259,12 +238,12 @@ registerWidget<EmptyConfig>({
 // core/ai-insights
 // ---------------------------------------------------------------------------
 
-registerWidget<EmptyConfig>({
+registerWidget<EmptyWidgetConfig>({
   type: "core/ai-insights",
   labelKey: "dashboard.widgetRegistry.widgets.aiInsights.label",
   icon: "Sparkles",
   category: "content",
-  configSchema: emptyConfigSchema,
+  configSchema: emptyWidgetConfigSchema,
   defaultConfig: {},
   component: AIInsightsAdapter,
   minColumnSpan: 4,
@@ -274,12 +253,12 @@ registerWidget<EmptyConfig>({
 // core/quick-actions
 // ---------------------------------------------------------------------------
 
-registerWidget<EmptyConfig>({
+registerWidget<EmptyWidgetConfig>({
   type: "core/quick-actions",
   labelKey: "dashboard.widgetRegistry.widgets.quickActions.label",
   icon: "Zap",
   category: "content",
-  configSchema: emptyConfigSchema,
+  configSchema: emptyWidgetConfigSchema,
   defaultConfig: {},
   component: QuickActionsAdapter,
   minColumnSpan: 3,
@@ -289,12 +268,12 @@ registerWidget<EmptyConfig>({
 // core/recent-content
 // ---------------------------------------------------------------------------
 
-registerWidget<RecentContentConfig>({
+registerWidget<RecentContentWidgetConfig>({
   type: "core/recent-content",
   labelKey: "dashboard.widgetRegistry.widgets.recentContent.label",
   icon: "Clock",
   category: "content",
-  configSchema: recentContentConfigSchema,
+  configSchema: recentContentWidgetConfigSchema,
   defaultConfig: { seedSlug: "", variant: "list" },
   component: RecentContentAdapter,
   minColumnSpan: 6,
@@ -305,12 +284,12 @@ registerWidget<RecentContentConfig>({
 // core/quick-draft
 // ---------------------------------------------------------------------------
 
-registerWidget<QuickDraftConfig>({
+registerWidget<QuickDraftWidgetConfig>({
   type: "core/quick-draft",
   labelKey: "dashboard.widgetRegistry.widgets.quickDraft.label",
   icon: "FilePlus",
   category: "content",
-  configSchema: quickDraftConfigSchema,
+  configSchema: quickDraftWidgetConfigSchema,
   defaultConfig: { variant: "minimal" },
   component: QuickDraftAdapter,
   minColumnSpan: 3,
@@ -321,12 +300,12 @@ registerWidget<QuickDraftConfig>({
 // core/pending-drafts
 // ---------------------------------------------------------------------------
 
-registerWidget<PendingDraftsConfig>({
+registerWidget<PendingDraftsWidgetConfig>({
   type: "core/pending-drafts",
   labelKey: "dashboard.widgetRegistry.widgets.pendingDrafts.label",
   icon: "ClipboardList",
   category: "content",
-  configSchema: pendingDraftsConfigSchema,
+  configSchema: pendingDraftsWidgetConfigSchema,
   defaultConfig: { seedSlug: "", variant: "list" },
   component: PendingDraftsAdapter,
   minColumnSpan: 4,
@@ -337,12 +316,12 @@ registerWidget<PendingDraftsConfig>({
 // core/publication-stats
 // ---------------------------------------------------------------------------
 
-registerWidget<PublicationStatsConfig>({
+registerWidget<PublicationStatsWidgetConfig>({
   type: "core/publication-stats",
   labelKey: "dashboard.widgetRegistry.widgets.publicationStats.label",
   icon: "BarChart3",
   category: "stats",
-  configSchema: publicationStatsConfigSchema,
+  configSchema: publicationStatsWidgetConfigSchema,
   defaultConfig: { variant: "trio" },
   component: PublicationStatsAdapter,
   minColumnSpan: 3,
@@ -353,12 +332,12 @@ registerWidget<PublicationStatsConfig>({
 // core/site-status
 // ---------------------------------------------------------------------------
 
-registerWidget<SiteStatusConfig>({
+registerWidget<SiteStatusWidgetConfig>({
   type: "core/site-status",
   labelKey: "dashboard.widgetRegistry.widgets.siteStatus.label",
   icon: "Wifi",
   category: "system",
-  configSchema: siteStatusConfigSchema,
+  configSchema: siteStatusWidgetConfigSchema,
   defaultConfig: { variant: "badge" },
   component: SiteStatusAdapter,
   minColumnSpan: 2,
@@ -369,12 +348,12 @@ registerWidget<SiteStatusConfig>({
 // core/storage
 // ---------------------------------------------------------------------------
 
-registerWidget<StorageConfig>({
+registerWidget<StorageWidgetConfig>({
   type: "core/storage",
   labelKey: "dashboard.widgetRegistry.widgets.storage.label",
   icon: "HardDrive",
   category: "system",
-  configSchema: storageConfigSchema,
+  configSchema: storageWidgetConfigSchema,
   defaultConfig: { variant: "gauge" },
   component: StorageAdapter,
   minColumnSpan: 2,
@@ -385,12 +364,12 @@ registerWidget<StorageConfig>({
 // core/media-gallery
 // ---------------------------------------------------------------------------
 
-registerWidget<MediaGalleryConfig>({
+registerWidget<MediaGalleryWidgetConfig>({
   type: "core/media-gallery",
   labelKey: "dashboard.widgetRegistry.widgets.mediaGallery.label",
   icon: "Images",
   category: "content",
-  configSchema: mediaGalleryConfigSchema,
+  configSchema: mediaGalleryWidgetConfigSchema,
   defaultConfig: { seedSlug: "", variant: "grid" },
   component: MediaGalleryAdapter,
   minColumnSpan: 6,
@@ -401,12 +380,12 @@ registerWidget<MediaGalleryConfig>({
 // core/activity-feed
 // ---------------------------------------------------------------------------
 
-registerWidget<ActivityFeedConfig>({
+registerWidget<ActivityFeedWidgetConfig>({
   type: "core/activity-feed",
   labelKey: "dashboard.widgetRegistry.widgets.activityFeed.label",
   icon: "Activity",
   category: "content",
-  configSchema: activityFeedConfigSchema,
+  configSchema: activityFeedWidgetConfigSchema,
   defaultConfig: { seedSlug: "", variant: "feed" },
   component: ActivityFeedAdapter,
   minColumnSpan: 4,
@@ -417,12 +396,12 @@ registerWidget<ActivityFeedConfig>({
 // core/setup-checklist
 // ---------------------------------------------------------------------------
 
-registerWidget<SetupChecklistConfig>({
+registerWidget<SetupChecklistWidgetConfig>({
   type: "core/setup-checklist",
   labelKey: "dashboard.widgetRegistry.widgets.setupChecklist.label",
   icon: "ListChecks",
   category: "system",
-  configSchema: setupChecklistConfigSchema,
+  configSchema: setupChecklistWidgetConfigSchema,
   defaultConfig: { variant: "full" },
   component: SetupChecklistAdapter,
   minColumnSpan: 12,

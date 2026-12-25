@@ -1,15 +1,10 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { PublicationStatsWidgetConfig } from "@beechcms/core"
 import { PublicationStatsWidget } from "../../components/widgets"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { VariantSelect } from "../../builder/config-fields"
 
-export const publicationStatsConfigSchema = z.object({
-  variant: z.enum(["trio", "single"]).optional().catch(undefined),
-})
-export type PublicationStatsConfig = z.infer<typeof publicationStatsConfigSchema>
-
-export function PublicationStatsAdapter({ config }: DashboardWidgetProps<PublicationStatsConfig>) {
+export function PublicationStatsAdapter({ config }: DashboardWidgetProps<PublicationStatsWidgetConfig>) {
   return <PublicationStatsWidget variant={config.variant} />
 }
 
@@ -22,8 +17,8 @@ export function PublicationStatsConfigPanel({
   config,
   onChange,
 }: {
-  config: PublicationStatsConfig
-  onChange: (next: PublicationStatsConfig) => void
+  config: PublicationStatsWidgetConfig
+  onChange: (next: PublicationStatsWidgetConfig) => void
 }) {
   const { t } = useTranslation()
   return (

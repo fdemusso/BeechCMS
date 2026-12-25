@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { StatWidgetConfig } from "@beechcms/core"
 import { FileText, Globe, Flash as Zap, Database } from '@/components/icons'
 import { StatCard } from "../../components/stat-card"
 import { StatWidget } from "../../components/widgets/stat-widget"
@@ -14,32 +14,9 @@ import {
   VariantSelect,
   SwitchField,
 } from "../../builder/config-fields"
+import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
 type TranslateFn = ReturnType<typeof useTranslation>["t"]
-
-const aggregateFormulaSchema = z.union([
-  z.object({ op: z.literal("count") }),
-  z.object({ op: z.literal("sum"), column: z.string() }),
-  z.object({ op: z.literal("avg"), column: z.string() }),
-  z.object({ op: z.literal("min"), column: z.string() }),
-  z.object({ op: z.literal("max"), column: z.string() }),
-  z.object({ op: z.literal("countWhere"), column: z.string(), value: z.unknown() }),
-  z.object({ op: z.literal("percentageOf"), numeratorColumn: z.string(), denominatorColumn: z.string() }),
-])
-
-export const timeWindowSchema = z.enum(["week", "month", "year", "all"])
-
-export const statConfigSchema = z.object({
-  statKey: z.enum(["total", "visitors", "traffic", "storage"]).optional(),
-  seedSlug: z.string().optional(),
-  formula: aggregateFormulaSchema.optional(),
-  window: timeWindowSchema.optional(),
-  label: z.string().optional(),
-  icon: z.string().optional(),
-  showTrend: z.boolean().optional(),
-}).catch({ statKey: "total" })
-
-export type StatConfig = z.infer<typeof statConfigSchema>
 
 interface StatDataBundle {
   statsData: DashboardStats | undefined
@@ -100,7 +77,7 @@ function getStatData(key: StatKey, data: StatDataBundle, t: TranslateFn) {
   }
 }
 
-export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<StatConfig>) {
+export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<StatWidgetConfig>) {
   const { t } = useTranslation()
   const { data: statsData, isLoading: statsLoading } = useDashboardStats()
   const { data: cfData, isLoading: cfLoading } = useCloudflareStats()
@@ -135,11 +112,11 @@ const STAT_KEY_OPTIONS = [
   { value: "storage", labelKey: "dashboard.widgets.storage.title" },
 ]
 
-export function StatConfigPanel({ config, onChange }: { config: StatConfig; onChange: (next: StatConfig) => void }) {
+export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig; onChange: (next: StatWidgetConfig) => void }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-3">
-      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange({ ...config, seedSlug })} />
+      <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
       {config.seedSlug ? (
         <>
           <FormulaEditor
@@ -151,7 +128,7 @@ export function StatConfigPanel({ config, onChange }: { config: StatConfig; onCh
           <TextField
             label={t("dashboard.builder.config.title")}
             value={config.label}
-            onChange={(label) => onChange({ ...config, label })}
+            onChange={(label) => onChange({ ...config, label: label || undefined })}
           />
         </>
       ) : (
@@ -159,7 +136,7 @@ export function StatConfigPanel({ config, onChange }: { config: StatConfig; onCh
           label={t("dashboard.builder.config.statKey")}
           value={config.statKey ?? "total"}
           options={STAT_KEY_OPTIONS}
-          onChange={(statKey) => onChange({ ...config, statKey: statKey as StatConfig["statKey"] })}
+          onChange={(statKey) => onChange({ ...config, statKey: statKey as StatWidgetConfig["statKey"] })}
         />
       )}
       <SwitchField

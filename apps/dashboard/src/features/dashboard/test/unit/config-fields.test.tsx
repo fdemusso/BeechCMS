@@ -7,7 +7,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import React from "react"
-import type { AggregateFormula, Seed } from "@beechcms/core"
+import type { Seed, WidgetFormula } from "@beechcms/core"
 
 const mocked = vi.hoisted(() => ({ schema: vi.fn(), me: vi.fn() }))
 
@@ -28,6 +28,7 @@ import {
   WindowSelect,
   FormulaEditor,
 } from "@/features/dashboard/builder/config-fields"
+import { TimeseriesChartConfigPanel } from "@/features/dashboard/registry/builtin/timeseries-chart-adapters"
 
 function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -200,14 +201,14 @@ describe("config-fields", () => {
     expect(trigger).toBeDisabled()
   })
 
-  it("BranchAliasSelect lists branches for the given seed and respects a filter", async () => {
+  it("BranchAliasSelect lists branches for the given seed and offers only the fields of the role", async () => {
     const onChange = vi.fn()
     renderWithClient(
       <BranchAliasSelect
         seedSlug="posts"
         value={undefined}
         onChange={onChange}
-        filter={(b) => b.type === "number"}
+        role="number"
       />,
     )
 
@@ -235,6 +236,33 @@ describe("config-fields", () => {
     expect(onChange).toHaveBeenCalledWith("week")
   })
 
+  describe("TimeseriesChartConfigPanel", () => {
+    it("offers the three formulas a chart can plot", async () => {
+      renderWithClient(<TimeseriesChartConfigPanel config={{ seedSlug: "posts" }} onChange={vi.fn()} />)
+
+      await userEvent.click(screen.getAllByRole("combobox")[1])
+
+      const options = (await screen.findAllByRole("option")).map((option) => option.textContent?.trim())
+      expect(options).toEqual(["Count", "Sum", "Average"])
+    })
+
+    it("changing the content type clears the options that name fields of the old one", async () => {
+      const onChange = vi.fn()
+      renderWithClient(
+        <TimeseriesChartConfigPanel
+          config={{ seedSlug: "posts", formula: { op: "sum", column: "views" }, groupColumn: "published_on", window: "week" }}
+          onChange={onChange}
+        />,
+      )
+      await waitFor(() => expect(mocked.schema).toHaveBeenCalled())
+
+      await userEvent.click(screen.getAllByRole("combobox")[0])
+      await userEvent.click(await screen.findByRole("option", { name: "Pages" }))
+
+      expect(onChange).toHaveBeenCalledWith({ seedSlug: "pages", window: "week" })
+    })
+  })
+
   describe("FormulaEditor", () => {
     it("defaults to count and switches to sum with a column selector", async () => {
       const onChange = vi.fn()
@@ -249,7 +277,7 @@ describe("config-fields", () => {
 
     it("renders column selector for sum/avg/min/max formulas filtered to numeric branches", async () => {
       const onChange = vi.fn()
-      const value: AggregateFormula = { op: "avg", column: "" }
+      const value: WidgetFormula = { op: "avg", column: "" }
       renderWithClient(<FormulaEditor seedSlug="posts" value={value} onChange={onChange} />)
 
       const comboboxes = screen.getAllByRole("combobox")
@@ -263,7 +291,7 @@ describe("config-fields", () => {
 
     it("renders countWhere with column selector and match value text field", async () => {
       const onChange = vi.fn()
-      const value: AggregateFormula = { op: "countWhere", column: "title", value: "x" }
+      const value: WidgetFormula = { op: "countWhere", column: "title", value: "x" }
       renderWithClient(<FormulaEditor seedSlug="posts" value={value} onChange={onChange} />)
 
       expect(screen.getByDisplayValue("x")).toBeInTheDocument()
@@ -277,7 +305,7 @@ describe("config-fields", () => {
 
     it("renders percentageOf with numerator and denominator selectors", async () => {
       const onChange = vi.fn()
-      const value: AggregateFormula = { op: "percentageOf", numeratorColumn: "views", denominatorColumn: "likes" }
+      const value: WidgetFormula = { op: "percentageOf", numeratorColumn: "views", denominatorColumn: "likes" }
       renderWithClient(<FormulaEditor seedSlug="posts" value={value} onChange={onChange} />)
 
       expect(screen.getByText("Numerator column")).toBeInTheDocument()

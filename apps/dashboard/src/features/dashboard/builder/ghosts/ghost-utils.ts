@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
-import type { DashboardWidgetInstance } from '@beechcms/core'
-
 /**
  * A small deterministic random sequence (mulberry32) seeded from a widget id. Ghosts vary (bar heights,
  * line lengths) so a dashboard of many widgets does not look stamped, but the variation is a function of the
@@ -35,9 +33,4 @@ export function pieShares(seed: string, slices: number): number[] {
   const raw = seededSeries(seed, slices, 12, 40)
   const total = raw.reduce((sum, v) => sum + v, 0)
   return raw.map((v) => (v / total) * 100)
-}
-
-/** A widget bound to a seed that has not been picked yet cannot show anything on the dashboard. */
-export function widgetNeedsSetup(widget: DashboardWidgetInstance): boolean {
-  return widget.config?.seedSlug === ''
 }

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { useQueryClient } from "@tanstack/react-query"
 import { Grid as Table } from '@/components/icons'
-import { resolvePolicies } from "@beechcms/core"
+import { MAX_TABLE_WIDGET_PAGE_SIZE, resolvePolicies, type DataTableWidgetConfig } from "@beechcms/core"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
 import { useWidgetList } from "../../hooks/use-widget-data"
 import { EntryEditorDialog } from "@/features/entry-editor"
@@ -18,19 +18,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { WidgetEmpty } from "./_parts/widget-empty"
 import { WidgetError } from "./_parts/widget-error"
 
-const MAX_PAGE_SIZE = 25
 const DEFAULT_PAGE_SIZE = 5
 /** Outlasts the dialog's 200ms exit fade; unmounting sooner cuts it off mid-fade. */
 const DIALOG_UNMOUNT_MS = 250
 const RESERVED_KEYS = new Set(["id", "slug", "status", "createdAt", "updatedAt"])
-
-export interface DataTableWidgetConfig {
-  seedSlug: string
-  columns?: string[]
-  pageSize?: number
-  orderByColumn?: string
-  orderDirection?: "ASC" | "DESC"
-}
 
 export function DataTableWidget({ config, title }: { config: DataTableWidgetConfig; title?: string }) {
   const { t } = useTranslation()
@@ -47,7 +38,7 @@ export function DataTableWidget({ config, title }: { config: DataTableWidgetConf
     const id = window.setTimeout(() => setEditing(null), DIALOG_UNMOUNT_MS)
     return () => window.clearTimeout(id)
   }, [editing])
-  const pageSize = Math.min(config.pageSize ?? DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
+  const pageSize = Math.min(config.pageSize ?? DEFAULT_PAGE_SIZE, MAX_TABLE_WIDGET_PAGE_SIZE)
 
   const { data, isLoading, isError, refetch } = useWidgetList(config.seedSlug, {
     limit: pageSize,

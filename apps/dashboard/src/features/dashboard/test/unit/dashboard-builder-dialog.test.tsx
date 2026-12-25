@@ -148,6 +148,27 @@ describe("DashboardBuilderDialog", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it("does not call the API for an invalid widget and names it in the toast", async () => {
+    const layout = makeLayout()
+    layout.pages[0].sections[0].columns[0].widgets = [
+      { id: "widget-1", type: "core/text", title: "Welcome note", config: {} },
+      { id: "widget-2", type: "core/recent-content", config: { seedSlug: "" } },
+    ]
+    mocked.getLayout.mockResolvedValue(stored(STORED_VERSION, layout))
+    render(
+      <DashboardBuilderDialog open onOpenChange={vi.fn()} initialLayout={layout} />,
+      { wrapper: wrapper(makeQueryClient()) },
+    )
+    await userEvent.click(await screen.findByRole("button", { name: "Add Section" }))
+
+    await userEvent.click(screen.getByRole("button", { name: "Save" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(
+      "“Welcome note” cannot be saved. Content: a value is missing. 1 more widget needs fixing.",
+    ))
+    expect(mocked.saveLayout).not.toHaveBeenCalled()
+  })
+
   it("saves with If-None-Match: * when the builder loaded no stored layout", async () => {
     mocked.saveLayout.mockResolvedValue({
       json: async () => ({ ok: true, layout: makeLayout(), warnings: [], updatedAt: STORED_VERSION }),
