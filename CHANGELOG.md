@@ -4,6 +4,7 @@
 
 ### Added
 
+- Agents can list, create, edit, delete and use entry templates through MCP (#1105). As for other content writes there is no dedicated tool: `beech_search` finds the `entrytemplates.*` operations and a `beech run` script calls them. The `beechcms-mcp` and `beechcms-scripts` agent skills describe entry templates, field aliases, date expressions and creating an entry with overrides. Run `beech agent setup --force` to refresh the skill in an existing project.
 - A **Media library** page: folders, search, an **All files** view, an **Unused** filter, upload, rename, move and delete. The details of a file list where it is used: entries (also drafts and trash, and files inside `group` and `repeater` fields), entry templates and avatars.
 - `file` fields offer **Choose from library**, also inside a group or a repeater row.
 - Five global media permissions: `media:read`, `media:upload`, `media:organize`, `media:delete` and `media:delete_any`. The migration gives each role the ones that match what it could already do. See [Roles and permissions](/manage/roles-permissions).

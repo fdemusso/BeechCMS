@@ -27,6 +27,38 @@ pattern for more than a couple of calls.
 the `updatedAt` read with `beech.layout.get()`, or `null` for a first save (which needs `manage_roles` at `*`). A stale
 value answers 409 `layout-conflict`: read again and re-apply the edit.
 
+### Entry templates
+An entry template is a named set of pre-filled values for entries of one existing seed, at most 20 per seed. It is not a
+Seed Builder seed template, which creates a whole content type. Find the operations with `beech_search "entry template"`;
+they are `beech.entrytemplates.*`.
+
+| Task | SDK call | Permission on the seed |
+|---|---|---|
+| List (names and ids, no values) | `list(seed)` | `content:read` |
+| Read the stored values, expressions unresolved | `get(seed, id)` | `content:update` |
+| Create | `create(seed, { name, values })` | `content:update` |
+| Rename or replace the values | `update(seed, id, { name, values })` | `content:update` |
+| Delete | `delete(seed, id)` | `content:update` |
+| Preview what it fills in; nothing is created | `prefill(seed, id)` | `content:create` + `content:read` |
+| Create an entry from it | `createEntry(seed, id, overrides)` | `content:create` + `content:read` |
+
+- `values` and overrides are keyed by field **alias**, shaped like an entry write. A template may be partial: required
+  fields are only enforced when an entry is created from it.
+- `text` and `date` values may hold date expressions: `{{today}}`, `{{today+7}}`, `{{today-1}}`, `{{now}}`. A `date` field
+  takes the expression as its whole value. Keep the expression in the template instead of computing the date yourself.
+  `\{{` is a literal `{{`.
+- `createEntry` takes `{}` for no overrides. A key replaces the template value of that field; `slug` and `status` go here,
+  never in `values`. A required field in neither one answers `400 content-validation-failed` and creates nothing.
+- When the seed has a template for the content the user asks for, create the entry from it.
+- `update` replaces the whole `values` object: `get` first and send every value you keep.
+- `delete` is permanent and asks no approval: delete only a template the user told you to delete.
+
+```ts
+const templates = await beech.entrytemplates.list('posts')
+// pick the id by name, then:
+const outcome = await beech.entrytemplates.createEntry('posts', templateId, { title: 'Release 2.0' })
+```
+
 ## 4. Approval
 `pendingIntents` did not run. Call `beech_confirm` with their ids: the human sees one dialog built from what the
 server stored and approves or rejects. On `declined` or `cancelled`, relay `instruction` verbatim and stop. On

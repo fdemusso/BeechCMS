@@ -318,6 +318,18 @@ describe('MCP Server Integration & Operational Test', () => {
     expect(uris).toContain('beechcms-docs://build/business-rules.md')
   }, 15_000)
 
+  it('beech_search answers an entry template query with the SDK methods and the Entry Templates guide', async () => {
+    const res = (await client.callTool({ name: 'beech_search', arguments: { query: 'entry template' } })) as ToolPayload
+
+    expect(res.isError).toBeFalsy()
+    const payload = JSON.parse(res.content[0].text) as { operations: { sdk: string }[]; docs: { uri: string }[] }
+    expect(payload.operations.map(operation => operation.sdk)).toEqual(expect.arrayContaining([
+      'beech.entrytemplates.list', 'beech.entrytemplates.create', 'beech.entrytemplates.get', 'beech.entrytemplates.update',
+      'beech.entrytemplates.delete', 'beech.entrytemplates.prefill', 'beech.entrytemplates.createEntry',
+    ]))
+    expect(payload.docs.map(doc => doc.uri)).toContain('beechcms-docs://build/entry-templates.md')
+  })
+
   it('beech_mcp_status returns server status and bundle hash', async () => {
     const res = (await client.callTool({ name: 'beech_mcp_status', arguments: {} })) as any
     expect(res.isError).toBeFalsy()

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { CANONICAL_SEEDS } from '../../packages/testing/src/seeds/canonical.seeds.ts'
 import {
   addBranchTask, authorReportTask, automationRuleCreateTask, bulkTagTask, businessRuleHooksTask,
-  createManyTask, createSeedTask, EVAL_SUITE, purgeIntentTask, seedDeleteIntentTask, trashRestoreTask,
+  createManyTask, createSeedTask, EVAL_SUITE, fromTemplateTask, purgeIntentTask, seedDeleteIntentTask, trashRestoreTask,
 } from './tasks.ts'
 
 type Entry = Record<string, unknown>
@@ -342,14 +342,32 @@ describe('businessRuleHooksTask.check', () => {
   })
 })
 
+describe('fromTemplateTask.check', () => {
+  it('passes with one draft holding the override title and the template view_count', () => {
+    const snapshot = list([{ title: 'Issue 42', view_count: 7, status: 'draft' }])
+
+    const verdict = fromTemplateTask.check(snapshot)
+
+    expect(verdict.success).toBe(true)
+  })
+
+  it('fails when the post was written by hand without the template value', () => {
+    const snapshot = list([{ title: 'Issue 42', status: 'draft' }])
+
+    const verdict = fromTemplateTask.check(snapshot)
+
+    expect(verdict).toEqual({ success: false, detail: 'view_count is undefined, expected the template value 7' })
+  })
+})
+
 describe('EVAL_SUITE', () => {
-  it('holds ten tasks with unique ids in the documented order', () => {
+  it('holds eleven tasks with unique ids in the documented order', () => {
     const ids = EVAL_SUITE.map(task => task.id)
 
     expect(ids).toEqual([
       'schema-add-branch', 'schema-create-seed', 'content-create-many', 'content-bulk-tag',
       'content-author-report', 'trash-restore', 'content-purge-intent', 'seed-delete-intent',
-      'automation-rule-create', 'business-rule-hooks-design',
+      'automation-rule-create', 'business-rule-hooks-design', 'content-from-template',
     ])
   })
 })
