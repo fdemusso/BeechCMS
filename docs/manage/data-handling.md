@@ -106,11 +106,11 @@ Data leaves your Cloudflare account only towards the providers you configure:
 | Cloudflare (Workers, D1, R2, Images, Workers AI, Queues) | Always | Everything; Workers AI receives the text of searchable fields when semantic search is on |
 | Resend, or your SMTP server | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `SMTP_HOST` | Recipient email, reset and invitation links, email content |
 | Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
-| **VirusTotal** | `VIRUSTOTAL_API_KEY` | The hash of every public form attachment, and the **whole file** when VirusTotal has not seen it before |
+| **VirusTotal** | `VIRUSTOTAL_API_KEY` | The SHA-256 hash of every public form attachment. Never the file or its filename |
 | Your webhook receivers | Automation `webhook` actions | Whatever the automation's body template sends |
 
 > [!WARNING]
-> Files uploaded to VirusTotal are shared with its security partners and can be downloaded by its paying users. Do not set `VIRUSTOTAL_API_KEY` on forms that receive CVs, identity documents or any other personal files, unless your privacy notice and your legal basis cover it.
+> Releases up to 0.12.1 uploaded the **whole file**, with its filename, when VirusTotal had not seen it before. Files uploaded that way stay at VirusTotal, where they are shared with its security partners and can be downloaded by its paying users; upgrading does not remove them. If you had `VIRUSTOTAL_API_KEY` set on forms that received personal files, assess it as a disclosure to a third party and ask VirusTotal to delete them.
 
 ---
 
@@ -146,7 +146,7 @@ Things BeechCMS does not do yet. Until they are fixed, your data rules must cove
 | Expired `refresh_tokens`, `password_reset_tokens`, `public_idempotency_keys` and `public_time_trap_tokens` are never pruned | Tables grow; idempotency rows keep copies of form data past their `expires_at` | Run `DELETE ... WHERE expires_at < unixepoch()` on a schedule; the repositories already have unused `cleanup()` methods |
 | No staff account deletion | Erasure requests from staff need direct database work | Deactivate, then delete in D1 |
 | Media is public by URL | Personal files are reachable by anyone with the link, and cached for a year | Keep personal files out of the media library and `file` fields |
-| Antivirus uploads unknown files to VirusTotal | Personal files reach a third party | Leave `VIRUSTOTAL_API_KEY` unset on forms with personal files |
+| The antivirus check is a hash lookup after saving | New or personal files get no verdict, and nothing is quarantined | Treat every attachment as untrusted and scan downloads on the machine that opens them |
 
 ---
 

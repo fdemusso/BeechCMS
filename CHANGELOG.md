@@ -27,6 +27,7 @@
 
 ### Security
 
+- The VirusTotal check no longer uploads anything (#1113). A public form attachment that VirusTotal did not know was sent in full, with its filename, and reported `clean`. Now only the SHA-256 hash is looked up, and such a file is `unknown`, a new `AntivirusStatus` value that custom code switching on the status must handle. An attachment that is `unknown`, or whose lookup fails, raises an **Attachment not verified** warning. Files uploaded by earlier releases stay at VirusTotal. See [Malware check](/features/forms#malware-check).
 - Password sign-in has a durable limit of 10 checks per account per 15 minutes, stored in D1 and shared by every Worker instance. The per-account limit was an in-memory bucket per isolate, so guesses spread over many IPs and isolates got a multiple of the documented budget (#1115). The 11th check answers `429` with `Retry-After`, even with the right password. Unknown addresses are counted the same way, so the `429` does not reveal which accounts exist. Password re-checks in `/api/settings` share the same limit. A correct password or a completed password reset clears it: see [Password attempt window](/reference/security-stack#password-attempt-window).
 
 ### Fixed
