@@ -1658,14 +1658,29 @@
       "edit": "Modifier",
       "publish": "Publier",
       "discard": "Abandonner",
-      "create": "Nouveau brouillon"
+      "create": "Nouveau brouillon",
+      "compare": "Comparer les modifications"
     },
     "selectType": "Sélectionner le type de contenu",
     "empty": "Aucun brouillon en attente",
     "discardConfirm": "Abandonner ce brouillon ? Cette action est irréversible.",
     "published": "Brouillon publié",
     "discarded": "Brouillon abandonné",
-    "error": "Échec de l’action"
+    "error": "Échec de l’action",
+    "state": {
+      "pending": "Modifications en attente",
+      "neverPublished": "Jamais publié"
+    },
+    "compare": {
+      "title": "Modifications dans « {{title}} »",
+      "description": "Ce que la publication de ce brouillon changerait.",
+      "current": "Version actuelle",
+      "draft": "Brouillon",
+      "empty": "Vide",
+      "none": "Le brouillon est identique à la version actuelle."
+    },
+    "conflict": "L’entrée a changé après la création de ce brouillon, il ne peut donc pas être publié. Comparez les deux, puis abandonnez le brouillon pour repartir de la version actuelle.",
+    "missingPermission": "Autorisation manquante : {{permission}}"
   },
   "media": {
     "imageLink": "Lien de l’image",
@@ -2001,7 +2016,16 @@
     "executing": "Mise à jour…",
     "successAll": "{{count}} entrées mises à jour",
     "successPartial": "{{updated}} sur {{total}} mises à jour. {{failed}} ont échoué.",
-    "downloadReport": "Télécharger le rapport d’échecs"
+    "downloadReport": "Télécharger le rapport d’échecs",
+    "apply_one": "Mettre à jour {{count}} entrée",
+    "apply_other": "Mettre à jour {{count}} entrées",
+    "apply_many": "Mettre à jour {{count}} entrées",
+    "field": "Champ",
+    "willClear": "Cela vide « {{field}} » dans toutes les entrées sélectionnées.",
+    "andMore_one": "…et {{count}} autre",
+    "andMore_other": "…et {{count}} autres",
+    "andMore_many": "…et {{count}} autres",
+    "requestFailed": "Échec de la requête"
   },
   "setup": {
     "title": "Bienvenue dans Beech CMS",
@@ -2997,12 +3021,23 @@
       "tooltip": "Exporter / Importer",
       "exportGroup": "Exporter",
       "csvDisabled": "CSV désactivé : {{branches}} ne peuvent pas être représentés en colonnes plates",
-      "import": "Importer…"
+      "import": "Importer…",
+      "export": "Exporter…"
     },
     "export": {
       "errors": {
-        "unknown": "Échec de l’export"
-      }
+        "unknown": "Échec de l’export",
+        "tooLarge": "{{total}} entrées correspondent, au-delà de la limite de {{max}}. Affinez la recherche ou les filtres."
+      },
+      "title": "Exporter {{label}}",
+      "scopeAll": "Toutes les entrées sont exportées.",
+      "scopeFiltered": "Seules les entrées correspondant à la recherche et aux filtres actuels sont exportées.",
+      "safe": {
+        "label": "Protéger les tableurs contre les formules",
+        "hint": "Les cellules commençant comme une formule reçoivent une apostrophe. Ne réimportez pas ce fichier."
+      },
+      "start": "Télécharger",
+      "pending": "Exportation…"
     },
     "import": {
       "title": "Importer dans {{label}}",
@@ -3021,6 +3056,14 @@
       "errors": {
         "unknown": "Échec de l’import",
         "storageNotConfigured": "Le téléversement direct n’est pas configuré sur ce déploiement. Demandez à un administrateur de configurer les identifiants de l’API S3 de R2."
+      },
+      "preview": {
+        "title": "Aperçu des premières lignes",
+        "empty": "Aucune ligne trouvée dans ce fichier.",
+        "ignored": "Ignorées, ce ne sont pas des champs de ce type de contenu : {{columns}}",
+        "invalidRows_one": "{{count}} ligne n’est pas un objet JSON valide.",
+        "invalidRows_other": "{{count}} lignes ne sont pas des objets JSON valides.",
+        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides."
       }
     },
     "job": {
@@ -3042,13 +3085,15 @@
         "field": "Champ",
         "code": "Code",
         "message": "Message",
-        "capped": "{{count}} échecs supplémentaires ne sont pas listés"
+        "capped": "{{count}} échecs supplémentaires ne sont pas listés",
+        "download": "Télécharger le rapport d’erreurs"
       },
       "errors": {
         "forbidden": "Vous n’êtes pas autorisé à voir cette tâche",
         "notFound": "Cette tâche est introuvable",
         "unknown": "Impossible de charger la tâche"
-      }
+      },
+      "progress": "{{read}} lignes sur {{total}}"
     }
   },
   "calendar": {

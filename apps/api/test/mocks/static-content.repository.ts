@@ -445,6 +445,7 @@ export class StaticContentRepository implements ContentRepository {
           seedLabel,
           title: title != null && String(title).trim() ? String(title) : entryId,
           updatedAt: draft.updated_at ?? Math.floor(Date.now() / 1000),
+          hasPendingChanges: true,
           lastModifiedBy: {
             name: 'Mock Admin',
             email: 'admin@example.com',

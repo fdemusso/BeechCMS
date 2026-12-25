@@ -1641,14 +1641,29 @@
       "edit": "Edit",
       "publish": "Publish",
       "discard": "Discard",
-      "create": "New Draft"
+      "create": "New Draft",
+      "compare": "Compare changes"
     },
     "selectType": "Select content type",
     "empty": "No pending drafts",
     "discardConfirm": "Discard this draft? This cannot be undone.",
     "published": "Draft published",
     "discarded": "Draft discarded",
-    "error": "Action failed"
+    "error": "Action failed",
+    "state": {
+      "pending": "Pending changes",
+      "neverPublished": "Never published"
+    },
+    "compare": {
+      "title": "Changes in “{{title}}”",
+      "description": "What publishing this draft would change.",
+      "current": "Current version",
+      "draft": "Draft",
+      "empty": "Empty",
+      "none": "The draft matches the current version."
+    },
+    "conflict": "The entry changed after this draft was created, so it cannot be published. Compare the two, then discard the draft to start from the current version.",
+    "missingPermission": "Missing permission: {{permission}}"
   },
   "media": {
     "imageLink": "Image link",
@@ -1983,7 +1998,14 @@
     "executing": "Updating…",
     "successAll": "{{count}} entries updated",
     "successPartial": "{{updated}} of {{total}} updated. {{failed}} failed.",
-    "downloadReport": "Download failure report"
+    "downloadReport": "Download failure report",
+    "apply_one": "Update {{count}} entry",
+    "apply_other": "Update {{count}} entries",
+    "field": "Field",
+    "willClear": "This empties “{{field}}” on every selected entry.",
+    "andMore_one": "…and {{count}} more",
+    "andMore_other": "…and {{count}} more",
+    "requestFailed": "Request failed"
   },
   "setup": {
     "title": "Welcome to Beech CMS",
@@ -2977,12 +2999,23 @@
       "tooltip": "Export / Import",
       "exportGroup": "Export",
       "csvDisabled": "CSV disabled: {{branches}} cannot be represented as flat columns",
-      "import": "Import…"
+      "import": "Import…",
+      "export": "Export…"
     },
     "export": {
       "errors": {
-        "unknown": "Export failed"
-      }
+        "unknown": "Export failed",
+        "tooLarge": "{{total}} entries match, over the limit of {{max}}. Narrow the search or filters."
+      },
+      "title": "Export {{label}}",
+      "scopeAll": "Every entry is exported.",
+      "scopeFiltered": "Only the entries matching the current search and filters are exported.",
+      "safe": {
+        "label": "Protect spreadsheets from formulas",
+        "hint": "Cells starting like a formula get a leading apostrophe. Do not import this file back."
+      },
+      "start": "Download",
+      "pending": "Exporting…"
     },
     "import": {
       "title": "Import into {{label}}",
@@ -3001,6 +3034,13 @@
       "errors": {
         "unknown": "Import failed",
         "storageNotConfigured": "Direct upload is not configured on this deployment. Ask an administrator to set up R2 S3 API credentials."
+      },
+      "preview": {
+        "title": "Preview of the first rows",
+        "empty": "No rows found in this file.",
+        "ignored": "Ignored, not a field of this content type: {{columns}}",
+        "invalidRows_one": "{{count}} line is not a valid JSON object.",
+        "invalidRows_other": "{{count}} lines are not valid JSON objects."
       }
     },
     "job": {
@@ -3022,13 +3062,15 @@
         "field": "Field",
         "code": "Code",
         "message": "Message",
-        "capped": "{{count}} additional failures are not listed"
+        "capped": "{{count}} additional failures are not listed",
+        "download": "Download error report"
       },
       "errors": {
         "forbidden": "You are not authorised to view this job",
         "notFound": "This job could not be found",
         "unknown": "Failed to load the job"
-      }
+      },
+      "progress": "{{read}} of {{total}} rows"
     }
   },
   "calendar": {

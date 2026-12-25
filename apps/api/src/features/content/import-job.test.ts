@@ -91,13 +91,14 @@ describe('toImportJobResponse', () => {
     createdAt: 1_700_000_000,
     updatedAt: 1_700_000_100,
     finishedAt: 1_700_000_100,
+    totalRows: 5,
   }
 
   it('omits objectKey and createdBy — a contract a toMatchObject assertion would not catch a regression against', () => {
     const response = toImportJobResponse(record)
 
     expect(Object.keys(response).sort()).toEqual(
-      ['createdAt', 'errors', 'failedRows', 'finishedAt', 'format', 'id', 'insertedRows', 'rowsRead', 'state', 'targetSeed', 'updatedAt'].sort(),
+      ['createdAt', 'errors', 'failedRows', 'finishedAt', 'format', 'id', 'insertedRows', 'rowsRead', 'state', 'targetSeed', 'totalRows', 'updatedAt'].sort(),
     )
   })
 

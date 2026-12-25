@@ -4,6 +4,10 @@
 
 ### Added
 
+- Export dialog: it now applies the view's search and filters, can neutralize spreadsheet formulas and explains the row limit (#1033).
+- Import: preview of the first rows with the columns that will be ignored, a progress bar against the file's row count and a downloadable error report. Needs migration `0057_import_jobs_total_rows.sql` (#1033).
+- Drafts: side-by-side comparison of a pending draft with the current version, a pending / never-published badge and an explained publish conflict. `DraftSummary` gains the required `hasPendingChanges`, which custom content repositories must return (#1033).
+- Bulk edit: field and value in one step, and a confirmation that states the new value, the entry names and when a field is emptied (#1033).
 - Filters on the number and table dashboard widgets: compare a field with a value, with a day relative to today (`{{today+7}}`) or with another field of the entry. Available in the builder, in the layout API and in the `useWidgetAggregate`, `useWidgetGrowth` and `useWidgetList` hooks. See [Filters](/reference/widget-api#filters) (#973).
 - A catalog of the built-in dashboard widgets with their options (JSON Schema) and an example: `GET /api/dashboard-layout/widgets`, `beech.layout.widgets()` for scripts. `beech_search` also says which operations need `{ ifMatch }` (#973).
 - Agents can list, create, edit, delete and use entry templates through MCP (#1105). As for other content writes there is no dedicated tool: `beech_search` finds the `entrytemplates.*` operations and a `beech run` script calls them. The `beechcms-mcp` and `beechcms-scripts` agent skills describe entry templates, field aliases, date expressions and creating an entry with overrides. Run `beech agent setup --force` to refresh the skill in an existing project.

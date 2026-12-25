@@ -1658,14 +1658,29 @@
       "edit": "Editar",
       "publish": "Publicar",
       "discard": "Descartar",
-      "create": "Nuevo borrador"
+      "create": "Nuevo borrador",
+      "compare": "Comparar cambios"
     },
     "selectType": "Selecciona el tipo de contenido",
     "empty": "No hay borradores pendientes",
     "discardConfirm": "¿Descartar este borrador? Esta acción no se puede deshacer.",
     "published": "Borrador publicado",
     "discarded": "Borrador descartado",
-    "error": "La acción ha fallado"
+    "error": "La acción ha fallado",
+    "state": {
+      "pending": "Cambios pendientes",
+      "neverPublished": "Nunca publicado"
+    },
+    "compare": {
+      "title": "Cambios en «{{title}}»",
+      "description": "Lo que cambiaría al publicar este borrador.",
+      "current": "Versión actual",
+      "draft": "Borrador",
+      "empty": "Vacío",
+      "none": "El borrador coincide con la versión actual."
+    },
+    "conflict": "La entrada cambió después de crearse este borrador, así que no se puede publicar. Compara ambas y descarta el borrador para partir de la versión actual.",
+    "missingPermission": "Falta el permiso: {{permission}}"
   },
   "media": {
     "imageLink": "Enlace de imagen",
@@ -2001,7 +2016,16 @@
     "executing": "Actualizando…",
     "successAll": "{{count}} entradas actualizadas",
     "successPartial": "{{updated}} de {{total}} actualizadas. {{failed}} fallaron.",
-    "downloadReport": "Descargar informe de fallos"
+    "downloadReport": "Descargar informe de fallos",
+    "apply_one": "Actualizar {{count}} entrada",
+    "apply_other": "Actualizar {{count}} entradas",
+    "apply_many": "Actualizar {{count}} entradas",
+    "field": "Campo",
+    "willClear": "Esto vacía «{{field}}» en todas las entradas seleccionadas.",
+    "andMore_one": "…y {{count}} más",
+    "andMore_other": "…y {{count}} más",
+    "andMore_many": "…y {{count}} más",
+    "requestFailed": "La solicitud ha fallado"
   },
   "setup": {
     "title": "Te damos la bienvenida a Beech CMS",
@@ -2997,12 +3021,23 @@
       "tooltip": "Exportar / Importar",
       "exportGroup": "Exportar",
       "csvDisabled": "CSV desactivado: {{branches}} no se pueden representar como columnas planas",
-      "import": "Importar…"
+      "import": "Importar…",
+      "export": "Exportar…"
     },
     "export": {
       "errors": {
-        "unknown": "La exportación ha fallado"
-      }
+        "unknown": "La exportación ha fallado",
+        "tooLarge": "Coinciden {{total}} entradas, más del límite de {{max}}. Acota la búsqueda o los filtros."
+      },
+      "title": "Exportar {{label}}",
+      "scopeAll": "Se exportan todas las entradas.",
+      "scopeFiltered": "Solo se exportan las entradas que coinciden con la búsqueda y los filtros actuales.",
+      "safe": {
+        "label": "Proteger las hojas de cálculo de fórmulas",
+        "hint": "Las celdas que empiezan como una fórmula reciben un apóstrofo delante. No vuelvas a importar este archivo."
+      },
+      "start": "Descargar",
+      "pending": "Exportando…"
     },
     "import": {
       "title": "Importar en {{label}}",
@@ -3021,6 +3056,14 @@
       "errors": {
         "unknown": "La importación ha fallado",
         "storageNotConfigured": "La subida directa no está configurada en este despliegue. Pide a un administrador que configure las credenciales de la API S3 de R2."
+      },
+      "preview": {
+        "title": "Vista previa de las primeras filas",
+        "empty": "No se han encontrado filas en este archivo.",
+        "ignored": "Ignoradas, no son campos de este tipo de contenido: {{columns}}",
+        "invalidRows_one": "{{count}} línea no es un objeto JSON válido.",
+        "invalidRows_other": "{{count}} líneas no son objetos JSON válidos.",
+        "invalidRows_many": "{{count}} líneas no son objetos JSON válidos."
       }
     },
     "job": {
@@ -3042,13 +3085,15 @@
         "field": "Campo",
         "code": "Código",
         "message": "Mensaje",
-        "capped": "No se muestran {{count}} fallos adicionales"
+        "capped": "No se muestran {{count}} fallos adicionales",
+        "download": "Descargar informe de errores"
       },
       "errors": {
         "forbidden": "No tienes autorización para ver este trabajo",
         "notFound": "No se encontró este trabajo",
         "unknown": "No se pudo cargar el trabajo"
-      }
+      },
+      "progress": "{{read}} de {{total}} filas"
     }
   },
   "calendar": {

@@ -65,7 +65,12 @@ vi.mock("@/components/ui/progress", () => ({
   Progress: () => <progress />,
 }))
 
+vi.mock("@/components/ui/label", () => ({
+  Label: ({ children }: any) => <span>{children}</span>,
+}))
+
 vi.mock("@/components/fields", () => ({
+  FieldDisplay: ({ value }: any) => <output>{String(value)}</output>,
   FieldEdit: ({ branch, value, onChange }: any) => (
     <input
       aria-label={`field-${branch.alias}`}
@@ -93,6 +98,11 @@ vi.mock("react-i18next", () => ({
         "common.action.confirm": "Confirm",
         "common.action.back": "Back",
         "common.action.close": "Close",
+        "common.next": "Next",
+        "bulkEdit.field": "Field",
+        "bulkEdit.apply": `Update ${params?.count} entries now`,
+        "bulkEdit.willClear": `This empties ${params?.field}`,
+        "bulkEdit.requestFailed": "Request failed",
       }
       return map[key] ?? key
     },
@@ -128,7 +138,7 @@ function renderDialog(open = true, selectedIds = ["id1", "id2"]) {
       onOpenChange={vi.fn()}
       seed={mockSeed}
       selectedIds={selectedIds}
-      sampleLabels={["Item 1", "Item 2"]}
+      entryLabels={{ id1: "Item 1", id2: "Item 2" }}
     />
   )
 }
@@ -150,8 +160,7 @@ describe("BulkEditDialog", () => {
     renderDialog()
     expect(screen.getByRole("dialog")).toBeInTheDocument()
     expect(screen.getByText("Edit 2 entries")).toBeInTheDocument()
-    // The prompt text appears in the <p> (exact selector to avoid collision with SelectValue placeholder)
-    expect(screen.getAllByText("Choose a field to update").length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText("Field")).toBeInTheDocument()
   })
 
   it("does not render when open=false", () => {
@@ -159,10 +168,12 @@ describe("BulkEditDialog", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
-  it("Confirm is disabled until a field is selected", () => {
+  it("Next is disabled until a field is selected", () => {
     renderDialog()
-    const confirm = screen.getByRole("button", { name: "Confirm" })
-    expect(confirm).toBeDisabled()
+
+    const next = screen.getByRole("button", { name: "Next" })
+
+    expect(next).toBeDisabled()
   })
 
   it("does not offer a group with a localized sub-field in the field picker", () => {
@@ -191,99 +202,83 @@ describe("BulkEditDialog", () => {
     expect(labels).toContain("Title")
   })
 
-  it("enables Confirm and moves to step 2 after selecting a field", () => {
-    renderDialog()
+  const review = (value: string) => {
     fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    const confirm = screen.getByRole("button", { name: "Confirm" })
-    expect(confirm).not.toBeDisabled()
-    fireEvent.click(confirm)
+    fireEvent.change(screen.getByLabelText("field-title"), { target: { value } })
+    fireEvent.click(screen.getByRole("button", { name: "Next" }))
+  }
+  const apply = () => fireEvent.click(screen.getByRole("button", { name: "Update 2 entries now" }))
 
-    // Step 2: field editor is rendered
+  it("shows the value editor next to the field picker once a field is selected", () => {
+    renderDialog()
+
+    fireEvent.click(screen.getByRole("option", { name: "Title" }))
+
     expect(screen.getByLabelText("field-title")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument()
-  })
-
-  it("Back from step 2 returns to step 1", () => {
-    renderDialog()
-    fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-
-    // Step 2
-    fireEvent.click(screen.getByRole("button", { name: "Back" }))
-    // Back to step 1: field editor should be gone, listbox should be visible again
-    expect(screen.queryByLabelText("field-title")).not.toBeInTheDocument()
     expect(screen.getByRole("listbox")).toBeInTheDocument()
   })
 
-  it("moves to step 3 (confirm) and shows sample labels", () => {
+  it("states the new value and the entry names before writing", () => {
     renderDialog()
-    fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-    // Step 2 → step 3
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
 
+    review("New Title")
+
+    expect(screen.getByRole("status")).toHaveTextContent("New Title")
     expect(screen.getByText("Item 1")).toBeInTheDocument()
     expect(screen.getByText("Item 2")).toBeInTheDocument()
-    expect(screen.getByText(/Update 2 entries/)).toBeInTheDocument()
+    expect(mockMutateAsync).not.toHaveBeenCalled()
+  })
+
+  it("warns that an empty value clears the field", () => {
+    renderDialog()
+
+    review("")
+
+    expect(screen.getByText("This empties Title")).toBeInTheDocument()
+  })
+
+  it("Back from the confirmation returns to the form with the value kept", () => {
+    renderDialog()
+    review("New Title")
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }))
+
+    expect(screen.getByLabelText("field-title")).toHaveValue("New Title")
   })
 
   it("calls bulkUpdate with correct payload and shows success", async () => {
     mockMutateAsync.mockResolvedValueOnce({ updated: 2, failed: [] })
     renderDialog()
+    review("New Title")
 
-    fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
+    apply()
 
-    // Step 2: type a value
-    fireEvent.change(screen.getByLabelText("field-title"), { target: { value: "New Title" } })
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-
-    // Step 3: execute
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-
-    await waitFor(() => {
-      expect(mockMutateAsync).toHaveBeenCalledWith({
-        ids: ["id1", "id2"],
-        fields: { title: "New Title" },
-      })
-      expect(screen.getByText("2 entries updated")).toBeInTheDocument()
-    })
-
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText("2 entries updated")).toBeInTheDocument())
+    expect(mockMutateAsync).toHaveBeenCalledWith({ ids: ["id1", "id2"], fields: { title: "New Title" } })
   })
 
-  it("shows partial failure details and download button", async () => {
+  it("names the failed entry and offers the report", async () => {
     mockMutateAsync.mockResolvedValueOnce({
       updated: 1,
       failed: [{ id: "id2", problem: { status: 422, type: "error", detail: "Validation failed" } }],
     })
     renderDialog()
+    review("New Title")
 
-    fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
+    apply()
 
-    await waitFor(() => {
-      expect(screen.getByText("1 of 2 updated. 1 failed.")).toBeInTheDocument()
-      expect(screen.getByText("id2: Validation failed")).toBeInTheDocument()
-    })
-
+    await waitFor(() => expect(screen.getByText("Item 2: Validation failed")).toBeInTheDocument())
     expect(screen.getByRole("button", { name: "Download failure report" })).toBeInTheDocument()
   })
 
   it("handles API throw by mapping all entries to failed", async () => {
     mockMutateAsync.mockRejectedValueOnce(new Error("Network failure"))
     renderDialog()
+    review("New Title")
 
-    fireEvent.click(screen.getByRole("option", { name: "Title" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }))
+    apply()
 
-    await waitFor(() => {
-      expect(screen.getByText("id1: Request failed")).toBeInTheDocument()
-      expect(screen.getByText("id2: Request failed")).toBeInTheDocument()
-    })
+    await waitFor(() => expect(screen.getByText("Item 1: Request failed")).toBeInTheDocument())
+    expect(screen.getByText("Item 2: Request failed")).toBeInTheDocument()
   })
 })

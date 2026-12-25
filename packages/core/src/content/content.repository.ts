@@ -18,6 +18,8 @@ export interface DraftSummary {
     name: string | null
     email: string
   }
+  /** True when a saved draft waits on the entry; false for an entry that was simply never published. */
+  hasPendingChanges: boolean
 }
 
 /**

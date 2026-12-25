@@ -81,6 +81,17 @@ describe('draft slice — list visibility (real D1)', () => {
     expect(bySeed.dl_encrypted).toBe(ids.dl_encrypted)
   })
 
+  it('tells a saved draft apart from an entry that was never published', async () => {
+    const saved = await admin.put(`/api/content/dl_plain/${ids.dl_plain}/draft`, { title: 'Next title' })
+    expect(saved.status).toBe(200)
+
+    const response = await admin.get('/api/content/drafts')
+
+    const rows = await response.json<Array<{ seedSlug: string; hasPendingChanges: boolean }>>()
+    const bySeed = Object.fromEntries(rows.map((row) => [row.seedSlug, row.hasPendingChanges]))
+    expect(bySeed).toMatchObject({ dl_plain: true, dl_masked: false })
+  })
+
   it('keeps a visible plain title intact', async () => {
     const { bySeed } = await titles()
 
