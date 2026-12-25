@@ -29,6 +29,11 @@ export interface Env {
   /** Secret used to sign and verify JWTs. */
   JWT_SECRET: string
   /**
+   * Operator secret that creating the first account requires outside `ENV=development`. Unset: setup is closed.
+   * Useless once an account exists.
+   */
+  SETUP_TOKEN?: string
+  /**
    * Keys that sign and check the read grants of private media: comma-separated `id:secret` entries (at most 3, id of
    * letters, digits, `-`, `_`; secret of 16+ characters). The first signs, every one verifies. Unset: one key
    * `default`, derived from `JWT_SECRET`.

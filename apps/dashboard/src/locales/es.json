@@ -1993,6 +1993,16 @@
       "label": "Moneda",
       "placeholder": "Selecciona la moneda"
     },
+    "token": {
+      "label": "Token de configuración",
+      "hint": "El secret SETUP_TOKEN de este despliegue. El enlace que muestra beech deploy lo rellena.",
+      "required": "Introduce el token de configuración.",
+      "invalid": "El token de configuración es incorrecto."
+    },
+    "tokenNotConfigured": {
+      "title": "La configuración está bloqueada",
+      "description": "Este despliegue no tiene token de configuración. Ejecuta beech deploy, o wrangler secret put SETUP_TOKEN, y recarga la página."
+    },
     "devAlert": {
       "title": "Entorno de desarrollo detectado"
     },

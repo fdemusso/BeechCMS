@@ -104,6 +104,7 @@
   //
   // Secrets che NON devono mai stare in vars (né qui né in env.production):
   //   JWT_SECRET          → npx wrangler secret put JWT_SECRET --env production
+  //   SETUP_TOKEN         → npx wrangler secret put SETUP_TOKEN --env production (solo per il primo setup)
   //   RESEND_API_KEY      → npx wrangler secret put RESEND_API_KEY --env production
   //   BEECH_SECRET_KEY    → npx wrangler secret put BEECH_SECRET_KEY --env production
   //   BEECH_PUBLISHABLE_KEY → npx wrangler secret put BEECH_PUBLISHABLE_KEY --env production (beech_pk_live_…)
@@ -137,6 +138,7 @@
   //
   // Prima del primo deploy, configura i secrets con:
   //   npx wrangler secret put JWT_SECRET --env production
+  //   npx wrangler secret put SETUP_TOKEN --env production
   //   npx wrangler secret put RESEND_API_KEY --env production
   //   npx wrangler secret put BEECH_SECRET_KEY --env production
   //   npx wrangler secret put BEECH_PUBLISHABLE_KEY --env production

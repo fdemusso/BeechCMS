@@ -1977,6 +1977,16 @@
       "label": "Currency",
       "placeholder": "Select currency"
     },
+    "token": {
+      "label": "Setup token",
+      "hint": "The SETUP_TOKEN secret of this deployment. The link printed by beech deploy fills it in.",
+      "required": "Enter the setup token.",
+      "invalid": "The setup token is wrong."
+    },
+    "tokenNotConfigured": {
+      "title": "Setup is locked",
+      "description": "This deployment has no setup token. Run beech deploy, or wrangler secret put SETUP_TOKEN, then reload this page."
+    },
     "devAlert": {
       "title": "Developer environment detected"
     },

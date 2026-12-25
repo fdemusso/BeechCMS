@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { upsertDevVars } from '../lib/dev-vars.js'
+import { issueSetupToken, readDeployEnvironment, setupTokenCommand } from '../lib/setup-token.js'
 import { findWranglerConfig } from '../lib/wrangler.js'
 
 export interface SetupCloudflareOptions {
@@ -197,6 +198,23 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
         s.stop(pc.green('✓ Production secrets configured on Cloudflare Worker.'))
       }
     }
+  }
+
+  // 5. Without SETUP_TOKEN the deployed Worker refuses to create the first administrator.
+  const environment = readDeployEnvironment()
+  const setupToken = issueSetupToken(environment)
+  if (setupToken) {
+    p.note(
+      [
+        setupToken,
+        '',
+        'The setup wizard asks for it once, to create the first administrator.',
+        '`npx beech deploy` replaces it while setup is pending and prints a link that fills it in.',
+      ].join('\n'),
+      'Setup token',
+    )
+  } else {
+    p.log.warn(`No setup token was issued. Before creating the first administrator, run: ${setupTokenCommand(environment)}`)
   }
 
   p.outro(pc.green('✨ Cloudflare infrastructure setup complete! You are ready to run `npx beech deploy`.'))

@@ -69,11 +69,12 @@ From there a request takes one of these paths:
 
 | Threat | Defense in code |
 | :--- | :--- |
+| Takeover before the operator completes setup | Outside `ENV=development`, `POST /auth/setup` requires the operator's `SETUP_TOKEN` secret in the `X-Setup-Token` header, compared in constant time (`requireSetupToken`, `403 setup-token-invalid`). Without the secret, setup is closed (`503 setup-token-not-configured`). The wizard receives the token in the URL fragment, which is not sent to the server. |
 | Takeover of a fresh instance | `requireSetupOpen` refuses with `403` as soon as `users` has a row; `createInitialAdmin` writes the admin and its Super Admin assignment in one batch, so a race has one winner. |
 | Flooding the endpoint | Per-IP `setup` limiter (5, refill 1 every 10 s), checked before anything else; can be backed by `SETUP_RATE_LIMITER`. |
 | Information leak | Once an admin exists, `GET /auth/setup` answers only `{ needsSetup: false }`, without the environment flags. |
 
-**Open gap.** Between the first deploy and the moment someone completes the wizard, **whoever reaches the URL first becomes Super Admin**. Nothing in the code ties setup to the operator (no setup token). Complete setup immediately after the first deploy, before the domain is announced, or deploy behind Cloudflare Access until setup is done.
+**Operator action.** Deploy with `ENV=production`: with `ENV=development` no token is asked, and whoever reaches the URL first becomes Super Admin. Treat the token as a password until setup is done; afterwards it is useless and the secret can be deleted.
 
 ### 3. Password reset
 
@@ -238,7 +239,7 @@ The gaps above, in one list. None is a known exploited vulnerability; each is a 
 
 Operator checklist, in addition to [Environments](/manage/environments):
 
-- [ ] Setup completed by the operator before the domain is public
+- [ ] Setup completed by the operator (it needs the `SETUP_TOKEN` secret)
 - [ ] `ENV=production`, and generated values for `JWT_SECRET`, `BEECH_SECRET_KEY`, `PRIVACY_MASTER_KEY`, `MFA_ENCRYPTION_KEY`, `PUBLIC_TIME_TRAP_SECRET`, `WEBHOOK_SECRET`, all set with `wrangler secret put`
 - [ ] `CORS_ORIGINS` and `APP_URL` set to the real origins
 - [ ] Rate limiter bindings configured: `LOGIN_RATE_LIMITER`, `REFRESH_RATE_LIMITER`, `FORGOT_PASSWORD_RATE_LIMITER`, `RESET_PASSWORD_RATE_LIMITER`, `SETUP_RATE_LIMITER`, `PUBLIC_READ_RATE_LIMITER`, `PUBLIC_WRITE_RATE_LIMITER`

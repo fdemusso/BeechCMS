@@ -1,5 +1,24 @@
 # Auth Endpoints
 
+## `POST /auth/setup`
+
+Creates the first administrator. It works once: with any account in the database it answers `403 setup-already-done`.
+
+Outside `ENV=development` the request must carry the deployment's `SETUP_TOKEN` secret in the `X-Setup-Token` header. The setup wizard sends it.
+
+| Status | `type` | Meaning |
+| :--- | :--- | :--- |
+| `201` | | Account created |
+| `403` | `setup-already-done` | An account already exists |
+| `403` | `setup-token-invalid` | `X-Setup-Token` is missing or wrong |
+| `503` | `setup-token-not-configured` | The `SETUP_TOKEN` secret is not set, so setup is closed |
+| `422` | `validation-error` | A field of the payload was rejected |
+| `429` | `too-many-requests` | Rate limited |
+
+`GET /auth/setup` answers `{ needsSetup }`. While setup is pending, `environment.setupToken` says whether the token is `not-required`, `required` or `not-configured`.
+
+---
+
 ## `POST /auth/login`
 
 Authenticates a user and issues an access token + refresh token.
