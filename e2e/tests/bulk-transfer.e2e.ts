@@ -12,7 +12,7 @@
  * rows readable back through the real API. It imports against `posts`, the richest canonical
  * seed (13 branches: text/richtext/number/file/tags/3 relations/group/repeater), not the trivial single-field
  * `categories`, so this is also the only tier proving the wizard survives a schema with that
- * shape end to end. The export menu and the wizard's CSV-disable state are covered alongside it
+ * shape end to end. The export dialog and the wizard's CSV-disable state are covered alongside it
  * because both are driven by a seed fetched from the real API rather than a hand-rolled fixture —
  * dashboard unit tests only ever pass a stubbed Seed.
  */
@@ -40,8 +40,11 @@ test.describe('bulk transfer — export', () => {
     expect(response?.status()).toBe(200)
 
     await page.getByRole('button', { name: 'Export / Import' }).click()
+    await page.getByRole('menuitem', { name: 'Export…' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('radio', { name: 'NDJSON' }).check()
     const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('menuitem', { name: 'NDJSON' }).click()
+    await dialog.getByRole('button', { name: 'Download' }).click()
     const download = await downloadPromise
 
     expect(download.suggestedFilename()).toBe('categories.ndjson')
@@ -53,13 +56,16 @@ test.describe('bulk transfer — export', () => {
 
     await page.getByRole('button', { name: 'Export / Import' }).click()
 
-    await expect(page.getByRole('menuitem', { name: 'CSV' })).toHaveAttribute('aria-disabled', 'true')
+    await page.getByRole('menuitem', { name: 'Export…' }).click()
+
+    await expect(page.locator('#export-format-csv')).toBeDisabled()
+    await expect(page.locator('#export-format-ndjson')).toBeChecked()
     await expect(page.getByText(POSTS_CSV_DISABLED_TEXT)).toBeVisible()
   })
 })
 
 test.describe('bulk transfer — import wizard', () => {
-  test("the wizard's format choice mirrors the export menu's non-flat contract, for a seed fetched from the real API", async ({
+  test("the wizard's format choice mirrors the export dialog's non-flat contract, for a seed fetched from the real API", async ({
     page,
   }) => {
     const response = await page.goto('/admin/content/posts')
