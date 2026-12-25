@@ -2395,6 +2395,34 @@
         "state": "Stato"
       }
     },
+    "presets": {
+      "title": "Gruppi pronti",
+      "image": {
+        "name": "Immagine con testo alternativo",
+        "description": "Un'immagine con testo alternativo, didascalia e crediti",
+        "label": "Immagine principale",
+        "imageLabel": "Immagine",
+        "altLabel": "Testo alternativo",
+        "altHint": "Descrivi l'immagine a chi non può vederla.",
+        "captionLabel": "Didascalia",
+        "creditsLabel": "Crediti"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titolo, descrizione e immagine di condivisione per i motori di ricerca",
+        "label": "SEO",
+        "titleLabel": "Titolo",
+        "descriptionLabel": "Descrizione",
+        "imageLabel": "Immagine di condivisione"
+      },
+      "cta": {
+        "name": "Pulsante",
+        "description": "Il testo di un pulsante e l'indirizzo che apre",
+        "label": "Pulsante",
+        "labelLabel": "Etichetta",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Testo",
       "richtext": "Testo ricco",

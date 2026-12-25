@@ -122,6 +122,8 @@ A `Branch` is a single typed field on a Seed. Only `id`, `alias`, `label`, and `
 
 ### Group values
 
+To decide when a group is the right type, and for the ready-made ones, see [Choosing a Field Structure](/build/choosing-field-structure).
+
 A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object, except its [localized sub-fields](/features/localization#localized-sub-fields), which are merged per language. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the dashboard, the seed builder creates a group with the "Group" type and its sub-fields in the field panel, and the Entry Editor shows it as one block of labelled sub-fields with each error at its own sub-field.
 
 ### Row identity

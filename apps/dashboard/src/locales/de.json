@@ -2395,6 +2395,34 @@
         "state": "Status"
       }
     },
+    "presets": {
+      "title": "Fertige Gruppen",
+      "image": {
+        "name": "Bild mit Alternativtext",
+        "description": "Ein Bild mit Alternativtext, Bildunterschrift und Bildnachweis",
+        "label": "Hauptbild",
+        "imageLabel": "Bild",
+        "altLabel": "Alternativtext",
+        "altHint": "Beschreiben Sie das Bild für Menschen, die es nicht sehen können.",
+        "captionLabel": "Bildunterschrift",
+        "creditsLabel": "Bildnachweis"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titel, Beschreibung und Vorschaubild für Suchmaschinen",
+        "label": "SEO",
+        "titleLabel": "Titel",
+        "descriptionLabel": "Beschreibung",
+        "imageLabel": "Vorschaubild"
+      },
+      "cta": {
+        "name": "Schaltfläche",
+        "description": "Beschriftung einer Schaltfläche und die Adresse, die sie öffnet",
+        "label": "Schaltfläche",
+        "labelLabel": "Beschriftung",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Text",
       "richtext": "Rich Text",

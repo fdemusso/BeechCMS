@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { findBranchById, isCardEligibleBranch, isImageMediaBranch, type Branch, type KanbanCardConfig, type Seed } from "@beechcms/core"
+import { coverImageField, findBranchById, isCardEligibleBranch, isCardMediaBranch, type Branch, type KanbanCardConfig, type Seed } from "@beechcms/core"
 
 export interface ResolvedCardFields {
   coverBranch: Branch | null
@@ -42,7 +42,8 @@ export function resolveCardFields(
 
   const inferredCover =
     branches.find((branch) => {
-      if (branch.type !== "file") return false
+      const canBeCover = branch.type === "file" || (branch.type === "group" && coverImageField(branch) !== null)
+      if (!canBeCover) return false
       const alias = branch.alias.trim().toLowerCase()
       return includesAnyToken(alias, ["cover", "image", "foto", "photo"])
     }) ?? null
@@ -91,7 +92,7 @@ export function defaultCardConfig(seed: Seed, groupByAlias: string | null = null
     branch && accepts(branch) ? { branchId: branch.id } : undefined
   return {
     version: 1,
-    media: slot(fields.coverBranch, isImageMediaBranch),
+    media: slot(fields.coverBranch, isCardMediaBranch),
     header: slot(fields.titleBranch, isCardEligibleBranch),
     subtitle: slot(fields.excerptBranch, isCardEligibleBranch),
     metadata: [],

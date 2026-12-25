@@ -167,7 +167,7 @@ A write that loses the race fails with `409 Conflict` instead of silently overwr
 
 ## Localized Sub-fields
 
-A sub-field of a `group` or `repeater` takes `localized: true` like a top-level branch, so an image can carry one alt text per language:
+A sub-field of a `group` or `repeater` takes `localized: true` like a top-level branch, so an image can carry one alt text per language. For the steps in the dashboard, see [Alt Text in Several Languages](/build/choosing-field-structure#alt-text-in-several-languages).
 
 ```typescript
 {

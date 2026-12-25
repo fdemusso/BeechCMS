@@ -2395,6 +2395,34 @@
         "state": "Status"
       }
     },
+    "presets": {
+      "title": "Ready-made groups",
+      "image": {
+        "name": "Image with alt text",
+        "description": "An image with its alt text, caption and credits",
+        "label": "Main image",
+        "imageLabel": "Image",
+        "altLabel": "Alt text",
+        "altHint": "Describe the image for people who cannot see it.",
+        "captionLabel": "Caption",
+        "creditsLabel": "Credits"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Title, description and sharing image for search engines",
+        "label": "SEO",
+        "titleLabel": "Title",
+        "descriptionLabel": "Description",
+        "imageLabel": "Sharing image"
+      },
+      "cta": {
+        "name": "Button",
+        "description": "A button label and the address it opens",
+        "label": "Button",
+        "labelLabel": "Label",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Text",
       "richtext": "Rich text",

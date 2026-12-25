@@ -6,6 +6,7 @@
 
 import { describe, it, expect } from "vitest"
 import type { Branch, Seed } from "@beechcms/core"
+import { buildFieldPreset } from "@/features/seed-builder/lib/field-presets"
 import { seedToFormData, formDataToSeed } from "@/features/seed-builder/lib/seed-form-mapping"
 import type { SeedRecordDTO } from "@/features/seed-builder"
 
@@ -129,6 +130,16 @@ describe("formDataToSeed", () => {
       { id: "br_07a", alias: "image", label: "Image", type: "file" },
       { alias: "alt", label: "Alt", type: "text" },
     ])
+  })
+
+  it("strips the client-only ids of a ready-made group and of its sub-fields", () => {
+    const group = buildFieldPreset("cta", { alias: "cta", label: "Button" }, (key) => key)
+
+    const seed = formDataToSeed({ slug: "article", label: "Article", display_name_alias: "title", branches: [group] })
+
+    expect(seed.branches[0]).not.toHaveProperty("id")
+    expect(seed.branches[0].fields).toHaveLength(2)
+    for (const field of seed.branches[0].fields!) expect(field).not.toHaveProperty("id")
   })
 
   it("keeps existing branch ids untouched", () => {

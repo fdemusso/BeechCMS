@@ -2410,6 +2410,34 @@
         "state": "Estado"
       }
     },
+    "presets": {
+      "title": "Grupos predefinidos",
+      "image": {
+        "name": "Imagen con texto alternativo",
+        "description": "Una imagen con su texto alternativo, pie de foto y créditos",
+        "label": "Imagen principal",
+        "imageLabel": "Imagen",
+        "altLabel": "Texto alternativo",
+        "altHint": "Describe la imagen para quienes no pueden verla.",
+        "captionLabel": "Pie de foto",
+        "creditsLabel": "Créditos"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Título, descripción e imagen para compartir, para los buscadores",
+        "label": "SEO",
+        "titleLabel": "Título",
+        "descriptionLabel": "Descripción",
+        "imageLabel": "Imagen para compartir"
+      },
+      "cta": {
+        "name": "Botón",
+        "description": "El texto de un botón y la dirección que abre",
+        "label": "Botón",
+        "labelLabel": "Texto",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Texto",
       "richtext": "Texto enriquecido",

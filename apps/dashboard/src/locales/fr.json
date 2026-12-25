@@ -2410,6 +2410,34 @@
         "state": "Statut"
       }
     },
+    "presets": {
+      "title": "Groupes prêts à l’emploi",
+      "image": {
+        "name": "Image avec texte alternatif",
+        "description": "Une image avec son texte alternatif, sa légende et ses crédits",
+        "label": "Image principale",
+        "imageLabel": "Image",
+        "altLabel": "Texte alternatif",
+        "altHint": "Décrivez l’image pour les personnes qui ne peuvent pas la voir.",
+        "captionLabel": "Légende",
+        "creditsLabel": "Crédits"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titre, description et image de partage pour les moteurs de recherche",
+        "label": "SEO",
+        "titleLabel": "Titre",
+        "descriptionLabel": "Description",
+        "imageLabel": "Image de partage"
+      },
+      "cta": {
+        "name": "Bouton",
+        "description": "Le libellé d’un bouton et l’adresse qu’il ouvre",
+        "label": "Bouton",
+        "labelLabel": "Libellé",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Texte",
       "richtext": "Texte enrichi",

@@ -4,6 +4,10 @@
 
 ### Added
 
+- Ready-made groups in the seed builder: **Image with alt text**, **SEO** and **Button**, when creating or editing a content type.
+- The `cover` of the **Article** template is now a group (image, alt text, caption, credits) instead of a single file. Content types that already exist are not changed.
+- A group that holds an image works as a cover: in the gallery, in Kanban cards, in the card's Media slot and at the top of the default editor layout. A group aliased `seo` or `seo_*` goes to the SEO tab of that layout.
+- A guide, [Choosing a Field Structure](https://github.com/fdemusso/BeechCMS/blob/devs/docs/build/choosing-field-structure.md).
 - `text`, `richtext` and `json` sub-fields of a `group` or `repeater` can be `localized`. Writes merge them per language, pairing repeater rows by `_id`, required checks use the default language on the merged value, and the Public API flattens them to the requested language. A write without `_id` that would drop translations answers `400`; bulk edit and `edit_field` refuse these fields.
 - The dashboard handles localized sub-fields: the seed builder has the **Localized** switch on the sub-fields of a group or repeater, the Entry Editor edits them one language at a time with the same badge, missing-translation note and **Copy from default** as top-level fields, and a save sends only the languages that changed.
 - A `group` field type: one object of named sub-fields (for example an image with its alt text), stored as JSON and read back as an object, or `null` when absent. `defineField.group` declares it in code.
