@@ -2375,7 +2375,21 @@
       "localizedBlockedClassification": "Los campos confidenciales y restringidos se guardan cifrados o con hash, por lo que no se pueden localizar.",
       "localizedDisableWarning": "Las traducciones existentes se conservan. Hasta que vuelvas a activar la localización, este campo las muestra como texto sin formato.",
       "localizedDisableWarningSubField": "Las traducciones existentes se conservan. Una entrada que las tenga no se puede guardar hasta que sustituyas el valor de este subcampo o vuelvas a activar la localización.",
-      "localizedSubFields": "Subcampos localizados"
+      "localizedSubFields": "Subcampos localizados",
+      "unique": {
+        "label": "Único",
+        "hint": "Dos entradas activas no pueden tener el mismo valor."
+      },
+      "defaultValue": {
+        "label": "Valor predeterminado",
+        "none": "Ninguno",
+        "true": "Sí",
+        "false": "No"
+      },
+      "textOptions": "Opciones de texto",
+      "minLength": "Longitud mínima",
+      "maxLength": "Longitud máxima",
+      "pattern": "Patrón (expresión regular)"
     },
     "policies": {
       "classification": "Clasificación de datos",

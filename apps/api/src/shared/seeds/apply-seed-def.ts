@@ -7,6 +7,7 @@ import type { Context } from 'hono'
 import type { Seed } from '@beechcms/core'
 import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
+import { findUniqueViolations, uniqueViolationProblem } from './unique-check'
 import type { Env, Variables } from '../../types'
 
 export type AppContext = Context<{ Bindings: Env; Variables: Variables }>
@@ -69,6 +70,10 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
     ? await schemaMutator.getColumns(`${tableName}_drafts`)
     : null
 
+  const previous: Seed | undefined = activeSeeds.find((s: Seed) => s.slug === slug)
+  const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, previous)
+  if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
+
   let ftsRebuildNeeded = false
   let applyResult
   try {
@@ -76,7 +81,7 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
     if (existingCols === null) {
       stmts = planCreateSeed(candidate)
     } else {
-      const plan = planExtendSeed(candidate, existingCols, existingDraftCols)
+      const plan = planExtendSeed(candidate, existingCols, existingDraftCols, previous)
       stmts = plan.statements
       ftsRebuildNeeded = plan.ftsRebuildNeeded
     }

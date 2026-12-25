@@ -4,8 +4,8 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { Hono } from 'hono'
-import { resolvePolicies, timingSafeEqual, validateAndSanitizeSeedPayload, EntryNotFoundError, EntryConflictError } from '@beechcms/core'
-import { publicProblem } from '../../public/errors/problem-details'
+import { resolvePolicies, timingSafeEqual, validateAndSanitizeSeedPayload, EntryNotFoundError, EntryConflictError, UniqueConflictError } from '@beechcms/core'
+import { publicProblem, uniqueConflictProblem } from '../../public/errors/problem-details'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { rotateFieldRequestSchema } from './rotate-field.schema'
 import type { Env, Variables } from '../../types'
@@ -166,6 +166,9 @@ rotateFieldApp.post('/:slug/:id/rotate-field', async (context) => {
       { ifMatch: contentRecord.updated_at as number },
     )
   } catch (error) {
+    if (error instanceof UniqueConflictError) {
+      return publicProblem(context, uniqueConflictProblem(error.field))
+    }
     if (error instanceof EntryConflictError) {
       return publicProblem(context, {
         type: 'rotate-field-conflict',

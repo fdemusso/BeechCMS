@@ -93,7 +93,10 @@ function createEmptyRichtextDoc(): Record<string, unknown> {
 function createInitialFormData(branches: EditorBranch[]): Record<string, unknown> {
   const initial: Record<string, unknown> = {}
   for (const branch of branches) {
-    if (branch.type === "boolean") {
+    // The server applies defaults only to absent fields, and the form sends every field: prefill them here.
+    if (branch.default !== undefined) {
+      initial[branch.alias] = branch.default
+    } else if (branch.type === "boolean") {
       initial[branch.alias] = false
     } else if (branch.type === "richtext") {
       initial[branch.alias] = createEmptyRichtextDoc()

@@ -286,12 +286,56 @@ function branchIndexes(seed: Seed, branch: Branch): { name: string; column: stri
 
 
 /**
+ * Name of the index behind `policies.unique`, quoted. `:` cannot occur in a slug or alias, so two branches
+ * never share a name: with `_`, `IF NOT EXISTS` could silently skip a constraint.
+ */
+function uniqueIndexName(seed: Seed, alias: string): string {
+  return `"uq_${seed.slug}:${alias}"`
+}
+
+/** Whether the branch has a column that carries a unique index. */
+export function isUniqueBranch(branch: Branch): boolean {
+  return branch.policies?.unique === true && !(branch.type === 'relation' && branch.multiple === true)
+}
+
+/** The column uniqueness is checked on: ciphertext is random, so an encrypted field uses its blind index. */
+function uniqueColumn(branch: Branch): string {
+  return hasBlindIndex(branch) ? `${branch.alias}_bidx` : branch.alias
+}
+
+/** Rows the unique index covers: trashed entries release their value, and empty is not a value. */
+function uniquePredicate(column: string): string {
+  return `deleted_at IS NULL AND ${column} IS NOT NULL AND ${column} <> ''`
+}
+
+/** `CREATE UNIQUE INDEX` for a `policies.unique` branch. */
+export function generateUniqueIndex(seed: Seed, branch: Branch, column = uniqueColumn(branch)): string {
+  return `CREATE UNIQUE INDEX IF NOT EXISTS ${uniqueIndexName(seed, branch.alias)} ON ${tableName(seed)}(${column}) WHERE ${uniquePredicate(column)};`
+}
+
+/** Drops the unique index of a column, if it has one. */
+export function generateDropUniqueIndex(seed: Seed, alias: string): string {
+  return `DROP INDEX IF EXISTS ${uniqueIndexName(seed, alias)};`
+}
+
+/**
+ * Counts the values already held by more than one active entry, which would make
+ * {@link generateUniqueIndex} fail. Yields a single `count` column.
+ */
+export function generateUniqueDuplicateCount(seed: Seed, branch: Branch): string {
+  const column = uniqueColumn(branch)
+  return `SELECT COUNT(*) AS count FROM (SELECT ${column} FROM ${tableName(seed)} WHERE ${uniquePredicate(column)} GROUP BY ${column} HAVING COUNT(*) > 1);`
+}
+
+
+/**
  * Statements that detach a column from everything SQLite refuses to drop it from:
  * its indexes and, for searchable branches, the FTS table + triggers (rebuilt by `planFtsRebuild`).
  */
 function generateColumnTeardown(seed: Seed, branch: Branch): string[] {
   const slug = seed.slug
   const stmts = branchIndexes(seed, branch).map(i => `DROP INDEX IF EXISTS ${i.name};`)
+  if (isUniqueBranch(branch)) stmts.push(generateDropUniqueIndex(seed, branch.alias))
   if (indexableSearchBranches(seed).some(b => b.alias === branch.alias)) {
     stmts.push(
       `DROP TRIGGER IF EXISTS fts_${slug}_insert;`,
@@ -326,6 +370,9 @@ export function generateIndexes(seed: Seed): string[] {
   }
 
   indexes.push(`CREATE INDEX IF NOT EXISTS idx_${slug}_deleted_at ON ${table}(deleted_at);`)
+  for (const branch of seed.branches) {
+    if (isUniqueBranch(branch)) indexes.push(generateUniqueIndex(seed, branch))
+  }
   // Active rows only: a trashed row releases its slug for reuse (feature brief §4).
   indexes.push(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_${slug}_slug_active ON ${table}(slug) WHERE deleted_at IS NULL;`
@@ -631,6 +678,7 @@ export function generateDropOrphanColumn(seed: Seed, column: string, inDraftTabl
   const stmts = [
     `DROP INDEX IF EXISTS idx_${seed.slug}_${column};`,
     `DROP INDEX IF EXISTS idx_${seed.slug}_${column}_bidx;`,
+    generateDropUniqueIndex(seed, column),
     `ALTER TABLE ${tableName(seed)} DROP COLUMN ${column};`,
   ]
   if (inDraftTable) stmts.push(`ALTER TABLE ${draftTableName(seed)} DROP COLUMN ${column};`)
@@ -663,6 +711,12 @@ export function generateRenameColumn(seed: Seed, from: string, to: string): stri
   const stmts: string[] = [`ALTER TABLE ${tableName(seed)} RENAME COLUMN ${from} TO ${to};`]
   if (branch && seed.allowDrafts) {
     stmts.push(`ALTER TABLE ${draftTableName(seed)} RENAME COLUMN ${from} TO ${to};`)
+  }
+  // The index is named after the alias: left under the old name, a later change could not find it.
+  if (branch && isUniqueBranch(branch)) {
+    // `_bidx` keeps its old name on rename, so the index stays on the column that exists.
+    const column = hasBlindIndex(branch) ? `${from}_bidx` : to
+    stmts.push(generateDropUniqueIndex(seed, from), generateUniqueIndex(seed, { ...branch, alias: to }, column))
   }
   return stmts
 }
@@ -698,6 +752,7 @@ export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
   for (const { name, column } of branchIndexes(seed, branch)) {
     stmts.push(`CREATE INDEX IF NOT EXISTS ${name} ON ${tableName(seed)}(${column});`)
   }
+  if (isUniqueBranch(branch)) stmts.push(generateUniqueIndex(seed, branch))
   return stmts
 }
 

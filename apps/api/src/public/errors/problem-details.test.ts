@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from 'vitest'
-import { internalErrorDetail } from './problem-details'
+import { internalErrorDetail, uniqueConflictProblem } from './problem-details'
 
 const GENERIC = 'An unexpected error occurred.'
 const INTERNAL = new Error('D1_ERROR: SELECT private_column FROM content_private: no such column')
@@ -25,5 +25,13 @@ describe('internalErrorDetail', () => {
 
   it('returns the generic detail for a non-Error throwable even in development', () => {
     expect(internalErrorDetail({ ENV: 'development' }, 'boom')).toBe(GENERIC)
+  })
+})
+
+describe('uniqueConflictProblem', () => {
+  it('answers 409 naming the field', () => {
+    const problem = uniqueConflictProblem('sku')
+
+    expect(problem).toMatchObject({ type: 'content-unique-conflict', status: 409, errors: [{ field: 'sku' }] })
   })
 })

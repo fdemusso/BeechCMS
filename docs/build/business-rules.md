@@ -14,7 +14,8 @@ BeechCMS separates schema definitions (stored in D1 and managed via the dashboar
 
 | Need | Mechanism | Where it lives | Deploy needed? |
 |---|---|---|---|
-| Cross-field validation, uniqueness check, aborting a write (`422`) | **Lifecycle hooks** (`beforeCreate`, `beforeUpdate`, `beforeDelete` + `HookValidationError`) | Application code (`hooks.ts` -> `worker.ts`) | Yes |
+| One field: unique value, default, pattern or length | **Schema**: `policies.unique`, `default`, `textOptions` | Seed definition | No |
+| Cross-field validation, uniqueness across several fields, aborting a write (`422`) | **Lifecycle hooks** (`beforeCreate`, `beforeUpdate`, `beforeDelete` + `HookValidationError`) | Application code (`hooks.ts` -> `worker.ts`) | Yes |
 | Server-derived / computed fields before save | **Lifecycle hooks** (`beforeCreate`, `beforeUpdate` returning modified payload) | Application code | Yes |
 | Race-safe counter / stock decrement (`field ± n` with `min`/`max`) | **`repository.mutateField(...)`** inside a hook or custom route | Application code | Yes |
 | Multi-seed atomic writes (`create` / `update` / `mutateField` in one batch) | **`repository.runBatch([...])`** | Application code | Yes |

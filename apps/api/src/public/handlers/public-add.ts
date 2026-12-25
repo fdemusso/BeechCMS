@@ -2,13 +2,13 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { resolveClassification, SlugConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
+import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
 import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem } from '../errors/problem-details.js'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem } from '../errors/problem-details.js'
 import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
 import { parseIdempotencyKey, buildRequestFingerprint } from '../validation/idempotency.js'
@@ -409,6 +409,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     } catch (error) {
       if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
         await timeTrapTokenRepo.releaseToken(tokenHash)
+      }
+      if (error instanceof UniqueConflictError) {
+        return publicProblem(context, uniqueConflictProblem(error.field))
       }
       if (error instanceof SlugConflictError) {
         return publicProblem(context, { type: 'slug-conflict', title: 'Conflict', status: 409, detail: `An entry with slug '${finalSlug}' already exists for content type '${seedSlug}'.` })

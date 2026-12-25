@@ -6,6 +6,7 @@
 import { Hono } from 'hono'
 import type { Branch, Seed } from '@beechcms/core'
 import {
+  fieldConstraintIssues,
   generateDropColumn,
   generateDropOrphanColumn,
   draftTableName,
@@ -341,6 +342,16 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (confirmErr) return confirmErr
 
     const retypedBranch: Branch = { ...branch, type: newType }
+
+    const constraintIssues = fieldConstraintIssues({ ...existing.definition, branches: [retypedBranch] })
+    if (constraintIssues.length > 0) {
+      return publicProblem(context, {
+        type: 'retype-not-supported',
+        title: 'Retype not supported',
+        status: 422,
+        detail: `${constraintIssues.join('; ')}. Remove that setting before retyping.`,
+      })
+    }
 
     const incompatible = await context.get('schemaMutator').sumCounts(generateRetypeIncompatibleCount(existing.definition, retypedBranch))
     if (incompatible > 0) {

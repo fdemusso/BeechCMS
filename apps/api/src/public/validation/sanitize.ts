@@ -43,6 +43,7 @@ export function sanitizePublicPayload(
     enforceRequiredFields: options.enforceRequiredFields ?? true,
     localeConfig: options.localeConfig,
     idGenerator: options.idGenerator,
+    applyDefaults: operation === 'create',
   })
 
   if (result.dangerousFields.length > 0) {

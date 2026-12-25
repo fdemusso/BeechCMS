@@ -2355,7 +2355,21 @@
       "localizedBlockedClassification": "Confidential and restricted fields are stored encrypted or hashed, so they can't be localized.",
       "localizedDisableWarning": "Existing translations stay stored. Until you turn localization back on, this field shows them as raw text.",
       "localizedDisableWarningSubField": "Existing translations stay stored. An entry that has them can't be saved until you replace this sub-field's value or turn localization back on.",
-      "localizedSubFields": "Localized sub-fields"
+      "localizedSubFields": "Localized sub-fields",
+      "unique": {
+        "label": "Unique",
+        "hint": "No two active entries can hold the same value."
+      },
+      "defaultValue": {
+        "label": "Default value",
+        "none": "No default",
+        "true": "Yes",
+        "false": "No"
+      },
+      "textOptions": "Text options",
+      "minLength": "Minimum length",
+      "maxLength": "Maximum length",
+      "pattern": "Pattern (regular expression)"
     },
     "policies": {
       "classification": "Data classification",

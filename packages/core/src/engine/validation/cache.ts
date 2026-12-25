@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { z } from 'zod'
-import type { Branch, BranchType, Seed, NumberFieldOptions, FileFieldOptions } from '../types.js'
+import type { Branch, BranchType, Seed, NumberFieldOptions, FileFieldOptions, TextFieldOptions } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import type { ResolvedOptions } from './index.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
@@ -86,6 +86,8 @@ interface BranchFingerprint {
   sub: BranchFingerprint[] | null
   /** Whether the branch is localized. */
   lo: boolean
+  /** Text value constraints, or null. */
+  tx: TextFieldOptions | null
 }
 
 /**
@@ -109,6 +111,7 @@ function buildBranchFingerprint(branch: Branch): BranchFingerprint {
     ma: branch.maxItems ?? null,
     sub: branch.fields?.map(buildBranchFingerprint) ?? null,
     lo: branch.localized === true,
+    tx: branch.textOptions ?? null,
   }
 }
 

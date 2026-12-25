@@ -26,6 +26,7 @@ import {
   LocalizedOptionsForm,
   TagOptionsForm,
 } from "./repeater-branch-options"
+import { FieldConstraintsForm } from "./field-constraint-options"
 import { withoutIneligibleLocalized } from "./repeater-localization"
 import { withoutIneligibleTagOptions } from "./repeater-tag-options"
 
@@ -164,6 +165,10 @@ export function BranchEditorForm({
       delete next.maxItems
     }
     if (!isCompositeBranch(next)) delete next.fields
+    // Constraints are typed: kept across a type change they would fail seed validation.
+    delete next.default
+    delete next.textOptions
+    if (next.policies?.unique) next.policies = { ...next.policies, unique: undefined }
     emitChange(next)
   }
 
@@ -273,6 +278,8 @@ export function BranchEditorForm({
           onCheckedChange={setRequired}
         />
       </div>
+
+      <FieldConstraintsForm branch={branch} onChange={emitChange} isSubField={Boolean(subField)} />
 
       <LocalizedOptionsForm
         branch={branch}
