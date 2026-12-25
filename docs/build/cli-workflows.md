@@ -275,6 +275,8 @@ Exit codes: `0` for `ok`, including pending intents; `1` for `error` or a usage 
 
 #### Writes that need `ifMatch`
 
+Read `beech.layout.widgets()` before writing a layout: it lists the built-in widgets, the JSON Schema of their options and an example of each. A save with a wrong option answers `422` and `error.body.errors` lists every problem (see the [Dashboard Layout API](/reference/dashboard-layout)).
+
 `beech.layout.update(body, { ifMatch })` and `beech.layout.reset({ ifMatch })` change the Dashboard Composer layout, which the API only writes against the version the caller read. `ifMatch` is the `updatedAt` returned by `beech.layout.get()`, or `null` for a first save (nothing stored yet, sent as `If-None-Match: *`). The SDK refuses a call without it before any request is sent (`layout.update needs { ifMatch }`); a raw HTTP call without a precondition header is answered `428`.
 
 ```ts

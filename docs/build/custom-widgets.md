@@ -94,6 +94,15 @@ export default defineWidget<WidgetConfig>({
 })
 ```
 
+#### When a stored config does not parse
+
+The dashboard parses each widget's stored `config` with its `configSchema`. When that fails, it shows an error in
+place of the widget. `defaultConfig` is only the starting point of a newly added widget: it never replaces a stored
+config. If you change the schema, keep it able to read the configs already saved, or give the new option a default in
+the schema.
+
+The server cannot see a custom widget's schema, so saving a layout does not check these options.
+
 #### Permission requirements
 
 `requires` declares what a caller needs to use the widget. It is optional: when absent, every caller can use it. Three kinds exist:
