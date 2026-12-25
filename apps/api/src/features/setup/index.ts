@@ -6,7 +6,7 @@
 import { logActivity, requestOrigin } from '../../shared/services/activity-log/log-activity'
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
-import { GLOBAL_SCOPE, SUPER_ADMIN_ROLE_NAME, isValidAccountEmail } from '@beechcms/core'
+import { GLOBAL_SCOPE, SUPER_ADMIN_ROLE_NAME, isValidAccountEmail, timingSafeEqual } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 import { sortSeedsByDependencies, planCreateSeed, planExtendSeed } from '@beechcms/core'
 import { publicProblem } from '../../public/errors/problem-details'
@@ -51,6 +51,40 @@ const requireSetupOpen: MiddlewareHandler<AppEnv> = async (context, next) => {
   await next()
 }
 
+/** Carries the operator's `SETUP_TOKEN` on `POST /auth/setup`. */
+const SETUP_TOKEN_HEADER = 'X-Setup-Token'
+
+/** Whether this deployment asks for the operator token, and whether it has one to compare against. */
+function setupTokenState(env: AppEnv['Bindings']): 'not-required' | 'required' | 'not-configured' {
+  if (env.ENV === 'development') return 'not-required'
+  return env.SETUP_TOKEN ? 'required' : 'not-configured'
+}
+
+/**
+ * Until the first admin exists, only whoever holds the deployment's secret may create it: without
+ * this the first anonymous request wins. Closed when the secret is missing, before the body is read.
+ */
+const requireSetupToken: MiddlewareHandler<AppEnv> = async (context, next) => {
+  const state = setupTokenState(context.env)
+  if (state === 'not-configured') {
+    return publicProblem(context, {
+      type: 'setup-token-not-configured',
+      title: 'Setup token not configured',
+      status: 503,
+      detail: 'Initial setup is closed until the SETUP_TOKEN secret exists. Run `beech deploy`, or set it with `wrangler secret put SETUP_TOKEN`, then enter the same value in the setup wizard.',
+    })
+  }
+  if (state === 'required' && !timingSafeEqual(context.req.header(SETUP_TOKEN_HEADER) ?? '', context.env.SETUP_TOKEN ?? '')) {
+    return publicProblem(context, {
+      type: 'setup-token-invalid',
+      title: 'Invalid setup token',
+      status: 403,
+      detail: `The ${SETUP_TOKEN_HEADER} header must carry the value of the SETUP_TOKEN secret.`,
+    })
+  }
+  await next()
+}
+
 /** The body is not JSON at all; any JSON value is judged field by field by the handler. */
 function rejectUnparsableSetupBody(context: Context<AppEnv>) {
   return publicProblem(context, {
@@ -86,7 +120,7 @@ const setupApp = new Hono<AppEnv>()
 
     return context.json({
       needsSetup,
-      environment: { isDeveloper, services: { mail, qstash } },
+      environment: { isDeveloper, setupToken: setupTokenState(context.env), services: { mail, qstash } },
     }, 200)
   })
 
@@ -94,7 +128,7 @@ const setupApp = new Hono<AppEnv>()
    * POST /auth/setup
    * Creates the first administrator account and persists site defaults.
    */
-  .post('/auth/setup', throttleSetup, requireSetupOpen, zodJson(setupBodySchema, rejectUnparsableSetupBody), async (context) => {
+  .post('/auth/setup', throttleSetup, requireSetupOpen, requireSetupToken, zodJson(setupBodySchema, rejectUnparsableSetupBody), async (context) => {
     // The schema only types the request: whatever JSON the caller sent arrives here.
     const payload: unknown = context.req.valid('json')
 

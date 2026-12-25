@@ -2,9 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defineSeed, generateTimeTrapToken, type IAntivirusProvider, type INotificationService, type BeechBucket } from '@beechcms/core'
 import { createBeechApp } from '../../factory'
+import { BackgroundNotificationService } from '../../shared/services/notification/background-notification-service'
 import { __resetSeedRegistryCache } from '../../shared/services/cache/seed-registry-cache'
 import { StaticContentRepository } from '../../../test/mocks/static-content.repository'
 import { StaticIdempotencyRepository } from '../../../test/mocks/static-idempotency.repository'
@@ -322,6 +323,83 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       expect(body.type).toBe('https://beechcms.dev/problems/public-api-secret-key-required')
       const stored = await repository.findMany(leadsSeed, {})
       expect(stored.total).toBe(0)
+    })
+  })
+
+  describe('Antivirus verdicts on attachments', () => {
+    const PDF_BASE64 = btoa('%PDF-1.4 sample')
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    async function submitAttachment(antivirusProvider?: IAntivirusProvider, env: typeof TEST_ENV & { VIRUSTOTAL_API_KEY?: string } = TEST_ENV) {
+      const pending: Promise<unknown>[] = []
+      const notify = vi.spyOn(BackgroundNotificationService.prototype, 'notify').mockResolvedValue(undefined)
+      const testApp = createBeechApp({
+        seeds: TEST_SEEDS,
+        repository: new StaticContentRepository(TEST_SEEDS),
+        idempotencyRepository: new StaticIdempotencyRepository(),
+        automationRepository: new StaticAutomationRepository(),
+        antivirusProvider,
+        scheduler: { waitUntil: (p: Promise<unknown>) => { pending.push(p) } },
+      })
+
+      const response = await testApp.request('/api/v1/public/posts/add', {
+        method: 'POST',
+        headers: { 'X-API-Key': TEST_SECRET_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: { title: 'Application' },
+          attachments: [{ filename: 'jane-doe-cv.pdf', mimeType: 'application/pdf', data: PDF_BASE64 }],
+        }),
+      }, env)
+      await Promise.all(pending)
+
+      const alerts = notify.mock.calls.map(([alert]) => alert).filter((alert) => alert.type !== 'success')
+      return { response, alerts }
+    }
+
+    it.each(['unknown', 'error'] as const)('warns that the attachment is not verified on a %s verdict, without its filename', async (status) => {
+      const scan = vi.fn().mockResolvedValue({ status, provider: 'mock-av' })
+
+      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
+
+      expect(response.status).toBe(201)
+      expect(alerts).toEqual([expect.objectContaining({ type: 'warning', title: 'Attachment not verified' })])
+      // Notifications can leave the account through QStash.
+      expect(alerts[0].message).not.toContain('jane-doe')
+    })
+
+    it('warns that the attachment is not verified when the provider throws', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const scan = vi.fn().mockRejectedValue(new Error('provider down'))
+
+      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
+
+      expect(response.status).toBe(201)
+      expect(alerts).toEqual([expect.objectContaining({ type: 'warning', title: 'Attachment not verified' })])
+    })
+
+    it.each(['clean', 'skipped'] as const)('raises no alert on a %s verdict', async (status) => {
+      const scan = vi.fn().mockResolvedValue({ status, provider: 'mock-av' })
+
+      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
+
+      expect(response.status).toBe(201)
+      expect(alerts).toEqual([])
+    })
+
+    it('the default provider only looks up the attachment hash', async () => {
+      const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 404 }))
+      vi.stubGlobal('fetch', fetchSpy)
+
+      const { response } = await submitAttachment(undefined, { ...TEST_ENV, VIRUSTOTAL_API_KEY: 'test-api-key' })
+
+      expect(response.status).toBe(201)
+      expect(fetchSpy.mock.calls).toEqual([
+        [expect.stringMatching(/^https:\/\/www\.virustotal\.com\/api\/v3\/files\/[0-9a-f]{64}$/), { headers: { 'x-apikey': 'test-api-key' } }],
+      ])
     })
   })
 

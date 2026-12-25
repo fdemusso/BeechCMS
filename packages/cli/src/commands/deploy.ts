@@ -4,6 +4,7 @@
 import pc from 'picocolors'
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { issueSetupToken, readDeployEnvironment, setupTokenCommand, setupWizardUrl } from '../lib/setup-token.js'
 import { findWranglerConfig } from '../lib/wrangler.js'
 
 export interface DeployOptions {
@@ -31,6 +32,69 @@ function readWorkerName(configPath: string | null): string | null {
 function extractWorkerUrl(output: string): string | null {
   const match = output.match(/https:\/\/[a-zA-Z0-9-]+\.[a-zA-Z0-9-]+\.workers\.dev\b/)
   return match?.[0] ?? null
+}
+
+// Only an origin wrangler reports as a trigger of this Worker may receive the setup token: a
+// `<name>.workers.dev` guess or a URL echoed from `vars` can belong to someone else.
+function extractTriggerOrigin(output: string): string | null {
+  const customDomain = /^\s*([a-z0-9.-]+)\s+\(custom domain/im.exec(output)?.[1]
+  if (customDomain) return `https://${customDomain}`
+  return /^\s*(https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev)\s*$/im.exec(output)?.[1] ?? null
+}
+
+interface SetupStatus {
+  needsSetup: boolean
+  environment?: { setupToken?: 'not-required' | 'required' | 'not-configured' }
+}
+
+async function readSetupStatus(origin: string): Promise<SetupStatus | null> {
+  try {
+    const res = await fetch(`${origin}/auth/setup`, { signal: AbortSignal.timeout(12_000) })
+    return res.ok ? ((await res.json()) as SetupStatus) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * While no administrator exists, gives the operator a way in: a fresh `SETUP_TOKEN` and the wizard
+ * link that carries it. A set secret cannot be read back, so each such deploy replaces it.
+ */
+async function prepareFirstSetup(origin: string | null): Promise<void> {
+  const environment = readDeployEnvironment()
+  const status = origin ? await readSetupStatus(origin) : null
+
+  if (status && !status.needsSetup) return
+
+  const manual = () => {
+    console.log(pc.cyan(`  → Run:  ${setupTokenCommand(environment)}`))
+    console.log(pc.cyan(`  → Then: open ${origin ?? '<your-url>'}/admin/setup and enter the same value\n`))
+  }
+
+  if (!status) {
+    console.log(pc.yellow('\n  ⚠ Could not check whether the first administrator exists.'))
+    console.log(pc.dim('  If setup is still pending, it stays closed until the SETUP_TOKEN secret exists:'))
+    manual()
+    return
+  }
+
+  const state = status.environment?.setupToken
+  if (state === 'not-required') {
+    console.log(pc.yellow('\n  ⚠ This deployment runs with ENV=development: anyone who reaches it can create the first administrator.'))
+    console.log(pc.dim('  Deploy with ENV=production before sharing the URL.\n'))
+    return
+  }
+  if (!state || !origin) return
+
+  const token = issueSetupToken(environment)
+  if (!token) {
+    console.log(pc.yellow('\n  ⚠ Setup is pending and no setup link was issued (not a terminal, or the secret was not stored).'))
+    manual()
+    return
+  }
+
+  console.log(pc.green('\n  ✓ Create the first administrator with this link (it carries your one-time setup token):'))
+  console.log(`  ${setupWizardUrl(origin, token)}\n`)
 }
 
 async function checkAdmin(url: string): Promise<{ ok: boolean; status: number | null }> {
@@ -72,6 +136,8 @@ export async function deploy(args: DeployOptions): Promise<void> {
 
   const deployedUrl = extractWorkerUrl(deployStdout)
   console.log(pc.green('\n  ✓ Worker deployed'))
+
+  await prepareFirstSetup(extractTriggerOrigin(deployStdout))
 
   // Step 2: check /admin reachability.
   // Use URL extracted from deploy output; fall back to worker name from wrangler.jsonc.

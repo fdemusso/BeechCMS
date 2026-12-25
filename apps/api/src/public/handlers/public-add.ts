@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { resolveClassification, SlugConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
-import type { Seed } from '@beechcms/core'
+import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
@@ -450,23 +450,40 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
     })
 
-    // Async Quarantine Antivirus Scan
+    // Background antivirus check: it only raises alerts, nothing is quarantined (#628).
     if (attachments.length > 0) {
       const av = context.get('antivirusProvider')
       if (av) {
         for (const att of attachments) {
           context.get('scheduler').waitUntil((async () => {
+            let scanResult: AntivirusScanResult
             try {
-              const scanResult = await av.scan(att.buffer, att.filename)
-              if (scanResult.status === 'infected') {
+              scanResult = await av.scan(att.buffer, att.filename)
+            } catch (err) {
+              console.error(`Antivirus scan failed for attachment ${att.filename}:`, err)
+              scanResult = { status: 'error', provider: av.name, details: 'The scan failed' }
+            }
+
+            switch (scanResult.status) {
+              case 'clean':
+              case 'skipped':
+                return
+              case 'infected':
                 context.get('notificationService').notify({
                   title: 'Security Alert: Infected file detected',
                   message: `Attachment '${att.filename}' submitted to seed '${seedSlug}' was infected (${scanResult.details || scanResult.threatName || 'malware detected'}).`,
                   type: 'error',
                 })
-              }
-            } catch (err) {
-              console.error(`Antivirus scan failed for attachment ${att.filename}:`, err)
+                return
+              case 'unknown':
+              case 'error':
+              default:
+                // No filename: notifications can leave the account through QStash.
+                context.get('notificationService').notify({
+                  title: 'Attachment not verified',
+                  message: `An attachment of entry '${finalSlug}' in seed '${seedSlug}' was not checked for malware (${scanResult.details || scanResult.status}). Treat it as untrusted.`,
+                  type: 'warning',
+                })
             }
           })())
         }

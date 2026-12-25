@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-export type AntivirusStatus = 'clean' | 'infected' | 'skipped' | 'error'
+/** `unknown`: the scanner has no verdict for the file. Like `error`, it must never be treated as `clean`. */
+export type AntivirusStatus = 'clean' | 'infected' | 'unknown' | 'skipped' | 'error'
 
 export interface AntivirusScanResult {
   status: AntivirusStatus

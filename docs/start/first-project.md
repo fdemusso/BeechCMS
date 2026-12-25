@@ -285,6 +285,17 @@ npx beech setup:cloudflare
 npx beech deploy
 ```
 
+### Create the first administrator
+
+A deployed Worker creates the first account only for someone who holds its `SETUP_TOKEN` secret. While no administrator exists, `beech deploy` run in a terminal stores a new token and prints a link such as `https://<your-worker>/admin/setup#token=...`. Open it: the wizard reads the token from the link.
+
+If no link was printed (CI, `npm run deploy`, or a URL the CLI could not read), set the secret yourself, then open `/admin/setup` and type the same value:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+npx wrangler secret put SETUP_TOKEN
+```
+
 Your CMS API and embedded Admin Dashboard are now live worldwide on Cloudflare's global edge network with zero cold starts!
 
 ---

@@ -1977,6 +1977,16 @@
       "label": "Währung",
       "placeholder": "Währung auswählen"
     },
+    "token": {
+      "label": "Setup-Token",
+      "hint": "Das Secret SETUP_TOKEN dieses Deployments. Der von beech deploy ausgegebene Link füllt es aus.",
+      "required": "Geben Sie das Setup-Token ein.",
+      "invalid": "Das Setup-Token ist falsch."
+    },
+    "tokenNotConfigured": {
+      "title": "Die Einrichtung ist gesperrt",
+      "description": "Dieses Deployment hat kein Setup-Token. Führen Sie beech deploy oder wrangler secret put SETUP_TOKEN aus und laden Sie die Seite neu."
+    },
     "devAlert": {
       "title": "Entwicklungsumgebung erkannt"
     },
