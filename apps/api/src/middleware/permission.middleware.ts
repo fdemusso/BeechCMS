@@ -104,6 +104,7 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   // caller's role audience and widgets on seeds they cannot read never leave the server.
   { method: 'GET',    pattern: /^\/api\/dashboard-layout\/?$/,             requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/dashboard-layout\/roles$/,         requirement: perm('manage_roles', 'global') },
+  { method: 'GET',    pattern: /^\/api\/dashboard-layout\/widgets$/,       requirement: anyGlobal('manage_layout', 'manage_roles') },
   // Same bar as the handler: `manage_layout` or `manage_roles` at the GLOBAL scope. The handler still
   // refuses structural changes to callers without `manage_roles@*`.
   { method: 'PUT',    pattern: /^\/api\/dashboard-layout\/?$/,             requirement: anyGlobal('manage_layout', 'manage_roles') },

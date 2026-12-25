@@ -38,6 +38,7 @@ interface SaveBody {
 interface ProblemBody {
   type: string
   detail: string
+  errors?: Array<{ field: string; expected: string; received: string; message: string }>
 }
 
 interface GateBody {
@@ -60,17 +61,20 @@ const ROLE_USER_MANAGER = 'a1b2c3d4-0004-4a1b-8c2d-3e4f5a6b7c04'
 const ROLE_LAYOUT_EDITOR = 'a1b2c3d4-0005-4a1b-8c2d-3e4f5a6b7c05'
 const ROLE_SCOPED_LAYOUT = 'a1b2c3d4-0006-4a1b-8c2d-3e4f5a6b7c06'
 
-// `core/text` has no built-in requirement, so only `seedSlug` decides whether a caller can use the widget.
+// A text widget has no requirement; one bound to a seed needs `content:read` on it, so only
+// `seedSlug` decides whether a caller can use the widget.
 function widgetOn(id: string, seedSlug?: string): DashboardWidgetInstance {
-  return { id, type: 'core/text', config: seedSlug ? { seedSlug } : {} }
+  return seedSlug
+    ? { id, type: 'core/recent-content', config: { seedSlug } }
+    : { id, type: 'core/text', config: { content: id } }
 }
 
 /** The widget layout editors without `content:read@authors` receive as a placeholder. */
 const LOCKED_WIDGET: DashboardWidgetInstance = {
   id: 'w-locked',
-  type: 'core/text',
+  type: 'core/recent-content',
   title: 'Restricted board',
-  config: { seedSlug: 'authors', limit: 5 },
+  config: { seedSlug: 'authors', variant: 'cards' },
 }
 
 const PLACEHOLDER: DashboardWidgetInstance = { id: 'w-locked', type: 'core/locked', config: {} }
@@ -391,7 +395,7 @@ describe('dashboard-layout slice — integration (real D1)', () => {
       const heavyWidgets = Array.from({ length: 40 }, (_, index) => ({
         id: `w-heavy-${index}`,
         type: 'core/text',
-        config: { blob: 'x'.repeat(MAX_WIDGET_CONFIG_BYTES - 20) },
+        config: { content: 'x'.repeat(MAX_WIDGET_CONFIG_BYTES - 20) },
       }))
       const layout = layoutWith(tab('heavy', heavyWidgets))
       expect(JSON.stringify(layout).length).toBeGreaterThan(MAX_DASHBOARD_LAYOUT_BYTES)
@@ -426,16 +430,103 @@ describe('dashboard-layout slice — integration (real D1)', () => {
       expect(await storedLayoutJson()).toBe(JSON.stringify(body.layout))
     })
 
-    it('persists an unknown widget type unchanged with no warning', async () => {
-      const unknown: DashboardWidgetInstance = { id: 'w-acme', type: '@acme/weather', config: { city: 'Rome' } }
+    it('stores a custom widget unchanged and warns that its options were not checked', async () => {
+      const custom: DashboardWidgetInstance = { id: 'w-acme', type: '@acme/weather', config: { city: 'Rome' } }
 
-      const response = await put(admin, layoutWith(tab('overview', [unknown])), null)
+      const response = await put(admin, layoutWith(tab('overview', [custom])), null)
 
       expect(response.status).toBe(200)
       const body = await response.json<SaveBody>()
-      expect(body.warnings).toEqual([])
-      expect(body.layout.pages[0].sections[0].columns[0].widgets).toEqual([unknown])
+      expect(body.warnings).toEqual([
+        "Widget '@acme/weather' (id=w-acme) is a custom widget: the server did not check its options.",
+      ])
+      expect(body.layout.pages[0].sections[0].columns[0].widgets).toEqual([custom])
       expect(await storedRowCount()).toBe(1)
+    })
+
+    describe('widget options', () => {
+      /** A row written before the options were checked, bypassing the API. */
+      async function storeRaw(layout: DashboardLayout): Promise<void> {
+        await harness.db
+          .prepare('INSERT INTO dashboard_layouts (scope, layout, updated_by) VALUES (?, ?, ?)')
+          .bind(DEFAULT_DASHBOARD_SCOPE, JSON.stringify(layout), 'legacy-user')
+          .run()
+      }
+
+      const BROKEN: DashboardWidgetInstance = { id: 'w-broken', type: 'core/text', config: { colour: 'red' } }
+
+      it('answers 422 naming both invalid widgets and stores nothing', async () => {
+        const layout = layoutWith(
+          tab('overview', [
+            { id: 'w-stat', type: 'core/stat', config: { seedSlug: 'posts', formula: { op: 'sum', column: 'ghost' } } },
+            { id: 'w-typo', type: 'core/txt', config: {} },
+          ]),
+        )
+
+        const response = await put(admin, layout, null)
+
+        expect(response.status).toBe(422)
+        const body = await response.json<ProblemBody>()
+        expect(body.type).toBe(`${PROBLEM_BASE}invalid-layout`)
+        expect(body.errors?.map(error => error.field)).toEqual([
+          'widgets.w-stat.config.formula.column',
+          'widgets.w-typo.type',
+        ])
+        expect(await storedRowCount()).toBe(0)
+      })
+
+      it('refuses a save keeping a stored invalid widget and accepts it once that widget is removed', async () => {
+        await storeRaw(layoutWith(tab('overview', [widgetOn('w-open'), BROKEN])))
+        const version = await storedVersion()
+
+        const kept = await put(admin, layoutWith(tab('overview', [widgetOn('w-open'), BROKEN])), version)
+        const removed = await put(admin, layoutWith(tab('overview', [widgetOn('w-open')])), version)
+
+        expect(kept.status).toBe(422)
+        expect(removed.status).toBe(200)
+        expect(await storedLayoutJson()).not.toContain('w-broken')
+      })
+
+      it('saves for an editor whose locked widget is invalid', async () => {
+        const invalidLocked = { ...LOCKED_WIDGET, config: { seedSlug: 'authors', colour: 'red' } }
+        await storeRaw(layoutWith(tab('overview', [widgetOn('w-open'), invalidLocked])))
+        await makeViewerLayoutEditorWithoutAuthors()
+
+        const response = await put(viewer, layoutWith(tab('overview', [widgetOn('w-open'), PLACEHOLDER])), await storedVersion())
+
+        expect(response.status).toBe(200)
+        const stored = JSON.parse((await storedLayoutJson()) ?? 'null') as DashboardLayout
+        expect(stored.pages[0].sections[0].columns[0].widgets).toEqual([widgetOn('w-open'), invalidLocked])
+      })
+
+      it('refuses a widget on an unreadable content type without naming its fields', async () => {
+        await storeAsAdmin(layoutWith(tab('overview', [widgetOn('w-open')])))
+        await makeViewerLayoutEditorWithoutAuthors()
+        const sneaky: DashboardWidgetInstance = {
+          id: 'w-sneaky',
+          type: 'core/data-table',
+          config: { seedSlug: 'authors', columns: ['ghost'] },
+        }
+        const before = await storedLayoutJson()
+
+        const response = await put(viewer, layoutWith(tab('overview', [widgetOn('w-open'), sneaky])), await storedVersion())
+
+        expect(response.status).toBe(422)
+        const body = await response.json<ProblemBody>()
+        expect(body.errors).toBeUndefined()
+        expect(body.detail).not.toContain('ghost')
+        expect(await storedLayoutJson()).toBe(before)
+      })
+
+      it('returns a stored invalid widget unchanged on GET', async () => {
+        await storeRaw(layoutWith(tab('overview', [BROKEN])))
+
+        const response = await admin.get(LAYOUT)
+
+        expect(response.status).toBe(200)
+        const body = await response.json<LayoutBody>()
+        expect(body.layout?.pages[0].sections[0].columns[0].widgets).toEqual([BROKEN])
+      })
     })
 
     describe('precondition', () => {
@@ -699,6 +790,26 @@ describe('dashboard-layout slice — integration (real D1)', () => {
 
     it('refuses viewer with 403 forbidden', async () => {
       const response = await viewer.get(`${LAYOUT}/roles`)
+
+      expect(response.status).toBe(403)
+      expect((await response.json<GateBody>()).error).toBe('forbidden')
+    })
+  })
+
+  describe(`GET ${LAYOUT}/widgets`, () => {
+    it('lists the widget catalog for a manage_layout@* holder', async () => {
+      await makeViewerLayoutEditorWithoutAuthors()
+
+      const response = await viewer.get(`${LAYOUT}/widgets`)
+
+      expect(response.status).toBe(200)
+      const body = await response.json<{ widgets: Array<{ type: string }> }>()
+      expect(body.widgets.map(widget => widget.type)).toContain('core/stat')
+      expect(body.widgets.map(widget => widget.type)).not.toContain('core/storage')
+    })
+
+    it('refuses viewer with 403 forbidden', async () => {
+      const response = await viewer.get(`${LAYOUT}/widgets`)
 
       expect(response.status).toBe(403)
       expect((await response.json<GateBody>()).error).toBe('forbidden')

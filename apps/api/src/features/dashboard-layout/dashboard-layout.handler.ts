@@ -8,6 +8,8 @@ import { Hono } from 'hono'
 import {
   dashboardLayoutSchema,
   validateDashboardLayout,
+  checkDashboardWidgets,
+  widgetCatalog,
   filterDashboardLayoutForViewer,
   hasDashboardLayoutStructuralChange,
   reconcileLockedWidgets,
@@ -21,7 +23,7 @@ import { resolveIfMatch } from '../../shared/utils/occ'
 import { formatZodIssues, zodJson, type ZodJsonInput, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import type { Context } from 'hono'
 import type { z } from 'zod'
-import type { DashboardLayout, DashboardLayoutViewer } from '@beechcms/core'
+import type { DashboardLayout, DashboardLayoutViewer, WidgetConfigIssue } from '@beechcms/core'
 import type { AppEnv, Env, Variables } from '../../types'
 
 type AppContext = Context<{ Bindings: Env; Variables: Variables }>
@@ -99,8 +101,24 @@ function rejectInvalidLayoutBody(context: AppContext, error: z.ZodError, cause: 
   })
 }
 
+/** One answer for everything wrong with the layout: structural errors first, then every widget option. */
+function invalidWidgetsProblem(context: AppContext, errors: readonly string[], issues: readonly WidgetConfigIssue[]) {
+  return publicProblem(context, {
+    type: 'invalid-layout',
+    title: 'Invalid layout',
+    status: 422,
+    detail: [...errors, ...issues.map((issue) => issue.message)].join('; '),
+    errors: issues.map(({ widgetId, option, expected, received, message }) => ({
+      field: option ? `widgets.${widgetId}.config.${option}` : `widgets.${widgetId}.type`,
+      expected,
+      received,
+      message,
+    })),
+  })
+}
+
 /**
- * Gate, precondition, semantic validation, version check, structural gate, locked-widget
+ * Gate, precondition, semantic and widget validation, version check, structural gate, locked-widget
  * reconciliation, then the conditional write. Steps before the write never persist anything.
  */
 async function putLayout(context: Context<AppEnv, '/', LayoutBodyInput>) {
@@ -119,17 +137,15 @@ async function putLayout(context: Context<AppEnv, '/', LayoutBodyInput>) {
   const precondition = readLayoutPrecondition(context)
   if (precondition === undefined) return preconditionRequiredProblem(context)
 
-  const seedSlugs = new Set(context.get('seedRegistry').all().map((seed) => seed.slug))
+  const seeds = context.get('seedRegistry').all()
+  const seedSlugs = new Set(seeds.map((seed) => seed.slug))
   const roleIds = new Set((await context.get('roleRepository').listAll()).map((role) => role.id))
   const result = validateDashboardLayout(context.req.valid('json'), { seedSlugs, roleIds })
-  if (!result.ok) {
-    return publicProblem(context, {
-      type: 'invalid-layout',
-      title: 'Invalid layout',
-      status: 422,
-      detail: result.errors.join('; '),
-    })
-  }
+  // Only readable seeds: a column message must not name the fields of the others.
+  const readableSeeds = seeds.filter((seed) => hasPermission(viewer.permissions, 'content:read', seed.slug))
+  const widgets = checkDashboardWidgets(result.cleaned, readableSeeds)
+  const errors = result.ok ? [] : result.errors
+  if (errors.length > 0 || widgets.issues.length > 0) return invalidWidgetsProblem(context, errors, widgets.issues)
 
   const stored = await loadStoredRecord(context)
   if ((stored?.updatedAt ?? null) !== precondition) return layoutConflictProblem(context)
@@ -162,7 +178,13 @@ async function putLayout(context: Context<AppEnv, '/', LayoutBodyInput>) {
 
   // Projected, never the raw layout: it holds the re-injected locked widgets.
   const { layout } = filterDashboardLayoutForViewer(reconciled.layout, viewer)
-  return context.json({ ok: true, layout, warnings: result.warnings, updatedAt: written.updatedAt }, 200)
+  const warnings = [
+    ...result.warnings,
+    ...widgets.unchecked.map(
+      (widget) => `Widget '${widget.type}' (id=${widget.id}) is a custom widget: the server did not check its options.`,
+    ),
+  ]
+  return context.json({ ok: true, layout, warnings, updatedAt: written.updatedAt }, 200)
 }
 
 /**
@@ -195,6 +217,8 @@ const dashboardLayoutApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const roles = await context.get('roleRepository').listAll()
     return context.json(roles.map((role) => ({ id: role.id, name: role.name, icon: role.icon ?? null })), 200)
   })
+  /** The built-in widgets and their options, generated from the contract the save validates against. */
+  .get('/widgets', (context) => context.json({ widgets: widgetCatalog() }, 200))
   /**
    * Replaces the dashboard layout. The route table admits holders of `manage_layout` or `manage_roles`
    * on any scope; the handler requires one of them at `*`. `manage_layout` alone edits tab content only.
