@@ -90,6 +90,10 @@ Read three fields of the report: `result` (what the script returned), `calls` (e
 
 For typed per-seed access, run `beech types generate` and type the script with `defineScript<SeedRegistryTypes>`.
 
+## Entry templates
+
+The agent can manage the entry templates of a content type and create entries from them. See [Entry Templates](/build/entry-templates).
+
 ## Business rules: hooks vs automations
 
 Schema and content operations run through the control plane (`beech_schema_*` and `beech run` scripts). For business logic:

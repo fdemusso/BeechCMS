@@ -55,6 +55,24 @@ set it (terminal client: → opens the field, ↑/↓ choose, Enter confirms) an
 decision and run in the order of the ids. An outcome of \`failed\` means the approved request was refused: the intent is
 spent, so fix the cause and run the script again.
 
+## Entry templates
+
+An entry template is a named set of pre-filled values for entries of one existing seed (at most 20 per seed). It is not a
+Seed Builder seed template, which creates a whole content type. When the seed has a template for the content the user
+asks for, create the entry from it.
+
+- \`beech.entrytemplates.list(seed)\`: names and ids, without values (\`content:read\`).
+- \`get(seed, id)\`, \`create(seed, { name, values })\`, \`update(seed, id, { name, values })\`, \`delete(seed, id)\`:
+  manage templates (\`content:update\`). \`update\` replaces the whole \`values\` object, so read it with \`get\` first.
+  \`delete\` is permanent and asks no approval: delete only a template the user told you to delete.
+- \`prefill(seed, id)\`: the values it would fill in, with date expressions resolved; creates nothing.
+  \`createEntry(seed, id, overrides)\`: creates the entry (both need \`content:create\` and \`content:read\`).
+- \`values\` and \`overrides\` are keyed by field alias. An override replaces the template value of that field; \`slug\` and
+  \`status\` are overrides only; send \`{}\` for none. A required field in neither one answers
+  \`400 content-validation-failed\` and creates nothing.
+- \`text\` and \`date\` values may hold \`{{today}}\`, \`{{today+N}}\`, \`{{today-N}}\` or \`{{now}}\`, resolved when the template
+  is used; a \`date\` field takes the expression as its whole value, and \`\\{{\` is a literal \`{{\`.
+
 ## Dashboard layout
 
 \`beech.layout.update(body, { ifMatch })\` and \`beech.layout.reset({ ifMatch })\` take \`{ ifMatch }\` as the last argument:

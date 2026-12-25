@@ -49,8 +49,6 @@ type NavSectionItem = {
   readonly icon: IconComponent
   readonly isActive?: boolean
   readonly items?: ReadonlyArray<NavSectionSubItem>
-  readonly disabled?: boolean
-  readonly disabledReason?: string
   readonly notImplemented?: boolean
   /** Runs instead of navigating to `url` (e.g. opens a dialog over the current page). */
   readonly onSelect?: () => void
@@ -123,22 +121,6 @@ function NavSectionMenuItem({
       setTimeout(scroll, 50)
       setTimeout(scroll, 100)
     }
-  }
-
-  if (item.disabled) {
-    return (
-      <SidebarMenuItem ref={itemRef}>
-        <SidebarMenuButton
-          disabled
-          aria-disabled="true"
-          tooltip={item.disabledReason ?? item.title}
-          className="cursor-not-allowed opacity-50"
-        >
-          <item.icon />
-          <span>{item.title}</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    )
   }
 
   if (item.onSelect) {
