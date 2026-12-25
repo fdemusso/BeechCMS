@@ -5,6 +5,7 @@
 import { isPrivateHost, SystemClock, type AutomationAction, type IClock } from '@beechcms/core'
 import { signWebhookBody } from '@beechcms/core/webhook-crypto'
 import type { ResolvedContext } from '../evaluator/context-resolver'
+import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { interpolate } from '../engine/automation-runner.utils'
 
 type WebhookAction = Extract<AutomationAction, { type: 'webhook' }>
@@ -30,6 +31,7 @@ export async function executeWebhook(
   context: ResolvedContext,
   env: Record<string, string | undefined>,
   clock: IClock = SystemClock,
+  grantMedia?: DeliveryMediaGrantor,
 ): Promise<void> {
   // The local flow stack delivers to a plain-HTTP webhook sink on localhost, so development skips the gate.
   if (env.ENV !== 'development') assertPublicHttpsUrl(action.url)
@@ -37,7 +39,9 @@ export async function executeWebhook(
 
   // Fetch forbids a body on GET, so a GET webhook carries none and signs the empty payload.
   const isGet = action.method === 'GET'
-  const body = isGet ? undefined : interpolate(action.body_template ?? '{}', context, { escape: 'json' })
+  const rendered = isGet ? undefined : interpolate(action.body_template ?? '{}', context, { escape: 'json' })
+  // Granted before signing: the signature covers the body exactly as the receiver gets it.
+  const body = rendered === undefined || !grantMedia ? rendered : await grantMedia(rendered)
 
   const secret = env.WEBHOOK_SECRET
   let signatureHeader: Record<string, string> = {}

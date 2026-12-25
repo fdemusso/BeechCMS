@@ -24,12 +24,11 @@ export interface SeedMediaPurgeDependencies {
   idGenerator: IIdGenerator
   /** Keeps staged files that another seed's entry template still references. */
   entryTemplateRepository: EntryTemplateValuesSource
-  cdnUrl?: string
 }
 
 /** Runs one bounded step; the persisted job survives transport failures and retries. */
 export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDependencies): Promise<boolean> {
-  const { repository, bucket, clock, idGenerator, entryTemplateRepository, cdnUrl } = deps
+  const { repository, bucket, clock, idGenerator, entryTemplateRepository } = deps
   const token = idGenerator.uuid()
   const job = await repository.claim(id, token, clock.nowSeconds(), LEASE_SECONDS)
   if (!job) return false
@@ -38,7 +37,7 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
     if (job.phase === 'purging') {
       const keys = await repository.listKeys(id, KEY_PAGE_SIZE)
       // Own templates are already gone, so any template left belongs to another seed.
-      const deletable = new Set(await withoutEntryTemplateMedia(keys, entryTemplateRepository, cdnUrl))
+      const deletable = new Set(await withoutEntryTemplateMedia(keys, entryTemplateRepository))
       for (const key of keys) {
         if (deletable.has(key)) {
           await bucket.delete(key)
@@ -63,7 +62,7 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
 
     if (columns.length > 0) {
       const rows = await repository.readPage(table, columns, job.cursor, ROW_PAGE_SIZE)
-      const keys = rows.flatMap(row => extractMediaKeysFromData(job.definition, row.data, cdnUrl))
+      const keys = rows.flatMap(row => extractMediaKeysFromData(job.definition, row.data))
       const cursor = rows.at(-1)?.rowid ?? job.cursor
       await repository.stagePage(id, token, cursor, keys, clock.nowSeconds())
       if (rows.length === ROW_PAGE_SIZE) return true

@@ -143,12 +143,10 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
     logActivity(context, { action: 'purge', entityType: 'content', entityId: seed.slug, entitySlug: seed.slug, details: { op: 'bulk', count: succeeded.length } })
   }
 
-  const cdnUrl = context.env.MEDIA_CDN_URL
   try {
     const allKeys = await withoutEntryTemplateMedia(
-      rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl)),
+      rows.flatMap((row) => extractMediaKeysFromData(seed, row)),
       context.get('entryTemplateRepository'),
-      cdnUrl,
     )
     if (allKeys.length > 0) await deleteR2Objects(context, allKeys)
   } catch (error) {

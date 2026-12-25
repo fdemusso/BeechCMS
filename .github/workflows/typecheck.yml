@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Two branches can each take the next free migration number and both merge; the merge checkout sees it.
+      - name: Check migration numbering
+        run: node scripts/check-migration-numbering.mjs
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
       - name: Setup Node.js

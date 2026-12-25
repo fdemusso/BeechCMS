@@ -135,7 +135,7 @@ describe("useApplyEntryTemplate", () => {
 
   it("shows the all-discarded notice, and not the left-out count, when allValuesDiscarded is true", async () => {
     mocked.prefill.mockResolvedValueOnce(
-      prefillAnswer({ values: {}, issues: [{ field: "count", message: "Expected number" }], allValuesDiscarded: true })
+      prefillAnswer({ values: {}, issues: [{ field: "count", expected: "number", received: "string", message: "Expected number" }], allValuesDiscarded: true })
     )
     const { result } = renderHook(() => useApplyEntryTemplate("posts"), { wrapper: wrapper(queryClient) })
 
@@ -149,8 +149,8 @@ describe("useApplyEntryTemplate", () => {
     mocked.prefill.mockResolvedValueOnce(
       prefillAnswer({
         issues: [
-          { field: "count", message: "Expected number" },
-          { field: "summary.en", message: "Expected text" },
+          { field: "count", expected: "number", received: "string", message: "Expected number" },
+          { field: "summary.en", expected: "string", received: "number", message: "Expected text" },
         ],
       })
     )

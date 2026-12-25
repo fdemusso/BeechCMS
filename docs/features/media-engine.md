@@ -24,7 +24,8 @@ BeechCMS solves this with an edge-native **Direct-to-R2 Media Engine**:
 - **Strict Edge Validation**: Filename sanitization, MIME-type whitelisting, and file-size ceilings (50 MB default, up to 500 MB max) are enforced prior to issuing the presigned URL.
 - **Collision-Resistant Keys**: Files are keyed with `${timestamp}-${randomSuffix}-${cleanFilename}`, preventing accidental overwrites.
 - **Development-Only Fallback Route**: For local development without S3 SigV4 credentials, BeechCMS provides a fallback (`POST /api/upload`, `multipart/form-data`) that proxies the file through the Worker into the storage bucket. When `ENV` is `production` the route is disabled and answers `501 { "error": "presigned_urls_required" }` before reading the body, so production deployments must configure S3 credentials and use the presigned flow.
-- **Edge Media Serving & Stored-XSS Protection**: Public assets are served via `GET /api/media/:key` with edge caching headers (`Cache-Control: public, max-age=31536000, immutable`), `X-Content-Type-Options: nosniff`, and `Content-Security-Policy: default-src 'none'; sandbox`. Active MIME types (SVG, HTML, XML) are forced to download as attachments.
+- **Access Inherited From Content**: A file is public only while a public field of a published entry references it. Every other file is private and opens only through a short-lived signed URL that the authenticated API hands out (see [Who can read a file](#who-can-read-a-file)).
+- **Edge Media Serving & Stored-XSS Protection**: Files are served via `GET /api/media/:key` with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`; public files also carry `Cache-Control: public, max-age=31536000, immutable`. Active MIME types (SVG, HTML, XML) are forced to download as attachments.
 - **Edge-Native Preset Transformations**: Transform raster assets on-the-fly through Cloudflare Images bindings using bounded presets (crop and scale). Protected against DoS via pre-registered catalog constraints and cached immutably at the edge with strong ETags.
 - **Private Asset Downloads**: Private/authenticated downloads with ownership and role-based access control are issued as temporary presigned URLs via `GET /api/upload/download-url/:key`.
 - **Visual Media Gallery & Editors**: Embedded in the Dashboard via the `MediaGalleryWidget` (with thumbnail overview and automated cross-seed orphan cleanup), schema-driven `file` field editors (`MediaEdit`), and TipTap Rich Text with session-based orphan pruning.
@@ -87,9 +88,70 @@ const { url } = await confirmResponse.json()
 
 ---
 
+## Who can read a file
+
+A file has no permissions of its own: it inherits them from the content that references it.
+
+- **Public**: a public field of a published, not trashed entry in a seed with `allowPublicRead` references the file. "Public field" means exactly what the Public API returns to an anonymous caller: not `internal`, `confidential` or `restricted`, not `public: false`, not hidden or masked. With `PUBLIC_PUBLISHED_ONLY` on (the default) only `status = 'published'` entries count, so a draft never publishes its files before itself.
+- **Private**: every other file, including one that was uploaded but is not used yet, one used only in a draft, a template, a profile picture, or a field the public cannot read.
+
+`GET /api/media/:key` serves a public file to anyone, with long-lived public caching. A private file answers `404`, exactly like a missing one, unless the URL carries a valid grant: the `kid`, `exp` and `sig` query parameters. The authenticated API (dashboard, API tokens, OAuth clients, MCP) adds a grant to every media URL in its JSON responses, so a caller that may read an entry gets working links to its files and nobody else does.
+
+| | Public file | Private file |
+|---|---|---|
+| Without a grant | `200`, `Cache-Control: public, max-age=31536000, immutable` | `404`, `Cache-Control: no-store` |
+| With a valid grant | `200` (served as public) | `200`, `Cache-Control: private, max-age=<seconds left>` |
+| Edge cache of preset variants | Shared | Never used |
+
+**Grants expire.** A grant in an API response is valid for 15 to 30 minutes (a grant in a webhook or an email lasts 24 hours, see below). Grants minted in the same 15-minute window are identical, so the browser cache keeps working across page loads. A user whose role is removed or whose account is deactivated loses access to private files once the grants they already hold expire. Grants are HMAC signatures made with a dedicated signing key, independent of `JWT_SECRET` sessions once you set `MEDIA_SIGNING_KEYS` (see [Rotating the signing keys](#rotating-the-signing-keys)).
+
+**Grants are never stored.** The API strips `kid`, `exp` and `sig` from media URLs in every JSON body it receives, so an entry read from the API and saved back stores the bare URL. Exports (downloads) keep bare URLs too.
+
+### Rotating the signing keys
+
+Every grant names the key that signed it (`kid`) and the signature covers that name, so several keys can be valid at once, the way CloudFront key groups and Cloud CDN signing keys work. `MEDIA_SIGNING_KEYS` is an ordered, comma-separated list of `id:secret` entries, at most 3. The first key signs new grants and every key in the list verifies. An id is 1 to 32 letters, digits, `-` or `_`; a secret is at least 16 characters (use 32 random bytes, for example `openssl rand -hex 32`). An invalid list is refused with an error rather than ignored.
+
+```bash
+npx wrangler secret put MEDIA_SIGNING_KEYS --env production
+# 2026b:<new secret>,2026a:<current secret>
+```
+
+Without `MEDIA_SIGNING_KEYS` there is one key, `default`, derived from `JWT_SECRET`: no configuration is needed, but rotating `JWT_SECRET` then signs every user out too.
+
+**Planned rotation** (no URL in use breaks):
+
+1. Put the new key first and keep the old one: `new:<secret>,old:<secret>`. New grants are signed with `new`; grants already handed out keep working.
+2. Wait one maximum grant lifetime: 24 hours (a grant in a webhook or an email) plus one 15-minute signing window.
+3. Remove the old key: `new:<secret>`. Grants signed with `old` answer `404` from now on.
+
+**Emergency revocation** (a leaked grant, an offboarded user's cached URLs): remove the compromised key from the list, with a new key first if the list would otherwise be empty. Every grant it signed stops working on the next request after the deploy, and nobody is signed out because sessions do not use these keys. Switching from the implicit `default` key to a list drops the `default` key, so it revokes the grants it signed in the same way.
+
+A grant with an unknown or removed `kid` is refused exactly like any invalid grant (`404`).
+
+**Visibility follows the content.** Writing an entry, trashing it, publishing or unpublishing it, or changing which fields of a seed are public updates the visibility of the affected files. The change is applied right after the write, and a cron job catches up with anything left (a large import, a schema change on a big seed). A file that loses its last public reference becomes private at once; a field that stops being public makes its files private in the same request that changes the schema.
+
+**The CDN cache is purged automatically.** A public file is cached for up to a year (`max-age=31536000`), so when a file stops being public (its entry is unpublished or trashed, or its field stops being public) or is deleted, BeechCMS asks the CDN to drop it. The request is queued in the same database transaction as the change, sent right after the write, and retried by the cron job when the CDN refuses it or is rate limited, so a failed purge is never lost. A file that another published entry still references is not purged.
+
+Set `CF_ZONE_ID` and `CF_API_TOKEN` to turn it on (without them nothing is sent):
+
+- `CF_ZONE_ID` is the Cloudflare zone that serves the media hostnames: the hosts of `MEDIA_CDN_URL` and `MEDIA_BASE_URL`. At least one of the two must be set, because a background purge has no request to learn the host from, and both must belong to that zone.
+- `CF_API_TOKEN` is an API token with only the **Zone > Cache Purge > Purge** permission on that zone. It is a secret: `wrangler secret put CF_API_TOKEN`.
+- What is purged is every URL under `<host>/api/media/<key>`: the file itself and all its `?preset=` variants, in one request, on every Cloudflare plan (purge by prefix). Requests carry at most 30 prefixes. Cloudflare limits purge requests by plan (the Free plan allows 5 requests per minute); when it answers with a rate limit (error `1134`) the files stay queued and are sent again on the next cron tick, with a growing delay.
+- Not covered: copies in browsers (they expire by themselves, up to a year after the visit), CDNs other than Cloudflare (AWS CloudFront and others have no implementation: the purger is an interface, `IMediaCachePurger`), and a CDN zone that is not the one named by `CF_ZONE_ID`. Files that stopped being public before `CF_ZONE_ID` was set are not purged either: purge them by hand once.
+
+> [!WARNING]
+> **A CDN must sit in front of the Worker, never in front of the bucket.** With `MEDIA_CDN_URL` set, the API hands out `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin has to be this Worker, so every request still passes the access rules above: a public file is cached by the CDN (`public, immutable`), a private file answers `404` without a grant and is `private`, which a shared cache never stores. A CDN whose origin is the bucket serves private files to anyone who has the link, and BeechCMS cannot prevent it: that setup is unsupported.
+>
+> BeechCMS checks for it. When `MEDIA_CDN_URL` is set and at least one registered file is private, `GET /api/settings/storage` requests that file's bucket-direct URL (`${MEDIA_CDN_URL}/<key>`, no signed URL) and reports the result as `mediaExposure`. A `200` means the CDN or the bucket serves private files: the Storage settings page shows an alert with the cause and the fix (point the CDN origin at the Worker, close public access on the bucket, purge the CDN cache). See [Storage diagnostics](../reference/media-engine.md#storage-diagnostics--get-apisettingsstorage).
+
+> [!NOTE]
+> Webhook payloads and automation emails leave the API and cannot be refreshed, so BeechCMS adds a grant to every media URL of this Worker in them when it delivers them. The grant lives 24 to 24 hours 15 minutes, which is the longest a grant can live: the media route refuses a grant that expires later. Stored content keeps bare URLs, and a webhook signature covers the body with the grants already in it. After the grant expires, fetch the entry through the authenticated API to get a fresh URL.
+
+---
+
 ## Media Asset Serving
 
-BeechCMS delivers assets through the edge Worker with caching and security headers:
+BeechCMS delivers assets through the edge Worker with caching and security headers. A public file:
 
 ```http
 GET /api/media/1717000000-a1b2c3d4-hero-banner.webp
@@ -106,7 +168,7 @@ Content-Security-Policy: default-src 'none'; sandbox
 
 > [!NOTE]
 > **Stored-XSS Prevention**: Active content MIME types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download with `Content-Type: application/octet-stream` and `Content-Disposition: attachment; filename="<original-filename>"`.
-> When `MEDIA_CDN_URL` is set, public links point directly to the CDN domain rather than routing through the Worker proxy.
+> When `MEDIA_CDN_URL` is set, media links use the CDN domain (`${MEDIA_CDN_URL}/api/media/<key>`), and the CDN fetches them from this Worker, so the access rules above apply unchanged.
 
 ### Edge Preset Transformations
 
@@ -118,10 +180,11 @@ GET /api/media/1717000000-a1b2c3d4-hero-banner.webp?preset=card&format=webp&qual
 
 - **Preset-Only Security**: Free-form dimension parameters (`w`, `h`, `fit`, `q`) are rejected (`400 media_param_forbidden`) to avoid cache-busting and resource-exhaustion attacks.
 - **Edge Cache API**: Variants are cached at Cloudflare edge colos (`caches.default`) with strong ETags and revalidated against storage metadata.
-- **Client SDK Integration**: Use `media()` and `mediaSrcSet()` from `@beechcms/client` to construct canonical URLs and responsive `srcset` markup.
+- **Private files**: a variant of a private file needs a grant like the original, is served with `Cache-Control: private` and is never written to the shared edge cache.
+- **Client SDK Integration**: Use `media()` and `mediaSrcSet()` from `@beechcms/client` to construct canonical URLs and responsive `srcset` markup. Both keep the grant (`exp`, `sig`) of the URL they start from.
 
 > [!TIP]
-> For complete details on the preset catalog, query parameters, error responses, and configuration variables (`IMAGES`, `MEDIA_PRESETS`, `MEDIA_MAX_DIMENSION`), see the [Media Engine Reference](/reference/media-engine#public-media-serving-get-apimediakey).
+> For complete details on the preset catalog, query parameters, error responses, and configuration variables (`IMAGES`, `MEDIA_PRESETS`, `MEDIA_MAX_DIMENSION`), see the [Media Engine Reference](/reference/media-engine#media-serving-get-apimediakey).
 
 ---
 

@@ -22,7 +22,7 @@ export class R2BucketAdapter implements BeechBucket {
   private bucket: R2Bucket
   /** Base URL of the API server used for fallback asset access URLs. */
   private baseUrl: string
-  /** Optional custom CDN base URL prepended to media assets when served via CDN. */
+  /** Optional CDN origin whose upstream is this Worker's `/api/media/` route. */
   private cdnUrl: string | null
 
   /**
@@ -110,8 +110,10 @@ export class R2BucketAdapter implements BeechBucket {
    * Constructs the public access URL for an object key.
    *
    * @remarks
-   * If a CDN URL is configured, returns the CDN-prefixed path (`${cdnUrl}/${encodedKey}`).
-   * Otherwise, returns the API fallback path (`${baseUrl}/api/media/${encodedKey}`).
+   * The URL always addresses the Worker media route, which decides per request whether the file is public or
+   * needs a grant: `${baseUrl}/api/media/${encodedKey}`, or `${cdnUrl}/api/media/${encodedKey}` when a CDN is
+   * configured. The CDN's origin is the Worker, never the bucket: a CDN in front of the bucket would serve
+   * private files without the access check.
    *
    * @param key - The storage object key.
    * @returns The fully qualified URL to access the media object.
@@ -120,7 +122,7 @@ export class R2BucketAdapter implements BeechBucket {
     const cleanKey = key.replace(/^\/+/, '')
     const encodedKey = cleanKey.split('/').map(encodeURIComponent).join('/')
     if (this.cdnUrl) {
-      return `${this.cdnUrl}/${encodedKey}`
+      return `${this.cdnUrl}/api/media/${encodedKey}`
     }
     return `${this.baseUrl}/api/media/${encodedKey}`
   }

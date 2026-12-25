@@ -645,7 +645,16 @@
       },
       "deleteDesc": "Die Dateien werden aus dem Speicher entfernt und können nicht wiederhergestellt werden. Wird eine ausgewählte Datei erneut referenziert oder nicht mehr erfasst, wird nichts gelöscht.",
       "deleted": "{{count}} Dateien gelöscht",
-      "deleteFailed": "Die ausgewählten Dateien konnten nicht gelöscht werden. Die Liste wurde aktualisiert: Prüfen Sie sie und versuchen Sie es erneut."
+      "deleteFailed": "Die ausgewählten Dateien konnten nicht gelöscht werden. Die Liste wurde aktualisiert: Prüfen Sie sie und versuchen Sie es erneut.",
+      "exposure": {
+        "title": "Öffentlicher Zugriff",
+        "desc": "Ob private Dateien gelesen werden können, ohne dass BeechCMS entscheidet.",
+        "exposed": {
+          "title": "Private Dateien sind öffentlich erreichbar",
+          "cause": "Das CDN oder der Bucket hinter MEDIA_CDN_URL hat eine private Datei ohne signierte URL ausgeliefert (geprüft: {{key}}). Jeder mit dem Link einer Datei kann sie lesen.",
+          "remediation": "Setze den Ursprung des CDN auf den BeechCMS-Worker, damit Medien von MEDIA_CDN_URL/api/media/<key> ausgeliefert werden, deaktiviere den öffentlichen Zugriff auf den Bucket (r2.dev und eigene Domains) und leere den CDN-Cache."
+        }
+      }
     },
     "profile": {
       "info": {
@@ -1631,6 +1640,7 @@
     "showPassword": "Passwort anzeigen",
     "signingIn": "Anmeldung läuft...",
     "forgotPassword": "Passwort vergessen?",
+    "tooManyAttempts": "Zu viele Anmeldeversuche. Warte bis zu 15 Minuten oder wähle „Passwort vergessen?“, um dich sofort anzumelden.",
     "mfa": {
       "title": "Zwei-Faktor-Code",
       "desc": "Gib den 6-stelligen Code deiner Authentifizierungs-App ein.",

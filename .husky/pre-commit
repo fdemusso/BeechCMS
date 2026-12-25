@@ -5,4 +5,6 @@ git add LICENSE
 
 node scripts/check-test-placement.mjs
 
+node scripts/check-migration-numbering.mjs
+
 node scripts/check-design-tokens.mjs

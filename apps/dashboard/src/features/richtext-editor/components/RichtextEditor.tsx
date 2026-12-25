@@ -44,8 +44,9 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
       Promise.allSettled(
         orphaned.map(async (url) => {
           try {
-            // Extract the filename/key from the URL (e.g. /api/media/123-img.jpg -> 123-img.jpg)
-            const key = url.split('/').pop()
+            // Extract the key from the URL path (e.g. /api/media/123-img.jpg?exp=…&sig=… -> 123-img.jpg):
+            // the API adds a read grant to the URLs of private files.
+            const key = new URL(url, window.location.origin).pathname.split('/').pop()
             if (key) {
               await deleteUpload(decodeURIComponent(key))
             }

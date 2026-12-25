@@ -23,6 +23,7 @@ function buildApp() {
   const rateLimiters = {
     getLimiter: () => ({ checkLimit: vi.fn().mockResolvedValue({ isAllowed: true }) }),
   }
+  const passwordAttemptGuard = { clear: vi.fn().mockResolvedValue(undefined) }
 
   app.use('*', async (c, next) => {
     c.set('passwordResetTokenRepository' as never, passwordResetTokenRepository)
@@ -30,11 +31,25 @@ function buildApp() {
     c.set('clock' as never, new FixedClock(FIXED_NOW_MS))
     c.set('mfaService' as never, { getStatus: vi.fn().mockResolvedValue('none') })
     c.set('hashProvider' as never, { hash: vi.fn().mockResolvedValue('hashed-password') })
+    c.set('passwordAttemptGuard' as never, passwordAttemptGuard)
     await next()
   })
   app.route('/', passwordResetApp)
 
-  return { app, passwordResetTokenRepository }
+  return { app, passwordResetTokenRepository, passwordAttemptGuard }
+}
+
+function postReset(app: Hono): Promise<Response> {
+  return app.request(
+    '/auth/reset-password',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: 'plain-token', password: 'a-valid-password' }),
+    },
+    { RESEND_API_KEY: 'test-key', ENV: 'test' },
+    { waitUntil: vi.fn() } as unknown as ExecutionContext,
+  ) as Promise<Response>
 }
 
 describe('resetPassword', () => {
@@ -56,5 +71,24 @@ describe('resetPassword', () => {
     const nowSeconds = FIXED_NOW_MS / 1000
     expect(passwordResetTokenRepository.findValidByHashWithEmail).toHaveBeenCalledWith(expect.any(String), nowSeconds)
     expect(passwordResetTokenRepository.redeem).toHaveBeenCalledWith(expect.objectContaining({ nowTimestamp: nowSeconds }))
+  })
+
+  it('clears the password attempt window of the token owner once the token is redeemed', async () => {
+    const { app, passwordAttemptGuard } = buildApp()
+
+    const response = await postReset(app)
+
+    expect(response.status).toBe(200)
+    expect(passwordAttemptGuard.clear).toHaveBeenCalledWith('known@beechcms.com')
+  })
+
+  it('leaves the password attempt window alone when the redeem loses the race', async () => {
+    const { app, passwordResetTokenRepository, passwordAttemptGuard } = buildApp()
+    passwordResetTokenRepository.redeem.mockResolvedValue(false)
+
+    const response = await postReset(app)
+
+    expect(response.status).toBe(400)
+    expect(passwordAttemptGuard.clear).not.toHaveBeenCalled()
   })
 })

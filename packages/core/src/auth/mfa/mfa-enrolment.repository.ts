@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import type { AttemptLimit } from '../attempt-limit.js'
+
 export type MfaEnrolmentStatus = 'pending' | 'active'
 
 export interface MfaEnrolmentRecord {
@@ -14,10 +16,7 @@ export interface MfaEnrolmentRecord {
   activatedAt: number | null
 }
 
-export interface MfaAttemptLimit {
-  maxAttempts: number
-  windowSeconds: number
-}
+export type MfaAttemptLimit = AttemptLimit
 
 export interface IMfaEnrolmentRepository {
   findByUserId(userId: string): Promise<MfaEnrolmentRecord | null>

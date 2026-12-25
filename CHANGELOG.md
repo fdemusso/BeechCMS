@@ -8,9 +8,18 @@
 - `file` sub-fields in `group` and `repeater` fields, with the same `accept` and `maxSize` rules as a top-level file. Their media is removed from storage when an entry or a seed is purged.
 - The seed builder creates `group` fields and `file` sub-fields. The Entry Editor shows a group as one block of labelled sub-fields with the required sign and each error at its sub-field, and uploads files inside groups and repeater rows. The table summarises a group with the thumbnail and the first text, and an entry template can hold a group.
 
+### Security
+
+- Password sign-in has a durable limit of 10 checks per account per 15 minutes, stored in D1 and shared by every Worker instance. The per-account limit was an in-memory bucket per isolate, so guesses spread over many IPs and isolates got a multiple of the documented budget (#1115). The 11th check answers `429` with `Retry-After`, even with the right password. Unknown addresses are counted the same way, so the `429` does not reveal which accounts exist. Password re-checks in `/api/settings` share the same limit. A correct password or a completed password reset clears it: see [Password attempt window](/reference/security-stack#password-attempt-window).
+
 ### Fixed
 
 - A sub-field added from the seed builder no longer makes saving the seed fail.
+- A file that stops being public (its entry is unpublished or trashed, or its field stops being public) or is deleted is purged from the Cloudflare CDN cache, instead of staying served for up to a year (`max-age=31536000`) (#1133). Set `CF_ZONE_ID` and `CF_API_TOKEN` (Cache Purge only) to enable it: the original and its preset variants are purged by prefix, in batches of 30, queued in D1 and retried on rate limits or failures. See [Who can read a file](/features/media-engine#who-can-read-a-file).
+
+### Upgrade
+
+1. Apply migrations `0052_password_attempts` and `0053_media_purge_pending`. Locally, run `npm run db:migrate:local` (or `pnpm beech db:migrate` in the monorepo). Remotely, run `npx wrangler d1 migrations apply <your-db> --remote`.
 
 ## 0.12.1 — 2026-12-07
 

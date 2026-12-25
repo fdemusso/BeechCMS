@@ -21,6 +21,7 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
   let harness: TestHarness
   let admin: TestClient
   let visitor: TestClient
+  let publishedSeeds = 0
   const bucket = (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET
 
   beforeEach(async () => {
@@ -45,9 +46,29 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
     return key
   }
 
+  /**
+   * Uploads a file and publishes it in a public file field, the only way a file becomes readable without a grant
+   * (who may read a file is covered by media-access.integration.test.ts). The seed accepts any file type, so a PDF
+   * can be published too. Seeds created over HTTP outlive a test, hence one slug per call.
+   */
+  async function uploadPublished(bytes: Uint8Array, name: string, type: string): Promise<string> {
+    const key = await upload(bytes, name, type)
+    const slug = `downloads_${++publishedSeeds}`
+    const seed = await admin.post('/api/seeds', {
+      slug,
+      label: 'Downloads',
+      allowPublicRead: true,
+      branches: [{ alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true }, { alias: 'file', label: 'File', type: 'file' }],
+    })
+    expect(seed.status).toBe(201)
+    const entry = await admin.post(`/api/content/${slug}`, { title: name, slug: 'download', status: 'published', file: `http://localhost/api/media/${key}` })
+    expect(entry.status).toBe(201)
+    return key
+  }
+
   describe('GET /api/media/:key', () => {
     it('without transform parameters serves the original immutably', async () => {
-      const key = await upload(PNG_1X1, 'photo.png', 'image/png')
+      const key = await uploadPublished(PNG_1X1, 'photo.png', 'image/png')
 
       const response = await visitor.get(`/api/media/${key}`)
 
@@ -61,7 +82,7 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
     it('a valid preset without the IMAGES binding passes the original through uncached', async () => {
       // VETO correction 2: an immutable passthrough would pin the untransformed original under
       // the variant URL in every browser that saw it before the IMAGES binding was enabled.
-      const key = await upload(PNG_1X1, 'photo.png', 'image/png')
+      const key = await uploadPublished(PNG_1X1, 'photo.png', 'image/png')
 
       const response = await visitor.get(`/api/media/${key}?preset=card&format=webp`)
 
@@ -74,7 +95,7 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
     })
 
     it('an unknown preset is refused with media_preset_unknown', async () => {
-      const key = await upload(PNG_1X1, 'photo.png', 'image/png')
+      const key = await uploadPublished(PNG_1X1, 'photo.png', 'image/png')
 
       const response = await visitor.get(`/api/media/${key}?preset=nope`)
 
@@ -90,7 +111,7 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
     })
 
     it('a PDF requested with a preset is refused with media_not_transformable', async () => {
-      const key = await upload(PDF_MINIMAL, 'doc.pdf', 'application/pdf')
+      const key = await uploadPublished(PDF_MINIMAL, 'doc.pdf', 'application/pdf')
 
       const response = await visitor.get(`/api/media/${key}?preset=card`)
 
@@ -124,7 +145,7 @@ describe('upload slice — media delivery integration (real R2, no IMAGES bindin
     })
 
     it('an object whose media row was removed stops being served while the bytes remain', async () => {
-      const key = await upload(PNG_1X1, 'photo.png', 'image/png')
+      const key = await uploadPublished(PNG_1X1, 'photo.png', 'image/png')
       await env.DB.prepare('DELETE FROM media_objects WHERE key = ?').bind(key).run()
 
       const response = await visitor.get(`/api/media/${key}`)

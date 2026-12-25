@@ -4,6 +4,7 @@
 
 import type { AutomationAction, ContentRepository, Seed, IIdGenerator, IClock } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
+import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { executeWebhook }      from './webhook.executor'
 import { executeSendMail }     from './send-mail.executor'
 import { executeEditField }    from './edit-field.executor'
@@ -18,6 +19,8 @@ export interface ActionContext {
   seed: Seed
   idGenerator: IIdGenerator
   clock?: IClock
+  /** Grants the media URLs of an outgoing payload at delivery time; absent when no signer is configured. */
+  grantMedia?: DeliveryMediaGrantor
   context: ResolvedContext
   variables: Record<string, unknown>
   // TODO Sprint 8: context will also power evaluateWhen() for per-action when-guards
@@ -26,8 +29,8 @@ export interface ActionContext {
 export async function executeAction(action: AutomationAction, ctx: ActionContext): Promise<void> {
   switch (action.type) {
     case 'set_variable':  return executeSetVariable(action, ctx)
-    case 'webhook':       return executeWebhook(action, ctx.context, ctx.env, ctx.clock)
-    case 'send_mail':     return executeSendMail(action, ctx.context, ctx.env)
+    case 'webhook':       return executeWebhook(action, ctx.context, ctx.env, ctx.clock, ctx.grantMedia)
+    case 'send_mail':     return executeSendMail(action, ctx.context, ctx.env, ctx.grantMedia)
     case 'edit_field':    return executeEditField(action, ctx.entry, ctx.context, ctx.repository, ctx.seed, ctx.idGenerator)
     case 'create_entry':  return executeCreateEntry(action, ctx.entry, ctx.repository, ctx.getSeed, ctx.idGenerator)
     default: {

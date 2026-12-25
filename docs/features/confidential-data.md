@@ -111,3 +111,4 @@ To prevent accidental leakages or bypasses:
 - **Draft Staging Immunity**: Modifying a sensitive or confidential field via the `/draft` endpoint is strictly forbidden (`422 content-sensitive-field-edit`).
 - **Activity Log Masking**: Changes to confidential and hashed fields are recorded with redacted values (`[REDACTED]`) in audit logs.
 - **Public API Redaction**: The Public API automatically strips confidential fields regardless of query parameters.
+- **Files follow their field**: A file stored in an `internal`, `confidential` or `restricted` field, in a field with `public: false`, or in a seed without `allowPublicRead` is private. `GET /api/media/:key` answers `404` for it, and only the short-lived signed URLs the authenticated API returns can open it. See [Who can read a file](/features/media-engine#who-can-read-a-file).

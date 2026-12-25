@@ -51,7 +51,9 @@ export function templateModeBranches(branches: readonly Branch[], showsConfident
       if (isCompositeBranch(branch) && branch.fields) {
         optional.fields = branch.fields.map((sub) => ({ ...sub, requiredOnCreate: false, requiredOnUpdate: false }))
       }
-      return branch.type === "date" ? ({ ...optional, acceptsDateExpression: true } satisfies DateExpressionBranch) : optional
+      if (branch.type !== "date") return optional
+      const dateBranch: DateExpressionBranch = { ...optional, acceptsDateExpression: true }
+      return dateBranch
     })
 }
 

@@ -441,6 +441,9 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
   describe('GET /api/media/:key with native MEDIA_BUCKET binding (issue #307)', () => {
     it('serves media from native MEDIA_BUCKET binding when S3 credentials are not set', async () => {
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind('photos/cat.webp', 'cat.webp', 'image/webp', 19, TEST_USERS[0].id).run()
+      // Only a file a public field references is served without a grant. The scope names no seed, so the
+      // index realignment that runs on the request leaves this fixture row alone.
+      await db.prepare("INSERT INTO media_public_references (object_key, scope, entry_id) VALUES (?, 'seed:flow_fixture', 'entry')").bind('photos/cat.webp').run()
       const mockStorage = new Map<string, { body: Uint8Array; contentType: string }>()
       mockStorage.set('photos/cat.webp', {
         body: new TextEncoder().encode('webp-binary-content'),
@@ -743,6 +746,9 @@ describe('Flow: Media & Assets (presigned URLs)', () => {
       const mockStorage = new Map<string, { body: Uint8Array; contentType: string }>()
       const key = '1700000000-a1b2c3d4-vector_graphic.svg'
       await db.prepare('INSERT INTO media_objects (key, filename, mime_type, size_bytes, uploaded_by) VALUES (?, ?, ?, ?, ?)').bind(key, 'vector_graphic.svg', 'image/svg+xml', 11, TEST_USERS[0].id).run()
+      // Only a file a public field references is served without a grant. The scope names no seed, so the
+      // index realignment that runs on the request leaves this fixture row alone.
+      await db.prepare("INSERT INTO media_public_references (object_key, scope, entry_id) VALUES (?, 'seed:flow_fixture', 'entry')").bind(key).run()
       mockStorage.set(key, {
         body: new TextEncoder().encode('<svg></svg>'),
         contentType: 'image/svg+xml',

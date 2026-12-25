@@ -719,6 +719,8 @@ const webpUrl = media('1717000000-a1b2c3d4-photo.jpg', {
 })
 ```
 
+Any other query on `keyOrUrl` is replaced, except the read grant (`exp`, `sig`) of a private file: the authenticated API returns private file URLs with a grant, and `media()` and `mediaSrcSet()` keep it so the variant stays readable. See [Who can read a file](/features/media-engine#who-can-read-a-file).
+
 ### 2. Generating Responsive `srcset` Attributes (`mediaSrcSet`)
 
 `mediaSrcSet(keyOrUrl, presets, options)` builds an ordered, de-duplicated `srcset` string using scale presets (`w-<width>`):

@@ -17,6 +17,9 @@ import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed
 
 const IMAGE_URL = 'http://localhost/api/media/cover.png'
 
+/** The authenticated API returns every media URL with a short-lived grant; storage keeps the plain URL. */
+const signed = (url: string) => expect.stringMatching(new RegExp(`^${url.replaceAll('.', '\\.')}\\?kid=[^&]+&exp=\\d+&sig=.+$`))
+
 interface ValidationBody {
   type: string
   errors?: Array<{ field: string }>
@@ -53,7 +56,7 @@ describe('content slice — group fields (real D1)', () => {
       expect(id).toMatch(UUID_V4_PATTERN)
       const read = await admin.get(`/api/content/posts/${id}`)
       const body = await read.json<{ data: { cover: { image: string; alt: string; caption: string } } }>()
-      expect(body.data.cover).toEqual({ image: IMAGE_URL, alt: 'A cat', caption: 'Sleeping' })
+      expect(body.data.cover).toEqual({ image: signed(IMAGE_URL), alt: 'A cat', caption: 'Sleeping' })
       const row = await env.DB.prepare('SELECT cover FROM content_posts WHERE id = ?').bind(id).first<{ cover: string }>()
       expect(JSON.parse(row!.cover)).toEqual({ image: IMAGE_URL, alt: 'A cat', caption: 'Sleeping' })
     })
@@ -95,7 +98,7 @@ describe('content slice — group fields (real D1)', () => {
       const { id } = await response.json<{ id: string }>()
       const read = await admin.get(`/api/content/posts/${id}`)
       const body = await read.json<{ data: { gallery: unknown[] } }>()
-      expect(body.data.gallery).toEqual(gallery)
+      expect(body.data.gallery).toEqual(gallery.map((item) => ({ ...item, image: signed(item.image) })))
       const row = await env.DB.prepare('SELECT gallery FROM content_posts WHERE id = ?').bind(id).first<{ gallery: string }>()
       expect(JSON.parse(row!.gallery)).toEqual(gallery)
     })

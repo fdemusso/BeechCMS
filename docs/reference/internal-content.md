@@ -722,6 +722,8 @@ The list answers `200` with an array of `EntryTemplateSummary`. `POST` answers `
 
 Confidential values are applied decrypted. The caller holds `content:read` and `content:create` by construction.
 
+::: v-pre
+
 **Date expressions**
 
 | Token | Resolves to |
@@ -755,6 +757,8 @@ Confidential values are applied decrypted. The caller holds `content:read` and `
 ```json
 { "name": "Weekly report", "values": { "title": "Weekly report {{today}}", "publish_on": "{{today+7}}" } }
 ```
+
+:::
 
 `GET …/prefill` on 2026-03-29, site timezone `Europe/Rome`:
 

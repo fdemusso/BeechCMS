@@ -25,7 +25,6 @@ export interface RetentionSweepDependencies {
   media: DeleteR2ObjectsContext
   /** Keeps files an entry template still references when an entry is purged. */
   entryTemplateRepository: EntryTemplateValuesSource
-  cdnUrl?: string
 }
 
 export interface RetentionSweepResult {
@@ -57,7 +56,7 @@ export async function runRetentionSweep(
   deps: RetentionSweepDependencies,
   nowSeconds: number,
 ): Promise<RetentionSweepResult> {
-  const { repository, siteSettingsRepository, seeds, media, entryTemplateRepository, cdnUrl } = deps
+  const { repository, siteSettingsRepository, seeds, media, entryTemplateRepository } = deps
   const result: RetentionSweepResult = { purged: [], failed: [] }
 
   // No fallback to the default on failure: a transient error must not purge what an admin kept with 0.
@@ -93,9 +92,8 @@ export async function runRetentionSweep(
 
       try {
         const keys = await withoutEntryTemplateMedia(
-          extractMediaKeysFromData(seed, purgedRow, cdnUrl),
+          extractMediaKeysFromData(seed, purgedRow),
           entryTemplateRepository,
-          cdnUrl,
         )
         if (keys.length > 0) await deleteR2Objects(media, keys)
       } catch (error) {

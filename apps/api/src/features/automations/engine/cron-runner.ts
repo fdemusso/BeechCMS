@@ -11,6 +11,7 @@ import type {
   IIdGenerator,
   Seed,
 } from '@beechcms/core'
+import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { cronMatches } from './cron-runner.utils'
 import { findAllEntries } from './entry-pages'
 import { executeAction } from '../executors/index'
@@ -25,6 +26,7 @@ export interface CronRunnerDeps {
   env: Record<string, string | undefined>
   idGenerator: IIdGenerator
   clock?: IClock
+  grantMedia?: DeliveryMediaGrantor
 }
 
 // These actions mutate individual entries and must run once per entry.
@@ -100,6 +102,7 @@ export async function runCronAutomations(
       seed,
       idGenerator: deps.idGenerator,
       clock: deps.clock,
+      grantMedia: deps.grantMedia,
       variables,
     }
 

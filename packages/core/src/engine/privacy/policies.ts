@@ -157,6 +157,16 @@ function maskValue(branch: Branch, value: unknown): unknown {
 const SYSTEM_FIELDS = new Set(['id', 'slug', 'status', 'created_at', 'updated_at', 'version', 'has_pending_draft'])
 
 /**
+ * True when a public (anonymous) caller receives the branch's value, in clear or masked. The single rule behind
+ * {@link filterEntryForActor} for a public actor and behind which stored files are public (`media-access.ts`).
+ */
+export function isBranchVisibleToPublic(branch: Branch): boolean {
+  if (resolveClassification(branch).publicVisibility === 'hidden') return false
+  if (branch.policies?.public === false) return false
+  return branch.policies?.visibility !== 'hidden'
+}
+
+/**
  * Filters entry payload fields based on the caller's {@link ActorContext} and branch classification tier.
  * 
  * Rules:
@@ -203,8 +213,7 @@ export function filterEntryForActor(
 
     // Public actor check
     if (isPublicActor) {
-      if (resolved.publicVisibility === 'hidden') continue
-      if (branch.policies?.public === false) continue
+      if (!isBranchVisibleToPublic(branch)) continue
     } else {
       // Authenticated actor check
       if (resolved.authVisibility === 'hidden') continue

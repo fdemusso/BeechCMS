@@ -141,6 +141,7 @@ Never do this to "rotate" a key that still works, because it removes everyone's 
 
 - An IP limiter and an account limiter both apply, and both are stricter than login. The numbers are in [`POST /auth/mfa/verify`](/reference/auth-endpoints#post-auth-mfa-verify).
 - A durable window allows 5 code checks per account per 15 minutes. Every Worker instance shares it, and so do sign-in, reset and confirmation. A success clears it.
+- The password step before the code has its own durable window of 10 checks per 15 minutes, for every account with or without two-factor. See [Password attempt window](/reference/security-stack#password-attempt-window).
 
 The trade-off: someone who knows the password cannot get in, but can keep the account in that window by sending wrong codes, and so block the real user's code step.
 

@@ -176,7 +176,7 @@ describe('S3Bucket.list', () => {
 })
 
 describe('S3Bucket.getUrl', () => {
-  it('prefers the CDN URL and falls back to the API media route', () => {
+  it('keeps the Worker media path on the CDN origin and falls back to the API media route', () => {
     const withCdn = new S3Bucket({
       endpoint: 'https://e.test',
       accessKeyId: 'a',
@@ -185,7 +185,7 @@ describe('S3Bucket.getUrl', () => {
       baseUrl: 'https://api.example.test/',
       cdnUrl: 'https://cdn.example.test/',
     })
-    expect(withCdn.getUrl('/a b/c.png')).toBe('https://cdn.example.test/a%20b/c.png')
+    expect(withCdn.getUrl('/a b/c.png')).toBe('https://cdn.example.test/api/media/a%20b/c.png')
     expect(bucket.getUrl('a b/c.png')).toBe('https://api.example.test/api/media/a%20b/c.png')
   })
 })
