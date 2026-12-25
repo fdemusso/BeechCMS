@@ -341,7 +341,8 @@ export const WidgetBlock = React.memo(function WidgetBlock({
               maxLength={DASHBOARD_WIDGET_TITLE_MAX}
               value={renameValue}
               placeholder={def ? t(def.labelKey) : widget.type}
-              className="absolute left-4 right-4 top-3.5 h-7 rounded-control bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring/30"
+              // Opaque in both themes (the old title is underneath), and an explicit width: the base input is w-full.
+              className="absolute left-4 top-3.5 h-7 w-[calc(100%-2rem)] rounded-control bg-background px-2 text-sm focus-visible:ring-2 focus-visible:ring-ring/30 dark:bg-background"
               onChange={(e) => setRenameValue(e.target.value)}
               onBlur={commitRename}
               onPointerDown={(e) => e.stopPropagation()}
