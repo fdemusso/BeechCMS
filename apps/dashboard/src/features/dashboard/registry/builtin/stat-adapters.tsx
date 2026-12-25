@@ -141,7 +141,7 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
       )}
       <SwitchField
         label={t("dashboard.builder.config.showTrend")}
-        checked={config.showTrend ?? false}
+        checked={config.showTrend ?? true}
         onChange={(showTrend) => onChange({ ...config, showTrend })}
       />
     </div>

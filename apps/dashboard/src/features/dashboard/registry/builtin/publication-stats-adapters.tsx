@@ -24,7 +24,7 @@ export function PublicationStatsConfigPanel({
   return (
     <VariantSelect
       label={t("dashboard.builder.config.variant")}
-      value={config.variant ?? "trio"}
+      value={config.variant ?? "single"}
       options={PUBLICATION_STATS_VARIANT_OPTIONS}
       onChange={(variant) => onChange({ ...config, variant: variant as "trio" | "single" })}
     />

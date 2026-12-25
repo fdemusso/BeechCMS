@@ -36,7 +36,7 @@ export function PieChartConfigPanel({
       <WindowSelect value={config.window} onChange={(window) => onChange({ ...config, window })} />
       <SwitchField
         label={t("dashboard.builder.config.donut")}
-        checked={config.donut ?? false}
+        checked={config.donut ?? true}
         onChange={(donut) => onChange({ ...config, donut })}
       />
       <NumberField

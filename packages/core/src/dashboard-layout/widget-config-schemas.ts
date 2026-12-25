@@ -19,9 +19,12 @@ const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
 const requiredText = () => z.string().min(1)
 const seedSlug = requiredText().describe('Slug of the content type the widget reads.')
-const timeWindow = z
-  .enum(WIDGET_TIME_WINDOWS)
-  .describe('Only entries created in this period; `all` or absent means every entry.')
+/** Each description names the default the widget renders with, so the catalog never promises another one. */
+const timeWindow = (fallback: (typeof WIDGET_TIME_WINDOWS)[number]) =>
+  z
+    .enum(WIDGET_TIME_WINDOWS)
+    .optional()
+    .describe(`Only entries created in this period; \`all\` means every entry. Default: \`${fallback}\`.`)
 
 export const widgetFormulaSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('count') }),
@@ -48,28 +51,28 @@ export const statWidgetConfigSchema = z.strictObject({
   statKey: z
     .enum(['total', 'visitors', 'traffic', 'storage'])
     .optional()
-    .describe('Site-wide number shown when no content type is set.'),
+    .describe('Site-wide number shown when no content type is set. Default: `total`.'),
   seedSlug: seedSlug.optional(),
   formula: widgetFormulaSchema
     .optional()
     .describe(
-      'What to compute over the content type: `sum`, `avg`, `min`, `max` and `percentageOf` take number fields; `countWhere` takes a plain field (not rich text, JSON, repeater, group or file) and the value to match.',
+      'What to compute over the content type: `sum`, `avg`, `min`, `max` and `percentageOf` take number fields; `countWhere` takes a plain field (not rich text, JSON, repeater, group or file) and the value to match. Default: `count`.',
     ),
-  window: timeWindow.optional(),
+  window: timeWindow('month'),
   label: z.string().max(MAX_STAT_LABEL).optional().describe('Text shown above the number.'),
   icon: z.enum(DASHBOARD_ICON_NAMES).optional().describe('Icon shown on the card.'),
-  showTrend: z.boolean().optional().describe('Show the change against the previous period.'),
+  showTrend: z.boolean().optional().describe('Show the change against the previous period. Default: true.'),
 })
 
 export const chartWidgetConfigSchema = z.strictObject({
   seedSlug,
   formula: chartFormulaSchema
     .optional()
-    .describe('What to plot: `count`, or `sum` / `avg` of a number field.'),
-  window: timeWindow.optional(),
+    .describe('What to plot: `count`, or `sum` / `avg` of a number field. Default: `count`.'),
+  window: timeWindow('month'),
   groupColumn: requiredText()
     .optional()
-    .describe('Date field that buckets the points: `created_at`, `updated_at` or a date field.'),
+    .describe('Date field that buckets the points: `created_at`, `updated_at` or a date field. Default: `created_at`.'),
   color: z
     .string()
     .regex(HEX_COLOR, { error: 'a hex color with 3 or 6 digits, such as #3b82f6' })
@@ -82,9 +85,9 @@ export const pieChartWidgetConfigSchema = z.strictObject({
   column: requiredText().describe(
     'Field whose values make the slices: a system column or a plain field that is not rich text, JSON, repeater, group or file.',
   ),
-  window: timeWindow.optional(),
-  donut: z.boolean().optional().describe('Draw a ring instead of a full circle.'),
-  limit: z.number().int().min(1).max(MAX_PIE_WIDGET_SLICES).optional().describe('Maximum number of slices.'),
+  window: timeWindow('all'),
+  donut: z.boolean().optional().describe('Draw a ring instead of a full circle. Default: true.'),
+  limit: z.number().int().min(1).max(MAX_PIE_WIDGET_SLICES).optional().describe('Maximum number of slices. Default: 8.'),
 })
 
 export const dataTableWidgetConfigSchema = z.strictObject({
@@ -94,36 +97,36 @@ export const dataTableWidgetConfigSchema = z.strictObject({
     .min(1)
     .max(MAX_TABLE_WIDGET_COLUMNS)
     .optional()
-    .describe('Field aliases to show, in order; system columns are not allowed.'),
-  pageSize: z.number().int().min(1).max(MAX_TABLE_WIDGET_PAGE_SIZE).optional().describe('Rows per page.'),
-  orderByColumn: requiredText().optional().describe('System column or sortable field that orders the rows.'),
-  orderDirection: z.enum(['ASC', 'DESC']).optional().describe('Sort direction.'),
+    .describe('Field aliases to show, in order; system columns are not allowed. Default: the first four visible fields.'),
+  pageSize: z.number().int().min(1).max(MAX_TABLE_WIDGET_PAGE_SIZE).optional().describe('Rows per page. Default: 5.'),
+  orderByColumn: requiredText().optional().describe('System column or sortable field that orders the rows. Default: `created_at`.'),
+  orderDirection: z.enum(['ASC', 'DESC']).optional().describe('Sort direction. Default: `ASC`.'),
 })
 
 export const textWidgetConfigSchema = z.strictObject({
   content: z.string().describe('Text to show; may be empty.'),
-  align: z.enum(['left', 'center']).optional().describe('Text alignment.'),
+  align: z.enum(['left', 'center']).optional().describe('Text alignment. Default: `left`.'),
 })
 
-const variantOf = <const T extends [string, ...string[]]>(values: T) =>
-  z.enum(values).optional().describe('Layout of the card.')
+const variantOf = <const T extends [string, ...string[]]>(values: T, fallback: T[number]) =>
+  z.enum(values).optional().describe(`Layout of the card. Default: \`${fallback}\`.`)
 
-export const recentContentWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['list', 'cards']) })
-export const pendingDraftsWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['counter', 'list']) })
-export const publicationStatsWidgetConfigSchema = z.strictObject({ variant: variantOf(['trio', 'single']) })
-export const quickDraftWidgetConfigSchema = z.strictObject({ variant: variantOf(['minimal', 'expanded']) })
-export const setupChecklistWidgetConfigSchema = z.strictObject({ variant: variantOf(['full', 'compact']) })
+export const recentContentWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['list', 'cards'], 'list') })
+export const pendingDraftsWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['counter', 'list'], 'list') })
+export const publicationStatsWidgetConfigSchema = z.strictObject({ variant: variantOf(['trio', 'single'], 'single') })
+export const quickDraftWidgetConfigSchema = z.strictObject({ variant: variantOf(['minimal', 'expanded'], 'minimal') })
+export const setupChecklistWidgetConfigSchema = z.strictObject({ variant: variantOf(['full', 'compact'], 'full') })
 export const emptyWidgetConfigSchema = z.strictObject({})
 
 export const activityFeedWidgetConfigSchema = z.strictObject({
   seedSlug,
-  variant: variantOf(['feed', 'compact']),
+  variant: variantOf(['feed', 'compact'], 'feed'),
   limit: z.number().int().positive().optional().describe('Maximum number of rows.'),
 })
-export const mediaGalleryWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['grid', 'unused']) })
-export const siteStatusWidgetConfigSchema = z.strictObject({ variant: variantOf(['badge', 'pill-row']) })
+export const mediaGalleryWidgetConfigSchema = z.strictObject({ seedSlug, variant: variantOf(['grid', 'unused'], 'grid') })
+export const siteStatusWidgetConfigSchema = z.strictObject({ variant: variantOf(['badge', 'pill-row'], 'badge') })
 export const storageWidgetConfigSchema = z.strictObject({
-  variant: variantOf(['bar', 'gauge']),
+  variant: variantOf(['bar', 'gauge'], 'bar'),
   totalBytes: z.number().positive().optional().describe('Storage quota in bytes.'),
 })
 

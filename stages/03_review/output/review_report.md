@@ -8,10 +8,11 @@ None open. Found and fixed during the review:
 1. `builder/ghosts/archetypes.tsx`: the previews of the number and text widgets ignored the status badge, so a broken number widget looked healthy in the builder. Both show it now, and a test covers every available widget type.
 2. `lib/widget-config-messages.ts` and the five locales: a wrong value was shown with JSON quotes and the suggestion with typographic ones. Both use the quotes of the language.
 3. `widget-config-check.ts`: an empty text option answered "at least 1 characters". It now says "a non-empty string".
+4. `widget-config-schemas.ts`: the catalog said an absent `window` means every entry, while the number and the charts use a month. Every description now names the default the widget renders with, and three controls in the settings sheet that showed another default follow it.
 
 ## Non-blocking
-4. The table's "columns" text field cannot hold a typed comma (older defect). Moved to sprint 2, together with the system columns missing from the "group by" and "order by" pickers and the two "Title" fields of the number widget.
-5. `apps/api/src/shared/db/fixtures/demo-data.fixtures.ts:11` reads the clock when the module loads, and in the Worker that gives 1970: demo dates show December 1969. Older defect, outside this sprint.
+5. The table's "columns" text field cannot hold a typed comma (older defect). Moved to sprint 2, together with the system columns missing from the "group by" and "order by" pickers and the two "Title" fields of the number widget.
+6. `apps/api/src/shared/db/fixtures/demo-data.fixtures.ts:11` reads the clock when the module loads, and in the Worker that gives 1970: demo dates show December 1969. Older defect, outside this sprint.
 
 # Verification Evidence
 - Real instance, using the servers of the e2e harness (Worker with local D1, built dashboard, Edge) and the demo data:
