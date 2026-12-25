@@ -17,7 +17,12 @@ import { useStorageStats } from "../hooks/use-settings"
 import { StorageTab } from "./storage-tab"
 import type { StorageStats } from "../types/settings.types"
 
-const meter: StorageStats = { totalBytes: 510, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 51 }
+const meter: StorageStats = {
+  totalBytes: 510,
+  limitBytes: 10 * 1024 * 1024 * 1024,
+  fileCount: 51,
+  mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null },
+}
 
 function renderTab() {
   return render(
@@ -32,6 +37,33 @@ describe("StorageTab", () => {
     vi.clearAllMocks()
     state.permissions = new Set(["media:read"])
     vi.mocked(useStorageStats).mockReturnValue({ data: meter, isLoading: false, isError: false } as ReturnType<typeof useStorageStats>)
+  })
+
+  it("alerts that private files are publicly reachable, naming the file the check used", () => {
+    vi.mocked(useStorageStats).mockReturnValue({
+      data: { ...meter, mediaExposure: { state: "exposed", reason: "cdn-serves-private-file", probedKey: "media/id-card.pdf", cause: "c", remediation: "r" } },
+      isLoading: false,
+      isError: false,
+    } as ReturnType<typeof useStorageStats>)
+
+    renderTab()
+
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent("Private files are publicly reachable")
+    expect(alert).toHaveTextContent("media/id-card.pdf")
+    expect(alert).toHaveTextContent("Point the CDN origin at the BeechCMS Worker")
+  })
+
+  it.each(["unknown", "not_exposed"] as const)("shows no exposure alert when the state is %s", (state) => {
+    vi.mocked(useStorageStats).mockReturnValue({
+      data: { ...meter, mediaExposure: { ...meter.mediaExposure, state } },
+      isLoading: false,
+      isError: false,
+    } as ReturnType<typeof useStorageStats>)
+
+    renderTab()
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("links Review unused files to /media-library?unused=true for a media:read holder", () => {

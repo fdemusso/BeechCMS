@@ -10,10 +10,10 @@
 
 ### changePasswordAndRevokeSessions()
 
-> **changePasswordAndRevokeSessions**(`userId`, `newPasswordHash`, `nowTimestamp`): `Promise`&lt;`void`&gt;
+> **changePasswordAndRevokeSessions**(`userId`, `newPasswordHash`, `nowTimestamp`, `keepSessionTokenHash`): `Promise`&lt;`void`&gt;
 
-Replaces the password hash and revokes every active refresh token of the user in one
-atomic write, so a password change can never leave old sessions valid.
+Stores the new hash and revokes every refresh token of the user except the one whose hash is
+`keepSessionTokenHash` (null revokes all), in one atomic batch.
 
 #### Parameters
 
@@ -28,6 +28,10 @@ atomic write, so a password change can never leave old sessions valid.
 ##### nowTimestamp
 
 `number`
+
+##### keepSessionTokenHash
+
+`string` \| `null`
 
 #### Returns
 

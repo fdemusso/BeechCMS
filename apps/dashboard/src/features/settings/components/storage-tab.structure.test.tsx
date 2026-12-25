@@ -14,6 +14,7 @@ const stats: StorageStats = {
   totalBytes: 5 * GB, // half of the 10 GB allowance
   limitBytes: 10 * GB,
   fileCount: 8,
+  mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null },
 }
 
 vi.mock("../hooks/use-settings", () => ({

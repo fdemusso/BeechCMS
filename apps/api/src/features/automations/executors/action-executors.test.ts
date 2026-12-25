@@ -231,6 +231,22 @@ describe('edit_field executor', () => {
     expect(ctx.repository.update).not.toHaveBeenCalled()
   })
 
+  it.each(['group', 'repeater'] as const)('rejects a %s with localized sub-fields and never writes', async (type) => {
+    const ctx = makeCtx({
+      entry: { id: 'entry-1' },
+      seed: {
+        slug: 'posts',
+        branches: [{
+          id: 'br_cover', alias: 'cover', label: 'Cover', type,
+          fields: [{ id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', localized: true }],
+        }],
+      } as unknown as Seed,
+    })
+
+    await expect(executeAction({ type: 'edit_field', field: 'cover', value: 'x' }, ctx)).rejects.toThrow(/localized sub-fields/)
+    expect(ctx.repository.update).not.toHaveBeenCalled()
+  })
+
   it('rejects dangerous richtext content instead of writing it raw', async () => {
     const ctx = makeCtx({
       entry: { id: 'entry-1' },

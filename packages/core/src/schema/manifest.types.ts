@@ -25,7 +25,7 @@ export const MANIFEST_VERSION = 1
  * collide with the ids the engine already minted. It is filled in by `manifestToSeeds()` purely so
  * validation has a complete `Seed`; the AUTHORITATIVE assignment happens at plan/apply time, where
  * `normalizeCandidate()` preserves the stored id by alias match before minting a new one.
- * `fields` is recursive for `repeater` sub-fields, which carry the same rule.
+ * `fields` is recursive for `repeater` and `group` sub-fields, which carry the same rule.
  */
 export type ManifestBranch = Omit<Branch, 'id' | 'fields'> & {
   id?: string

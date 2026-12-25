@@ -20,7 +20,7 @@ The response-shape-bearing subset of a `Branch`.
 
 > `optional` **fields?**: `ContractBranch`[]
 
-Repeater sub-fields, same projection, recursively.
+Repeater and group sub-fields, same projection, recursively.
 
 ***
 

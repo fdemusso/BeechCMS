@@ -30,7 +30,7 @@ import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed
 const bucket = (env as unknown as { MEDIA_BUCKET: R2Bucket }).MEDIA_BUCKET
 const UNUSED_FILES = '/api/media-library/files?unused=true'
 const CONTROL_KEY = 'unreferenced-control.png'
-const CDN_URL = 'https://cdn.example.com/media'
+const CDN_URL = 'https://cdn.example.com'
 const PRIVACY_MASTER_KEY = 'test-master-key-32-chars-long!!'
 
 // The canonical set has no repeater or confidential file field, so the suite declares its own.
@@ -158,6 +158,15 @@ describe('media-library slice — unused sources (real D1)', () => {
       await expectOnlyControlUnused(response)
     })
 
+    it('leaves out a file referenced only inside a group field', async () => {
+      await trackWithControl('group-cover.png')
+      await createEntryWith(admin, 'posts', { title: 'Holder', cover: { image: localMediaUrl('group-cover.png'), alt: 'Alt' } })
+
+      const response = await admin.get(UNUSED_FILES)
+
+      await expectOnlyControlUnused(response)
+    })
+
     it('leaves out a file referenced only by an entry of a soft-deleted seed', async () => {
       // The old scan listed active seeds only, so a soft-deleted seed's file showed as unused and could be deleted for good.
       await trackWithControl('archived-entry.png')
@@ -172,9 +181,9 @@ describe('media-library slice — unused sources (real D1)', () => {
     })
 
     it('leaves out a file referenced only in CDN form', async () => {
-      // The old matcher only recognised `/api/media/` URLs, so a reference written with `MEDIA_CDN_URL` showed its file as unused.
+      // The CDN fronts the Worker route: another origin in front of `/api/media/` is still a reference.
       await trackWithControl('cdn-form.png')
-      await createEntryWith(admin, 'posts', { title: 'Holder', image: `${CDN_URL}/cdn-form.png` })
+      await createEntryWith(admin, 'posts', { title: 'Holder', image: `${CDN_URL}/api/media/cdn-form.png` })
 
       const response = await admin.get(UNUSED_FILES)
 

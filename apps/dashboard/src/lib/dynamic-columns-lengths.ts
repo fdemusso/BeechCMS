@@ -4,6 +4,7 @@
 
 import type { Seed } from "@beechcms/core"
 import type { ContentEntry } from "./dynamic-columns"
+import { groupSummaryText } from "./group-summary"
 
 /** Minimum character length threshold for dynamic cell truncation. */
 const MIN_TRUNCATE_LENGTH = 20
@@ -11,16 +12,14 @@ const MIN_TRUNCATE_LENGTH = 20
 const MAX_TRUNCATE_LENGTH = 60
 
 /**
- * Computes the maximum string content length across a preview page of rows to set truncation thresholds.
+ * Computes the maximum string content length across a preview page of cells to set truncation thresholds.
  *
- * @param firstPage - List of entries in the first page layout.
- * @param alias - The field alias to check.
+ * @param cellValues - The values the column shows on the first page.
  * @returns An integer representing the target truncation length.
  */
-function computeMaxStringLength(firstPage: ContentEntry[], alias: string): number {
+function computeMaxStringLength(cellValues: readonly unknown[]): number {
   let max = 0
-  for (const row of firstPage) {
-    const cellValue = row.data[alias]
+  for (const cellValue of cellValues) {
     if (cellValue == null) continue
     const textLength = String(cellValue).length
     if (textLength > max) max = textLength
@@ -107,8 +106,11 @@ function computeMaxLengthForBranch(
 ): number | null {
   if (branch.type === "number") return computeMaxFractionDigits(firstPage, branch.alias)
   if (branch.type === "json") return computeMaxJsonLength(firstPage, branch.alias)
-  if (branch.type === "text") return computeMaxStringLength(firstPage, branch.alias)
-  return computeMaxStringLength(firstPage, branch.alias)
+  const cellValues = firstPage.map((row) => row.data[branch.alias])
+  if (branch.type === "group") {
+    return computeMaxStringLength(cellValues.map((value) => groupSummaryText(branch.fields ?? [], value)))
+  }
+  return computeMaxStringLength(cellValues)
 }
 
 /**

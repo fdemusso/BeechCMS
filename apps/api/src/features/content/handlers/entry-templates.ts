@@ -92,10 +92,12 @@ async function canReadConfidential(context: AppContext, slug: string): Promise<b
   return hasPermission(permissions, 'content:read', slug) && hasPermission(permissions, 'content:create', slug)
 }
 
-// Not `Response`: an untyped response in a handler's return type empties the route's output in `AppType`.
+/** Kept as the problem helpers' own inferred types: a plain `Response` here would empty the route's `AppType` output. */
+type PreparedProblem = ReturnType<typeof publicProblem> | ReturnType<typeof contentValidationProblem>
+
 type PreparedValues =
   | { ok: true; stored: StoredEntryTemplateValues }
-  | { ok: false; response: ReturnType<typeof publicProblem> | ReturnType<typeof contentValidationProblem> }
+  | { ok: false; response: PreparedProblem }
 
 /** The instant and zone every date expression of one request resolves against. */
 async function expressionClock(context: AppContext): Promise<DateExpressionClock> {

@@ -8,7 +8,8 @@
 
 > **media**(`keyOrUrl`, `options`): `string`
 
-Canonical URL of a preset variant. Existing query and hash on `keyOrUrl` are discarded.
+Canonical URL of a preset variant. The existing query and hash on `keyOrUrl` are discarded, except the read
+grant of a private file (`kid`, `exp`, `sig`), which is kept so the variant stays readable.
 
 ## Parameters
 

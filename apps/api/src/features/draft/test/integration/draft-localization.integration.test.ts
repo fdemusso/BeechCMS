@@ -15,6 +15,11 @@ import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
 const SLUG = 'loc_draft'
+const IMAGE = 'https://example.com/a.png'
+const SUB_FIELDS = [
+  { alias: 'image', label: 'Image', type: 'file' },
+  { alias: 'alt', label: 'Alt', type: 'text', localized: true },
+]
 
 describe('draft slice — localization (real D1)', () => {
   let harness: TestHarness
@@ -35,7 +40,11 @@ describe('draft slice — localization (real D1)', () => {
       slug: SLUG,
       label: SLUG,
       allowDrafts: true,
-      branches: [{ alias: 'title', label: 'Title', type: 'text', localized: true, requiredOnCreate: true }],
+      branches: [
+        { alias: 'title', label: 'Title', type: 'text', localized: true, requiredOnCreate: true },
+        { alias: 'cover', label: 'Cover', type: 'group', fields: SUB_FIELDS },
+        { alias: 'gallery', label: 'Gallery', type: 'repeater', fields: SUB_FIELDS },
+      ],
     })
     if (createdSeed.status !== 201) {
       throw new Error(`failed to provision seed '${SLUG}': ${createdSeed.status} ${JSON.stringify(await createdSeed.json())}`)
@@ -160,6 +169,58 @@ describe('draft slice — localization (real D1)', () => {
 
       expect(response.status).toBe(200)
       expect(await rawLiveTitle('scarpa3')).toEqual({ it: 'Scarpa', en: 'Shoe' })
+    })
+  })
+
+  describe('localized sub-fields', () => {
+    async function createPublished(entrySlug: string): Promise<string> {
+      const created = await admin.post(`/api/content/${SLUG}`, {
+        title: 'Scarpa',
+        slug: entrySlug,
+        status: 'published',
+        cover: { image: IMAGE, alt: { it: 'Scarpa', de: 'Schuh' } },
+        gallery: [{ _id: 'a', image: IMAGE, alt: { it: 'Uno', en: 'One' } }],
+      })
+      expect(created.status).toBe(201) // precondition
+      return (await created.json<{ id: string }>()).id
+    }
+
+    async function coverOf(table: string, idColumn: 'id' | 'entry_id', id: string): Promise<unknown> {
+      const row = await harness.db.prepare(`SELECT cover FROM ${table} WHERE ${idColumn} = ?`).bind(id).first<{ cover: string | null }>()
+      return row?.cover == null ? null : JSON.parse(row.cover)
+    }
+
+    it('drafts one translation on top of the published group', async () => {
+      const id = await createPublished('sub-draft')
+
+      const response = await admin.put(`/api/content/${SLUG}/${id}/draft`, { cover: { image: IMAGE, alt: { en: 'Shoe' } } })
+
+      expect(response.status).toBe(200)
+      expect(await coverOf(`content_${SLUG}_drafts`, 'entry_id', id)).toEqual({ image: IMAGE, alt: { it: 'Scarpa', de: 'Schuh', en: 'Shoe' } })
+      expect(await coverOf(`content_${SLUG}`, 'id', id)).toEqual({ image: IMAGE, alt: { it: 'Scarpa', de: 'Schuh' } })
+    })
+
+    it('publishes the draft with every translation of the group', async () => {
+      const id = await createPublished('sub-publish')
+      const draft = await admin.put(`/api/content/${SLUG}/${id}/draft`, { cover: { image: IMAGE, alt: { en: 'Shoe' } } })
+      expect(draft.status).toBe(200) // precondition
+
+      const response = await admin.post(`/api/content/${SLUG}/${id}/draft/publish`)
+
+      expect(response.status).toBe(200)
+      expect(await coverOf(`content_${SLUG}`, 'id', id)).toEqual({ image: IMAGE, alt: { it: 'Scarpa', de: 'Schuh', en: 'Shoe' } })
+    })
+
+    it('answers 400 for rows without _id that would lose translations and drafts nothing', async () => {
+      const id = await createPublished('sub-ambiguous')
+
+      const response = await admin.put(`/api/content/${SLUG}/${id}/draft`, { gallery: [{ image: IMAGE, alt: 'Uno' }] })
+
+      expect(response.status).toBe(400)
+      const { errors } = await response.json<{ errors: { field: string }[] }>()
+      expect(errors.map((error) => error.field)).toContain('gallery[0]._id')
+      const count = await harness.db.prepare(`SELECT COUNT(*) AS n FROM content_${SLUG}_drafts WHERE entry_id = ?`).bind(id).first<{ n: number }>()
+      expect(count?.n).toBe(0)
     })
   })
 

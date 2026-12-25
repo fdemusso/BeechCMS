@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { D1Database } from '@cloudflare/workers-types'
-import { parseStoredEntryTemplateValues, resolveClassification } from '@beechcms/core'
+import { MEDIA_CARRYING_BRANCH_TYPES, parseStoredEntryTemplateValues, resolveClassification } from '@beechcms/core'
 import type {
   Branch,
   IMediaUsageRepository,
@@ -13,7 +13,7 @@ import type {
   MediaUsageIndex,
   Seed,
 } from '@beechcms/core'
-import { extractMediaKeysFromValue, MEDIA_BEARING_BRANCH_TYPES } from '../../utils/media-utils'
+import { extractMediaKeysFromValue } from '../../utils/media-utils'
 
 type ColumnRow = Record<string, string | null>
 
@@ -35,7 +35,6 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     private readonly db: D1Database,
     private readonly seeds: Pick<ISeedRepository, 'listAll'>,
     private readonly privacy: IPrivacyService,
-    private readonly cdnUrl?: string,
   ) {}
 
   async scan(): Promise<MediaUsageIndex> {
@@ -49,7 +48,7 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     for (const record of await this.seeds.listAll()) {
       // Restricted values are hashes: no URL can be recovered from them and nothing resolves a file through them.
       const scannedBranches = record.definition.branches.filter(
-        branch => MEDIA_BEARING_BRANCH_TYPES.has(branch.type) && resolveClassification(branch).storage !== 'hash',
+        branch => MEDIA_CARRYING_BRANCH_TYPES.has(branch.type) && resolveClassification(branch).storage !== 'hash',
       )
       if (scannedBranches.length === 0) continue
 
@@ -133,7 +132,7 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
 
       // Plaintext passes through decrypt unchanged; a missing key or bad ciphertext throws and rejects the scan.
       const value = resolveClassification(branch).storage === 'encrypt' ? await this.privacy.decrypt(stored) : stored
-      for (const key of extractMediaKeysFromValue(value, this.cdnUrl)) {
+      for (const key of extractMediaKeysFromValue(value)) {
         const aliases = into.get(key)
         if (aliases) aliases.add(branch.alias)
         else into.set(key, new Set([branch.alias]))
@@ -149,7 +148,7 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
       const stored = parseStoredEntryTemplateValues(JSON.parse(String(row.field_values)))
       for (const envelope of Object.values(stored)) {
         const value = 'enc' in envelope ? (JSON.parse(await this.privacy.decrypt(envelope.enc)) as unknown) : envelope.v
-        for (const key of extractMediaKeysFromValue(value, this.cdnUrl)) keys.add(key)
+        for (const key of extractMediaKeysFromValue(value)) keys.add(key)
       }
       for (const key of keys) {
         addReference(key, { kind: 'entry_template', seedSlug: String(row.seed_slug), templateId: String(row.id) })
@@ -162,7 +161,7 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     // so `users` is scanned unconditionally rather than through the seed loop.
     const avatarRows = await this.readRows('SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL')
     for (const row of avatarRows) {
-      for (const key of extractMediaKeysFromValue(row.avatar_url, this.cdnUrl)) {
+      for (const key of extractMediaKeysFromValue(row.avatar_url)) {
         addReference(key, { kind: 'avatar', userId: String(row.id) })
       }
     }

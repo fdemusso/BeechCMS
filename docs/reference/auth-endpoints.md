@@ -28,14 +28,14 @@ Content-Type: application/json
 | `200` | Password correct and the account has an active second factor | `{ "mfaRequired": true, "challenge": "eyJ...", "expiresIn": "5m" }` |
 | `400` | Malformed body / missing fields / validation failure | `{ "error": "Invalid request" }` |
 | `401` | Wrong credentials or user not found | `{ "error": "Invalid credentials" }` |
-| `429` | Rate limit exceeded | `{ "error": "Too many requests" }` (includes `Retry-After` header) |
+| `429` | Rate limit or password attempt window exceeded, even with the right password | `{ "error": "Too many requests" }` (includes `Retry-After` header) |
 | `500` | Internal error | `{ "error": "An error occurred" }` |
 
 **Headers on a session 200:** `Set-Cookie: refresh_token=<uuid>; HttpOnly; SameSite=Strict; Max-Age=604800; Path=/auth; Secure`
 
 **Challenge 200:** no cookie is set and no session exists. The challenge grants nothing by itself: it must be sent to [`POST /auth/mfa/verify`](#post-authmfaverify) with a fresh code within 5 minutes.
 
-**Rate limiting:** Protected by Dual-Key Token Bucket rate limiting — an IP limiter (capacity 10, refill 0.2/s) and an Account limiter by normalized email (capacity 5, refill 0.1/s).
+**Rate limiting:** a durable [password attempt window](/reference/security-stack#password-attempt-window) of 10 checks per normalized email per 15 minutes, shared by every Worker instance and by password re-checks in `/api/settings`. It counts unknown addresses too, and a correct password clears it. In front of it, per-isolate token buckets: an IP limiter (capacity 10, refill 0.2/s) and an account limiter by normalized email (capacity 5, refill 0.1/s).
 
 ---
 
@@ -187,6 +187,7 @@ Content-Type: application/json
   1. Marks the reset token as used (`passwordResetTokenRepository.markUsed`).
   2. Updates `users.password_hash` with a fresh bcrypt hash.
   3. Revokes all active refresh tokens for the user (`sessionRepository.revokeAllForUser`), terminating all active sessions.
+- Clears the account's [password attempt window](/reference/security-stack#password-attempt-window), so a user locked out by someone else's wrong passwords can sign in at once with the new one.
 - Dispatches a "password changed" security notification email via `waitUntil`.
 - Password length must be 8–128 characters, and must not exceed 72 bytes UTF-8 encoded.
 - Rate limited via Token Bucket: capacity 5, refill 0.1/s.
@@ -234,7 +235,7 @@ Every refused strong re-authentication answers `403`, `429` or `503`, never `401
 | `mfa-code-required` | `403` | The enrolment is active and `code` is missing |
 | `reauth-required` | `403` | No open confirmation window |
 | `session-required` | `403` | The token carries no active session |
-| `rate-limited` | `429` | Too many attempts (includes `Retry-After`) |
+| `rate-limited` | `429` | Too many attempts, including a full [password attempt window](/reference/security-stack#password-attempt-window), which sign-in shares (includes `Retry-After`) |
 | `mfa-unavailable` | `503` | `MFA_ENCRYPTION_KEY` is missing or the stored secret cannot be read |
 | `mfa-not-configured` | `503` | `MFA_ENCRYPTION_KEY` is missing (enrolment cannot start) |
 | `mfa-already-active` | `409` | An active enrolment exists |

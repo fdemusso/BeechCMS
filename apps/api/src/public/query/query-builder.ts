@@ -151,6 +151,7 @@ function mapBranchToFilterType(type: BranchType): FilterType {
     case 'json':
       return 'json'
     case 'repeater':
+    case 'group':
       return 'repeater'
     case 'tags':
       return 'tags'

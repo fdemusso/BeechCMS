@@ -155,6 +155,47 @@ describe('media-library slice — usage (real D1)', () => {
       expect(report.sources).toMatchObject([{ kind: 'entry', entryId, state: 'trash' }])
     })
 
+    it.each([
+      { field: 'a group', key: 'in-group.png', value: { cover: { image: localMediaUrl('in-group.png'), alt: 'Alt' } }, fields: [{ alias: 'cover', label: 'Cover' }] },
+      { field: 'a repeater row', key: 'in-row.png', value: { gallery: [{ image: localMediaUrl('in-row.png') }] }, fields: [{ alias: 'gallery', label: 'Gallery' }] },
+    ])('reports a file held only inside $field, naming that field', async ({ key, value, fields }) => {
+      await grantCustomRole(env.DB, CANONICAL_USERS.editor.id, ['content:read'])
+      await trackMediaFile(env.DB, { key })
+      const entryId = await createEntryWith(admin, 'posts', { title: 'Holder', ...value })
+
+      const response = await readUsage(key)
+
+      expect(response.status).toBe(200)
+      const report = await response.json<MediaUsageReport>()
+      expect(report.sources).toMatchObject([{ kind: 'entry', entryId, title: 'Holder', fields, state: 'live' }])
+    })
+
+    it('reports state draft for a file held only by the group of a draft', async () => {
+      await grantCustomRole(env.DB, CANONICAL_USERS.editor.id, ['content:read'])
+      await trackMediaFile(env.DB, { key: 'draft-group.png' })
+      const entryId = await createEntryWith(admin, 'posts', { title: 'Has draft' })
+      await saveDraftWith(admin, 'posts', entryId, { cover: { image: localMediaUrl('draft-group.png'), alt: 'Alt' } })
+
+      const response = await readUsage('draft-group.png')
+
+      expect(response.status).toBe(200)
+      const report = await response.json<MediaUsageReport>()
+      expect(report.sources).toMatchObject([{ kind: 'entry', entryId, fields: [{ alias: 'cover' }], state: 'draft' }])
+    })
+
+    it('reports state trash for a file held by the group of a trashed entry', async () => {
+      await grantCustomRole(env.DB, CANONICAL_USERS.editor.id, ['content:read'])
+      await trackMediaFile(env.DB, { key: 'trashed-group.png' })
+      const entryId = await createEntryWith(admin, 'posts', { title: 'Soon trashed', cover: { image: localMediaUrl('trashed-group.png'), alt: 'Alt' } })
+      await admin.delete(`/api/content/posts/${entryId}`)
+
+      const response = await readUsage('trashed-group.png')
+
+      expect(response.status).toBe(200)
+      const report = await response.json<MediaUsageReport>()
+      expect(report.sources).toMatchObject([{ kind: 'entry', entryId, fields: [{ alias: 'cover' }], state: 'trash' }])
+    })
+
     it('reports an entry template line with the template name', async () => {
       await grantCustomRole(env.DB, CANONICAL_USERS.editor.id, ['content:read'])
       await trackMediaFile(env.DB, { key: 'template.png' })

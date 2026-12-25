@@ -315,6 +315,10 @@ const names = (all.data as unknown as { name: Record<string, string> } | null)?.
 // { it: 'Scarpa da trail', en: 'Trail shoe' }
 ```
 
+**Repeater rows.** Every row of a `repeater` field has an `_id`; send it back on `update()` to keep the row's identity. Regenerate your types to see `_id` on the row type.
+
+**Groups and repeaters.** Localized sub-fields are flattened with the rest, and `update()` merges them per language, pairing repeater rows by `_id`. Under `.lang('all')` they are dictionaries inside the group or row, so cast there too.
+
 **Writing translations.** `create()` and `update()` accept a plain value (stored as the default-locale translation) or a dictionary for each localized field. Writes merge: locales you do not name are kept, and `{ fr: null }` clears one locale. `update()` has no `.lang()`; pass `Accept-Language` in `RequestOptions.headers` to choose the language of the echoed `data`. With a generated registry, cast the dictionary input, since the row types model the single-language shape:
 
 ```typescript
@@ -718,6 +722,8 @@ const webpUrl = media('1717000000-a1b2c3d4-photo.jpg', {
   quality: 'high',
 })
 ```
+
+Any other query on `keyOrUrl` is replaced, except the read grant (`exp`, `sig`) of a private file: the authenticated API returns private file URLs with a grant, and `media()` and `mediaSrcSet()` keep it so the variant stays readable. See [Who can read a file](/features/media-engine#who-can-read-a-file).
 
 ### 2. Generating Responsive `srcset` Attributes (`mediaSrcSet`)
 

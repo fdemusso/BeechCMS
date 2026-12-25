@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { BeechBucket, MediaDeleteFailure, MediaObject, MediaRepository, SystemStatsRepository } from '@beechcms/core'
+import type { BeechBucket, IMediaPurgeQueue, MediaDeleteFailure, MediaObject, MediaRepository, SystemStatsRepository } from '@beechcms/core'
 
 /**
  * Context dependencies required to execute media deletion operations.
@@ -16,6 +16,8 @@ export interface DeleteR2ObjectsContext {
     mediaRepository: MediaRepository
     /** System statistics repository used to decrement cumulative storage usage. */
     systemStatsRepository: SystemStatsRepository
+    /** Queue that gets the deleted file's cached copies purged from the CDN. */
+    mediaPurgeQueue: IMediaPurgeQueue
   }
 }
 
@@ -32,9 +34,10 @@ export type MediaObjectDeleteOutcome =
  * 1. Looks up the media record in `mediaRepository` to obtain file size and ensure the key is tracked.
  *    A rejected lookup is `lookup`, a missing record is `not_tracked`; the bucket is not touched.
  * 2. Deletes the physical binary object from the storage `bucket`. A failure is `storage`: row and counter stay.
- * 3. Untracks the media record and decrements cumulative storage. A failure is `tracking` (data drift).
+ * 3. Queues the CDN purge of the key. A failure is `cache_purge`: row and counter stay, so a retry queues it again.
+ * 4. Untracks the media record and decrements cumulative storage. A failure is `tracking` (data drift).
  *
- * @param context - Context object holding `bucket`, `mediaRepository`, and `systemStatsRepository` in `context.var`.
+ * @param context - Context object holding `bucket`, `mediaRepository`, `systemStatsRepository` and `mediaPurgeQueue` in `context.var`.
  * @param objectKeys - Media storage object keys to delete.
  * @returns One outcome per unique key.
  */
@@ -42,7 +45,7 @@ export async function deleteMediaObjects(
   context: DeleteR2ObjectsContext,
   objectKeys: readonly string[]
 ): Promise<MediaObjectDeleteOutcome[]> {
-  const { bucket, mediaRepository, systemStatsRepository } = context.var
+  const { bucket, mediaRepository, systemStatsRepository, mediaPurgeQueue } = context.var
   const uniqueKeys = [...new Set(objectKeys)]
 
   return Promise.all(
@@ -70,6 +73,14 @@ export async function deleteMediaObjects(
         return { key: objectKey, status: 'failed', reason: 'storage', detail }
       }
 
+      // Queued before untracking: a refused purge keeps the row, so a retry finds the key again.
+      try {
+        await mediaPurgeQueue.enqueue([objectKey], 'deleted')
+      } catch (enqueueError) {
+        console.warn(`Failed to queue the cache purge of media object: ${objectKey}`, enqueueError)
+        return { key: objectKey, status: 'failed', reason: 'cache_purge', detail: `Cache purge could not be queued for: ${objectKey}` }
+      }
+
       try {
         await mediaRepository.untrack(objectKey)
         if (mediaSizeBytes > 0) {
@@ -90,7 +101,7 @@ export async function deleteMediaObjects(
  * @remarks
  * Runs {@link deleteMediaObjects} and throws one composite error after all keys were tried.
  *
- * @param context - Context object holding `bucket`, `mediaRepository`, and `systemStatsRepository` dependencies in `context.var`.
+ * @param context - Context object holding `bucket`, `mediaRepository`, `systemStatsRepository` and `mediaPurgeQueue` dependencies in `context.var`.
  * @param objectKeys - Array of media storage object keys to delete.
  * @throws {Error} If media record lookup fails or key is untracked in the database.
  * @throws {Error} If the storage bucket deletion fails.

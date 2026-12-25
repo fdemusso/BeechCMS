@@ -8,8 +8,8 @@
 
 > **resolveLocalizedFields**(`seed`, `data`, `config`, `locale?`): `Record`&lt;`string`, `unknown`&gt;
 
-Returns a copy of `data` with every localized branch resolved to `locale` (default: the default locale)
-via [resolveLocalizedValue](resolveLocalizedValue.md). Returns `data` itself when `config` is undefined.
+Returns a copy of `data` with every localized branch and sub-field resolved to `locale` (default: the default
+locale) via [resolveLocalizedValue](resolveLocalizedValue.md). Returns `data` itself when `config` is undefined.
 
 ## Parameters
 

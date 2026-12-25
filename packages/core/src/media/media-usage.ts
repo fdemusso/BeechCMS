@@ -35,8 +35,9 @@ export interface MediaUsageReport {
 export interface MediaDeleteFailure {
   key: string
   /** not_tracked: no row any more. lookup: the row read failed. storage: the object delete failed (row and
-   *  counter unchanged). tracking: the object is gone but the row or the counter update failed. */
-  reason: 'not_tracked' | 'lookup' | 'storage' | 'tracking'
+   *  counter unchanged). cache_purge: the object is gone but its CDN purge was not queued (row and counter
+   *  unchanged, so a retry queues it again). tracking: the object is gone but the row or the counter update failed. */
+  reason: 'not_tracked' | 'lookup' | 'storage' | 'cache_purge' | 'tracking'
 }
 
 export interface MediaFilesDeleteResponse {

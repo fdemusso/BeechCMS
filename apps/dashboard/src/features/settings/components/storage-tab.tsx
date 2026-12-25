@@ -26,6 +26,7 @@ function formatBytes(bytes: number): string {
 /**
  * Storage: how much space the uploaded files take, against the plan's free allowance.
  * Unused files are cleaned up in the media library.
+ * When the API finds private files readable without a signed URL, an alert on top says so and what to change.
  */
 export function StorageTab() {
   const { t } = useTranslation()
@@ -53,6 +54,16 @@ export function StorageTab() {
 
   return (
     <div className="space-y-10">
+      {stats?.mediaExposure.state === 'exposed' && (
+        <SettingsSection id="exposure" title={t('settings.storage.exposure.title')} description={t('settings.storage.exposure.desc')}>
+          <div role="alert" className="space-y-1.5 rounded-lg bg-status-danger-soft px-4 py-3 text-sm text-status-danger-foreground">
+            <p className="font-medium">{t('settings.storage.exposure.exposed.title')}</p>
+            <p>{t('settings.storage.exposure.exposed.cause', { key: stats.mediaExposure.probedKey })}</p>
+            <p>{t('settings.storage.exposure.exposed.remediation')}</p>
+          </div>
+        </SettingsSection>
+      )}
+
       <SettingsSection id="usage" title={t('settings.storage.usage.title')} description={t('settings.storage.usageDesc')}>
         <SettingsReadouts>
           <SettingsReadout label={t('settings.storage.used.label')}>

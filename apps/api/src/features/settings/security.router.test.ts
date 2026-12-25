@@ -65,6 +65,7 @@ describe('settingsSecurityApp', () => {
       context.set('userRepository', { findById: async () => user } as unknown as Variables['userRepository'])
       context.set('hashProvider', { verify } as unknown as Variables['hashProvider'])
       context.set('mfaService', { getStatus, verifyCode, startEnrolment, confirmEnrolment, disable } as unknown as Variables['mfaService'])
+      context.set('passwordAttemptGuard', { reserve: async () => ({ allowed: true }), clear: async () => {} } as unknown as Variables['passwordAttemptGuard'])
       context.set('sessionRepository', { findActiveById, openConfirmationWindow } as unknown as Variables['sessionRepository'])
       context.set('rateLimiters', rateLimiters)
       context.set('clock', { nowSeconds: () => NOW } as unknown as Variables['clock'])

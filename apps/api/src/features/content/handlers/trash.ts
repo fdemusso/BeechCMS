@@ -143,11 +143,10 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
     logActivity(context, { action: 'purge', entityType: 'content', entityId: seed.slug, entitySlug: seed.slug, details: { op: 'bulk', count: succeeded.length } })
   }
 
-  const cdnUrl = context.env.MEDIA_CDN_URL
   try {
     // The guard scans after bulkPurge committed, so a file shared only among the purged rows is deleted.
     const allKeys = await withoutReferencedMedia(
-      rows.flatMap((row) => extractMediaKeysFromData(seed, row, cdnUrl)),
+      rows.flatMap((row) => extractMediaKeysFromData(seed, row)),
       context.get('mediaUsageRepository'),
     )
     if (allKeys.length > 0) await deleteR2Objects(context, allKeys)

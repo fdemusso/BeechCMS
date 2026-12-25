@@ -13,7 +13,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import bcrypt from 'bcryptjs'
 import { createExecutionContext, env } from 'cloudflare:test'
-import { sha256hex } from '@beechcms/core'
+import { PASSWORD_ATTEMPT_LIMIT, sha256hex } from '@beechcms/core'
 import { CANONICAL_USERS, createTestHarness, seedActiveMfaEnrolment, testTotpCode, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
@@ -113,6 +113,22 @@ describe('password-reset slice — integration (real D1)', () => {
 
       expect(response.status).toBe(200)
       expect(await revokedSessionCount()).toBe(2)
+    })
+
+    it('clears a full password attempt window, so the owner can sign in at once', async () => {
+      await issueResetToken()
+      await harness.db.prepare('DELETE FROM password_attempts').run()
+      await harness.db
+        .prepare('INSERT INTO password_attempts (account_key, attempt_count, window_started_at) VALUES (?, ?, ?)')
+        .bind(await sha256hex(user.email), PASSWORD_ATTEMPT_LIMIT.maxAttempts + 1, harness.clock.nowSeconds())
+        .run()
+
+      // The reset link is the way out of a window someone else filled with wrong passwords.
+      const response = await reset('first-new-password')
+
+      expect(response.status).toBe(200)
+      const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM password_attempts').first<{ n: number }>()
+      expect(row!.n).toBe(0)
     })
 
     it('persists nothing when the session revoke fails mid-way', async () => {

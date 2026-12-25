@@ -119,6 +119,30 @@ describe('checkFormatCompatibility', () => {
     })
   })
 
+  it('refuses csv for a seed with a group and lists it among the non-flat branches', () => {
+    const seed = defineSeed({
+      slug: 'fixture',
+      label: 'Fixture',
+      displayNameAlias: 'name',
+      branches: [
+        { id: 'br_01', alias: 'name', label: 'Name', type: 'text', requiredOnCreate: true },
+        {
+          id: 'br_02', alias: 'cover', label: 'Cover', type: 'group',
+          fields: [{ id: 'br_02a', alias: 'alt', label: 'Alt', type: 'text' }],
+        },
+      ],
+    })
+
+    const result = checkFormatCompatibility(seed, 'csv')
+
+    expect(isFlatSeed(seed)).toBe(false)
+    expect(result).toEqual({
+      compatible: false,
+      code: 'csv_requires_flat_seed',
+      offendingBranches: [{ alias: 'cover', type: 'group' }],
+    })
+  })
+
   it('refuses csv for a seed with richtext and localized branches', () => {
     const seed = defineSeed({
       slug: 'fixture',

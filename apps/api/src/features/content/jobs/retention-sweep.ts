@@ -25,7 +25,6 @@ export interface RetentionSweepDependencies {
   media: DeleteR2ObjectsContext
   /** Keeps files anything else still references when entries are purged. */
   mediaUsageRepository: Pick<IMediaUsageRepository, 'scan'>
-  cdnUrl?: string
 }
 
 export interface RetentionSweepResult {
@@ -57,7 +56,7 @@ export async function runRetentionSweep(
   deps: RetentionSweepDependencies,
   nowSeconds: number,
 ): Promise<RetentionSweepResult> {
-  const { repository, siteSettingsRepository, seeds, media, mediaUsageRepository, cdnUrl } = deps
+  const { repository, siteSettingsRepository, seeds, media, mediaUsageRepository } = deps
   const result: RetentionSweepResult = { purged: [], failed: [] }
 
   // No fallback to the default on failure: a transient error must not purge what an admin kept with 0.
@@ -91,7 +90,7 @@ export async function runRetentionSweep(
         continue
       }
       result.purged.push({ seedSlug: seed.slug, id })
-      candidateKeys.push(...extractMediaKeysFromData(seed, purgedRow, cdnUrl))
+      candidateKeys.push(...extractMediaKeysFromData(seed, purgedRow))
     }
   }
 

@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from "vitest"
+import { CANONICAL_SEEDS } from "@beechcms/testing"
 import {
   prepareSubmissionPayload,
   validateEntryJsonFields,
@@ -134,5 +135,31 @@ describe("entry-json-form contract", () => {
       })
       expect(result).toEqual({ isValid: true })
     })
+  })
+})
+
+describe("prepareSubmissionPayload with json sub-fields", () => {
+  const cover = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!.branches.find((branch) => branch.alias === "cover")!
+  // The canonical composites have no json sub-field.
+  const fields = [...cover.fields!, { id: "br_30", alias: "meta", label: "Meta", type: "json" as const }]
+  const group: EditorBranch = { ...cover, label: "Cover", fields }
+  const repeater: EditorBranch = { alias: "gallery", label: "Gallery", type: "repeater", fields }
+
+  it("parses the json text of a group sub-field", () => {
+    const payload = prepareSubmissionPayload({ branches: [group], formData: { cover: { alt: "A tree", meta: '{"a":1}' } }, slug: "", status: "draft" })
+
+    expect(payload.cover).toEqual({ alt: "A tree", meta: { a: 1 } })
+  })
+
+  it("parses the json text of a sub-field in every repeater row", () => {
+    const payload = prepareSubmissionPayload({ branches: [repeater], formData: { gallery: [{ meta: "[1]" }, { meta: '{"b":2}' }] }, slug: "", status: "draft" })
+
+    expect(payload.gallery).toEqual([{ meta: [1] }, { meta: { b: 2 } }])
+  })
+
+  it("keeps invalid json text of a group sub-field as typed", () => {
+    const payload = prepareSubmissionPayload({ branches: [group], formData: { cover: { meta: '{"a":' } }, slug: "", status: "draft" })
+
+    expect(payload.cover).toEqual({ meta: '{"a":' })
   })
 })

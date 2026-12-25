@@ -96,7 +96,7 @@ describe('Flow: RBAC upgrade from legacy accounts', () => {
   it('the media migration gives each role the media permission matching what it holds, and is idempotent', async () => {
     const db = new D1TestDatabase({ applyMigrations: false })
     databases.push(db)
-    const migrationFile = '0052_media_permissions.sql'
+    const migrationFile = '0055_media_permissions.sql'
     for (const file of files.filter(file => file < migrationFile)) await db.exec(readMigration(file))
     const customRoles = [
       { id: 'media-mig-reader', name: 'Reader only', permissions: ['content:read'] },

@@ -106,8 +106,10 @@ Content-Type: application/json
 **Response `200 OK`**
 
 ```json
-{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg" }
+{ "url": "https://api.beech.local/api/media/1717000000-a1b2c3d4-photo.jpg?kid=default&exp=1767227400&sig=…" }
 ```
+
+The URL carries a read grant (`kid`, `exp`, `sig`): a just-uploaded file is private until a public field of a published entry references it. Save it as returned; the API stores it without the grant.
 
 **Error responses:**
 
@@ -136,11 +138,28 @@ Generates a presigned read URL with a 900-second TTL for private assets.
 
 ---
 
-## Public Media Serving — `GET /api/media/:key`
+## Media Serving — `GET /api/media/:key`
 
-Public proxy that streams assets from Cloudflare R2 / MinIO with `Cache-Control: public, max-age=31536000, immutable`. Does not require authentication.
+Streams files from Cloudflare R2 / MinIO. Does not require authentication: who may read a file is decided by the content that references it ([Who can read a file](/features/media-engine#who-can-read-a-file)).
 
-With no transform query, the route behaves byte-for-byte as it always has. Adding `preset` transforms the image at the edge through the Cloudflare Images binding — every legal variant is a pre-registered, named preset; no client-supplied number ever reaches the transformer.
+**Access**
+
+| File | Request | Response |
+|---|---|---|
+| Public (a public field of a published entry references it) | any | `200`, `Cache-Control: public, max-age=31536000, immutable` |
+| Private (every other registered file) | valid `kid` + `exp` + `sig` grant | `200`, `Cache-Control: private, max-age=<seconds left>` |
+| Private | no grant, an expired one, one minted for another file, or one signed with a key that is no longer configured | `404`, `Cache-Control: no-store` |
+| Not registered in `media_objects` | any | `404` |
+
+A private file answers exactly like a missing one, so the route never confirms that a key exists. Grants are minted only by the authenticated API, which adds them to every media URL in its JSON responses; they last 15 to 30 minutes and are HMAC signatures made with the keys of `MEDIA_SIGNING_KEYS` (by default one key derived from `JWT_SECRET`); see [Rotating the signing keys](/features/media-engine#rotating-the-signing-keys).
+
+| Parameter | Values | Notes |
+|---|---|---|
+| `kid` | key id | Id of the signing key that signed the grant; the signature covers it. |
+| `exp` | unix seconds | Expiry of the grant. |
+| `sig` | base64url | Signature of `kid`, the file key and `exp`. All three are ignored for a public file. |
+
+With no transform query, a public file is served exactly as before. Adding `preset` transforms the image at the edge through the Cloudflare Images binding — every legal variant is a pre-registered, named preset; no client-supplied number ever reaches the transformer.
 
 **Query contract**
 
@@ -178,7 +197,7 @@ Any of `w`, `h`, `width`, `height`, `fit`, `q` in the query → `400 media_param
 | `media_preset_catalog_invalid` | 500 | `MEDIA_PRESETS` is malformed (fails closed) |
 | `media_transform_failed` | 502 | The Images binding rejected the probe or the transform |
 
-**Caching:** A transformed variant carries `Cache-Control: public, max-age=31536000, immutable` and a strong `ETag` (`"mv1-…"`, derived from the source key, its size, the canonical request and the preset's *definition* — not just its name — so redefining a preset never serves a stale variant under the same name). A matching `If-None-Match` answers `304`. Parameter order never changes the ETag or the edge-cache key: both are derived from the canonical query. The edge Cache API (`caches.default`) is keyed on that same canonical query, and a cache hit is revalidated with a metadata-only `bucket.head()` so a variant can never outlive its deleted source.
+**Caching:** A transformed variant of a public file carries `Cache-Control: public, max-age=31536000, immutable` and a strong `ETag` (`"mv1-…"`, derived from the source key, its size, the canonical request and the preset's *definition* — not just its name — so redefining a preset never serves a stale variant under the same name). A matching `If-None-Match` answers `304`. Parameter order never changes the ETag or the edge-cache key: both are derived from the canonical query. The edge Cache API (`caches.default`) is keyed on that same canonical query, and a cache hit is revalidated with a metadata-only `bucket.head()` so a variant can never outlive its deleted source. A variant of a private file is served with the `private` `Cache-Control` of its grant and never read from or written to the edge cache; the access check runs before the edge cache, so a variant cached while its file was public is not served once the file is private.
 
 Without the `IMAGES` binding, a preset request passes the original through unmodified: `200`, `X-Beech-Media-Transform: passthrough-unsupported`, `Cache-Control: no-store`, no `ETag`, and nothing is written to the edge cache — an immutable passthrough would otherwise pin the untransformed original under the variant URL for a year, in every browser or CDN that saw it before the binding was enabled.
 
@@ -186,7 +205,11 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 
 **Stored XSS Prevention:** Active content types (`image/svg`, `text/`, `application/xml`, `application/xhtml`, `application/javascript`) are forced to download as `Content-Type: application/octet-stream` with `Content-Disposition: attachment` and `Content-Security-Policy: default-src 'none'; sandbox`.
 
-**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, public links point directly to the CDN domain rather than the Worker.
+**CDN Acceleration:** When `MEDIA_CDN_URL` is configured, media URLs become `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin must be this Worker (forward `/api/media/*` unchanged, without stripping or rewriting the query: grants travel in `exp` and `sig`). The Worker keeps deciding per request: a public file is served `public, max-age=31536000, immutable` and cached by the CDN; a private file needs a grant, answers `private` and is not stored by a shared cache; a request without a valid grant is `404` with `no-store`. The authenticated API adds and strips grants on CDN-form URLs exactly as on Worker-form ones. Keep `MEDIA_CDN_URL` an origin (no path prefix).
+
+A CDN whose origin is the bucket is unsupported: it serves private files without the access check.
+
+**CDN cache purge:** With `CF_ZONE_ID` and `CF_API_TOKEN` set, a file that stops being public or is deleted is purged from Cloudflare's cache. The index drops a key's last public reference and the file's deletion (`DELETE /api/upload/:key`, deleting or purging an entry with its files, the retention sweep, dropping a seed) insert the key into `media_purge_pending` in the same D1 transaction. A drain sends the queue to `POST /zones/{zone_id}/purge_cache` as `prefixes` (`<host>/api/media/<key>` for each of `MEDIA_CDN_URL` and `MEDIA_BASE_URL`), at most 30 per request, after every write (`scheduler.waitUntil`) and from the cron job. A prefix purge also matches `?preset=` variants, so the original and every variant go in one entry. A request that fails or is rate limited (HTTP `429` or error `1134`) leaves its keys queued; each failure doubles the wait before the key is tried again, from one minute up to one hour. A key that is public again before it is purged is withdrawn from the queue. Without the two variables the queue still records the keys and the cron empties it without sending anything.
 
 **Client usage (`@beechcms/client`)**
 
@@ -194,6 +217,7 @@ Without the `IMAGES` binding, a preset request passes the original through unmod
 import { media, mediaSrcSet } from '@beechcms/client'
 
 media(key, { preset: 'card', format: 'webp', baseUrl })
+// A granted URL keeps its grant: media(entry.data.cover, { preset: 'card' }) → …?preset=card&exp=…&sig=…
 
 // <img srcset={mediaSrcSet(key, ['w-640', 'w-1280', 'w-1920'], { format: 'webp', baseUrl })} sizes="100vw">
 ```
@@ -285,7 +309,7 @@ Unlike `unused=true`, a lookup never answers `503`: when the usage scan fails, t
 
 A file counts as referenced when any of these holds its key:
 
-- a `file`, rich text, JSON or repeater field of an entry, in a live entry, an unpublished draft or a trashed entry, of an active or a soft-deleted seed;
+- a `file`, rich text, JSON, group or repeater field of an entry, in a live entry, an unpublished draft or a trashed entry, of an active or a soft-deleted seed;
 - a confidential field, which is decrypted for the check;
 - an entry template, including its sealed values;
 - a user's profile picture.
@@ -339,7 +363,7 @@ On success the response is `200`:
 { "deleted": ["a.png"], "failed": [{ "key": "b.png", "reason": "storage" }], "totalBytes": 498, "fileCount": 50 }
 ```
 
-`reason` is `not_tracked`, `lookup` (the row read failed), `storage` (the object delete failed; row and counter unchanged) or `tracking` (the object is gone but the row or counter update failed; retrying converges). Failed files stay listed.
+`reason` is `not_tracked`, `lookup` (the row read failed), `storage` (the object delete failed; row and counter unchanged), `cache_purge` (the object is gone but its CDN purge could not be queued; row and counter unchanged, retrying queues it) or `tracking` (the object is gone but the row or counter update failed; retrying converges). Failed files stay listed.
 
 ### Renaming and moving files
 
@@ -406,13 +430,31 @@ Requires `view_analytics` at `*`. The route returns the storage used (`totalByte
 {
   "totalBytes": 510,
   "limitBytes": 10737418240,
-  "fileCount": 51
+  "fileCount": 51,
+  "mediaExposure": { "state": "unknown", "reason": "no-cdn", "probedKey": null, "cause": null, "remediation": null }
 }
 ```
 
 `limitBytes` is not a capacity: R2 has no size cap of its own. It is the monthly free allowance of the Cloudflare plan (10 GB), the one reference the dashboard storage widget, the health check and the Storage settings share. `totalBytes` is the sum of the files the CMS tracks, not a measurement of the bucket.
 
 The media library's storage meter and the Storage settings read this route. To find files nothing uses, list `GET /api/media-library/files?unused=true`.
+
+### `mediaExposure`
+
+Reports whether private files are readable without the Worker deciding who may read them, which is what happens when `MEDIA_CDN_URL` fronts the bucket (or the bucket is public through `r2.dev` or a custom domain). The report is additive and never changes the status of the route.
+
+When `MEDIA_CDN_URL` is set and at least one registered file is private (no public field of a live entry references it), the Worker sends one `HEAD` request to `${MEDIA_CDN_URL}/<key>` for the newest such file. The request carries no signed URL or credentials, follows no redirect and gives up after 3 seconds. `MEDIA_CDN_URL` is operator configuration, never request input.
+
+| `state` | `reason` | Meaning |
+|---|---|---|
+| `exposed` | `cdn-serves-private-file` | The probe got a `2xx`: the CDN or bucket serves a private file to anyone with the link. `cause` and `remediation` say why and what to change: point the CDN origin at the Worker, close public access on the bucket, purge the CDN cache. |
+| `not_exposed` | `private-file-protected` | The probe got `401`, `403`, `404` or `410`. |
+| `unknown` | `no-cdn` | `MEDIA_CDN_URL` is not set: nothing to probe. |
+| `unknown` | `no-private-file` | Every registered file is public, or none is registered. |
+| `unknown` | `invalid-cdn-url` | `MEDIA_CDN_URL` is not an `http(s)` URL without credentials. |
+| `unknown` | `probe-inconclusive` | The request failed or timed out, answered with a redirect, `429` or `5xx`, or a web page answered for a file that is not one. |
+
+`probedKey` is the file the probe asked for (`null` when nothing was probed); `cause` and `remediation` are `null` unless the state is `exposed`. The dashboard Storage settings page shows an alert only for `exposed`. A `not_exposed` result covers the one file probed, so it does not prove every file is protected; copies a CDN cached while a file was public are outside the check (see [Who can read a file](../features/media-engine.md#who-can-read-a-file)).
 
 Use `POST /api/content/stats/storage/sync` to recompute the counter from the bucket contents when it has drifted for other reasons.
 
@@ -427,8 +469,10 @@ Use `POST /api/content/stats/storage/sync` to recompute the counter from the buc
 | `R2_SECRET_ACCESS_KEY` | Secret | S3-compatible API token secret key |
 | `R2_ENDPOINT` | Var | S3 endpoint URL (`https://<account_id>.r2.cloudflarestorage.com` or local MinIO) |
 | `R2_BUCKET_NAME` | Var | Target bucket name |
-| `MEDIA_CDN_URL` | Var (Optional) | CDN origin URL for public media |
+| `MEDIA_CDN_URL` | Var (Optional) | Origin of a CDN whose upstream is this Worker. Media URLs become `${MEDIA_CDN_URL}/api/media/<key>`. Never point it at the bucket |
 | `MEDIA_BASE_URL` | Var (Optional) | Custom base URL for media endpoints |
+| `CF_ZONE_ID` | Var (Optional) | Cloudflare zone of the media hostnames (`MEDIA_CDN_URL` / `MEDIA_BASE_URL`). With `CF_API_TOKEN`, enables the automatic CDN cache purge |
+| `CF_API_TOKEN` | Secret (Optional) | Cloudflare API token with only the Cache Purge permission on `CF_ZONE_ID` |
 | `MAX_UPLOAD_BYTES` | Var (Optional) | Max upload limit in bytes (default 50 MB, hard cap 500 MB) |
 | `IMAGES` | Binding (Optional) | Cloudflare Images binding; enables preset transformations on `GET /api/media/:key` |
 | `MEDIA_PRESETS` | Var (Optional) | JSON preset catalog merged by name over the defaults; `null` removes a preset |

@@ -7,12 +7,16 @@
 
 import { describe, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, within } from "@testing-library/react"
+import type { DayPickerProps } from "react-day-picker"
 import { Calendar } from "./calendar"
 
 const DECEMBER_2026 = new Date(2026, 11, 1)
 
-function renderCalendar(props: Partial<React.ComponentProps<typeof Calendar>> = {}) {
-  return render(<Calendar {...({ mode: "single", defaultMonth: DECEMBER_2026, ...props } as React.ComponentProps<typeof Calendar>)} />)
+// Only the props the tests vary: spreading a Partial of the whole mode union cannot be matched to one DayPicker variant.
+type CalendarTestProps = Pick<DayPickerProps, "startMonth" | "endMonth"> & { onSelect?: (date: Date | undefined) => void }
+
+function renderCalendar(props: CalendarTestProps = {}) {
+  return render(<Calendar mode="single" defaultMonth={DECEMBER_2026} {...props} />)
 }
 
 const captionButton = (name: string) => screen.getByRole("button", { name })

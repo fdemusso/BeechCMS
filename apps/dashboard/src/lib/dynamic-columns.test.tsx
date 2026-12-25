@@ -110,6 +110,27 @@ describe("dynamic-columns - computeMaxLengths", () => {
 const translateEntries = (key: string, options?: { count?: number }) =>
   key === "content.table.itemCount" ? `${options?.count} ${options?.count === 1 ? "entry" : "entries"}` : key
 
+describe("dynamic-columns - computeMaxLengths for groups", () => {
+  const cover = posts.branches.find((branch) => branch.alias === "cover")!
+  const seed = { ...posts, branches: [cover] } as Seed
+  const entry = (value: unknown) => ({ id: "1", slug: null, status: "published", data: { cover: value } }) as unknown as ContentEntry
+
+  it.each([
+    ["measures a group by its first filled text sub-field", { image: "/a.png", alt: "", caption: "x".repeat(30) }, 30],
+    ["caps a group's text length at 60", { alt: "y".repeat(90) }, 60],
+  ])("%s", (_name, value, expected) => {
+    const max = computeMaxLengths([entry(value)], seed, 10)
+
+    expect(max.cover).toBe(expected)
+  })
+
+  it("returns 20 for a group without text", () => {
+    const max = computeMaxLengths([entry({ image: "/api/media/a-very-long-file-name.png" })], seed, 10)
+
+    expect(max.cover).toBe(20)
+  })
+})
+
 describe("dynamic-columns - generateColumns aggregazioni e azioni", () => {
   const baseSeed = makeSeed({
     branches: [

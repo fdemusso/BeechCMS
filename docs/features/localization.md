@@ -74,7 +74,7 @@ The interface language also drives date, relative-time and calendar formatting. 
 
 ## Marking a Field as Localized
 
-Set `localized: true` on a branch in your seed definition, or tick **Localized** on the field in the Seed Builder:
+Set `localized: true` on a branch in your seed definition, or tick **Localized** on the field in the Seed Builder, which also offers it on the sub-fields of a group or repeater:
 
 ```typescript
 import { defineSeed } from '@beechcms/core'
@@ -96,7 +96,7 @@ export const ProductSeed = defineSeed({
 **Rules** (enforced by seed validation — an invalid seed is refused as a whole):
 
 - Only `text`, `richtext` and `json` branches can be localized.
-- Only **top-level** branches: repeater sub-fields are never localized.
+- Top-level branches, and `text`, `richtext` and `json` [sub-fields](#localized-sub-fields) of a `group` or `repeater`. The container itself is never localized, and it needs `plain` storage.
 - Only `plain` storage: `confidential` and `restricted` fields are stored encrypted or hashed, so they cannot hold a readable dictionary. See [Confidential Data](/features/confidential-data).
 
 **Toggling is metadata-only.** Turning `localized` on or off never emits DDL and never rewrites rows:
@@ -106,6 +106,8 @@ export const ProductSeed = defineSeed({
 
 > [!WARNING]
 > A localized branch cannot be retyped. `PATCH /api/seeds/:slug/branches/:branchId/retype` returns `422 retype-localized-not-supported`. Disable localization first, then retype.
+
+For a sub-field, turning localization off shows the raw stored dictionary, and saving that group is refused until the sub-field receives a plain value or localization is turned back on.
 
 ---
 
@@ -163,6 +165,68 @@ A write that loses the race fails with `409 Conflict` instead of silently overwr
 
 ---
 
+## Localized Sub-fields
+
+A sub-field of a `group` or `repeater` takes `localized: true` like a top-level branch, so an image can carry one alt text per language. For the steps in the dashboard, see [Alt Text in Several Languages](/build/choosing-field-structure#alt-text-in-several-languages).
+
+```typescript
+{
+  alias: 'cover',
+  type: 'group',
+  fields: [
+    { alias: 'image', type: 'file', requiredOnCreate: true, requiredOnUpdate: true },
+    { alias: 'alt', type: 'text', localized: true, requiredOnCreate: true, requiredOnUpdate: true }, // [!code highlight]
+  ],
+}
+```
+
+```json
+{ "image": "https://example.com/shoe.jpg", "alt": { "it": "Scarpa da trail", "en": "Trail shoe" } }
+```
+
+Reading it in one language returns `cover.alt` as a plain value, with the same [fallback chain](#read-side-fallback-chain); `?lang=all` returns the dictionary.
+
+### Group writes
+
+| Value sent | Effect |
+| :--- | :--- |
+| `cover: null` | Empties the whole group, translations included |
+| Localized sub-field sent | Merged like a localized field: languages you do not name are kept |
+| Localized sub-field omitted | Stays as stored |
+| Localized sub-field `null` | Clears all of its translations |
+| Non-localized sub-field | The sent value wins and an omitted one is removed, so always send them back |
+
+A localized sub-field with no translation left is removed from the object, and a group with no value left is stored as `NULL`.
+
+### Repeater rows
+
+The list you send decides which rows exist and in what order. Each row is paired with its stored row by `_id`, never by position, then merged like a group. A row with a new `_id` starts without translations, and a stored row you do not send is deleted together with its translations.
+
+Reordering therefore keeps every translation on its row. Given these stored rows:
+
+```json
+[
+  { "_id": "a", "alt": { "it": "Uno", "en": "One" } },
+  { "_id": "b", "alt": { "it": "Due", "en": "Two" } }
+]
+```
+
+sending `[{ "_id": "b", "alt": "Due" }, { "_id": "a", "alt": "Uno" }]` stores `b` first and `a` second, each still with its English text.
+
+A write is refused with `400` when it contains rows without `_id` **and** omits a stored row that has a translation in a non-default language: the server cannot tell a replaced row from one that lost its identifier. Send every row's `_id`; for a row that is really new, generate one yourself.
+
+A plain value sent to a localized sub-field is the **default-locale** translation, so to edit English send `{ "en": "Shoe" }`.
+
+### Required sub-fields
+
+`requiredOnCreate` and `requiredOnUpdate` check the default-locale translation. On update they are checked against the merged result, so a write cannot leave a group or row incomplete. A default translation that was already missing, for example after the default locale changed, does not block other edits.
+
+### Limits
+
+Sub-fields are not indexed by full-text search and cannot be filtered or sorted on. Bulk edit and the `edit_field` automation action refuse a group or repeater with localized sub-fields.
+
+---
+
 ## Reading Localized Content
 
 ### Public API
@@ -199,13 +263,15 @@ Field policies apply to each translation. Under `?lang=all` a masked field masks
 
 ## Editing in the Dashboard
 
-When an entry has at least one localized field, the Entry Editor header shows a **Content language** switcher (the globe icon):
+When an entry has at least one localized field or sub-field, the Entry Editor header shows a **Content language** switcher (the globe icon):
 
-1. **Pick a language** from the dropdown. Localized fields switch to that language; shared fields (numbers, relations, media…) stay the same for every language.
-2. **Read the completion status.** Each language is colored by how many localized fields it fills: normal when complete, amber when partial, red when nothing is translated yet. The default language carries a *default* badge.
+1. **Pick a language** from the dropdown. Localized fields switch to that language; shared fields (numbers, relations, media…) stay the same for every language. The switcher also applies inside groups and repeater rows: files, the number of rows and their order are common to all languages, and only the localized text changes.
+2. **Read the completion status.** Each language is colored by how many localized fields it fills: normal when complete, amber when partial, red when nothing is translated yet. The default language carries a *default* badge. A sub-field counts towards a language only if it is filled in at least one of them.
 3. **Spot missing translations.** A field that is empty in the active language but filled in another shows *"No {locale} value yet: readers in {locale} see a fallback language."*
-4. **Copy from default.** On a missing field, **Copy from default** pre-fills it with the default-language value as a starting point.
+4. **Copy from default.** On a missing field, **Copy from default** pre-fills it with the default-language value as a starting point. It is available on sub-fields too.
 5. **Save.** Only the languages you changed are sent, so saving the English translation cannot overwrite a colleague's French edit. If the entry changed meanwhile, the save reports a conflict and asks you to reload.
+
+Lists and tables show the **default language**.
 
 ---
 

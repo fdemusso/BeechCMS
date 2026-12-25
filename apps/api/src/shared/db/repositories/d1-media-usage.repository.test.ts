@@ -12,10 +12,10 @@ import { D1MediaUsageRepository } from './d1-media-usage.repository'
 type Row = Record<string, string | null>
 
 const TEST_MASTER_KEY = 'test-master-key-32-chars-long!!'
-const CDN_URL = 'https://cdn.example.com/media'
+const CDN_URL = 'https://cdn.example.com'
 
-const POSTS_LIVE_SQL = 'SELECT id, deleted_at, body, image FROM content_posts'
-const POSTS_DRAFTS_SQL = 'SELECT entry_id, body, image FROM content_posts_drafts'
+const POSTS_LIVE_SQL = 'SELECT id, deleted_at, body, image, cover, gallery FROM content_posts'
+const POSTS_DRAFTS_SQL = 'SELECT entry_id, body, image, cover, gallery FROM content_posts_drafts'
 const TEMPLATES_SQL = 'SELECT id, seed_slug, field_values FROM entry_templates'
 const AVATARS_SQL = 'SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL'
 
@@ -36,7 +36,7 @@ function makeDb(resultsBySql: Record<string, Row[] | Error | null> = {}) {
   return { db, prepared }
 }
 
-/** A local seed for the branch types the canonical `posts` seed lacks (json, repeater, confidential, restricted). */
+/** A local seed for the branch types the canonical `posts` seed lacks (json, confidential, restricted). */
 function seedOf(slug: string, branches: Seed['branches']): Seed {
   return defineSeed({ slug, label: slug, displayNameAlias: 'title', branches })
 }
@@ -49,7 +49,7 @@ function seedSource(...records: SeedRecord[]) {
   return { listAll: vi.fn(async () => records) }
 }
 
-/** Canonical `posts`: media-bearing branches `body` (richtext) and `image` (file), drafts allowed. */
+/** Canonical `posts`: media-bearing branches `body` (richtext), `image` (file), `cover` (group) and `gallery` (repeater), drafts allowed. */
 const posts = CANONICAL_SEEDS.find(seed => seed.slug === 'posts') as unknown as Seed
 
 const unconfiguredPrivacy = new UnconfiguredPrivacyService()
@@ -251,11 +251,11 @@ describe('D1MediaUsageRepository', () => {
     expect([...index.references.keys()]).toEqual(['photo.png'])
   })
 
-  it('recognises a reference in CDN form when a CDN url is configured', async () => {
+  it('recognises a reference in CDN form', async () => {
     const { db } = makeDb({
-      [POSTS_LIVE_SQL]: [{ id: 'e1', deleted_at: null, body: null, image: `${CDN_URL}/cdn-image.png` }],
+      [POSTS_LIVE_SQL]: [{ id: 'e1', deleted_at: null, body: null, image: `${CDN_URL}/api/media/cdn-image.png` }],
     })
-    const repo = new D1MediaUsageRepository(db, seedSource(recordOf(posts)), privacy, CDN_URL)
+    const repo = new D1MediaUsageRepository(db, seedSource(recordOf(posts)), privacy)
 
     const index = await repo.scan()
 

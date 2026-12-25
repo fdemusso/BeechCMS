@@ -58,6 +58,19 @@ describe('defineField', () => {
     expect(branch.fields).toEqual([subField])
   })
 
+  it('group produces type "group" and carries fields through', () => {
+    const subField: ManifestBranch = { alias: 'alt', label: 'Alt', type: 'text' }
+    const branch = defineField.group({ alias: 'cover', label: 'Cover', fields: [subField] })
+
+    expect(branch.type).toBe('group')
+    expect(branch.fields).toEqual([subField])
+  })
+
+  it('group does not compile without fields', () => {
+    // @ts-expect-error fields is required for defineField.group
+    defineField.group({ alias: 'cover', label: 'Cover' })
+  })
+
   it('relation does not compile without targetSeed', () => {
     // @ts-expect-error targetSeed is required for defineField.relation
     defineField.relation({ alias: 'author_id', label: 'Author' })

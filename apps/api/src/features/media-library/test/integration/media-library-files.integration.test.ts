@@ -500,7 +500,7 @@ describe('media-library slice — files (real D1)', () => {
     })
   })
 
-  it('after a rename and a move GET /api/media/:key still serves the same bytes', async () => {
+  it('after a rename and a move the listed URL still serves the same bytes', async () => {
     // Regression guard for brief rule 2: the library never changes a key or a stored object.
     const bytes = Uint8Array.from({ length: 32 }, (_, index) => index)
     await bucket.put('stable.png', bytes, { httpMetadata: { contentType: 'image/png' } })
@@ -509,7 +509,12 @@ describe('media-library slice — files (real D1)', () => {
     await editor.patch(`${FILES}/stable.png`, { displayName: 'Renamed' })
     await editor.post(`${FILES}/move`, { keys: ['stable.png'], folderId })
 
-    const response = await harness.anonymous().get('/api/media/stable.png')
+    // Nothing public references the file, so only the signed URL of the listing may read it.
+    const listed = await editor.get(`${FILES}?folder=${folderId}`)
+    const { items } = await listed.json<FilesPage>()
+    const signedUrl = new URL(items[0].url, 'http://localhost')
+
+    const response = await harness.anonymous().get(`${signedUrl.pathname}${signedUrl.search}`)
 
     expect(response.status).toBe(200)
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes)

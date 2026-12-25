@@ -44,14 +44,16 @@ const SETTINGS: SiteSettings = {
 async function put(overrides: {
   body?: unknown
   ifMatchHeader?: string
+  seed?: Seed
+  current?: Record<string, unknown>
 } = {}) {
-  const { body, ifMatchHeader } = overrides
+  const { body, ifMatchHeader, seed = SEED, current = CURRENT_ENTRY } = overrides
 
   const update = vi.fn().mockResolvedValue(undefined)
   const app = new Hono<AppEnv>()
   app.use('*', async (context, next) => {
-    context.set('getSeed', () => SEED)
-    context.set('repository', { findById: vi.fn().mockResolvedValue({ ...CURRENT_ENTRY }), update, existsSlug: vi.fn().mockResolvedValue(false) } as never)
+    context.set('getSeed', () => seed)
+    context.set('repository', { findById: vi.fn().mockResolvedValue({ ...current }), update, existsSlug: vi.fn().mockResolvedValue(false) } as never)
     context.set('siteSettingsRepository', { getAll: vi.fn().mockResolvedValue(SETTINGS) } as never)
     context.set('idGenerator', { uuid: () => 'gen-id' } as never)
     context.set('jwtPayload', { sub: 'user-1', email: 'user@x.test' } as never)
@@ -111,5 +113,50 @@ describe('updateHandler — localized fields', () => {
       undefined,
       expect.objectContaining({ ifMatch: undefined }),
     )
+  })
+})
+
+describe('updateHandler — localized sub-fields', () => {
+  const fields: Seed['branches'] = [
+    { id: 'br_alt', alias: 'alt', label: 'Alt', type: 'text', localized: true, requiredOnUpdate: true },
+  ]
+  const seed: Seed = {
+    ...SEED,
+    branches: [
+      { id: 'br_cover', alias: 'cover', label: 'Cover', type: 'group', fields },
+      { id: 'br_gallery', alias: 'gallery', label: 'Gallery', type: 'repeater', fields },
+    ],
+  }
+  const current = { ...CURRENT_ENTRY, cover: null, gallery: [{ _id: 'a', alt: { it: 'Uno', en: 'One' } }] }
+
+  it('guards a write on a group with localized sub-fields with the updated_at it read', async () => {
+    const { response, update } = await put({ seed, current, body: { cover: { alt: 'Scarpa' } } })
+
+    expect(response.status).toBe(200)
+    expect(update).toHaveBeenCalledWith(
+      seed,
+      'entry-1',
+      expect.objectContaining({ cover: { alt: { it: 'Scarpa' } } }),
+      undefined,
+      expect.objectContaining({ ifMatch: 1700000000 }),
+    )
+  })
+
+  it('answers 400 and writes nothing when the merged group lacks the required default language', async () => {
+    const { response, update } = await put({ seed, current, body: { cover: { alt: { en: 'Shoe' } } } })
+
+    expect(response.status).toBe(400)
+    const { errors } = await response.json<{ errors: { field: string }[] }>()
+    expect(errors.map((error) => error.field)).toContain('cover.alt')
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('answers 400 and writes nothing when rows without _id would lose translations', async () => {
+    const { response, update } = await put({ seed, current, body: { gallery: [{ alt: 'Uno' }] } })
+
+    expect(response.status).toBe(400)
+    const { errors } = await response.json<{ errors: { field: string }[] }>()
+    expect(errors.map((error) => error.field)).toContain('gallery[0]._id')
+    expect(update).not.toHaveBeenCalled()
   })
 })

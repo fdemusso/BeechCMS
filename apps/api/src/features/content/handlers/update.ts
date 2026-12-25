@@ -12,7 +12,9 @@ import {
   resolvePolicies,
   localizedAliasesIn,
   mergeLocalizedFields,
-  resolveLocalizedFields
+  resolveLocalizedFields,
+  ambiguousRowIssues,
+  mergedCompositeIssues
 } from '@beechcms/core'
 import { applyPrivacy, PrivacyPolicyError } from '../../../shared/policies/apply-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
@@ -127,6 +129,9 @@ export async function updateHandler(context: Context<AppEnv, '/:slug/:id', ZodJs
       
       if (validation.details.length > 0) return contentValidationProblem(context, validation.details)
 
+      const rowIssues = ambiguousRowIssues(seed, current, bodyForData, localeConfig)
+      if (rowIssues.length > 0) return contentValidationProblem(context, rowIssues)
+
       let privacyPatch: Record<string, unknown>
       try {
         privacyPatch = await applyPrivacy(validation.data, seed)
@@ -146,6 +151,8 @@ export async function updateHandler(context: Context<AppEnv, '/:slug/:id', ZodJs
       // A localized field is merged into its stored dictionary, never replaced: translations this
       // request does not mention survive (brief §2).
       const patch = mergeLocalizedFields(seed, current, privacyPatch, localeConfig)
+      const mergedIssues = mergedCompositeIssues(seed, current, patch, localeConfig)
+      if (mergedIssues.length > 0) return contentValidationProblem(context, mergedIssues)
       // Pass null values to patch (patch semantics: null = clear field)
       for (const [k, v] of Object.entries(patch)) {
         if (v !== undefined) mergedData[k] = v

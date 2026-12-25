@@ -43,7 +43,22 @@ describe('seeds slice — localization (real D1)', () => {
   })
 
   describe('POST /api/seeds', () => {
-    it('refuses localized on number, a repeater sub-field and confidential text with 422 and creates no table', async () => {
+    it('accepts a group with a localized sub-field and keeps the flag in the definition', async () => {
+      const response = await admin.post('/api/seeds', {
+        slug: 'loc_sub_ok',
+        label: 'Test',
+        branches: [
+          { alias: 'title', label: 'Title', type: 'text' },
+          { alias: 'cover', label: 'Cover', type: 'group', fields: [{ alias: 'alt', label: 'Alt', type: 'text', localized: true }] },
+        ],
+      })
+
+      expect(response.status).toBe(201)
+      const record = await (await admin.get('/api/seeds/loc_sub_ok')).json<SeedRecordBody & { definition: { branches: { fields?: SeedBranchBody[] }[] } }>()
+      expect(record.definition.branches[1].fields?.[0].localized).toBe(true)
+    })
+
+    it('refuses localized on number, a number sub-field and confidential text with 422 and creates no table', async () => {
       const cases: Array<{ slug: string; branches: unknown[] }> = [
         {
           slug: 'loc_bad_number',
@@ -60,7 +75,7 @@ describe('seeds slice — localization (real D1)', () => {
               alias: 'items',
               label: 'Items',
               type: 'repeater',
-              fields: [{ alias: 'name', label: 'Name', type: 'text', localized: true }],
+              fields: [{ alias: 'name', label: 'Name', type: 'number', localized: true }],
             },
           ],
         },
@@ -142,6 +157,34 @@ describe('seeds slice — localization (real D1)', () => {
         .bind('scarpa')
         .first<{ title: string }>()
       expect(row?.title).toBe('Scarpa')
+    })
+
+    it('turning localized on for a sub-field changes neither the columns nor the stored value', async () => {
+      await admin.post('/api/seeds', {
+        slug: 'loc_sub_toggle',
+        label: 'Toggle',
+        branches: [
+          { alias: 'title', label: 'Title', type: 'text' },
+          { alias: 'cover', label: 'Cover', type: 'group', fields: [{ alias: 'alt', label: 'Alt', type: 'text' }] },
+        ],
+      })
+      const created = await admin.post('/api/content/loc_sub_toggle', { slug: 'scarpa', cover: { alt: 'Scarpa' } })
+      expect(created.status).toBe(201) // precondition
+      const columnsBefore = await harness.db.prepare('PRAGMA table_info(content_loc_sub_toggle)').all()
+      const existing = await (await admin.get('/api/seeds/loc_sub_toggle')).json<{ definition: { branches: { alias: string; fields?: object[] }[] } }>()
+
+      const response = await admin.put('/api/seeds/loc_sub_toggle', {
+        ...existing.definition,
+        branches: existing.definition.branches.map((branch) =>
+          branch.alias === 'cover' ? { ...branch, fields: branch.fields?.map((sub) => ({ ...sub, localized: true })) } : branch,
+        ),
+      })
+
+      expect(response.status).toBe(200)
+      const columnsAfter = await harness.db.prepare('PRAGMA table_info(content_loc_sub_toggle)').all()
+      expect(columnsAfter.results).toEqual(columnsBefore.results)
+      const row = await harness.db.prepare('SELECT cover FROM content_loc_sub_toggle').first<{ cover: string }>()
+      expect(JSON.parse(row!.cover)).toEqual({ alt: 'Scarpa' })
     })
   })
 

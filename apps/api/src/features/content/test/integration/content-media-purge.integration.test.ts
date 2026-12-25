@@ -20,6 +20,7 @@ import { D1MediaRepository } from '../../../../shared/db/repositories/media.repo
 import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
 import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
+import { D1MediaPurgeQueue } from '../../../../shared/db/repositories/media-purge-queue.repository.d1'
 import { D1SystemStatsRepository } from '../../../../shared/db/repositories/system-stats.repository.d1'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { R2DeletionLedger } from '../../../../shared/storage/deletion-ledger'
@@ -33,7 +34,7 @@ const SHARED_KEY = 'shared-file.png'
 const ALL_KEYS = [HELD_KEY, OWN_KEY, SHARED_KEY]
 const SIZE_BYTES = 10
 const STARTING_COUNTER = 1000
-const CDN_URL = 'https://cdn.example.com/media'
+const CDN_URL = 'https://cdn.example.com'
 
 const postsSeed = CANONICAL_SEEDS.find(seed => seed.slug === 'posts')!
 
@@ -187,6 +188,7 @@ describe('content slice — media purge (real D1 and R2)', () => {
             bucket,
             mediaRepository: new D1MediaRepository(env.DB),
             systemStatsRepository: new D1SystemStatsRepository(env.DB),
+            mediaPurgeQueue: new D1MediaPurgeQueue(env.DB, harness.clock),
           },
         },
       },
@@ -203,6 +205,19 @@ describe('content slice — media purge (real D1 and R2)', () => {
     // The old purge only protected entry templates, so a file shared with a live post was deleted with the purged one.
     await trackMedia(SHARED_KEY, SIZE_BYTES)
     await createEntry('Keeper', { image: mediaUrl(SHARED_KEY) })
+    const id = await createTrashedEntry('Gone', SHARED_KEY)
+
+    const response = await admin.delete(`/api/content/posts/${id}?purge=true`)
+
+    expect(response.status).toBe(200)
+    expect(await env.MEDIA_BUCKET.head(SHARED_KEY)).not.toBeNull()
+    expect(await countTracked(SHARED_KEY)).toBe(1)
+    expect(await storageCounter()).toBe(STARTING_COUNTER)
+  })
+
+  it('purging a trashed post keeps a file another post holds inside a group', async () => {
+    await trackMedia(SHARED_KEY, SIZE_BYTES)
+    await createEntry('Keeper', { cover: { image: mediaUrl(SHARED_KEY), alt: 'Alt' } })
     const id = await createTrashedEntry('Gone', SHARED_KEY)
 
     const response = await admin.delete(`/api/content/posts/${id}?purge=true`)
@@ -272,10 +287,10 @@ describe('content slice — media purge (real D1 and R2)', () => {
   })
 
   it('purging a trashed post keeps a file another post references in CDN form', async () => {
-    // The old matcher only recognised `/api/media/` URLs, so a reference written with `MEDIA_CDN_URL` was invisible.
+    // The CDN fronts the Worker route: another origin in front of `/api/media/` is still a reference.
     await startHarness({ MEDIA_CDN_URL: CDN_URL })
     await trackMedia(SHARED_KEY, SIZE_BYTES)
-    await createEntry('Keeper', { image: `${CDN_URL}/${SHARED_KEY}` })
+    await createEntry('Keeper', { image: `${CDN_URL}/api/media/${SHARED_KEY}` })
     const id = await createTrashedEntry('Gone', SHARED_KEY)
 
     const response = await admin.delete(`/api/content/posts/${id}?purge=true`)

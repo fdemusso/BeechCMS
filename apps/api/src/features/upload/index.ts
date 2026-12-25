@@ -9,9 +9,22 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { MEDIA_LIBRARY_ERRORS, getFileTypeByMime, isMimeAccepted, parseMediaTransformQuery, verifyMagicBytes, type BeechBucket, type IClock } from '@beechcms/core'
+import {
+  MEDIA_LIBRARY_ERRORS,
+  MEDIA_URL_EXPIRES_PARAM,
+  MEDIA_URL_KEY_ID_PARAM,
+  MEDIA_URL_SIGNATURE_PARAM,
+  getFileTypeByMime,
+  isMimeAccepted,
+  parseMediaTransformQuery,
+  verifyMagicBytes,
+  type BeechBucket,
+  type IClock,
+} from '@beechcms/core'
 import { AppEnv } from '../../types'
 import { deleteMediaFiles } from '../../shared/storage/media-deletion'
+import { safeDecodeKey, sanitizeStorageKey } from '../../shared/utils/media-utils'
+import { drainMediaReferences, mediaPublicationOf } from '../../shared/services/media/media-reference-index'
 import { importObjectKeyPrefix } from '../../shared/storage/import-object-key'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import { mediaTransformError, serveTransformedMedia } from './media-transform'
@@ -45,26 +58,6 @@ function generateObjectKey(originalName: string, clock: IClock): string {
 
 function extractOriginalFilename(key: string): string {
   return key.replace(/^\d+(?:-[a-zA-Z0-9]+)?-/, '') || key
-}
-
-function safeDecodeKey(rawKey: string): string | null {
-  try {
-    return decodeURIComponent(rawKey)
-  } catch {
-    return null
-  }
-}
-
-function sanitizeStorageKey(rawKey: string): string {
-  let key = rawKey
-  while (/\.\.[/\\]/.test(key)) {
-    key = key.replace(/\.\.[/\\]/g, '')
-  }
-  while (key.includes('..')) {
-    key = key.replace(/\.\./g, '')
-  }
-  key = key.replace(/^[/]+/, '')
-  return key.replace(/[^a-zA-Z0-9._\-/]/g, '')
 }
 
 /** Reads at most `limit` leading bytes of a stored object; the rest of the body is never pulled. */
@@ -353,6 +346,32 @@ export const uploadRoutes = new Hono<AppEnv>()
     return c.json({ success: true }, 200)
   })
 
+const PUBLIC_MEDIA_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+
+/** Who may read a registered file: anyone, the holder of a grant (for `maxAge` more seconds), or nobody. */
+type MediaAccess = { kind: 'public' } | { kind: 'granted'; maxAge: number } | { kind: 'denied' }
+
+/**
+ * A file is public while a public field of a live entry references it; otherwise only a valid grant, minted by the
+ * authenticated API for a caller already allowed to read the entry, opens it. A denied read first recomputes one
+ * batch of pending references: an entry published a moment ago may still be waiting for its recompute.
+ */
+async function resolveMediaAccess(c: Context<AppEnv>, key: string, params: URLSearchParams): Promise<MediaAccess> {
+  const references = c.var.mediaReferenceRepository
+  if (await references.isPublic(key)) return { kind: 'public' }
+
+  const exp = params.get(MEDIA_URL_EXPIRES_PARAM) ?? undefined
+  const sig = params.get(MEDIA_URL_SIGNATURE_PARAM) ?? undefined
+  const kid = params.get(MEDIA_URL_KEY_ID_PARAM) ?? undefined
+  const remaining = exp && sig && kid ? await c.var.mediaUrlSigner?.remainingSeconds(key, { kid, exp, sig }) : null
+  if (remaining) return { kind: 'granted', maxAge: remaining }
+
+  const registry = c.var.seedRegistry
+  if (!registry) return { kind: 'denied' }
+  await drainMediaReferences({ repository: references, registry, publication: mediaPublicationOf(c.env) }, 1)
+  return (await references.isPublic(key)) ? { kind: 'public' } : { kind: 'denied' }
+}
+
 /** Serve a file from storage (used by the public /api/media/:key route). */
 export async function serveMediaHandler(c: Context<AppEnv>): Promise<Response> {
   const rawKey = c.req.param('key')
@@ -365,15 +384,24 @@ export async function serveMediaHandler(c: Context<AppEnv>): Promise<Response> {
   if (!key) return new Response('Invalid key', { status: 400 })
 
   // Decided before any storage I/O: an invalid transform request must not cost an R2 read.
-  const transformQuery = parseMediaTransformQuery(new URL(c.req.url).searchParams)
+  const params = new URL(c.req.url).searchParams
+  const transformQuery = parseMediaTransformQuery(params)
   if (transformQuery.kind === 'invalid') return mediaTransformError(c, 400, transformQuery.code)
 
   try {
     // The registry is the allowlist: a bucket object with no row (never confirmed, or rejected at
-    // confirm) is not public. Checked before any R2 read and before the edge-cache branch of transforms.
+    // confirm) is not served. Checked before any R2 read and before the edge-cache branch of transforms.
     if (!(await c.var.mediaRepository.getByKey(key))) return new Response('Not found', { status: 404 })
 
-    if (transformQuery.kind === 'transform') return await serveTransformedMedia(c, key, transformQuery.request)
+    // A private file answers exactly like a missing one, so the route never confirms that a key exists.
+    const access = await resolveMediaAccess(c, key, params)
+    if (access.kind === 'denied') return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } })
+    const cacheControl = access.kind === 'public' ? PUBLIC_MEDIA_CACHE_CONTROL : `private, max-age=${access.maxAge}`
+
+    if (transformQuery.kind === 'transform') {
+      const caching = access.kind === 'public' ? { shared: true as const } : { shared: false as const, cacheControl }
+      return await serveTransformedMedia(c, key, transformQuery.request, caching)
+    }
 
     const object = await c.var.bucket.get(key)
     if (!object) return new Response('Not found', { status: 404 })
@@ -390,7 +418,7 @@ export async function serveMediaHandler(c: Context<AppEnv>): Promise<Response> {
 
     headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
     headers.set('X-Content-Type-Options', 'nosniff')
-    headers.set('Cache-Control', 'public, max-age=31536000, immutable')
+    headers.set('Cache-Control', cacheControl)
     return new Response(object.body, { status: 200, headers })
   } catch (err) {
     console.error(`[serveMediaHandler] Error serving file ${key}:`, err)

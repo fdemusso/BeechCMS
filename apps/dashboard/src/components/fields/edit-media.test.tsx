@@ -3,13 +3,12 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest"
-import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
+import { act, screen, fireEvent, waitFor } from "@testing-library/react"
 import type { ReactElement } from "react"
 import { MAX_ASSET_LIST_ITEMS } from "@beechcms/core"
 import { MediaEdit } from "@/components/fields/edit/media"
-import { FieldsProvider, type FieldsContextType } from "@/components/fields/context"
 import type { MediaPickerProps } from "@/components/fields/types"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { renderWithFields } from "@/test/render-with-fields"
 import { uploadFile } from "@/lib/upload"
 
 vi.mock("@/lib/upload", () => ({
@@ -25,17 +24,8 @@ function StubMediaPicker(props: MediaPickerProps) {
 }
 
 /** Renders a field inside the fields context, with the picker stubbed and media browsing switchable. */
-function renderField(ui: ReactElement, { canBrowseMedia = false }: { canBrowseMedia?: boolean } = {}) {
-  const fieldsConfig = {
-    useCanBrowseMedia: () => canBrowseMedia,
-    components: { MediaPicker: StubMediaPicker },
-  } as unknown as FieldsContextType
-  return render(
-    <TooltipProvider>
-      <FieldsProvider value={fieldsConfig}>{ui}</FieldsProvider>
-    </TooltipProvider>
-  )
-}
+const renderField = (ui: ReactElement, { canBrowseMedia = false }: { canBrowseMedia?: boolean } = {}) =>
+  renderWithFields(ui, { canBrowseMedia, MediaPicker: StubMediaPicker })
 
 const lastPickerProps = () => pickerProps.mock.lastCall![0]
 

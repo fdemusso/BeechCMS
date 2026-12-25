@@ -330,3 +330,29 @@ describe('tags branch value validation', () => {
     expect(result.data.tags).toEqual(['news', 'tech'])
   })
 })
+
+describe('validateAndSanitizeSeedPayload repeater row ids', () => {
+  const SEED: Seed = {
+    slug: 'row_ids',
+    label: 'Row ids',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_items', alias: 'items', label: 'Items', type: 'repeater', fields: [{ id: 'br_n', alias: 'name', label: 'Name', type: 'text' }] },
+    ],
+  }
+  const generator = (id: string) => ({ uuid: () => id, isValid: (value: unknown): value is string => typeof value === 'string' })
+
+  it('mints ids with the generator it receives, also when the schema is cached', () => {
+    validateAndSanitizeSeedPayload(SEED, { items: [{ name: 'Anna' }] }, { idGenerator: generator('first') })
+
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ name: 'Anna' }] }, { idGenerator: generator('second') })
+
+    expect(result.data.items).toEqual([{ _id: 'second', name: 'Anna' }])
+  })
+
+  it('leaves rows without an id when no generator is given', () => {
+    const result = validateAndSanitizeSeedPayload(SEED, { items: [{ name: 'Anna' }] })
+
+    expect(result.data.items).toStrictEqual([{ name: 'Anna' }])
+  })
+})

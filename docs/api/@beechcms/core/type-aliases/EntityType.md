@@ -6,6 +6,6 @@
 
 # Type Alias: EntityType
 
-> **EntityType** = `"content"` \| `"media"` \| `"seed"` \| `"user"` \| `"role"` \| `"assignment"` \| `"invitation"` \| `"settings"` \| `"session"` \| `"auth"` \| `"app"` \| `"automation"` \| `"layout"` \| `"view"` \| `"intent"`
+> **EntityType** = `"content"` \| `"media"` \| `"seed"` \| `"user"` \| `"role"` \| `"assignment"` \| `"invitation"` \| `"settings"` \| `"session"` \| `"auth"` \| `"app"` \| `"automation"` \| `"layout"` \| `"view"` \| `"intent"` \| `"entry_template"`
 
 What it happened to.

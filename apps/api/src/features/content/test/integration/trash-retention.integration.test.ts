@@ -20,6 +20,7 @@ import { D1MediaRepository } from '../../../../shared/db/repositories/media.repo
 import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
 import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
+import { D1MediaPurgeQueue } from '../../../../shared/db/repositories/media-purge-queue.repository.d1'
 import { D1SystemStatsRepository } from '../../../../shared/db/repositories/system-stats.repository.d1'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { R2DeletionLedger } from '../../../../shared/storage/deletion-ledger'
@@ -112,6 +113,7 @@ describe('content slice — trash retention (real D1)', () => {
             bucket,
             mediaRepository: new D1MediaRepository(env.DB),
             systemStatsRepository: new D1SystemStatsRepository(env.DB),
+            mediaPurgeQueue: new D1MediaPurgeQueue(env.DB, harness.clock),
           },
         },
       },

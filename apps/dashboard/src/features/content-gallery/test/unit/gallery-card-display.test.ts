@@ -493,3 +493,25 @@ describe("buildGalleryCardDisplayModel — metadata", () => {
     expect(model.metadata).toEqual([{ branch: author, value: "Ada" }])
   })
 })
+
+describe("buildGalleryCardDisplayModel with a cover group", () => {
+  const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
+  const coverBranch = posts.branches.find((branch) => branch.alias === "cover")!
+  const branches: ResolvedCardFields = { ...emptyBranches, coverBranch }
+
+  it("reads the image URL inside a cover group", () => {
+    const entry = makeEntry({ data: { cover: { image: "https://example.com/cover.png", alt: "A cover" } } })
+
+    const model = buildModel(entry, branches)
+
+    expect(model.imageUrl).toBe("https://example.com/cover.png")
+  })
+
+  it("returns a null image URL when the cover group is null", () => {
+    const entry = makeEntry({ data: { cover: null } })
+
+    const model = buildModel(entry, branches)
+
+    expect(model.imageUrl).toBeNull()
+  })
+})

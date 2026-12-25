@@ -10,7 +10,7 @@
  */
 
 /// <reference types="@cloudflare/workers-types" />
-import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IMediaUsageRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IMediaLibraryRepository, IBackrefRepository, IContentRevisionRepository } from '@beechcms/core'
+import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, IPasswordAttemptGuard, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, IMediaReferenceRepository, IMediaUrlSigner, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import type { IRateLimiterRegistry } from './middleware/rate-limit.middleware'
 import type { IntentDispatcher } from './shared/agent-intents/replay'
 import type { ISetupChecklistRepository } from './shared/db/repositories/d1-setup-checklist.repository'
@@ -28,6 +28,13 @@ export interface Env {
   SEARCH_R2?: R2Bucket
   /** Secret used to sign and verify JWTs. */
   JWT_SECRET: string
+  /**
+   * Keys that sign and check the read grants of private media: comma-separated `id:secret` entries (at most 3, id of
+   * letters, digits, `-`, `_`; secret of 16+ characters). The first signs, every one verifies. Unset: one key
+   * `default`, derived from `JWT_SECRET`.
+   * @see docs/features/media-engine.md#who-can-read-a-file
+   */
+  MEDIA_SIGNING_KEYS?: string
   /** Expected `iss` claim on issued/verified JWTs. */
   JWT_ISSUER?: string
   /** Expected `aud` claim on issued/verified JWTs. */
@@ -66,6 +73,10 @@ export interface Env {
   MEDIA_BASE_URL?: string
   /** CDN URL prepended to media asset URLs when serving through a CDN. */
   MEDIA_CDN_URL?: string
+  /** Cloudflare zone that serves the media hostnames. With `CF_API_TOKEN`, files that stop being public are purged from its cache. */
+  CF_ZONE_ID?: string
+  /** Cloudflare API token with only the Cache Purge permission on `CF_ZONE_ID`. Secret. */
+  CF_API_TOKEN?: string
   /** Maximum accepted upload size, in bytes. */
   MAX_UPLOAD_BYTES?: string
   /**
@@ -187,6 +198,8 @@ export interface Variables {
   privacyService: IPrivacyService
   /** TOTP second-factor state machine (enrolment, verification, replay protection). */
   mfaService: IMfaService
+  /** Durable per-account window of password checks, shared by every isolate. */
+  passwordAttemptGuard: IPasswordAttemptGuard
   /** Append-only GDPR erasure log, stored outside D1 so a restore cannot rewind it. */
   deletionLedger: IDeletionLedger
   /** Looks up a Seed definition by slug from the loaded schema. */
@@ -203,6 +216,14 @@ export interface Variables {
   imageTransformer: IImageTransformer | null
   /** Repository for media asset metadata. */
   mediaRepository: MediaRepository
+  /** Index of the files a public field of a live entry references; decides which files are public. */
+  mediaReferenceRepository: IMediaReferenceRepository
+  /** Durable queue of files whose CDN cache copies must be purged. */
+  mediaPurgeQueue: IMediaPurgeQueue
+  /** Purges queued files from the CDN cache; a no-op without `CF_ZONE_ID` and `CF_API_TOKEN`. */
+  mediaCachePurger: IMediaCachePurger
+    /** Mints and checks the read grants of private files; `null` without a `MEDIA_SIGNING_KEYS` or `JWT_SECRET`. Set by `storageMiddleware`. */
+  mediaUrlSigner: IMediaUrlSigner | null
   /** Repository for aggregate system/dashboard statistics. */
   systemStatsRepository: SystemStatsRepository
   /** Password hashing provider. */

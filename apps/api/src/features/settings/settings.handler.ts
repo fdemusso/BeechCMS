@@ -11,6 +11,7 @@ import { MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha2
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
+import { probeMediaExposure } from '../../shared/services/media/media-exposure'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import {
   MAX_LOCALES,
@@ -391,7 +392,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * GET /api/settings/storage
-   * Storage used against the free allowance, and the number of tracked files. No usage scan.
+   * Storage used against the free allowance, and the number of tracked files. No usage scan. `mediaExposure`
+   * reports whether a private file is reachable through `MEDIA_CDN_URL` without a grant.
    */
   .get('/storage', async (context) => {
     const totalBytes = await context.get('systemStatsRepository').getStorageUsage()
@@ -402,6 +404,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       /** The allowance the meter is read against: R2 itself has no size cap. */
       limitBytes: R2_FREE_ALLOWANCE_BYTES,
       fileCount,
+      mediaExposure: await probeMediaExposure(context.env.MEDIA_CDN_URL, context.get('mediaReferenceRepository')),
     }, 200)
   })
 

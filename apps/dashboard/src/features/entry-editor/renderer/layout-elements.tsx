@@ -5,30 +5,19 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { ChevronDown } from '@/components/icons'
-import type { LayoutSection, LayoutTab, LayoutColumn } from "@beechcms/core"
+import { isCompositeBranch, type LayoutSection, type LayoutTab, type LayoutColumn } from "@beechcms/core"
 import { Label } from "@/components/ui/label"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { FieldEdit, FieldLabelRow } from "@/components/fields"
+import {
+  FieldEdit,
+  FieldLabelRow,
+  LocaleBadge,
+  MissingTranslationNote,
+  RequiredMark,
+  errorsUnder,
+} from "@/components/fields"
 import type { RendererBranchMap, RendererLocalization } from "./layout-renderer"
-
-function Asterisk({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M12 6v12M7.5 9.5l9 5M7.5 14.5l9-5" />
-    </svg>
-  )
-}
 
 /**
  * Returns Tailwind grid column classes based on the number of requested layout columns.
@@ -139,12 +128,8 @@ function ColumnRenderer({
                 ) : (
                   branch.label
                 )}
-                {branch.requiredOnCreate && <Asterisk className="inline size-3 text-status-danger-foreground" />}
-                {localizedState && localization && (
-                  <span className="ml-1 rounded border px-1 text-xs font-medium uppercase text-muted-foreground">
-                    {localization.activeLocale}
-                  </span>
-                )}
+                {branch.requiredOnCreate && <RequiredMark className="inline size-3 text-status-danger-foreground" />}
+                {localizedState && localization && <LocaleBadge locale={localization.activeLocale} />}
               </Label>
             }
           >
@@ -163,27 +148,18 @@ function ColumnRenderer({
                 onChange={(value) => onChange(branch.alias, value)}
                 disabled={isReadOnly}
                 readOnly={isReadOnly || Boolean((branch as unknown as { readOnly?: boolean }).readOnly)}
+                errors={isCompositeBranch(branch) ? errorsUnder(fieldErrors, branch.alias) : undefined}
+                localization={localization && isCompositeBranch(branch)
+                  ? { config: localization.config, activeLocale: localization.activeLocale }
+                  : undefined}
               />
             </div>
             {localizedState?.isMissing && localization && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>
-                  {translate("content.editor.localization.missing", { locale: localization.activeLocale.toUpperCase() })}
-                </span>
-                {localizedState.copyFromLocale && (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0 text-xs"
-                    onClick={() => localization.onCopyFromDefault(branch.alias)}
-                  >
-                    {translate("content.editor.localization.copyFromDefault", {
-                      locale: localizedState.copyFromLocale.toUpperCase(),
-                    })}
-                  </Button>
-                )}
-              </div>
+              <MissingTranslationNote
+                locale={localization.activeLocale}
+                copyFromLocale={localizedState.copyFromLocale}
+                onCopy={() => localization.onCopyFromDefault(branch.alias)}
+              />
             )}
             {fieldErrors[branch.alias] && (
               <p className="text-xs text-status-danger-foreground">{fieldErrors[branch.alias]}</p>

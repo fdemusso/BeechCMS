@@ -623,7 +623,16 @@
         "title": "File inutilizzati",
         "open": "Rivedi i file inutilizzati"
       },
-      "unusedDesc": "I file che niente usa si controllano ed eliminano nella libreria media, con gli stessi controlli di ogni altra eliminazione."
+      "unusedDesc": "I file che niente usa si controllano ed eliminano nella libreria media, con gli stessi controlli di ogni altra eliminazione.",
+      "exposure": {
+        "title": "Accesso pubblico",
+        "desc": "Indica se i file privati si possono leggere senza passare da BeechCMS.",
+        "exposed": {
+          "title": "I file privati sono raggiungibili pubblicamente",
+          "cause": "La CDN o il bucket dietro MEDIA_CDN_URL ha servito un file privato senza URL firmato (verificato: {{key}}). Chiunque abbia il link di un file può leggerlo.",
+          "remediation": "Imposta come origine della CDN il Worker di BeechCMS, così i media sono serviti da MEDIA_CDN_URL/api/media/<key>, disattiva l'accesso pubblico al bucket (r2.dev e domini personalizzati) e svuota la cache della CDN."
+        }
+      }
     },
     "profile": {
       "info": {
@@ -1630,6 +1639,7 @@
     "showPassword": "Mostra password",
     "signingIn": "Accesso in corso...",
     "forgotPassword": "Password dimenticata?",
+    "tooManyAttempts": "Troppi tentativi di accesso. Attendi fino a 15 minuti, oppure scegli «Password dimenticata?» per accedere subito.",
     "mfa": {
       "title": "Codice a due fattori",
       "desc": "Inserisci il codice di 6 cifre della tua app di autenticazione.",
@@ -2097,6 +2107,11 @@
     "relation": {
       "moreItems": "altri {{count}}"
     },
+    "group": {
+      "empty": "Nessun sotto-campo",
+      "filledCount_one": "{{count}} campo compilato",
+      "filledCount_other": "{{count}} campi compilati"
+    },
     "repeater": {
       "addItem": "Aggiungi elemento",
       "removeItem": "Rimuovi elemento",
@@ -2224,6 +2239,7 @@
       "hint": "Suggerimento",
       "hintPlaceholder": "Testo di aiuto sotto il campo",
       "issues": {
+        "subFields": "Sotto-campi da completare",
         "alias": "Alias non valido",
         "reserved": "Alias riservato",
         "duplicate": "Alias duplicato",
@@ -2241,6 +2257,7 @@
       "label": "Etichetta",
       "labelPlaceholder": "Etichetta del campo",
       "repeaterFields": "Campi del ripetitore",
+      "groupFields": "Campi del gruppo",
       "minItems": "Numero minimo di elementi",
       "maxItems": "Numero massimo di elementi",
       "addSubField": "Aggiungi campo",
@@ -2289,9 +2306,11 @@
         "label": "Localizzato",
         "hint": "Gli editor compilano questo campo per ogni lingua dei contenuti. Gestiscile in <languages>Lingue dei contenuti</languages>."
       },
-      "localizedBlockedSubField": "I sotto-campi di un repeater non possono essere localizzati.",
+      "localizedBlockedContainer": "Questo gruppo o ripetitore è riservato o ristretto, quindi i suoi sotto-campi non possono essere localizzati.",
       "localizedBlockedClassification": "I campi riservati e ristretti sono salvati cifrati o come hash, quindi non possono essere localizzati.",
-      "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo."
+      "localizedDisableWarning": "Le traduzioni esistenti restano salvate. Finché non riattivi la localizzazione, questo campo le mostra come testo grezzo.",
+      "localizedDisableWarningSubField": "Le traduzioni esistenti restano salvate. Un contenuto che le contiene non si può salvare finché non sostituisci il valore di questo sotto-campo o riattivi la localizzazione.",
+      "localizedSubFields": "Sotto-campi localizzati"
     },
     "policies": {
       "classification": "Classificazione dati",
@@ -2375,6 +2394,34 @@
         "state": "Stato"
       }
     },
+    "presets": {
+      "title": "Gruppi pronti",
+      "image": {
+        "name": "Immagine con testo alternativo",
+        "description": "Un'immagine con testo alternativo, didascalia e crediti",
+        "label": "Immagine principale",
+        "imageLabel": "Immagine",
+        "altLabel": "Testo alternativo",
+        "altHint": "Descrivi l'immagine a chi non può vederla.",
+        "captionLabel": "Didascalia",
+        "creditsLabel": "Crediti"
+      },
+      "seo": {
+        "name": "SEO",
+        "description": "Titolo, descrizione e immagine di condivisione per i motori di ricerca",
+        "label": "SEO",
+        "titleLabel": "Titolo",
+        "descriptionLabel": "Descrizione",
+        "imageLabel": "Immagine di condivisione"
+      },
+      "cta": {
+        "name": "Pulsante",
+        "description": "Il testo di un pulsante e l'indirizzo che apre",
+        "label": "Pulsante",
+        "labelLabel": "Etichetta",
+        "urlLabel": "URL"
+      }
+    },
     "fieldTypes": {
       "text": "Testo",
       "richtext": "Testo ricco",
@@ -2385,7 +2432,8 @@
       "tags": "Tag",
       "file": "File / Media",
       "relation": "Relazione",
-      "repeater": "Ripetitore"
+      "repeater": "Ripetitore",
+      "group": "Gruppo"
     },
     "delete": {
       "title": "Eliminare \"{{label}}\"?",
@@ -2461,6 +2509,7 @@
         "displayName": "questo campo è il nome visualizzato del tipo di contenuto.",
         "displayNameLink": "Scegli un altro campo →",
         "repeater": "i campi ripetibili non si possono cambiare di tipo.",
+        "group": "i campi gruppo non si possono cambiare di tipo.",
         "multiRelation": "una relazione multipla vive in una tabella di giunzione, quindi non ha una colonna da cambiare.",
         "localized": "il campo è localizzato. Disattiva prima la localizzazione, poi cambia il tipo."
       },

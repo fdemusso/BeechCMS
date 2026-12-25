@@ -192,7 +192,7 @@ export interface ViewsNamespace {
   delete(slug: string, viewId: string, query?: SdkQuery): Promise<WriteOutcome<SdkJson>>
 }
 
-export interface EntrytemplatesNamespace {
+export interface EntryTemplatesNamespace {
   list(slug: string, query?: SdkQuery): Promise<SdkJson>
   create(slug: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   get(slug: string, templateId: string, query?: SdkQuery): Promise<SdkJson>
@@ -314,7 +314,8 @@ export interface NotificationsNamespace {
 
 export interface BeechSdk<R = SeedRegistryShape> {
   content: ContentNamespace<R>; trash: TrashNamespace<R>; drafts: DraftsNamespace; views: ViewsNamespace
-  entrytemplates: EntrytemplatesNamespace; seeds: SeedsNamespace; schema: SchemaNamespace; layout: LayoutNamespace
+  entrytemplates: EntryTemplatesNamespace
+  seeds: SeedsNamespace; schema: SchemaNamespace; layout: LayoutNamespace
   users: UsersNamespace; roles: RolesNamespace; assignments: AssignmentsNamespace; invitations: InvitationsNamespace
   settings: SettingsNamespace; automations: AutomationsNamespace
   stats: StatsNamespace; widgets: WidgetsNamespace; search: SearchNamespace; notifications: NotificationsNamespace

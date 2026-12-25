@@ -56,7 +56,7 @@ describe("settings api", () => {
 
   describe("getStorage", () => {
     it("requests the storage meter with no query", async () => {
-      const storage = { totalBytes: 510, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 51 }
+      const storage = { totalBytes: 510, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 51, mediaExposure: { state: "unknown", reason: "no-cdn", probedKey: null, cause: null, remediation: null } }
       fetchMock.mockResolvedValueOnce(json(200, storage))
 
       const result = await settingsApi.getStorage()

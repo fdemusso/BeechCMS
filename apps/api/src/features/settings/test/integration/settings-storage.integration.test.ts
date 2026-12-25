@@ -42,6 +42,9 @@ const vaultUnderTest = defineSeed({
   ],
 })
 
+/** This suite configures no CDN, so nothing is probed. */
+const NO_CDN_EXPOSURE = { state: 'unknown', reason: 'no-cdn', probedKey: null, cause: null, remediation: null }
+
 describe('settings slice — storage meter (real D1)', () => {
   let harness: TestHarness
   let admin: TestClient
@@ -74,13 +77,13 @@ describe('settings slice — storage meter (real D1)', () => {
   })
 
   describe('GET /api/settings/storage', () => {
-    it('answers exactly totalBytes, limitBytes and fileCount from the counter and the tracking table', async () => {
+    it('answers exactly the meter and the media exposure, with no orphan field', async () => {
       const response = await admin.get('/api/settings/storage')
 
       expect(response.status).toBe(200)
       const body = await response.json<StorageBody>()
       // 10 GB: R2_FREE_ALLOWANCE_BYTES. toEqual proves no orphan field remains.
-      expect(body).toEqual({ totalBytes: COUNTER_BYTES, limitBytes: 10 * GB, fileCount: TRACKED_KEYS.length })
+      expect(body).toEqual({ totalBytes: COUNTER_BYTES, limitBytes: 10 * GB, fileCount: TRACKED_KEYS.length, mediaExposure: NO_CDN_EXPOSURE })
     })
 
     it('answers 200 with the meter even when a confidential value cannot be decrypted', async () => {
@@ -101,7 +104,7 @@ describe('settings slice — storage meter (real D1)', () => {
 
       expect(response.status).toBe(200)
       const body = await response.json<StorageBody>()
-      expect(body).toEqual({ totalBytes: COUNTER_BYTES, limitBytes: 10 * GB, fileCount: TRACKED_KEYS.length })
+      expect(body).toEqual({ totalBytes: COUNTER_BYTES, limitBytes: 10 * GB, fileCount: TRACKED_KEYS.length, mediaExposure: NO_CDN_EXPOSURE })
     })
   })
 

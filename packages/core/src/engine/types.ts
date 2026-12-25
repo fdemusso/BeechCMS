@@ -13,7 +13,7 @@ import type { DashboardView } from '../dashboard-layout/view-authorization.js'
 import type { LocaleConfig } from './localization/localization.js'
 
 /** All supported field value types for a Branch. */
-export type BranchType = 'text' | 'number' | 'boolean' | 'json' | 'date' | 'richtext' | 'file' | 'tags' | 'relation' | 'repeater'
+export type BranchType = 'text' | 'number' | 'boolean' | 'json' | 'date' | 'richtext' | 'file' | 'tags' | 'relation' | 'repeater' | 'group'
 
 /** Specialized configuration for a branch of type 'number'. */
 export interface NumberFieldOptions {
@@ -156,9 +156,9 @@ export interface Branch {
    * Field-level localization. When true, the branch's existing column stores a locale dictionary
    * (`{"it": "Scarpa", "en": "Shoe"}`) instead of a single value. Metadata-only: toggling it never
    * emits DDL and never rewrites rows — values written before the toggle stay readable as-is.
-   * Valid only on top-level `text | richtext | json` branches with `plain` storage (not
-   * `confidential` / `restricted`); never on repeater sub-fields. Enforced by seed-validation.ts
-   * (Fatal 17). Default: false.
+   * Valid on `text | richtext | json` branches, either top-level with `plain` storage (not
+   * `confidential` / `restricted`) or as a sub-field of a `repeater` or `group` with `plain` storage.
+   * Enforced by seed-validation.ts (Fatal 17). Default: false.
    */
   localized?: boolean
 
@@ -189,11 +189,11 @@ export interface Branch {
   onDelete?: 'CASCADE' | 'SET NULL' | 'RESTRICT'
 
   /**
-   * Sub-schema for `type === 'repeater'`. Each item of the repeater's array
-   * value is a record keyed by sub-branch alias, validated against this list.
-   * Sub-branches are restricted to leaf/scalar types (no nested `repeater`,
-   * `relation`, or `file`) — enforced by validation.ts and seed-validation.ts.
-   * Ignored for any other branch type.
+   * Sub-schema for `type === 'repeater'` (each item of the array value) and `type === 'group'` (the single
+   * object value). Each is a record keyed by sub-branch alias, validated against this list.
+   * Sub-branches may be any type except `repeater`, `group` and `relation` (rule in
+   * `composite-branch.ts`, enforced by seed-validation.ts and schema-builders.ts).
+   * Required and non-empty for `group`. Ignored for any other branch type.
    */
   fields?: Branch[]
 
@@ -206,7 +206,7 @@ export interface Branch {
    * `requiredOnCreate` / `requiredOnUpdate` is also set. To model "exactly one
    * required object", combine `minItems: 1, maxItems: 1, requiredOnCreate: true`.
    * Must be a non-negative integer and `<= maxItems` when both are set
-   * (enforced at boot by seed-validation.ts).
+   * (enforced at boot by seed-validation.ts). A `group` does not accept it (warning).
    */
   minItems?: number
 

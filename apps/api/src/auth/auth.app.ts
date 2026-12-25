@@ -167,8 +167,9 @@ async function startSession(context: AuthContext, user: UserRecord, loginDetails
 /**
  * POST /auth/login
  *
- * Authenticates user credentials via dual-key rate limiting, constant-time password hash comparison,
- * and issues a short-lived access JWT token plus a rotated HTTP-only refresh cookie.
+ * Authenticates user credentials via dual-key rate limiting, the durable per-account password attempt window,
+ * constant-time password hash comparison, and issues a short-lived access JWT token plus a rotated HTTP-only
+ * refresh cookie.
  */
 async function loginHandler(context: Context<AuthEnv, string, ZodJsonInput<typeof loginRequestSchema>>) {
   try {
@@ -187,6 +188,13 @@ async function loginHandler(context: Context<AuthEnv, string, ZodJsonInput<typeo
       return createRateLimitResponse(context, dualKeyResult.retryAfterSeconds)
     }
 
+    // The buckets above live in one isolate; this window is the bound every isolate shares. Spent before the
+    // user lookup and for any address, so known and unknown accounts cost the same and get the same 429.
+    const passwordAttempt = await context.get('passwordAttemptGuard').reserve(email)
+    if (!passwordAttempt.allowed) {
+      return createRateLimitResponse(context, passwordAttempt.retryAfterSeconds)
+    }
+
     const normalizedEmail = normalizeAccountKey(email)
     const user = await context.get('userRepository').findByEmail(normalizedEmail)
     const hashToCompare = user?.passwordHash ?? DUMMY_PASSWORD_HASH
@@ -203,6 +211,8 @@ async function loginHandler(context: Context<AuthEnv, string, ZodJsonInput<typeo
       }
       return context.json({ error: AUTH_ERRORS.INVALID_CREDENTIALS }, 401)
     }
+
+    await context.get('passwordAttemptGuard').clear(normalizedEmail)
 
     // Read only after the password matched, so a wrong password costs the same for every account.
     if ((await context.get('mfaService').getStatus(user.id)) === 'active') {

@@ -64,6 +64,11 @@ function buildApp(mocks: any = {}) {
       getStatus: vi.fn().mockResolvedValue('none'),
     })
 
+    c.set('passwordAttemptGuard', {
+      reserve: vi.fn().mockResolvedValue({ allowed: true }),
+      clear: vi.fn().mockResolvedValue(undefined),
+    })
+
     c.set('activityLogRepository', mocks.activityLogRepository ?? {
       list: vi.fn().mockResolvedValue([
         {
@@ -779,7 +784,12 @@ describe('Settings Handler', () => {
 
       expect(res.status).toBe(200)
       const body = await res.json() as { totalBytes: number; limitBytes: number; fileCount: number }
-      expect(body).toEqual({ totalBytes: 3072, limitBytes: 10 * 1024 * 1024 * 1024, fileCount: 5 })
+      expect(body).toEqual({
+        totalBytes: 3072,
+        limitBytes: 10 * 1024 * 1024 * 1024,
+        fileCount: 5,
+        mediaExposure: { state: 'unknown', reason: 'no-cdn', probedKey: null, cause: null, remediation: null },
+      })
       expect(scan).not.toHaveBeenCalled()
     })
   })

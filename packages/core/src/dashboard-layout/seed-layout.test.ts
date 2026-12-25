@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
+import type { Branch, Seed } from '../engine/types.js'
 import { defineSeed } from '../engine/seeds/define-seed.js'
 import {
   kanbanViewConfigSchema,
@@ -9,6 +10,8 @@ import {
   validateLayoutAgainstSeed,
   validateCardConfigAgainstSeed,
   isImageMediaBranch,
+  coverImageField,
+  coverImageValue,
   generateDefaultLayout,
   formLayoutSchema,
   reconcileLayoutWithSeed,
@@ -775,5 +778,196 @@ describe('reconcileLayoutWithSeed', () => {
     expect(validateLayoutAgainstSeed(result, seed).ok).toBe(true)
     expect(placedIds(result).sort()).toEqual(['br_1', 'br_2', 'br_3'])
 
+  })
+})
+
+// Core cannot depend on @beechcms/testing, so this repeats the branches of the canonical `posts` these rules read.
+const posts: Seed = {
+  slug: 'posts',
+  label: 'Post',
+  displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+    { id: 'br_02', alias: 'body', label: 'Body', type: 'richtext' },
+    { id: 'br_03', alias: 'internal_note', label: 'Internal Note', type: 'text' },
+    { id: 'br_06', alias: 'image', label: 'Featured Image', type: 'file', fileOptions: { accept: 'image' } },
+    {
+      id: 'br_12', alias: 'cover', label: 'Cover', type: 'group',
+      fields: [
+        { id: 'br_12a', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image' } },
+        { id: 'br_12b', alias: 'alt', label: 'Alt text', type: 'text' },
+        { id: 'br_12c', alias: 'caption', label: 'Caption', type: 'text' },
+      ],
+    },
+    {
+      id: 'br_13', alias: 'gallery', label: 'Gallery', type: 'repeater',
+      fields: [
+        { id: 'br_13a', alias: 'image', label: 'Image', type: 'file', fileOptions: { accept: 'image' } },
+        { id: 'br_13b', alias: 'alt', label: 'Alt text', type: 'text' },
+      ],
+    },
+  ],
+}
+
+function postsBranch(id: string): Branch {
+  return posts.branches.find((branch) => branch.id === id)!
+}
+
+/** `posts` with some branches patched, and without those listed in `without`. */
+function postsWith(patches: Record<string, Partial<Branch>>, without: string[] = []): Seed {
+  return {
+    ...posts,
+    branches: posts.branches
+      .filter((branch) => !without.includes(branch.id))
+      .map((branch) => ({ ...branch, ...patches[branch.id] })),
+  }
+}
+
+const cover = postsBranch('br_12')
+const coverImage = cover.fields![0]!
+const coverWithImageLast: Branch[] = [...cover.fields!.slice(1), coverImage]
+const coverWithoutImage: Branch[] = cover.fields!.slice(1)
+
+describe('coverImageField', () => {
+  it('returns the branch itself for a single image file', () => {
+    const image = postsBranch('br_06')
+
+    const field = coverImageField(image)
+
+    expect(field).toBe(image)
+  })
+
+  it('returns the image sub-field of a group, wherever it is declared', () => {
+    const field = coverImageField({ ...cover, fields: coverWithImageLast })
+
+    expect(field?.id).toBe('br_12a')
+  })
+
+  it('returns null for a group without an image, an asset list and a repeater with an image sub-field', () => {
+    const branches: Branch[] = [
+      { ...cover, fields: coverWithoutImage },
+      { ...postsBranch('br_06'), format: 'asset-list' },
+      postsBranch('br_13'),
+    ]
+
+    const fields = branches.map(coverImageField)
+
+    expect(fields).toEqual([null, null, null])
+  })
+})
+
+describe('coverImageValue', () => {
+  it('returns a file value unchanged', () => {
+    const value = coverImageValue(postsBranch('br_06'), 'https://example.com/a.png')
+
+    expect(value).toBe('https://example.com/a.png')
+  })
+
+  it('returns the image held by a group value', () => {
+    const value = coverImageValue(cover, { image: 'https://example.com/a.png', alt: 'A' })
+
+    expect(value).toBe('https://example.com/a.png')
+  })
+
+  it('returns null when the group value is null or not an object', () => {
+    const values = [null, undefined, 'https://example.com/a.png', 3].map((raw) => coverImageValue(cover, raw))
+
+    expect(values).toEqual([null, null, null, null])
+  })
+})
+
+describe('validateCardConfigAgainstSeed with a group that holds an image', () => {
+  const media = { version: 1 as const, media: { branchId: 'br_12' }, metadata: [] }
+
+  it('keeps a group with an image as media with mediaImageOnly', () => {
+    const result = validateCardConfigAgainstSeed(media, posts, { mediaImageOnly: true })
+
+    expect(result.cleaned.media).toEqual({ branchId: 'br_12' })
+  })
+
+  it('keeps a group with an image as media without mediaImageOnly', () => {
+    const result = validateCardConfigAgainstSeed(media, posts)
+
+    expect(result.cleaned.media).toEqual({ branchId: 'br_12' })
+  })
+
+  it('drops a group without an image from media, returning null', () => {
+    const seed = postsWith({ br_12: { fields: coverWithoutImage } })
+
+    const result = validateCardConfigAgainstSeed(media, seed)
+
+    expect(result.cleaned.media).toBeNull()
+  })
+
+  it('drops a hidden group with an image from media, returning null', () => {
+    const seed = postsWith({ br_12: { policies: { visibility: 'hidden' } } })
+
+    const result = validateCardConfigAgainstSeed(media, seed)
+
+    expect(result.cleaned.media).toBeNull()
+  })
+
+  it('drops a group with an image from header, subtitle and metadata, leaving them empty', () => {
+    const config = {
+      version: 1 as const,
+      header: { branchId: 'br_12' },
+      subtitle: { branchId: 'br_12' },
+      metadata: [{ branchId: 'br_12' }],
+    }
+
+    const result = validateCardConfigAgainstSeed(config, posts)
+
+    expect(result.cleaned).toEqual({ version: 1, media: null, header: null, subtitle: null, metadata: [] })
+  })
+})
+
+describe('generateDefaultLayout with groups', () => {
+  const firstSectionIds = (seed: Seed): string[] =>
+    generateDefaultLayout(seed).tabs[0]!.sections[0]!.columns.flatMap((column) => column.fields.map((f) => f.branchId))
+
+  const tabIds = (layout: ReturnType<typeof generateDefaultLayout>, tabIndex: number): string[] =>
+    layout.tabs[tabIndex]!.sections.flatMap((section) =>
+      section.columns.flatMap((column) => column.fields.map((f) => f.branchId)),
+    )
+
+  it('places the only group that starts with an image alone in the first Data section', () => {
+    const seed = postsWith({}, ['br_06'])
+
+    const ids = firstSectionIds(seed)
+
+    expect(ids).toEqual(['br_12'])
+  })
+
+  it('keeps a group whose image is not its first sub-field in seed order', () => {
+    const seed = postsWith({ br_12: { fields: coverWithImageLast } }, ['br_06'])
+
+    const layout = generateDefaultLayout(seed)
+
+    const ids = tabIds(layout, 0)
+    expect(ids).toEqual(seed.branches.map((branch) => branch.id))
+  })
+
+  it('lifts no cover when an image file and an image group both exist', () => {
+    const layout = generateDefaultLayout(posts)
+
+    const ids = tabIds(layout, 0)
+    expect(ids).toEqual(posts.branches.map((branch) => branch.id))
+  })
+
+  it('places a group aliased seo in the SEO tab', () => {
+    const seed = postsWith({ br_12: { alias: 'seo' } })
+
+    const layout = generateDefaultLayout(seed)
+
+    expect(tabIds(layout, 1)).toEqual(['br_12'])
+  })
+
+  it('keeps a text field aliased seo in the Data tab', () => {
+    const seed = postsWith({ br_03: { alias: 'seo' } })
+
+    const layout = generateDefaultLayout(seed)
+
+    expect(tabIds(layout, 0)).toContain('br_03')
+    expect(tabIds(layout, 1)).toEqual([])
   })
 })

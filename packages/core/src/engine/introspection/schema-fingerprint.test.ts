@@ -96,6 +96,17 @@ describe('projectSchemaContract', () => {
 })
 
 describe('computeSchemaFingerprint', () => {
+  it('fingerprints a group and a repeater with identical sub-fields differently', async () => {
+    const subFields = [textBranch({ alias: 'sub', id: 'br_02' })]
+    const withGroup = baseSeed({ branches: [textBranch({ alias: 'cover', type: 'group', fields: subFields })] })
+    const withRepeater = baseSeed({ branches: [textBranch({ alias: 'cover', type: 'repeater', fields: subFields })] })
+
+    const groupFingerprint = await computeSchemaFingerprint([withGroup])
+    const repeaterFingerprint = await computeSchemaFingerprint([withRepeater])
+
+    expect(groupFingerprint).not.toBe(repeaterFingerprint)
+  })
+
   it('returns the v2 prefix followed by 32 lowercase hex characters', async () => {
     const fingerprint = await computeSchemaFingerprint([baseSeed()])
 
@@ -142,6 +153,18 @@ describe('computeSchemaFingerprint', () => {
     const twoSeeds = await computeSchemaFingerprint([baseSeed(), baseSeed({ slug: 'authors' })])
 
     expect(twoSeeds).not.toBe(oneSeed)
+  })
+
+  it('changes the fingerprint when a sub-field becomes localized', async () => {
+    const group = (localized: boolean): Branch => ({
+      id: 'br_02', alias: 'cover', label: 'Cover', type: 'group',
+      fields: [textBranch({ id: 'br_03', alias: 'alt', localized })],
+    })
+    const baseline = await computeSchemaFingerprint([baseSeed({ branches: [group(false)] })])
+
+    const localized = await computeSchemaFingerprint([baseSeed({ branches: [group(true)] })])
+
+    expect(localized).not.toBe(baseline)
   })
 
   it('changes the fingerprint when a branch becomes localized', async () => {

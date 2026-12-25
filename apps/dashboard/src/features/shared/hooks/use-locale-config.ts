@@ -5,7 +5,7 @@
 import { useCallback } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
-  isLocalizedBranch,
+  carriesLocalizedContent,
   resolveLocaleConfig,
   resolveLocalizedFields,
   type LocaleConfig,
@@ -20,24 +20,24 @@ import { useSchema } from "./use-schema"
 const SETTINGS_STALE_MS = 24 * 60 * 60 * 1000
 
 /**
- * The project's content-language config, or `undefined` while no seed has a localized branch — in which
+ * The project's content-language config, or `undefined` while no seed has localized content — in which
  * case no settings request is made and every resolver below is the identity (mirrors the API).
  */
 export function useLocaleConfig(): LocaleConfig | undefined {
   const { data: seeds } = useSchema()
-  const hasLocalizedBranch = seeds?.some((seed) => seed.branches.some(isLocalizedBranch)) ?? false
+  const hasLocalizedContent = seeds?.some((seed) => seed.branches.some(carriesLocalizedContent)) ?? false
   const { data } = useQuery({
     queryKey: GENERAL_SETTINGS_QUERY_KEY,
     // Same request and payload as the settings slice's fetcher: either observer may fill this entry.
     queryFn: async (): Promise<LocaleSettings> => (await rpc.api.settings.$get()).json(),
-    enabled: hasLocalizedBranch,
+    enabled: hasLocalizedContent,
     staleTime: SETTINGS_STALE_MS,
     select: resolveLocaleConfig,
   })
-  return hasLocalizedBranch ? data : undefined
+  return hasLocalizedContent ? data : undefined
 }
 
-/** Resolves an entry's localized branches to the default locale; returns `data` itself when nothing is localized. */
+/** Resolves an entry's localized branches and sub-fields to the default locale; returns `data` itself when nothing is localized. */
 export type LocalizeEntryData = (
   seed: Pick<Seed, "branches"> | null | undefined,
   data: Record<string, unknown>,

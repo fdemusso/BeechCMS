@@ -172,6 +172,20 @@ describe('media-library slice — delete (real D1 + R2)', () => {
       expect(await storageCounter()).toBe(STARTING_COUNTER)
     })
 
+    it('refuses a file held only by a group field with 409 naming the group, deleting nothing', async () => {
+      await grantCustomRole(env.DB, EDITOR_ID, ['media:delete', 'content:read'])
+      await trackFile('in-group.png')
+      const entryId = await createEntryWith(admin, 'posts', { title: 'Holder', cover: { image: localMediaUrl('in-group.png'), alt: 'Alt' } })
+
+      const response = await editor.post(DELETE_FILES, { keys: ['in-group.png'] })
+
+      expect(response.status).toBe(409)
+      const body = await response.json<MediaFilesInUseResponse>()
+      expect(body.files[0].sources).toMatchObject([{ kind: 'entry', entryId, fields: [{ alias: 'cover', label: 'Cover' }] }])
+      expect(await trackedRows('in-group.png')).toBe(1)
+      expect(await bucket.head('in-group.png')).not.toBeNull()
+    })
+
     it('deletes a file in use when confirmed with the refusal token, logs forced true and leaves the entry URL dangling', async () => {
       await grantCustomRole(env.DB, EDITOR_ID, ['media:delete'])
       await trackFile('used.png')

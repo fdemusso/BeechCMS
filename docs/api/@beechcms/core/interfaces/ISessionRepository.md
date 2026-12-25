@@ -32,6 +32,32 @@ is both unexpired and not revoked before returning it.
 
 ***
 
+### findActiveById()
+
+> **findActiveById**(`sessionId`, `userId`, `nowTimestamp`): `Promise`&lt;[`RefreshTokenRecord`](RefreshTokenRecord.md) \| `null`&gt;
+
+The session `sessionId` of `userId` when it is unexpired and not revoked, else null.
+
+#### Parameters
+
+##### sessionId
+
+`string`
+
+##### userId
+
+`string`
+
+##### nowTimestamp
+
+`number`
+
+#### Returns
+
+`Promise`&lt;[`RefreshTokenRecord`](RefreshTokenRecord.md) \| `null`&gt;
+
+***
+
 ### listActiveForUser()
 
 > **listActiveForUser**(`userId`, `nowTimestamp`, `limit`): `Promise`&lt;[`ActiveSessionSummary`](ActiveSessionSummary.md)[]&gt;
@@ -55,6 +81,37 @@ Returns a paginated list of active sessions for the user, ordered newest first.
 #### Returns
 
 `Promise`&lt;[`ActiveSessionSummary`](ActiveSessionSummary.md)[]&gt;
+
+***
+
+### openConfirmationWindow()
+
+> **openConfirmationWindow**(`sessionId`, `userId`, `confirmedUntil`, `nowTimestamp`): `Promise`&lt;`boolean`&gt;
+
+Sets the confirmation window end of an ACTIVE session of `userId`. Returns false and changes nothing
+when the session is revoked, expired, absent or someone else's.
+
+#### Parameters
+
+##### sessionId
+
+`string`
+
+##### userId
+
+`string`
+
+##### confirmedUntil
+
+`number`
+
+##### nowTimestamp
+
+`number`
+
+#### Returns
+
+`Promise`&lt;`boolean`&gt;
 
 ***
 

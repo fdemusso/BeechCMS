@@ -87,8 +87,14 @@ function encodeMediaKey(key: string): string {
   return key.split('/').map(encodeURIComponent).join('/')
 }
 
-function notModified(etag: string): Response {
-  return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': VARIANT_CACHE_CONTROL } })
+/**
+ * How a variant may be cached: by every cache (edge included) for a public file, or only by the browser that holds
+ * the grant for a private one. A private variant never enters the edge cache, which anyone could read back.
+ */
+export type MediaVariantCaching = { shared: true } | { shared: false; cacheControl: string }
+
+function notModified(etag: string, cacheControl: string): Response {
+  return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': cacheControl } })
 }
 
 /**
@@ -96,7 +102,12 @@ function notModified(etag: string): Response {
  * Order: catalog → edge cache (+ source existence) → R2 → raster check → passthrough | ETag/304 →
  * scale clamp → transform → cache write. Every 400 is decided before any transformation runs.
  */
-export async function serveTransformedMedia(c: Context<AppEnv>, key: string, request: MediaTransformRequest): Promise<Response> {
+export async function serveTransformedMedia(
+  c: Context<AppEnv>,
+  key: string,
+  request: MediaTransformRequest,
+  caching: MediaVariantCaching,
+): Promise<Response> {
   const catalog = resolveMediaPresetCatalog(c.env)
   if (catalog instanceof MediaPresetCatalogError) return mediaTransformError(c, 500, 'media_preset_catalog_invalid')
   const preset = catalog.get(request.preset)
@@ -104,7 +115,8 @@ export async function serveTransformedMedia(c: Context<AppEnv>, key: string, req
 
   const maxDimension = resolveMediaMaxDimension(c.env)
   const { bucket, imageTransformer } = c.var
-  const edgeCache = imageTransformer ? resolveEdgeCache(c) : null
+  const edgeCache = imageTransformer && caching.shared ? resolveEdgeCache(c) : null
+  const cacheControl = caching.shared ? VARIANT_CACHE_CONTROL : caching.cacheControl
   // The preset signature (definition + scale ceiling) is part of the key so a redefined preset or a
   // lowered MEDIA_MAX_DIMENSION never hits an old variant.
   const cacheKey = new Request(
@@ -123,7 +135,7 @@ export async function serveTransformedMedia(c: Context<AppEnv>, key: string, req
       const cachedEtag = hit.headers.get('ETag')
       if (cachedEtag && ifNoneMatchMatches(c.req.header('If-None-Match'), cachedEtag)) {
         await discard(hit.body)
-        return notModified(cachedEtag)
+        return notModified(cachedEtag, cacheControl)
       }
       // Cache API responses carry immutable headers; the security-header middleware writes after next().
       return new Response(hit.body, hit)
@@ -157,7 +169,7 @@ export async function serveTransformedMedia(c: Context<AppEnv>, key: string, req
   const etag = await computeMediaVariantEtag({ key, size: object.size }, request, preset, maxDimension)
   if (ifNoneMatchMatches(c.req.header('If-None-Match'), etag)) {
     await discard(object.body)
-    return notModified(etag)
+    return notModified(etag, cacheControl)
   }
 
   let source = toStream(object.body)
@@ -190,7 +202,7 @@ export async function serveTransformedMedia(c: Context<AppEnv>, key: string, req
     status: 200,
     headers: {
       'Content-Type': transformed.contentType,
-      'Cache-Control': VARIANT_CACHE_CONTROL,
+      'Cache-Control': cacheControl,
       ETag: etag,
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",

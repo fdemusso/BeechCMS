@@ -95,3 +95,10 @@ QSTASH_CALLBACK_URL=
 # QSTASH_TOKEN=<your-qstash-token>
 # QSTASH_CURRENT_SIGNING_KEY=<sig_...>
 # QSTASH_NEXT_SIGNING_KEY=<sig_...>
+
+# =============================================================================
+# Media — MEDIA_SIGNING_KEYS (opzionale). Chiavi dei grant dei media privati: `id:secret` separati da virgola
+# (max 3, secret >= 16 caratteri). La prima firma, tutte verificano. Senza, una chiave `default` derivata da JWT_SECRET.
+# Rotazione: aggiungi la nuova in testa, attendi 24h + 15 min, rimuovi la vecchia.
+# =============================================================================
+# MEDIA_SIGNING_KEYS=2026b:cambiami-almeno-16-caratteri,2026a:vecchia-chiave-ancora-valida

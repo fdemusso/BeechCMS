@@ -3,7 +3,12 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect } from 'vitest'
-import { extractMediaKey, extractMediaKeysFromData, extractMediaKeysFromValue } from './media-utils'
+import {
+  extractMediaKey,
+  extractMediaKeysFromData,
+  extractMediaKeysFromValue,
+  rewriteWorkerMediaUrls,
+} from './media-utils'
 import type { Seed } from '@beechcms/core'
 
 const CDN_URL = 'https://cdn.example.com'
@@ -11,62 +16,29 @@ const CDN_URL = 'https://cdn.example.com'
 // ─── extractMediaKey ────────────────────────────────────────────────────────
 
 describe('extractMediaKey', () => {
-  it('extracts key for exact CDN origin match', () => {
-    expect(extractMediaKey('https://cdn.example.com/1739-avatar.png', CDN_URL)).toBe('1739-avatar.png')
+  it('extracts the key from the CDN form that fronts the Worker route, query included', () => {
+    expect(extractMediaKey('https://cdn.example.com/api/media/1739-avatar.png')).toBe('1739-avatar.png')
+    expect(extractMediaKey('https://cdn.example.com/api/media/folder/a%20b.png?exp=1&sig=2')).toBe('folder/a b.png')
   })
 
-  it('rejects subdomain-confusion URLs (cdn.example.com.attacker.com)', () => {
-    const evil = 'https://cdn.example.com.attacker.com/api/media/attacker-key'
-    expect(extractMediaKey(evil, CDN_URL)).toBe('attacker-key')
-  })
-
-  it('rejects suffix-confusion URLs (cdn.example.comANYTHING)', () => {
-    const evil = 'https://cdn.example.comANYTHING'
-    expect(extractMediaKey(evil, CDN_URL)).toBeNull()
-  })
-
-  it('does not let attacker control key via literal CDN prefix without /api/media/', () => {
-    const evil = 'https://cdn.example.com.attacker.com/ATTACKER_CHOSEN_KEY'
-    expect(extractMediaKey(evil, CDN_URL)).toBeNull()
-  })
-
-  it('falls back to /api/media/ pattern when no cdnUrl configured', () => {
+  it('takes the key from the /api/media/ path whatever the host is', () => {
     expect(extractMediaKey('https://x.com/api/media/123-foto.png')).toBe('123-foto.png')
+    expect(extractMediaKey('https://cdn.example.com.attacker.com/api/media/attacker-key')).toBe('attacker-key')
   })
 
-  it('falls back to /api/media/ pattern when origin does not match cdnUrl', () => {
-    expect(extractMediaKey('https://other.com/api/media/123-foto.png', CDN_URL)).toBe('123-foto.png')
-  })
-
-  it('extracts key correctly when CDN URL has trailing slashes and media URL has double leading slash', () => {
-    expect(extractMediaKey('https://cdn.example.com//1739-avatar.png', 'https://cdn.example.com/')).toBe('1739-avatar.png')
-    expect(extractMediaKey('https://cdn.example.com///folder/sub/1739-avatar.png', 'https://cdn.example.com///')).toBe('folder/sub/1739-avatar.png')
-  })
-
-  it('extracts key correctly when CDN URL contains a pathname prefix', () => {
-    expect(extractMediaKey('https://cdn.example.com/assets/1739-avatar.png', 'https://cdn.example.com/assets')).toBe('1739-avatar.png')
-    expect(extractMediaKey('https://cdn.example.com/assets/1739-avatar.png', 'https://cdn.example.com/assets/')).toBe('1739-avatar.png')
-    expect(extractMediaKey('https://cdn.example.com/assets/nested/1739-avatar.png', 'https://cdn.example.com/assets')).toBe('nested/1739-avatar.png')
-    expect(extractMediaKey('https://cdn.example.com/assets/nested/1739-avatar.png', 'https://cdn.example.com/assets/')).toBe('nested/1739-avatar.png')
-    expect(extractMediaKey('https://cdn.example.com/v1/media/1739-avatar.png', 'https://cdn.example.com/v1/media')).toBe('1739-avatar.png')
-  })
-
-  it('does not match CDN prefix if pathname does not match prefix boundary', () => {
-    expect(extractMediaKey('https://cdn.example.com/assets-other/1739-avatar.png', 'https://cdn.example.com/assets')).toBeNull()
-    expect(extractMediaKey('https://cdn.example.com/other/1739-avatar.png', 'https://cdn.example.com/assets')).toBeNull()
-    expect(extractMediaKey('https://cdn.example.com/assets', 'https://cdn.example.com/assets')).toBeNull()
+  it('does not take a key from a URL without the /api/media/ path', () => {
+    expect(extractMediaKey('https://cdn.example.com/1739-avatar.png')).toBeNull()
+    expect(extractMediaKey('https://cdn.example.comANYTHING')).toBeNull()
   })
 
   it('returns null for unrelated strings', () => {
-    expect(extractMediaKey('not a url', CDN_URL)).toBeNull()
+    expect(extractMediaKey('not a url')).toBeNull()
   })
 
   it('safely handles malformed percent-encoded sequences without throwing URIError (issue #355)', () => {
     expect(extractMediaKey('https://example.com/api/media/discount_%E0%A4%A.png')).toBeNull()
     expect(extractMediaKey('/api/media/promo%99.png')).toBeNull()
-    expect(extractMediaKey('https://cdn.example.com/%E0%A4%A.png', CDN_URL)).toBeNull()
-    expect(extractMediaKey('https://cdn.example.com/assets/invalid_%E0%A4%A.png', 'https://cdn.example.com/assets')).toBeNull()
-    expect(extractMediaKey('https://cdn.example.com/api/media/%E0%A4%A.png', CDN_URL)).toBeNull()
+    expect(extractMediaKey('https://cdn.example.com/api/media/%E0%A4%A.png')).toBeNull()
   })
 
   it('does not greedily match multi-URL or space-separated strings (issue #357)', () => {
@@ -89,42 +61,28 @@ describe('extractMediaKeysFromData', () => {
     ],
   } as unknown as Seed
 
-  it('falls back to /api/media/ pattern instead of trusting subdomain-confusion prefix', () => {
-    const evil = 'https://cdn.example.com.attacker.com/api/media/victim-key'
-    const keys = extractMediaKeysFromData(SEED, { cover: evil }, CDN_URL)
-    expect(keys).toEqual(['victim-key'])
+  it('collects the real key, and nothing else, from the CDN form that fronts the Worker route', () => {
+    const keys = extractMediaKeysFromData(SEED, {
+      cover: `${CDN_URL}/api/media/1739-avatar.png?exp=1&sig=2`,
+      gallery: [`${CDN_URL}/api/media/sub/g.png`],
+    })
+    expect(keys.sort()).toEqual(['1739-avatar.png', 'sub/g.png'])
   })
 
-  it('extracts legit key from same-origin CDN URL', () => {
-    const keys = extractMediaKeysFromData(SEED, { cover: `${CDN_URL}/1739-avatar.png` }, CDN_URL)
-    expect(keys).toEqual(['1739-avatar.png'])
-  })
-
-  it('extracts legit key from CDN URL with pathname prefix', () => {
-    const cdnWithPrefix = 'https://cdn.example.com/assets'
-    const keys = extractMediaKeysFromData(
-      SEED,
-      {
-        cover: 'https://cdn.example.com/assets/1739-avatar.png',
-        gallery: [
-          'https://cdn.example.com/assets/gallery-1.png',
-          'https://cdn.example.com/assets/sub/gallery-2.png',
-        ],
-      },
-      cdnWithPrefix
-    )
-    expect(keys).toEqual(['1739-avatar.png', 'gallery-1.png', 'sub/gallery-2.png'])
+  it('collects keys from CDN URLs embedded in rich text', () => {
+    const html = `<img src="${CDN_URL}/api/media/new.png"><a href="${CDN_URL}/api/media/doc.pdf">Doc</a>`
+    expect(extractMediaKeysFromValue(html).sort()).toEqual(['doc.pdf', 'new.png'])
   })
 
   it('safely ignores inherited prototype properties without false matches or errors', () => {
     const pollutedData = Object.create({
-      cover: 'https://cdn.example.com/evil-prototype.png',
-      gallery: ['https://cdn.example.com/evil-gallery.png'],
-      constructor: 'https://cdn.example.com/evil-constructor.png',
-      toString: 'https://cdn.example.com/evil-toString.png',
+      cover: 'https://cdn.example.com/api/media/evil-prototype.png',
+      gallery: ['https://cdn.example.com/api/media/evil-gallery.png'],
+      constructor: 'https://cdn.example.com/api/media/evil-constructor.png',
+      toString: 'https://cdn.example.com/api/media/evil-toString.png',
     })
 
-    const keys = extractMediaKeysFromData(SEED, pollutedData, CDN_URL)
+    const keys = extractMediaKeysFromData(SEED, pollutedData)
     expect(keys).toEqual([])
   })
 
@@ -145,38 +103,80 @@ describe('extractMediaKeysFromData', () => {
     } as unknown as Seed
 
     const parsedData = {
-      cover: `${CDN_URL}/cover.png`,
+      cover: `${CDN_URL}/api/media/cover.png`,
       slides: [
-        { image: `${CDN_URL}/slide1.png`, caption: 'First' },
-        { image: `${CDN_URL}/slide2.png`, caption: 'Second' },
+        { image: `${CDN_URL}/api/media/slide1.png`, caption: 'First' },
+        { image: `${CDN_URL}/api/media/slide2.png`, caption: 'Second' },
       ],
     }
-    expect(extractMediaKeysFromData(seedWithRepeater, parsedData, CDN_URL)).toEqual([
+    expect(extractMediaKeysFromData(seedWithRepeater, parsedData)).toEqual([
       'cover.png',
       'slide1.png',
       'slide2.png',
     ])
 
     const rawDbData = {
-      cover: `${CDN_URL}/cover.png`,
+      cover: `${CDN_URL}/api/media/cover.png`,
       slides: JSON.stringify([
-        { image: `${CDN_URL}/slide1.png` },
-        { image: `${CDN_URL}/slide2.png` },
+        { image: `${CDN_URL}/api/media/slide1.png` },
+        { image: `${CDN_URL}/api/media/slide2.png` },
       ]),
     }
-    expect(extractMediaKeysFromData(seedWithRepeater, rawDbData, CDN_URL)).toEqual([
+    expect(extractMediaKeysFromData(seedWithRepeater, rawDbData)).toEqual([
       'cover.png',
       'slide1.png',
       'slide2.png',
     ])
   })
 
+  const seedWithGroup = {
+    slug: 'pages',
+    displayNameAlias: 'title',
+    allowDrafts: true,
+    branches: [
+      {
+        id: 'br_cover',
+        alias: 'cover',
+        type: 'group',
+        fields: [
+          { id: 'br_img', alias: 'image', type: 'file' },
+          { id: 'br_alt', alias: 'alt', type: 'text' },
+        ],
+      },
+    ],
+  } as unknown as Seed
+
+  it('extracts the media key from the file sub-field of a deserialized group', () => {
+    const keys = extractMediaKeysFromData(seedWithGroup, { cover: { image: `${CDN_URL}/api/media/cover.png`, alt: 'A' } })
+
+    expect(keys).toEqual(['cover.png'])
+  })
+
+  it('extracts the media key from the file sub-field of a group read raw from DB', () => {
+    const keys = extractMediaKeysFromData(seedWithGroup, { cover: JSON.stringify({ image: `${CDN_URL}/api/media/cover.png` }) })
+
+    expect(keys).toEqual(['cover.png'])
+  })
+
+  it('ignores a text branch holding a media URL, so the filter does not widen', () => {
+    const seedWithText = {
+      slug: 'pages',
+      displayNameAlias: 'title',
+      allowDrafts: true,
+      branches: [{ id: 'br_note', alias: 'note', type: 'text' }],
+    } as unknown as Seed
+
+    const keys = extractMediaKeysFromData(seedWithText, { note: `${CDN_URL}/api/media/note.png` })
+
+    expect(keys).toEqual([])
+  })
+
   it('safely handles malformed percent-encoded sequences in entry data without throwing URIError (issue #355)', () => {
     const malformedData = {
       cover: 'https://example.com/api/media/discount_%E0%A4%A.png',
-      gallery: ['/api/media/promo%99.png', 'https://cdn.example.com/valid.png'],
+      gallery: ['/api/media/promo%99.png', 'https://cdn.example.com/api/media/valid.png'],
     }
-    const keys = extractMediaKeysFromData(SEED, malformedData, CDN_URL)
+    const keys = extractMediaKeysFromData(SEED, malformedData)
     expect(keys).toEqual(['valid.png'])
   })
 
@@ -187,15 +187,6 @@ describe('extractMediaKeysFromData', () => {
     }
     const keys = extractMediaKeysFromData(SEED, multiData)
     expect(keys).toEqual(['pic1.png', 'pic2.png', 'gallery1.png', 'gallery2.png'])
-  })
-
-  it('extracts multiple CDN media keys from rich strings when cdnUrl is configured (issue #357)', () => {
-    const multiData = {
-      cover: `${CDN_URL}/assets/pic1.png and ${CDN_URL}/assets/pic2.png`,
-      gallery: `<a href="${CDN_URL}/assets/nested/doc.pdf">Doc</a> [photo](${CDN_URL}/assets/gallery1.png)`,
-    }
-    const keys = extractMediaKeysFromData(SEED, multiData, `${CDN_URL}/assets`)
-    expect(keys).toEqual(['pic1.png', 'pic2.png', 'nested/doc.pdf', 'gallery1.png'])
   })
 })
 
@@ -244,5 +235,62 @@ describe('extractMediaKeysFromValue', () => {
     const keys = [...extractMediaKeysFromValue(escaped), ...extractMediaKeysFromValue(list)]
 
     expect(keys).toEqual(['escaped.png', 'first.png', 'second.png'])
+  })
+})
+
+// ─── rewriteWorkerMediaUrls ─────────────────────────────────────────────────
+
+const ORIGINS = new Set(['https://cms.example.com'])
+
+function tag(key: string, query: URLSearchParams): URLSearchParams {
+  query.set('k', key)
+  return query
+}
+
+describe('rewriteWorkerMediaUrls', () => {
+  it('rewrites relative URLs and absolute URLs on a known origin, keeping their existing query', async () => {
+    const text = '{"a":"/api/media/1-x-a.png","b":"https://cms.example.com/api/media/1-x-b.png?preset=card"}'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(result).toBe('{"a":"/api/media/1-x-a.png?k=1-x-a.png","b":"https://cms.example.com/api/media/1-x-b.png?preset=card&k=1-x-b.png"}')
+  })
+
+  it('leaves another host alone, including its own /api/media/ path', async () => {
+    // A grant for one of our keys must never be attached to a URL that sends it to someone else.
+    const text = '<img src="https://evil.example/api/media/1-x-a.png"><img src="https://evil.example/x/api/media/1-x-b.png">'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(result).toBe(text)
+  })
+
+  it('stops at the escaped quote that ends a URL inside a JSON-encoded rich text string', async () => {
+    const text = JSON.stringify({ body: JSON.stringify({ src: '/api/media/1-x-a.png' }) })
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, tag)
+
+    expect(JSON.parse(JSON.parse(result).body)).toEqual({ src: '/api/media/1-x-a.png?k=1-x-a.png' })
+  })
+
+  it('passes the decoded storage key and keeps the encoded form in the URL', async () => {
+    const text = '"/api/media/1-x-my%20photo.png"'
+    const seen: string[] = []
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, (key, query) => {
+      seen.push(key)
+      return query
+    })
+
+    expect(seen).toEqual(['1-x-myphoto.png'])
+    expect(result).toBe(text)
+  })
+
+  it('drops the query separator when the rewrite empties the query', async () => {
+    const text = '"/api/media/1-x-a.png?exp=1&sig=abc"'
+
+    const result = await rewriteWorkerMediaUrls(text, ORIGINS, () => new URLSearchParams())
+
+    expect(result).toBe('"/api/media/1-x-a.png"')
   })
 })
