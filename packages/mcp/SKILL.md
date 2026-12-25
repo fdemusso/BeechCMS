@@ -23,9 +23,17 @@ Write `.beech/scripts/<task>.ts` with `defineScript` and run `pnpm beech run <ta
 writes). Read `result`, `calls` and `pendingIntents` from the report. One tool call per operation is the wrong
 pattern for more than a couple of calls.
 
-`beech.layout.update(body, { ifMatch })` and `beech.layout.reset({ ifMatch })` take `{ ifMatch }` as the last argument:
-the `updatedAt` read with `beech.layout.get()`, or `null` for a first save (which needs `manage_roles` at `*`). A stale
-value answers 409 `layout-conflict`: read again and re-apply the edit.
+### Build the dashboard home
+1. `beech.layout.widgets()`: the built-in widgets, their options (JSON Schema) and an example of each. Never guess an
+   option or a widget type.
+2. `beech.layout.get()`: the current `layout` and its `updatedAt`.
+3. Edit the returned layout instead of writing a new one: saving replaces it whole.
+4. `beech.layout.update(layout, { ifMatch: updatedAt })`. A first save passes `ifMatch: null` and needs `manage_roles`
+   at `*`; `beech.layout.reset({ ifMatch })` takes the same argument.
+5. On `422`, read `error.body.errors` (one item per wrong widget option), correct every item and save again.
+6. On `409` `layout-conflict`, read again and re-apply the edit.
+
+A warning about a custom widget means the server did not check its options.
 
 ### Entry templates
 An entry template is a named set of pre-filled values for entries of one existing seed, at most 20 per seed. It is not a

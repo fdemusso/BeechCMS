@@ -14,6 +14,9 @@ import type { UseDashboardBuilderResult } from "@/features/dashboard/builder"
 import { hydrateEffectivePermissions } from "@/features/shared/hooks/use-permissions"
 import { FULL_AUTHORITY } from "@/test/me-payload"
 
+// The blocks read the schema to check their options; these cases need no content type.
+vi.mock("@/features/shared/hooks/use-schema", () => ({ useSchema: () => ({ data: undefined }) }))
+
 afterEach(cleanup)
 
 const fullAuthority = hydrateEffectivePermissions(FULL_AUTHORITY as Parameters<typeof hydrateEffectivePermissions>[0])

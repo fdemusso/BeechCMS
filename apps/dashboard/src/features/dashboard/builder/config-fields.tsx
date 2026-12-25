@@ -3,7 +3,12 @@
 
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import type { AggregateFormula, Branch } from '@beechcms/core'
+import {
+  isWidgetColumnUsable,
+  type TimeWindow,
+  type WidgetColumnRole,
+  type WidgetFormula,
+} from '@beechcms/core'
 
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,8 +21,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSchema, usePermissions } from '@/features/shared'
-
-type TimeWindow = 'week' | 'month' | 'year' | 'all'
 
 // â”€â”€ Generic field wrappers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -186,7 +189,8 @@ export interface BranchAliasSelectProps {
   readonly value: string | undefined
   readonly onChange: (alias: string) => void
   readonly label?: string
-  readonly filter?: (branch: Branch) => boolean
+  /** Offers only the fields a widget can use this way. */
+  readonly role?: WidgetColumnRole
   readonly placeholder?: string
 }
 
@@ -195,7 +199,7 @@ export function BranchAliasSelect({
   value,
   onChange,
   label,
-  filter,
+  role,
   placeholder,
 }: BranchAliasSelectProps) {
   const { t } = useTranslation()
@@ -203,9 +207,9 @@ export function BranchAliasSelect({
 
   const branches = React.useMemo(() => {
     const seed = (seeds ?? []).find((s) => s.slug === seedSlug)
-    const all = seed?.branches ?? []
-    return filter ? all.filter(filter) : all
-  }, [seeds, seedSlug, filter])
+    if (!seed) return []
+    return role ? seed.branches.filter((branch) => isWidgetColumnUsable(seed, branch.alias, role)) : seed.branches
+  }, [seeds, seedSlug, role])
 
   return (
     <FieldRow label={label ?? t('dashboard.builder.config.column')}>
@@ -224,11 +228,6 @@ export function BranchAliasSelect({
     </FieldRow>
   )
 }
-
-const NUMERIC_BRANCH_TYPES = new Set(['number'])
-const isNumericBranch = (branch: Branch) => NUMERIC_BRANCH_TYPES.has(branch.type)
-
-// â”€â”€ WindowSelect â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export interface WindowSelectProps {
   readonly value: TimeWindow | undefined
@@ -257,20 +256,38 @@ export function WindowSelect({ value, onChange, label }: WindowSelectProps) {
 
 // â”€â”€ FormulaEditor â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-type FormulaOp = AggregateFormula['op']
+type FormulaOp = WidgetFormula['op']
 
-const FORMULA_OPS: FormulaOp[] = ['count', 'sum', 'avg', 'min', 'max', 'countWhere', 'percentageOf']
+const FORMULA_OPS: readonly FormulaOp[] = ['count', 'sum', 'avg', 'min', 'max', 'countWhere', 'percentageOf']
+
+const BOOLEAN_OPTIONS = [
+  { value: 'true', labelKey: 'dashboard.builder.config.variants.true' },
+  { value: 'false', labelKey: 'dashboard.builder.config.variants.false' },
+]
 
 export interface FormulaEditorProps {
   readonly seedSlug: string | undefined
-  readonly value: AggregateFormula | undefined
-  readonly onChange: (formula: AggregateFormula | undefined) => void
+  readonly value: WidgetFormula | undefined
+  readonly onChange: (formula: WidgetFormula | undefined) => void
   readonly label?: string
+  /** The calculations this widget supports. */
+  readonly ops?: readonly FormulaOp[]
 }
 
-export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEditorProps) {
+export function FormulaEditor({ seedSlug, value, onChange, label, ops = FORMULA_OPS }: FormulaEditorProps) {
   const { t } = useTranslation()
+  const { data: seeds } = useSchema()
   const op = value?.op ?? 'count'
+
+  const column = value && 'column' in value ? value.column : undefined
+  const matchValue = value && 'value' in value ? value.value : undefined
+  const fieldType = (alias: string | undefined) =>
+    (seeds ?? []).find((seed) => seed.slug === seedSlug)?.branches.find((branch) => branch.alias === alias)?.type
+
+  /** A cleared value is left out of the config, so the check reports it as missing. */
+  function setMatch(nextColumn: string, nextValue: string | number | boolean | null | undefined) {
+    onChange({ op: 'countWhere', column: nextColumn, value: nextValue } as WidgetFormula)
+  }
 
   function setOp(nextOp: FormulaOp) {
     switch (nextOp) {
@@ -300,7 +317,7 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {FORMULA_OPS.map((opOption) => (
+            {ops.map((opOption) => (
               <SelectItem key={opOption} value={opOption}>
                 {t(`dashboard.builder.config.formulaOps.${opOption}`)}
               </SelectItem>
@@ -312,9 +329,9 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
       {(op === 'sum' || op === 'avg' || op === 'min' || op === 'max') && (
         <BranchAliasSelect
           seedSlug={seedSlug}
-          value={value && 'column' in value ? value.column : undefined}
+          value={column}
           onChange={(alias) => onChange({ op, column: alias })}
-          filter={isNumericBranch}
+          role="number"
           label={t('dashboard.builder.config.column')}
         />
       )}
@@ -323,23 +340,26 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
         <>
           <BranchAliasSelect
             seedSlug={seedSlug}
-            value={value && 'column' in value ? value.column : undefined}
-            onChange={(alias) =>
-              onChange({ op: 'countWhere', column: alias, value: value && 'value' in value ? value.value : '' })
-            }
+            value={column}
+            // A value typed for one kind of field does not fit another.
+            onChange={(alias) => setMatch(alias, fieldType(alias) === fieldType(column) ? matchValue : '')}
+            role="match"
             label={t('dashboard.builder.config.column')}
           />
-          <TextField
-            label={t('dashboard.builder.config.matchValue')}
-            value={value && 'value' in value ? String(value.value ?? '') : ''}
-            onChange={(text) =>
-              onChange({
-                op: 'countWhere',
-                column: value && 'column' in value ? value.column : '',
-                value: text,
-              })
-            }
-          />
+          {fieldType(column) === 'boolean' ? (
+            <VariantSelect
+              label={t('dashboard.builder.config.matchValue')}
+              value={typeof matchValue === 'boolean' ? String(matchValue) : ''}
+              options={BOOLEAN_OPTIONS}
+              onChange={(next) => setMatch(column ?? '', next === 'true')}
+            />
+          ) : (
+            <TextField
+              label={t('dashboard.builder.config.matchValue')}
+              value={String(matchValue ?? '')}
+              onChange={(text) => setMatch(column ?? '', text || undefined)}
+            />
+          )}
         </>
       )}
 
@@ -355,7 +375,7 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
                 denominatorColumn: value && 'denominatorColumn' in value ? value.denominatorColumn : '',
               })
             }
-            filter={isNumericBranch}
+            role="number"
             label={t('dashboard.builder.config.numerator')}
           />
           <BranchAliasSelect
@@ -368,7 +388,7 @@ export function FormulaEditor({ seedSlug, value, onChange, label }: FormulaEdito
                 denominatorColumn: alias,
               })
             }
-            filter={isNumericBranch}
+            role="number"
             label={t('dashboard.builder.config.denominator')}
           />
         </>

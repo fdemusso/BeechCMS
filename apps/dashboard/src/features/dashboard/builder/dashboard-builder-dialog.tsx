@@ -5,12 +5,14 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  checkDashboardWidgets,
   validateDashboardLayout,
   generateDefaultDashboardLayout,
   GLOBAL_SCOPE,
   hasPermission,
   type DashboardLayout,
   type EffectivePermissions,
+  type WidgetConfigIssue,
 } from '@beechcms/core'
 import { toast } from 'sonner'
 import { isApiError, problemCode } from '@/lib/http/api-error'
@@ -32,7 +34,8 @@ import {
   clearDashboardDraft,
   loadDashboardDraft,
 } from './dashboard-draft-storage'
-import { knownWidgetTypes } from '../registry/widget-registry'
+import { getWidgetDefinition, knownWidgetTypes } from '../registry/widget-registry'
+import { widgetIssueText } from '../lib/widget-config-messages'
 
 export interface DashboardBuilderDialogProps {
   readonly open: boolean
@@ -212,6 +215,21 @@ function BuilderPaneController({
   })
   const [isSaving, setIsSaving] = React.useState(false)
 
+  /** Names the first broken widget and its reason, and counts the others. */
+  function invalidWidgetsMessage(layout: DashboardLayout, issues: readonly WidgetConfigIssue[]): string {
+    const first = issues[0]
+    const widget = layout.pages
+      .flatMap((page) => page.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets)))
+      .find((candidate) => candidate.id === first.widgetId)
+    const def = getWidgetDefinition(first.widgetType)
+    const message = t('dashboard.builder.save.invalidWidget', {
+      title: widget?.title || (def ? t(def.labelKey) : first.widgetType),
+      reason: widgetIssueText(first, t),
+    })
+    const others = new Set(issues.map((issue) => issue.widgetId)).size - 1
+    return others > 0 ? `${message} ${t('dashboard.builder.save.moreWidgets', { count: others })}` : message
+  }
+
   async function handleSave() {
     const seedSlugs = new Set(seeds.map((s) => s.slug))
     // Without a loaded list the server decides (422 on an unknown role id).
@@ -223,6 +241,11 @@ function BuilderPaneController({
     })
     if (!result.ok) {
       toast.error(result.errors[0] ?? t('dashboard.builder.save.error'))
+      return
+    }
+    const { issues } = checkDashboardWidgets(result.cleaned, seeds)
+    if (issues.length > 0) {
+      toast.error(invalidWidgetsMessage(result.cleaned, issues))
       return
     }
 

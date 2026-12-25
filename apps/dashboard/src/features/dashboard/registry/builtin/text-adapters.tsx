@@ -1,14 +1,8 @@
 import { useTranslation } from "react-i18next"
-import { z } from "zod"
+import type { TextWidgetConfig } from "@beechcms/core"
 import { TextWidget } from "../../components/widgets/text-widget"
 import type { DashboardWidgetProps } from "../widget-definition"
 import { TextAreaField, VariantSelect } from "../../builder/config-fields"
-
-export const textConfigSchema = z.object({
-  content: z.string().catch(""),
-  align: z.enum(["left", "center"]).optional(),
-})
-export type TextWidgetConfig = z.infer<typeof textConfigSchema>
 
 export function TextAdapter({ config }: DashboardWidgetProps<TextWidgetConfig>) {
   return <TextWidget config={config} />

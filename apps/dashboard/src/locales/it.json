@@ -334,7 +334,11 @@
       },
       "conflictDesc": "Un altro editor ha salvato la dashboard dopo che l'hai aperta. Ricarica l'ultima versione e riapplica le tue modifiche. Le modifiche non salvate andranno perse.",
       "save": {
-        "error": "Impossibile salvare il layout della dashboard."
+        "error": "Impossibile salvare il layout della dashboard.",
+        "invalidWidget": "Impossibile salvare \"{{title}}\". {{reason}}",
+        "moreWidgets_one": "C’è {{count}} altro widget da correggere.",
+        "moreWidgets_other": "Ci sono altri {{count}} widget da correggere.",
+        "moreWidgets": "Ci sono altri {{count}} widget da correggere."
       },
       "reset": "Ripristina",
       "resetDone": "Dashboard ripristinata ai valori predefiniti.",
@@ -485,7 +489,9 @@
           "left": "Sinistra",
           "center": "Centro",
           "asc": "Crescente",
-          "desc": "Decrescente"
+          "desc": "Decrescente",
+          "true": "Vero",
+          "false": "Falso"
         }
       },
       "warnPageLimit": "Una dashboard può avere al massimo 8 pagine.",
@@ -493,6 +499,21 @@
       "warnColumnFull": "Quella colonna è piena.",
       "column": {
         "drag": "Trascina per spostare la colonna"
+      }
+    },
+    "widgetConfig": {
+      "invalid": "Configurazione non valida",
+      "didYouMean": "Intendevi \"{{suggestion}}\"?",
+      "andMore_one": "e {{count}} altro",
+      "andMore_other": "e altri {{count}}",
+      "andMore": "e altri {{count}}",
+      "issues": {
+        "unknown_type": "Questo tipo di widget non esiste.",
+        "unknown_option": "{{option}}: questo widget non ha questa opzione.",
+        "missing_option": "{{option}}: manca un valore.",
+        "invalid_value": "{{option}}: \"{{received}}\" non è un valore accettato.",
+        "unknown_column": "{{option}}: \"{{received}}\" non è un campo di questo tipo di contenuto.",
+        "unusable_column": "{{option}}: il campo \"{{received}}\" non può essere usato qui."
       }
     }
   },

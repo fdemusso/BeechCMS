@@ -57,6 +57,9 @@ import { WidgetSdkProvider } from "@beechcms/widget-sdk"
 import "@/features/dashboard/registry/builtin-widgets"
 import { DashboardBuilderDialog } from "@/features/dashboard/builder"
 
+// The blocks read the schema to check their options; these cases need no content type.
+vi.mock("@/features/shared/hooks/use-schema", () => ({ useSchema: () => ({ data: undefined }) }))
+
 // The widgets in these layouts (core/text) never read the client; it only has to exist.
 const widgetClient = widgetClientFromGet(async () => ({ data: [] }))
 

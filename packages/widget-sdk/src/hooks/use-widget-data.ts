@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { useQuery } from '@tanstack/react-query'
-import { isDateRange, type AggregateFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice } from '@beechcms/core'
+import { isDateRange, type AggregateFormula, type TimeseriesFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice } from '@beechcms/core'
 import { useWidgetSdkClient, type WidgetSdkClient } from '../provider.js'
 
 const STALE_TIME = 60 * 1000
@@ -55,13 +55,13 @@ export interface WidgetListParams {
 }
 
 /** Translates the formula into the timeseries route's flat `formula`/`valueColumn` params. */
-function timeseriesFormulaParams(formula: AggregateFormula): { formula: string; valueColumn?: string } {
+function timeseriesFormulaParams(formula: TimeseriesFormula): { formula: string; valueColumn?: string } {
   switch (formula.op) {
+    case 'count':
+      return { formula: 'count' }
     case 'sum':
     case 'avg':
       return { formula: formula.op, valueColumn: formula.column }
-    default:
-      return { formula: 'count' }
   }
 }
 
@@ -94,7 +94,7 @@ async function fetchWidgetGrowth(
 async function fetchWidgetTimeseries(
   client: WidgetSdkClient,
   seedSlug: string,
-  formula: AggregateFormula,
+  formula: TimeseriesFormula,
   window: WidgetWindow,
   groupColumn: string,
 ): Promise<WidgetTimeseriesResponse> {
@@ -159,7 +159,7 @@ export function useWidgetGrowth(seedSlug: string, formula: AggregateFormula, win
 
 export function useWidgetTimeseries(
   seedSlug: string,
-  formula: AggregateFormula,
+  formula: TimeseriesFormula,
   window: WidgetWindow,
   groupColumn: string,
 ) {

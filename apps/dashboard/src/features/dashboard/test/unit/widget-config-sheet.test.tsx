@@ -11,6 +11,9 @@ import React from "react"
 import "@/features/dashboard/registry/builtin-widgets"
 import { WidgetConfigSheet } from "@/features/dashboard/builder/widget-config-sheet"
 
+// The sheet reads the schema to list what is wrong; these cases need no content type.
+vi.mock("@/features/shared/hooks/use-schema", () => ({ useSchema: () => ({ data: undefined }) }))
+
 function makeQueryClient() {
   return new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
 }

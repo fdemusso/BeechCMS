@@ -54,6 +54,13 @@ describe('searchOperations', () => {
     ])
   })
 
+  it('layout.update shows the precondition and layout.get does not', () => {
+    const hits = searchOperations('dashboard layout', SIGNATURE_OPTIONS)
+
+    expect(hits.find(hit => hit.id === 'layout.update')?.precondition).toContain('{ ifMatch }')
+    expect(hits.find(hit => hit.id === 'layout.get')).not.toHaveProperty('precondition')
+  })
+
   it('excluded operations never appear', () => {
     const excludedIds = new Set(OPERATION_CATALOG.filter(operation => operation.exposure === 'excluded').map(operation => operation.id))
 

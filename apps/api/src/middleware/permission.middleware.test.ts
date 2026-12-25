@@ -134,6 +134,7 @@ describe('resolveRouteRule — dashboard-layout routes', () => {
   const LAYOUT_REQUIREMENTS = [
     { method: 'GET', path: '/api/dashboard-layout', requirement: { kind: 'authenticated' } },
     { method: 'GET', path: '/api/dashboard-layout/roles', requirement: { kind: 'permission', permission: 'manage_roles', scope: 'global' } },
+    { method: 'GET', path: '/api/dashboard-layout/widgets', requirement: { kind: 'permission-any-global', permissions: ['manage_layout', 'manage_roles'] } },
     { method: 'PUT', path: '/api/dashboard-layout', requirement: { kind: 'permission-any-global', permissions: ['manage_layout', 'manage_roles'] } },
     { method: 'DELETE', path: '/api/dashboard-layout', requirement: { kind: 'permission', permission: 'manage_roles', scope: 'global' } },
   ] as const

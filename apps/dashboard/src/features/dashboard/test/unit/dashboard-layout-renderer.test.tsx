@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from "vitest"
+import { describe, it, expect } from "vitest"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
@@ -189,9 +189,7 @@ describe("DashboardLayoutRenderer", () => {
     expect(screen.getByText("MARKER:SiblingOK")).toBeInTheDocument()
   })
 
-  it("falls back to defaultConfig when a widget's stored config fails validation", () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
-
+  it("shows an error in place of a widget whose stored config fails validation", () => {
     const layout = singlePage("overview", "Overview", [
       {
         id: "section-1",
@@ -202,9 +200,7 @@ describe("DashboardLayoutRenderer", () => {
 
     renderLayout(layout)
 
-    expect(screen.getByText("STRICT:42")).toBeInTheDocument()
-    expect(warnSpy).toHaveBeenCalled()
-
-    warnSpy.mockRestore()
+    expect(screen.getByRole("alert")).toHaveTextContent("Not configured correctly")
+    expect(screen.queryByText("STRICT:42")).not.toBeInTheDocument()
   })
 })

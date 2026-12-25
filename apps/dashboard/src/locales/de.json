@@ -334,7 +334,11 @@
       },
       "conflictDesc": "Ein anderer Editor hat das Dashboard gespeichert, nachdem Sie es geöffnet haben. Laden Sie die neueste Version neu und wenden Sie Ihre Änderungen erneut an. Ihre nicht gespeicherten Änderungen gehen verloren.",
       "save": {
-        "error": "Das Dashboard-Layout konnte nicht gespeichert werden."
+        "error": "Das Dashboard-Layout konnte nicht gespeichert werden.",
+        "invalidWidget": "„{{title}}“ kann nicht gespeichert werden. {{reason}}",
+        "moreWidgets_one": "{{count}} weiteres Widget muss korrigiert werden.",
+        "moreWidgets_other": "{{count}} weitere Widgets müssen korrigiert werden.",
+        "moreWidgets": "{{count}} weitere Widgets müssen korrigiert werden."
       },
       "reset": "Zurücksetzen",
       "resetDone": "Dashboard auf Standard zurückgesetzt.",
@@ -485,7 +489,9 @@
           "left": "Links",
           "center": "Mitte",
           "asc": "Aufsteigend",
-          "desc": "Absteigend"
+          "desc": "Absteigend",
+          "true": "Wahr",
+          "false": "Falsch"
         }
       },
       "warnPageLimit": "Ein Dashboard kann höchstens 8 Seiten haben.",
@@ -493,6 +499,21 @@
       "warnColumnFull": "Diese Spalte ist voll.",
       "column": {
         "drag": "Ziehen, um die Spalte zu verschieben"
+      }
+    },
+    "widgetConfig": {
+      "invalid": "Nicht richtig konfiguriert",
+      "didYouMean": "Meinten Sie „{{suggestion}}“?",
+      "andMore_one": "und {{count}} weiteres",
+      "andMore_other": "und {{count}} weitere",
+      "andMore": "und {{count}} weitere",
+      "issues": {
+        "unknown_type": "Diesen Widget-Typ gibt es nicht.",
+        "unknown_option": "{{option}}: Dieses Widget hat keine solche Option.",
+        "missing_option": "{{option}}: Ein Wert fehlt.",
+        "invalid_value": "{{option}}: „{{received}}“ ist nicht zulässig.",
+        "unknown_column": "{{option}}: „{{received}}“ ist kein Feld dieses Inhaltstyps.",
+        "unusable_column": "{{option}}: Das Feld „{{received}}“ kann hier nicht verwendet werden."
       }
     }
   },

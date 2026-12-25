@@ -73,11 +73,18 @@ asks for, create the entry from it.
 - \`text\` and \`date\` values may hold \`{{today}}\`, \`{{today+N}}\`, \`{{today-N}}\` or \`{{now}}\`, resolved when the template
   is used; a \`date\` field takes the expression as its whole value, and \`\\{{\` is a literal \`{{\`.
 
-## Dashboard layout
+## Build the dashboard home
 
-\`beech.layout.update(body, { ifMatch })\` and \`beech.layout.reset({ ifMatch })\` take \`{ ifMatch }\` as the last argument:
-the \`updatedAt\` read with \`beech.layout.get()\`, or \`null\` for a first save (needs \`manage_roles\` at \`*\`). A stale value
-answers 409 \`layout-conflict\`: read again and re-apply the edit.
+1. \`beech.layout.widgets()\`: the built-in widgets, their options (JSON Schema) and an example of each. Never guess
+   an option or a widget type.
+2. \`beech.layout.get()\`: the current \`layout\` and its \`updatedAt\`.
+3. Edit the returned layout instead of writing a new one: saving replaces it whole.
+4. \`beech.layout.update(layout, { ifMatch: updatedAt })\`. A first save passes \`ifMatch: null\` and needs
+   \`manage_roles\` at \`*\`; \`beech.layout.reset({ ifMatch })\` takes the same argument.
+5. On \`422\`, read \`error.body.errors\` (one item per wrong widget option), correct every item and save again.
+6. On \`409\` \`layout-conflict\`, read again and re-apply the edit.
+
+A warning about a custom widget means the server did not check its options.
 
 ## Business rules (hooks vs automations vs scripts)
 

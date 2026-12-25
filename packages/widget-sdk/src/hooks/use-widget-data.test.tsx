@@ -6,7 +6,7 @@ import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { WidgetSdkProvider, type WidgetSdkClient } from '../provider.js'
-import { useWidgetAggregate, useWidgetList } from './use-widget-data.js'
+import { useWidgetAggregate, useWidgetList, useWidgetTimeseries } from './use-widget-data.js'
 
 /** A client whose `route` answers with `body`; the spy records the arguments of the call. */
 function clientAnswering(route: keyof WidgetSdkClient, body: unknown) {
@@ -75,6 +75,23 @@ describe('SDK data hooks', () => {
     expect(get).toHaveBeenCalledWith({
       param: { seed: 'articoli' },
       query: { formula: JSON.stringify({ op: 'count' }), from: '100', to: '200' },
+    })
+  })
+
+  it.each([
+    [{ op: 'count' } as const, { formula: 'count' }],
+    [{ op: 'sum', column: 'views' } as const, { formula: 'sum', valueColumn: 'views' }],
+  ])('sends a %o timeseries formula as flat query params', async (formula, params) => {
+    const { client, get } = clientAnswering('timeseries', { points: [] })
+
+    const { result } = renderHook(() => useWidgetTimeseries('articoli', formula, 'month', 'created_at'), {
+      wrapper: wrapperWith(client),
+    })
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(get).toHaveBeenCalledWith({
+      param: { seed: 'articoli' },
+      query: expect.objectContaining(params),
     })
   })
 

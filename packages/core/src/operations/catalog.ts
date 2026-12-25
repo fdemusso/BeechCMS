@@ -151,8 +151,9 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('schema.layoutReset', 'DELETE', '/api/schema/:slug/layout', 'schema:write', 'write', 'Reset the editor layout of a seed to its default', DOCS_SEEDS),
   agent('layout.get', 'GET', '/api/dashboard-layout', 'settings:read', 'read', 'Read the dashboard layout', DOCS_LAYOUT),
   agent('layout.roles', 'GET', '/api/dashboard-layout/roles', 'settings:read', 'read', 'List the roles that have a dashboard layout', DOCS_LAYOUT),
-  agent('layout.update', 'PUT', '/api/dashboard-layout', 'settings:write', 'write', 'Save the dashboard layout', DOCS_LAYOUT),
-  agent('layout.reset', 'DELETE', '/api/dashboard-layout', 'settings:write', 'destructive', 'Reset the dashboard layout to its default', DOCS_LAYOUT),
+  agent('layout.widgets', 'GET', '/api/dashboard-layout/widgets', 'settings:read', 'read', 'List the dashboard widgets with their options', DOCS_LAYOUT),
+  { ...agent('layout.update', 'PUT', '/api/dashboard-layout', 'settings:write', 'write', 'Save the dashboard layout', DOCS_LAYOUT), requiresVersion: true },
+  { ...agent('layout.reset', 'DELETE', '/api/dashboard-layout', 'settings:write', 'destructive', 'Reset the dashboard layout to its default', DOCS_LAYOUT), requiresVersion: true },
 
   // --- Seeds -------------------------------------------------------------------
   agent('seeds.list', 'GET', '/api/seeds', 'schema:read', 'read', 'List all seeds', DOCS_SEEDS),

@@ -2,19 +2,12 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { resolveClassification, resolvePolicies } from '@beechcms/core'
+import { WIDGET_SYSTEM_COLUMNS, isWidgetColumnExposed, resolveClassification, resolvePolicies } from '@beechcms/core'
 import type { ActorContext, AggregateFormula, Branch, Seed } from '@beechcms/core'
-import { applyVisibility } from '../../shared/policies/apply-policies'
 
-const SYSTEM_COLUMNS: ReadonlySet<string> = new Set(['id', 'slug', 'status', 'created_at', 'updated_at'])
+const SYSTEM_COLUMNS: ReadonlySet<string> = new Set(WIDGET_SYSTEM_COLUMNS)
 
 const UNSAFE_COLUMN_ERROR = 'UNSAFE_COLUMN'
-const PROBE = {}
-
-/** Reuses the detail-read pipeline: only a column that survives it untouched is safe to aggregate or group on. */
-function isExposed(seed: Seed, alias: string, actor: ActorContext): boolean {
-  return applyVisibility({ [alias]: PROBE }, seed, actor)[alias] === PROBE
-}
 
 function findBranch(seed: Seed, alias: string): Branch {
   const branch = seed.branches.find(candidate => candidate.alias === alias)
@@ -24,9 +17,7 @@ function findBranch(seed: Seed, alias: string): Branch {
 
 /** Throws UNSAFE_COLUMN unless the actor may read the column's raw value. */
 export function assertColumnExposed(seed: Seed, alias: string, actor: ActorContext): void {
-  if (SYSTEM_COLUMNS.has(alias)) return
-  findBranch(seed, alias)
-  if (!isExposed(seed, alias, actor)) throw new Error(UNSAFE_COLUMN_ERROR)
+  if (!isWidgetColumnExposed(seed, alias, actor)) throw new Error(UNSAFE_COLUMN_ERROR)
 }
 
 /**

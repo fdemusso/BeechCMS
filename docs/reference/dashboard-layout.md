@@ -2,7 +2,7 @@
 
 Persists the **Dashboard Composer** layout shown on the Cockpit dashboard, backed by the `dashboard_layouts` table. There is exactly one layout, stored under the `'default'` scope (`DEFAULT_DASHBOARD_SCOPE` in `@beechcms/core`). Rows under any other scope are ignored.
 
-On save, the server validates the Zod shape (`dashboardLayoutSchema`) and semantic constraints: widgets whose `config.seedSlug` references a deleted seed are silently dropped (reported via `warnings`); unknown/custom widget types (e.g. `@acme/ghost`) pass through unchanged.
+On save, the server validates the Zod shape (`dashboardLayoutSchema`), the semantic constraints and the options of every built-in (`core/`) widget. Widgets whose `config.seedSlug` references a deleted seed are dropped (reported via `warnings`). Custom widget types (e.g. `@acme/ghost`) are stored unchanged, with a warning that their options were not checked.
 
 ## Who may do what
 
@@ -101,6 +101,28 @@ Lists every role as `{ id, name, icon }`, for the tab audience picker. Requires 
 
 ---
 
+## `GET /api/dashboard-layout/widgets`
+
+The catalog of the built-in widgets: what a layout may contain and which options each widget accepts. Any authenticated user may read it; an OAuth agent needs `settings:read`. Widgets that are switched off are not listed.
+
+**Response `200`** (shortened)
+```json
+{
+  "widgets": [
+    {
+      "type": "core/text",
+      "summary": "A free text block written by the author of the dashboard.",
+      "options": { "type": "object", "properties": { "content": { "type": "string" } }, "required": ["content"] },
+      "example": { "content": "Welcome to the dashboard.", "align": "left" }
+    }
+  ]
+}
+```
+
+`options` is the JSON Schema of the widget's `config`; `example` is a valid `config`. The `seedSlug` and field names in an example are placeholders: use your own content types and fields.
+
+---
+
 ## `PUT /api/dashboard-layout`
 
 Replaces the stored layout. The route admits a caller holding `manage_layout` or `manage_roles` on any scope; the handler then requires one of them at `*`.
@@ -109,7 +131,7 @@ The handler checks, in this order:
 
 1. The caller holds `manage_layout@*` or `manage_roles@*`.
 2. A precondition header is present.
-3. The body passes semantic validation (seeds, role ids, duplicate ids).
+3. The body passes semantic validation (seeds, role ids, duplicate ids) and every built-in widget's options are valid. Fields are checked against the content types the caller may `content:read`, so a message never names the fields of the others.
 4. The precondition equals the stored `updatedAt` (`null` when nothing is stored).
 5. A caller without `manage_roles@*` changes no tab structure, and does not save over nothing.
 6. Locked widgets are reconciled: each widget the caller cannot use is taken back verbatim from the stored layout. A placeholder sent back in its own column is replaced by the stored widget, and moving, removing or forging one is refused. Locked widgets of a tab the caller deleted are dropped with it.
@@ -140,6 +162,28 @@ If-Match: "1767225600"
 
 `layout` is the same projection `GET` serves, never the raw stored layout: re-injected locked widgets come back as placeholders. `warnings` surfaces non-blocking notices — e.g. a widget bound via `config.seedSlug` referenced a seed that no longer exists, so it was dropped before storing.
 
+A custom widget adds a warning, for example `Widget '@acme/ghost' (id=w1) is a custom widget: the server did not check its options.`
+
+**Response `422`** — one answer lists everything that is wrong, and nothing is stored
+```json
+{
+  "type": "invalid-layout",
+  "title": "Invalid layout",
+  "status": 422,
+  "detail": "Widget 'w1' (core/text), option 'content': a value is required.",
+  "errors": [
+    {
+      "field": "widgets.w1.config.content",
+      "expected": "string",
+      "received": "",
+      "message": "Widget 'w1' (core/text), option 'content': a value is required."
+    }
+  ]
+}
+```
+
+`field` is `widgets.<widgetId>.config.<option>`, or `widgets.<widgetId>.type` for a `core/` type that does not exist. `received` is the JSON of the value, cut at 80 characters, and empty when the value is missing. Problems with the layout itself are in `detail` only.
+
 **Errors**
 
 | `type` slug | HTTP Status | Meaning |
@@ -150,7 +194,7 @@ If-Match: "1767225600"
 | `precondition-required` | `428` | Neither a parsable `If-Match` nor `If-None-Match: *` was sent. |
 | `layout-conflict` | `409` | The stored `updatedAt` differs from the precondition, or the conditional write lost a race. Reload and apply the change again. |
 | `invalid-json` | `400` | Request body is not valid JSON. |
-| `invalid-layout` | `422` | Body fails `dashboardLayoutSchema`, fails semantic validation (duplicate widget IDs, duplicate page slugs, unknown role id, `columnSpans` not summing to 12, widget `config` over 8 KB), or violates a locked widget (moved, removed, forged, or an unusable widget added). The detail names widget ids only. |
+| `invalid-layout` | `422` | Body fails `dashboardLayoutSchema`, fails semantic validation (duplicate widget IDs, duplicate page slugs, unknown role id, `columnSpans` not summing to 12, widget `config` over 8 KB, invalid options of a built-in widget), or violates a locked widget (moved, removed, forged, or an unusable widget added). A locked-widget refusal names widget ids only. |
 
 ---
 
