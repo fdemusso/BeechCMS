@@ -19,6 +19,9 @@ export type AggregateFormula =
   | { op: 'countWhere'; column: string; value: unknown }
   | { op: 'percentageOf'; numeratorColumn: string; denominatorColumn: string }
 
+/** The aggregates the timeseries route computes. */
+export type TimeseriesFormula = Extract<AggregateFormula, { op: 'count' | 'sum' | 'avg' }>
+
 /**
  * Time range applied as a WHERE filter for widget queries.
  *
