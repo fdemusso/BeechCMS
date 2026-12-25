@@ -6,7 +6,7 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useSearchParams } from "react-router-dom"
 import { toast } from "sonner"
-import { isSearchSupported, type ContentView, type DashboardView, type Seed, type TransferFormat } from "@beechcms/core"
+import { isSearchSupported, type ContentView, type DashboardView, type Seed } from "@beechcms/core"
 import { useSchema } from "@/features/shared/hooks/use-schema"
 import type { ViewColumnActions, ViewEntryActions, ViewEntrySavedInfo } from "@/features/shared"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
@@ -34,7 +34,7 @@ import {
 } from "@/features/entry-templates"
 import { EntryEditorDialog, type EntryDialogTemplateMode } from "@/features/entry-editor"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { downloadExport, readProblem } from "@/features/content-transfer"
+import { ExportDialog } from "@/features/content-transfer"
 import { compileElementFormatter, type ConditionalFormatRule } from "@/lib/conditional-format"
 import { viewRegistry } from "./view-registry"
 
@@ -77,22 +77,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
     [seed, seeds]
   )
 
-  const [isExportPending, setIsExportPending] = React.useState(false)
-  const handleExport = React.useCallback(
-    async (format: TransferFormat) => {
-      if (!slug) return
-      setIsExportPending(true)
-      try {
-        await downloadExport(slug, format)
-      } catch (error) {
-        const problem = readProblem(error)
-        toast.error(problem?.detail ?? t("transfer.export.errors.unknown"))
-      } finally {
-        setIsExportPending(false)
-      }
-    },
-    [slug, t],
-  )
+  const [exportDialogOpen, setExportDialogOpen] = React.useState(false)
 
   const layout = useViewLayoutState(initial, seed)
   const query = useContentListQuery(slug, seed, {
@@ -269,6 +254,19 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
      modals.rowSelection, modals.setRowSelection, modals.selectedIds, subscribeSaved]
   )
 
+  // Names for the bulk edit dialog; a selected entry outside the loaded page keeps its id.
+  const entryLabels = React.useMemo(
+    () =>
+      Object.fromEntries(
+        query.data.flatMap((row) => {
+          // The list query already resolves localized values to one language.
+          const label = row.data[seed.displayNameAlias]
+          return typeof label === "string" && label ? [[row.id, label]] : []
+        })
+      ),
+    [query.data, seed.displayNameAlias]
+  )
+
   const SettingsSection = definition?.SettingsSection
   const renderSettingsSection = SettingsSection
     ? ({ close }: { close: () => void }) => (
@@ -319,9 +317,8 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         onDensityChange={layout.setDensity}
         renderSettingsSection={renderSettingsSection}
         onOpenCardConfig={() => setConfigDialogOpen(true)}
-        onExport={handleExport}
+        onOpenExport={() => setExportDialogOpen(true)}
         onOpenImport={() => modals.setImportWizardOpen(true)}
-        isExportPending={isExportPending}
       >
         {query.error ? (
           <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
@@ -347,6 +344,14 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
         )}
       </ContentToolbar>
 
+      <ExportDialog
+        open={exportDialogOpen}
+        onOpenChange={setExportDialogOpen}
+        seed={seed}
+        search={query.debouncedSearch.trim() || undefined}
+        filters={query.toolbarFilters}
+      />
+
       <ContentListModals
         seed={seed}
         slug={slug}
@@ -360,6 +365,7 @@ export function ContentViewWorkspace({ seed, slug, view, switcherViews, creatabl
           if (!open) modals.setRowSelection({})
         }}
         selectedIds={modals.selectedIds}
+        entryLabels={entryLabels}
         automationPanelOpen={modals.automationPanelOpen}
         onOpenChangeAutomation={modals.setAutomationPanelOpen}
         target={modals.target}

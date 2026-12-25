@@ -37,6 +37,7 @@ export const IMPORT_JOB_FIELDS = {
   errorReport: 'error_report',
   createdBy: 'created_by',
   finishedAt: 'finished_at',
+  totalRows: 'total_rows',
 } as const
 
 /**
@@ -79,6 +80,8 @@ export interface ImportJobRecord {
   createdAt: number
   updatedAt: number
   finishedAt: number | null
+  /** Data records in the file, counted by the first chunk; null until then. */
+  totalRows: number | null
 }
 
 /**
@@ -129,6 +132,7 @@ export async function readImportJobRecord(
     createdAt: Number(row['created_at'] ?? 0),
     updatedAt: Number(row['updated_at'] ?? 0),
     finishedAt: row[f.finishedAt] === null || row[f.finishedAt] === undefined ? null : Number(row[f.finishedAt]),
+    totalRows: row[f.totalRows] === null || row[f.totalRows] === undefined ? null : Number(row[f.totalRows]),
   }
 }
 
@@ -162,6 +166,7 @@ export function toImportJobResponse(record: ImportJobRecord): {
   format: TransferFormat
   state: ImportJobState
   rowsRead: number
+  totalRows: number | null
   insertedRows: number
   failedRows: number
   errors: ImportRowError[]
@@ -177,6 +182,7 @@ export function toImportJobResponse(record: ImportJobRecord): {
     format: record.format,
     state: record.state,
     rowsRead: record.rowOffset,
+    totalRows: record.totalRows,
     insertedRows: record.insertedRows,
     failedRows: record.failedRows,
     errors: record.errors,

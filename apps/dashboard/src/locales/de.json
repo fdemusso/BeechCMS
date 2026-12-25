@@ -1641,14 +1641,29 @@
       "edit": "Bearbeiten",
       "publish": "Veröffentlichen",
       "discard": "Verwerfen",
-      "create": "Neuer Entwurf"
+      "create": "Neuer Entwurf",
+      "compare": "Änderungen vergleichen"
     },
     "selectType": "Inhaltstyp auswählen",
     "empty": "Keine ausstehenden Entwürfe",
     "discardConfirm": "Diesen Entwurf verwerfen? Das kann nicht rückgängig gemacht werden.",
     "published": "Entwurf veröffentlicht",
     "discarded": "Entwurf verworfen",
-    "error": "Aktion fehlgeschlagen"
+    "error": "Aktion fehlgeschlagen",
+    "state": {
+      "pending": "Ausstehende Änderungen",
+      "neverPublished": "Nie veröffentlicht"
+    },
+    "compare": {
+      "title": "Änderungen in „{{title}}“",
+      "description": "Was sich beim Veröffentlichen dieses Entwurfs ändern würde.",
+      "current": "Aktuelle Version",
+      "draft": "Entwurf",
+      "empty": "Leer",
+      "none": "Der Entwurf entspricht der aktuellen Version."
+    },
+    "conflict": "Der Eintrag wurde nach dem Anlegen dieses Entwurfs geändert und kann daher nicht veröffentlicht werden. Beide vergleichen, dann den Entwurf verwerfen, um von der aktuellen Version auszugehen.",
+    "missingPermission": "Fehlende Berechtigung: {{permission}}"
   },
   "media": {
     "imageLink": "Bildlink",
@@ -1983,7 +1998,14 @@
     "executing": "Wird aktualisiert…",
     "successAll": "{{count}} Einträge aktualisiert",
     "successPartial": "{{updated}} von {{total}} aktualisiert. {{failed}} fehlgeschlagen.",
-    "downloadReport": "Fehlerbericht herunterladen"
+    "downloadReport": "Fehlerbericht herunterladen",
+    "apply_one": "{{count}} Eintrag aktualisieren",
+    "apply_other": "{{count}} Einträge aktualisieren",
+    "field": "Feld",
+    "willClear": "Dadurch wird „{{field}}“ in allen ausgewählten Einträgen geleert.",
+    "andMore_one": "…und {{count}} weiterer",
+    "andMore_other": "…und {{count}} weitere",
+    "requestFailed": "Anfrage fehlgeschlagen"
   },
   "setup": {
     "title": "Willkommen bei Beech CMS",
@@ -2963,12 +2985,23 @@
       "tooltip": "Export / Import",
       "exportGroup": "Export",
       "csvDisabled": "CSV deaktiviert: {{branches}} können nicht als flache Spalten dargestellt werden",
-      "import": "Import…"
+      "import": "Import…",
+      "export": "Exportieren…"
     },
     "export": {
       "errors": {
-        "unknown": "Export fehlgeschlagen"
-      }
+        "unknown": "Export fehlgeschlagen",
+        "tooLarge": "{{total}} passende Einträge, mehr als das Limit von {{max}}. Suche oder Filter eingrenzen."
+      },
+      "title": "{{label}} exportieren",
+      "scopeAll": "Alle Einträge werden exportiert.",
+      "scopeFiltered": "Nur Einträge, die zur aktuellen Suche und den Filtern passen, werden exportiert.",
+      "safe": {
+        "label": "Tabellenkalkulationen vor Formeln schützen",
+        "hint": "Zellen, die wie eine Formel beginnen, erhalten einen vorangestellten Apostroph. Diese Datei nicht wieder importieren."
+      },
+      "start": "Herunterladen",
+      "pending": "Wird exportiert…"
     },
     "import": {
       "title": "In {{label}} importieren",
@@ -2987,6 +3020,13 @@
       "errors": {
         "unknown": "Import fehlgeschlagen",
         "storageNotConfigured": "Der direkte Upload ist in dieser Bereitstellung nicht konfiguriert. Bitten Sie einen Administrator, die R2-S3-API-Zugangsdaten einzurichten."
+      },
+      "preview": {
+        "title": "Vorschau der ersten Zeilen",
+        "empty": "Keine Zeilen in dieser Datei gefunden.",
+        "ignored": "Ignoriert, kein Feld dieses Inhaltstyps: {{columns}}",
+        "invalidRows_one": "{{count}} Zeile ist kein gültiges JSON-Objekt.",
+        "invalidRows_other": "{{count}} Zeilen sind keine gültigen JSON-Objekte."
       }
     },
     "job": {
@@ -3008,13 +3048,15 @@
         "field": "Feld",
         "code": "Code",
         "message": "Meldung",
-        "capped": "{{count}} weitere Fehler werden nicht aufgelistet"
+        "capped": "{{count}} weitere Fehler werden nicht aufgelistet",
+        "download": "Fehlerbericht herunterladen"
       },
       "errors": {
         "forbidden": "Sie sind nicht berechtigt, diesen Job anzuzeigen",
         "notFound": "Dieser Job wurde nicht gefunden",
         "unknown": "Der Job konnte nicht geladen werden"
-      }
+      },
+      "progress": "{{read}} von {{total}} Zeilen"
     }
   },
   "calendar": {

@@ -1641,14 +1641,29 @@
       "edit": "Modifica",
       "publish": "Pubblica",
       "discard": "Scarta",
-      "create": "Nuova bozza"
+      "create": "Nuova bozza",
+      "compare": "Confronta modifiche"
     },
     "selectType": "Seleziona tipo di contenuto",
     "empty": "Nessuna bozza in sospeso",
     "discardConfirm": "Scartare questa bozza? L'operazione è irreversibile.",
     "published": "Bozza pubblicata",
     "discarded": "Bozza scartata",
-    "error": "Azione non riuscita"
+    "error": "Azione non riuscita",
+    "state": {
+      "pending": "Modifiche in sospeso",
+      "neverPublished": "Mai pubblicata"
+    },
+    "compare": {
+      "title": "Modifiche in «{{title}}»",
+      "description": "Cosa cambierebbe pubblicando questa bozza.",
+      "current": "Versione attuale",
+      "draft": "Bozza",
+      "empty": "Vuoto",
+      "none": "La bozza coincide con la versione attuale."
+    },
+    "conflict": "La voce è cambiata dopo la creazione della bozza, quindi non può essere pubblicata. Confronta le due versioni, poi scarta la bozza per ripartire da quella attuale.",
+    "missingPermission": "Manca il permesso: {{permission}}"
   },
   "media": {
     "imageLink": "Link immagine",
@@ -1983,7 +1998,14 @@
     "executing": "Aggiornamento in corso…",
     "successAll": "{{count}} voci aggiornate",
     "successPartial": "{{updated}} di {{total}} aggiornate. {{failed}} fallite.",
-    "downloadReport": "Scarica report errori"
+    "downloadReport": "Scarica report errori",
+    "apply_one": "Aggiorna {{count}} voce",
+    "apply_other": "Aggiorna {{count}} voci",
+    "field": "Campo",
+    "willClear": "Questo svuota «{{field}}» in tutte le voci selezionate.",
+    "andMore_one": "…e {{count}} altra",
+    "andMore_other": "…e altre {{count}}",
+    "requestFailed": "Richiesta non riuscita"
   },
   "setup": {
     "title": "Benvenuto in Beech CMS",
@@ -2963,12 +2985,23 @@
       "tooltip": "Esporta / Importa",
       "exportGroup": "Esporta",
       "csvDisabled": "CSV disabilitato: {{branches}} non possono essere colonne piatte",
-      "import": "Importa…"
+      "import": "Importa…",
+      "export": "Esporta…"
     },
     "export": {
       "errors": {
-        "unknown": "Esportazione fallita"
-      }
+        "unknown": "Esportazione fallita",
+        "tooLarge": "Le voci corrispondenti sono {{total}}, oltre il limite di {{max}}. Restringi ricerca o filtri."
+      },
+      "title": "Esporta {{label}}",
+      "scopeAll": "Vengono esportate tutte le voci.",
+      "scopeFiltered": "Vengono esportate solo le voci che corrispondono a ricerca e filtri attivi.",
+      "safe": {
+        "label": "Proteggi i fogli di calcolo dalle formule",
+        "hint": "Le celle che iniziano come una formula ricevono un apostrofo. Non reimportare questo file."
+      },
+      "start": "Scarica",
+      "pending": "Esportazione in corso…"
     },
     "import": {
       "title": "Importa in {{label}}",
@@ -2987,6 +3020,13 @@
       "errors": {
         "unknown": "Importazione fallita",
         "storageNotConfigured": "Il caricamento diretto non è configurato su questo deployment. Chiedi a un amministratore di configurare le credenziali S3 API di R2."
+      },
+      "preview": {
+        "title": "Anteprima delle prime righe",
+        "empty": "Nessuna riga trovata in questo file.",
+        "ignored": "Ignorate, non sono campi di questo tipo di contenuto: {{columns}}",
+        "invalidRows_one": "{{count}} riga non è un oggetto JSON valido.",
+        "invalidRows_other": "{{count}} righe non sono oggetti JSON validi."
       }
     },
     "job": {
@@ -3008,13 +3048,15 @@
         "field": "Campo",
         "code": "Codice",
         "message": "Messaggio",
-        "capped": "{{count}} ulteriori errori non elencati"
+        "capped": "{{count}} ulteriori errori non elencati",
+        "download": "Scarica report errori"
       },
       "errors": {
         "forbidden": "Non sei autorizzato a vedere questo job",
         "notFound": "Job non trovato",
         "unknown": "Impossibile caricare il job"
-      }
+      },
+      "progress": "{{read}} righe di {{total}}"
     }
   },
   "calendar": {

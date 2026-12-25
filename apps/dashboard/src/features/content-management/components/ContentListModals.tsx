@@ -22,6 +22,7 @@ export interface ContentListModalsProps {
   bulkEditOpen: boolean
   onOpenChangeBulkEdit: (open: boolean) => void
   selectedIds: string[]
+  entryLabels?: Readonly<Record<string, string>>
   automationPanelOpen: boolean
   onOpenChangeAutomation: (open: boolean) => void
   target: { schemaSlug: string; entryId: string | undefined; isDraftContext: boolean } | null
@@ -45,6 +46,7 @@ export function ContentListModals({
   bulkEditOpen,
   onOpenChangeBulkEdit,
   selectedIds,
+  entryLabels,
   automationPanelOpen,
   onOpenChangeAutomation,
   target,
@@ -91,6 +93,7 @@ export function ContentListModals({
         onOpenChange={onOpenChangeBulkEdit}
         seed={seed}
         selectedIds={selectedIds}
+        entryLabels={entryLabels}
       />
 
       <AutomationPanel

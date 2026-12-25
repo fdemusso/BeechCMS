@@ -115,6 +115,7 @@ function seedJobRow(
     [f.errorReport]: [],
     [f.createdBy]: 'admin-1',
     [f.finishedAt]: null,
+    [f.totalRows]: null,
     ...overrides,
   })
 }
@@ -237,6 +238,34 @@ describe('contentImportChunkJob', () => {
     const inserted = getRows(tables, 'posts')
     expect(inserted.map((row) => row.title)).toEqual(['A'])
     expect(inserted[0].id).toMatch(UUID_V4_PATTERN)
+  })
+
+  it('the first chunk counts every data record of a CSV file, header and quoted newlines excluded', async () => {
+    const { context, repository, tables } = buildContext({
+      bodyText: 'title\r\n"Multi\nLine"\r\nB\r\nC\r\n',
+      env: { IMPORT_CHUNK_ROWS: '1' },
+    })
+    await seedJobRow(repository, { [IMPORT_JOB_FIELDS.format]: 'csv' })
+
+    await contentImportChunkJob({ jobId: 'job-1' }, context)
+
+    const job = getRow(tables, IMPORT_JOBS_SLUG, 'job-1')
+    expect(job[IMPORT_JOB_FIELDS.totalRows]).toBe(3)
+    expect(job[IMPORT_JOB_FIELDS.rowOffset]).toBe(1)
+  })
+
+  it('a later chunk keeps the stored total and reads the file only once', async () => {
+    const { context, repository, tables, bucket } = buildContext({ bodyText: '{"title":"A"}\n{"title":"B"}\n' })
+    await seedJobRow(repository, {
+      [IMPORT_JOB_FIELDS.rowOffset]: 1,
+      [IMPORT_JOB_FIELDS.totalRows]: 2,
+      [IMPORT_JOB_FIELDS.state]: 'processing',
+    })
+
+    await contentImportChunkJob({ jobId: 'job-1' }, context)
+
+    expect(getRow(tables, IMPORT_JOBS_SLUG, 'job-1')[IMPORT_JOB_FIELDS.totalRows]).toBe(2)
+    expect(bucket.gets).toHaveLength(1)
   })
 
   it('resuming from row_offset 1 inserts only the second record, guarding against re-processing already-inserted rows as duplicates', async () => {

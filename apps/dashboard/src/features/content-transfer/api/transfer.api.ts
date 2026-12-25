@@ -75,15 +75,32 @@ export function isStorageNotConfiguredError(error: unknown): boolean {
   return (error.data as StorageNotConfiguredProblem | null)?.error === "presigned_urls_require_s3_credentials"
 }
 
+/** What narrows an export: the view's search and filters, plus CSV formula neutralization. */
+export interface ExportScope {
+  search?: string
+  filters?: Record<string, unknown>
+  safe?: boolean
+}
+
 /**
  * Streams the export into a Blob and hands it to the browser as a download.
  * `apiFetchUnbounded` replaces the client's 30 s budget: an export up to EXPORT_MAX_ROWS rows can
  * legitimately stream for longer, and aborting mid-stream is the corrupted-file failure the
  * server's 413 cap exists to prevent.
  */
-export async function downloadExport(slug: string, format: TransferFormat): Promise<void> {
+export async function downloadExport(slug: string, format: TransferFormat, scope: ExportScope = {}): Promise<void> {
+  const { search, filters, safe } = scope
   const response = await rpc.api.content[":slug"].export.$get(
-    { param: { slug }, query: { format } },
+    {
+      param: { slug },
+      query: {
+        format,
+        ...(search ? { search } : {}),
+        // Same serialization as the list request, so the file matches what the view shows.
+        ...(filters && Object.keys(filters).length > 0 ? { filters: JSON.stringify(filters) } : {}),
+        ...(safe ? { safe: "1" } : {}),
+      },
+    },
     { fetch: apiFetchUnbounded },
   )
   const data = await response.blob()

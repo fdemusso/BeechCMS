@@ -3,15 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from "react-i18next"
-import { isFlatSeed, nonFlatBranches } from "@beechcms/core"
-import type { Seed, TransferFormat } from "@beechcms/core"
-import { Export, Import, Loader } from "@/components/icons"
+import type { Seed } from "@beechcms/core"
+import { Export, Import } from "@/components/icons"
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
@@ -21,22 +19,18 @@ import { usePermissions } from "@/features/shared/hooks/use-permissions"
 
 export interface TransferMenuProps {
   readonly seed: Seed
-  readonly onExport?: (format: TransferFormat) => void
+  readonly onOpenExport?: () => void
   readonly onOpenImport?: () => void
-  readonly isExportPending?: boolean
 }
 
-export function TransferMenu({ seed, onExport, onOpenImport, isExportPending }: TransferMenuProps) {
+export function TransferMenu({ seed, onOpenExport, onOpenImport }: TransferMenuProps) {
   const { t } = useTranslation()
   const { can } = usePermissions()
 
-  const showExportGroup = can("content:read", seed.slug) && !!onExport
+  const showExportGroup = can("content:read", seed.slug) && !!onOpenExport
   const showImportRow = can("content:create", seed.slug) && !!onOpenImport
 
   if (!showExportGroup && !showImportRow) return null
-
-  const seedIsFlat = isFlatSeed(seed)
-  const offendingAliases = nonFlatBranches(seed).map((branch) => branch.alias)
 
   return (
     <DropdownMenu>
@@ -44,7 +38,7 @@ export function TransferMenu({ seed, onExport, onOpenImport, isExportPending }: 
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t("transfer.menu.tooltip")}>
-              {isExportPending ? <Loader className="size-4 animate-spin" /> : <Export className="size-4" />}
+              <Export className="size-4" />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
@@ -52,23 +46,10 @@ export function TransferMenu({ seed, onExport, onOpenImport, isExportPending }: 
       </Tooltip>
       <DropdownMenuContent align="end" className="w-64">
         {showExportGroup && (
-          <>
-            <DropdownMenuLabel>{t("transfer.menu.exportGroup")}</DropdownMenuLabel>
-            <DropdownMenuItem
-              disabled={!seedIsFlat || isExportPending}
-              onSelect={() => onExport?.("csv")}
-            >
-              CSV
-            </DropdownMenuItem>
-            {!seedIsFlat && (
-              <DropdownMenuLabel className="px-2 pb-1.5 text-xs font-normal text-muted-foreground">
-                {t("transfer.menu.csvDisabled", { branches: offendingAliases.join(", ") })}
-              </DropdownMenuLabel>
-            )}
-            <DropdownMenuItem disabled={isExportPending} onSelect={() => onExport?.("ndjson")}>
-              NDJSON
-            </DropdownMenuItem>
-          </>
+          <DropdownMenuItem onSelect={() => onOpenExport?.()}>
+            <Export className="size-4" />
+            {t("transfer.menu.export")}
+          </DropdownMenuItem>
         )}
         {showExportGroup && showImportRow && <DropdownMenuSeparator />}
         {showImportRow && (

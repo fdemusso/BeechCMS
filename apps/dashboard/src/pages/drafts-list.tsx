@@ -50,9 +50,11 @@ import {
   useGlobalDrafts,
   usePublishDraft,
   useDiscardDraft,
+  DraftDiffSheet,
   type DraftSummary,
 } from "@/features/drafts"
 import { useSchema } from "@/features/schema"
+import { isApiError } from "@/lib/http/api-error"
 import { matchesFilterGroupStrict } from "@/lib/filter-dsl"
 
 async function gravatarUrl(email: string): Promise<string> {
@@ -99,15 +101,23 @@ function SeedLabelCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
   return <Badge variant="outline">{row.original.seedLabel}</Badge>
 }
 
+function StateBadge({ hasPendingChanges }: Readonly<{ hasPendingChanges: boolean }>) {
+  const { t } = useTranslation()
+  return <Badge variant="outline">{t(hasPendingChanges ? "drafts.state.pending" : "drafts.state.neverPublished")}</Badge>
+}
+
 function TitleCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
   return (
-    <Link
-      to={`/content/${row.original.seedSlug}/${row.original.id}`}
-      state={{ isDraftContext: true }}
-      className="font-medium hover:opacity-80 transition-opacity text-foreground"
-    >
-      {row.original.title}
-    </Link>
+    <div className="flex items-center gap-2">
+      <Link
+        to={`/content/${row.original.seedSlug}/${row.original.id}`}
+        state={{ isDraftContext: true }}
+        className="font-medium hover:opacity-80 transition-opacity text-foreground"
+      >
+        {row.original.title}
+      </Link>
+      <StateBadge hasPendingChanges={row.original.hasPendingChanges} />
+    </div>
   )
 }
 
@@ -126,7 +136,8 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
   const publishDraft = usePublishDraft()
   const discardDraft = useDiscardDraft()
   const [showDiscard, setShowDiscard] = React.useState(false)
-  const { seedSlug, id } = row.original
+  const [showCompare, setShowCompare] = React.useState(false)
+  const { seedSlug, id, title, hasPendingChanges } = row.original
   
   const { can } = usePermissions()
   const canUpdate = can('content:update', seedSlug)
@@ -145,14 +156,24 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
           <DropdownMenuItem onClick={() => navigate(`/content/${seedSlug}/${id}`, { state: { isDraftContext: true } })}>
             {t("drafts.actions.edit")}
           </DropdownMenuItem>
+          {hasPendingChanges && (
+            <DropdownMenuItem onClick={() => setShowCompare(true)}>
+              {t("drafts.actions.compare")}
+            </DropdownMenuItem>
+          )}
           {canUpdate ? (
             <DropdownMenuItem
               onClick={async () => {
                 try {
                   await publishDraft.mutateAsync({ slug: seedSlug, id })
                   toast.success(t("drafts.published"))
-                } catch {
-                  toast.error(t("drafts.error"))
+                } catch (error) {
+                  if (isApiError(error) && (error.data as { type?: string } | null)?.type?.endsWith("draft-publish-conflict")) {
+                    toast.error(t("drafts.conflict"))
+                    setShowCompare(true)
+                  } else {
+                    toast.error(t("drafts.error"))
+                  }
                 }
               }}
             >
@@ -168,7 +189,7 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
                 </span>
               </TooltipTrigger>
               <TooltipContent side="right">
-                Manca il permesso 'content:update'
+                {t("drafts.missingPermission", { permission: "content:update" })}
               </TooltipContent>
             </Tooltip>
           )}
@@ -189,12 +210,16 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
                 </span>
               </TooltipTrigger>
               <TooltipContent side="right">
-                Manca il permesso 'content:delete'
+                {t("drafts.missingPermission", { permission: "content:delete" })}
               </TooltipContent>
             </Tooltip>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {showCompare && (
+        <DraftDiffSheet seedSlug={seedSlug} id={id} title={title} onClose={() => setShowCompare(false)} />
+      )}
 
       <AlertDialog open={showDiscard} onOpenChange={setShowDiscard}>
         <AlertDialogContent>
@@ -493,7 +518,7 @@ export function DraftsListPage() {
                     </span>
                   </TooltipTrigger>
                   <TooltipContent side="right">
-                    Manca il permesso 'content:create'
+                    {t("drafts.missingPermission", { permission: "content:create" })}
                   </TooltipContent>
                 </Tooltip>
               )

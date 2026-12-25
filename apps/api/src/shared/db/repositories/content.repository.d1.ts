@@ -1835,7 +1835,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
             ? AS seed_label,
             COALESCE(d.entry_id, l.id) AS id,
             COALESCE(d.updated_at, l.updated_at) AS updated_at,
-            ${titleExpr} AS title
+            ${titleExpr} AS title,
+            d.entry_id IS NOT NULL AS has_changes
           FROM ${liveTable} l
           LEFT JOIN ${draftTable} d ON d.entry_id = l.id
           WHERE l.status = 'draft' OR d.entry_id IS NOT NULL
@@ -1853,6 +1854,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           ad.id          AS id,
           ad.updated_at  AS updatedAt,
           ad.title       AS title,
+          ad.has_changes AS hasChanges,
           al.user_name   AS lastName,
           al.user_email  AS lastEmail
         FROM all_drafts ad
@@ -1876,6 +1878,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         seedLabel: String(row.seedLabel),
         title: row.title != null && String(row.title).trim() ? String(row.title) : String(row.id),
         updatedAt: Number(row.updatedAt),
+        hasPendingChanges: Boolean(row.hasChanges),
         lastModifiedBy: {
           name: row.lastName ?? null,
           email: row.lastEmail ?? '',

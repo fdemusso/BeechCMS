@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
 
 import { ImportJobPanel } from "./import-job-panel"
+import { ImportPreview } from "./import-preview"
 import {
   createImportJob,
   isStorageNotConfiguredError,
@@ -152,6 +153,8 @@ export function ImportWizardDialog({ open, onOpenChange, seed, onImportCompleted
                 className="block w-full text-sm"
               />
             </div>
+
+            {file && <ImportPreview file={file} format={format} seed={seed} />}
 
             {!canUpload && (
               <p className="text-xs text-status-danger-foreground">{t("transfer.import.presignPermissionWarning")}</p>
