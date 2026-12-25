@@ -1,6 +1,6 @@
 {
   "name": "@beechcms/cms",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "packageManager": "pnpm@12.30.1",
   "description": "Edge-Native, Schema-Driven Headless CMS built on Cloudflare Workers, D1, and R2. Features the Botanical Engine for alias-stable field management, a modular widget layer, and a React + Vite admin dashboard.",
   "keywords": [
@@ -86,9 +86,9 @@
   },
   "type": "module",
   "devDependencies": {
-    "@beechcms/api": "workspace:^0.12.1",
-    "@beechcms/cli": "workspace:^0.12.0",
-    "@beechcms/core": "workspace:^0.12.0",
+    "@beechcms/api": "workspace:^0.13.0",
+    "@beechcms/cli": "workspace:^0.13.0",
+    "@beechcms/core": "workspace:^0.13.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.5.1",
     "eslint": "^10.10.0",
