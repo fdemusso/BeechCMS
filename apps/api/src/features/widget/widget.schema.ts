@@ -15,8 +15,12 @@ const windowQuery = {
   to: z.string().optional(),
 }
 
-/** `formula` is the JSON of an `AggregateFormula`. */
-export const widgetAggregateQuerySchema = z.object({ formula: z.string().optional(), ...windowQuery })
+/** `formula` is the JSON of an `AggregateFormula`, `filters` the JSON of a `WidgetFilter[]`. */
+export const widgetAggregateQuerySchema = z.object({
+  formula: z.string().optional(),
+  filters: z.string().optional(),
+  ...windowQuery,
+})
 
 export const widgetTimeseriesQuerySchema = z.object({
   /** `count`, `sum` or `avg`; the column comes in `valueColumn`. */
@@ -38,7 +42,7 @@ export const widgetLeaderboardQuerySchema = z.object({
   orderDir: z.string().optional(),
 })
 
-/** `filters` is a JSON array of `{ column, op, value }`. */
+/** `filters` is the JSON of a `WidgetFilter[]`. */
 export const widgetListQuerySchema = z.object({
   limit: z.string().optional(),
   offset: z.string().optional(),

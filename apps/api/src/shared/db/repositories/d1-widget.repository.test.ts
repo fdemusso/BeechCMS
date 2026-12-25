@@ -218,26 +218,17 @@ describe('D1WidgetRepository', () => {
       expect(bindMock).toHaveBeenCalledWith('%a\\%b\\_c\\\\d%', 5, 0)
     })
 
-    it('skips filters with unknown operator', async () => {
+    it('throws on a filter it cannot apply instead of skipping it', async () => {
       const { db, prepareMock } = makeMockDb([], { total: 0 })
-      await new D1WidgetRepository(db).list(seed, {
-        limit: 5,
-        offset: 0,
-        filters: [{ column: 'price', op: 'haxx', value: 1 }],
-      })
-      const dataSql = prepareMock.mock.calls[1]![0] as string
-      expect(dataSql).not.toMatch(/haxx/)
-    })
 
-    it('skips filters with unsafe column', async () => {
-      const { db, prepareMock } = makeMockDb([], { total: 0 })
-      await new D1WidgetRepository(db).list(seed, {
+      const result = new D1WidgetRepository(db).list(seed, {
         limit: 5,
         offset: 0,
-        filters: [{ column: 'evil', op: 'eq', value: 1 }],
+        scope: { filters: [{ column: 'evil', op: 'eq', value: 1 }] },
       })
-      const dataSql = prepareMock.mock.calls[1]![0] as string
-      expect(dataSql).not.toMatch(/evil/)
+
+      await expect(result).rejects.toThrow('UNSAFE_COLUMN')
+      expect(prepareMock).not.toHaveBeenCalled()
     })
 
     it('uses ORDER BY DESC branch when requested', async () => {

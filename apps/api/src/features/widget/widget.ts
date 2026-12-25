@@ -4,10 +4,19 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { Hono } from 'hono'
-import { deserializeFromDb, resolveClassification } from '@beechcms/core'
-import type { ActorContext, AggregateFormula, TimeWindow, WidgetWindow } from '@beechcms/core'
+import { checkWidgetFilter, deserializeFromDb, isLocalizedBranch, resolveClassification, widgetFilterKind } from '@beechcms/core'
+import type {
+  ActorContext,
+  AggregateFormula,
+  Seed,
+  TimeWindow,
+  WidgetFilter,
+  WidgetFilterScope,
+  WidgetWindow,
+} from '@beechcms/core'
 import type { Context } from 'hono'
 import type { Env, Variables } from '../../types'
+import { loadLocaleConfig } from '../../shared/localization/locale-config'
 import { applyVisibility } from '../../shared/policies/apply-policies'
 import { zodQuery } from '../../shared/utils/zod-query'
 import {
@@ -17,9 +26,9 @@ import {
   widgetListQuerySchema,
   widgetTimeseriesQuerySchema,
 } from './widget.schema'
+import { parseWidgetFilters, resolveWidgetFilters } from './widget-filter-resolver'
 import {
   assertColumnExposed,
-  assertFilterable,
   assertFormulaColumns,
   assertGroupable,
   assertSearchable,
@@ -68,14 +77,6 @@ function parseWidgetWindow(query: { window?: string; from?: string; to?: string 
   return parseWindow(query.window)
 }
 
-/** A filter element is an object with a string column, a string op and a scalar D1 can bind. */
-function isWellFormedFilter(item: unknown): item is { column: string; op: string; value: unknown } {
-  if (typeof item !== 'object' || item === null || Array.isArray(item)) return false
-  const { column, op, value } = item as Record<string, unknown>
-  if (typeof column !== 'string' || typeof op !== 'string') return false
-  return value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-}
-
 function parseBoundedInt(raw: string | undefined, fallback: number, maximum: number, minimum = 1): number {
   const parsed = Number.parseInt(raw ?? String(fallback), 10)
   if (!Number.isFinite(parsed) || parsed < minimum) return fallback
@@ -98,6 +99,52 @@ function isUnsafeColumnError(error: unknown): boolean {
   return error instanceof Error && error.message === 'UNSAFE_COLUMN'
 }
 
+/** A filter compares whole days of the site time zone when it names a relative day or an instant column. */
+function needsTimeZone(seed: Seed, { column, compare }: WidgetFilter): boolean {
+  if (compare?.kind === 'date') return true
+  return compare?.kind === 'value' && widgetFilterKind(seed, column) === 'instant'
+}
+
+/**
+ * The entries the `filters` parameter selects, or why it cannot be applied. A filter is never skipped.
+ * Settings are read only when a filter depends on them.
+ */
+async function readFilterScope(
+  context: Context<{ Bindings: Env; Variables: Variables }>,
+  seed: Seed,
+  actor: ActorContext,
+): Promise<{ ok: true; scope?: WidgetFilterScope } | { ok: false; detail: string }> {
+  const parsed = parseWidgetFilters(context.req.query('filters'))
+  if (!parsed.ok) return parsed
+  const { filters } = parsed
+  if (filters.length === 0) return { ok: true }
+
+  for (const [index, filter] of filters.entries()) {
+    const [issue] = checkWidgetFilter(seed, filter, actor)
+    if (issue) return { ok: false, detail: `Invalid filter ${index + 1} on '${filter.column}': ${issue.problem}` }
+  }
+
+  const timeZone = filters.some((filter) => needsTimeZone(seed, filter))
+    ? (await context.get('siteSettingsRepository').getAll()).timezone
+    : 'UTC'
+  const isTranslatable = filters.some((filter) =>
+    seed.branches.some((branch) => branch.alias === filter.column && isLocalizedBranch(branch)) ||
+    seed.branches.some(
+      (branch) => filter.compare?.kind === 'field' && branch.alias === filter.compare.column && isLocalizedBranch(branch),
+    ),
+  )
+  const localeConfig = isTranslatable ? await loadLocaleConfig(context.get('siteSettingsRepository'), seed) : null
+
+  return {
+    ok: true,
+    scope: {
+      filters: resolveWidgetFilters(filters, seed, { nowMs: context.get('clock').now(), timeZone }),
+      // Filters compare the default language, as the content lists do.
+      locale: localeConfig ? { code: localeConfig.defaultLocale, config: localeConfig } : undefined,
+    },
+  }
+}
+
 const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .get('/aggregate/:seed', zodQuery(widgetAggregateQuerySchema), async (context) => {
     const seedSlug = context.req.param('seed')
@@ -110,8 +157,11 @@ const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const window = parseWidgetWindow(context.req.query())
 
     try {
-      assertFormulaColumns(seed, formula, resolveActor(context))
-      const value = await context.get('widgetRepository').aggregate(seed, formula, window)
+      const actor = resolveActor(context)
+      assertFormulaColumns(seed, formula, actor)
+      const filtered = await readFilterScope(context, seed, actor)
+      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
+      const value = await context.get('widgetRepository').aggregate(seed, formula, window, filtered.scope)
       return context.json({ value, window }, 200)
     } catch (error) {
       if (isUnsafeColumnError(error)) return context.json(problem(400, 'Bad Request', 'Invalid column reference'), 400)
@@ -131,10 +181,13 @@ const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const window = parseWidgetWindow(context.req.query())
 
     try {
-      assertFormulaColumns(seed, formula, resolveActor(context))
+      const actor = resolveActor(context)
+      assertFormulaColumns(seed, formula, actor)
+      const filtered = await readFilterScope(context, seed, actor)
+      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
       const { currentValue, previousValue } = await context
         .get('widgetRepository')
-        .growth(seed, formula, window)
+        .growth(seed, formula, window, filtered.scope)
 
       let percentageChange = 0
       if (previousValue !== 0) {
@@ -225,36 +278,18 @@ const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const orderByColumn = query.orderBy || undefined
     const orderDirection: 'ASC' | 'DESC' = query.orderDir === 'desc' ? 'DESC' : 'ASC'
 
-    let filters: Array<{ column: string; op: string; value: unknown }> | undefined
-    if (query.filters) {
-      try {
-        const parsed = JSON.parse(query.filters)
-        if (!Array.isArray(parsed)) {
-          return context.json(problem(400, 'Bad Request', 'Invalid filters JSON: must be an array'), 400)
-        }
-        if (!parsed.every(isWellFormedFilter)) {
-          return context.json(
-            problem(400, 'Bad Request', 'Invalid filters JSON: each filter needs string column and op, and a scalar value'),
-            400,
-          )
-        }
-        filters = parsed
-      } catch {
-        return context.json(problem(400, 'Bad Request', 'Invalid filters JSON'), 400)
-      }
-    }
-
     try {
       const actor = resolveActor(context)
       if (search) assertSearchable(seed, actor)
       if (orderByColumn) assertSortable(seed, orderByColumn, actor)
-      for (const filter of filters ?? []) assertFilterable(seed, filter.column, actor)
+      const filtered = await readFilterScope(context, seed, actor)
+      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
 
       const { entries, totalCount } = await context.get('widgetRepository').list(seed, {
         limit,
         offset,
         search,
-        filters,
+        scope: filtered.scope,
         orderByColumn,
         orderDirection,
       })
