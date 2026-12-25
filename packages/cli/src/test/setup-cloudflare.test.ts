@@ -94,4 +94,32 @@ describe('setupCloudflare command', () => {
     expect(spawnSync).toHaveBeenCalledWith('npx', ['wrangler', 'r2', 'bucket', 'create', 'my-app-media'], expect.any(Object))
     expect(writeFileSync).toHaveBeenCalled()
   })
+
+  async function runSetup(isTTY: boolean): Promise<string[]> {
+    const wasTTY = process.stdout.isTTY
+    process.stdout.isTTY = isTTY
+    vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '', stderr: '' } as unknown as ReturnType<typeof spawnSync>)
+    vi.mocked(existsSync).mockReturnValue(false)
+
+    await setupCloudflare({ projectName: 'my-app', nonInteractive: true })
+    process.stdout.isTTY = wasTTY
+
+    return vi.mocked(spawnSync).mock.calls
+      .filter(([, args]) => Array.isArray(args) && args.includes('SETUP_TOKEN'))
+      .map(([, , options]) => String(options?.input))
+  }
+
+  it('in a terminal, stores a setup token and shows it once', async () => {
+    const tokens = await runSetup(true)
+
+    expect(tokens).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)])
+    expect(p.note).toHaveBeenCalledWith(expect.stringContaining(tokens[0]), 'Setup token')
+  })
+
+  it('outside a terminal, stores no token and warns with the command to run', async () => {
+    const tokens = await runSetup(false)
+
+    expect(tokens).toEqual([])
+    expect(p.log.warn).toHaveBeenCalledWith(expect.stringContaining('wrangler secret put SETUP_TOKEN'))
+  })
 })

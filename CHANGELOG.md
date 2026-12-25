@@ -27,6 +27,7 @@
 
 ### Security
 
+- Creating the first administrator requires an operator secret outside `ENV=development`: whoever sent the first `POST /auth/setup` to a fresh deployment became Super Admin (#1112). The request must carry `SETUP_TOKEN` in the `X-Setup-Token` header; without the secret, setup is closed with `503 setup-token-not-configured`. `beech setup:cloudflare` and `beech deploy` issue the token, and the setup wizard reads it from the URL fragment or asks for it.
 - Password sign-in has a durable limit of 10 checks per account per 15 minutes, stored in D1 and shared by every Worker instance. The per-account limit was an in-memory bucket per isolate, so guesses spread over many IPs and isolates got a multiple of the documented budget (#1115). The 11th check answers `429` with `Retry-After`, even with the right password. Unknown addresses are counted the same way, so the `429` does not reveal which accounts exist. Password re-checks in `/api/settings` share the same limit. A correct password or a completed password reset clears it: see [Password attempt window](/reference/security-stack#password-attempt-window).
 
 ### Fixed
@@ -46,6 +47,7 @@ A maintenance release: refreshed dependencies and a docs fix, with no new featur
 
 ### Changed
 
+- **First-run setup needs `SETUP_TOKEN` (#1112).** Installations that already have an account need nothing. A deployment whose setup is still pending, and any new or wiped database outside `ENV=development` (also a staging one, or one provisioned by a script calling `POST /auth/setup`), must set the secret: run `npx beech deploy` in a terminal, or `npx wrangler secret put SETUP_TOKEN` (with `--env production` if you deploy that environment) and send the same value in `X-Setup-Token`. Update `@beechcms/api` and `@beechcms/cli` together.
 - The dashboard bundle takes the routine dependency updates: React Router 7.18.7 (the advisories against React Router below 7.18.5 no longer apply), Tiptap 3.35, Radix UI 1.8.2, i18next 26.7, Recharts 3.11 and `reicon-react` 1.2.7 (#1101).
 - `reicon-react` 1.2.7 formats each icon's SVG markup over several lines. Nothing changes on screen, but the `textContent` of an element that holds an icon now starts with whitespace, so eight dashboard tests compare it trimmed.
 
