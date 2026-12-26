@@ -137,7 +137,7 @@ Set `CF_ZONE_ID` and `CF_API_TOKEN` to turn it on (without them nothing is sent)
 - `CF_ZONE_ID` is the Cloudflare zone that serves the media hostnames: the hosts of `MEDIA_CDN_URL` and `MEDIA_BASE_URL`. At least one of the two must be set, because a background purge has no request to learn the host from, and both must belong to that zone.
 - `CF_API_TOKEN` is an API token with only the **Zone > Cache Purge > Purge** permission on that zone. It is a secret: `wrangler secret put CF_API_TOKEN`.
 - What is purged is every URL under `<host>/api/media/<key>`: the file itself and all its `?preset=` variants, in one request, on every Cloudflare plan (purge by prefix). Requests carry at most 30 prefixes. Cloudflare limits purge requests by plan (the Free plan allows 5 requests per minute); when it answers with a rate limit (error `1134`) the files stay queued and are sent again on the next cron tick, with a growing delay.
-- Not covered: copies in browsers (they expire by themselves, up to a year after the visit), CDNs other than Cloudflare (AWS CloudFront and others have no implementation: the purger is an interface, `IMediaCachePurger`), and a CDN zone that is not the one named by `CF_ZONE_ID`. Files that stopped being public before `CF_ZONE_ID` was set are not purged either: purge them by hand once.
+- Not covered: copies in browsers (they expire by themselves, up to a year after the visit), CDNs other than Cloudflare (AWS CloudFront and others have no implementation: the purger is an interface, `IMediaCachePurger`), and a CDN zone that is not the one named by `CF_ZONE_ID`. Files that stopped being public before `CF_ZONE_ID` was set are not purged either: purge them by hand once (step 5 of [Sweeping files with no record](#sweeping-files-with-no-record)).
 
 > [!WARNING]
 > **A CDN must sit in front of the Worker, never in front of the bucket.** With `MEDIA_CDN_URL` set, the API hands out `${MEDIA_CDN_URL}/api/media/<key>` and the CDN's origin has to be this Worker, so every request still passes the access rules above: a public file is cached by the CDN (`public, immutable`), a private file answers `404` without a grant and is `private`, which a shared cache never stores. A CDN whose origin is the bucket serves private files to anyone who has the link, and BeechCMS cannot prevent it: that setup is unsupported.
@@ -219,6 +219,79 @@ R2_BUCKET_NAME="beech-media-production"
 
 > [!TIP]
 > Locally you need no credentials: with the `MEDIA_BUCKET` binding alone (Wrangler emulates R2) the dashboard falls back to native Worker streaming via `POST /api/upload`. That route is closed when `ENV` is `production`, where S3 credentials are required. If no storage is configured at all, `NullBucket` safely throws `503 Service Unavailable` with setup instructions.
+
+### Sweeping files with no record
+
+`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in the Media library, but its bytes stay in storage. They come from uploads that were never confirmed and from releases before 0.9.9, which kept files refused at confirm. Nothing deletes them automatically, so run this sweep once after upgrading from an older release, and again whenever you want to reclaim the space.
+
+You need [Wrangler](https://developers.cloudflare.com/workers/wrangler/), the [AWS CLI](https://developers.cloudflare.com/r2/examples/aws/aws-cli/), `jq`, and an R2 API token with **Object Read & Write** on the media bucket. Run every step in one Bash shell, from the folder of your `wrangler.jsonc`.
+
+> [!WARNING]
+> R2 keeps no previous versions: a deleted object is gone. Use the bucket and the database of the **same** environment, and do not run this on a bucket that other applications or environments write to, because their files have no row here and would be listed as leftovers.
+
+**1. Set up.**
+
+```bash
+export AWS_ACCESS_KEY_ID="<r2-access-key-id>" AWS_SECRET_ACCESS_KEY="<r2-secret-access-key>" AWS_DEFAULT_REGION=auto
+ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+BUCKET="beech-media-production"
+SWEEP="$HOME/beech-media-sweep" && mkdir -p "$SWEEP/backup"
+d1() { npx wrangler d1 execute DB --remote --json --command "$1"; }   # add --env <name> if you deploy with one
+```
+
+**2. List the bucket, then the registered files.** Keep this order: a file confirmed in between is then never taken for a leftover. The first command skips objects of the last 7 days, whose upload may still be in progress, and the reserved `_deletion-ledger/` prefix, which is your [evidence of erasure](/features/trash) and must never be deleted. The second also keeps the files of imports that have not finished.
+
+```bash
+aws s3api list-objects-v2 --endpoint-url "$ENDPOINT" --bucket "$BUCKET" --output json \
+  | jq -r '(now - 7 * 86400) as $cutoff | .Contents[]?
+      | select((.LastModified[0:19] + "Z" | fromdateiso8601) < $cutoff)
+      | .Key | select(startswith("_deletion-ledger/") | not)' \
+  | LC_ALL=C sort > "$SWEEP/bucket.txt"
+
+d1 "SELECT key FROM media_objects UNION SELECT object_key FROM content_import_jobs WHERE finished_at IS NULL" \
+  | jq -r '.[0].results[].key' | LC_ALL=C sort > "$SWEEP/registered.txt"
+
+LC_ALL=C comm -23 "$SWEEP/bucket.txt" "$SWEEP/registered.txt" > "$SWEEP/orphans.txt"
+wc -l "$SWEEP"/*.txt
+```
+
+**Stop if `registered.txt` is empty or much shorter than your Media library**: the query failed or read another database, and `orphans.txt` would list files in use.
+
+**3. Look for leftovers that content still names.** Their links have been broken since the file stopped being served.
+
+```bash
+d1 "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'content\_%' ESCAPE '\' OR name = 'entry_templates') AND name <> 'content_import_jobs'" \
+  | jq -r '.[0].results[].name' \
+  | while read -r table; do d1 "SELECT * FROM \"$table\"" < /dev/null; done > "$SWEEP/content.json"
+d1 "SELECT avatar_url FROM users WHERE avatar_url IS NOT NULL" >> "$SWEEP/content.json"
+
+grep -oFf "$SWEEP/orphans.txt" "$SWEEP/content.json" | sort -u
+```
+
+For each key printed, download the file from the bucket, check it, upload it again from the entry and save. The old object is then a leftover like the others. `content.json` holds your content in clear: delete it when you finish.
+
+**4. Review `orphans.txt`, back up, delete.** Remove from the file any line you want to keep. An object is deleted only after its copy has been downloaded.
+
+```bash
+while IFS= read -r key; do
+  aws s3 cp --endpoint-url "$ENDPOINT" "s3://$BUCKET/$key" "$SWEEP/backup/$key" < /dev/null \
+    && aws s3 rm --endpoint-url "$ENDPOINT" "s3://$BUCKET/$key" < /dev/null
+done < "$SWEEP/orphans.txt"
+```
+
+**5. Purge the CDN once.** The automatic purge covers only files that BeechCMS deletes itself, so copies of these files, and of files that stopped being public before `CF_ZONE_ID` was set, can stay in Cloudflare's cache for up to a year. Purging the whole zone clears them all; the cache fills again with normal traffic. Use the dashboard (**Caching > Configuration > Purge Everything**) or the API:
+
+```bash
+curl -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+  -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+  --data '{"purge_everything":true}'
+```
+
+With another CDN, use its own full purge. Copies already in a visitor's browser cannot be recalled and expire by themselves.
+
+**6. Finish.** Repeat step 2: `orphans.txt` must be empty, apart from the lines you chose to keep. Check that a few pages with images still load, then delete `$SWEEP`, which holds copies of files and content.
+
+**Registered files of a type you no longer accept** have a row, so the sweep leaves them alone. Older releases accepted types that today's upload refuses. List them with `d1 "SELECT mime_type, COUNT(*) AS files FROM media_objects GROUP BY mime_type"` and delete the ones you do not want from the Media library, which also checks where they are used and purges the CDN.
 
 ---
 
