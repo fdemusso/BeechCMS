@@ -79,10 +79,6 @@ export interface EditorBranch {
   [key: string]: unknown
 }
 
-function slugFromText(text: string): string {
-  return slugify(text)
-}
-
 function createEmptyRichtextDoc(): Record<string, unknown> {
   return {
     type: "doc",
@@ -248,7 +244,7 @@ export function useEntryEditorDialog({
 
   const hasPendingDraftNotice = !isCreate && entryData?.has_pending_draft === true
 
-  const effectiveDraftContext = isDraftContext && !isCreate && !!entryId && !!seed?.allowDrafts
+  const effectiveDraftContext = isDraftContext && !isCreate && !!seed?.allowDrafts
 
   const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false)
 
@@ -417,11 +413,7 @@ export function useEntryEditorDialog({
       await publishDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftPublish.success"))
       hasJustSavedRef.current = true
-      if (effectiveDraftContext) {
-        navigate("/drafts")
-      } else {
-        onClose()
-      }
+      goBack()
     } catch (err) {
       handleDraftError(err)
     }
@@ -432,12 +424,8 @@ export function useEntryEditorDialog({
     try {
       await discardDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftDiscard.success"))
-      if (effectiveDraftContext) {
-        hasJustSavedRef.current = true
-        navigate("/drafts")
-      } else {
-        onClose()
-      }
+      if (effectiveDraftContext) hasJustSavedRef.current = true
+      goBack()
     } catch {
       toast.error(t("content.editor.save.error"))
     } finally {
@@ -535,8 +523,7 @@ export function useEntryEditorDialog({
 
   React.useEffect(() => {
     if (!isCreate || slugTouched || firstTextAlias == null) return
-    const textText = deriveAutoSlugText(firstTextValue)
-    setSlug(slugFromText(textText))
+    setSlug(slugify(deriveAutoSlugText(firstTextValue)))
   }, [isCreate, slugTouched, firstTextAlias, firstTextValue])
 
   const handleDelete = async () => {
@@ -604,11 +591,7 @@ export function useEntryEditorDialog({
         data: payload,
         isCreate,
       })
-      if (isDraftContext && isCreate) {
-        navigate("/drafts")
-      } else {
-        onClose()
-      }
+      goBack()
     } catch (err) {
       const apiError = isApiError(err) ? err : null
       if (apiError?.status === 409) {
@@ -651,11 +634,7 @@ export function useEntryEditorDialog({
       toast.success(t("content.editor.draftSave.success"))
       setIsDirty(false)
       hasJustSavedRef.current = true
-      if (effectiveDraftContext) {
-        navigate("/drafts")
-      } else {
-        onClose()
-      }
+      goBack()
     } catch (err) {
       handleDraftError(err)
     }
@@ -707,7 +686,7 @@ export function useEntryEditorDialog({
   }
 
   const isBusy = isSaving || isSavingDraft || isPublishing || isSavingTemplate
-  const hasSaveDropdown = effectiveDraftContext && !isCreate && !!entryId && !!seed?.allowDrafts
+  const hasSaveDropdown = effectiveDraftContext
 
   const templateTitleKey = templateMode?.isExisting
     ? "content.editor.templateMode.editTitle"

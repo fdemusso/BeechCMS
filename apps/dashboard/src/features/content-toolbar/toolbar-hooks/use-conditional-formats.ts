@@ -29,6 +29,16 @@ export interface ConditionalRuleEditRequest {
   readonly nonce: number
 }
 
+function normalizeConditionalFormats(rules: ConditionalFormatRule[]): ConditionalFormatRule[] {
+  return rules
+    .map((rule) => ({
+      ...rule,
+      target: normalizeConditionalTarget(rule.target),
+      textStyles: normalizeTextStyles(rule.textStyles),
+    }))
+    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
+}
+
 export function useConditionalFormats({
   viewId,
   conditionalFormatsInput,
@@ -39,22 +49,9 @@ export function useConditionalFormats({
   const [activeConditionalRuleId, setActiveConditionalRuleId] = React.useState<string | null>(null)
   const [isConditionalEditorOpen, setIsConditionalEditorOpen] = React.useState(false)
 
-  const normalizeConditionalFormats = React.useCallback(
-    (rules: ConditionalFormatRule[]) =>
-      rules
-        .map((rule) => ({
-          ...rule,
-          target: normalizeConditionalTarget(rule.target),
-          textStyles: normalizeTextStyles(rule.textStyles),
-        }))
-        .slice()
-        .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)),
-    []
-  )
-
   const conditionalFormats = React.useMemo(
     () => normalizeConditionalFormats(conditionalFormatsInput ?? []),
-    [conditionalFormatsInput, normalizeConditionalFormats]
+    [conditionalFormatsInput]
   )
 
   React.useEffect(() => {
