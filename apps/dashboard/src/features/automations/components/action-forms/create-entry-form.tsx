@@ -27,9 +27,9 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
   const fieldMapLabelId = useId()
   const { control, watch, setValue, formState: { errors } } = useFormContext<AutomationFormValues>()
   const { data: seeds = [] } = useSchema()
-  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.field_map` as any })
-  const seedSlug = watch(`actions.${index}.seed_slug` as any) as string
-  const actionErrors = (errors.actions as any)?.[index]
+  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.field_map` })
+  const seedSlug = watch(`actions.${index}.seed_slug`)
+  const actionErrors = errors.actions?.[index]
 
   const targetSeed = seeds.find((s) => s.slug === seedSlug)
 
@@ -41,7 +41,7 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
         </label>
         <Select
           value={seedSlug ?? ''}
-          onValueChange={(v) => setValue(`actions.${index}.seed_slug` as any, v)}
+          onValueChange={(v) => setValue(`actions.${index}.seed_slug`, v)}
         >
           <SelectTrigger id={seedTriggerId} size="sm" className="h-8 text-sm">
             <SelectValue placeholder={t('automations.actions.targetSeed.placeholder')} />
@@ -55,7 +55,7 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
           </SelectContent>
         </Select>
         {actionErrors?.seed_slug && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.seed_slug.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.seed_slug.message ?? '')}</p>
         )}
       </div>
 
@@ -78,8 +78,8 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
         {fields.map((field, fIdx) => (
           <div key={field.id} className="flex gap-2 mb-1 items-center">
             <Select
-              value={(watch(`actions.${index}.field_map.${fIdx}.targetAlias` as any) as string) ?? ''}
-              onValueChange={(v) => setValue(`actions.${index}.field_map.${fIdx}.targetAlias` as any, v)}
+              value={watch(`actions.${index}.field_map.${fIdx}.targetAlias`) ?? ''}
+              onValueChange={(v) => setValue(`actions.${index}.field_map.${fIdx}.targetAlias`, v)}
             >
               <SelectTrigger size="sm" className="h-7 text-xs flex-1">
                 <SelectValue placeholder={t('automations.actions.fieldMapTarget')} />
@@ -92,8 +92,8 @@ export function CreateEntryForm({ index }: CreateEntryFormProps) {
             </Select>
             <span className="text-xs text-muted-foreground">â†</span>
             <Select
-              value={(watch(`actions.${index}.field_map.${fIdx}.sourceAlias` as any) as string) ?? ''}
-              onValueChange={(v) => setValue(`actions.${index}.field_map.${fIdx}.sourceAlias` as any, v)}
+              value={watch(`actions.${index}.field_map.${fIdx}.sourceAlias`) ?? ''}
+              onValueChange={(v) => setValue(`actions.${index}.field_map.${fIdx}.sourceAlias`, v)}
             >
               <SelectTrigger size="sm" className="h-7 text-xs flex-1">
                 <SelectValue placeholder={t('automations.actions.fieldMapSource')} />

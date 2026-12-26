@@ -26,15 +26,15 @@ export function EditFieldForm({ index, seedBranches }: EditFieldFormProps) {
   const fieldId = useId()
   const valueId = useId()
   const { watch, setValue, formState: { errors } } = useFormContext<AutomationFormValues>()
-  const field = watch(`actions.${index}.field` as any) as string
-  const value = watch(`actions.${index}.value` as any) as string
-  const actionErrors = (errors.actions as any)?.[index]
+  const field = watch(`actions.${index}.field`)
+  const value = watch(`actions.${index}.value`)
+  const actionErrors = errors.actions?.[index]
 
   const selectedBranch: Branch | undefined = seedBranches.find((b) => b.alias === field)
 
   function handleFieldChange(alias: string) {
-    setValue(`actions.${index}.field` as any, alias)
-    setValue(`actions.${index}.value` as any, '')
+    setValue(`actions.${index}.field`, alias)
+    setValue(`actions.${index}.value`, '')
   }
 
   return (
@@ -59,7 +59,7 @@ export function EditFieldForm({ index, seedBranches }: EditFieldFormProps) {
           </SelectContent>
         </Select>
         {actionErrors?.field && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.field.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.field.message ?? '')}</p>
         )}
       </div>
 
@@ -71,7 +71,7 @@ export function EditFieldForm({ index, seedBranches }: EditFieldFormProps) {
           id={valueId}
           branch={selectedBranch}
           value={value ?? ''}
-          onChange={(v) => setValue(`actions.${index}.value` as any, v)}
+          onChange={(v) => setValue(`actions.${index}.value`, v)}
           className="h-8 flex-1"
         />
       </div>

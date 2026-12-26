@@ -62,8 +62,8 @@ export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
   const { watch, setValue, register, formState: { errors } } = useFormContext<AutomationFormValues>()
 
   const cronField = `triggers.${triggerIndex}.cron` as const
-  const currentCron = watch(cronField as any) as string ?? ''
-  const cronError = (errors.triggers as any)?.[triggerIndex]?.cron
+  const currentCron = watch(cronField) ?? ''
+  const cronError = errors.triggers?.[triggerIndex]?.cron
 
   const [state, setState] = useState(() => parseCronToState(currentCron || ''))
 
@@ -93,7 +93,7 @@ export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
       }
 
       if (currentCron !== expr) {
-        setValue(cronField as any, expr, { shouldValidate: true })
+        setValue(cronField, expr, { shouldValidate: true })
       }
     }
   }, [state.preset, state.hour, state.minute, state.dayOfWeek, state.dayOfMonth, setValue, currentCron, cronField])
@@ -102,7 +102,7 @@ export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
     setState((prev) => ({ ...prev, ...updates }))
   }
 
-  const presets: { id: CronPreset; labelKey: string; icon: any }[] = [
+  const presets: { id: CronPreset; labelKey: string; icon: typeof Clock }[] = [
     { id: 'hourly', labelKey: 'presetHourly', icon: Clock },
     { id: 'daily', labelKey: 'presetDaily', icon: Sun },
     { id: 'weekly', labelKey: 'presetWeekly', icon: CalendarDays },
@@ -226,7 +226,7 @@ export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
       {state.preset === 'advanced' && (
         <div className="mt-3 p-3 rounded-lg bg-secondary/30 dark:bg-secondary/10 border border-secondary animate-in fade-in-50 duration-(--duration-enter)">
           <Input
-            {...register(cronField as any)}
+            {...register(cronField)}
             placeholder="0 9 * * 1"
             className="h-8 text-sm font-mono bg-background"
           />

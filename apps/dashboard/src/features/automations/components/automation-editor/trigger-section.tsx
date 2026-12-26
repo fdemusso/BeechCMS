@@ -38,9 +38,9 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
   }
 
   function handleEventChange(index: number, event: AutomationTriggerEvent) {
-    setValue(`triggers.${index}.event` as any, event, { shouldValidate: true })
+    setValue(`triggers.${index}.event`, event, { shouldValidate: true })
     if (event !== 'cron') {
-      setValue(`triggers.${index}.cron` as any, '', { shouldValidate: false })
+      setValue(`triggers.${index}.cron`, '', { shouldValidate: false })
     }
   }
 
@@ -86,9 +86,9 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
 
               {isCron && <CronSchedulerUi triggerIndex={index} />}
 
-              {(errors.triggers as any)?.[index]?.event && (
+              {errors.triggers?.[index]?.event && (
                 <p className="text-xs text-status-danger-foreground">
-                  {t((errors.triggers as any)[index].event.message ?? '')}
+                  {t(errors.triggers[index].event.message ?? '')}
                 </p>
               )}
             </div>
@@ -109,8 +109,8 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
         </Button>
       )}
 
-      {(errors.triggers as any)?.message && (
-        <p className="mt-1 text-xs text-status-danger-foreground">{t((errors.triggers as any).message)}</p>
+      {errors.triggers?.message && (
+        <p className="mt-1 text-xs text-status-danger-foreground">{t(errors.triggers.message)}</p>
       )}
 
       {hasAnySelected && (hasNonCron || hasCron) && (

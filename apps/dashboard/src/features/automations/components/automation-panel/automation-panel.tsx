@@ -83,7 +83,7 @@ export function AutomationPanel({
                       }
                       isToggling={
                         toggleMutation.isPending &&
-                        (toggleMutation.variables as any)?.id === automation.id
+                        toggleMutation.variables?.id === automation.id
                       }
                     />
                   ))}
