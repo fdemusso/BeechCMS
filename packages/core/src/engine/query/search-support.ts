@@ -3,7 +3,7 @@
 
 import type { Branch, Seed } from '../types.js'
 import { indexableSearchBranches } from '../ddl/ddl.js'
-import { resolveClassification } from '../privacy/policies.js'
+import { resolveClassification, resolvePolicies } from '../privacy/policies.js'
 import { isLocalizedBranch } from '../localization/localization.js'
 
 /** Resolves a seed slug to its definition; `undefined` when unknown. */
@@ -24,7 +24,7 @@ export type SearchSupport =
 /**
  * Decides how `seed` can be searched. FTS wins when available; otherwise a single relation
  * display name is searched through the target's display name, provided that column is plain,
- * unlocalized, unencrypted text.
+ * unlocalized, unencrypted text whose policies allow searching.
  *
  * @param seed The seed being listed.
  * @param lookup Resolves relation targets; without it the relation mode is never chosen.
@@ -44,6 +44,8 @@ export function resolveSearchSupport(seed: Seed, lookup?: SeedLookup): SearchSup
     || targetBranch?.type !== 'text'
     || isLocalizedBranch(targetBranch)
     || resolveClassification(targetBranch).storage === 'encrypt'
+    // A match on a concealed name would reveal it one guess at a time.
+    || !resolvePolicies(targetBranch).search
   ) {
     return { mode: 'none' }
   }

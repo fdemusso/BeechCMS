@@ -5,7 +5,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { resolveActiveViewId, prefetchContentViews, toViewToolbarState } from "@/features/content-views"
 import { buildContentListParams, prefetchContentFacets, prefetchContentList } from "@/features/content-management"
-import { prefetchAutomations } from "@/features/automations"
 import { prefetchDashboardLayout } from "@/features/dashboard"
 import { prefetchSchema } from "@/features/shared"
 import { hasAccessToken } from "@/lib/api"
@@ -19,12 +18,11 @@ const NOT_A_SLUG = new Set(["import-jobs"])
 
 /**
  * The content list page waits on a chain: schema, then the view (its saved filters/sort/page size are the list's
- * request), then the list. Started here, schema/views/facets/automations go out together and the list follows as
+ * request), then the list. Started here, schema/views/facets go out together and the list follows as
  * soon as the first two land, instead of each step waiting for the previous one to render.
  */
 async function prefetchContentPage(client: QueryClient, slug: string, search: URLSearchParams): Promise<void> {
   void prefetchContentFacets(client, slug).catch(() => undefined)
-  void prefetchAutomations(client, slug).catch(() => undefined)
   const [schema, views] = await Promise.allSettled([prefetchSchema(client), prefetchContentViews(client, slug)])
   // `?status=` becomes a toolbar filter, so the real list key differs: leave the list to the page.
   if (schema.status !== "fulfilled" || views.status !== "fulfilled" || search.has("status")) return

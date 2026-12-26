@@ -7,6 +7,7 @@ import type {
   CreateNotificationRecord,
   INotificationRepository,
   NotificationRecord,
+  NotificationScope,
   NotificationType,
   IClock,
   IIdGenerator,
@@ -21,6 +22,12 @@ interface NotificationRow {
   created_at: number
 }
 
+/** SQL condition of a scope. The list travels as one JSON parameter, so its length never meets D1's bind limit. */
+function scopeCondition(scope: NotificationScope): { sql: string; params: string[] } {
+  if (scope === 'all') return { sql: '1 = 1', params: [] }
+  return { sql: 'seed_slug IN (SELECT value FROM json_each(?))', params: [JSON.stringify(scope)] }
+}
+
 /**
  * D1-backed implementation of {@link INotificationRepository}.
  */
@@ -31,15 +38,17 @@ export class D1NotificationRepository implements INotificationRepository {
     private readonly idGenerator: IIdGenerator,
   ) {}
 
-  async list(limit: number): Promise<NotificationRecord[]> {
+  async list(limit: number, scope: NotificationScope): Promise<NotificationRecord[]> {
+    const condition = scopeCondition(scope)
     const queryResult = await this.database
       .prepare(
         `SELECT id, title, message, type, is_read, created_at
            FROM notifications
+           WHERE ${condition.sql}
            ORDER BY created_at DESC
            LIMIT ?`
       )
-      .bind(limit)
+      .bind(...condition.params, limit)
       .all<NotificationRow>()
 
     return (queryResult.results ?? []).map(mapRowToRecord)
@@ -53,27 +62,28 @@ export class D1NotificationRepository implements INotificationRepository {
     const safeMessage = Object.hasOwn(record, 'message') && typeof record.message === 'string' ? record.message : ''
     await this.database
       .prepare(
-        `INSERT INTO notifications (id, title, message, type)
-         VALUES (?, ?, ?, ?)
+        `INSERT INTO notifications (id, title, message, type, seed_slug)
+         VALUES (?, ?, ?, ?, ?)
          ON CONFLICT(id) DO NOTHING`
       )
-      .bind(generatedId, safeTitle, safeMessage, safeType)
+      .bind(generatedId, safeTitle, safeMessage, safeType, record.seedSlug ?? null)
       .run()
     return generatedId
   }
 
-  async markRead(notificationId: string): Promise<boolean> {
-    const result = await this.database
-      .prepare('UPDATE notifications SET is_read = 1 WHERE id = ?')
-      .bind(notificationId)
-      .run()
-    return result.meta.changes > 0
+  async markRead(notificationId: string, scope: NotificationScope): Promise<boolean> {
+    return this.setRead(notificationId, 1, scope)
   }
 
-  async markUnread(notificationId: string): Promise<boolean> {
+  async markUnread(notificationId: string, scope: NotificationScope): Promise<boolean> {
+    return this.setRead(notificationId, 0, scope)
+  }
+
+  private async setRead(notificationId: string, isRead: 0 | 1, scope: NotificationScope): Promise<boolean> {
+    const condition = scopeCondition(scope)
     const result = await this.database
-      .prepare('UPDATE notifications SET is_read = 0 WHERE id = ?')
-      .bind(notificationId)
+      .prepare(`UPDATE notifications SET is_read = ${isRead} WHERE id = ? AND ${condition.sql}`)
+      .bind(notificationId, ...condition.params)
       .run()
     return result.meta.changes > 0
   }

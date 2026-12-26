@@ -40,6 +40,7 @@ export class StaticAutomationRepository implements IAutomationRepository {
       triggers: input.triggers,
       trigger_conditions: input.trigger_conditions ?? null,
       actions: input.actions,
+      concealed_access: input.concealed_access,
       created_at: now,
       updated_at: now,
     }
@@ -57,6 +58,7 @@ export class StaticAutomationRepository implements IAutomationRepository {
     if (input.triggers !== undefined) current.triggers = input.triggers
     if (input.trigger_conditions !== undefined) current.trigger_conditions = input.trigger_conditions
     if (input.actions !== undefined) current.actions = input.actions
+    if (input.concealed_access !== undefined) current.concealed_access = input.concealed_access
     
     current.updated_at = Math.floor(Date.now() / 1000)
   }

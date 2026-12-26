@@ -1835,6 +1835,7 @@
         "seedRequired": "Seed is required",
         "variableNameInvalid": "Variable name must be alphanumeric with underscores",
         "variableNameReserved": "This name is reserved by the template engine",
+        "headerValueRequired": "The URL changed: enter this header's value again",
         "webhookHttpsRequired": "Only HTTPS URLs are allowed",
         "webhookPrivateHostBlocked": "Private, loopback, and link-local hosts are not allowed"
       },
@@ -1875,7 +1876,8 @@
         "placeholder": "Header"
       },
       "webhookHeaderValue": {
-        "placeholder": "Value"
+        "placeholder": "Value",
+        "stored": "Saved, leave empty to keep it"
       },
       "mailTo": {
         "label": "To",
@@ -2950,6 +2952,7 @@
       "manage_roles": "Manage roles",
       "manage_layout": "Manage dashboard layout",
       "manage_seeds": "Manage content types",
+      "manage_automations": "Manage automations",
       "media:read": "Read media",
       "media:upload": "Upload media",
       "media:organize": "Organize media",

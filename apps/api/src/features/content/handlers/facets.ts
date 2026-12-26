@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { Context } from 'hono'
+import { isConcealedBranch } from '../../../shared/policies/query-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
@@ -24,10 +25,17 @@ export async function facetsHandler(context: Context<AppEnv, '/:slug/facets'>) {
     const repository = context.get('repository')
     const { statuses, tagsByColumn } = await repository.getFacets(seed)
 
+    // A tag list is the field's values: a concealed field has none.
+    const visibleTags = Object.fromEntries(
+      seed.branches
+        .filter((branch) => Object.hasOwn(tagsByColumn, branch.alias) && !isConcealedBranch(branch))
+        .map((branch) => [branch.alias, tagsByColumn[branch.alias]]),
+    )
+
     // Legacy format expected by the dashboard
     return context.json({
       statuses: Object.keys(statuses).sort((a, b) => a.localeCompare(b, 'it')),
-      tagsByColumnId: tagsByColumn,
+      tagsByColumnId: visibleTags,
     }, 200)
   } catch (error) {
     console.error('Content facets error:', error)

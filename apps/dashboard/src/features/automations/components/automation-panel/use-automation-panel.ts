@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { useState } from 'react'
-import type { Automation } from '@beechcms/core'
+import type { Automation } from '../../api/automations.api'
 
 export function useAutomationPanel() {
   const [editorOpen, setEditorOpen] = useState(false)

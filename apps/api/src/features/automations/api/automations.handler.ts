@@ -7,7 +7,10 @@ import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { z } from 'zod'
+import { GLOBAL_SCOPE, PrivacyNotConfiguredError, hasPermission, type Automation } from '@beechcms/core'
 import type { AppEnv, Env, Variables } from '../../../types'
+import { resolveEffectivePermissions } from '../../../shared/rbac/effective-permissions'
+import { findConcealedReads, requiredGrants } from '../engine/automation-access'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { zodJson, type ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import { zodQuery } from '../../../shared/utils/zod-query'
@@ -17,6 +20,7 @@ import {
   updateAutomationSchema,
   toggleAutomationSchema,
 } from './automations.schema'
+import { MissingHeaderValueError, restoreHeaderValues, toAutomationView } from './webhook-headers'
 
 function rejectMissingSeed(context: Context<AppEnv>) {
   return publicProblem(context, {
@@ -54,6 +58,49 @@ function automationNotFound(context: Context<AppEnv>, id: string) {
   })
 }
 
+type AutomationRule = Pick<Automation, 'seed_slug' | 'trigger_conditions' | 'actions'>
+
+/**
+ * An automation acts on its own, so whoever saves it must hold what it does. Reading a hidden or masked field
+ * takes `manage_seeds`, which can change the field's visibility anyway.
+ */
+async function authorizeRule(context: Context<AppEnv>, rule: AutomationRule) {
+  const effective = await resolveEffectivePermissions(context)
+  const forbidden = (detail: string) => ({
+    refusal: publicProblem(context, { type: 'automation-forbidden', status: 403, title: 'Forbidden', detail }),
+  })
+
+  const missing = requiredGrants(rule).find(({ permission, seedSlug }) => !hasPermission(effective, permission, seedSlug))
+  if (missing) return forbidden(`This automation needs '${missing.permission}' on '${missing.seedSlug}', which you do not have.`)
+
+  const concealedAccess = hasPermission(effective, 'manage_seeds', GLOBAL_SCOPE)
+  const concealed = concealedAccess ? [] : findConcealedReads(rule, context.get('getSeed'))
+  if (concealed.length > 0) return forbidden(`This automation reads hidden or masked fields: ${concealed.join(', ')}. Saving it needs 'manage_seeds'.`)
+
+  return { concealedAccess }
+}
+
+/** Maps the refusals of a write that carries webhook headers; anything else is not ours to answer. */
+function rejectWebhookHeaders(context: Context<AppEnv>, error: unknown) {
+  if (error instanceof MissingHeaderValueError) {
+    return publicProblem(context, {
+      type: 'webhook-header-value-required',
+      status: 400,
+      title: 'Bad Request',
+      detail: error.message,
+    })
+  }
+  if (error instanceof PrivacyNotConfiguredError) {
+    return publicProblem(context, {
+      type: 'privacy-not-configured',
+      status: 503,
+      title: 'Service Unavailable',
+      detail: 'Webhook headers are stored encrypted: set PRIVACY_MASTER_KEY to save them.',
+    })
+  }
+  throw error
+}
+
 /**
  * Answers 404 for an unknown `:id` before the body is read, so a request for an automation that
  * does not exist is a 404 whatever it carries.
@@ -76,7 +123,7 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .get('/', zodQuery(listAutomationsQuerySchema, rejectMissingSeed), async (context) => {
     const { seed } = context.req.valid('query')
     const automations = await context.get('automationRepository').list(seed)
-    return context.json(automations, 200)
+    return context.json(automations.map(toAutomationView), 200)
   })
   /**
    * POST /automations
@@ -84,13 +131,21 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .post('/', zodJson(createAutomationSchema, rejectInvalidAutomationBody), async (context) => {
     const body = context.req.valid('json')
-    const id = await context.get('automationRepository').create({
-      seed_slug: body.seed_slug,
-      name: body.name,
-      triggers: body.triggers,
-      trigger_conditions: body.trigger_conditions ?? null,
-      actions: body.actions,
-    })
+    let id: string
+    try {
+      const actions = restoreHeaderValues(body.actions, [])
+      const rule = { seed_slug: body.seed_slug, trigger_conditions: body.trigger_conditions ?? null, actions }
+      const access = await authorizeRule(context, rule)
+      if ('refusal' in access) return access.refusal
+      id = await context.get('automationRepository').create({
+        ...rule,
+        name: body.name,
+        triggers: body.triggers,
+        concealed_access: access.concealedAccess,
+      })
+    } catch (error) {
+      return rejectWebhookHeaders(context, error)
+    }
     logActivity(context, { action: 'create', entityType: 'automation', entityId: id, entitySlug: body.seed_slug, details: { name: body.name } })
     return context.json({ id }, 201)
   })
@@ -101,7 +156,7 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const id = context.req.param('id')
     const automation = await context.get('automationRepository').findById(id)
     if (!automation) return automationNotFound(context, id)
-    return context.json(automation, 200)
+    return context.json(toAutomationView(automation), 200)
   })
   /**
    * PUT /automations/:id
@@ -110,10 +165,27 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .put('/:id', requireAutomation, zodJson(updateAutomationSchema, rejectInvalidAutomationBody), async (context) => {
     const id = context.req.param('id')
-    const body = context.req.valid('json')
+    const { actions: sentActions, ...body } = context.req.valid('json')
     const before = await context.get('automationRepository').findById(id)
-    await context.get('automationRepository').update(id, body)
-    logActivity(context, { action: 'update', entityType: 'automation', entityId: id, entitySlug: before?.seed_slug, details: { name: body.name ?? before?.name ?? id } })
+    if (!before) return automationNotFound(context, id)
+    try {
+      const actions = sentActions ? restoreHeaderValues(sentActions, before.actions) : undefined
+      // The whole rule as it will be, not only what this request changes: a new URL can send out what an old template reads.
+      const access = await authorizeRule(context, {
+        seed_slug: body.seed_slug ?? before.seed_slug,
+        trigger_conditions: body.trigger_conditions === undefined ? before.trigger_conditions : body.trigger_conditions,
+        actions: actions ?? before.actions,
+      })
+      if ('refusal' in access) return access.refusal
+      await context.get('automationRepository').update(id, {
+        ...body,
+        ...(actions ? { actions } : {}),
+        concealed_access: access.concealedAccess,
+      })
+    } catch (error) {
+      return rejectWebhookHeaders(context, error)
+    }
+    logActivity(context, { action: 'update', entityType: 'automation', entityId: id, entitySlug: before.seed_slug, details: { name: body.name ?? before.name } })
     return context.body(null, 204)
   })
   /**

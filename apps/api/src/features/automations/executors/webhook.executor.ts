@@ -26,6 +26,17 @@ function assertPublicHttpsUrl(rawUrl: string): void {
   if (isPrivateHost(parsed.hostname)) throw new Error('Webhook URL blocked: private or internal host')
 }
 
+function clearTextHeaders(headers: WebhookAction['headers']): Record<string, string> {
+  const clear: Record<string, string> = {}
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (typeof value !== 'string') {
+      throw new Error(`Webhook header "${name}" cannot be decrypted: PRIVACY_MASTER_KEY is missing or has changed`)
+    }
+    clear[name] = value
+  }
+  return clear
+}
+
 export async function executeWebhook(
   action: WebhookAction,
   context: ResolvedContext,
@@ -35,7 +46,7 @@ export async function executeWebhook(
 ): Promise<void> {
   // The local flow stack delivers to a plain-HTTP webhook sink on localhost, so development skips the gate.
   if (env.ENV !== 'development') assertPublicHttpsUrl(action.url)
-
+  const headers = clearTextHeaders(action.headers)
 
   // Fetch forbids a body on GET, so a GET webhook carries none and signs the empty payload.
   const isGet = action.method === 'GET'
@@ -57,7 +68,7 @@ export async function executeWebhook(
       method: action.method ?? 'POST',
       headers: {
         ...(isGet ? {} : { 'Content-Type': 'application/json' }),
-        ...(action.headers ?? {}),
+        ...headers,
         ...signatureHeader,
       },
       ...(body === undefined ? {} : { body }),

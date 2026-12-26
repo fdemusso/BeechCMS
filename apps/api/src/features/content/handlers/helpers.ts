@@ -29,6 +29,22 @@ export function contentValidationProblem(
   })
 }
 
+/** A list or export asked to filter or sort by fields whose policies forbid it. */
+export function fieldNotQueryableProblem(context: Context, operation: 'filter' | 'sort', aliases: string[]) {
+  return publicProblem(context, {
+    type: 'content-field-not-queryable',
+    title: 'Bad Request',
+    status: 400,
+    detail: `The policies of these fields do not allow this operation (${operation}): ${aliases.join(', ')}`,
+    errors: aliases.map((alias) => ({
+      field: alias,
+      expected: `policies.${operation}: true`,
+      received: `policies.${operation}: false`,
+      message: `Field '${alias}' cannot be used to ${operation}.`,
+    })),
+  })
+}
+
 export function logContentActivity(
   context: Context<AppEnv>,
   action: ActivityAction,

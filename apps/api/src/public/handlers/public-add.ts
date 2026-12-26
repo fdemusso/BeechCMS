@@ -5,13 +5,15 @@
 import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
 import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
+import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
 import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem } from '../errors/problem-details.js'
 import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
-import { parseIdempotencyKey, buildRequestFingerprint } from '../validation/idempotency.js'
+import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type IdempotentEntry } from '../validation/idempotency.js'
+import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
 import { negotiatePublicLanguage, localizePublicEntry } from '../localization/public-language.js'
@@ -59,6 +61,16 @@ function parseBase64Data(raw: string): { mime?: string; bytes: Uint8Array } | nu
   } catch {
     return null
   }
+}
+
+/** Upper bound of what `extractAttachments` can decode: every `attachments` item and every inline value of a file field. */
+function countAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): number {
+  const listed = Array.isArray(body.attachments) ? body.attachments.length : 0
+  const inline = seed.branches
+    .filter((branch) => branch.type === 'file' && Object.hasOwn(rawData, branch.alias))
+    .flatMap((branch) => rawData[branch.alias])
+    .filter((item) => (typeof item === 'string' ? item.startsWith('data:') : item !== null && typeof item === 'object'))
+  return listed + inline.length
 }
 
 function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown> | null, seed: Seed): ParsedAttachment[] {
@@ -125,6 +137,9 @@ function extractAttachments(body: Record<string, unknown>, rawData: Record<strin
 
   return attachments
 }
+
+/** Attachments of one public submission. The body limit of the route bounds their total size. */
+const MAX_PUBLIC_ATTACHMENTS = 5
 
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
 
@@ -299,6 +314,16 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     })
   }
 
+  // Counted before decoding, so a refused submission costs no decoding work.
+  if (countAttachments(body, rawData, seed) > MAX_PUBLIC_ATTACHMENTS) {
+    return publicProblem(context, {
+      type: 'too-many-attachments',
+      title: 'Payload Too Large',
+      status: 413,
+      detail: `A submission can carry at most ${MAX_PUBLIC_ATTACHMENTS} attachments.`,
+    })
+  }
+
   // Magic Bytes file attachment verification
   const attachments = extractAttachments(body, rawData, seed)
   for (const att of attachments) {
@@ -331,6 +356,16 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     return publicProblem(context, { type: sanitized.code, title: 'Bad Request', status: 400, detail: sanitized.message, errors: sanitized.details })
   }
 
+  // Publishing a reference makes the file readable by anyone, so only a trusted write may name a stored file.
+  if (!isApiKeyAuthenticated && extractMediaKeysFromData(seed, sanitized.data).length > 0) {
+    return publicProblem(context, {
+      type: 'media-reference-not-allowed',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'An anonymous submission cannot reference a stored media file.',
+    })
+  }
+
   let privacyData: Record<string, unknown>
   try {
     privacyData = await applyPrivacy(sanitized.data, seed)
@@ -344,19 +379,27 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   privacyData = mergeLocalizedFields(seed, null, privacyData, localeConfig)
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
-  const finalSlug = pickSlug(body, displayData) || context.get('idGenerator').uuid().slice(0, 8)
+  const labels = visibleLabels(seed, displayData)
+  const finalSlug = pickSlug(body, labels) || context.get('idGenerator').uuid().slice(0, 8)
+  // Localized fields echo their stored (merged, compacted) value, not the raw write.
+  const buildResponse = (entry: IdempotentEntry) => {
+    const echoed: Record<string, unknown> = { ...entry, status: statusValue, ...sanitized.data }
+    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
+    return { success: true, ...entry, data: localizePublicEntry(seed, echoed, language), meta: { seed: seedSlug } }
+  }
+
   const repository = context.get('repository')
   const idempotencyRepository = context.get('idempotencyRepository')
 
   try {
     const clock = context.get('clock') ?? SystemClock
     const now = clock.nowSeconds()
-    const fingerprint = await buildRequestFingerprint({
+    const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
       statusValue,
       slug: Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : null,
       data: sanitized.data,
-    })
+    }, context.get('privacyService')) : ''
     const idempotencyTtl = Math.max(60, Number.parseInt(context.env.PUBLIC_IDEMPOTENCY_TTL_SECONDS ?? '86400', 10) || 86400)
 
     if (idempotencyKey) {
@@ -365,9 +408,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         if (existing.fingerprint !== fingerprint) {
           return publicProblem(context, { type: 'idempotency-key-conflict', title: 'Conflict', status: 409, detail: 'Idempotency-Key was already used with a different request payload.' })
         }
-        let parsedBody: unknown = null
-        try { parsedBody = JSON.parse(existing.responseBody) } catch { parsedBody = { success: true } }
-        return context.json(parsedBody, existing.responseStatus as 201)
+        const entry = parseIdempotentEntry(existing.responseBody)
+        if (!entry) throw new Error('Unreadable idempotency record')
+        return context.json(buildResponse(entry), 201)
       }
     }
 
@@ -419,30 +462,18 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       throw error
     }
 
-    // Localized fields echo their stored (merged, compacted) value, not the raw write.
-    const echoed: Record<string, unknown> = { id, slug: finalSlug, status: statusValue, ...sanitized.data }
-    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
-
-    const responseBody = {
-      success: true,
-      id,
-      slug: finalSlug,
-      data: localizePublicEntry(seed, echoed, language),
-      meta: { seed: seedSlug },
-    }
+    const responseBody = buildResponse({ id, slug: finalSlug })
     if (idempotencyKey) {
-      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify(responseBody), expiresAt: now + idempotencyTtl })
+      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
     }
 
-    const safeTitle = Object.hasOwn(displayData, 'title') ? displayData.title : undefined
-    const safeName = Object.hasOwn(displayData, 'name') ? displayData.name : undefined
+    const title = String(labels.title || labels.name || finalSlug)
     context.get('notificationService').notify({
       title: `${seed.label}: New entry`,
-      message: `A new entry ("${safeTitle || safeName || finalSlug}") has been added via the public API.`,
+      message: `A new entry ("${title}") has been added via the public API.`,
       type: 'success',
+      seedSlug,
     })
-
-    const title = String(safeTitle || safeName || finalSlug)
 
     context.get('activityLogger').log({
       action: 'create',
@@ -476,6 +507,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
                   title: 'Security Alert: Infected file detected',
                   message: `Attachment '${att.filename}' submitted to seed '${seedSlug}' was infected (${scanResult.details || scanResult.threatName || 'malware detected'}).`,
                   type: 'error',
+                  seedSlug,
                 })
                 return
               case 'unknown':
@@ -486,6 +518,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
                   title: 'Attachment not verified',
                   message: `An attachment of entry '${finalSlug}' in seed '${seedSlug}' was not checked for malware (${scanResult.details || scanResult.status}). Treat it as untrusted.`,
                   type: 'warning',
+                  seedSlug,
                 })
             }
           })())

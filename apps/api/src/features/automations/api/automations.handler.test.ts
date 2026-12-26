@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import type { IAutomationRepository, Automation } from '@beechcms/core'
+import { PERMISSIONS } from '@beechcms/core'
 import { automationsApp } from './automations.handler'
 
 const baseAutomation: Automation = {
@@ -15,6 +16,7 @@ const baseAutomation: Automation = {
   triggers: [{ event: 'create' }],
   trigger_conditions: null,
   actions: [{ type: 'webhook', url: 'https://example.com', body_template: '{}' }],
+  concealed_access: true,
   created_at: 1000,
   updated_at: 1000,
 }
@@ -37,6 +39,9 @@ function buildApp(stub: IAutomationRepository) {
   app.use('*', async (c, next) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ;(c as any).set('automationRepository', stub)
+    // An author who holds everything: who may save what is covered by the access integration suite.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(c as any).set('effectivePermissions', { global: new Set(PERMISSIONS), byScope: new Map() })
     await next()
   })
   app.route('/', automationsApp)
@@ -193,7 +198,7 @@ describe('PUT /:id', () => {
     })
 
     expect(response.status).toBe(204)
-    expect(stub.update).toHaveBeenCalledWith('test-id', { name: 'renamed' })
+    expect(stub.update).toHaveBeenCalledWith('test-id', { name: 'renamed', concealed_access: true })
   })
 
   it('returns 400 invalid-json for malformed JSON body', async () => {

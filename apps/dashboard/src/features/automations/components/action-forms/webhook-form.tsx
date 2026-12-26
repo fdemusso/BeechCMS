@@ -6,6 +6,7 @@ import * as React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useFieldArray, Controller } from 'react-hook-form'
+import { resolvePolicies } from '@beechcms/core'
 import { Plus, Trash2 } from '@/components/icons'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,10 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
     if (current && current.trim() !== '') return
     const seed = seeds.find((s) => s.slug === triggerSeedSlug)
     if (!seed) return
-    const publicBranches = seed.branches.filter((b: any) => b.policies?.public !== false)
+    const publicBranches = seed.branches.filter((b) => {
+      const policies = resolvePolicies(b)
+      return policies.public && policies.visibility === 'full'
+    })
     const obj: Record<string, string> = { id: '{{id}}' }
     for (const b of publicBranches) obj[b.alias] = `{{${b.alias}}}`
     setValue(`actions.${index}.body_template` as any, JSON.stringify(obj, null, 2))
@@ -100,7 +104,8 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
           </Button>
         </div>
         {fields.map((field, hIdx) => (
-          <div key={field.id} className="flex gap-2 mb-1">
+          <React.Fragment key={field.id}>
+          <div className="flex gap-2 mb-1">
             <Input
               {...register(`actions.${index}.headers.${hIdx}.key` as any)}
               placeholder={t('automations.actions.webhookHeaderKey.placeholder')}
@@ -108,7 +113,9 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
             />
             <Input
               {...register(`actions.${index}.headers.${hIdx}.value` as any)}
-              placeholder={t('automations.actions.webhookHeaderValue.placeholder')}
+              placeholder={t((field as { storedForUrl?: string }).storedForUrl === undefined
+                ? 'automations.actions.webhookHeaderValue.placeholder'
+                : 'automations.actions.webhookHeaderValue.stored')}
               className="h-7 text-xs"
             />
             <Button
@@ -122,6 +129,10 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
               <Trash2 className="size-3" />
             </Button>
           </div>
+          {actionErrors?.headers?.[hIdx]?.value && (
+            <p className="mb-1 text-xs text-status-danger-foreground">{t(actionErrors.headers[hIdx].value.message)}</p>
+          )}
+          </React.Fragment>
         ))}
       </div>
 

@@ -27,6 +27,7 @@ The vocabulary is **closed by design**. It is defined once in `packages/core/src
 | `view_analytics` | See the analytics surface |
 | `manage_layout` | Edit the content (sections, columns, widgets) of every dashboard tab. Global scope only |
 | `manage_seeds` | Change the seed schema (Seed Builder, `/api/seeds/*`, entry-editor form layouts) and delegate schema access to OAuth/MCP clients. Global scope only |
+| `manage_automations` | See, create, change, switch on and off, and delete automations. Global scope only. Saving one also needs the rights it uses, see [Automations](#automations) |
 | `media:read` | Browse the media library, see what is unused, copy a URL and download, and choose library files in a file field. Global scope only |
 | `media:upload` | Add files to the media library, including the file an import stages, and upload from the picker of a file field. Global scope only |
 | `media:organize` | Handle folders, moves and display names. Global scope only |
@@ -37,7 +38,7 @@ Adding a permission is a developer code change **plus** a migration widening the
 
 ### Global-only permissions
 
-`manage_layout`, `manage_seeds` and the five `media:*` permissions are evaluated only at `*`. A seed-scoped grant of any of them is representable but confers nothing, because the gates check `*` exactly.
+`manage_layout`, `manage_seeds`, `manage_automations` and the five `media:*` permissions are evaluated only at `*`. A seed-scoped grant of any of them is representable but confers nothing, because the gates check `*` exactly.
 
 `manage_seeds` is a deliberate decision. Schema mutation used to be reserved to the instance owner through a separate account flag. That flag no longer exists, and whoever holds `manage_seeds` (SuperAdmin by default) may change the schema. Anti-escalation still applies: nobody can grant a role carrying it without holding it at that scope.
 
@@ -46,6 +47,19 @@ There is one authorization model. Authority comes only from active assignments. 
 ### Upgrading
 
 The migration that adds the media permissions gives each role the one matching the content permission it holds: `content:read` → `media:read`, `content:create` → `media:upload`, `content:update` → `media:organize`, `content:delete` → `media:delete`, and `manage_users` → `media:delete_any`. Nobody loses the media access they had.
+
+The migration that adds `manage_automations` (0.13.1) gives it to SuperAdmin and to every role that holds all four `content:*` permissions. A role with only some of them used to reach automations through `content:read` or `content:update`, and no longer does until you grant the new permission.
+
+### Automations
+
+An automation acts on its own, after its author has left the page, so it may not do more than its author could. Saving one is refused with `403 automation-forbidden` unless the author holds:
+
+- `content:read` on the content type it belongs to and on every other one it reads;
+- `content:update` on its content type, for an **edit field** action;
+- `content:create` on the target content type, for a **create entry** action;
+- `manage_seeds`, to read a hidden or masked field in a template, a condition, a variable or a copied value.
+
+The last rule is checked again at every run: if a field becomes hidden later, an automation saved without `manage_seeds` that reads it is skipped, with an error in the Worker log. Automations saved before 0.13.1 keep running as they are, so review them once after the upgrade.
 
 ### One surface, one permission
 
@@ -82,6 +96,7 @@ The route gate in `PROTECTED_ROUTES` decides; the dashboard only hides what the 
 | Media delete | `DELETE /api/upload/:key`, `POST /api/media-library/files/delete` | `media:delete` or `media:delete_any` at `*`, plus: the uploader, or a holder of `media:delete_any` at `*`. `media:delete_any` alone is enough to delete anyone's file. |
 | Media library browse | `GET /api/media-library/files`, `GET /files/:key/usage`, `GET /folders` | `media:read` at `*`. |
 | Media organize | `POST /files/move`, `PATCH /files/:key`, `POST`/`PATCH`/`DELETE /folders…` under `/api/media-library` | `media:organize` at `*`. Not limited to the uploader. |
+| Automations | `/api/automations`, `/api/automations/*` | `manage_automations` at `*`, plus the author checks in [Automations](#automations) on create and update. |
 | Seed schema | `/api/seeds/*`, `PUT`/`DELETE /api/schema/{slug}/layout` | `manage_seeds` at `*`. |
 | Dashboard layout | `/api/dashboard-layout` | See the next subsection. |
 
@@ -241,6 +256,7 @@ Other surfaces follow the same evaluator:
 | Surface | Visible when |
 |---|---|
 | **Content Types** (Seed Builder, `/schema` Studio page) | `manage_seeds` at `*` |
+| **Automations** button of a content list | `manage_automations` at `*` |
 | **Edit dashboard** button | `manage_layout` or `manage_roles` at `*` (core `isDashboardLayoutEditor`) |
 | **Entry-editor form layout** button | `manage_seeds` at `*` |
 
@@ -256,7 +272,7 @@ A table of every administrable account: email, name, role badges, and actions. T
 
 Name (with its icon), description, permission badges, and edit/delete actions — the actions column only renders for `manage_roles` holders.
 
-The role form offers a searchable **icon picker** and permission checkboxes split into **Content**, **Media** and **System** groups. The Media group lists `media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`. The System group lists `manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `view_analytics`. Permissions you do not hold anywhere (`permissionsHeldAnywhere`) are disabled, so the form cannot submit an escalation. System roles have edit and delete permanently disabled, and deletion warns that every assignment through the role is cascaded away.
+The role form offers a searchable **icon picker** and permission checkboxes split into **Content**, **Media** and **System** groups. The Media group lists `media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`. The System group lists `manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `manage_automations`, `view_analytics`. Permissions you do not hold anywhere (`permissionsHeldAnywhere`) are disabled, so the form cannot submit an escalation. System roles have edit and delete permanently disabled, and deletion warns that every assignment through the role is cascaded away.
 
 ### Invitations tab
 

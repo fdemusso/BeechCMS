@@ -5,6 +5,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import { isApiError } from '@/lib/http/api-error'
 import { automationsApi, type UpdateAutomationDto } from '../api/automations.api'
 import { AUTOMATION_QUERY_KEYS } from '../consts/automation.keys'
 
@@ -20,8 +21,9 @@ export function useUpdateAutomation(seedSlug: string) {
       queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.item(id) })
       toast.success(t('automations.toast.updated'))
     },
-    onError: () => {
-      toast.error(t('automations.toast.error'))
+    onError: (error) => {
+      // A refusal names the missing permission or the hidden field, which a generic message would not.
+      toast.error((isApiError(error) ? error.data?.detail : undefined) ?? t('automations.toast.error'))
     },
   })
 }

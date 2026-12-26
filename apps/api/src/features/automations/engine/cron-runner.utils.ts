@@ -112,3 +112,11 @@ export function cronMatches(expression: string | null, scheduledTime: number): b
     dayMatches
   )
 }
+
+/** Off the minutes of the other hourly jobs. */
+const WEBHOOK_HEADER_SEAL_MINUTE = 11
+
+/** True when the cron tick at `scheduledTimeMs` (UTC) is the hourly tick that seals clear-text webhook headers. */
+export function isWebhookHeaderSealTick(scheduledTimeMs: number): boolean {
+  return new Date(scheduledTimeMs).getUTCMinutes() === WEBHOOK_HEADER_SEAL_MINUTE
+}

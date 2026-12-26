@@ -194,12 +194,14 @@ The Upstash signature is verified against the current and next signing keys befo
 
 ### 12. Outbound webhooks and automations
 
-Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with automation permissions. **Rating: Low.**
+Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with `manage_automations`. **Rating: Low.**
 
 | Threat | Defense in code |
 | :--- | :--- |
 | SSRF to internal hosts | Outside `development`, the URL must be `https:` and its hostname must not be private (`isPrivateHost`), checked right before the request. Redirects are not followed. 8-second timeout. |
 | Forged deliveries to the receiver | When `WEBHOOK_SECRET` is set, the body is signed in `X-BeechCMS-Signature`; without it a warning is logged once and deliveries are unsigned. |
+| An automation doing more than its author may | Create and update require the author's own rights on every content type the automation reads or writes, and `manage_seeds` to read a hidden or masked field; the field rule is checked again at each run. |
+| Header credentials read back | Header values are encrypted at rest and never returned; a stored value is kept only for the same URL. |
 | Template injection into the body | Interpolated values are JSON-escaped. |
 
 **Residual risk.** The host check works on the hostname, not on the resolved address, so a public name that resolves to a private address is not caught. On Cloudflare Workers private networks are not reachable by default, which limits the impact. Set `WEBHOOK_SECRET` in production.

@@ -11,8 +11,10 @@ import {
   type TransferFormat,
 } from '@beechcms/core'
 import { cleanStr, parseQueryFilters, toEngineFilters } from '../../../shared/utils/query-utils'
+import { findForbiddenFilters } from '../../../shared/policies/query-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { CONTENT_ERRORS } from '../constants'
+import { fieldNotQueryableProblem } from './helpers'
 import { AppEnv } from '../../../types'
 import { createContentExportStream } from '../export-stream'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
@@ -107,6 +109,9 @@ export async function exportHandler(context: Context<AppEnv, '/:slug/export', Zo
 
   const search = cleanStr(query.search) ?? ''
   const filters = toEngineFilters(parseQueryFilters(query.filters))
+  const forbiddenFilters = findForbiddenFilters(seed, filters)
+  if (forbiddenFilters.length > 0) return fieldNotQueryableProblem(context, 'filter', forbiddenFilters)
+
   const repository = context.get('repository')
 
   try {

@@ -64,8 +64,8 @@ describe('Flow: RBAC upgrade from legacy accounts', () => {
     expect(assignments.results[0].id).toMatch(UUID_V4_PATTERN)
     const permissions = await db.prepare(`SELECT p.permission FROM role_permissions p JOIN roles r ON r.id = p.role_id WHERE r.name = ? ORDER BY p.permission`).bind(expectedRole).all<{ permission: string }>()
     expect(permissions.results.map(row => row.permission)).toEqual(role === 'admin'
-      ? ['content:create', 'content:delete', 'content:read', 'content:update', 'manage_layout', 'manage_roles', 'manage_seeds', 'manage_users', 'media:delete', 'media:delete_any', 'media:organize', 'media:read', 'media:upload', 'view_analytics']
-      : ['content:create', 'content:delete', 'content:read', 'content:update', 'media:delete', 'media:organize', 'media:read', 'media:upload'])
+      ? ['content:create', 'content:delete', 'content:read', 'content:update', 'manage_automations', 'manage_layout', 'manage_roles', 'manage_seeds', 'manage_users', 'media:delete', 'media:delete_any', 'media:organize', 'media:read', 'media:upload', 'view_analytics']
+      : ['content:create', 'content:delete', 'content:read', 'content:update', 'manage_automations', 'media:delete', 'media:organize', 'media:read', 'media:upload'])
   })
 
   it('preserves scoped assignments and excludes post-RBAC accounts when replayed', async () => {

@@ -5,6 +5,7 @@
 import { createBeechApp } from './factory'
 import { createTolerantSeedRegistry, PrivacyService, SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type { JobHandler, QueueMessage } from '@beechcms/core'
+import { isWebhookHeaderSealTick } from './features/automations/engine/cron-runner.utils'
 import { runCronAutomations } from './features/automations/engine/cron-runner'
 import { D1AutomationRepository } from './shared/db/repositories/automations.repository.d1'
 import { D1ContentRepository } from './shared/db/repositories/content.repository.d1'
@@ -18,6 +19,7 @@ import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
+import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
@@ -118,7 +120,7 @@ export default {
       return
     }
 
-    const automationRepository = new D1AutomationRepository(env.DB)
+    const automationRepository = new D1AutomationRepository(env.DB, privacyServiceFor(env))
     const contentRepository = new D1ContentRepository(env.DB)
     const seedRepository = new D1SeedRepository(env.DB)
     const seeds = await seedRepository.listActive()
@@ -181,6 +183,22 @@ export default {
       ctx.waitUntil(
         prunePasswordAttempts(env.DB, SystemClock).catch((error) => {
           console.error('[password-attempts] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    if (isSubmissionRecordPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        pruneSubmissionRecords(env.DB, SystemClock).catch((error) => {
+          console.error('[submission-records] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    if (env.PRIVACY_MASTER_KEY && isWebhookHeaderSealTick(scheduledTime)) {
+      ctx.waitUntil(
+        automationRepository.sealStoredHeaders().catch((error) => {
+          console.error('[automations] sealing webhook headers failed; next tick retries', error)
         }),
       )
     }

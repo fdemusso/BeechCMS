@@ -58,6 +58,7 @@ webhooksApp.post('/qstash', async (context) => {
       title: input.title,
       message: input.message,
       type: input.type ?? 'info',
+      seedSlug: input.seedSlug,
       ...(messageId ? { dedupeKey: messageId } : {}),
     })
 

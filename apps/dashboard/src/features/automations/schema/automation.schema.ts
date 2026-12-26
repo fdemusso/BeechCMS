@@ -28,7 +28,8 @@ export type TriggerForm = {
 }
 export const ACTION_TYPES = ['set_variable', 'webhook', 'send_mail', 'edit_field', 'create_entry'] as const
 
-type HeaderPair = { key: string; value: string }
+/** `storedForUrl`: the webhook URL the API holds a value for. The value itself is never answered. */
+type HeaderPair = { key: string; value: string; storedForUrl?: string }
 export type FieldMapPair = { targetAlias: string; sourceAlias: string }
 
 // Flat action shape for RHF (all fields present, validated by type via superRefine)
@@ -102,7 +103,7 @@ const actionFormItemSchema = z
     filters: z.array(z.object({ field: z.string(), op: z.enum(TRIGGER_OPS), value: z.string() })),
     url: z.string(),
     method: z.enum(['POST', 'GET', 'PUT']),
-    headers: z.array(z.object({ key: z.string(), value: z.string() })),
+    headers: z.array(z.object({ key: z.string(), value: z.string(), storedForUrl: z.string().optional() })),
     body_template: z.string(),
     to: z.string(),
     subject_template: z.string(),
@@ -135,6 +136,11 @@ const actionFormItemSchema = z
           }
         } catch { /* unreachable: url() parse already passed */ }
       }
+      data.headers.forEach((header, i) => {
+        if (header.storedForUrl !== undefined && header.value === '' && header.storedForUrl !== data.url) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'automations.editor.errors.headerValueRequired', path: ['headers', i, 'value'] })
+        }
+      })
       if (!data.body_template || data.body_template.trim() === '') {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'automations.editor.errors.bodyRequired', path: ['body_template'] })
       }

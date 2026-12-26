@@ -44,6 +44,9 @@ All API errors from the Public API use **RFC 9457 Problem Details** (obsoleting 
 | `dangerous-content` | `422` | Dangerous HTML/script markup detected in text or richtext |
 | `sensitive-field-write` | `422` | Attempted to submit a confidential/encrypted field via public add |
 | `sensitive-field-edit` | `422` | Attempted to modify a confidential/encrypted field via public edit |
+| `media-reference-not-allowed` | `422` | An anonymous submission references a file stored in BeechCMS (`/api/media/…`) |
+| `request-body-too-large` | `413` | The body of a public write exceeds 10 MiB |
+| `too-many-attachments` | `413` | A public submission carries more than 5 attachments |
 | `honeypot-triggered` | `422` | Hidden anti-spam honeypot field was filled out |
 | `time-trap-missing` | `422` | Anti-bot Time-Trap token is missing or expired |
 | `time-trap-replayed` | `422` | Single-use Time-Trap token was already consumed |
@@ -68,6 +71,10 @@ The JWT-authenticated content surface uses `content-`-prefixed slugs for the sam
 | `content-slug-conflict` | `409` | Slug already taken by a live entry |
 | `draft-publish-conflict` | `409` | The live entry was written after the draft captured its snapshot — publishing would overwrite that write |
 | `content-invalid-slug-or-id` | `400` | Missing seed slug or entry id in the path |
+| `automation-forbidden` | `403` | The author lacks a right the automation uses; `detail` names it |
+| `webhook-header-value-required` | `400` | A webhook header without a value, where none is stored for that URL |
+| `privacy-not-configured` | `503` | Webhook headers cannot be saved because `PRIVACY_MASTER_KEY` is not set |
+| `content-field-not-queryable` | `400` | A list or export filters or sorts by a hidden or masked field |
 | `content-invalid-json` | `400` | Request body is not valid JSON |
 | `bulk-invalid-ids` | `400` | `ids` is not a non-empty array of strings |
 | `bulk-size-exceeded` | `400` | More than 500 ids in a bulk operation |
