@@ -89,6 +89,26 @@ export class D1NotificationRepository implements INotificationRepository {
       .run()
     return result.meta.changes > 0
   }
+
+  /**
+   * Deletes up to `limit` read notifications created before `createdBefore` (unix seconds), oldest first.
+   * Not part of {@link INotificationRepository}: only the scheduled job needs it.
+   */
+  async deleteReadBefore(createdBefore: number, limit: number): Promise<number> {
+    const result = await this.database
+      .prepare(
+        `DELETE FROM notifications
+          WHERE id IN (
+            SELECT id FROM notifications
+             WHERE is_read = 1 AND created_at < ?
+             ORDER BY created_at
+             LIMIT ?
+          )`
+      )
+      .bind(createdBefore, limit)
+      .run()
+    return result.meta.changes
+  }
 }
 
 function mapRowToRecord(row: NotificationRow): NotificationRecord {
