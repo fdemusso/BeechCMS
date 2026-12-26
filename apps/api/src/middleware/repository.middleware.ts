@@ -193,7 +193,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     }))
     context.set('idGenerator', resolvedIdGenerator)
     const automationRepository = overrides?.automationRepository
-      ?? new D1AutomationRepository(database, privacyService, resolvedClock)
+      ?? new D1AutomationRepository(database, privacyService, resolvedClock, resolvedIdGenerator)
 
     context.set('automationRepository', automationRepository)
     // getSeed is set later by seedRegistryMiddleware — capture context by closure so the

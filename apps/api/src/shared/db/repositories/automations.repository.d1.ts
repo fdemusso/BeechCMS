@@ -2,10 +2,11 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { SystemClock, UnconfiguredPrivacyService } from '@beechcms/core'
+import { SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type {
   IAutomationRepository,
   IClock,
+  IIdGenerator,
   IPrivacyService,
   Automation,
   AutomationAction,
@@ -47,6 +48,7 @@ export class D1AutomationRepository implements IAutomationRepository {
     private readonly db: D1Database,
     private readonly privacyService: IPrivacyService = new UnconfiguredPrivacyService(),
     private readonly clock: IClock = SystemClock,
+    private readonly idGenerator: IIdGenerator = SystemIdGenerator,
   ) {}
 
   private sealHeaders(actions: AutomationAction[]): Promise<AutomationAction[]> {
@@ -122,7 +124,7 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async create(input: CreateAutomationInput): Promise<string> {
-    const id = crypto.randomUUID()
+    const id = this.idGenerator.uuid()
     const now = this.clock.nowSeconds()
     await this.db
       .prepare(
