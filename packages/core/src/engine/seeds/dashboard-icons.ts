@@ -50,3 +50,16 @@ export function isDashboardIconName(name: string): name is DashboardIconName {
 export function closestDashboardIconNames(name: string, limit = 3): DashboardIconName[] {
   return closestNames(name, DASHBOARD_ICON_NAMES, limit)
 }
+
+/**
+ * The warning for an icon name the dashboard cannot draw, or `null` when there is nothing to say (a known name,
+ * or none given). Shared by the seed checks and the role routes, so both give the same advice.
+ *
+ * @param field - How the caller names the field, e.g. `dashboard.icon`.
+ */
+export function dashboardIconWarning(field: string, icon: string | null | undefined): string | null {
+  if (typeof icon !== 'string' || icon === '' || isDashboardIconName(icon)) return null
+  return `${field} '${icon}' is not a dashboard icon name; the dashboard shows '${DEFAULT_DASHBOARD_ICON}' instead. ` +
+    `Closest: ${closestDashboardIconNames(icon).join(', ')}. ` +
+    `Valid names: DASHBOARD_ICON_NAMES in @beechcms/core, or beech_docs_search "icon".`
+}

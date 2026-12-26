@@ -3,11 +3,18 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
+import { dashboardIconWarning } from '@beechcms/core'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { RBAC_ERRORS } from './constants'
 import { canMutateRole, holdsAll, rbacProblem, type AppContext, type JsonContext } from './guards'
 import type { roleBodySchema } from './rbac.schema'
+
+/** Body of a saved role. An icon the dashboard cannot draw is saved anyway: older roles may hold any text. */
+function savedRole(id: string, icon: string | null | undefined): { id: string; warnings?: string[] } {
+  const warning = dashboardIconWarning('icon', icon)
+  return warning ? { id, warnings: [warning] } : { id }
+}
 
 /** GET /api/rbac/roles — the full catalogue, system roles included (they are assignable). */
 export const listRolesHandler = async (context: AppContext) => {
@@ -46,7 +53,7 @@ export const createRoleHandler = async (context: JsonContext<typeof roleBodySche
       permissions: input.permissions,
     })
     logActivity(context, { action: 'create', entityType: 'role', entityId: id, details: { name: input.name } })
-    return context.json({ id }, 201)
+    return context.json(savedRole(id, input.icon), 201)
   } catch (error) {
     // `roles.name` is UNIQUE: the constraint, not a read of the whole catalogue, is the arbiter.
     if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) {
@@ -112,7 +119,7 @@ export const updateRoleHandler = async (context: JsonContext<typeof roleBodySche
   }
 
   logActivity(context, { action: 'update', entityType: 'role', entityId: roleId, details: { name: input.name } })
-  return context.json({ id: roleId }, 200)
+  return context.json(savedRole(roleId, input.icon), 200)
 }
 
 /** DELETE /api/rbac/roles/:roleId — cascades to role_permissions and every assignment (FK). */
