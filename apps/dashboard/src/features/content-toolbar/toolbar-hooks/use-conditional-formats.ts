@@ -54,19 +54,15 @@ export function useConditionalFormats({
     [conditionalFormatsInput]
   )
 
-  React.useEffect(() => {
-    if (conditionalFormats.length === 0) {
+  // The selection follows the rules: gone with the last one, back to the first when its rule disappears.
+  if (conditionalFormats.length === 0) {
+    if (activeConditionalRuleId !== null) {
       setActiveConditionalRuleId(null)
       setIsConditionalEditorOpen(false)
-      return
     }
-    if (
-      !activeConditionalRuleId ||
-      !conditionalFormats.some((rule) => rule.id === activeConditionalRuleId)
-    ) {
-      setActiveConditionalRuleId(conditionalFormats[0].id)
-    }
-  }, [activeConditionalRuleId, conditionalFormats])
+  } else if (!conditionalFormats.some((rule) => rule.id === activeConditionalRuleId)) {
+    setActiveConditionalRuleId(conditionalFormats[0].id)
+  }
 
   const [handledEditNonce, setHandledEditNonce] = React.useState<number | null>(null)
   // The rule reaches `conditionalFormats` one render after the request: wait for it, then apply the request once.
