@@ -71,8 +71,8 @@ Deleted entries go to the Trash first. They are purged after the Seed's `retenti
 | Activity log: who did what, with **IP address, country, city and user agent** on sign-ins, sign-outs, password reset requests, setup and invitation redeem | `activity_logs` | Yes: staff email and name, request origin | **Forever**: no retention, no purge |
 | Content event log | `content_event_log` | User id | Forever |
 | In-app notifications, including the title of each public form submission | `notifications` | Possibly: the submitted title or name | Until a user deletes them |
-| Idempotency records of public form submissions, including a **copy of the submitted fields** in the stored response | `public_idempotency_keys` | Yes, when the form collects it | `expires_at` is set (default 24 h) but expired rows are not pruned |
-| Time-Trap tokens (hashes) | `public_time_trap_tokens` | No | Expired rows not pruned |
+| Idempotency records of public form submissions: a digest of the request, and the id and slug of the entry it created | `public_idempotency_keys` | No: the submitted fields are not stored. The slug can contain the submitted title | `expires_at` (default 24 h), then pruned hourly |
+| Time-Trap tokens (hashes) | `public_time_trap_tokens` | No | `expires_at`, then pruned hourly |
 | Request counters per day and Seed | `analytics` | No | Forever |
 
 Passwords are never stored or logged in plaintext. Changes to confidential and hashed fields are written to the activity log as `[REDACTED]`.
@@ -129,8 +129,7 @@ For someone stored in your content:
 1. Find their entries in every Seed and delete them, then **Delete forever** from the Trash. Waiting for the sweep also works, within the retention window.
 2. Check the media those entries used: delete the files no other entry needs, and **purge the Cloudflare cache** (and your CDN) for their URLs, since media is cached for up to a year.
 3. Remove notifications that name them.
-4. If they used a form with an `Idempotency-Key`, delete their rows from `public_idempotency_keys` (see [Known Gaps](#known-gaps)).
-5. Remember backups: D1 Time Travel keeps up to 30 days of history (7 on the free plan). A restore is reconciled against the [deletion ledger](/features/trash#reconciliation-after-a-restore), so purged entries stay erased.
+4. Remember backups: D1 Time Travel keeps up to 30 days of history (7 on the free plan). A restore is reconciled against the [deletion ledger](/features/trash#reconciliation-after-a-restore), so purged entries stay erased.
 
 For a staff member: deactivate the account (this revokes every session at once). Removing the `users` row and anonymising their `activity_logs` entries has no endpoint yet and must be done in D1 directly.
 
@@ -143,7 +142,7 @@ Things BeechCMS does not do yet. Until they are fixed, your data rules must cove
 | Gap | Effect | Manual workaround |
 | :--- | :--- | :--- |
 | No retention on `activity_logs` | IP addresses, locations and user agents are kept forever | Delete old rows on a schedule you choose, for example 12 months |
-| Expired `refresh_tokens`, `password_reset_tokens`, `public_idempotency_keys` and `public_time_trap_tokens` are never pruned | Tables grow; idempotency rows keep copies of form data past their `expires_at` | Run `DELETE ... WHERE expires_at < unixepoch()` on a schedule; the repositories already have unused `cleanup()` methods |
+| Expired `refresh_tokens` and `password_reset_tokens` are never pruned | Tables grow | Run `DELETE ... WHERE expires_at < unixepoch()` on a schedule |
 | No staff account deletion | Erasure requests from staff need direct database work | Deactivate, then delete in D1 |
 | Media is public by URL | Personal files are reachable by anyone with the link, and cached for a year | Keep personal files out of the media library and `file` fields |
 | The antivirus check is a hash lookup after saving | New or personal files get no verdict, and nothing is quarantined | Treat every attachment as untrusted and scan downloads on the machine that opens them |

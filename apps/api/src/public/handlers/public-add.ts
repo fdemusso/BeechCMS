@@ -12,7 +12,7 @@ import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-a
 import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem } from '../errors/problem-details.js'
 import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
-import { parseIdempotencyKey, buildRequestFingerprint } from '../validation/idempotency.js'
+import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type IdempotentEntry } from '../validation/idempotency.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
 import { negotiatePublicLanguage, localizePublicEntry } from '../localization/public-language.js'
@@ -379,18 +379,25 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
   const finalSlug = pickSlug(body, displayData) || context.get('idGenerator').uuid().slice(0, 8)
+  // Localized fields echo their stored (merged, compacted) value, not the raw write.
+  const buildResponse = (entry: IdempotentEntry) => {
+    const echoed: Record<string, unknown> = { ...entry, status: statusValue, ...sanitized.data }
+    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
+    return { success: true, ...entry, data: localizePublicEntry(seed, echoed, language), meta: { seed: seedSlug } }
+  }
+
   const repository = context.get('repository')
   const idempotencyRepository = context.get('idempotencyRepository')
 
   try {
     const clock = context.get('clock') ?? SystemClock
     const now = clock.nowSeconds()
-    const fingerprint = await buildRequestFingerprint({
+    const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
       statusValue,
       slug: Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : null,
       data: sanitized.data,
-    })
+    }, context.get('privacyService')) : ''
     const idempotencyTtl = Math.max(60, Number.parseInt(context.env.PUBLIC_IDEMPOTENCY_TTL_SECONDS ?? '86400', 10) || 86400)
 
     if (idempotencyKey) {
@@ -399,9 +406,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         if (existing.fingerprint !== fingerprint) {
           return publicProblem(context, { type: 'idempotency-key-conflict', title: 'Conflict', status: 409, detail: 'Idempotency-Key was already used with a different request payload.' })
         }
-        let parsedBody: unknown = null
-        try { parsedBody = JSON.parse(existing.responseBody) } catch { parsedBody = { success: true } }
-        return context.json(parsedBody, existing.responseStatus as 201)
+        const entry = parseIdempotentEntry(existing.responseBody)
+        if (!entry) throw new Error('Unreadable idempotency record')
+        return context.json(buildResponse(entry), 201)
       }
     }
 
@@ -453,19 +460,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       throw error
     }
 
-    // Localized fields echo their stored (merged, compacted) value, not the raw write.
-    const echoed: Record<string, unknown> = { id, slug: finalSlug, status: statusValue, ...sanitized.data }
-    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
-
-    const responseBody = {
-      success: true,
-      id,
-      slug: finalSlug,
-      data: localizePublicEntry(seed, echoed, language),
-      meta: { seed: seedSlug },
-    }
+    const responseBody = buildResponse({ id, slug: finalSlug })
     if (idempotencyKey) {
-      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify(responseBody), expiresAt: now + idempotencyTtl })
+      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
     }
 
     const safeTitle = Object.hasOwn(displayData, 'title') ? displayData.title : undefined

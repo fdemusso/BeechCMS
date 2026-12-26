@@ -18,6 +18,7 @@ import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
+import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
@@ -181,6 +182,14 @@ export default {
       ctx.waitUntil(
         prunePasswordAttempts(env.DB, SystemClock).catch((error) => {
           console.error('[password-attempts] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    if (isSubmissionRecordPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        pruneSubmissionRecords(env.DB, SystemClock).catch((error) => {
+          console.error('[submission-records] prune failed; next prune tick retries', error)
         }),
       )
     }
