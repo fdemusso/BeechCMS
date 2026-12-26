@@ -222,7 +222,7 @@ export function generateDefaultDashboardLayout(
         id: newId(),
         slug: 'overview',
         label: 'Overview',
-        icon: 'LayoutDashboard',
+        icon: 'Layout',
         sections,
       },
     ],

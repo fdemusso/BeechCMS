@@ -5,7 +5,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, relative, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DASHBOARD_ICON_NAMES, DEFAULT_DASHBOARD_ICON } from '@beechcms/core'
+import { DASHBOARD_ICON_NAMES, DEFAULT_DASHBOARD_ICON, WIDGET_ONLY_ICON_NAMES } from '@beechcms/core'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(__dirname, '..', '..', '..')
@@ -105,6 +105,12 @@ writeFileSync(join(OUT_DIR, ICONS_DOC), [
   `Any other name renders the default \`${DEFAULT_DASHBOARD_ICON}\` icon. \`beech_schema_validate\` and \`beech_schema_plan\` return a warning for an unknown seed \`dashboard.icon\` and name the closest valid icons.`,
   '',
   ...DASHBOARD_ICON_NAMES.map((name) => `- \`${name}\``),
+  '',
+  '## Widget icons',
+  '',
+  "A custom widget's `icon` takes any name above, or one of these. They are not valid on a seed or a role.",
+  '',
+  ...WIDGET_ONLY_ICON_NAMES.map((name) => `- \`${name}\``),
   '',
 ].join('\n'))
 manifest.push({ uri: `beechcms-docs://${ICONS_DOC}`, title: ICONS_TITLE, description: ICONS_DESCRIPTION, file: ICONS_DOC })

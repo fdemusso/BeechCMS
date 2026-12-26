@@ -24,6 +24,19 @@ export const DASHBOARD_ICON_NAMES = [
 
 export type DashboardIconName = (typeof DASHBOARD_ICON_NAMES)[number]
 
+/**
+ * Names only a widget definition may use, on top of `DASHBOARD_ICON_NAMES`. Kept apart so the icon picker of
+ * content types and roles does not offer them. The dashboard types its table by this list.
+ */
+export const WIDGET_ONLY_ICON_NAMES = [
+  'LineChart', 'BarChart3', 'AreaChart', 'History', 'HeartPulse', 'Sparkles', 'FilePlus', 'Images', 'ListChecks', 'Type',
+] as const
+
+export type WidgetOnlyIconName = (typeof WIDGET_ONLY_ICON_NAMES)[number]
+
+/** Every name the dashboard draws for `WidgetDefinition.icon`. Any other renders the default icon. */
+export const WIDGET_ICON_NAMES = [...DASHBOARD_ICON_NAMES, ...WIDGET_ONLY_ICON_NAMES] as const
+
 /** Icon rendered when a name is missing or not in `DASHBOARD_ICON_NAMES`. */
 export const DEFAULT_DASHBOARD_ICON: DashboardIconName = 'Folder'
 
