@@ -87,7 +87,7 @@ Passwords are never stored or logged in plaintext. Changes to confidential and h
 | At rest, whole store | D1 and R2 are encrypted at rest by Cloudflare. That protects the disks, not against anyone with access to your Cloudflare account. |
 | At rest, per field | Field [privacy policies](/features/confidential-data#privacy-policy-modes): `hash` (HMAC-SHA256, never readable again) and `encrypt` (readable only by authorised roles), keyed by `PRIVACY_MASTER_KEY`. Plain fields are readable by anyone who can query the database. |
 | Who can read | [Roles & Permissions](/manage/roles-permissions): fail-closed, per Seed, checked on every request. The Public API never returns `internal`, `restricted`, hashed or encrypted fields. |
-| Media | **Public by URL.** Anyone with a file's link can download it, whatever the field that references it. See the [Threat Map](/reference/threat-map#_9-media-serving). |
+| Media | A file is public only while a public field of a published entry references it. Every other file needs a short-lived signed link. See [Who can read a file](/features/media-engine#who-can-read-a-file). |
 
 Use `encrypt` for anything that identifies a person beyond a name and an email (tax ids, phone numbers, addresses, dates of birth), and `hash` for values you only need to compare. Back up `PRIVACY_MASTER_KEY` outside Cloudflare: without it, encrypted fields cannot be read again.
 
@@ -127,7 +127,7 @@ Data leaves your Cloudflare account only towards the providers you configure:
 For someone stored in your content:
 
 1. Find their entries in every Seed and delete them, then **Delete forever** from the Trash. Waiting for the sweep also works, within the retention window.
-2. Check the media those entries used: delete the files no other entry needs, and **purge the Cloudflare cache** (and your CDN) for their URLs, since media is cached for up to a year.
+2. Check the media those entries used: delete the files no other entry needs, and check that their URLs answer `404`. With `CF_ZONE_ID` and `CF_API_TOKEN` set the Cloudflare cache is purged automatically; without them, or with another CDN, **purge it by hand**, since public media is cached for up to a year.
 3. Remove notifications that name them.
 4. Remember backups: D1 Time Travel keeps up to 30 days of history (7 on the free plan). A restore is reconciled against the [deletion ledger](/features/trash#reconciliation-after-a-restore), so purged entries stay erased.
 
@@ -144,7 +144,7 @@ Things BeechCMS does not do yet. Until they are fixed, your data rules must cove
 | No retention on `activity_logs` | IP addresses, locations and user agents are kept forever | Delete old rows on a schedule you choose, for example 12 months |
 | Expired `refresh_tokens` and `password_reset_tokens` are never pruned | Tables grow | Run `DELETE ... WHERE expires_at < unixepoch()` on a schedule |
 | No staff account deletion | Erasure requests from staff need direct database work | Deactivate, then delete in D1 |
-| Media is public by URL | Personal files are reachable by anyone with the link, and cached for a year | Keep personal files out of the media library and `file` fields |
+| Bucket objects with no record are never deleted | Files refused or never confirmed stay in storage, invisible in the Media library | Run the [sweep](/features/media-engine#sweeping-files-with-no-record) |
 | The antivirus check is a hash lookup after saving | New or personal files get no verdict, and nothing is quarantined | Treat every attachment as untrusted and scan downloads on the machine that opens them |
 
 ---

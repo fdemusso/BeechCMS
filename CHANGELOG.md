@@ -28,6 +28,11 @@ Security release from an internal review of sign-in, permissions, the public API
 - In-app notifications are limited to the content types their reader may read. Notifications created before the upgrade are visible only to readers of all content.
 - Hidden and masked titles stay out of notifications, the activity log and the slugs generated for public submissions.
 
+### Documentation
+
+- A runbook to find and delete stored files that have no record, and to purge the CDN once ([Sweeping files with no record](/features/media-engine#sweeping-files-with-no-record), #895).
+- The Threat Map and Data Handling pages describe private media, the password attempt window and the setup token as they work since 0.13.0.
+
 ## 0.13.0 — 2026-12-25
 
 Views & starting points (#1110): the Media Library, entry templates, redesigned import/export, draft comparison and bulk edit, dashboard widget contracts and filters, field constraints, and typed client queries. Also ships group fields with localized sub-fields and stable repeater rows, private media signed URLs and CDN hardening, security fixes, and dashboard polish merged on `devs` since `0.12.1`.
