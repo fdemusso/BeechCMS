@@ -222,13 +222,14 @@ export function parseTemplateKey(raw: string): ParsedKey | null {
 
     // Aggregate: count | sum | avg | min | max | pluck
     if (AGGREGATE_OPS.has(token)) {
+      const op = token as Extract<VarStep, { type: 'agg' }>['op']
       const nextToken = stepTokens[i + 1]
       // Consume the next token as field if it's a plain identifier (no special chars)
       if (nextToken && !nextToken.includes('[') && !nextToken.includes('(') && !AGGREGATE_OPS.has(nextToken) && !NAV_OPS.has(nextToken)) {
-        steps.push({ type: 'agg', op: token as VarStep & { type: 'agg' } extends { op: infer O } ? O : never, field: nextToken })
+        steps.push({ type: 'agg', op, field: nextToken })
         i += 2
       } else {
-        steps.push({ type: 'agg', op: token as any })
+        steps.push({ type: 'agg', op })
         i++
       }
       continue

@@ -117,7 +117,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
 
   const app = new Hono<{ Bindings: Env; Variables: Variables }>()
 
-  // 1. Repository Injection (must be first — seedRegistryMiddleware depends on seedRepository)
+  // Repository Injection (must be first — seedRegistryMiddleware depends on seedRepository)
   app.use('*', repositoryMiddleware({
     repository: config.repository,
     idempotencyRepository: config.idempotencyRepository,
@@ -136,10 +136,10 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     clock: config.authProviders?.clock,
   }))
 
-  // 2. Seed Registry Hydration (D1-backed, version-token-cached per isolate)
+  // Seed Registry Hydration (D1-backed, version-token-cached per isolate)
   app.use('*', seedRegistryMiddleware())
 
-  // 3. Storage / Auth / Rate Limiting / Observability
+  // Storage / Auth / Rate Limiting / Observability
   app.use('*', storageMiddleware({
     bucket: config.bucket,
   }))
@@ -203,13 +203,13 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     context.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
   })
 
-  // 2. Analytics Middleware
+  // Analytics Middleware
   app.use('/api/*', async (context, next) => {
     await next()
     if (context.req.method === 'OPTIONS') return
     if (context.res.status < 200 || context.res.status >= 300) return
 
-    let executionCtx: any
+    let executionCtx: Pick<ExecutionContext, 'waitUntil'> | undefined
     try { executionCtx = context.executionCtx } catch {}
     if (!executionCtx) return
 
@@ -225,10 +225,10 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     )
   })
 
-  // 3. Auth, Setup & Password Reset
+  // Auth, Setup & Password Reset
   app.route('/', publicAuthRoutes)  // auth, setup, password reset, invite redeem, oauth
 
-  // 4. Protected CMS API
+  // Protected CMS API
   const apiProtected = new Hono<{ Bindings: Env; Variables: Variables }>()
   // Accepts the dashboard admin JWT and, additionally, OAuth 2.1 access tokens.
   apiProtected.use('*', authMiddleware({ acceptOAuth: true }))
@@ -247,7 +247,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
   // The feature routers and their order live in routes.ts, next to `AppType`.
   apiProtected.route('/', protectedRoutes)
 
-  // 5. Public API (must be registered before apiProtected to avoid auth middleware interception)
+  // Public API (must be registered before apiProtected to avoid auth middleware interception)
   const apiPublic = new Hono<{ Bindings: Env; Variables: Variables }>()
   apiPublic.use('*', schemaRevisionMiddleware())
   apiPublic.use('*', publicRateLimitMiddleware())
@@ -280,7 +280,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
 
   app.route('/api', apiProtected)
 
-  // 7. Dashboard SPA — serve static assets from Workers Assets binding
+  // Dashboard SPA — serve static assets from Workers Assets binding
   app.get('/admin', (context) => context.redirect('/admin/', 301))
   app.get('/admin/*', async (context) => {
     if (!context.env.ASSETS) {

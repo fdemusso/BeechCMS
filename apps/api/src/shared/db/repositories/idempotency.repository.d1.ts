@@ -5,6 +5,14 @@
 import { IdempotencyRepository, IdempotencyRecord } from '@beechcms/core'
 import { BaseD1Repository } from './base.repository.d1.js'
 
+type IdempotencyRow = {
+  idempotency_key: string
+  request_fingerprint: string
+  response_status: number
+  response_body: string
+  expires_at: number
+}
+
 export class D1IdempotencyRepository extends BaseD1Repository implements IdempotencyRepository {
   /**
    * Looks up an idempotency record by its key.
@@ -13,7 +21,7 @@ export class D1IdempotencyRepository extends BaseD1Repository implements Idempot
     const idempotencyRecordResult = await this.database.prepare(
       `SELECT idempotency_key, request_fingerprint, response_status, response_body, expires_at
        FROM public_idempotency_keys WHERE idempotency_key = ? LIMIT 1`
-    ).bind(idempotencyKey).first<any>()
+    ).bind(idempotencyKey).first<IdempotencyRow>()
 
     if (!idempotencyRecordResult) {
       return null

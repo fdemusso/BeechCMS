@@ -63,6 +63,19 @@ function parseBase64Data(raw: string): { mime?: string; bytes: Uint8Array } | nu
   }
 }
 
+/** Decodes one `{ data, filename, mimeType }`-shaped item; `null` when it carries no readable base64 content. */
+function parseAttachmentObject(obj: Record<string, unknown>, fallbackName: string): ParsedAttachment | null {
+  const rawContent = obj.data || obj.content || obj.base64
+  if (typeof rawContent !== 'string') return null
+  const parsed = parseBase64Data(rawContent)
+  if (!parsed) return null
+  return {
+    filename: String(obj.filename || obj.name || fallbackName),
+    declaredMime: String(obj.mimeType || obj.type || obj.contentType || parsed.mime || 'application/octet-stream'),
+    buffer: parsed.bytes,
+  }
+}
+
 /** Upper bound of what `extractAttachments` can decode: every `attachments` item and every inline value of a file field. */
 function countAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): number {
   const listed = Array.isArray(body.attachments) ? body.attachments.length : 0
@@ -73,65 +86,29 @@ function countAttachments(body: Record<string, unknown>, rawData: Record<string,
   return listed + inline.length
 }
 
-function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown> | null, seed: Seed): ParsedAttachment[] {
+function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): ParsedAttachment[] {
   const attachments: ParsedAttachment[] = []
 
   if (Array.isArray(body.attachments)) {
     for (const item of body.attachments) {
-      if (item && typeof item === 'object') {
-        const obj = item as Record<string, unknown>
-        const rawContent = (obj.data || obj.content || obj.base64) as string | undefined
-        const filename = String(obj.filename || obj.name || 'attachment')
-        const declaredMime = String(obj.mimeType || obj.type || obj.contentType || 'application/octet-stream')
-        if (typeof rawContent === 'string') {
-          const parsed = parseBase64Data(rawContent)
-          if (parsed) {
-            attachments.push({
-              filename,
-              declaredMime: obj.mimeType || obj.type || obj.contentType ? declaredMime : (parsed.mime || declaredMime),
-              buffer: parsed.bytes,
-            })
-          }
-        }
-      }
+      if (!item || typeof item !== 'object') continue
+      const attachment = parseAttachmentObject(item as Record<string, unknown>, 'attachment')
+      if (attachment) attachments.push(attachment)
     }
   }
 
-  if (rawData) {
-    for (const branch of seed.branches) {
-      if (branch.type === 'file' && Object.hasOwn(rawData, branch.alias)) {
-        const val = rawData[branch.alias]
-        const items = Array.isArray(val) ? val : [val]
-        for (const item of items) {
-          if (typeof item === 'string') {
-            if (item.startsWith('data:')) {
-              const parsed = parseBase64Data(item)
-              if (parsed) {
-                attachments.push({
-                  filename: `${branch.alias}-attachment`,
-                  declaredMime: parsed.mime || 'application/octet-stream',
-                  buffer: parsed.bytes,
-                })
-              }
-            }
-          } else if (item && typeof item === 'object') {
-            const obj = item as Record<string, unknown>
-            const rawContent = (obj.data || obj.content || obj.base64) as string | undefined
-            const filename = String(obj.filename || obj.name || `${branch.alias}-attachment`)
-            const declaredMime = String(obj.mimeType || obj.type || obj.contentType || 'application/octet-stream')
-            if (typeof rawContent === 'string') {
-              const parsed = parseBase64Data(rawContent)
-              if (parsed) {
-                attachments.push({
-                  filename,
-                  declaredMime: obj.mimeType || obj.type || obj.contentType ? declaredMime : (parsed.mime || declaredMime),
-                  buffer: parsed.bytes,
-                })
-              }
-            }
-          }
-        }
+  for (const branch of seed.branches) {
+    if (branch.type !== 'file' || !Object.hasOwn(rawData, branch.alias)) continue
+    const value = rawData[branch.alias]
+    const fallbackName = `${branch.alias}-attachment`
+    for (const item of Array.isArray(value) ? value : [value]) {
+      let attachment: ParsedAttachment | null = null
+      if (typeof item === 'string') {
+        if (item.startsWith('data:')) attachment = parseAttachmentObject({ data: item }, fallbackName)
+      } else if (item && typeof item === 'object') {
+        attachment = parseAttachmentObject(item as Record<string, unknown>, fallbackName)
       }
+      if (attachment) attachments.push(attachment)
     }
   }
 
@@ -448,7 +425,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     }
 
     try {
-      await repository.create(seed, id, finalSlug, statusValue as any, privacyData)
+      await repository.create(seed, id, finalSlug, statusValue, privacyData)
     } catch (error) {
       if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
         await timeTrapTokenRepo.releaseToken(tokenHash)

@@ -50,7 +50,7 @@ function parseFormula(raw: string | undefined): AggregateFormula | null {
     if (typeof parsed !== 'object' || parsed === null || !Object.hasOwn(parsed, 'op')) return null
     
     const allowedOps = ['count', 'sum', 'avg', 'min', 'max', 'countWhere', 'percentageOf']
-    if (!allowedOps.includes((parsed as any).op)) return null
+    if (!allowedOps.includes((parsed as AggregateFormula).op)) return null
 
     return parsed as AggregateFormula
   } catch {

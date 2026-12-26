@@ -91,7 +91,7 @@ export class D1OAuthConsentRepository implements IOAuthConsentRepository {
       )
       .bind(nowTimestamp, nowTimestamp, clientId, userId)
       .run()
-    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    const changes = result.meta?.changes ?? 0
     return changes > 0
   }
 

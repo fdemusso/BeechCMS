@@ -539,7 +539,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
       let sql = `SELECT 1 FROM ${tableName} WHERE slug = ?${activeClause(seed)}`
-      const queryBindings: any[] = [slug]
+      const queryBindings: unknown[] = [slug]
 
       if (excludeId) {
         sql += ` AND id != ?`
@@ -568,7 +568,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const tableName = this.getTableName(seed.slug)
     const columnNames = ['id', 'slug', 'status']
     const placeholders = ['?', '?', '?']
-    const queryBindings: any[] = [id, slug, status]
+    const queryBindings: unknown[] = [id, slug, status]
 
     for (const { branch, value, bidx } of await this.protectPresentBranches(seed, data)) {
       columnNames.push(branch.alias)
@@ -625,7 +625,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   ): Promise<{ stmt: D1PreparedStatement | null; junctionUpdates: Branch[] }> {
     const tableName = this.getTableName(seed.slug)
     const updateClauses: string[] = []
-    const queryBindings: any[] = []
+    const queryBindings: unknown[] = []
 
     if (status) {
       updateClauses.push('status = ?')
@@ -1328,7 +1328,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       const columnNames = ['entry_id']
       const placeholders = ['?']
-      const queryBindings: any[] = [entryId]
+      const queryBindings: unknown[] = [entryId]
       const updateClauses: string[] = []
 
       for (const { branch, value, bidx } of await this.protectPresentBranches(seed, data)) {
@@ -1591,7 +1591,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
 
       const updateClauses: string[] = []
-      const queryBindings: any[] = []
+      const queryBindings: unknown[] = []
 
       for (const branch of seed.branches) {
         if (isMultiRelation(branch)) continue

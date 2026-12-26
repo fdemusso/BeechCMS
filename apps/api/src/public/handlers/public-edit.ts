@@ -239,7 +239,7 @@ export async function publicEditHandler(context: PublicCtx) {
     const mergedIssues = mergedCompositeIssues(seed, entry, updateData, localeConfig)
     if (mergedIssues.length > 0) return validationFailed(context, mergedIssues)
     if (slugResult.value.slugRequested) {
-      (updateData as any).slug = slugResult.value.nextSlug
+      updateData.slug = slugResult.value.nextSlug
     }
 
     // Read-modify-write against `entry`: guard with the version merged against so a concurrent write

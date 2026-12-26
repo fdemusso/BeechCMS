@@ -23,8 +23,8 @@ export abstract class BaseD1Repository {
    * Helper to map generic D1 errors to Beech RepositoryErrors.
    * This centralizes error handling for all D1 repositories.
    */
-  protected mapError(error: any, context: string): RepositoryError {
-    const message = error?.message || 'Unknown database error'
+  protected mapError(error: unknown, context: string): RepositoryError {
+    const message = (error as { message?: string } | null | undefined)?.message || 'Unknown database error'
     if (message.includes('UNIQUE constraint failed')) {
       // SQLite names the columns, never the index: `UNIQUE constraint failed: content_parts.sku`.
       const column = /UNIQUE constraint failed: content_\w+?\.(\w+)/.exec(message)?.[1]
@@ -33,8 +33,6 @@ export abstract class BaseD1Repository {
       }
       if (message.includes('slug')) return new SlugConflictError(`${context}: ${message}`)
     }
-    // In the future, we can add more specific SQLite error code checks here
-    // (e.g., checking for UNIQUE constraint via string matching or codes if available)
     return new RepositoryError(`${context}: ${message}`, error)
   }
 }
