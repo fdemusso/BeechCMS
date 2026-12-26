@@ -323,7 +323,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'success', data: { id?: string; data: Record<string, unknown> }): void
   (e: 'error', err: { status: number; message: string }): void
-}>>()
+}>()
 
 const name = ref('')
 const email = ref('')
