@@ -5,6 +5,7 @@
 import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
 import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
+import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
@@ -59,6 +60,16 @@ function parseBase64Data(raw: string): { mime?: string; bytes: Uint8Array } | nu
   } catch {
     return null
   }
+}
+
+/** Upper bound of what `extractAttachments` can decode: every `attachments` item and every inline value of a file field. */
+function countAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): number {
+  const listed = Array.isArray(body.attachments) ? body.attachments.length : 0
+  const inline = seed.branches
+    .filter((branch) => branch.type === 'file' && Object.hasOwn(rawData, branch.alias))
+    .flatMap((branch) => rawData[branch.alias])
+    .filter((item) => (typeof item === 'string' ? item.startsWith('data:') : item !== null && typeof item === 'object'))
+  return listed + inline.length
 }
 
 function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown> | null, seed: Seed): ParsedAttachment[] {
@@ -125,6 +136,9 @@ function extractAttachments(body: Record<string, unknown>, rawData: Record<strin
 
   return attachments
 }
+
+/** Attachments of one public submission. The body limit of the route bounds their total size. */
+const MAX_PUBLIC_ATTACHMENTS = 5
 
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
 
@@ -299,6 +313,16 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     })
   }
 
+  // Counted before decoding, so a refused submission costs no decoding work.
+  if (countAttachments(body, rawData, seed) > MAX_PUBLIC_ATTACHMENTS) {
+    return publicProblem(context, {
+      type: 'too-many-attachments',
+      title: 'Payload Too Large',
+      status: 413,
+      detail: `A submission can carry at most ${MAX_PUBLIC_ATTACHMENTS} attachments.`,
+    })
+  }
+
   // Magic Bytes file attachment verification
   const attachments = extractAttachments(body, rawData, seed)
   for (const att of attachments) {
@@ -329,6 +353,16 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       return publicProblem(context, { type: sanitized.code, title: 'Unprocessable Entity', status: 422, detail: sanitized.message })
     }
     return publicProblem(context, { type: sanitized.code, title: 'Bad Request', status: 400, detail: sanitized.message, errors: sanitized.details })
+  }
+
+  // Publishing a reference makes the file readable by anyone, so only a trusted write may name a stored file.
+  if (!isApiKeyAuthenticated && extractMediaKeysFromData(seed, sanitized.data).length > 0) {
+    return publicProblem(context, {
+      type: 'media-reference-not-allowed',
+      title: 'Unprocessable Entity',
+      status: 422,
+      detail: 'An anonymous submission cannot reference a stored media file.',
+    })
   }
 
   let privacyData: Record<string, unknown>

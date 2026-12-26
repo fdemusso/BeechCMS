@@ -3,14 +3,31 @@
 // See LICENSE in the repository root for license terms.
 
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { generateTimeTrapToken, isSingleChoiceTags, resolveClassification } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 import { publicReadHandler } from './public-read'
 import { publicAddHandler } from './public-add'
 import { publicEditHandler } from './public-edit'
-import { publicSeedNotFoundProblem, timeTrapNotConfiguredProblem } from '../errors/problem-details'
+import { publicProblem, publicSeedNotFoundProblem, timeTrapNotConfiguredProblem } from '../errors/problem-details'
 import { isPubliclyExposed } from '../validation/access-policy'
 import { publicSearchRouter } from '../../features/search'
+
+/**
+ * Largest body of a public write. The JSON text, its base64 attachments and their decoded copies are all in
+ * memory at once, and an isolate that serves other requests too has 128 MB.
+ */
+const MAX_PUBLIC_BODY_BYTES = 10 * 1024 * 1024
+
+const publicBodyLimit = bodyLimit({
+  maxSize: MAX_PUBLIC_BODY_BYTES,
+  onError: (c) => publicProblem(c, {
+    type: 'request-body-too-large',
+    title: 'Payload Too Large',
+    status: 413,
+    detail: `The request body exceeds ${MAX_PUBLIC_BODY_BYTES} bytes.`,
+  }),
+})
 
 const publicApp = new Hono<AppEnv>()
 
@@ -76,9 +93,9 @@ publicApp.get('/:seed/schema', (c) => {
 })
 
 publicApp.get('/:seed', publicReadHandler)
-publicApp.post('/:seed/add', publicAddHandler)
-publicApp.put('/:seed/edit/:id', publicEditHandler)
-publicApp.patch('/:seed/edit/:id', publicEditHandler)
+publicApp.post('/:seed/add', publicBodyLimit, publicAddHandler)
+publicApp.put('/:seed/edit/:id', publicBodyLimit, publicEditHandler)
+publicApp.patch('/:seed/edit/:id', publicBodyLimit, publicEditHandler)
 
 export const publicRoutes = publicApp
 

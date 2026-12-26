@@ -534,6 +534,8 @@ Idempotency-Key: my-client-request-id-001
 }
 ```
 
+**Limits:** the body of a public write is at most 10 MiB (`413 request-body-too-large`), and a submission carries at most 5 attachments (`413 too-many-attachments`). Base64 adds about a third, so attachments fit up to roughly 7.5 MB in total. An anonymous submission cannot reference a file already stored in BeechCMS (`422 media-reference-not-allowed`).
+
 **Idempotency guarantees:**
 - **Same key, same payload:** Replays cached `201 Created` response.
 - **Same key, different payload:** Fails with `409 Conflict` (`idempotency-key-conflict`).
