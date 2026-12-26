@@ -6,10 +6,13 @@ import pc from 'picocolors'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
+type Framework = 'react' | 'vue' | 'svelte' | 'vanilla'
+type Mode = 'styled' | 'headless'
+
 export interface FormsOptions {
-  framework?: 'react' | 'vue' | 'svelte' | 'vanilla'
+  framework?: Framework
   seed?: string
-  mode?: 'styled' | 'headless'
+  mode?: Mode
   out?: string
   yes?: boolean
   json?: boolean
@@ -640,6 +643,13 @@ export { BeechFormElement }
 `
 }
 
+const TEMPLATES: Record<Framework, { ext: string; render: (seedSlug: string, mode: Mode) => string }> = {
+  react: { ext: 'tsx', render: getReactTemplate },
+  vue: { ext: 'vue', render: getVueTemplate },
+  svelte: { ext: 'svelte', render: getSvelteTemplate },
+  vanilla: { ext: 'js', render: getVanillaTemplate },
+}
+
 export async function forms(options: FormsOptions = {}): Promise<void> {
   let { framework, seed, mode, out, yes, json } = options
 
@@ -662,7 +672,7 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
         p.cancel('Operation cancelled.')
         process.exit(0)
       }
-      framework = selected as 'react' | 'vue' | 'svelte' | 'vanilla'
+      framework = selected as Framework
     }
 
     if (!seed) {
@@ -696,37 +706,20 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
         p.cancel('Operation cancelled.')
         process.exit(0)
       }
-      mode = modeSelected as 'styled' | 'headless'
+      mode = modeSelected as Mode
     }
   }
 
-  // Fallbacks
   framework = framework || 'react'
   seed = seed || 'clienti'
   mode = mode || 'styled'
 
-  const ext =
-    framework === 'react'
-      ? 'tsx'
-      : framework === 'vue'
-      ? 'vue'
-      : framework === 'svelte'
-      ? 'svelte'
-      : 'js'
-
-  const filename = `BeechForm.${ext}`
-  const targetPath = out ? resolve(process.cwd(), out) : resolve(process.cwd(), 'src', 'components', filename)
-
-  let content = ''
-  if (framework === 'react') {
-    content = getReactTemplate(seed, mode)
-  } else if (framework === 'vue') {
-    content = getVueTemplate(seed, mode)
-  } else if (framework === 'svelte') {
-    content = getSvelteTemplate(seed, mode)
-  } else {
-    content = getVanillaTemplate(seed)
-  }
+  // An unknown `--framework` value falls back to the web component.
+  const template = Object.hasOwn(TEMPLATES, framework) ? TEMPLATES[framework] : TEMPLATES.vanilla
+  const filename = `BeechForm.${template.ext}`
+  const displayPath = out || `src/components/${filename}`
+  const targetPath = resolve(process.cwd(), displayPath)
+  const content = template.render(seed, mode)
 
   mkdirSync(dirname(targetPath), { recursive: true })
   writeFileSync(targetPath, content, 'utf-8')
@@ -750,7 +743,7 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
   }
 
   if (!yes) {
-    p.outro(pc.green(`✔ Form component created at ${out ? out : `src/components/${filename}`}`))
+    p.outro(pc.green(`✔ Form component created at ${displayPath}`))
     console.log(`\n  ${pc.bold('Next steps:')}`)
     if (framework === 'react') {
       console.log(pc.cyan(`  import { BeechForm } from './components/BeechForm'`))
@@ -766,6 +759,6 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
       console.log(pc.cyan(`  <beech-form seed="${seed}"></beech-form>\n`))
     }
   } else {
-    console.log(`Created ${out ? out : `src/components/${filename}`}`)
+    console.log(`Created ${displayPath}`)
   }
 }
