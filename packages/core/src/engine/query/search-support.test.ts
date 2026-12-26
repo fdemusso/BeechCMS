@@ -68,6 +68,7 @@ describe('resolveSearchSupport', () => {
   it.each([
     ['localized', { localized: true }],
     ['encrypted', { policies: { classification: 'confidential' as const } }],
+    ['masked', { policies: { visibility: 'masked' as const } }],
     ['non-text', { type: 'number' as const }],
   ])('is none when the target display name is %s', (_label, override) => {
     const target = withTargetName(override)

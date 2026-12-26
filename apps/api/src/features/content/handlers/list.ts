@@ -5,8 +5,10 @@
 import { Context } from 'hono'
 import { parsePositiveInt, parseQueryFilters, cleanStr, toEngineFilters } from '../../../shared/utils/query-utils'
 import { applyVisibility, toEntryEnvelope } from '../../../shared/policies/apply-policies'
+import { findForbiddenFilters, isSortForbidden } from '../../../shared/policies/query-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { CONTENT_ERRORS } from '../constants'
+import { fieldNotQueryableProblem } from './helpers'
 import { AppEnv } from '../../../types'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
 import type { contentListQuerySchema } from '../crud.schema'
@@ -179,6 +181,11 @@ export async function listHandler(context: Context<AppEnv, '/:slug', ZodQueryInp
         allFilters = []
       }
     }
+
+    // Checked on the final groups: the kanban branch above replaces them with its own format.
+    const forbiddenFilters = findForbiddenFilters(seed, allFilters)
+    if (forbiddenFilters.length > 0) return fieldNotQueryableProblem(context, 'filter', forbiddenFilters)
+    if (sortBy && isSortForbidden(seed, sortBy)) return fieldNotQueryableProblem(context, 'sort', [sortBy])
 
     // Sort and filter compare the value the dashboard shows (default locale), not the stored JSON text.
     const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)

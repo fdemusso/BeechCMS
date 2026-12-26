@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
+// See LICENSE in the repository root for license terms.
+
+import { resolveClassification, resolvePolicies, type Branch, type FilterGroup, type Seed } from '@beechcms/core'
+
+/** True when an authenticated response never carries the field's value in clear. */
+export function isConcealedBranch(branch: Branch): boolean {
+  return resolvePolicies(branch).visibility !== 'full' || resolveClassification(branch).authVisibility === 'hidden'
+}
+
+/**
+ * Aliases of the filtered fields that are concealed and not explicitly filterable (`policies.filter: true`).
+ * A match count reveals a value the response conceals.
+ */
+export function findForbiddenFilters(seed: Seed, filters: readonly FilterGroup[]): string[] {
+  const filtered = new Set(filters.map((group) => group.column))
+  return seed.branches
+    .filter((branch) => filtered.has(branch.alias) && isConcealedBranch(branch) && !resolvePolicies(branch).filter)
+    .map((branch) => branch.alias)
+}
+
+/** Same rule for the sort column: the row order reveals the concealed values. */
+export function isSortForbidden(seed: Seed, column: string): boolean {
+  const branch = seed.branches.find((candidate) => candidate.alias === column)
+  return branch !== undefined && isConcealedBranch(branch) && !resolvePolicies(branch).sort
+}
