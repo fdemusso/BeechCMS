@@ -9,6 +9,7 @@ export interface CreateAutomationInput {
   triggers: AutomationTrigger[]
   trigger_conditions: WhenNode | null
   actions: AutomationAction[]
+  concealed_access: boolean
 }
 
 export type UpdateAutomationInput = Partial<CreateAutomationInput>

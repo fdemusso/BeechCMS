@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { Permission } from "@beechcms/core"
-import { Eye, Plus, Edit, Trash2, Users, ShieldCheck, Chart, Layout, Layers, Images, Upload, FolderMove, GalleryRemove, Trash } from "@/components/icons"
+import { Eye, Plus, Edit, Trash2, Users, ShieldCheck, Chart, Layout, Layers, Images, Upload, FolderMove, GalleryRemove, Trash, Flash } from "@/components/icons"
 import type { IconComponent } from "@/lib/icon-registry"
 
 export interface PermissionMeta {
@@ -22,6 +22,7 @@ export const PERMISSION_METADATA: Record<Permission, PermissionMeta> = {
   "view_analytics": { icon: Chart, translationKey: "rbac.permissions.view_analytics", defaultLabel: "View analytics" },
   "manage_layout": { icon: Layout, translationKey: "rbac.permissions.manage_layout", defaultLabel: "Manage dashboard layout" },
   "manage_seeds": { icon: Layers, translationKey: "rbac.permissions.manage_seeds", defaultLabel: "Manage content types" },
+  "manage_automations": { icon: Flash, translationKey: "rbac.permissions.manage_automations", defaultLabel: "Manage automations" },
   "media:read": { icon: Images, translationKey: "rbac.permissions.media:read", defaultLabel: "Read media" },
   "media:upload": { icon: Upload, translationKey: "rbac.permissions.media:upload", defaultLabel: "Upload media" },
   "media:organize": { icon: FolderMove, translationKey: "rbac.permissions.media:organize", defaultLabel: "Organize media" },

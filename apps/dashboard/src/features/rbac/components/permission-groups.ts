@@ -35,6 +35,7 @@ export const PERMISSION_GROUPS = [
       "manage_roles",
       "manage_layout",
       "manage_seeds",
+      "manage_automations",
       "view_analytics",
     ] as const,
   },

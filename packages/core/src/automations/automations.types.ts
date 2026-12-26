@@ -80,6 +80,8 @@ export interface Automation {
   triggers: AutomationTrigger[]
   trigger_conditions: WhenNode | null
   actions: AutomationAction[]
+  /** Whoever saved it last could manage content types, so it may read hidden and masked fields. */
+  concealed_access: boolean
   created_at: number
   updated_at: number
 }

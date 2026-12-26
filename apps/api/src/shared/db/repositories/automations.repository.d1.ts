@@ -24,6 +24,7 @@ interface AutomationRow {
   triggers: string
   trigger_conditions: string | null
   actions: string
+  concealed_access: number
   created_at: number
   updated_at: number
 }
@@ -124,8 +125,8 @@ export class D1AutomationRepository implements IAutomationRepository {
     await this.db
       .prepare(
         `INSERT INTO automations
-           (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, created_at, updated_at)
-         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+           (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, concealed_access, created_at, updated_at)
+         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -134,6 +135,7 @@ export class D1AutomationRepository implements IAutomationRepository {
         JSON.stringify(input.triggers),
         input.trigger_conditions ? JSON.stringify(input.trigger_conditions) : null,
         JSON.stringify(await this.sealHeaders(input.actions)),
+        input.concealed_access ? 1 : 0,
         now,
         now,
       )
@@ -157,6 +159,7 @@ export class D1AutomationRepository implements IAutomationRepository {
             : JSON.stringify(input.trigger_conditions)
           : undefined,
       actions: input.actions !== undefined ? JSON.stringify(await this.sealHeaders(input.actions)) : undefined,
+      concealed_access: input.concealed_access === undefined ? undefined : Number(input.concealed_access),
     }
 
     for (const [column, value] of Object.entries(map)) {
@@ -199,6 +202,7 @@ function rowToAutomation(row: AutomationRow): Automation {
       ? (JSON.parse(row.trigger_conditions) as WhenNode)
       : null,
     actions: JSON.parse(row.actions) as AutomationAction[],
+    concealed_access: row.concealed_access === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
   }

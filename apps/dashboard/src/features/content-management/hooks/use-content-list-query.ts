@@ -20,6 +20,7 @@ import { normalizeDateToYmd, getEntryValueForColumn, type FilterGroupType } from
 import type { ContentEntry } from "@/lib/dynamic-columns"
 import { buildContentListParams, useContentList } from "./use-content-list"
 import { useContentFacets } from "./use-content-facets"
+import { usePermissions } from "@/features/shared/hooks/use-permissions"
 import { useAutomations } from "@/features/automations"
 
 export function normalizeCellFilterValue(
@@ -117,7 +118,8 @@ export function useContentListQuery(
     data: facetsData,
   } = useContentFacets(slug)
 
-  useAutomations(slug)
+  const { can } = usePermissions()
+  useAutomations(can("manage_automations", "*") ? slug : undefined)
 
   const data = React.useMemo(() => listData?.items ?? [], [listData])
   const totalRows = listData?.total ?? 0

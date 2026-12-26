@@ -20,6 +20,7 @@ const automation: Automation = {
   triggers: [{ event: "create" }],
   trigger_conditions: null,
   actions: [{ type: "webhook", url: "https://example.com/hook", method: "POST", headers: { Authorization: null }, body_template: "{}" }],
+  concealed_access: true,
   created_at: 0,
   updated_at: 0,
 }

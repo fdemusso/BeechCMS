@@ -12,6 +12,7 @@ import type {
   Seed,
 } from '@beechcms/core'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
+import { mayRun } from './automation-access'
 import { cronMatches } from './cron-runner.utils'
 import { findAllEntries } from './entry-pages'
 import { executeAction } from '../executors/index'
@@ -61,6 +62,8 @@ export async function runCronAutomations(
       console.warn('[cron] unknown seed', { automationId: automation.id, seedSlug: automation.seed_slug })
       continue
     }
+
+    if (!mayRun(automation, deps.getSeed)) continue
 
     let entries: Array<Record<string, unknown>> = []
     try {

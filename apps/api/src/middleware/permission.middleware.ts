@@ -176,11 +176,11 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'GET',    pattern: /^\/api\/widget\/(?:aggregate|growth|leaderboard|list|timeseries|distribution)\/([^/]+)$/, requirement: perm('content:read', 'capture1') },
 
   // --- automations, search: global scope ------------------------------
-  { method: 'GET',    pattern: /^\/api\/automations(\/.*)?$/,              requirement: perm('content:read',   'global') },
-  { method: 'POST',   pattern: /^\/api\/automations\/?$/,                  requirement: perm('content:update', 'global') },
-  { method: 'PUT',    pattern: /^\/api\/automations\/[^/]+$/,              requirement: perm('content:update', 'global') },
-  { method: 'PATCH',  pattern: /^\/api\/automations\/[^/]+\/toggle$/,      requirement: perm('content:update', 'global') },
-  { method: 'DELETE', pattern: /^\/api\/automations\/[^/]+$/,              requirement: perm('content:delete', 'global') },
+  { method: 'GET',    pattern: /^\/api\/automations(\/.*)?$/,              requirement: perm('manage_automations', 'global') },
+  { method: 'POST',   pattern: /^\/api\/automations\/?$/,                  requirement: perm('manage_automations', 'global') },
+  { method: 'PUT',    pattern: /^\/api\/automations\/[^/]+$/,              requirement: perm('manage_automations', 'global') },
+  { method: 'PATCH',  pattern: /^\/api\/automations\/[^/]+\/toggle$/,      requirement: perm('manage_automations', 'global') },
+  { method: 'DELETE', pattern: /^\/api\/automations\/[^/]+$/,              requirement: perm('manage_automations', 'global') },
   // The handler's scope projection is the authorization decision for this route and is
   // strictly narrower than a global `content:read` gate — a caller with no readable seed
   // receives an empty list, a seed-scoped caller receives their own subset.

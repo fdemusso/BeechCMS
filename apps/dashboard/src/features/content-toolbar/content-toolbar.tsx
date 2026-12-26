@@ -231,7 +231,7 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
                 onOpen={onOpenSort}
               />
             )}
-            {isToolEnabled("automation") && (
+            {isToolEnabled("automation") && can("manage_automations", "*") && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button

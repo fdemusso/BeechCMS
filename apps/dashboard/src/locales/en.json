@@ -2952,6 +2952,7 @@
       "manage_roles": "Manage roles",
       "manage_layout": "Manage dashboard layout",
       "manage_seeds": "Manage content types",
+      "manage_automations": "Manage automations",
       "media:read": "Read media",
       "media:upload": "Upload media",
       "media:organize": "Organize media",

@@ -10,6 +10,8 @@ All automation routes require JWT authentication (same `Authorization: Bearer` h
 
 Base path: `/api/automations`
 
+Every route needs `manage_automations` at `*`. Creating or updating an automation also requires the rights it uses, otherwise the answer is `403 automation-forbidden`: see [Roles and permissions](/manage/roles-permissions#automations).
+
 ---
 
 ## List Automations

@@ -6,6 +6,7 @@ import * as React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useFieldArray, Controller } from 'react-hook-form'
+import { resolvePolicies } from '@beechcms/core'
 import { Plus, Trash2 } from '@/components/icons'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -42,7 +43,10 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
     if (current && current.trim() !== '') return
     const seed = seeds.find((s) => s.slug === triggerSeedSlug)
     if (!seed) return
-    const publicBranches = seed.branches.filter((b: any) => b.policies?.public !== false)
+    const publicBranches = seed.branches.filter((b) => {
+      const policies = resolvePolicies(b)
+      return policies.public && policies.visibility === 'full'
+    })
     const obj: Record<string, string> = { id: '{{id}}' }
     for (const b of publicBranches) obj[b.alias] = `{{${b.alias}}}`
     setValue(`actions.${index}.body_template` as any, JSON.stringify(obj, null, 2))

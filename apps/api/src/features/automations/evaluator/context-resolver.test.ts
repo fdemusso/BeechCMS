@@ -16,6 +16,7 @@ function makeAutomation(overrides: Partial<Automation> = {}): Automation {
     triggers: [{ event: 'cron' as const, cron: '* * * * *' }],
     trigger_conditions: null,
     actions: [],
+    concealed_access: true,
     created_at: 0,
     updated_at: 0,
     ...overrides,
