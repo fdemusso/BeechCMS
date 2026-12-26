@@ -506,9 +506,16 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
 
-      const statusResults = await this.database
-        .prepare(`SELECT status, COUNT(*) as count FROM ${tableName} WHERE 1=1${activeClause(seed)} GROUP BY status`)
-        .all()
+      const tagBranches = seed.branches.filter(branch => branch.type === 'tags')
+
+      const [statusResults, ...tagResults] = await this.database.batch<Record<string, unknown>>([
+        this.database
+          .prepare(`SELECT status, COUNT(*) as count FROM ${tableName} WHERE 1=1${activeClause(seed)} GROUP BY status`),
+        ...tagBranches.map(branch =>
+          this.database
+            .prepare(`SELECT DISTINCT value FROM ${tableName}, json_each(${tableName}.${branch.alias}) WHERE value IS NOT NULL${activeClause(seed)}`),
+        ),
+      ])
 
       const statusesCount: Record<string, number> = {}
       for (const statusRow of statusResults.results || []) {
@@ -516,14 +523,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
 
       const tagsByColumn: Record<string, string[]> = {}
-      const tagBranches = seed.branches.filter(branch => branch.type === 'tags')
-
-      for (const branch of tagBranches) {
-        const tagResults = await this.database
-          .prepare(`SELECT DISTINCT value FROM ${tableName}, json_each(${tableName}.${branch.alias}) WHERE value IS NOT NULL${activeClause(seed)}`)
-          .all()
-        tagsByColumn[branch.alias] = (tagResults.results || []).map(row => row.value as string)
-      }
+      tagBranches.forEach((branch, i) => {
+        tagsByColumn[branch.alias] = (tagResults[i].results || []).map(row => row.value as string)
+      })
 
       return { statuses: statusesCount, tagsByColumn }
     } catch (error) {
@@ -737,14 +739,35 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    *   so the caller can reuse them without re-querying the draft junction tables.
    */
   private async validatePublishDraftRelations(seed: Seed, draftRow: Record<string, unknown>, entryId: string) {
-    for (const branch of singleRelBranches(seed)) {
-      const value = draftRow[branch.alias]
-      if (value == null) continue
-      const exists = await this.database
-        .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
-        .bind(value)
-        .first()
-      if (!exists) {
+    const singles = singleRelBranches(seed).filter(branch => draftRow[branch.alias] != null)
+    const mRelBranches = multiRelBranches(seed)
+    const mRelDraftIds = new Map<string, string[]>()
+
+    // The existence check is correlated to the draft rows instead of binding the ids in an `IN`
+    // list, so a long list never reaches D1's bound-parameter limit.
+    const statements = [
+      ...singles.map(branch =>
+        this.database
+          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
+          .bind(draftRow[branch.alias]),
+      ),
+      ...mRelBranches.map(branch =>
+        this.database
+          .prepare(
+            `SELECT d.target_id, EXISTS(SELECT 1 FROM content_${branch.targetSeed} t WHERE t.id = d.target_id) AS found` +
+            ` FROM ${jDraftTable(seed.slug, branch.alias)} d WHERE d.entry_id = ? ORDER BY d.position ASC`,
+          )
+          .bind(entryId),
+      ),
+    ]
+    if (statements.length === 0) return { mRelBranches, mRelDraftIds }
+
+    const results = await this.database.batch<Record<string, unknown>>(statements)
+
+    // Results are read in branch order, then list order: that decides which missing target is reported.
+    for (const [i, branch] of singles.entries()) {
+      if (results[i].results.length === 0) {
+        const value = draftRow[branch.alias]
         throw new RelationTargetNotFoundError({
           alias: branch.alias,
           targetSeed: branch.targetSeed!,
@@ -753,31 +776,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
     }
 
-    const mRelBranches = multiRelBranches(seed)
-    const mRelDraftIds = new Map<string, string[]>()
-
-    for (const branch of mRelBranches) {
-      const jdt = jDraftTable(seed.slug, branch.alias)
-      const rows = await this.database
-        .prepare(`SELECT target_id FROM ${jdt} WHERE entry_id = ? ORDER BY position ASC`)
-        .bind(entryId)
-        .all()
-      const targetIds = (rows.results ?? []).map((r: any) => String(r.target_id))
-
-      for (const targetId of targetIds) {
-        const exists = await this.database
-          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
-          .bind(targetId)
-          .first()
-        if (!exists) {
-          throw new RelationTargetNotFoundError({
-            alias: branch.alias,
-            targetSeed: branch.targetSeed!,
-            value: targetId,
-          })
-        }
+    for (const [i, branch] of mRelBranches.entries()) {
+      const rows = results[singles.length + i].results
+      const missing = rows.find(row => !row.found)
+      if (missing) {
+        throw new RelationTargetNotFoundError({
+          alias: branch.alias,
+          targetSeed: branch.targetSeed!,
+          value: String(missing.target_id),
+        })
       }
-      mRelDraftIds.set(branch.alias, targetIds)
+      mRelDraftIds.set(branch.alias, rows.map(row => String(row.target_id)))
     }
 
     return { mRelBranches, mRelDraftIds }

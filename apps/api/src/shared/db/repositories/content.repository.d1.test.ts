@@ -217,15 +217,15 @@ describe('D1ContentRepository', () => {
 
   describe('getFacets', () => {
     it('returns status counts mapped from status GROUP BY results', async () => {
-      const { db, allMock } = makeMockDb()
-      allMock.mockResolvedValueOnce({ results: [{ status: 'published', count: 3 }, { status: 'draft', count: 1 }] })
+      const { db } = makeMockDb({
+        batchResults: [{ results: [{ status: 'published', count: 3 }, { status: 'draft', count: 1 }] }],
+      })
       const result = await new D1ContentRepository(db).getFacets(SEED)
       expect(result.statuses).toEqual({ published: 3, draft: 1 })
     })
 
     it('returns empty tagsByColumn when seed has no tag branches', async () => {
-      const { db, allMock } = makeMockDb()
-      allMock.mockResolvedValueOnce({ results: [] })
+      const { db } = makeMockDb({ batchResults: [{ results: [] }] })
       const result = await new D1ContentRepository(db).getFacets(SEED)
       expect(result.tagsByColumn).toEqual({})
     })
@@ -897,12 +897,9 @@ describe('D1ContentRepository', () => {
 
     it('publishDraft: throws RelationTargetNotFoundError when draft multi-rel target missing', async () => {
       const draftRow = { entry_id: 'e1', title: 'Hello' }
-      const { db, firstMock, allMock, batchMock } = makeMockDb()
-      firstMock
-        .mockResolvedValueOnce(draftRow)  // getDraft row
-        .mockResolvedValueOnce(null)       // target existence check → not found
-      allMock.mockResolvedValueOnce({ results: [{ target_id: 'missing-tag' }] })
-      batchMock.mockResolvedValue([{}])
+      const { db, firstMock, batchMock } = makeMockDb()
+      firstMock.mockResolvedValueOnce(draftRow)  // getDraft row
+      batchMock.mockResolvedValueOnce([{ results: [{ target_id: 'missing-tag', found: 0 }] }])
 
       await expect(
         new D1ContentRepository(db).publishDraft(M2M_SEED, 'e1'),
@@ -1044,10 +1041,12 @@ describe('D1ContentRepository', () => {
 
   describe('getFacets with tags branches', () => {
     it('returns distinct tag values for each tags branch', async () => {
-      const { db, allMock } = makeMockDb()
-      allMock
-        .mockResolvedValueOnce({ results: [{ status: 'published', count: 2 }] })
-        .mockResolvedValueOnce({ results: [{ value: 'news' }, { value: 'tech' }] })
+      const { db } = makeMockDb({
+        batchResults: [
+          { results: [{ status: 'published', count: 2 }] },
+          { results: [{ value: 'news' }, { value: 'tech' }] },
+        ],
+      })
 
       const result = await new D1ContentRepository(db).getFacets(TAGS_SEED)
 
@@ -1056,8 +1055,8 @@ describe('D1ContentRepository', () => {
     })
 
     it('wraps errors in RepositoryError', async () => {
-      const { db, allMock } = makeMockDb()
-      allMock.mockRejectedValueOnce(new Error('boom'))
+      const { db, batchMock } = makeMockDb()
+      batchMock.mockRejectedValueOnce(new Error('boom'))
       await expect(new D1ContentRepository(db).getFacets(SEED)).rejects.toThrow('getFacets')
     })
   })
@@ -1323,22 +1322,22 @@ describe('D1ContentRepository', () => {
     it('publishes when the single-relation target exists', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', author: 'author-1' }
       const { db, firstMock, batchMock } = makeMockDb()
-      firstMock
-        .mockResolvedValueOnce(draftRow) // draft row
-        .mockResolvedValueOnce({ 1: 1 }) // author exists
-      batchMock.mockResolvedValueOnce([{}, {}])
+      firstMock.mockResolvedValueOnce(draftRow)
+      batchMock
+        .mockResolvedValueOnce([{ results: [{ 1: 1 }] }]) // author exists
+        .mockResolvedValueOnce([{}, {}])
 
       await new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1')
 
-      expect(batchMock).toHaveBeenCalledTimes(1)
+      // One batch for the target checks, one for the publish itself.
+      expect(batchMock).toHaveBeenCalledTimes(2)
     })
 
     it('throws RelationTargetNotFoundError when the single-relation target is missing', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', author: 'missing-author' }
-      const { db, firstMock } = makeMockDb()
-      firstMock
-        .mockResolvedValueOnce(draftRow) // draft row
-        .mockResolvedValueOnce(null) // author missing
+      const { db, firstMock, batchMock } = makeMockDb()
+      firstMock.mockResolvedValueOnce(draftRow)
+      batchMock.mockResolvedValueOnce([{ results: [] }]) // author missing
 
       await expect(
         new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1'),
