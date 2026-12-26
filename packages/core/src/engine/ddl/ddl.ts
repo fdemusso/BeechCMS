@@ -266,8 +266,19 @@ export function generateAddDraftSnapshotColumn(seed: Seed): string {
 }
 
 
+/** Name of the index on a branch's own column. */
+function valueIndexName(seed: Seed, alias: string): string {
+  return `idx_${seed.slug}_${alias}`
+}
+
+/** Whether the branch column holds ciphertext looked up by blind index. A relation keeps its value index: joins need it. */
+function storesCiphertext(branch: Branch): boolean {
+  return branch.type !== 'relation' && hasBlindIndex(branch)
+}
+
 /**
- * Lists the indexes a branch column carries (value index + blind index), as name/column pairs.
+ * Lists the indexes a branch column carries, as name/column pairs: the blind index for an encrypted branch,
+ * the value index for any other. Ciphertext uses a random IV, so an index on it could never match a lookup.
  * Single source for both index creation and column teardown.
  */
 function branchIndexes(seed: Seed, branch: Branch): { name: string; column: string }[] {
@@ -275,13 +286,23 @@ function branchIndexes(seed: Seed, branch: Branch): { name: string; column: stri
   const isRelation = branch.type === 'relation'
   if (!isRelation && !resolvePolicies(branch).filter) return []
   const indexes: { name: string; column: string }[] = []
-  if (['text', 'number', 'date', 'boolean', 'relation'].includes(branch.type)) {
-    indexes.push({ name: `idx_${seed.slug}_${branch.alias}`, column: branch.alias })
+  if (['text', 'number', 'date', 'boolean', 'relation'].includes(branch.type) && !storesCiphertext(branch)) {
+    indexes.push({ name: valueIndexName(seed, branch.alias), column: branch.alias })
   }
   if (hasBlindIndex(branch)) {
     indexes.push({ name: `idx_${seed.slug}_${branch.alias}_bidx`, column: `${branch.alias}_bidx` })
   }
   return indexes
+}
+
+/**
+ * Drops the value index of every encrypted branch. Versions up to 0.13.0 created one on the ciphertext, and a
+ * plain branch that becomes encrypted leaves its own behind. Dropping an index never touches data.
+ */
+export function generateDropCiphertextIndexes(seed: Seed): string[] {
+  return seed.branches
+    .filter(storesCiphertext)
+    .map(branch => `DROP INDEX IF EXISTS ${valueIndexName(seed, branch.alias)};`)
 }
 
 
@@ -334,7 +355,10 @@ export function generateUniqueDuplicateCount(seed: Seed, branch: Branch): string
  */
 function generateColumnTeardown(seed: Seed, branch: Branch): string[] {
   const slug = seed.slug
-  const stmts = branchIndexes(seed, branch).map(i => `DROP INDEX IF EXISTS ${i.name};`)
+  const stmts = [
+    ...generateDropCiphertextIndexes({ ...seed, branches: [branch] }),
+    ...branchIndexes(seed, branch).map(i => `DROP INDEX IF EXISTS ${i.name};`),
+  ]
   if (isUniqueBranch(branch)) stmts.push(generateDropUniqueIndex(seed, branch.alias))
   if (indexableSearchBranches(seed).some(b => b.alias === branch.alias)) {
     stmts.push(
