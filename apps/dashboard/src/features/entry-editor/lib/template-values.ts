@@ -8,7 +8,7 @@ import { isBlankEditorValue } from "@/lib/localized-value"
 import type { ApiFieldError } from "./localized-form"
 
 /** What a template-mode form saves. */
-export interface TemplateModeSubmission {
+interface TemplateModeSubmission {
   readonly name: string
   readonly values: Record<string, unknown>
 }

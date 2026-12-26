@@ -17,7 +17,7 @@ export const AGENT_SETUP_PATHS = {
 } as const
 export const MCP_SERVER_KEY = 'beechcms'
 
-export type AgentSetupAction = 'create' | 'update' | 'unchanged' | 'skip'
+type AgentSetupAction = 'create' | 'update' | 'unchanged' | 'skip'
 export interface AgentSetupFile {
   /** One of AGENT_SETUP_PATHS, relative to the project root. */
   path: string

@@ -11,7 +11,7 @@ import { useDeleteContent } from "./use-content-facets"
 import { useDeleteWithUndo } from "./use-delete-with-undo"
 
 /** A field error a create form opens with (a pre-filled value left out by the server). */
-export interface CreateFieldError {
+interface CreateFieldError {
   readonly field: string
   readonly message: string
 }

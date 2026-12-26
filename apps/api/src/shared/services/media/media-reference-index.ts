@@ -35,9 +35,9 @@ import { extractMediaKeysFromValue } from '../../utils/media-utils'
 /** Marked entries recomputed per round: one IN list per seed stays well under D1's bound-parameter limit. */
 const DRAIN_BATCH_SIZE = 50
 /** Rounds per drain after a write; the cron drains the rest of a large backlog (an import, a schema change). */
-export const DRAIN_MAX_ROUNDS = 20
+const DRAIN_MAX_ROUNDS = 20
 
-let realignments = new WeakMap<ISeedRegistry, Promise<void>>()
+const realignments = new WeakMap<ISeedRegistry, Promise<void>>()
 let warned = false
 
 function planFor(seed: Seed, stored: ReadonlyMap<string, string>, options: MediaPublicationOptions): MediaReferenceScopePlan | null {
@@ -153,12 +153,6 @@ export async function drainMediaReferences(dependencies: MediaReferenceDrainDepe
     const cleared = await dependencies.repository.commit(await recompute(dependencies, pending))
     if (cleared === 0 || pending.length < DRAIN_BATCH_SIZE) return
   }
-}
-
-/** Test seam: forget which registries were realigned and re-arm the warning. */
-export function __resetMediaReferenceIndex(): void {
-  realignments = new WeakMap()
-  warned = false
 }
 
 /** How the public API of this deployment selects entries (`PUBLIC_PUBLISHED_ONLY`, on unless set to `'false'`). */

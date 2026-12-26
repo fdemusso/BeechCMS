@@ -7,9 +7,9 @@ import { useLocation, useMatch, useNavigate } from "react-router-dom"
 
 /** Keep in sync with App.tsx (asserted by app.test.tsx). */
 export const ENTRY_TEMPLATE_EDITOR_PATH = "/content/:slug/entry-templates/:templateId"
-export const NEW_ENTRY_TEMPLATE_ID = "new"
+const NEW_ENTRY_TEMPLATE_ID = "new"
 
-export interface EntryTemplateEditorTarget {
+interface EntryTemplateEditorTarget {
   /** `undefined`: a new template. */
   readonly templateId: string | undefined
 }

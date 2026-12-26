@@ -10,7 +10,6 @@
 import { OPERATION_CATALOG } from '@beechcms/core'
 import type { BeechSdk } from './types.js'
 
-export const SDK_HELPER_METHODS = ['content.listAll', 'content.importFile', 'content.waitForImport', 'media.uploadFile'] as const
 type HelperKey = 'listAll' | 'importFile' | 'waitForImport' | 'uploadFile'
 
 export type SdkOperationMap = {

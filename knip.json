@@ -5,10 +5,7 @@
       "entry": [
         "bin/*.mjs",
         "scripts/**/*.{mjs,js,ts,tsx}",
-        "tests/k6/run.mjs",
-        "tests/k6/scenarios/*.js",
-        "docs/.vitepress/config.mts",
-        "docs/.vitepress/theme/index.ts"
+        "tests/k6/scenarios/*.js"
       ],
       "ignoreDependencies": [
         "@beechcms/api",
@@ -29,9 +26,6 @@
         "src/**/*.ts",
         "test/**/*.ts",
         "scripts/**/*.mjs"
-      ],
-      "ignoreDependencies": [
-        "cloudflare"
       ]
     },
     "apps/dashboard": {
@@ -84,7 +78,6 @@
     }
   },
   "ignoreBinaries": [
-    "tail",
     "winget",
     "brew",
     "xdg-open"

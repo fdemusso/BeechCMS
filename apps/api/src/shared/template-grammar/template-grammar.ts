@@ -21,9 +21,6 @@
  * Sugar:
  *   {{batch:count}}        → batch:all:count
  *   {{<scope>:<field>}}    → <scope>:lastone:<field>  (default selector)
- *
- * TODO Sprint 8: extend ParsedKey to support WhenOperand refs once the
- * recursive when-group evaluator (Tasks 10-16) is implemented.
  */
 
 export { AUTOMATION_RESERVED_WORDS } from '@beechcms/core'

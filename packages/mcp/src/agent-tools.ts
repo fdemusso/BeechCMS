@@ -68,7 +68,7 @@ export interface WhoamiResult {
   pendingActionsUrl: string
 }
 
-export interface PendingIntentSummary {
+interface PendingIntentSummary {
   id: string
   operationId: string
   risk: 'publish' | 'destructive'
@@ -77,7 +77,7 @@ export interface PendingIntentSummary {
   expiresInSeconds: number
 }
 
-export interface IntentStatusItem {
+interface IntentStatusItem {
   id: string
   outcome: ConfirmOutcome
   operationId: string | null
@@ -98,11 +98,11 @@ export interface IntentsResult {
   pendingActionsUrl: string
 }
 
-export type ConfirmOutcome =
+type ConfirmOutcome =
   | 'executed' | 'failed' | 'rejected' | 'pending' | 'awaiting_result'
   | 'expired' | 'not_pending' | 'not_found' | 'error'
 
-export interface ConfirmItemResult {
+interface ConfirmItemResult {
   id: string
   outcome: ConfirmOutcome
   operationId: string | null
