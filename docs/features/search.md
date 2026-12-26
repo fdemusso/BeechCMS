@@ -82,8 +82,12 @@ results.forEach(result => {
 
 To optimize network usage (specifically, generating the query embedding) during active typing, the `search` method includes built-in debouncing with a 250ms delay. You can bind it directly to an input's `onChange` event in your UI without overwhelming your API.
 
+A call replaced by a newer one before it runs resolves to an empty list. Skip it with `isSupersededSearch`, otherwise the list flashes empty while the user types.
+
 ```tsx
 // React example
+import { isSupersededSearch } from '@beechcms/search-client';
+
 const SearchBox = () => {
   const [results, setResults] = useState([]);
 
@@ -92,7 +96,7 @@ const SearchBox = () => {
     // Calling this on every keystroke is safe! 
     // The SDK automatically debounces the execution.
     const searchRes = await searchClient.search(query, 10);
-    setResults(searchRes);
+    if (!isSupersededSearch(searchRes)) setResults(searchRes);
   };
 
   return (
