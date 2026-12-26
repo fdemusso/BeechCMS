@@ -59,6 +59,7 @@
     "lint": "turbo run lint",
     "lint:tests": "node scripts/check-test-placement.mjs",
     "lint:migrations": "node scripts/check-migration-numbering.mjs",
+    "lint:clock": "node scripts/check-clock-reads.mjs",
     "lint:design": "node scripts/check-design-tokens.mjs",
     "knip": "knip",
     "knip:production": "knip --production",
