@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { IdempotencyRepository, IdempotencyRecord } from '@beechcms/core'
+import type { IClock, IdempotencyRepository, IdempotencyRecord } from '@beechcms/core'
 import { BaseD1Repository } from './base.repository.d1.js'
 
 type IdempotencyRow = {
@@ -14,6 +14,10 @@ type IdempotencyRow = {
 }
 
 export class D1IdempotencyRepository extends BaseD1Repository implements IdempotencyRepository {
+  constructor(database: D1Database, private readonly clock: IClock) {
+    super(database)
+  }
+
   /**
    * Looks up an idempotency record by its key.
    */
@@ -54,7 +58,7 @@ export class D1IdempotencyRepository extends BaseD1Repository implements Idempot
       idempotencyData.fingerprint, 
       idempotencyData.responseStatus, 
       idempotencyData.responseBody, 
-      Math.floor(Date.now() / 1000), 
+      this.clock.nowSeconds(), 
       idempotencyData.expiresAt
     ).run()
   }

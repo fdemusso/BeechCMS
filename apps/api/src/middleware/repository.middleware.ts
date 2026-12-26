@@ -151,7 +151,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('deletionLedger', deletionLedger)
 
     context.set('repository', overrides?.repository ?? new D1ContentRepository(database, overrides?.hooks, privacyService, undefined, deletionLedger, resolvedClock))
-    context.set('idempotencyRepository', overrides?.idempotencyRepository ?? new D1IdempotencyRepository(database))
+    context.set('idempotencyRepository', overrides?.idempotencyRepository ?? new D1IdempotencyRepository(database, resolvedClock))
     context.set('mediaRepository', overrides?.mediaRepository ?? new D1MediaRepository(database))
     context.set('systemStatsRepository', overrides?.systemStatsRepository ?? new D1SystemStatsRepository(database))
     context.set('userRepository', overrides?.userRepository ?? new D1UserRepository(database))
