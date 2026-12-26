@@ -45,7 +45,7 @@
     "@beechcms/core": "workspace:^0.13.0",
     "@types/node": "^26.5.1",
     "@vitest/coverage-v8": "^5.0.5",
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "vitest": "^5.0.5"
   },
   "license": "MIT"

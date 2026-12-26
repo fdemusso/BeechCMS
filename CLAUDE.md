@@ -32,9 +32,10 @@ Key commands:
 - `pnpm beech reset`            : Stops dev stack and wipes DB/volumes based on flags
 - `pnpm beech test [--diff]`   : Runs workspace tests
 
-## TypeScript 7.0 & ESLint Workaround
-- **TypeScript 7.0.2**: `apps/dashboard` and the `packages/*` use TypeScript `~7.0.2` (Go-based compiler). The root `package.json` stays on `~5.9.3`.
-- **ESLint/TS-ESLint**: Since TS 7.0 lacks a public JS compiler API, `typescript-eslint` is temporarily bypassed using a custom `noopParser` for `.ts`/`.tsx` files inside `eslint.config.js` and `apps/dashboard/eslint.config.js` to prevent crashes during `pnpm lint`.
+## TypeScript 7.1 & ESLint Workaround
+- **TypeScript 7.1.2**: the whole workspace (root included) uses TypeScript `~7.1.2` (Go-based compiler).
+- **ESLint/TS-ESLint**: `typescript-eslint` does not support TS 7 yet, so it is temporarily bypassed using a custom `noopParser` for `.ts`/`.tsx` files inside `eslint.config.js` and `apps/dashboard/eslint.config.js` to prevent crashes during `pnpm lint` (#186).
+- **TypeDoc**: official TypeDoc does not support TS 7 yet (TypeStrong/typedoc#3098). `typedoc` is an alias of the unofficial fork `typedoc-ts7`, pinned to an exact version; go back to `typedoc` once it ships TS 7 support.
 
 ## Docker
 Se per test/flow o verifiche (MinIO, mailpit, db) serve Docker e il daemon non è attivo, puoi provare ad avviarlo (Docker Desktop) oppure chiedere all'utente di avviarlo.
