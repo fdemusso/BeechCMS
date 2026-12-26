@@ -3,7 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { ISeedRepository, SeedRecord, Seed, SeedApplyInput, SeedApplyResult, SeedDestructiveApplyInput } from '@beechcms/core'
+import { SystemClock } from '@beechcms/core'
+import type { IClock, ISeedRepository, SeedRecord, Seed, SeedApplyInput, SeedApplyResult, SeedDestructiveApplyInput } from '@beechcms/core'
 
 export class D1SeedRepository implements ISeedRepository {
   private static readonly UPSERT_SEED_SQL = `
@@ -15,7 +16,7 @@ export class D1SeedRepository implements ISeedRepository {
       updated_at = excluded.updated_at
   `
 
-  constructor(private readonly db: D1Database) {}
+  constructor(private readonly db: D1Database, private readonly clock: IClock = SystemClock) {}
 
   async listActive(): Promise<Seed[]> {
     const rs = await this.db
@@ -69,7 +70,7 @@ export class D1SeedRepository implements ISeedRepository {
   }
 
   async upsert(slug: string, definition: Seed, source: 'code' | 'runtime' = 'runtime'): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(D1SeedRepository.UPSERT_SEED_SQL)
       .bind(slug, JSON.stringify(definition), source, now, now)
@@ -77,7 +78,7 @@ export class D1SeedRepository implements ISeedRepository {
   }
 
   async softDelete(slug: string): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(`UPDATE seeds SET status = 'deleted', updated_at = ? WHERE slug = ?`)
       .bind(now, slug)
@@ -112,7 +113,7 @@ export class D1SeedRepository implements ISeedRepository {
 
   private async applySchemaBatch(input: SeedApplyInput | SeedDestructiveApplyInput): Promise<SeedApplyResult> {
     const { slug, ddl, expectedVersion } = input
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
 
     // CAS guard. `seed_meta.id` is a PRIMARY KEY, so when the version does NOT match, this
     // statement attempts to insert a duplicate 'registry_version' row and raises a UNIQUE

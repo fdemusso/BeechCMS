@@ -87,7 +87,7 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const scheduledTime = controller?.scheduledTime ?? Date.now()
+    const scheduledTime = controller?.scheduledTime ?? SystemClock.now()
 
     if (!env.DB) {
       console.warn('[cron] D1 binding missing. Skipping cron automations.')
