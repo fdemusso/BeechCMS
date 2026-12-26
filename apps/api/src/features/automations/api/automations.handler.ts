@@ -7,6 +7,7 @@ import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { z } from 'zod'
+import { PrivacyNotConfiguredError } from '@beechcms/core'
 import type { AppEnv, Env, Variables } from '../../../types'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { zodJson, type ZodJsonRefusal } from '../../../shared/utils/zod-json'
@@ -17,6 +18,7 @@ import {
   updateAutomationSchema,
   toggleAutomationSchema,
 } from './automations.schema'
+import { MissingHeaderValueError, restoreHeaderValues, toAutomationView } from './webhook-headers'
 
 function rejectMissingSeed(context: Context<AppEnv>) {
   return publicProblem(context, {
@@ -54,6 +56,27 @@ function automationNotFound(context: Context<AppEnv>, id: string) {
   })
 }
 
+/** Maps the refusals of a write that carries webhook headers; anything else is not ours to answer. */
+function rejectWebhookHeaders(context: Context<AppEnv>, error: unknown) {
+  if (error instanceof MissingHeaderValueError) {
+    return publicProblem(context, {
+      type: 'webhook-header-value-required',
+      status: 400,
+      title: 'Bad Request',
+      detail: error.message,
+    })
+  }
+  if (error instanceof PrivacyNotConfiguredError) {
+    return publicProblem(context, {
+      type: 'privacy-not-configured',
+      status: 503,
+      title: 'Service Unavailable',
+      detail: 'Webhook headers are stored encrypted: set PRIVACY_MASTER_KEY to save them.',
+    })
+  }
+  throw error
+}
+
 /**
  * Answers 404 for an unknown `:id` before the body is read, so a request for an automation that
  * does not exist is a 404 whatever it carries.
@@ -76,7 +99,7 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .get('/', zodQuery(listAutomationsQuerySchema, rejectMissingSeed), async (context) => {
     const { seed } = context.req.valid('query')
     const automations = await context.get('automationRepository').list(seed)
-    return context.json(automations, 200)
+    return context.json(automations.map(toAutomationView), 200)
   })
   /**
    * POST /automations
@@ -84,13 +107,18 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .post('/', zodJson(createAutomationSchema, rejectInvalidAutomationBody), async (context) => {
     const body = context.req.valid('json')
-    const id = await context.get('automationRepository').create({
-      seed_slug: body.seed_slug,
-      name: body.name,
-      triggers: body.triggers,
-      trigger_conditions: body.trigger_conditions ?? null,
-      actions: body.actions,
-    })
+    let id: string
+    try {
+      id = await context.get('automationRepository').create({
+        seed_slug: body.seed_slug,
+        name: body.name,
+        triggers: body.triggers,
+        trigger_conditions: body.trigger_conditions ?? null,
+        actions: restoreHeaderValues(body.actions, []),
+      })
+    } catch (error) {
+      return rejectWebhookHeaders(context, error)
+    }
     logActivity(context, { action: 'create', entityType: 'automation', entityId: id, entitySlug: body.seed_slug, details: { name: body.name } })
     return context.json({ id }, 201)
   })
@@ -101,7 +129,7 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const id = context.req.param('id')
     const automation = await context.get('automationRepository').findById(id)
     if (!automation) return automationNotFound(context, id)
-    return context.json(automation, 200)
+    return context.json(toAutomationView(automation), 200)
   })
   /**
    * PUT /automations/:id
@@ -110,9 +138,16 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .put('/:id', requireAutomation, zodJson(updateAutomationSchema, rejectInvalidAutomationBody), async (context) => {
     const id = context.req.param('id')
-    const body = context.req.valid('json')
+    const { actions, ...body } = context.req.valid('json')
     const before = await context.get('automationRepository').findById(id)
-    await context.get('automationRepository').update(id, body)
+    try {
+      await context.get('automationRepository').update(id, {
+        ...body,
+        ...(actions ? { actions: restoreHeaderValues(actions, before?.actions ?? []) } : {}),
+      })
+    } catch (error) {
+      return rejectWebhookHeaders(context, error)
+    }
     logActivity(context, { action: 'update', entityType: 'automation', entityId: id, entitySlug: before?.seed_slug, details: { name: body.name ?? before?.name ?? id } })
     return context.body(null, 204)
   })

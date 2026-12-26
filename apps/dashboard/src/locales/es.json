@@ -1852,6 +1852,7 @@
         "seedRequired": "El Seed es obligatorio",
         "variableNameInvalid": "El nombre de la variable debe ser alfanumérico con guiones bajos",
         "variableNameReserved": "Este nombre está reservado por el motor de plantillas",
+        "headerValueRequired": "La URL ha cambiado: vuelve a introducir el valor de esta cabecera",
         "webhookHttpsRequired": "Solo se permiten URL HTTPS",
         "webhookPrivateHostBlocked": "No se permiten hosts privados, de loopback ni de enlace local"
       },
@@ -1892,7 +1893,8 @@
         "placeholder": "Header"
       },
       "webhookHeaderValue": {
-        "placeholder": "Valor"
+        "placeholder": "Valor",
+        "stored": "Guardado, déjalo vacío para conservarlo"
       },
       "mailTo": {
         "label": "Para",

@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip'
 import { usePermissions } from '@/features/shared/hooks/use-permissions'
-import type { Automation } from '@beechcms/core'
+import type { Automation } from '../../api/automations.api'
 
 interface AutomationRowProps {
   automation: Automation

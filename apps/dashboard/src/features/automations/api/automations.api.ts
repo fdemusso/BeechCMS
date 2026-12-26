@@ -11,6 +11,9 @@ const automations = rpc.api.automations
 export type CreateAutomationDto = InferRequestType<typeof automations.$post>['json']
 export type UpdateAutomationDto = InferRequestType<(typeof automations)[':id']['$put']>['json']
 
+/** An automation as the API answers it: a webhook header has a name and no value. */
+export type Automation = Awaited<ReturnType<typeof automationsApi.list>>[number]
+
 export const automationsApi = {
   list: async (seedSlug: string) => {
     const response = await automations.$get({ query: { seed: seedSlug } })

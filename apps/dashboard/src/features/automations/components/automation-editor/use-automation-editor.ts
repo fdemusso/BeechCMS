@@ -6,7 +6,8 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { Automation, AutomationAction, AutomationTrigger, WhenNode, WhenPredicate, WhenGroup, TriggerCondition } from '@beechcms/core'
+import type { AutomationTrigger, WhenNode, WhenPredicate, WhenGroup, TriggerCondition } from '@beechcms/core'
+import type { Automation } from '../../api/automations.api'
 import { useAuth } from '@/lib/auth-context'
 import { useCreateAutomation } from '../../hooks/use-create-automation'
 import { useUpdateAutomation } from '../../hooks/use-update-automation'
@@ -129,7 +130,7 @@ function whenNodeFormToNode(n: WhenNodeForm): WhenNode {
 // Action form conversion
 // ---------------------------------------------------------------------------
 
-function actionToFormItem(action: AutomationAction): ActionFormItem {
+function actionToFormItem(action: Automation['actions'][number]): ActionFormItem {
   const base = { ...DEFAULT_ACTION_ITEM }
   switch (action.type) {
     case 'set_variable': {
@@ -163,7 +164,7 @@ function actionToFormItem(action: AutomationAction): ActionFormItem {
         type: 'webhook',
         url: action.url,
         method: action.method ?? 'POST',
-        headers: Object.entries(action.headers ?? {}).map(([key, value]) => ({ key, value })),
+        headers: Object.keys(action.headers ?? {}).map((key) => ({ key, value: '', storedForUrl: action.url })),
         body_template: action.body_template ?? '',
       }
     case 'send_mail':
@@ -225,7 +226,7 @@ function formToApiPayload(values: AutomationFormValues, seedSlug: string) {
             method: a.method,
             headers:
               a.headers.length > 0
-                ? Object.fromEntries(a.headers.map((h) => [h.key, h.value]))
+                ? Object.fromEntries(a.headers.map((h) => [h.key, h.storedForUrl !== undefined && h.value === '' ? null : h.value]))
                 : undefined,
             body_template: a.body_template || undefined,
           }

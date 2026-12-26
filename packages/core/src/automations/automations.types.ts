@@ -59,8 +59,14 @@ export interface SetVariableAction {
   load_type?: 'fruit' | 'branch'
 }
 
+/**
+ * A stored webhook header value: encrypted at rest, or clear text. The runner receives clear text, and a value it
+ * still finds sealed could not be decrypted.
+ */
+export type WebhookHeaderValue = string | { sealed: string }
+
 export type AutomationAction =
-  | { type: 'webhook';      url: string; method?: 'POST' | 'GET' | 'PUT'; headers?: Record<string, string>; body_template?: string }
+  | { type: 'webhook';      url: string; method?: 'POST' | 'GET' | 'PUT'; headers?: Record<string, WebhookHeaderValue>; body_template?: string }
   | { type: 'send_mail';    to: string; subject_template: string; body_template: string }
   | { type: 'edit_field';   field: string; value: unknown }
   | { type: 'create_entry'; seed_slug: string; field_map: Record<string, string> }

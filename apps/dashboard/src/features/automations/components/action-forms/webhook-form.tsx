@@ -100,7 +100,8 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
           </Button>
         </div>
         {fields.map((field, hIdx) => (
-          <div key={field.id} className="flex gap-2 mb-1">
+          <React.Fragment key={field.id}>
+          <div className="flex gap-2 mb-1">
             <Input
               {...register(`actions.${index}.headers.${hIdx}.key` as any)}
               placeholder={t('automations.actions.webhookHeaderKey.placeholder')}
@@ -108,7 +109,9 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
             />
             <Input
               {...register(`actions.${index}.headers.${hIdx}.value` as any)}
-              placeholder={t('automations.actions.webhookHeaderValue.placeholder')}
+              placeholder={t((field as { storedForUrl?: string }).storedForUrl === undefined
+                ? 'automations.actions.webhookHeaderValue.placeholder'
+                : 'automations.actions.webhookHeaderValue.stored')}
               className="h-7 text-xs"
             />
             <Button
@@ -122,6 +125,10 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
               <Trash2 className="size-3" />
             </Button>
           </div>
+          {actionErrors?.headers?.[hIdx]?.value && (
+            <p className="mb-1 text-xs text-status-danger-foreground">{t(actionErrors.headers[hIdx].value.message)}</p>
+          )}
+          </React.Fragment>
         ))}
       </div>
 

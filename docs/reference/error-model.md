@@ -71,6 +71,8 @@ The JWT-authenticated content surface uses `content-`-prefixed slugs for the sam
 | `content-slug-conflict` | `409` | Slug already taken by a live entry |
 | `draft-publish-conflict` | `409` | The live entry was written after the draft captured its snapshot — publishing would overwrite that write |
 | `content-invalid-slug-or-id` | `400` | Missing seed slug or entry id in the path |
+| `webhook-header-value-required` | `400` | A webhook header without a value, where none is stored for that URL |
+| `privacy-not-configured` | `503` | Webhook headers cannot be saved because `PRIVACY_MASTER_KEY` is not set |
 | `content-field-not-queryable` | `400` | A list or export filters or sorts by a hidden or masked field |
 | `content-invalid-json` | `400` | Request body is not valid JSON |
 | `bulk-invalid-ids` | `400` | `ids` is not a non-empty array of strings |
