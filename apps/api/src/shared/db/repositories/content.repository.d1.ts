@@ -731,10 +731,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   }
 
   /**
-   * Validates that every relation target referenced by a draft still exists before publish,
+   * Validates that every relation target referenced by a draft still exists, outside the Trash, before publish,
    * for both single-relation columns and multi-relation draft junction rows.
    *
-   * @throws RelationTargetNotFoundError if any referenced target id is missing from its target seed's table.
+   * @throws RelationTargetNotFoundError if any referenced target id is missing from its target seed's table or in the Trash.
    * @returns The multi-relation branches and their resolved (validated) draft target ids,
    *   so the caller can reuse them without re-querying the draft junction tables.
    */
@@ -748,13 +748,13 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const statements = [
       ...singles.map(branch =>
         this.database
-          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
+          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? AND deleted_at IS NULL LIMIT 1`)
           .bind(draftRow[branch.alias]),
       ),
       ...mRelBranches.map(branch =>
         this.database
           .prepare(
-            `SELECT d.target_id, EXISTS(SELECT 1 FROM content_${branch.targetSeed} t WHERE t.id = d.target_id) AS found` +
+            `SELECT d.target_id, EXISTS(SELECT 1 FROM content_${branch.targetSeed} t WHERE t.id = d.target_id AND t.deleted_at IS NULL) AS found` +
             ` FROM ${jDraftTable(seed.slug, branch.alias)} d WHERE d.entry_id = ? ORDER BY d.position ASC`,
           )
           .bind(entryId),
@@ -1524,7 +1524,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * A no-op if `seed.allowDrafts` is false.
    *
    * @throws EntryNotFoundError if no draft row exists for `entryId`.
-   * @throws RelationTargetNotFoundError if any relation the draft references no longer exists.
+   * @throws RelationTargetNotFoundError if any relation the draft references no longer exists or is in the Trash.
    * @throws DraftConflictError if the live row was written after the draft captured
    *   `live_snapshot_at`. A NULL snapshot (legacy draft, or a draft table that predates the column)
    *   disables the check.

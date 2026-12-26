@@ -95,7 +95,7 @@ describe('draft slice — relation validation on publish (real D1)', () => {
     expect(response.status).toBe(422)
     const body = await response.json<{ type: string; detail: string }>()
     expect(body.type).toBe('https://beechcms.dev/problems/relation-target-not-found')
-    expect(body.detail).toBe(`Field '${field}' references '${target}' id='${id}' which does not exist`)
+    expect(body.detail).toBe(`Field '${field}' references '${target}' id='${id}' which does not exist or is in the Trash`)
     expect((await liveArticle()).title).toBe('Original')
     expect((await admin.get(`/api/content/pub_articles/${articleId}/draft`)).status).toBe(200)
   }
@@ -134,16 +134,28 @@ describe('draft slice — relation validation on publish (real D1)', () => {
     expect(await liveArticle()).toMatchObject({ title: 'Drafted', reviewers: [], subjects: [], thanks: [] })
   })
 
-  it('accepts targets that are in the Trash or unpublished', async () => {
-    const trashed = await create('pub_people', { name: 'Trashed' })
+  it('accepts unpublished targets', async () => {
     const unpublished = await create('pub_people', { name: 'Unpublished', status: 'draft' })
-    await saveDraft({ author: trashed, reviewers: [unpublished, trashed] })
-    expect((await admin.delete(`/api/content/pub_people/${trashed}`)).status).toBe(200) // precondition
+    await saveDraft({ author: unpublished, reviewers: [unpublished] })
 
     const response = await publish()
 
     expect(response.status).toBe(200)
-    expect(await liveArticle()).toMatchObject({ author: trashed, reviewers: [unpublished, trashed] })
+    expect(await liveArticle()).toMatchObject({ author: unpublished, reviewers: [unpublished] })
+  })
+
+  it.each([
+    ['a single field', 'author', (id: string) => ({ author: id })],
+    ['a list', 'reviewers', (id: string) => ({ reviewers: [ada, id] })],
+  ])('refuses a target of %s that is in the Trash, and accepts it once restored', async (_case, alias, draftOf) => {
+    const trashed = await create('pub_people', { name: 'Trashed' })
+    await saveDraft(draftOf(trashed))
+    expect((await admin.delete(`/api/content/pub_people/${trashed}`)).status).toBe(200) // precondition
+
+    await expectMissing(await publish(), alias, 'pub_people', trashed)
+
+    expect((await admin.post(`/api/content/pub_people/${trashed}/restore`)).status).toBe(200)
+    expect((await publish()).status).toBe(200)
   })
 
   it('reports the one missing target of a single field', async () => {
