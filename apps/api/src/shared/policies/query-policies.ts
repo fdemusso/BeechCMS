@@ -25,3 +25,15 @@ export function isSortForbidden(seed: Seed, column: string): boolean {
   const branch = seed.branches.find((candidate) => candidate.alias === column)
   return branch !== undefined && isConcealedBranch(branch) && !resolvePolicies(branch).sort
 }
+
+/**
+ * The `title` and `name` of an entry that may be quoted in a slug, a notification or the activity log: those
+ * copies are read without the field's policy, so a concealed value stays out of them.
+ */
+export function visibleLabels(seed: Seed, data: Record<string, unknown>): { title?: unknown; name?: unknown } {
+  const quotable = (alias: string): unknown => {
+    const branch = seed.branches.find((candidate) => candidate.alias === alias)
+    return Object.hasOwn(data, alias) && !(branch && isConcealedBranch(branch)) ? data[alias] : undefined
+  }
+  return { title: quotable('title'), name: quotable('name') }
+}

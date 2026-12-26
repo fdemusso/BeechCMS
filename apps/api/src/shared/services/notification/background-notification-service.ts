@@ -44,6 +44,7 @@ export class BackgroundNotificationService implements INotificationService {
         title: input.title,
         message: input.message,
         type: input.type ?? DEFAULT_NOTIFICATION_TYPE,
+        seedSlug: input.seedSlug,
       })
     } catch (error) {
       console.error('BackgroundNotificationService: failed to create notification', error)

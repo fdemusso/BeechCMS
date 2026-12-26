@@ -18,6 +18,8 @@ export const createNotificationSchema = z.object({
   title: z.string().min(1),
   message: z.string().min(1),
   type: z.enum(['info', 'success', 'warning', 'error']).optional(),
+  /** Slug of the content type the text is about. Without it, only readers of all content see the notification. */
+  seedSlug: z.string().min(1).optional(),
 })
 
 export type CreateNotificationInput = z.infer<typeof createNotificationSchema>

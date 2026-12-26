@@ -13,6 +13,7 @@ import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrap
 import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
 import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type IdempotentEntry } from '../validation/idempotency.js'
+import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
 import { negotiatePublicLanguage, localizePublicEntry } from '../localization/public-language.js'
@@ -378,7 +379,8 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   privacyData = mergeLocalizedFields(seed, null, privacyData, localeConfig)
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
-  const finalSlug = pickSlug(body, displayData) || context.get('idGenerator').uuid().slice(0, 8)
+  const labels = visibleLabels(seed, displayData)
+  const finalSlug = pickSlug(body, labels) || context.get('idGenerator').uuid().slice(0, 8)
   // Localized fields echo their stored (merged, compacted) value, not the raw write.
   const buildResponse = (entry: IdempotentEntry) => {
     const echoed: Record<string, unknown> = { ...entry, status: statusValue, ...sanitized.data }
@@ -465,15 +467,13 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
     }
 
-    const safeTitle = Object.hasOwn(displayData, 'title') ? displayData.title : undefined
-    const safeName = Object.hasOwn(displayData, 'name') ? displayData.name : undefined
+    const title = String(labels.title || labels.name || finalSlug)
     context.get('notificationService').notify({
       title: `${seed.label}: New entry`,
-      message: `A new entry ("${safeTitle || safeName || finalSlug}") has been added via the public API.`,
+      message: `A new entry ("${title}") has been added via the public API.`,
       type: 'success',
+      seedSlug,
     })
-
-    const title = String(safeTitle || safeName || finalSlug)
 
     context.get('activityLogger').log({
       action: 'create',
@@ -507,6 +507,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
                   title: 'Security Alert: Infected file detected',
                   message: `Attachment '${att.filename}' submitted to seed '${seedSlug}' was infected (${scanResult.details || scanResult.threatName || 'malware detected'}).`,
                   type: 'error',
+                  seedSlug,
                 })
                 return
               case 'unknown':
@@ -517,6 +518,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
                   title: 'Attachment not verified',
                   message: `An attachment of entry '${finalSlug}' in seed '${seedSlug}' was not checked for malware (${scanResult.details || scanResult.status}). Treat it as untrusted.`,
                   type: 'warning',
+                  seedSlug,
                 })
             }
           })())

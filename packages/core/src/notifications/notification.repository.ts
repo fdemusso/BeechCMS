@@ -29,7 +29,15 @@ export type CreateNotificationRecord = Omit<NotificationRecord, 'id' | 'createdA
    * same key stores one notification, so at-least-once delivery cannot inflate the inbox.
    */
   dedupeKey?: string
+  /** Content type the text is about; omitted when it is not about one type. */
+  seedSlug?: string
 }
+
+/**
+ * Notifications a caller may see. `'all'`: every one. A list: only those about one of these content types,
+ * never those tied to no type.
+ */
+export type NotificationScope = 'all' | readonly string[]
 
 export interface INotificationRepository {
   /**
@@ -38,7 +46,7 @@ export interface INotificationRepository {
    * The `limit` parameter is required to prevent unbounded reads — the inbox
    * could grow large over time and clients only ever render a window.
    */
-  list(limit: number): Promise<NotificationRecord[]>
+  list(limit: number, scope: NotificationScope): Promise<NotificationRecord[]>
 
   /**
    * Insert a new notification and return its generated id so callers (e.g.
@@ -48,10 +56,10 @@ export interface INotificationRepository {
    */
   create(record: CreateNotificationRecord): Promise<string>
 
-  /** Resolve `false` when no notification has this id, so the caller can answer 404. */
-  markRead(notificationId: string): Promise<boolean>
-  /** Resolve `false` when no notification has this id, so the caller can answer 404. */
-  markUnread(notificationId: string): Promise<boolean>
+  /** Resolve `false` when no notification in the scope has this id, so the caller can answer 404. */
+  markRead(notificationId: string, scope: NotificationScope): Promise<boolean>
+  /** Resolve `false` when no notification in the scope has this id, so the caller can answer 404. */
+  markUnread(notificationId: string, scope: NotificationScope): Promise<boolean>
   markAllRead(): Promise<void>
   /** Resolve `false` when no notification has this id, so the caller can answer 404. */
   delete(notificationId: string): Promise<boolean>

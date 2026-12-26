@@ -110,6 +110,8 @@ export async function customActionHandler(c: Context<{ Bindings: Env; Variables:
 
 BeechCMS provides an in-app notification inbox accessible via the bell icon in the dashboard navigation header.
 
+A notification about an entry is shown only to users who can read that content type. A notification tied to no content type, including those created before 0.13.1, is shown only to users who can read all content. The text never quotes a hidden or masked field.
+
 ### Severity Levels
 
 | Severity | UI Indicator | Recommended Use Case |
@@ -131,7 +133,7 @@ c.get('scheduler').waitUntil(
     title: 'New Contact Form Submission',
     message: 'A new lead submitted the contact form on your website.',
     type: 'success',
-    link: '/content/leads',
+    seedSlug: 'leads', // who may read it: omit it only when the text is not about one content type
   })
 )
 ```

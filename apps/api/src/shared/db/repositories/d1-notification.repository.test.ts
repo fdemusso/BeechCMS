@@ -48,7 +48,7 @@ describe('D1NotificationRepository', () => {
           },
         ],
       })
-      const records = await new D1NotificationRepository(db, clock, makeIdGen()).list(10)
+      const records = await new D1NotificationRepository(db, clock, makeIdGen()).list(10, 'all')
       expect(records).toEqual([
         { id: 'n-1', title: 'T', message: 'M', type: 'success', isRead: false, createdAt: 100 },
         { id: 'n-2', title: 'T2', message: 'M2', type: 'info', isRead: true, createdAt: 99 },
@@ -57,7 +57,7 @@ describe('D1NotificationRepository', () => {
 
     it('orders by created_at DESC with LIMIT bound', async () => {
       const { db, prepareMock, bindMock } = makeMockDb()
-      await new D1NotificationRepository(db, clock, makeIdGen()).list(25)
+      await new D1NotificationRepository(db, clock, makeIdGen()).list(25, 'all')
       expect(prepareMock.mock.calls[0][0]).toMatch(/ORDER BY created_at DESC/)
       expect(bindMock).toHaveBeenCalledWith(25)
     })
@@ -74,7 +74,7 @@ describe('D1NotificationRepository', () => {
       expect(typeof id).toBe('string')
       expect(id.length).toBeGreaterThan(0)
       expect(prepareMock.mock.calls[0][0]).toMatch(/INSERT INTO notifications/)
-      expect(bindMock).toHaveBeenCalledWith(id, 'Hello', 'World', 'info')
+      expect(bindMock).toHaveBeenCalledWith(id, 'Hello', 'World', 'info', null)
     })
 
     it('inserts a new notification with type success into D1TestDatabase with migrations applied', async () => {
@@ -89,7 +89,7 @@ describe('D1NotificationRepository', () => {
       })
 
       expect(typeof id).toBe('string')
-      const list = await repo.list(10)
+      const list = await repo.list(10, 'all')
       expect(list).toHaveLength(1)
       expect(list[0]).toMatchObject({
         id,
@@ -104,7 +104,7 @@ describe('D1NotificationRepository', () => {
 
       const id = await new D1NotificationRepository(db, clock, makeIdGen()).create({} as never)
 
-      expect(bindMock).toHaveBeenCalledWith(id, '', '', 'info')
+      expect(bindMock).toHaveBeenCalledWith(id, '', '', 'info', null)
     })
 
     it('a repeated dedupeKey stores one notification and returns the same id', async () => {
@@ -116,7 +116,7 @@ describe('D1NotificationRepository', () => {
       const secondId = await repo.create(record)
 
       expect(secondId).toBe(firstId)
-      expect(await repo.list(10)).toHaveLength(1)
+      expect(await repo.list(10, 'all')).toHaveLength(1)
     })
 
     it('handles prototype/builtin property names safely without throwing or leaking prototype', async () => {
@@ -133,7 +133,7 @@ describe('D1NotificationRepository', () => {
         ],
       })
       const repo = new D1NotificationRepository(db, clock, makeIdGen())
-      const list = await repo.list(10)
+      const list = await repo.list(10, 'all')
       expect(list[0].id).toBe('n-proto')
       expect(list[0].type).toBe('success')
 
@@ -151,7 +151,7 @@ describe('D1NotificationRepository', () => {
   describe('markRead / markUnread / delete / markAllRead', () => {
     it('markRead binds the given id', async () => {
       const { db, prepareMock, bindMock } = makeMockDb()
-      const found = await new D1NotificationRepository(db, clock, makeIdGen()).markRead('n-1')
+      const found = await new D1NotificationRepository(db, clock, makeIdGen()).markRead('n-1', 'all')
       expect(found).toBe(true)
       expect(prepareMock.mock.calls[0][0]).toMatch(/UPDATE notifications SET is_read = 1 WHERE id = \?/)
       expect(bindMock).toHaveBeenCalledWith('n-1')
@@ -159,7 +159,7 @@ describe('D1NotificationRepository', () => {
 
     it('markUnread binds the given id', async () => {
       const { db, prepareMock, bindMock } = makeMockDb()
-      const found = await new D1NotificationRepository(db, clock, makeIdGen()).markUnread('n-2')
+      const found = await new D1NotificationRepository(db, clock, makeIdGen()).markUnread('n-2', 'all')
       expect(found).toBe(true)
       expect(prepareMock.mock.calls[0][0]).toMatch(/UPDATE notifications SET is_read = 0 WHERE id = \?/)
       expect(bindMock).toHaveBeenCalledWith('n-2')
@@ -177,7 +177,7 @@ describe('D1NotificationRepository', () => {
       const { db } = makeMockDb({ changes: 0 })
       const repo = new D1NotificationRepository(db, clock, makeIdGen())
 
-      const results = [await repo.markRead('x'), await repo.markUnread('x'), await repo.delete('x')]
+      const results = [await repo.markRead('x', 'all'), await repo.markUnread('x', 'all'), await repo.delete('x')]
 
       expect(results).toEqual([false, false, false])
     })
