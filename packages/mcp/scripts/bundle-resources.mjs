@@ -102,7 +102,7 @@ writeFileSync(join(OUT_DIR, ICONS_DOC), [
   `# ${ICONS_TITLE}`,
   '',
   '`dashboard.icon` on a seed and `icon` on a role take one of the names below. They are icons from the `reicon-react` kit, not Lucide.',
-  `Any other name renders the default \`${DEFAULT_DASHBOARD_ICON}\` icon. \`beech_schema_validate\` and \`beech_schema_plan\` return a warning for an unknown seed \`dashboard.icon\` and name the closest valid icons.`,
+  `Any other name renders the default \`${DEFAULT_DASHBOARD_ICON}\` icon. \`beech_schema_validate\` and \`beech_schema_plan\` return a warning for an unknown seed \`dashboard.icon\` and name the closest valid icons; creating or updating a role returns the same warning in \`warnings\`.`,
   '',
   ...DASHBOARD_ICON_NAMES.map((name) => `- \`${name}\``),
   '',
