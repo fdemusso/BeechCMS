@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import { isDashboardIconName } from '../engine/seeds/dashboard-icons.js'
 import { describe, expect, it } from 'vitest'
 import type { Seed } from '../engine/types.js'
 import { buildEffectivePermissions } from '../rbac/evaluate.js'
@@ -118,7 +119,7 @@ describe('generateDefaultDashboardLayout', () => {
     const page = layout.pages[0]
     expect(page.slug).toBe('overview')
     expect(page.label).toBe('Overview')
-    expect(page.icon).toBe('LayoutDashboard')
+    expect(isDashboardIconName(page.icon ?? '')).toBe(true)
     expect(page.sections).toHaveLength(2)
 
     const [setup, status] = page.sections

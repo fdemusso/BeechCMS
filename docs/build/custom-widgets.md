@@ -94,6 +94,8 @@ export default defineWidget<WidgetConfig>({
 })
 ```
 
+`icon` is a name from `WIDGET_ICON_NAMES` in `@beechcms/core`: the names content types and roles use, plus a few only widgets have, such as `LineChart` and `History`. Agents find the list with `beech_docs_search "icon"` (`reference/icons`). Any other name renders a folder.
+
 #### When a stored config does not parse
 
 The dashboard parses each widget's stored `config` with its `configSchema`. When that fails, it shows an error in

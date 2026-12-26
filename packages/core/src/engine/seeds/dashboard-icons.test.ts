@@ -5,6 +5,8 @@ import { describe, it, expect } from 'vitest'
 import {
   DASHBOARD_ICON_NAMES,
   DEFAULT_DASHBOARD_ICON,
+  WIDGET_ICON_NAMES,
+  WIDGET_ONLY_ICON_NAMES,
   closestDashboardIconNames,
   isDashboardIconName,
 } from './dashboard-icons.js'
@@ -17,6 +19,13 @@ describe('DASHBOARD_ICON_NAMES', () => {
 
   it('holds the common names agents pick that the dashboard used to render as a folder', () => {
     expect(DASHBOARD_ICON_NAMES).toEqual(expect.arrayContaining(['Car', 'ClipboardList', 'Warehouse']))
+  })
+})
+
+describe('WIDGET_ICON_NAMES', () => {
+  it('holds every dashboard name plus the widget-only ones, each once', () => {
+    expect(WIDGET_ICON_NAMES).toEqual([...DASHBOARD_ICON_NAMES, ...WIDGET_ONLY_ICON_NAMES])
+    expect(new Set(WIDGET_ICON_NAMES).size).toBe(WIDGET_ICON_NAMES.length)
   })
 })
 
