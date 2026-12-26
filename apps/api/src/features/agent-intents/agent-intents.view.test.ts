@@ -45,7 +45,7 @@ describe('toIntentDetailView', () => {
   it('adds the parsed request body and still withholds the owner and the payload hash', () => {
     const record = intentRecord()
 
-    const view = toIntentDetailView(record)
+    const view = toIntentDetailView(record, 100)
 
     expect(view.body).toEqual({ note: 'stored' })
     expect(view).not.toHaveProperty('bodyHash')
@@ -58,9 +58,18 @@ describe('toIntentDetailView', () => {
   ])('returns the request body as %s', (_label, body, expected) => {
     const record = intentRecord({ body })
 
-    const view = toIntentDetailView(record)
+    const view = toIntentDetailView(record, 100)
 
     expect(view.body).toBe(expected)
+  })
+
+  it.each([
+    ['pending', 699, 'pending'],
+    ['pending', 700, 'expired'],
+    ['executed', 700, 'executed'],
+    ['rejected', 700, 'rejected'],
+  ] as const)('a stored %s intent read at %i is %s (deadline 700)', (status, now, expected) => {
+    expect(toIntentDetailView(intentRecord({ status }), now).status).toBe(expected)
   })
 })
 

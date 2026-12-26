@@ -210,6 +210,21 @@ describe('agent-intents slice — integration (real D1)', () => {
   })
 
   describe('GET /api/agent/intents/:id', () => {
+    it('the detail of an undecided intent reads as expired from its deadline on', async () => {
+      const intentId = await requestPurge(await createTrashedEntry())
+      const readStatus = async () => {
+        const response = await admin.get(`/api/agent/intents/${intentId}`)
+        expect(response.status).toBe(200)
+        return (await response.json<IntentBody>()).intent.status
+      }
+      harness.clock.advance(TTL_MS - 1000)
+      expect(await readStatus()).toBe('pending')
+
+      harness.clock.advance(1000)
+
+      expect(await readStatus()).toBe('expired')
+    })
+
     it('returns the stored request body as parsed JSON and never the payload hash', async () => {
       const role = await env.DB.prepare('SELECT id FROM roles LIMIT 1').first<{ id: string }>()
       const request = { email: 'invitee@beech.test', roleId: role?.id, scope: '*' }
