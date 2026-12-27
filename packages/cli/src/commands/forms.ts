@@ -5,6 +5,7 @@ import * as p from '@clack/prompts'
 import pc from 'picocolors'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
+import { CliError, exitWithError } from '../lib/d1-context.js'
 
 type Framework = 'react' | 'vue' | 'svelte' | 'vanilla'
 type Mode = 'styled' | 'headless'
@@ -678,8 +679,7 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
     if (!seed) {
       const seedInput = await p.text({
         message: 'Which Seed do you want to bind this form to?',
-        placeholder: 'clienti',
-        defaultValue: 'clienti',
+        placeholder: 'contact',
         validate: (value) => {
           if (!value?.trim()) return 'Seed slug cannot be empty'
         },
@@ -710,8 +710,14 @@ export async function forms(options: FormsOptions = {}): Promise<void> {
     }
   }
 
+  if (!seed) {
+    exitWithError(new CliError(
+      'Pass the content type of the form with --seed <slug>.',
+      'Example: npx beech forms --seed contact --framework react --yes',
+    ))
+  }
+
   framework = framework || 'react'
-  seed = seed || 'clienti'
   mode = mode || 'styled'
 
   // An unknown `--framework` value falls back to the web component.

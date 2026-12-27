@@ -98,7 +98,7 @@ function help() {
   ${pc.bold('4. Forms & Frontend Generation')}
     ${pc.cyan('forms / form')}    Interactive wizard to generate React, Vue, Svelte, or Web Component forms
       --framework <f> Framework: react, vue, svelte, vanilla
-      --seed <slug>   Seed slug to bind to (e.g. clienti)
+      --seed <slug>   Seed slug to bind to (required with --yes or --json)
       --mode <mode>   styled (Tailwind) or headless
       --yes, -y       Skip interactive prompts
 

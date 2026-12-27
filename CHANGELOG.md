@@ -14,6 +14,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Breaking changes
 
+- `beech forms --yes` and `beech forms --json` need `--seed <slug>`. The default was `clienti`, a content type of the demo data (#1184).
 - `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
 - `/api/content/import_jobs` answers `404`. Read an import with `GET /api/content/import-jobs/:id`.
 - A `restricted` field no longer accepts a value hashed elsewhere: it is hashed again.
@@ -33,6 +34,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.
 - **`beech setup:cloudflare`** (#1178): the command reads the generated `wrangler.jsonc` and keeps the database and bucket names in it. It stops, instead of guessing a name, when the file is not valid.
 - **Links in new projects** (#1177): a new project no longer sets `APP_URL` to port 5173, where nothing answers. Reset, invitation and consent links open the project itself. `CORS_ORIGINS` starts empty. Change `APP_URL` yourself in an existing project.
 - **Background jobs in new projects** (#1176): a project created with `npx @beechcms/cms` runs imports, scheduled automations, Trash retention, the removal of content types and the periodic clean-up. `@beechcms/api` exports `createBeechWorker`, which returns the `fetch`, `queue` and `scheduled` handlers. An existing project needs [three changes](/build/upgrade#run-background-jobs).

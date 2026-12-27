@@ -139,6 +139,15 @@ describe('planAgentSetup', () => {
     expect(envOf(withoutAuthUrl)).toEqual({ BEECH_API_URL: 'http://localhost:8789' })
   })
 
+  it('every beech command in the generated files runs through npx, which a scaffolded project has', () => {
+    const plan = planAgentSetup(inputWith())
+
+    const generated = plan.map((file) => file.content ?? '').join('\n')
+
+    expect(generated).toContain('npx beech run <name>')
+    expect(generated).not.toMatch(/pnpm|yarn/)
+  })
+
   it('the example script survives type stripping and imports defineScript from @beechcms/cli/sdk', () => {
     const stripped = stripTypeScriptTypes(EXAMPLE_SCRIPT_TEMPLATE)
 
