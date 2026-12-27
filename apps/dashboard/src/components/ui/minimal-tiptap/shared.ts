@@ -30,7 +30,7 @@ export type FileValidationOptions = {
   allowBase64: boolean
 }
 
-type FileInput = File | { src: string | File; alt?: string; title?: string }
+type FileInput = File | { src: string | File; alt?: string | null; decorative?: boolean; title?: string }
 
 export const isClient = (): boolean => typeof window !== "undefined"
 export const isServer = (): boolean => !isClient()

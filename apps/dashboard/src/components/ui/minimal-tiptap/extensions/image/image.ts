@@ -56,7 +56,7 @@ declare module "@tiptap/react" {
   interface Commands<ReturnType> {
     setImages: {
       setImages: (
-        attrs: { src: string | File; alt?: string; title?: string }[]
+        attrs: { src: string | File; alt?: string | null; decorative?: boolean; title?: string }[]
       ) => ReturnType
     }
     downloadImage: {
@@ -205,6 +205,12 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
       alt: {
         default: null,
       },
+      // Its own attribute: documents saved before it hold `alt: ""` on images that nobody described.
+      decorative: {
+        default: false,
+        parseHTML: (element) => element.getAttribute("data-decorative") === "true",
+        renderHTML: ({ decorative }) => (decorative ? { "data-decorative": "true" } : {}),
+      },
       title: {
         default: null,
       },
@@ -251,6 +257,7 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
                       id,
                       src: blobUrl,
                       alt: image.alt,
+                      decorative: image.decorative ?? false,
                       title: image.title,
                       fileName: image.src.name,
                     },
@@ -262,6 +269,7 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
                       id: randomId(),
                       src: image.src,
                       alt: image.alt,
+                      decorative: image.decorative ?? false,
                       title: image.title,
                       fileName: null,
                     },

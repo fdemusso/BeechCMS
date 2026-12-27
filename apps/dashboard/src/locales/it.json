@@ -570,7 +570,20 @@
     "image": "Immagine",
     "insertImage": "Inserisci immagine",
     "selectImage": "Seleziona immagine",
-    "uploadImageDescription": "Carica un'immagine dal tuo computer"
+    "uploadImageDescription": "Carica un'immagine dal tuo computer",
+    "altText": "Testo alternativo",
+    "altTextHint": "Descrivi cosa mostra l'immagine, per chi non può vederla.",
+    "decorativeImage": "Immagine decorativa",
+    "decorativeImageHint": "Non aggiunge informazioni, quindi gli screen reader la ignorano.",
+    "editAltText": "Modifica testo alternativo",
+    "imageLink": "Link dell'immagine",
+    "uploadFromComputer": "Carica dal tuo computer",
+    "continue": "Continua",
+    "insert": "Inserisci",
+    "viewImage": "Visualizza immagine",
+    "downloadImage": "Scarica immagine",
+    "copyImage": "Copia immagine",
+    "copyImageLink": "Copia link dell'immagine"
   },
   "settings": {
     "title": "Impostazioni",

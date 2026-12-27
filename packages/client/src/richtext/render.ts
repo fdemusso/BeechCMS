@@ -215,7 +215,9 @@ function renderNode(node: TipTapNode, state: RenderState): string {
       const src = typeof attrs.src === 'string' ? attrs.src : ''
       if (!isSafeUrl(src)) return ''
       const safeSrc = escapeHtml(src)
-      const alt = typeof attrs.alt === 'string' && attrs.alt ? ` alt="${escapeHtml(attrs.alt)}"` : ''
+      // An empty `alt` alone means that nobody wrote one: only `decorative` makes it intended.
+      const altText = attrs.decorative === true ? '' : (typeof attrs.alt === 'string' && attrs.alt) || null
+      const alt = altText === null ? '' : ` alt="${escapeHtml(altText)}"`
       const title = typeof attrs.title === 'string' && attrs.title ? ` title="${escapeHtml(attrs.title)}"` : ''
       return `<img src="${safeSrc}"${alt}${title} />`
     }

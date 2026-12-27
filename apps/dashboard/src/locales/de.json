@@ -570,7 +570,20 @@
     "image": "Bild",
     "insertImage": "Bild einfügen",
     "selectImage": "Bild auswählen",
-    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch"
+    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch",
+    "altText": "Alternativtext",
+    "altTextHint": "Beschreiben Sie, was das Bild zeigt, für Menschen, die es nicht sehen können.",
+    "decorativeImage": "Dekoratives Bild",
+    "decorativeImageHint": "Es enthält keine Information, daher überspringen Screenreader es.",
+    "editAltText": "Alternativtext bearbeiten",
+    "imageLink": "Bildlink",
+    "uploadFromComputer": "Von Ihrem Computer hochladen",
+    "continue": "Weiter",
+    "insert": "Einfügen",
+    "viewImage": "Bild anzeigen",
+    "downloadImage": "Bild herunterladen",
+    "copyImage": "Bild kopieren",
+    "copyImageLink": "Bildlink kopieren"
   },
   "settings": {
     "title": "Einstellungen",

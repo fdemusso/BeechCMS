@@ -27,7 +27,9 @@ Write what the image tells the reader in this page:
 
 **Caption** is different: everyone sees it on the page. Use it for context, such as the place or the date, and do not copy the alt text into it.
 
-Images placed inside a rich text field have no alt text field. When an image carries information, use an image field of the entry.
+In a rich text field, the editor asks for the text when you insert an image. To change it later, choose **Edit alt text** on the image. Images that were already there have no text until you write it.
+
+If the image adds no information, switch on **Decorative image**: screen readers then skip it.
 
 ## Choose how the page appears in searches
 

@@ -570,7 +570,20 @@
     "image": "Image",
     "insertImage": "Insert image",
     "selectImage": "Select image",
-    "uploadImageDescription": "Upload an image from your computer"
+    "uploadImageDescription": "Upload an image from your computer",
+    "altText": "Alt text",
+    "altTextHint": "Say what the image shows, for people who cannot see it.",
+    "decorativeImage": "Decorative image",
+    "decorativeImageHint": "It adds no information, so screen readers skip it.",
+    "editAltText": "Edit alt text",
+    "imageLink": "Image link",
+    "uploadFromComputer": "Upload from your computer",
+    "continue": "Continue",
+    "insert": "Insert",
+    "viewImage": "View image",
+    "downloadImage": "Download image",
+    "copyImage": "Copy image",
+    "copyImageLink": "Copy image link"
   },
   "settings": {
     "title": "Settings",
