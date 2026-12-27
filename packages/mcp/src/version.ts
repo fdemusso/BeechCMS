@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
  *
  * @returns The package version, or `'0.0.0'` when the file cannot be read or parsed.
  */
-export function readServerVersion(): string {
+function readServerVersion(): string {
   try {
     const packageJsonPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json')
     const parsed: unknown = JSON.parse(readFileSync(packageJsonPath, 'utf8'))

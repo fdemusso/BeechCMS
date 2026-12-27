@@ -22,7 +22,7 @@ export function ActionsSection({ seedBranches, seedSlug }: ActionsSectionProps) 
   const { fields, append, remove, swap } = useFieldArray({ control, name: 'actions' })
 
   function handleAdd(action: ActionFormItem) {
-    append(action as any)
+    append(action)
   }
 
   return (
@@ -53,8 +53,8 @@ export function ActionsSection({ seedBranches, seedSlug }: ActionsSectionProps) 
         </div>
       ))}
 
-      {(errors.actions as any)?.root?.message && (
-        <p className="mt-1 text-xs text-status-danger-foreground">{t((errors.actions as any).root.message)}</p>
+      {errors.actions?.root?.message && (
+        <p className="mt-1 text-xs text-status-danger-foreground">{t(errors.actions.root.message)}</p>
       )}
       {typeof errors.actions?.message === 'string' && (
         <p className="mt-1 text-xs text-status-danger-foreground">{t(errors.actions.message)}</p>

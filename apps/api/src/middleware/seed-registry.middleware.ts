@@ -16,7 +16,7 @@ import { ensureMediaReferenceIndex, mediaPublicationOf } from '../shared/service
  */
 export const seedRegistryMiddleware = () =>
   createMiddleware<{ Bindings: Env; Variables: Variables }>(async (context, next) => {
-    const { registry, backrefMap } = await getHydratedRegistry(context.get('seedRepository'))
+    const { registry, backrefMap } = await getHydratedRegistry(context.get('seedRepository'), context.get('clock'))
     await ensureRevisionTriggers(context.get('contentRevisionRepository'), registry)
     await ensureMediaReferenceIndex(context.get('mediaReferenceRepository'), registry, mediaPublicationOf(context.env))
     context.set('seedRegistry', registry)

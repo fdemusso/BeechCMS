@@ -20,6 +20,7 @@ import {
   verifyMagicBytes,
   type BeechBucket,
   type IClock,
+  type IIdGenerator,
 } from '@beechcms/core'
 import { AppEnv } from '../../types'
 import { deleteMediaFiles } from '../../shared/storage/media-deletion'
@@ -50,9 +51,9 @@ function sanitizeFilename(name: string): string {
   return base || 'file'
 }
 
-function generateObjectKey(originalName: string, clock: IClock): string {
+function generateObjectKey(originalName: string, clock: IClock, idGenerator: IIdGenerator): string {
   const timestamp = clock.nowSeconds()
-  const randomSuffix = crypto.randomUUID().slice(0, 8)
+  const randomSuffix = idGenerator.uuid().slice(0, 8)
   return `${timestamp}-${randomSuffix}-${sanitizeFilename(originalName)}`
 }
 
@@ -149,7 +150,7 @@ export const uploadRoutes = new Hono<AppEnv>()
       return c.json({ error: 'File type not allowed' }, 400)
     }
 
-    const key = generateObjectKey(filename, c.get('clock'))
+    const key = generateObjectKey(filename, c.get('clock'), c.get('idGenerator'))
 
     await bucket.put(key, fileObj.stream(), {
       contentType: mimeType,
@@ -192,7 +193,7 @@ export const uploadRoutes = new Hono<AppEnv>()
     if (sizeBytes > maxBytes) return c.json({ error: `File too large. Max ${maxBytes} bytes` }, 400)
     if (!isMimeAccepted(mimeType, 'any')) return c.json({ error: 'File type not allowed' }, 400)
 
-    const generated = generateObjectKey(filename, c.get('clock'))
+    const generated = generateObjectKey(filename, c.get('clock'), c.get('idGenerator'))
     const key = purpose === 'import' ? `${importObjectKeyPrefix(c.var.jwtPayload?.sub ?? '')}${generated}` : generated
     const uploadUrl = await c.var.bucket.presignPut(key, {
       expiresIn: PRESIGN_TTL_SECONDS,

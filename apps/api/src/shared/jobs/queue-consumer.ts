@@ -62,7 +62,7 @@ export async function dispatchQueueBatch(
       message.ack()
     } catch (error) {
       const jobName = message.body && typeof message.body === 'object' && 'name' in message.body
-        ? String((message.body as any).name)
+        ? String(message.body.name)
         : 'unknown'
       console.error(`[queue] job "${jobName}" failed — will retry`, error)
       message.retry()

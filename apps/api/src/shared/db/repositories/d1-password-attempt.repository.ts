@@ -6,7 +6,7 @@
 import type { AttemptLimit, IPasswordAttemptRepository, PasswordAttemptReservation } from '@beechcms/core'
 
 function changesOf(result: D1Result): number {
-  return (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+  return result.meta?.changes ?? 0
 }
 
 /** Only place that holds `password_attempts` SQL. Sees hashed account keys, never addresses. */

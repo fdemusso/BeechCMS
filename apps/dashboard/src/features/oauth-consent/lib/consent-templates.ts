@@ -6,7 +6,7 @@ import { OAUTH_SCOPES, type OAuthScope } from '@beechcms/core'
 
 export type ConsentTemplateId = 'reader' | 'writer' | 'full'
 
-export type ConsentDomainId =
+type ConsentDomainId =
   | 'schema'
   | 'content'
   | 'media'
@@ -18,7 +18,7 @@ export type ConsentDomainId =
 
 export type ConsentActionKind = 'read' | 'write' | 'delete' | 'approve'
 
-export interface ScopeGroupItem {
+interface ScopeGroupItem {
   readonly scope: OAuthScope
   readonly action: ConsentActionKind
 }

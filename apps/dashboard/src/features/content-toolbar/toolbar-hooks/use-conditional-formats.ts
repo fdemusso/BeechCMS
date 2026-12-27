@@ -29,6 +29,16 @@ export interface ConditionalRuleEditRequest {
   readonly nonce: number
 }
 
+function normalizeConditionalFormats(rules: ConditionalFormatRule[]): ConditionalFormatRule[] {
+  return rules
+    .map((rule) => ({
+      ...rule,
+      target: normalizeConditionalTarget(rule.target),
+      textStyles: normalizeTextStyles(rule.textStyles),
+    }))
+    .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
+}
+
 export function useConditionalFormats({
   viewId,
   conditionalFormatsInput,
@@ -39,37 +49,20 @@ export function useConditionalFormats({
   const [activeConditionalRuleId, setActiveConditionalRuleId] = React.useState<string | null>(null)
   const [isConditionalEditorOpen, setIsConditionalEditorOpen] = React.useState(false)
 
-  const normalizeConditionalFormats = React.useCallback(
-    (rules: ConditionalFormatRule[]) =>
-      rules
-        .map((rule) => ({
-          ...rule,
-          target: normalizeConditionalTarget(rule.target),
-          textStyles: normalizeTextStyles(rule.textStyles),
-        }))
-        .slice()
-        .sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0)),
-    []
-  )
-
   const conditionalFormats = React.useMemo(
     () => normalizeConditionalFormats(conditionalFormatsInput ?? []),
-    [conditionalFormatsInput, normalizeConditionalFormats]
+    [conditionalFormatsInput]
   )
 
-  React.useEffect(() => {
-    if (conditionalFormats.length === 0) {
+  // The selection follows the rules: gone with the last one, back to the first when its rule disappears.
+  if (conditionalFormats.length === 0) {
+    if (activeConditionalRuleId !== null) {
       setActiveConditionalRuleId(null)
       setIsConditionalEditorOpen(false)
-      return
     }
-    if (
-      !activeConditionalRuleId ||
-      !conditionalFormats.some((rule) => rule.id === activeConditionalRuleId)
-    ) {
-      setActiveConditionalRuleId(conditionalFormats[0].id)
-    }
-  }, [activeConditionalRuleId, conditionalFormats])
+  } else if (!conditionalFormats.some((rule) => rule.id === activeConditionalRuleId)) {
+    setActiveConditionalRuleId(conditionalFormats[0].id)
+  }
 
   const [handledEditNonce, setHandledEditNonce] = React.useState<number | null>(null)
   // The rule reaches `conditionalFormats` one render after the request: wait for it, then apply the request once.

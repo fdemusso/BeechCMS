@@ -9,6 +9,10 @@ Automations in BeechCMS allow you to trigger automated workflows—such as sendi
 
 Automations are scoped per Seed and configured visually in the dashboard: open any content collection from the sidebar (e.g. **Articoli**, **Customers**) and click the **Automations** button in the top toolbar to open the lateral automations panel.
 
+## Permissions
+
+Seeing, creating, changing, switching on and off, and deleting automations needs the `manage_automations` permission at the global scope. The same applies to the `/api/automations` routes and to the `automations:read` and `automations:write` OAuth scopes. Saving an automation also needs the rights it uses, such as `content:create` on the target of a **create entry** action: see [Roles and permissions](/manage/roles-permissions#automations).
+
 ## Architecture & Triggers
 
 An automation rule consists of three building blocks:
@@ -94,6 +98,10 @@ Webhooks allow seamless integration with external automation platforms (n8n, Mak
   }
 }
 ```
+
+### Request Headers
+
+A webhook can send your own headers, such as an `Authorization` token. Their values are treated as credentials: they are stored encrypted with `PRIVACY_MASTER_KEY` and are never shown again, so the editor and the API return only the header names. Without the key, saving a webhook with headers fails. Changing the webhook URL means entering the values again. See [Webhook headers](/reference/automations-api#webhook-headers).
 
 ### Security & SSRF Protection
 

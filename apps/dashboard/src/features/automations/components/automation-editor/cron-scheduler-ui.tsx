@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext } from 'react-hook-form'
 import { Clock, Sun, Calendar, CalendarDays, Code as Terminal } from '@/components/icons'
@@ -20,8 +20,8 @@ import type { AutomationFormValues } from '../../schema/automation.schema'
 type CronPreset = 'hourly' | 'daily' | 'weekly' | 'monthly' | 'advanced'
 
 function parseCronToState(cron: string) {
-  if (!cron || !cron.trim()) {
-    return { preset: 'daily' as CronPreset, hour: '09', minute: '00', dayOfWeek: '1', dayOfMonth: '1' }
+  if (!cron.trim()) {
+    return { preset: 'advanced' as CronPreset, hour: '09', minute: '00', dayOfWeek: '1', dayOfMonth: '1' }
   }
   const parts = cron.trim().split(/\s+/)
   if (parts.length !== 5) {
@@ -53,56 +53,49 @@ function parseCronToState(cron: string) {
   return { preset: 'advanced' as CronPreset, hour: paddedHr, minute: paddedMin, dayOfWeek: '1', dayOfMonth: '1' }
 }
 
+type CronState = ReturnType<typeof parseCronToState>
+
+/** Cron expression of a preset; `null` for the advanced mode, where the user writes it. */
+function buildCron({ preset, hour, minute, dayOfWeek, dayOfMonth }: CronState): string | null {
+  const time = `${Number(minute)} ${Number(hour)}`
+  switch (preset) {
+    case 'hourly':
+      return '0 * * * *'
+    case 'daily':
+      return `${time} * * *`
+    case 'weekly':
+      return `${time} * * ${dayOfWeek}`
+    case 'monthly':
+      return `${time} ${dayOfMonth} * *`
+    case 'advanced':
+      return null
+  }
+}
+
 interface CronSchedulerUiProps {
   triggerIndex: number
 }
 
 export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
   const { t } = useTranslation()
-  const { watch, setValue, register, formState: { errors } } = useFormContext<AutomationFormValues>()
+  const { getValues, setValue, register, formState: { errors } } = useFormContext<AutomationFormValues>()
 
   const cronField = `triggers.${triggerIndex}.cron` as const
-  const currentCron = watch(cronField as any) as string ?? ''
-  const cronError = (errors.triggers as any)?.[triggerIndex]?.cron
+  const cronError = errors.triggers?.[triggerIndex]?.cron
 
-  const [state, setState] = useState(() => parseCronToState(currentCron || ''))
+  // Read once: a form reset remounts the row, and what is typed in advanced mode must not change the mode.
+  const [state, setState] = useState(() => parseCronToState(getValues(cronField) ?? ''))
 
-  useEffect(() => {
-    if (currentCron) {
-      const parsed = parseCronToState(currentCron)
-      setState((prev) => {
-        if (!prev.preset || prev.preset === 'advanced' || currentCron.trim() === '') {
-          return parsed
-        }
-        return prev
-      })
-    }
-  }, [currentCron])
-
-  useEffect(() => {
-    if (state.preset !== 'advanced') {
-      let expr = ''
-      if (state.preset === 'hourly') {
-        expr = '0 * * * *'
-      } else if (state.preset === 'daily') {
-        expr = `${Number(state.minute)} ${Number(state.hour)} * * *`
-      } else if (state.preset === 'weekly') {
-        expr = `${Number(state.minute)} ${Number(state.hour)} * * ${state.dayOfWeek}`
-      } else if (state.preset === 'monthly') {
-        expr = `${Number(state.minute)} ${Number(state.hour)} ${state.dayOfMonth} * *`
-      }
-
-      if (currentCron !== expr) {
-        setValue(cronField as any, expr, { shouldValidate: true })
-      }
-    }
-  }, [state.preset, state.hour, state.minute, state.dayOfWeek, state.dayOfMonth, setValue, currentCron, cronField])
-
-  function updateSchedule(updates: Partial<typeof state>) {
-    setState((prev) => ({ ...prev, ...updates }))
+  function updateSchedule(updates: Partial<CronState>) {
+    // Leaving advanced mode keeps the time and day the user typed there.
+    const current = state.preset === 'advanced' ? parseCronToState(getValues(cronField)) : state
+    const next = { ...current, ...updates }
+    setState(next)
+    const cron = buildCron(next)
+    if (cron !== null) setValue(cronField, cron, { shouldValidate: true })
   }
 
-  const presets: { id: CronPreset; labelKey: string; icon: any }[] = [
+  const presets: { id: CronPreset; labelKey: string; icon: typeof Clock }[] = [
     { id: 'hourly', labelKey: 'presetHourly', icon: Clock },
     { id: 'daily', labelKey: 'presetDaily', icon: Sun },
     { id: 'weekly', labelKey: 'presetWeekly', icon: CalendarDays },
@@ -226,7 +219,7 @@ export function CronSchedulerUi({ triggerIndex }: CronSchedulerUiProps) {
       {state.preset === 'advanced' && (
         <div className="mt-3 p-3 rounded-lg bg-secondary/30 dark:bg-secondary/10 border border-secondary animate-in fade-in-50 duration-(--duration-enter)">
           <Input
-            {...register(cronField as any)}
+            {...register(cronField)}
             placeholder="0 9 * * 1"
             className="h-8 text-sm font-mono bg-background"
           />

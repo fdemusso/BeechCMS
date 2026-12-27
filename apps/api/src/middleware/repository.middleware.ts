@@ -112,15 +112,16 @@ interface RepositoryOverrides {
 
 // One D1SeedRepository per binding: the seed registry cache is keyed by repository instance,
 // so a fresh instance per request would rebuild the registry on every request.
-const d1SeedRepositories = new WeakMap<D1Database, ISeedRepository>()
+// The clock is constant per app; an app with another clock on the same binding gets its own instance.
+const d1SeedRepositories = new WeakMap<D1Database, { clock: IClock, repository: ISeedRepository }>()
 
-function resolveD1SeedRepository(database: D1Database): ISeedRepository {
-  let repository = d1SeedRepositories.get(database)
-  if (!repository) {
-    repository = new D1SeedRepository(database)
-    d1SeedRepositories.set(database, repository)
+function resolveD1SeedRepository(database: D1Database, clock: IClock): ISeedRepository {
+  let entry = d1SeedRepositories.get(database)
+  if (!entry || entry.clock !== clock) {
+    entry = { clock, repository: new D1SeedRepository(database, clock) }
+    d1SeedRepositories.set(database, entry)
   }
-  return repository
+  return entry.repository
 }
 
 function buildScheduler(context: Context): IScheduler {
@@ -151,7 +152,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('deletionLedger', deletionLedger)
 
     context.set('repository', overrides?.repository ?? new D1ContentRepository(database, overrides?.hooks, privacyService, undefined, deletionLedger, resolvedClock))
-    context.set('idempotencyRepository', overrides?.idempotencyRepository ?? new D1IdempotencyRepository(database))
+    context.set('idempotencyRepository', overrides?.idempotencyRepository ?? new D1IdempotencyRepository(database, resolvedClock))
     context.set('mediaRepository', overrides?.mediaRepository ?? new D1MediaRepository(database))
     context.set('systemStatsRepository', overrides?.systemStatsRepository ?? new D1SystemStatsRepository(database))
     context.set('userRepository', overrides?.userRepository ?? new D1UserRepository(database))
@@ -162,7 +163,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('widgetRepository', overrides?.widgetRepository ?? new D1WidgetRepository(database))
     context.set('searchRepository', overrides?.searchRepository ?? new D1SearchRepository(database))
     context.set('analyticsRepository', overrides?.analyticsRepository ?? new D1AnalyticsRepository(database, resolvedClock))
-    const seedRepository = overrides?.seedRepository ?? resolveD1SeedRepository(database)
+    const seedRepository = overrides?.seedRepository ?? resolveD1SeedRepository(database, resolvedClock)
     let mediaUsageRepository = overrides?.mediaUsageRepository
     if (!mediaUsageRepository) {
       if (!defaultMediaUsage || defaultMediaUsage.database !== database) {
@@ -192,7 +193,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     }))
     context.set('idGenerator', resolvedIdGenerator)
     const automationRepository = overrides?.automationRepository
-      ?? new D1AutomationRepository(database, privacyService)
+      ?? new D1AutomationRepository(database, privacyService, resolvedClock, resolvedIdGenerator)
 
     context.set('automationRepository', automationRepository)
     // getSeed is set later by seedRegistryMiddleware — capture context by closure so the
@@ -216,7 +217,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     )
     context.set('scheduler', overrides?.scheduler ?? buildScheduler(context))
     context.set('siteSettingsRepository', overrides?.siteSettingsRepository ?? new D1SiteSettingsRepository(database))
-    context.set('demoDataRepository', overrides?.demoDataRepository ?? new D1DemoDataRepository(database))
+    context.set('demoDataRepository', overrides?.demoDataRepository ?? new D1DemoDataRepository(database, resolvedClock))
     context.set('setupChecklistRepository', new D1SetupChecklistRepository(database))
     context.set('seedLayoutRepository', overrides?.seedLayoutRepository ?? new D1SeedLayoutRepository(database, resolvedClock))
     context.set('contentViewRepository', overrides?.contentViewRepository ?? new D1ContentViewRepository(database, resolvedIdGenerator, resolvedClock))

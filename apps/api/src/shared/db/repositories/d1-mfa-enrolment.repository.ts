@@ -26,7 +26,7 @@ function rowToRecord(row: MfaEnrolmentRow): MfaEnrolmentRecord {
 }
 
 function changesOf(result: D1Result): number {
-  return (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+  return result.meta?.changes ?? 0
 }
 
 /** Only place that holds `user_mfa` SQL. Sees ciphertext, never plaintext secrets. */

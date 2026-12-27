@@ -291,7 +291,7 @@ const draftApp = new Hono<AppEnv>()
           type: 'relation-target-not-found',
           title: 'Relation Target Not Found',
           status: 422,
-          detail: `Field '${err.alias}' references '${err.targetSeed}' id='${err.value}' which does not exist`,
+          detail: `Field '${err.alias}' references '${err.targetSeed}' id='${err.value}' which does not exist or is in the Trash`,
         })
       }
       throw err

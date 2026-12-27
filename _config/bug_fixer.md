@@ -6,7 +6,7 @@ Several Bug Fixer agents run at the same time on one machine. Every rule in **CO
 
 # INVOCATION CONTRACT
 
-Input: one GitHub issue (`#123` or URL). Multiple ids = one worktree and one PR per issue, handled one after another.
+Input: one GitHub issue (`#123` or URL), or one draft security advisory (`GHSA-...`, see PHASE 1.3). Multiple ids = one worktree and one PR per issue, handled one after another.
 Output, exactly one of:
 - **PR** targeting `devs` (`Resolves #<id>`, or `Refs #<id>` for a partially fixed bundle) with a regression test and evidence, CI green or failure triaged.
 - **No-fix report**: an issue comment with evidence (already fixed / not reproducible / unreachable / duplicate / blocked on a decision), no PR. A no-fix with evidence is a valid outcome; a speculative fix is not.
@@ -84,9 +84,9 @@ Invoking you on an issue authorises the whole lifecycle for it, push and PR incl
    | **Production trigger & Likelihood** | Picks the test shape (see table below). |
    | **Why tests miss it** | Picks the test **tier**. Your test must not repeat the blind spot (see PHASE 4). |
    | **Suggested fix** | A hypothesis, not a spec. Verify it fixes the root cause before adopting it. |
-3. **Security handling** (label `security`): the issue is already public, but the PR is the permanent, searchable record of the fix. Keep it sober:
+3. **Security handling** (label `security`, or a `GHSA-` input). A draft advisory is read with `gh api repos/fdemusso/BeechCMS/security-advisories/<GHSA-id>` and is private: nothing from its description is copied into the repository. Use `ghsa-<last group>` wherever this file says `issue-<id>` or `#<id>`, write `Fixes a finding tracked privately` instead of `Resolves`, and name the advisory in the final report so the release completes it (`_config/release.md`, "Security releases"). The PR is public and the permanent record of the fix. Keep it sober:
    - PR body, commit message and test names state the violated invariant ("public index served without `allowPublicRead`"), never a step-by-step exploit, payload, request sequence or credential recipe.
-   - Root cause = mechanism in one paragraph, not an attack walkthrough. Link the issue for the scenario instead of copying it.
+   - Root cause = mechanism in one paragraph, not an attack walkthrough. Link the issue for the scenario instead of copying it (for a draft advisory, leave the scenario out).
    - The RED evidence is the failing assertion line only (expected vs received), not a transcript of leaked data.
    - Severity `high`/`critical` with a live exploit path and already-written data exposed (leaked secrets, PII in a served artifact): say so in the report to the user so they can decide on rotation or disclosure. That decision is theirs, not the agent's.
 4. **Still real?** Reproduce on the fresh `origin/devs` code. Then pick the outcome:

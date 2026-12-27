@@ -21,6 +21,6 @@ export function isSubmissionRecordPruneTick(scheduledTimeMs: number): boolean {
  */
 export async function pruneSubmissionRecords(db: D1Database, clock: IClock): Promise<void> {
   const now = clock.nowSeconds()
-  await new D1IdempotencyRepository(db).cleanup(now)
+  await new D1IdempotencyRepository(db, clock).cleanup(now)
   await new D1TimeTrapTokenRepository(db).cleanup(now)
 }

@@ -64,7 +64,7 @@ export class UniqueConflictError extends RepositoryError {
 
 /**
  * Thrown by publishDraft when a non-null relation value points to a missing
- * target row. Mapped to 422 Unprocessable Entity by the API problem-mapper.
+ * or trashed target row. Mapped to 422 Unprocessable Entity by the API problem-mapper.
  */
 export class RelationTargetNotFoundError extends RepositoryError {
   readonly alias: string
@@ -73,7 +73,7 @@ export class RelationTargetNotFoundError extends RepositoryError {
 
   constructor(params: { alias: string; targetSeed: string; value: string }) {
     super(
-      `Relation target not found: field '${params.alias}' references '${params.targetSeed}' id='${params.value}' which does not exist`,
+      `Relation target not found: field '${params.alias}' references '${params.targetSeed}' id='${params.value}' which does not exist or is in the Trash`,
     )
     this.name = 'RelationTargetNotFoundError'
     this.alias = params.alias

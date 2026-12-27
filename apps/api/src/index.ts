@@ -44,32 +44,6 @@ const privacyServiceFor = (env: Env) =>
 
 const app = createBeechApp({ seeds: [], jobs, hooks: semanticSearchHooks })
 
-// // TODO: remove debug log endpoints
-// const globalLogs: any[] = []
-// app.post('/auth/kanban-debug-log', async (c) => {
-//   try {
-//     const body = await c.req.json()
-//     globalLogs.push({
-//       timestamp: new Date().toISOString(),
-//       message: body.message,
-//       data: body.data
-//     })
-//     if (globalLogs.length > 200) globalLogs.shift()
-//     return c.json({ success: true })
-//   } catch (err) {
-//     return c.json({ error: String(err) }, 500)
-//   }
-// })
-// 
-// app.get('/auth/kanban-debug-log', (c) => {
-//   return c.json(globalLogs)
-// })
-// 
-// app.delete('/auth/kanban-debug-log', (c) => {
-//   globalLogs.length = 0
-//   return c.json({ success: true })
-// })
-
 app.get('/', (c) => c.text('Beech API is running'))
 
 export default {
@@ -114,7 +88,7 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const scheduledTime = controller?.scheduledTime ?? Date.now()
+    const scheduledTime = controller?.scheduledTime ?? SystemClock.now()
 
     if (!env.DB) {
       console.warn('[cron] D1 binding missing. Skipping cron automations.')

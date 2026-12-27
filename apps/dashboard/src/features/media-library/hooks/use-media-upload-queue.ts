@@ -9,7 +9,7 @@ import { MEDIA_LIBRARY_QUERY_KEYS } from "../consts/media-library.keys"
 import type { MediaLibraryConstraint, MediaPickedFile } from "../lib/media-picker"
 import { classifyUploadFailure, precheckUpload, type MediaUploadFailure } from "../lib/upload-failure"
 
-export type MediaUploadStatus = "queued" | "uploading" | "done" | "failed"
+type MediaUploadStatus = "queued" | "uploading" | "done" | "failed"
 
 export interface MediaUploadItem {
   readonly id: string
@@ -34,7 +34,7 @@ export interface MediaUploadQueueOptions {
   readonly onUploaded?: (file: MediaPickedFile) => void
 }
 
-export const MEDIA_UPLOAD_CONCURRENCY = 3
+const MEDIA_UPLOAD_CONCURRENCY = 3
 
 interface PendingJob {
   readonly file: File

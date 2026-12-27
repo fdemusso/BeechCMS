@@ -7,14 +7,14 @@ import type { IClock } from '@beechcms/core'
 
 export const LOGIN_CHALLENGE_TTL_SECONDS = 300
 /** JWT `typ` header; verify rejects any other. */
-export const LOGIN_CHALLENGE_TYPE = 'beech-mfa-challenge+jwt'
+const LOGIN_CHALLENGE_TYPE = 'beech-mfa-challenge+jwt'
 /** HKDF `info`: domain-separates the challenge key from the access-token key. */
-export const LOGIN_CHALLENGE_KEY_INFO = 'beech:mfa-login-challenge:v1'
+const LOGIN_CHALLENGE_KEY_INFO = 'beech:mfa-login-challenge:v1'
 
 const CHALLENGE_ALGORITHM = 'HS256' as const
 const CHALLENGE_KEY_BITS = 256
 
-export interface ILoginChallengeService {
+interface ILoginChallengeService {
   /** Proof that the password step passed for `userId`; grants nothing by itself. */
   issue(userId: string): Promise<string>
   /** The user id, or null on ANY failure (expired, tampered, foreign key, wrong type, malformed). Never throws. */

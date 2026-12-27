@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 /** Registered symbol: identical across every bundled copy of this module. */
-export const BEECH_SDK_ERROR_BRAND: unique symbol = Symbol.for('beechcms.sdk.error')
+const BEECH_SDK_ERROR_BRAND: unique symbol = Symbol.for('beechcms.sdk.error')
 
 /** Failure of an SDK call: an API error answer, an unreachable API, or a helper-level refusal. */
 export class BeechSdkError extends Error {

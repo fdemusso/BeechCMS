@@ -16,9 +16,9 @@ export const DEV_SECRET_KEY = 'beech_sk_dev'
 export const PUBLIC_KEY_DEV_SECRET_WARNING =
   '[public-api] refused BEECH_SECRET_KEY: it is the local development value and ENV is not "development". Set a generated key with `wrangler secret put BEECH_SECRET_KEY`.'
 
-export type PublicKeyRole = 'secret' | 'publishable'
+type PublicKeyRole = 'secret' | 'publishable'
 
-export type PublicKeyDenialType =
+type PublicKeyDenialType =
   | 'public-api-not-configured'
   | 'public-api-key-unauthorized'
   | 'public-api-secret-key-required'

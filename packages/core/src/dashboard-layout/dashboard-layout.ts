@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { z } from 'zod'
+import { SystemIdGenerator } from '../common/id-generator.js'
 import type { Seed } from '../engine/types.js'
 import { hasPermission } from '../rbac/evaluate.js'
 import type { EffectivePermissions } from '../rbac/types.js'
@@ -140,7 +141,7 @@ export const dashboardLayoutSchema = z
 // Default dashboard layout generator
 // ---------------------------------------------------------------------------
 
-const defaultIdFactory = (): string => crypto.randomUUID()
+const defaultIdFactory = (): string => SystemIdGenerator.uuid()
 
 /** Structural port of the legacy hardcoded dashboard config into a single
  *  'Overview' page. Widgets fetch their own data: configs carry only the

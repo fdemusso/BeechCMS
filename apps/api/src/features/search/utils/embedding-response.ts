@@ -46,20 +46,17 @@ function extractVector(aiResponse: unknown): Float32Array {
     return aiResponse
   }
 
-  if (Array.isArray((aiResponse as any)?.data)) {
-    const dataField = (aiResponse as any).data as unknown[]
-    const vectorData = Array.isArray(dataField[0])
-      ? (dataField[0] as number[])
-      : (dataField as number[])
-    return new Float32Array(vectorData)
+  const data = (aiResponse as { data?: unknown } | null | undefined)?.data
+  if (Array.isArray(data)) {
+    return new Float32Array(Array.isArray(data[0]) ? data[0] : data)
   }
 
   if (Array.isArray(aiResponse)) {
     return new Float32Array(aiResponse as number[])
   }
 
-  if ((aiResponse as any)?.data instanceof Float32Array) {
-    return (aiResponse as any).data as Float32Array
+  if (data instanceof Float32Array) {
+    return data
   }
 
   throw new Error('[search/embedding-response] Unexpected AI response shape from embedding model')

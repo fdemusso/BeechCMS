@@ -7,6 +7,7 @@ import { renderHook, act } from "@testing-library/react"
 
 import type { ConditionalFormatRule } from "@/lib/conditional-format"
 import { useConditionalFormats } from "@/features/content-toolbar/toolbar-hooks/use-conditional-formats"
+import { buildConditionalRule } from "@/features/content-toolbar/shared"
 import { MAX_CONDITIONS_PER_FILTER } from "@/features/content-toolbar/shared"
 
 const columns = [{ columnId: "status", label: "Stato", type: "select", selectOptions: ["draft"] }] as any
@@ -202,5 +203,32 @@ describe("useConditionalFormats", () => {
     act(() => result.current.addConditionalCondition("r1"))
 
     expect(onConditionalFormatsChange).not.toHaveBeenCalled()
+  })
+
+  it("moves the selection when its rule disappears and closes the editor with the last one", () => {
+    const column = columns[0]
+    const rules = [buildConditionalRule(column, 0), buildConditionalRule(column, 1)]
+    const { result, rerender } = renderHook(
+      ({ input }) =>
+        useConditionalFormats({ viewId: "v1", conditionalFormatsInput: input, formattableColumns: columns }),
+      { initialProps: { input: rules } }
+    )
+    expect(result.current.activeConditionalRuleId).toBe(rules[0].id)
+    act(() => {
+      result.current.setActiveConditionalRuleId(rules[1].id)
+      result.current.setIsConditionalEditorOpen(true)
+    })
+
+    rerender({ input: [rules[0]] })
+    expect(result.current.activeConditionalRuleId).toBe(rules[0].id)
+    expect(result.current.isConditionalEditorOpen).toBe(true)
+
+    rerender({ input: [] })
+    expect(result.current.activeConditionalRuleId).toBeNull()
+    expect(result.current.isConditionalEditorOpen).toBe(false)
+
+    rerender({ input: rules })
+    expect(result.current.activeConditionalRuleId).toBe(rules[0].id)
+    expect(result.current.isConditionalEditorOpen).toBe(false)
   })
 })

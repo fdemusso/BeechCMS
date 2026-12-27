@@ -22,7 +22,7 @@ export const AGENT_INTENT_TTL_SECONDS = 600
 /** Largest request body stored in an intent; above it the request is refused 413. */
 export const MAX_INTENT_BODY_BYTES = 262_144
 
-export const AGENT_INTENT_GATE_ERRORS = {
+const AGENT_INTENT_GATE_ERRORS = {
   BODY_TOO_LARGE: 'intent_body_too_large',
   REPLAY_MISMATCH: 'intent_replay_mismatch',
 } as const

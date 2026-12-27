@@ -32,7 +32,7 @@ export function publicReadCacheControl(maxAge: string | undefined): string {
 /** Response header naming what the edge cache did, for operators and tests. */
 export const CACHE_STATUS_HEADER = 'X-Beech-Cache'
 
-export type PublicReadCacheStatus = 'HIT' | 'MISS' | 'BYPASS' | 'REVALIDATED'
+type PublicReadCacheStatus = 'HIT' | 'MISS' | 'BYPASS' | 'REVALIDATED'
 
 type CacheEntryHeaders = { readonly etag: string; readonly cacheControl: string }
 

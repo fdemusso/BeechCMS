@@ -76,9 +76,13 @@ export function toIntentView(record: AgentIntentRecord): AgentIntentView {
   }
 }
 
-/** Maps a stored intent to its detail shape, which also carries the stored request body. */
-export function toIntentDetailView(record: AgentIntentRecord): AgentIntentDetailView {
-  return { ...toIntentView(record), body: parseOrRaw(record.body) }
+/**
+ * Maps a stored intent to its detail shape, which also carries the stored request body.
+ * The row only turns `expired` when someone tries to decide it, so a read past the deadline reports it here.
+ */
+export function toIntentDetailView(record: AgentIntentRecord, now: number): AgentIntentDetailView {
+  const isExpired = record.status === 'pending' && record.expiresAt <= now
+  return { ...toIntentView(record), status: isExpired ? 'expired' : record.status, body: parseOrRaw(record.body) }
 }
 
 /** Cuts `text` to at most `maxBytes` UTF-8 bytes, dropping any partial trailing character. */

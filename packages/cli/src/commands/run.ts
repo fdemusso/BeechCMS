@@ -9,7 +9,7 @@ import { runScript } from '../lib/script-runner.js'
 import { createApiClientTransport } from '../sdk/api-client-transport.js'
 import type { RunReport } from '../sdk/run-report.js'
 
-export const SCRIPTS_DIR = '.beech/scripts'
+const SCRIPTS_DIR = '.beech/scripts'
 /** Max characters of `result` JSON printed in human mode. */
 export const RUN_CONSOLE_RESULT_LIMIT = 4000
 

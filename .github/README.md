@@ -11,11 +11,7 @@ BeechCMS runs entirely on Cloudflare: Workers for the API, D1 (SQLite at the edg
 **See it running:** [a construction company's website](https://impresa-edile-web.demusso1617.workers.dev). Its blog, photos and content are all managed through BeechCMS, on the free tier. A read-only guest login for the dashboard is in progress, so you will be able to look around the back office too.
 
 > [!NOTE]
-> **Beta, and it holds up.** BeechCMS is solid enough to build on today. I load tested public reads on Cloudflare's free plan with k6: **10 visits a second for 10 minutes gave 0 failed requests out of 24,000, with a p95 of 91 ms.** It stays clean up to 40 visits a second, many times what a small business site sees. [Method and tables](../docs/testing.md).
->
-> It is still in Beta on the way to 1.0, but it is already a good fit for small content sites, such as a blog or a business site with a few editors. Pin a version, keep a D1 export, and update to pick up fixes. Some known security risks are still open, and there is no warranty. Found a security problem? Report it privately through the Security tab of this repository.
->
-> Where the limits are, measured: past 40 visits a second D1 sheds load and public reads answer `503` with `Retry-After`, a write costs about 10 D1 round trips and D1 serialises them, so Beech is built for read-heavy sites, and large catalogues are not measured yet.
+> **Solid enough to build on.** On Cloudflare's free plan, 10 visits a second for 10 minutes gave 0 failed requests out of 24,000 (p95 91 ms), and public reads stay clean up to 40 visits a second ([method and limits](../docs/testing.md)). Beech is built for read-heavy sites and is in Beta on the way to 1.0: pin a version and keep a D1 export.
 
 ## Quick start
 
@@ -142,6 +138,8 @@ const posts = await client
 
 - **Flexible Editorial Views:** Switch effortlessly between Table, drag-and-drop Kanban, and Gallery views, and save them as reusable Saved Views with closed-vocabulary tags.
 - **Bulk Import & Export:** Streamed exports and async chunked import jobs from the dashboard.
+- **Media Library:** Folders, search, usage for every file, and private files behind short-lived signed links.
+- **Entry Templates:** Shared starting points for new entries, usable from the dashboard and by agents.
 - **Edge Media Presets:** On-the-fly image transformations through preset URL builders.
 - **Optimistic Concurrency:** `If-Match` guards on content updates and draft publish prevent lost edits.
 - **Field-Level Localization:** Multilingual content per branch without DDL complexity or duplicate tables.
@@ -156,7 +154,7 @@ Your project holds configuration and nothing else. The engine, the dashboard and
 
 ## Built with
 
-Cloudflare Workers (V8 isolates), Hono v4, D1 (SQLite), R2, React 19 with Vite 7, Tailwind CSS v4 with shadcn/ui, TanStack Query v5, TipTap v3, Zod v4, `jose` JWT with bcryptjs for auth, Turborepo v2 and Vitest v3. Monorepo packages: `@beechcms/core` (Botanical Engine & Schema Manifest DSL), `@beechcms/client` (fluent query builder), `@beechcms/cli`, `@beechcms/mcp`, `@beechcms/forms-react`, `@beechcms/widget-sdk`.
+Cloudflare Workers (V8 isolates), Hono v4, D1 (SQLite), R2, React 19 with Vite 8, Tailwind CSS v4 with shadcn/ui, TanStack Query v5, TipTap v3, Zod v4, `jose` JWT with bcryptjs for auth, Turborepo v2 and Vitest v5. Monorepo packages: `@beechcms/core` (Botanical Engine & Schema Manifest DSL), `@beechcms/client` (fluent query builder), `@beechcms/cli`, `@beechcms/mcp`, `@beechcms/forms-react`, `@beechcms/widget-sdk`, `@beechcms/search-client`.
 
 ## Documentation
 
@@ -170,6 +168,14 @@ Full docs: https://fdemusso.github.io/BeechCMS/
 - [Reference](https://fdemusso.github.io/BeechCMS/reference/): REST API endpoints, MCP server, and configuration details.
 - [System map](https://github.com/fdemusso/BeechCMS/blob/master/_config/SYSTEM_MAP.md): folder structure, dependencies and codebase rules.
 
+## Security
+
+BeechCMS runs a [Coordinated Vulnerability Disclosure](SECURITY.md) process. Report a vulnerability privately with [Report a vulnerability](https://github.com/fdemusso/BeechCMS/security/advisories/new), never in a public issue. Fixes go into the latest release, and published [advisories](https://github.com/fdemusso/BeechCMS/security/advisories) list the affected versions.
+
+## Contributing
+
+Pull requests are welcome and target `devs`: read the [contributing guide](CONTRIBUTING.md) first.
+
 ## Why I built this
 
 In 2025 I lost a €2,000 contract for a React website for a construction company. They needed a blog with photos of new builds and a contact form. WordPress had already burned them once, and every other option meant a dedicated backend, hosting and a managed database. The running costs pushed my quote above what a bigger agency with its own tooling could offer.
@@ -182,7 +188,7 @@ The name came from the beech wood desktop I had just finished building, while I 
 
 | Package | License | Details |
 |---|---|---|
-| `@beechcms/*` (`core`, `client`, `cli`, `mcp`, `widget-sdk`, `forms-react`) | MIT | Free for any use, including commercial |
+| `@beechcms/*` (`core`, `client`, `cli`, `mcp`, `widget-sdk`, `forms-react`, `search-client`) | MIT | Free for any use, including commercial |
 | `apps/api` | BUSL-1.1 | Free for self-hosting; see the Additional Use Grant |
 | `apps/dashboard` | BUSL-1.1 | Free for self-hosting; see the Additional Use Grant |
 

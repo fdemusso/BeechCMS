@@ -36,7 +36,7 @@ interface ActionCardProps {
 export function ActionCard({ index, total, seedBranches, seedSlug, onRemove, onMoveUp, onMoveDown }: ActionCardProps) {
   const { t } = useTranslation()
   const { watch } = useFormContext<AutomationFormValues>()
-  const type = watch(`actions.${index}.type` as any) as string
+  const type = watch(`actions.${index}.type`)
 
   return (
     <Card className={`border-l-4 ${ACTION_BORDER[type] ?? 'border-l-border'}`}>

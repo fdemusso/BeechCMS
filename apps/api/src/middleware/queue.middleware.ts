@@ -5,7 +5,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { createMiddleware } from 'hono/factory'
 import { NoOpQueueService, SystemClock, SystemIdGenerator } from '@beechcms/core'
-import type { IQueueService, JobRegistry, JobContext, QueueMessage } from '@beechcms/core'
+import type { ContentRepository, IQueueService, JobRegistry, JobContext, QueueMessage } from '@beechcms/core'
 import type { AppEnv } from '../types'
 import { CloudflareQueueService } from '../shared/services/queue/cloudflare-queue-service'
 import { InMemoryQueueService } from '../shared/services/queue/in-memory-queue-service'
@@ -26,7 +26,7 @@ export const queueMiddleware = (jobs: JobRegistry = {}, overrides?: QueueOverrid
       const executionContext = context.executionCtx
       scheduleBackgroundTask = executionContext.waitUntil.bind(executionContext)
     } catch {
-      scheduleBackgroundTask = undefined
+      // No execution context outside the Workers runtime.
     }
 
     let queue: IQueueService
@@ -53,10 +53,8 @@ export const queueMiddleware = (jobs: JobRegistry = {}, overrides?: QueueOverrid
     }
 
     context.set('queue', queue)
-    const repository = context.get('repository') as any
-    if (repository && typeof repository.setQueue === 'function') {
-      repository.setQueue(queue)
-    }
+    const repository = context.get('repository') as ContentRepository & { setQueue?: (queue: IQueueService) => void }
+    repository?.setQueue?.(queue)
     await next()
   })
 }

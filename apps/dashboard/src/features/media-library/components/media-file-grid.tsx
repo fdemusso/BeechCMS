@@ -48,7 +48,7 @@ export function useFolderPathLabel() {
     file.folderPath.length === 0 ? t("mediaLibrary.tree.root") : file.folderPath.map((segment) => segment.name).join(" / ")
 }
 
-export function FolderTile({
+function FolderTile({
   folder,
   hasChildren,
   organize,

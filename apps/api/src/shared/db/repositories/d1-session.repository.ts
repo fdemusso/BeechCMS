@@ -70,7 +70,7 @@ export class D1SessionRepository implements ISessionRepository {
       )
       .bind(nowTimestamp, tokenHash, nowTimestamp)
       .run()
-    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    const changes = result.meta?.changes ?? 0
     return changes > 0
   }
 
@@ -100,7 +100,7 @@ export class D1SessionRepository implements ISessionRepository {
       )
       .bind(nowTimestamp, sessionId, userId)
       .run()
-    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    const changes = result.meta?.changes ?? 0
     return changes > 0
   }
 
@@ -124,7 +124,7 @@ export class D1SessionRepository implements ISessionRepository {
       )
       .bind(confirmedUntil, sessionId, userId, nowTimestamp)
       .run()
-    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    const changes = result.meta?.changes ?? 0
     return changes === 1
   }
 }

@@ -11,7 +11,7 @@ import { TriggerSelector } from './trigger-selector'
 import { TriggerConditions } from './trigger-conditions'
 import { CronSchedulerUi } from './cron-scheduler-ui'
 import type { AutomationFormValues } from '../../schema/automation.schema'
-import { DEFAULT_TRIGGER_FORM, TRIGGER_EVENTS } from '../../schema/automation.schema'
+import { DEFAULT_CRON, DEFAULT_TRIGGER_FORM, TRIGGER_EVENTS } from '../../schema/automation.schema'
 import type { AutomationTriggerEvent } from '@beechcms/core'
 
 interface TriggerSectionProps {
@@ -20,7 +20,7 @@ interface TriggerSectionProps {
 
 export function TriggerSection({ seedBranches }: TriggerSectionProps) {
   const { t } = useTranslation()
-  const { watch, setValue, formState: { errors } } = useFormContext<AutomationFormValues>()
+  const { watch, getValues, setValue, formState: { errors } } = useFormContext<AutomationFormValues>()
 
   const { fields, append, remove } = useFieldArray<AutomationFormValues>({
     name: 'triggers',
@@ -38,10 +38,13 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
   }
 
   function handleEventChange(index: number, event: AutomationTriggerEvent) {
-    setValue(`triggers.${index}.event` as any, event, { shouldValidate: true })
+    // The default goes in before the event is validated: a cron trigger without an expression is an error.
     if (event !== 'cron') {
-      setValue(`triggers.${index}.cron` as any, '', { shouldValidate: false })
+      setValue(`triggers.${index}.cron`, '', { shouldValidate: false })
+    } else if (!getValues(`triggers.${index}.cron`)) {
+      setValue(`triggers.${index}.cron`, DEFAULT_CRON, { shouldValidate: false })
     }
+    setValue(`triggers.${index}.event`, event, { shouldValidate: true })
   }
 
   return (
@@ -86,9 +89,9 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
 
               {isCron && <CronSchedulerUi triggerIndex={index} />}
 
-              {(errors.triggers as any)?.[index]?.event && (
+              {errors.triggers?.[index]?.event && (
                 <p className="text-xs text-status-danger-foreground">
-                  {t((errors.triggers as any)[index].event.message ?? '')}
+                  {t(errors.triggers[index].event.message ?? '')}
                 </p>
               )}
             </div>
@@ -109,8 +112,8 @@ export function TriggerSection({ seedBranches }: TriggerSectionProps) {
         </Button>
       )}
 
-      {(errors.triggers as any)?.message && (
-        <p className="mt-1 text-xs text-status-danger-foreground">{t((errors.triggers as any).message)}</p>
+      {errors.triggers?.message && (
+        <p className="mt-1 text-xs text-status-danger-foreground">{t(errors.triggers.message)}</p>
       )}
 
       {hasAnySelected && (hasNonCron || hasCron) && (
