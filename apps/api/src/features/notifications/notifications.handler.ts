@@ -3,8 +3,11 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
+import { GLOBAL_SCOPE, hasPermission, type NotificationScope } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
+import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
+import { filterSeedsByPermission } from '../../shared/rbac/scoped-projection'
 
 const NOTIFICATION_LIST_LIMIT = 50
 
@@ -30,6 +33,13 @@ function matchesIfNoneMatch(headerValue: string | undefined, etagValue: string):
   return headerValue.split(',').some((candidate) => candidate.trim() === '*' || opaqueTag(candidate) === current)
 }
 
+/** A notification quotes entry titles, so a caller sees only those about content types they may read. */
+async function notificationScope(context: Context<{ Bindings: Env; Variables: Variables }>): Promise<NotificationScope> {
+  const effective = await resolveEffectivePermissions(context)
+  if (hasPermission(effective, 'content:read', GLOBAL_SCOPE)) return 'all'
+  return filterSeedsByPermission(context.get('seedRegistry').all(), effective, 'content:read').map((seed) => seed.slug)
+}
+
 /**
  * Notifications Feature Handler.
  *
@@ -50,7 +60,7 @@ const notificationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .get('/notifications', async (context) => {
     try {
-      const notifications = await context.get('notificationRepository').list(NOTIFICATION_LIST_LIMIT)
+      const notifications = await context.get('notificationRepository').list(NOTIFICATION_LIST_LIMIT, await notificationScope(context))
       // `context.json` serialises with the same JSON.stringify, so the tag matches the bytes sent.
       const etagValue = await buildListEtag(NOTIFICATION_LIST_LIMIT, JSON.stringify(notifications))
 
@@ -73,7 +83,7 @@ const notificationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .patch('/notifications/:id/read', async (context) => {
     try {
       const notificationId = context.req.param('id')
-      const found = await context.get('notificationRepository').markRead(notificationId)
+      const found = await context.get('notificationRepository').markRead(notificationId, await notificationScope(context))
       if (!found) return context.json({ error: 'Notification not found' }, 404)
       return context.json({ success: true }, 200)
     } catch (error) {
@@ -87,7 +97,7 @@ const notificationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .patch('/notifications/:id/unread', async (context) => {
     try {
       const notificationId = context.req.param('id')
-      const found = await context.get('notificationRepository').markUnread(notificationId)
+      const found = await context.get('notificationRepository').markUnread(notificationId, await notificationScope(context))
       if (!found) return context.json({ error: 'Notification not found' }, 404)
       return context.json({ success: true }, 200)
     } catch (error) {

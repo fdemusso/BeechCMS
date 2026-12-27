@@ -1852,6 +1852,7 @@
         "seedRequired": "Le Seed est obligatoire",
         "variableNameInvalid": "Le nom de la variable doit être alphanumérique avec des underscores",
         "variableNameReserved": "Ce nom est réservé par le moteur de modèles",
+        "headerValueRequired": "L’URL a changé : saisissez à nouveau la valeur de cet en-tête",
         "webhookHttpsRequired": "Seules les URL HTTPS sont autorisées",
         "webhookPrivateHostBlocked": "Les hôtes privés, loopback et link-local ne sont pas autorisés"
       },
@@ -1892,7 +1893,8 @@
         "placeholder": "Header"
       },
       "webhookHeaderValue": {
-        "placeholder": "Valeur"
+        "placeholder": "Valeur",
+        "stored": "Enregistrée, laissez vide pour la conserver"
       },
       "mailTo": {
         "label": "À",
@@ -2972,6 +2974,7 @@
       "manage_roles": "Gérer les rôles",
       "manage_layout": "Gérer la mise en page du tableau de bord",
       "manage_seeds": "Gérer les types de contenu",
+      "manage_automations": "Gérer les automatisations",
       "media:read": "Lire les médias",
       "media:upload": "Téléverser des médias",
       "media:organize": "Organiser les médias",

@@ -73,7 +73,7 @@ describe('resolveEffectivePermissions', () => {
     const res = await app.request('/resolve')
     const body = await res.json<{ first: any }>()
     expect(body.first.global.sort()).toEqual(
-      ['content:read', 'content:create', 'content:update', 'content:delete', 'manage_users', 'manage_roles', 'manage_layout', 'manage_seeds', 'view_analytics', 'media:read', 'media:upload', 'media:organize', 'media:delete', 'media:delete_any'].sort()
+      ['content:read', 'content:create', 'content:update', 'content:delete', 'manage_users', 'manage_roles', 'manage_layout', 'manage_seeds', 'view_analytics', 'media:read', 'media:upload', 'media:organize', 'media:delete', 'media:delete_any', 'manage_automations'].sort()
     )
   })
 

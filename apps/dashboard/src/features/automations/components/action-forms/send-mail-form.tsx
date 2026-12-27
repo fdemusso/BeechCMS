@@ -16,7 +16,7 @@ export function SendMailForm({ index }: SendMailFormProps) {
   const { t } = useTranslation()
   const baseId = useId()
   const { register, formState: { errors } } = useFormContext<AutomationFormValues>()
-  const actionErrors = (errors.actions as any)?.[index]
+  const actionErrors = errors.actions?.[index]
 
   return (
     <div className="flex flex-col gap-3">
@@ -26,13 +26,13 @@ export function SendMailForm({ index }: SendMailFormProps) {
         </label>
         <Input
           id={`${baseId}-to`}
-          {...register(`actions.${index}.to` as any)}
+          {...register(`actions.${index}.to`)}
           type="email"
           placeholder={t('automations.actions.mailTo.placeholder')}
           className="h-8 text-sm"
         />
         {actionErrors?.to && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.to.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.to.message ?? '')}</p>
         )}
       </div>
 
@@ -42,12 +42,12 @@ export function SendMailForm({ index }: SendMailFormProps) {
         </label>
         <Input
           id={`${baseId}-subject`}
-          {...register(`actions.${index}.subject_template` as any)}
+          {...register(`actions.${index}.subject_template`)}
           placeholder={t('automations.actions.mailSubject.placeholder', { example: '{{title}}' })}
           className="h-8 text-sm"
         />
         {actionErrors?.subject_template && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.subject_template.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.subject_template.message ?? '')}</p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">{t('automations.actions.templateHint', { example: '{{fieldAlias}}' })}</p>
       </div>
@@ -58,13 +58,13 @@ export function SendMailForm({ index }: SendMailFormProps) {
         </label>
         <textarea
           id={`${baseId}-body`}
-          {...register(`actions.${index}.body_template` as any)}
+          {...register(`actions.${index}.body_template`)}
           rows={4}
           placeholder={t('automations.actions.mailBody.placeholder', { example: '{{title}}' })}
           className="w-full rounded-control border border-input bg-background px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         {actionErrors?.body_template && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.body_template.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.body_template.message ?? '')}</p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">{t('automations.actions.templateHint', { example: '{{fieldAlias}}' })}</p>
       </div>

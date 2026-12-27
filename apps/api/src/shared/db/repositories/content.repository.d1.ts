@@ -37,6 +37,8 @@ import {
   serializeForDb,
   resolveClassification,
   hasBlindIndex,
+  isMultiRelation,
+  junctionTableName,
   activeClause,
   activeCondition,
   SystemClock,
@@ -95,7 +97,7 @@ async function prepareBlindIndexOptions(
 
 /** Returns the seed's `relation` branches configured for multiple targets (array-valued, stored in junction tables). */
 function multiRelBranches(seed: Seed): Branch[] {
-  return seed.branches.filter(b => b.type === 'relation' && b.multiple === true)
+  return seed.branches.filter(isMultiRelation)
 }
 
 /** Returns the seed's `relation` branches configured for a single target (stored inline as a column). */
@@ -103,14 +105,28 @@ function singleRelBranches(seed: Seed): Branch[] {
   return seed.branches.filter(b => b.type === 'relation' && !b.multiple)
 }
 
-/** Builds the junction table name for a live (published) multi-relation branch, e.g. `rel_posts_tags`. */
-function jTable(seedSlug: string, branchAlias: string): string {
-  return `rel_${seedSlug}_${branchAlias}`
-}
-
 /** Builds the junction table name for a draft multi-relation branch, e.g. `rel_posts_tags_drafts`. */
 function jDraftTable(seedSlug: string, branchAlias: string): string {
-  return `rel_${seedSlug}_${branchAlias}_drafts`
+  return `${junctionTableName(seedSlug, branchAlias)}_drafts`
+}
+
+/** Aliases a draft explicitly wrote, as recorded in its `_touched_fields` column. */
+function parseTouchedFields(draftRow: Record<string, unknown>): Set<string> {
+  let touchedFields: string[] = []
+  if (typeof draftRow['_touched_fields'] === 'string') {
+    try {
+      touchedFields = JSON.parse(draftRow['_touched_fields'])
+    } catch {
+      // Unreadable: the draft falls back to its non-null columns.
+    }
+  }
+  return new Set(touchedFields)
+}
+
+/** A caller-supplied timestamp (epoch seconds or date string) as epoch seconds, `fallback` when absent. */
+function toEpochSeconds(value: unknown, fallback: number): number {
+  if (value === undefined || value === null) return fallback
+  return typeof value === 'number' ? value : Math.floor(new Date(value as string).getTime() / 1000)
 }
 
 /**
@@ -149,11 +165,6 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return { seed, repository: this, actor, db: this.database, queue: this.queue }
   }
 
-  /** ` AND deleted_at IS NULL` for a soft-delete seed, `''` otherwise. */
-  private activeClause(seed: Seed, mode: TrashedMode = 'active', tableAlias?: string): string {
-    return activeClause(seed, mode, tableAlias)
-  }
-
   private async serializeAndProtect(
     branch: Branch,
     value: unknown
@@ -166,7 +177,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const resolved = resolveClassification(branch)
     if (resolved.storage === 'encrypt') {
       if (isCiphertext(value) || isCiphertext(serialized)) {
-        return { value: String(serialized ?? value), bidx: undefined }
+        return { value: String(serialized) }
       }
       const ciphertext = await this.privacyService.encrypt(String(serialized))
       const bidx = await this.privacyService.hash(String(serialized))
@@ -181,11 +192,37 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
     return { value: serialized }
   }
+
+  /** Protects every branch present in `data`, in seed order. Multi-relations are left out: they have no column. */
+  private protectPresentBranches(
+    seed: Seed,
+    data: Record<string, unknown>,
+  ): Promise<Array<{ branch: Branch; value: string | number | null; bidx?: string }>> {
+    return Promise.all(
+      seed.branches
+        .filter(branch => !isMultiRelation(branch) && Object.hasOwn(data, branch.alias))
+        .map(async branch => ({ branch, ...(await this.serializeAndProtect(branch, data[branch.alias])) })),
+    )
+  }
+
+  /** Decrypts a stored column value when its branch is encrypted, then deserializes it. */
+  private async readColumn(branch: Branch, stored: unknown): Promise<unknown> {
+    if (
+      this.privacyService &&
+      typeof stored === 'string' &&
+      stored !== '' &&
+      resolveClassification(branch).storage === 'encrypt'
+    ) {
+      return deserializeFromDb(branch, await this.privacyService.decrypt(stored))
+    }
+    return deserializeFromDb(branch, stored)
+  }
+
   /**
    * Deserializes a DB row using the Seed's branch definitions.
    * Skips multi-relation branches — their values come from junction tables.
    */
-  private async rowToData(seed: Seed, row: any): Promise<Record<string, any>> {
+  private async rowToData(seed: Seed, row: Record<string, any>): Promise<Record<string, any>> {
     const data: Record<string, any> = {
       id: row.id,
       slug: row.slug,
@@ -202,24 +239,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const branchEntries = await Promise.all(
       seed.branches.map(async (branch) => {
-        if (branch.type === 'relation' && branch.multiple === true) return null
-        if (!Object.hasOwn(row, branch.alias)) return null
-
-        let rawVal = row[branch.alias]
-        const resolved = resolveClassification(branch)
-        if (
-          resolved.storage === 'encrypt' &&
-          this.privacyService &&
-          typeof rawVal === 'string' &&
-          rawVal !== ''
-        ) {
-          rawVal = await this.privacyService.decrypt(rawVal)
-        }
-
-        return {
-          alias: branch.alias,
-          val: deserializeFromDb(branch, rawVal),
-        }
+        if (isMultiRelation(branch) || !Object.hasOwn(row, branch.alias)) return null
+        return { alias: branch.alias, val: await this.readColumn(branch, row[branch.alias]) }
       })
     )
 
@@ -251,7 +272,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const stmts = branches.map(b =>
       this.database
-        .prepare(`SELECT target_id FROM ${jTable(seed.slug, b.alias)} WHERE parent_id = ? ORDER BY position ASC`)
+        .prepare(`SELECT target_id FROM ${junctionTableName(seed.slug, b.alias)} WHERE parent_id = ? ORDER BY position ASC`)
         .bind(entryId),
     )
 
@@ -278,7 +299,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return branches.map(b =>
       this.database
         .prepare(
-          `SELECT parent_id, target_id FROM ${jTable(seed.slug, b.alias)}` +
+          `SELECT parent_id, target_id FROM ${junctionTableName(seed.slug, b.alias)}` +
           ` WHERE parent_id IN (SELECT id FROM (${idQuery.sql}))` +
           ` ORDER BY position ASC`,
         )
@@ -353,7 +374,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         ...relStmts,
       ])
 
-      const contentEntries = await Promise.all((batchResults.results || []).map(row => this.rowToData(seed, row)))
+      const contentEntries = await Promise.all((batchResults.results || []).map(row => this.rowToData(seed, row as Record<string, unknown>)))
       const totalEntriesCount = (totalCountResult.results?.[0] as any)?.total || 0
 
       this.attachMultiRelationRows(branches, relResults, contentEntries)
@@ -373,7 +394,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
       const entryRow = await this.database
-        .prepare(`SELECT * FROM ${tableName} WHERE id = ?${this.activeClause(seed, options?.trashed)} LIMIT 1`)
+        .prepare(`SELECT * FROM ${tableName} WHERE id = ?${activeClause(seed, options?.trashed)} LIMIT 1`)
         .bind(id)
         .first()
 
@@ -399,7 +420,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
       const row = await this.database
-        .prepare(`SELECT 1 FROM ${tableName} WHERE id = ?${this.activeClause(seed, options?.trashed)} LIMIT 1`)
+        .prepare(`SELECT 1 FROM ${tableName} WHERE id = ?${activeClause(seed, options?.trashed)} LIMIT 1`)
         .bind(id)
         .first()
       return row !== null
@@ -417,7 +438,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
       const entryRow = await this.database
-        .prepare(`SELECT * FROM ${tableName} WHERE slug = ?${this.activeClause(seed)} LIMIT 1`)
+        .prepare(`SELECT * FROM ${tableName} WHERE slug = ?${activeClause(seed)} LIMIT 1`)
         .bind(slug)
         .first()
 
@@ -448,13 +469,13 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     if (targetIds.length === 0 || limit <= 0) return []
 
     const branch = seed.branches.find(b => b.alias === branchAlias)
-    if (!branch || branch.type !== 'relation' || branch.multiple !== true) {
+    if (!branch || !isMultiRelation(branch)) {
       throw new RepositoryError(
         `findParentIdsByRelation: '${branchAlias}' is not a multi-relation branch of ${seed.slug}`,
       )
     }
 
-    const table = jTable(seed.slug, branchAlias)
+    const table = junctionTableName(seed.slug, branchAlias)
     const parentTable = this.getTableName(seed.slug)
     const placeholders = targetIds.map(() => '?').join(', ')
     // A trashed parent's junction row must not resolve — otherwise a Public API relation
@@ -464,7 +485,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         `SELECT DISTINCT j.parent_id FROM ${table} j ` +
         `INNER JOIN ${parentTable} p ON p.id = j.parent_id ` +
         `WHERE j.target_id IN (${placeholders})` +
-        this.activeClause(seed, 'active', 'p') +
+        activeClause(seed, 'active', 'p') +
         ` LIMIT ?`,
       )
       .bind(...targetIds, limit)
@@ -485,9 +506,16 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       const tableName = this.getTableName(seed.slug)
 
-      const statusResults = await this.database
-        .prepare(`SELECT status, COUNT(*) as count FROM ${tableName} WHERE 1=1${this.activeClause(seed)} GROUP BY status`)
-        .all()
+      const tagBranches = seed.branches.filter(branch => branch.type === 'tags')
+
+      const [statusResults, ...tagResults] = await this.database.batch<Record<string, unknown>>([
+        this.database
+          .prepare(`SELECT status, COUNT(*) as count FROM ${tableName} WHERE 1=1${activeClause(seed)} GROUP BY status`),
+        ...tagBranches.map(branch =>
+          this.database
+            .prepare(`SELECT DISTINCT value FROM ${tableName}, json_each(${tableName}.${branch.alias}) WHERE value IS NOT NULL${activeClause(seed)}`),
+        ),
+      ])
 
       const statusesCount: Record<string, number> = {}
       for (const statusRow of statusResults.results || []) {
@@ -495,14 +523,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
 
       const tagsByColumn: Record<string, string[]> = {}
-      const tagBranches = seed.branches.filter(branch => branch.type === 'tags')
-
-      for (const branch of tagBranches) {
-        const tagResults = await this.database
-          .prepare(`SELECT DISTINCT value FROM ${tableName}, json_each(${tableName}.${branch.alias}) WHERE value IS NOT NULL${this.activeClause(seed)}`)
-          .all()
-        tagsByColumn[branch.alias] = (tagResults.results || []).map(row => row.value as string)
-      }
+      tagBranches.forEach((branch, i) => {
+        tagsByColumn[branch.alias] = (tagResults[i].results || []).map(row => row.value as string)
+      })
 
       return { statuses: statusesCount, tagsByColumn }
     } catch (error) {
@@ -517,8 +540,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   async existsSlug(seed: Seed, slug: string, excludeId?: string): Promise<boolean> {
     try {
       const tableName = this.getTableName(seed.slug)
-      let sql = `SELECT 1 FROM ${tableName} WHERE slug = ?${this.activeClause(seed)}`
-      const queryBindings: any[] = [slug]
+      let sql = `SELECT 1 FROM ${tableName} WHERE slug = ?${activeClause(seed)}`
+      const queryBindings: unknown[] = [slug]
 
       if (excludeId) {
         sql += ` AND id != ?`
@@ -547,50 +570,43 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const tableName = this.getTableName(seed.slug)
     const columnNames = ['id', 'slug', 'status']
     const placeholders = ['?', '?', '?']
-    const queryBindings: any[] = [id, slug, status]
+    const queryBindings: unknown[] = [id, slug, status]
 
-    const mRelAliases = new Set(multiRelBranches(seed).map(b => b.alias))
+    for (const { branch, value, bidx } of await this.protectPresentBranches(seed, data)) {
+      columnNames.push(branch.alias)
+      placeholders.push('?')
+      queryBindings.push(value)
 
-    const branchEntries = await Promise.all(
-      seed.branches.map(async (branch) => {
-        if (mRelAliases.has(branch.alias)) return null 
-        if (Object.hasOwn(data, branch.alias)) {
-          const protectedResult = await this.serializeAndProtect(branch, data[branch.alias])
-          return { branch, protectedResult }
-        }
-        return null
-      })
-    )
-
-    for (const entry of branchEntries) {
-      if (entry) {
-        const { branch, protectedResult } = entry
-        columnNames.push(branch.alias)
+      if (hasBlindIndex(branch)) {
+        columnNames.push(`${branch.alias}_bidx`)
         placeholders.push('?')
-        queryBindings.push(protectedResult.value)
-
-        if (hasBlindIndex(branch)) {
-          columnNames.push(`${branch.alias}_bidx`)
-          placeholders.push('?')
-          queryBindings.push(protectedResult.bidx ?? null)
-        }
+        queryBindings.push(bidx ?? null)
       }
     }
 
     const nowEpoch = this.clock.nowSeconds()
-    const createdAtVal = Object.hasOwn(data, 'created_at') && data.created_at !== undefined && data.created_at !== null
-      ? (typeof data.created_at === 'number' ? data.created_at : Math.floor(new Date(data.created_at as string).getTime() / 1000))
-      : nowEpoch
-    const updatedAtVal = Object.hasOwn(data, 'updated_at') && data.updated_at !== undefined && data.updated_at !== null
-      ? (typeof data.updated_at === 'number' ? data.updated_at : Math.floor(new Date(data.updated_at as string).getTime() / 1000))
-      : nowEpoch
-
     columnNames.push('created_at', 'updated_at')
     placeholders.push('?', '?')
-    queryBindings.push(createdAtVal, updatedAtVal)
+    queryBindings.push(toEpochSeconds(data.created_at, nowEpoch), toEpochSeconds(data.updated_at, nowEpoch))
 
     const mainSql = `INSERT INTO ${tableName} (${columnNames.join(', ')}) VALUES (${placeholders.join(', ')})`
     return this.database.prepare(mainSql).bind(...queryBindings)
+  }
+
+  /** The statements that create an entry: its main row first, then its junction rows. */
+  private async buildCreateStmts(
+    seed: Seed,
+    id: string,
+    slug: string,
+    status: string,
+    data: Record<string, any>
+  ): Promise<D1PreparedStatement[]> {
+    const stmts = [await this.buildCreateMainStmt(seed, id, slug, status, data)]
+    for (const branch of multiRelBranches(seed)) {
+      const value = data[branch.alias]
+      if (Array.isArray(value)) stmts.push(...this.buildJunctionInserts(seed.slug, id, branch.alias, value))
+    }
+    return stmts
   }
 
   /**
@@ -608,13 +624,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     data: Record<string, any>,
     status?: string,
     ifMatch?: number
-  ): Promise<{ stmt: D1PreparedStatement | null; junctionUpdates: any[] }> {
+  ): Promise<{ stmt: D1PreparedStatement | null; junctionUpdates: Branch[] }> {
     const tableName = this.getTableName(seed.slug)
     const updateClauses: string[] = []
-    const queryBindings: any[] = []
-
-    const mRelBranches = multiRelBranches(seed)
-    const mRelAliases = new Set(mRelBranches.map(b => b.alias))
+    const queryBindings: unknown[] = []
 
     if (status) {
       updateClauses.push('status = ?')
@@ -626,31 +639,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       queryBindings.push(data.slug)
     }
 
-    const branchEntries = await Promise.all(
-      seed.branches.map(async (branch) => {
-        if (mRelAliases.has(branch.alias)) return null
-        if (Object.hasOwn(data, branch.alias)) {
-          const protectedResult = await this.serializeAndProtect(branch, data[branch.alias])
-          return { branch, protectedResult }
-        }
-        return null
-      })
-    )
+    for (const { branch, value, bidx } of await this.protectPresentBranches(seed, data)) {
+      updateClauses.push(`${branch.alias} = ?`)
+      queryBindings.push(value)
 
-    for (const entry of branchEntries) {
-      if (entry) {
-        const { branch, protectedResult } = entry
-        updateClauses.push(`${branch.alias} = ?`)
-        queryBindings.push(protectedResult.value)
-
-        if (hasBlindIndex(branch) && protectedResult.bidx !== undefined) {
-          updateClauses.push(`${branch.alias}_bidx = ?`)
-          queryBindings.push(protectedResult.bidx)
-        }
+      if (hasBlindIndex(branch) && bidx !== undefined) {
+        updateClauses.push(`${branch.alias}_bidx = ?`)
+        queryBindings.push(bidx)
       }
     }
 
-    const junctionUpdates = mRelBranches.filter(b => Object.hasOwn(data, b.alias))
+    const junctionUpdates = multiRelBranches(seed).filter(b => Object.hasOwn(data, b.alias))
 
     if (updateClauses.length === 0 && junctionUpdates.length === 0) {
       return { stmt: null, junctionUpdates: [] }
@@ -698,12 +697,27 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
   /** Builds one `INSERT` per target id into a live multi-relation junction table, preserving array order via `position`. */
   private buildJunctionInserts(seedSlug: string, parentId: string, branchAlias: string, targetIds: string[]): D1PreparedStatement[] {
-    const jt = jTable(seedSlug, branchAlias)
+    const jt = junctionTableName(seedSlug, branchAlias)
     return targetIds.map((targetId, i) =>
       this.database
         .prepare(`INSERT INTO ${jt} (parent_id, target_id, position) VALUES (?, ?, ?)`)
         .bind(parentId, targetId, i),
     )
+  }
+
+  /** Replaces the live junction rows of each branch with the targets `data` carries for it. */
+  private buildJunctionReplacements(
+    seedSlug: string,
+    parentId: string,
+    branches: Branch[],
+    data: Record<string, unknown>,
+  ): D1PreparedStatement[] {
+    return branches.flatMap(branch => [
+      this.database
+        .prepare(`DELETE FROM ${junctionTableName(seedSlug, branch.alias)} WHERE parent_id = ?`)
+        .bind(parentId),
+      ...this.buildJunctionInserts(seedSlug, parentId, branch.alias, (data[branch.alias] ?? []) as string[]),
+    ])
   }
 
   /** Builds one `INSERT` per target id into a draft multi-relation junction table, preserving array order via `position`. */
@@ -717,22 +731,43 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   }
 
   /**
-   * Validates that every relation target referenced by a draft still exists before publish,
+   * Validates that every relation target referenced by a draft still exists, outside the Trash, before publish,
    * for both single-relation columns and multi-relation draft junction rows.
    *
-   * @throws RelationTargetNotFoundError if any referenced target id is missing from its target seed's table.
+   * @throws RelationTargetNotFoundError if any referenced target id is missing from its target seed's table or in the Trash.
    * @returns The multi-relation branches and their resolved (validated) draft target ids,
    *   so the caller can reuse them without re-querying the draft junction tables.
    */
   private async validatePublishDraftRelations(seed: Seed, draftRow: Record<string, unknown>, entryId: string) {
-    for (const branch of singleRelBranches(seed)) {
-      const value = draftRow[branch.alias]
-      if (value == null) continue
-      const exists = await this.database
-        .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
-        .bind(value)
-        .first()
-      if (!exists) {
+    const singles = singleRelBranches(seed).filter(branch => draftRow[branch.alias] != null)
+    const mRelBranches = multiRelBranches(seed)
+    const mRelDraftIds = new Map<string, string[]>()
+
+    // The existence check is correlated to the draft rows instead of binding the ids in an `IN`
+    // list, so a long list never reaches D1's bound-parameter limit.
+    const statements = [
+      ...singles.map(branch =>
+        this.database
+          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? AND deleted_at IS NULL LIMIT 1`)
+          .bind(draftRow[branch.alias]),
+      ),
+      ...mRelBranches.map(branch =>
+        this.database
+          .prepare(
+            `SELECT d.target_id, EXISTS(SELECT 1 FROM content_${branch.targetSeed} t WHERE t.id = d.target_id AND t.deleted_at IS NULL) AS found` +
+            ` FROM ${jDraftTable(seed.slug, branch.alias)} d WHERE d.entry_id = ? ORDER BY d.position ASC`,
+          )
+          .bind(entryId),
+      ),
+    ]
+    if (statements.length === 0) return { mRelBranches, mRelDraftIds }
+
+    const results = await this.database.batch<Record<string, unknown>>(statements)
+
+    // Results are read in branch order, then list order: that decides which missing target is reported.
+    for (const [i, branch] of singles.entries()) {
+      if (results[i].results.length === 0) {
+        const value = draftRow[branch.alias]
         throw new RelationTargetNotFoundError({
           alias: branch.alias,
           targetSeed: branch.targetSeed!,
@@ -741,31 +776,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
     }
 
-    const mRelBranches = multiRelBranches(seed)
-    const mRelDraftIds = new Map<string, string[]>()
-
-    for (const branch of mRelBranches) {
-      const jdt = jDraftTable(seed.slug, branch.alias)
-      const rows = await this.database
-        .prepare(`SELECT target_id FROM ${jdt} WHERE entry_id = ? ORDER BY position ASC`)
-        .bind(entryId)
-        .all()
-      const targetIds = (rows.results ?? []).map((r: any) => String(r.target_id))
-
-      for (const targetId of targetIds) {
-        const exists = await this.database
-          .prepare(`SELECT 1 FROM content_${branch.targetSeed} WHERE id = ? LIMIT 1`)
-          .bind(targetId)
-          .first()
-        if (!exists) {
-          throw new RelationTargetNotFoundError({
-            alias: branch.alias,
-            targetSeed: branch.targetSeed!,
-            value: targetId,
-          })
-        }
+    for (const [i, branch] of mRelBranches.entries()) {
+      const rows = results[singles.length + i].results
+      const missing = rows.find(row => !row.found)
+      if (missing) {
+        throw new RelationTargetNotFoundError({
+          alias: branch.alias,
+          targetSeed: branch.targetSeed!,
+          value: String(missing.target_id),
+        })
       }
-      mRelDraftIds.set(branch.alias, targetIds)
+      mRelDraftIds.set(branch.alias, rows.map(row => String(row.target_id)))
     }
 
     return { mRelBranches, mRelDraftIds }
@@ -782,7 +803,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * (trashed/missing id) can never commit a junction write for it — see #467.
    */
   private getBulkArrayUpdateStmts(seed: Seed, tableName: string, id: string, alias: string, update: BulkFieldUpdate): D1PreparedStatement[] {
-    const jt = jTable(seed.slug, alias)
+    const jt = junctionTableName(seed.slug, alias)
     const stmts: D1PreparedStatement[] = []
     const liveCondition = activeCondition(seed, 'active')
     const existsGuard = liveCondition ? `EXISTS (SELECT 1 FROM ${tableName} WHERE id = ? AND ${liveCondition})` : ''
@@ -858,7 +879,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     stmts.unshift(
       this.database
         // A bulk edit must never resurrect or mutate a trashed row.
-        .prepare(`UPDATE ${tableName} SET ${setClauses.join(', ')} WHERE id = ?${this.activeClause(seed)}`)
+        .prepare(`UPDATE ${tableName} SET ${setClauses.join(', ')} WHERE id = ?${activeClause(seed)}`)
         .bind(...setBindings, id),
     )
 
@@ -866,39 +887,6 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     if ((results[0].meta?.changes ?? 0) === 0) {
       throw new Error('not-found')
     }
-  }
-
-  /**
-   * Sequentially applies a bulk field update to each id in `chunk`, isolating per-id
-   * failures (not-found, FK violation, or other error) into the `failed` list rather than
-   * aborting the whole chunk.
-   */
-  private async processBulkUpdateChunk(
-    seed: Seed,
-    chunk: string[],
-    fields: Record<string, BulkFieldUpdate>,
-    tableName: string
-  ): Promise<{ updated: number; failed: Array<{ id: string; reason: string }> }> {
-    let updated = 0
-    const failed: Array<{ id: string; reason: string }> = []
-    
-    for (const id of chunk) {
-      try {
-        await this.processBulkUpdateSingle(seed, id, fields, tableName)
-        updated++
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        if (msg === 'not-found') {
-          failed.push({ id, reason: 'not-found' })
-        } else {
-          const isFk = /FOREIGN KEY constraint failed/i.test(msg)
-          const mapped = this.mapError(err, `bulkUpdate(${seed.slug}, ${id})`)
-          if (mapped instanceof UniqueConflictError) failed.push({ id, reason: `unique-conflict:${mapped.field}` })
-          else failed.push({ id, reason: isFk ? `relation-target-not-found:${id}` : `error:${msg}` })
-        }
-      }
-    }
-    return { updated, failed }
   }
 
   /**
@@ -929,15 +917,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         throw new SlugConflictError(`Slug "${slug}" already exists for ${seed.slug}`)
       }
 
-      const batchStmts: D1PreparedStatement[] = [
-        await this.buildCreateMainStmt(seed, id, slug, status, payload),
-      ]
-
-      for (const branch of multiRelBranches(seed)) {
-        const value = payload[branch.alias]
-        if (!Array.isArray(value) || value.length === 0) continue
-        batchStmts.push(...this.buildJunctionInserts(seed.slug, id, branch.alias, value))
-      }
+      const batchStmts = await this.buildCreateStmts(seed, id, slug, status, payload)
 
       if (batchStmts.length === 1) {
         await batchStmts[0].run()
@@ -982,25 +962,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     try {
-      let existing: Record<string, any> | null = null
-      try {
-        existing = await this.findById(seed, id)
-      } catch {
-        existing = null
-      }
+      // Best effort: without the stored row every field is written, and a missing entry surfaces below.
+      const existing = await this.findById(seed, id).catch(() => null)
 
       let payloadToUpdate = payload
       if (existing) {
         payloadToUpdate = {}
         for (const [key, val] of Object.entries(payload)) {
           if (Object.hasOwn(existing, key)) {
-            const existingVal = existing[key]
-            if (isCiphertext(val) && val === existingVal) {
-              continue
-            }
-            if (JSON.stringify(val) === JSON.stringify(existingVal)) {
-              continue
-            }
+            if (JSON.stringify(val) === JSON.stringify(existing[key])) continue
           }
           payloadToUpdate[key] = val
         }
@@ -1013,12 +983,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       const batchStmts: D1PreparedStatement[] = []
       if (stmt) batchStmts.push(stmt)
 
-      for (const branch of junctionUpdates) {
-        const jt = jTable(seed.slug, branch.alias)
-        const value = (payload[branch.alias] ?? []) as string[]
-        const deleteStmt = this.database.prepare(`DELETE FROM ${jt} WHERE parent_id = ?`).bind(id)
-        batchStmts.push(deleteStmt, ...this.buildJunctionInserts(seed.slug, id, branch.alias, value))
-      }
+      batchStmts.push(...this.buildJunctionReplacements(seed.slug, id, junctionUpdates, payload))
 
       if (batchStmts.length === 1) {
         const updateResult = await batchStmts[0].run()
@@ -1151,7 +1116,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     try {
       // Trashed-only by default; 'any' lets reconciliation re-erase a row a DB restore made live.
       const entryRow = await this.database
-        .prepare(`SELECT * FROM ${tableName} WHERE id = ?${this.activeClause(seed, options?.trashed ?? 'trashed')}`)
+        .prepare(`SELECT * FROM ${tableName} WHERE id = ?${activeClause(seed, options?.trashed ?? 'trashed')}`)
         .bind(id)
         .first()
 
@@ -1250,6 +1215,28 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return (results ?? []).map(r => r.id)
   }
 
+  /** Conditional `UPDATE` that adds a signed delta to a numeric field, bounded by `min`/`max` on the new value. */
+  private buildMutateFieldStmt(
+    seed: Seed,
+    id: string,
+    fieldName: string,
+    operation: { type: 'increment' | 'decrement'; value: number },
+    bounds: { min?: number; max?: number } | undefined,
+    caller: string,
+  ): D1PreparedStatement {
+    const branch = seed.branches.find(b => b.alias === fieldName)
+    if (!branch || branch.type !== 'number') {
+      throw new RepositoryError(`${caller}: '${fieldName}' non e un campo numerico di ${seed.slug}`)
+    }
+
+    const delta = operation.type === 'increment' ? operation.value : -operation.value
+    let sql = `UPDATE ${this.getTableName(seed.slug)} SET ${fieldName} = ${fieldName} + ?, updated_at = (unixepoch()) WHERE id = ?`
+    const params: Array<string | number> = [delta, id]
+    if (bounds?.min !== undefined) { sql += ` AND ${fieldName} + ? >= ?`; params.push(delta, bounds.min) }
+    if (bounds?.max !== undefined) { sql += ` AND ${fieldName} + ? <= ?`; params.push(delta, bounds.max) }
+    return this.database.prepare(sql).bind(...params)
+  }
+
   /**
    * Atomically increments/decrements a numeric field in a single conditional `UPDATE`
    * (guarded by optional `min`/`max` bounds evaluated against the new value), avoiding
@@ -1266,25 +1253,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     options?: { min?: number; max?: number }
   ): Promise<{ newValue: number }> {
     try {
-      const branch = seed.branches.find(b => b.alias === fieldName)
-      if (!branch || branch.type !== 'number') {
-        throw new RepositoryError(`mutateField: '${fieldName}' non e un campo numerico di ${seed.slug}`)
-      }
-
-      const delta = operation.type === 'increment' ? operation.value : -operation.value
-      const table = this.getTableName(seed.slug)
-
-      let sql = `UPDATE ${table} SET ${fieldName} = ${fieldName} + ?, updated_at = (unixepoch()) WHERE id = ?`
-      const params: any[] = [delta, id]
-      if (options?.min !== undefined) { sql += ` AND ${fieldName} + ? >= ?`; params.push(delta, options.min) }
-      if (options?.max !== undefined) { sql += ` AND ${fieldName} + ? <= ?`; params.push(delta, options.max) }
-
-      const result = await this.database.prepare(sql).bind(...params).run()
+      const result = await this.buildMutateFieldStmt(seed, id, fieldName, operation, options, 'mutateField').run()
       if (result.meta.changes === 0) {
         throw new RepositoryError(`Operazione atomica fallita: record non trovato o limite superato per ${fieldName}`)
       }
 
-      const updated = await this.database.prepare(`SELECT ${fieldName} AS v FROM ${table} WHERE id = ?`).bind(id).first<{ v: number }>()
+      const updated = await this.database.prepare(`SELECT ${fieldName} AS v FROM ${this.getTableName(seed.slug)} WHERE id = ?`).bind(id).first<{ v: number }>()
       return { newValue: updated!.v }
     } catch (error) {
       if (error instanceof RepositoryError) throw error
@@ -1308,33 +1282,13 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       for (const op of operations) {
         if (op.kind === 'create') {
-          stmts.push(await this.buildCreateMainStmt(op.seed, op.id, op.slug, op.status, op.data))
-          for (const branch of multiRelBranches(op.seed)) {
-            const value = op.data[branch.alias]
-            if (!Array.isArray(value) || value.length === 0) continue
-            stmts.push(...this.buildJunctionInserts(op.seed.slug, op.id, branch.alias, value))
-          }
+          stmts.push(...await this.buildCreateStmts(op.seed, op.id, op.slug, op.status, op.data))
         } else if (op.kind === 'update') {
           const { stmt, junctionUpdates } = await this.buildUpdateMainStmt(op.seed, op.id, op.data, op.status)
           if (stmt) stmts.push(stmt)
-          for (const branch of junctionUpdates) {
-            const jt = jTable(op.seed.slug, branch.alias)
-            const value = (op.data[branch.alias] ?? []) as string[]
-            stmts.push(this.database.prepare(`DELETE FROM ${jt} WHERE parent_id = ?`).bind(op.id))
-            stmts.push(...this.buildJunctionInserts(op.seed.slug, op.id, branch.alias, value))
-          }
+          stmts.push(...this.buildJunctionReplacements(op.seed.slug, op.id, junctionUpdates, op.data))
         } else if (op.kind === 'mutateField') {
-          const branch = op.seed.branches.find(b => b.alias === op.fieldName)
-          if (!branch || branch.type !== 'number') {
-            throw new RepositoryError(`runBatch: '${op.fieldName}' non e un campo numerico di ${op.seed.slug}`)
-          }
-          const delta = op.operation.type === 'increment' ? op.operation.value : -op.operation.value
-          const table = this.getTableName(op.seed.slug)
-          let sql = `UPDATE ${table} SET ${op.fieldName} = ${op.fieldName} + ?, updated_at = (unixepoch()) WHERE id = ?`
-          const params: any[] = [delta, op.id]
-          if (op.options?.min !== undefined) { sql += ` AND ${op.fieldName} + ? >= ?`; params.push(delta, op.options.min) }
-          if (op.options?.max !== undefined) { sql += ` AND ${op.fieldName} + ? <= ?`; params.push(delta, op.options.max) }
-          stmts.push(this.database.prepare(sql).bind(...params))
+          stmts.push(this.buildMutateFieldStmt(op.seed, op.id, op.fieldName, op.operation, op.options, 'runBatch'))
         }
       }
 
@@ -1379,46 +1333,24 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       const draftTableName = this.getTableName(seed.slug, true)
       const liveTableName = this.getTableName(seed.slug)
-      const mRelBranches = multiRelBranches(seed)
-      const mRelAliases = new Set(mRelBranches.map(b => b.alias))
-
-      const thisCallTouched: string[] = []
-      for (const branch of seed.branches) {
-        if (Object.hasOwn(data, branch.alias)) {
-          thisCallTouched.push(branch.alias)
-        }
-      }
+      const thisCallTouched = seed.branches.map(b => b.alias).filter(alias => Object.hasOwn(data, alias))
 
       const columnNames = ['entry_id']
       const placeholders = ['?']
-      const queryBindings: any[] = [entryId]
+      const queryBindings: unknown[] = [entryId]
       const updateClauses: string[] = []
 
-      const branchEntries = await Promise.all(
-        seed.branches.map(async (branch) => {
-          if (mRelAliases.has(branch.alias)) return null
-          if (Object.hasOwn(data, branch.alias)) {
-            const protectedResult = await this.serializeAndProtect(branch, data[branch.alias])
-            return { branch, protectedResult }
-          }
-          return null
-        })
-      )
+      for (const { branch, value, bidx } of await this.protectPresentBranches(seed, data)) {
+        columnNames.push(branch.alias)
+        placeholders.push('?')
+        queryBindings.push(value)
+        updateClauses.push(`${branch.alias} = EXCLUDED.${branch.alias}`)
 
-      for (const entry of branchEntries) {
-        if (entry) {
-          const { branch, protectedResult } = entry
-          columnNames.push(branch.alias)
+        if (hasBlindIndex(branch)) {
+          columnNames.push(`${branch.alias}_bidx`)
           placeholders.push('?')
-          queryBindings.push(protectedResult.value)
-          updateClauses.push(`${branch.alias} = EXCLUDED.${branch.alias}`)
-
-          if (hasBlindIndex(branch)) {
-            columnNames.push(`${branch.alias}_bidx`)
-            placeholders.push('?')
-            queryBindings.push(protectedResult.bidx ?? null)
-            updateClauses.push(`${branch.alias}_bidx = EXCLUDED.${branch.alias}_bidx`)
-          }
+          queryBindings.push(bidx ?? null)
+          updateClauses.push(`${branch.alias}_bidx = EXCLUDED.${branch.alias}_bidx`)
         }
       }
 
@@ -1459,7 +1391,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         ON CONFLICT(entry_id) DO UPDATE SET ${updateClauses.join(', ')}${conflictGuard}
       `
 
-      const junctionUpdates = mRelBranches.filter(b => Object.hasOwn(data, b.alias))
+      const junctionUpdates = multiRelBranches(seed).filter(b => Object.hasOwn(data, b.alias))
 
       if (junctionUpdates.length === 0) {
         const result = await this.database.prepare(sql).bind(...bindings).run()
@@ -1478,14 +1410,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         const value = (data[branch.alias] ?? []) as string[]
         batchStmts.push(
           this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId),
+          ...this.buildDraftJunctionInserts(seed.slug, entryId, branch.alias, value),
         )
-        for (let i = 0; i < value.length; i++) {
-          batchStmts.push(
-            this.database
-              .prepare(`INSERT INTO ${jdt} (entry_id, target_id, position) VALUES (?, ?, ?)`)
-              .bind(entryId, value[i], i),
-          )
-        }
       }
 
       const results = await this.database.batch(batchStmts)
@@ -1533,40 +1459,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       if (!draftRow) return null
 
       const mRelBranches = multiRelBranches(seed)
-      const mRelAliases = new Set(mRelBranches.map(b => b.alias))
-
-      let touchedFields: string[] = []
-      if (draftRow && typeof draftRow['_touched_fields'] === 'string') {
-        try {
-          touchedFields = JSON.parse(draftRow['_touched_fields'])
-        } catch {}
-      }
-      const touchedSet = new Set(touchedFields)
+      const touchedSet = parseTouchedFields(draftRow)
 
       const draftData: Record<string, any> = {}
 
       const draftEntries = await Promise.all(
         seed.branches.map(async (branch) => {
-          if (mRelAliases.has(branch.alias)) return null
+          if (isMultiRelation(branch)) return null
 
-          const isTouched = touchedSet.has(branch.alias)
-          const rawRowVal = draftRow[branch.alias]
-
-          if (!isTouched && rawRowVal === null) return null
-
-          let rawVal = rawRowVal
-          const resolved = resolveClassification(branch)
-          if (
-            resolved.storage === 'encrypt' &&
-            this.privacyService &&
-            typeof rawVal === 'string' &&
-            rawVal !== ''
-          ) {
-            rawVal = await this.privacyService.decrypt(rawVal)
-          }
-
-          const val = rawVal !== null ? deserializeFromDb(branch, rawVal) : null
-          return { alias: branch.alias, val }
+          const stored = draftRow[branch.alias]
+          if (stored === null) return touchedSet.has(branch.alias) ? { alias: branch.alias, val: null } : null
+          return { alias: branch.alias, val: await this.readColumn(branch, stored) }
         })
       )
 
@@ -1587,11 +1490,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         for (let i = 0; i < mRelBranches.length; i++) {
           const alias = mRelBranches[i].alias
           const ids = (results[i].results ?? []).map((r: any) => r.target_id as string)
-          if (touchedSet.has(alias)) {
-            draftData[alias] = ids
-          } else if (ids.length > 0) {
-            draftData[alias] = ids
-          }
+          if (touchedSet.has(alias) || ids.length > 0) draftData[alias] = ids
         }
       }
 
@@ -1625,7 +1524,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * A no-op if `seed.allowDrafts` is false.
    *
    * @throws EntryNotFoundError if no draft row exists for `entryId`.
-   * @throws RelationTargetNotFoundError if any relation the draft references no longer exists.
+   * @throws RelationTargetNotFoundError if any relation the draft references no longer exists or is in the Trash.
    * @throws DraftConflictError if the live row was written after the draft captured
    *   `live_snapshot_at`. A NULL snapshot (legacy draft, or a draft table that predates the column)
    *   disables the check.
@@ -1659,13 +1558,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         return
       }
 
-      let touchedFields: string[] = []
-      if (draftRow && typeof draftRow['_touched_fields'] === 'string') {
-        try {
-          touchedFields = JSON.parse(draftRow['_touched_fields'])
-        } catch {}
-      }
-      const touchedSet = new Set(touchedFields)
+      const touchedSet = parseTouchedFields(draftRow)
 
       const { mRelBranches, mRelDraftIds } = await this.validatePublishDraftRelations(seed, draftRow, entryId)
 
@@ -1706,16 +1599,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         })
       }
 
-      const mRelAliases = new Set(mRelBranches.map(b => b.alias))
       const updateClauses: string[] = []
-      const queryBindings: any[] = []
+      const queryBindings: unknown[] = []
 
       for (const branch of seed.branches) {
-        if (mRelAliases.has(branch.alias)) continue
-        if (touchedSet.has(branch.alias)) {
-          updateClauses.push(`${branch.alias} = ?`)
-          queryBindings.push(draftRow[branch.alias])
-        } else if (draftRow[branch.alias] !== null) {
+        if (isMultiRelation(branch)) continue
+        if (touchedSet.has(branch.alias) || draftRow[branch.alias] !== null) {
           updateClauses.push(`${branch.alias} = ?`)
           queryBindings.push(draftRow[branch.alias])
         }
@@ -1735,7 +1624,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       for (const branch of mRelBranches) {
         const jdt = jDraftTable(seed.slug, branch.alias)
         if (touchedSet.has(branch.alias)) {
-          const lt = jTable(seed.slug, branch.alias)
+          const lt = junctionTableName(seed.slug, branch.alias)
           const targetIds = mRelDraftIds.get(branch.alias) ?? []
 
           batchStmts.push(
@@ -1760,25 +1649,31 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   }
 
   /**
-   * Applies the same set of field updates across many entries, chunked at 50 ids per batch
-   * to bound per-call payload size. Per-id failures are collected rather than aborting the
-   * whole operation — see {@link processBulkUpdateSingle} for failure classification.
+   * Applies the same set of field updates to each entry in turn. Per-id failures (not found, broken
+   * relation target, unique conflict, anything else) are collected rather than aborting the operation.
    */
   async bulkUpdate(
     seed: Seed,
     ids: string[],
     fields: Record<string, BulkFieldUpdate>,
   ): Promise<{ updated: number; failed: Array<{ id: string; reason: string }> }> {
-    const CHUNK = 50
     const tableName = this.getTableName(seed.slug)
     let updated = 0
     const failed: Array<{ id: string; reason: string }> = []
 
-    for (let offset = 0; offset < ids.length; offset += CHUNK) {
-      const chunk = ids.slice(offset, offset + CHUNK)
-      const res = await this.processBulkUpdateChunk(seed, chunk, fields, tableName)
-      updated += res.updated
-      failed.push(...res.failed)
+    for (const id of ids) {
+      try {
+        await this.processBulkUpdateSingle(seed, id, fields, tableName)
+        updated++
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        const mapped = this.mapError(err, `bulkUpdate(${seed.slug}, ${id})`)
+        let reason = `error:${msg}`
+        if (msg === 'not-found') reason = 'not-found'
+        else if (mapped instanceof UniqueConflictError) reason = `unique-conflict:${mapped.field}`
+        else if (/FOREIGN KEY constraint failed/i.test(msg)) reason = `relation-target-not-found:${id}`
+        failed.push({ id, reason })
+      }
     }
 
     return { updated, failed }
@@ -1833,7 +1728,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         const draftTable = `content_${seed.slug}_drafts`
         const liveTable = `content_${seed.slug}`
         const titleCol = seed.displayNameAlias
-        const isScalar = seed.branches.some(b => b.alias === titleCol && !(b.type === 'relation' && b.multiple === true))
+        const isScalar = seed.branches.some(b => b.alias === titleCol && !isMultiRelation(b))
         const titleExpr = isScalar
           ? `COALESCE(d.${titleCol}, l.${titleCol}, l.slug, d.entry_id, l.id)`
           : `COALESCE(l.slug, d.entry_id, l.id)`
@@ -1930,17 +1825,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       let mainStmtIndex = -1
 
       if (patch) {
-        const { stmt, junctionUpdates } = await this.buildUpdateMainStmt(seed, id, patch as Record<string, any>, undefined, ctx.ifMatch)
+        const { stmt, junctionUpdates } = await this.buildUpdateMainStmt(seed, id, patch, undefined, ctx.ifMatch)
         if (stmt) {
           mainStmtIndex = stmts.length
           stmts.push(stmt)
         }
-        for (const branch of junctionUpdates) {
-          const jt = jTable(seed.slug, branch.alias)
-          const value = ((patch as Record<string, any>)[branch.alias] ?? []) as string[]
-          stmts.push(this.database.prepare(`DELETE FROM ${jt} WHERE parent_id = ?`).bind(id))
-          stmts.push(...this.buildJunctionInserts(seed.slug, id, branch.alias, value))
-        }
+        stmts.push(...this.buildJunctionReplacements(seed.slug, id, junctionUpdates, patch))
       }
 
       stmts.push(

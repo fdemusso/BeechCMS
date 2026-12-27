@@ -40,6 +40,7 @@ function makeDb() {
 const fixtureRow = {
   id: 'abc',
   seed_slug: 'posts',
+  concealed_access: true,
   name: 'test',
   enabled: 1,
   triggers: JSON.stringify([{ event: 'create' }]),
@@ -60,6 +61,7 @@ describe('D1AutomationRepository.create', () => {
     }
     await repo.create({
       seed_slug: 'posts',
+      concealed_access: true,
       name: 'test',
       triggers: [{ event: 'create' }],
       trigger_conditions: whenNode,
@@ -81,6 +83,7 @@ describe('D1AutomationRepository.create', () => {
     const repo = new D1AutomationRepository(db)
     await repo.create({
       seed_slug: 'posts',
+      concealed_access: true,
       name: 'test',
       triggers: [{ event: 'create' }],
       trigger_conditions: null,

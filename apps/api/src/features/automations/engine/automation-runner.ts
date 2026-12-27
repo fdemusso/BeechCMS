@@ -13,6 +13,7 @@ import type {
 } from '@beechcms/core'
 import { resolveAutomationContext, withVariables } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
+import { mayRun } from './automation-access'
 import { executeAction } from '../executors/index'
 import { evaluateWhen } from '../filters/when-evaluator'
 
@@ -37,6 +38,7 @@ export class AutomationRunner implements IAutomationRunner {
     const automations = await this.deps.automationRepository.findActive(seedSlug, event)
 
     for (const automation of automations) {
+      if (!mayRun(automation, this.deps.getSeed)) continue
       const resolved = await resolveAutomationContext(automation, entry, [entry], {
         repository: this.deps.contentRepository,
         getSeed: this.deps.getSeed,

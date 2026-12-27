@@ -50,7 +50,7 @@ From there a request takes one of these paths:
 
 | Threat | Defense in code |
 | :--- | :--- |
-| Password guessing | Dual-key token bucket before any database read: per IP (10, refill 1 every 5 s) and per account (5, refill 1 every 10 s). Malformed bodies still charge the IP bucket. |
+| Password guessing | Dual-key token bucket before any database read: per IP (10, refill 1 every 5 s) and per account (5, refill 1 every 10 s). Malformed bodies still charge the IP bucket. Behind it, a durable window of 10 checks per account per 15 minutes in D1, shared by every Worker instance ([details](/reference/security-stack#password-attempt-window)). |
 | Account enumeration | Same `401 Invalid credentials` for unknown user, wrong password and inactive account; bcrypt runs against `DUMMY_PASSWORD_HASH` when the user does not exist, so timing matches. |
 | Second-factor guessing | Separate stricter IP and account buckets, plus a durable window of 5 checks per account per 15 minutes stored in D1 (`user_mfa`), shared by every Worker instance. Each refusal is the same generic `401`. |
 | Token theft | Access JWT lives 15 minutes, in memory only. Refresh token is opaque, stored as SHA-256, sent as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/auth`. |
@@ -60,7 +60,7 @@ From there a request takes one of these paths:
 
 **Open gaps**
 
-- **Per-instance limiters.** Only the IP login bucket can be backed by the Cloudflare `LOGIN_RATE_LIMITER` binding. The **account** bucket (`loginAccount`), and the MFA IP and account buckets, are in-memory token buckets per Worker isolate (`middleware/rate-limit.middleware.ts`). A distributed guesser that lands on many isolates gets several times the nominal budget. The MFA durable window caps the second factor; the password has no durable equivalent. Configure the `LOGIN_RATE_LIMITER` binding in production and consider a durable per-account lockout.
+- **Per-instance limiters.** Only the IP login bucket can be backed by the Cloudflare `LOGIN_RATE_LIMITER` binding. The other buckets are in memory per Worker isolate (`middleware/rate-limit.middleware.ts`), so a distributed guesser gets more than their nominal budget. The bounds that hold everywhere are the durable per-account windows: 10 password checks and 5 code checks per 15 minutes. Configure the `LOGIN_RATE_LIMITER` binding in production.
 - **No password strength rule** beyond 8 to 128 characters and 72 UTF-8 bytes. Encourage operators to turn on [two-factor authentication](/manage/two-factor-authentication) for every account with `manage_users` or `manage_seeds`.
 
 ### 2. First-run setup
@@ -157,20 +157,20 @@ Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema
 
 ### 9. Media serving
 
-`GET /api/media/:key` (`features/upload/index.ts`, `serveMediaHandler`). **Anonymous. Rating: High** for any instance that stores private files.
+`GET /api/media/:key` (`features/upload/index.ts`, `serveMediaHandler`). **Anonymous. Rating: Medium.**
 
 | Threat | Defense in code |
 | :--- | :--- |
 | Path traversal | The key is decoded, stripped of `..` and leading slashes and limited to `[a-zA-Z0-9._-/]`. |
 | Serving unconfirmed or rejected uploads | `media_objects` is the allowlist: an object with no row answers `404` before any R2 read. |
+| Reading a private file | A file is public only while a public field of a published entry references it. Every other file answers `404` without a valid HMAC grant (`kid`, `exp`, `sig`), minted only by the authenticated API. See [Who can read a file](/features/media-engine#who-can-read-a-file). |
+| Cached copies of a file that was deleted or made private | With `CF_ZONE_ID` and `CF_API_TOKEN` set, the file and its variants are purged from Cloudflare through a durable queue with retries. |
 | Stored XSS through uploads | SVG, `text/*`, XML, XHTML and JavaScript are forced to `application/octet-stream` with `Content-Disposition: attachment`; every response carries `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. |
 
 **Open gaps**
 
-- **Every media file is public to anyone holding its URL.** There is no authentication on this route and no link between a file and the classification of the field that references it, so a file attached to a `restricted` or confidential field is as public as a blog image. Keys are `<unix-time>-<8 hex>-<filename>`, which makes guessing impractical but turns every leaked URL (an email, a log, a browser history) into permanent access.
-- **Deletion does not reach caches.** Responses are `Cache-Control: public, max-age=31536000, immutable`. After a file is deleted, copies in the Cloudflare cache, in a CDN behind `MEDIA_CDN_URL` and in browsers can keep serving it. Purge the cache by URL when a deletion matters.
-
-Until private media exists, do not store identity documents, contracts or other personal files in the media library or in `file` fields.
+- **A grant is a bearer link.** Whoever holds the signed URL of a private file can open it until it expires: 15 to 30 minutes from the API, 24 hours in a webhook or an email.
+- **Some copies outlive a deletion.** The automatic purge needs `CF_ZONE_ID` and `CF_API_TOKEN` and reaches Cloudflare only. Copies in browsers and in other CDNs stay for up to a year. Files left by older releases need the [one-time sweep](/features/media-engine#sweeping-files-with-no-record).
 
 ### 10. Dashboard uploads
 
@@ -194,12 +194,14 @@ The Upstash signature is verified against the current and next signing keys befo
 
 ### 12. Outbound webhooks and automations
 
-Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with automation permissions. **Rating: Low.**
+Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with `manage_automations`. **Rating: Low.**
 
 | Threat | Defense in code |
 | :--- | :--- |
 | SSRF to internal hosts | Outside `development`, the URL must be `https:` and its hostname must not be private (`isPrivateHost`), checked right before the request. Redirects are not followed. 8-second timeout. |
 | Forged deliveries to the receiver | When `WEBHOOK_SECRET` is set, the body is signed in `X-BeechCMS-Signature`; without it a warning is logged once and deliveries are unsigned. |
+| An automation doing more than its author may | Create and update require the author's own rights on every content type the automation reads or writes, and `manage_seeds` to read a hidden or masked field; the field rule is checked again at each run. |
+| Header credentials read back | Header values are encrypted at rest and never returned; a stored value is kept only for the same URL. |
 | Template injection into the body | Interpolated values are JSON-escaped. |
 
 **Residual risk.** The host check works on the hostname, not on the resolved address, so a public name that resolves to a private address is not caught. On Cloudflare Workers private networks are not reachable by default, which limits the impact. Set `WEBHOOK_SECRET` in production.
@@ -224,14 +226,12 @@ The gaps above, in one list. None is a known exploited vulnerability; each is a 
 
 | # | Finding | Surface | Rating | Suggested fix |
 | :--- | :--- | :--- | :--- | :--- |
-| 1 | First visitor of a fresh deploy becomes Super Admin ([#1112](https://github.com/fdemusso/BeechCMS/issues/1112)) | [Setup](#_2-first-run-setup) | High | Setup token from `wrangler secret`, or document "complete setup before going public" |
-| 2 | Media files are public by URL whatever the field classification ([#1114](https://github.com/fdemusso/BeechCMS/issues/1114)) | [Media serving](#_9-media-serving) | High | Private media served through presigned URLs for files referenced by `restricted` or confidential fields |
-| 3 | Deleted media stays in caches for up to a year ([#1114](https://github.com/fdemusso/BeechCMS/issues/1114), [#895](https://github.com/fdemusso/BeechCMS/issues/895)) | [Media serving](#_9-media-serving) | Medium | Purge by URL on delete when a cache purge token is configured |
-| 4 | Account-level login, MFA IP, OAuth token and invitation limiters are per isolate ([#1115](https://github.com/fdemusso/BeechCMS/issues/1115)) | [Login](#_1-login-and-session) | Medium | Durable per-account counter, as the MFA window already does |
-| 5 | Antivirus is a hash lookup that runs after save and does not quarantine; dashboard uploads are not scanned ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Scan before the entry is visible, or mark it quarantined until clean |
-| 6 | Dashboard CSP allows inline scripts | [Dashboard](#_14-dashboard-spa) | Medium | Nonce-based CSP, explicit `connect-src` |
-| 7 | Form origin check passes requests without `Origin`/`Referer` | [Forms](#_7-public-form-submissions) | Low | Document as advisory; offer Turnstile |
-| 8 | Webhook host check is name-based | [Outbound webhooks](#_12-outbound-webhooks-and-automations) | Low | Accept as residual on Workers |
+| 1 | Copies of deleted media can stay in browsers and in CDNs other than Cloudflare for up to a year | [Media serving](#_9-media-serving) | Low | Accept as residual; keep files that must be revocable private |
+| 2 | The IP buckets for login and second factor, and the OAuth token and invitation limiters, are per isolate; only the per-account password and code windows hold everywhere | [Login](#_1-login-and-session) | Low | Configure `LOGIN_RATE_LIMITER`; accept the rest as residual |
+| 3 | Antivirus is a hash lookup that runs after save and does not quarantine; dashboard uploads are not scanned ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Scan before the entry is visible, or mark it quarantined until clean |
+| 4 | Dashboard CSP allows inline scripts | [Dashboard](#_14-dashboard-spa) | Medium | Nonce-based CSP, explicit `connect-src` |
+| 5 | Form origin check passes requests without `Origin`/`Referer` | [Forms](#_7-public-form-submissions) | Low | Document as advisory; offer Turnstile |
+| 6 | Webhook host check is name-based | [Outbound webhooks](#_12-outbound-webhooks-and-automations) | Low | Accept as residual on Workers |
 
 ---
 
@@ -244,6 +244,6 @@ Operator checklist, in addition to [Environments](/manage/environments):
 - [ ] `CORS_ORIGINS` and `APP_URL` set to the real origins
 - [ ] Rate limiter bindings configured: `LOGIN_RATE_LIMITER`, `REFRESH_RATE_LIMITER`, `FORGOT_PASSWORD_RATE_LIMITER`, `RESET_PASSWORD_RATE_LIMITER`, `SETUP_RATE_LIMITER`, `PUBLIC_READ_RATE_LIMITER`, `PUBLIC_WRITE_RATE_LIMITER`
 - [ ] Two-factor authentication on every administrator account
-- [ ] No private files in the media library or in `file` fields
+- [ ] `CF_ZONE_ID` and `CF_API_TOKEN` set, so deleted and private files leave the Cloudflare cache
 - [ ] Every seed with public read, add or edit reviewed field by field for `classification` and `policies.public`
 - [ ] Penetration test run by an authorised third party against a staging copy, with every finding closed or accepted in writing

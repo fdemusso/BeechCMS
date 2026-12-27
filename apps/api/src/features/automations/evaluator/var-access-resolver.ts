@@ -7,6 +7,11 @@ import { rematerializeSubset } from '../executors/set-variable.executor'
 import { getOwn } from '../engine/automation-runner.utils'
 import { numericValue } from './numeric'
 
+/** Property read on a value of unknown shape; `undefined` for null and undefined. */
+function readProperty(value: unknown, key: string): unknown {
+  return (value as Record<string, unknown> | null | undefined)?.[key]
+}
+
 type VarAccessParsed = Extract<ParsedKey, { kind: 'var_access' }>
 
 function toNumeric(v: unknown): number {
@@ -56,7 +61,7 @@ function filterItems(
 
 function getItems(value: unknown): Array<Record<string, unknown>> | null {
   if (!value || typeof value !== 'object') return null
-  const items = (value as any)['_items']
+  const items = readProperty(value, '_items')
   return Array.isArray(items) ? items : null
 }
 
@@ -93,7 +98,7 @@ export function resolveVarAccess(
     if (step.type === 'nav') {
       // Nav moves us from a collection to a single record.
       // Conditions are a guard on that record, NOT a pre-filter on _items.
-      const record = (current as any)?.[step.nav] as Record<string, unknown> | null | undefined
+      const record = readProperty(current, step.nav) as Record<string, unknown> | null | undefined
       if (!record) { current = null; continue }
       // Apply conditions to the single record (post-filter)
       if (conditions.length > 0 && !applyConditions(record, conditions)) return undefined
@@ -109,14 +114,9 @@ export function resolveVarAccess(
         const filtered = filterItems(items, conditions)
         current = rematerializeSubset(current, filtered)
       }
-      if (step.op === 'count') {
-        current = (current as any)?.['count']
-      } else if (step.field) {
-        const sub = (current as any)?.[step.op]
-        current = typeof sub === 'object' && sub !== null ? getOwn(sub, step.field) : sub
-      } else {
-        current = (current as any)?.[step.op]
-      }
+      const aggregate = readProperty(current, step.op)
+      const isPerField = step.op !== 'count' && step.field && typeof aggregate === 'object' && aggregate !== null
+      current = isPerField ? getOwn(aggregate, step.field!) : aggregate
       // Conditions consumed by filtering _items
       return current
     }

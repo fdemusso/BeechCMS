@@ -10,6 +10,7 @@ import { checkPublicOperation, isPubliclyExposed } from '../validation/access-po
 import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, uniqueConflictProblem } from '../errors/problem-details'
 import { slugify } from '../utils/slug-utils'
 import { sanitizePublicPayload } from '../validation/sanitize'
+import { visibleLabels } from '../../shared/policies/query-policies'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
 import { negotiatePublicLanguage } from '../localization/public-language'
 import { toFlatPublicEntry } from '../query/entry-projection'
@@ -238,7 +239,7 @@ export async function publicEditHandler(context: PublicCtx) {
     const mergedIssues = mergedCompositeIssues(seed, entry, updateData, localeConfig)
     if (mergedIssues.length > 0) return validationFailed(context, mergedIssues)
     if (slugResult.value.slugRequested) {
-      (updateData as any).slug = slugResult.value.nextSlug
+      updateData.slug = slugResult.value.nextSlug
     }
 
     // Read-modify-write against `entry`: guard with the version merged against so a concurrent write
@@ -252,13 +253,13 @@ export async function publicEditHandler(context: PublicCtx) {
       title: `${seed.label}: Update`,
       message: `The entry "${slugResult.value.nextSlug}" has been modified via the public API.`,
       type: 'info',
+      seedSlug,
     })
 
     const updatedEntry = { ...entry, ...updateData, ...(statusResult.value ? { status: statusResult.value } : {}) }
     const displayEntry = resolveLocalizedFields(seed, updatedEntry, localeConfig)
-    const safeTitle = Object.hasOwn(displayEntry, 'title') ? displayEntry.title : undefined
-    const safeName = Object.hasOwn(displayEntry, 'name') ? displayEntry.name : undefined
-    const title = String(safeTitle || safeName || slugResult.value.nextSlug)
+    const labels = visibleLabels(seed, displayEntry)
+    const title = String(labels.title || labels.name || slugResult.value.nextSlug)
 
     context.get('activityLogger').log({
       action: 'update',

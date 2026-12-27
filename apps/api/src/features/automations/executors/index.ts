@@ -23,7 +23,6 @@ export interface ActionContext {
   grantMedia?: DeliveryMediaGrantor
   context: ResolvedContext
   variables: Record<string, unknown>
-  // TODO Sprint 8: context will also power evaluateWhen() for per-action when-guards
 }
 
 export async function executeAction(action: AutomationAction, ctx: ActionContext): Promise<void> {

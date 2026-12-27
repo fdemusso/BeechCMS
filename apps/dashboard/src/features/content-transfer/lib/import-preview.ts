@@ -5,7 +5,7 @@
 import { CsvRowReader, LineReader, parseNdjsonLine } from "@beechcms/core"
 import type { Seed, TransferFormat } from "@beechcms/core"
 
-export const PREVIEW_ROWS = 5
+const PREVIEW_ROWS = 5
 /** Enough for the first rows of any sensible file, without reading a large one into memory. */
 export const PREVIEW_BYTES = 64 * 1024
 

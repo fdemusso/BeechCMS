@@ -15,6 +15,7 @@ function makeAutomation(overrides: Partial<Automation>): Automation {
     triggers: [{ event: 'create' }],
     trigger_conditions: null,
     actions: [],
+    concealed_access: true,
     created_at: 0,
     updated_at: 0,
     ...overrides,

@@ -206,12 +206,12 @@ export function rejectManifestOwned(context: AppContext, record: SeedRecord) {
  * @param logDetails - Operation details for the audit log.
  * @returns `null` on success, or a 422 Unprocessable Entity Problem Details Response on DDL execution failure.
  */
-export async function applyDestructiveSeedDef(context: AppContext, slug: string, updatedDef: Seed, stmts: string[], logDetails: any) {
+export async function applyDestructiveSeedDef(context: AppContext, slug: string, updatedDef: Seed, stmts: string[], logDetails: Record<string, unknown>) {
   const repo = context.get('seedRepository')
   const expectedVersion = await repo.getRegistryVersion()
 
   const activeSeeds = await repo.listActive()
-  const candidateSet = [...activeSeeds.filter((s: any) => s.slug !== slug), updatedDef]
+  const candidateSet = [...activeSeeds.filter(s => s.slug !== slug), updatedDef]
   const fatalIssues = validateSeedDefinitions(candidateSet).filter(i => i.fatal && i.slug === slug)
   if (fatalIssues.length > 0) {
     return publicProblem(context, {

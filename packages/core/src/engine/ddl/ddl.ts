@@ -22,6 +22,12 @@ export function hasBlindIndex(branch: Branch): boolean {
 }
 
 
+/** Whether the branch is a many-to-many relation: stored in a junction table, with no column of its own. */
+export function isMultiRelation(branch: Branch): boolean {
+  return branch.type === 'relation' && branch.multiple === true
+}
+
+
 /**
  * SQL type mapping definition for branch types.
  */
@@ -144,8 +150,7 @@ const DEFAULT_ON_DELETE_RULE: NonNullable<Branch['onDelete']> = 'SET NULL'
  * @returns The foreign key SQL clause, or an empty string.
  */
 function buildForeignKeyClause(branch: Branch): string {
-  if (branch.type !== 'relation') return ''
-  if (branch.multiple === true) return ''
+  if (branch.type !== 'relation' || isMultiRelation(branch)) return ''
   if (!branch.targetSeed) {
     throw new Error(
       `Branch "${branch.alias}" is of type 'relation' but has no targetSeed`,
@@ -175,7 +180,7 @@ export function generateCreateTable(seed: Seed): string {
   ]
 
   for (const branch of seed.branches) {
-    if (branch.type === 'relation' && branch.multiple === true) continue
+    if (isMultiRelation(branch)) continue
     const { sqlType } = BRANCH_TYPE_SQL[branch.type]
     let col = `  ${branch.alias}  ${sqlType}`
     if (branch.requiredOnCreate) col += ' NOT NULL'
@@ -215,7 +220,7 @@ export function generateDraftTable(seed: Seed): string | null {
   ]
 
   for (const branch of seed.branches) {
-    if (branch.type === 'relation' && branch.multiple === true) continue
+    if (isMultiRelation(branch)) continue
     const { sqlType } = BRANCH_TYPE_SQL[branch.type]
     let col = `  ${branch.alias}  ${sqlType}`
     if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
@@ -271,7 +276,7 @@ export function generateAddDraftSnapshotColumn(seed: Seed): string {
  * Single source for both index creation and column teardown.
  */
 function branchIndexes(seed: Seed, branch: Branch): { name: string; column: string }[] {
-  if (branch.type === 'relation' && branch.multiple === true) return []
+  if (isMultiRelation(branch)) return []
   const isRelation = branch.type === 'relation'
   if (!isRelation && !resolvePolicies(branch).filter) return []
   const indexes: { name: string; column: string }[] = []
@@ -295,7 +300,7 @@ function uniqueIndexName(seed: Seed, alias: string): string {
 
 /** Whether the branch has a column that carries a unique index. */
 export function isUniqueBranch(branch: Branch): boolean {
-  return branch.policies?.unique === true && !(branch.type === 'relation' && branch.multiple === true)
+  return branch.policies?.unique === true && !isMultiRelation(branch)
 }
 
 /** The column uniqueness is checked on: ciphertext is random, so an encrypted field uses its blind index. */
@@ -328,21 +333,26 @@ export function generateUniqueDuplicateCount(seed: Seed, branch: Branch): string
 }
 
 
+/** Drops the full-text search triggers and table of a seed. */
+function generateDropFts(seed: Seed): string[] {
+  return [
+    `DROP TRIGGER IF EXISTS fts_${seed.slug}_insert;`,
+    `DROP TRIGGER IF EXISTS fts_${seed.slug}_update;`,
+    `DROP TRIGGER IF EXISTS fts_${seed.slug}_delete;`,
+    `DROP TABLE IF EXISTS ${ftsTableName(seed)};`,
+  ]
+}
+
+
 /**
  * Statements that detach a column from everything SQLite refuses to drop it from:
  * its indexes and, for searchable branches, the FTS table + triggers (rebuilt by `planFtsRebuild`).
  */
 function generateColumnTeardown(seed: Seed, branch: Branch): string[] {
-  const slug = seed.slug
   const stmts = branchIndexes(seed, branch).map(i => `DROP INDEX IF EXISTS ${i.name};`)
   if (isUniqueBranch(branch)) stmts.push(generateDropUniqueIndex(seed, branch.alias))
   if (indexableSearchBranches(seed).some(b => b.alias === branch.alias)) {
-    stmts.push(
-      `DROP TRIGGER IF EXISTS fts_${slug}_insert;`,
-      `DROP TRIGGER IF EXISTS fts_${slug}_update;`,
-      `DROP TRIGGER IF EXISTS fts_${slug}_delete;`,
-      `DROP TABLE IF EXISTS ${ftsTableName(seed)};`,
-    )
+    stmts.push(...generateDropFts(seed))
   }
   return stmts
 }
@@ -491,7 +501,7 @@ export interface SchemaColumn {
 export function getExpectedColumns(seed: Seed): SchemaColumn[] {
   const branchCols: SchemaColumn[] = []
   for (const b of seed.branches) {
-    if (b.type === 'relation' && b.multiple === true) continue
+    if (isMultiRelation(b)) continue
     branchCols.push({
       name:    b.alias,
       sqlType: BRANCH_TYPE_SQL[b.type].sqlType,
@@ -542,7 +552,7 @@ export function junctionTableName(seedSlug: string, branchAlias: string): string
  * @returns The CREATE TABLE SQL statement.
  */
 export function generateJunctionTable(seed: Seed, branch: Branch): string {
-  if (branch.type !== 'relation' || branch.multiple !== true) {
+  if (!isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is not a multi-relation`)
   }
   if (!branch.targetSeed) {
@@ -588,7 +598,7 @@ export function generateJunctionIndexes(seed: Seed, branch: Branch): string[] {
  */
 export function generateJunctionDraftTable(seed: Seed, branch: Branch): string | null {
   if (!seed.allowDrafts) return null
-  if (branch.type !== 'relation' || branch.multiple !== true) return null
+  if (!isMultiRelation(branch)) return null
   const table = `${junctionTableName(seed.slug, branch.alias)}_drafts`
   const mainDraftTable = `content_${seed.slug}_drafts`
   return [
@@ -613,7 +623,7 @@ export function generateDropTable(seed: Seed): string[] {
   const stmts: string[] = []
 
   for (const branch of seed.branches) {
-    if (branch.type !== 'relation' || branch.multiple !== true) continue
+    if (!isMultiRelation(branch)) continue
     const jt = junctionTableName(seed.slug, branch.alias)
     stmts.push(`DROP TABLE IF EXISTS ${jt}_drafts;`)
     stmts.push(`DROP TABLE IF EXISTS ${jt};`)
@@ -624,11 +634,7 @@ export function generateDropTable(seed: Seed): string[] {
   }
 
   if (indexableSearchBranches(seed).length > 0) {
-    const slug = seed.slug
-    stmts.push(`DROP TRIGGER IF EXISTS fts_${slug}_insert;`)
-    stmts.push(`DROP TRIGGER IF EXISTS fts_${slug}_update;`)
-    stmts.push(`DROP TRIGGER IF EXISTS fts_${slug}_delete;`)
-    stmts.push(`DROP TABLE IF EXISTS ${ftsTableName(seed)};`)
+    stmts.push(...generateDropFts(seed))
     stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
   }
 
@@ -648,7 +654,7 @@ export function generateDropTable(seed: Seed): string[] {
 export function generateDropColumn(seed: Seed, alias: string): string[] {
   const branch = seed.branches.find(b => b.alias === alias)
 
-  if (branch && branch.type === 'relation' && branch.multiple === true) {
+  if (branch && isMultiRelation(branch)) {
     const jt = junctionTableName(seed.slug, alias)
     return [
       `DROP TABLE IF EXISTS ${jt}_drafts;`,
@@ -698,7 +704,7 @@ export function generateDropOrphanColumn(seed: Seed, column: string, inDraftTabl
 export function generateRenameColumn(seed: Seed, from: string, to: string): string[] {
   const branch = seed.branches.find(b => b.alias === from)
 
-  if (branch && branch.type === 'relation' && branch.multiple === true) {
+  if (branch && isMultiRelation(branch)) {
     const oldJt = junctionTableName(seed.slug, from)
     const newJt = junctionTableName(seed.slug, to)
     const stmts = [`ALTER TABLE ${oldJt} RENAME TO ${newJt};`]
@@ -731,7 +737,7 @@ export function generateRenameColumn(seed: Seed, from: string, to: string): stri
  * @returns An array of SQL statements.
  */
 export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
-  if (branch.type === 'relation' && branch.multiple === true) {
+  if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
   const { sqlType } = BRANCH_TYPE_SQL[branch.type]
@@ -770,7 +776,7 @@ export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
  * @returns An array of SQL statements, each yielding a single `count` column.
  */
 export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch): string[] {
-  if (branch.type === 'relation' && branch.multiple === true) {
+  if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
   const { sqlType } = BRANCH_TYPE_SQL[branch.type]

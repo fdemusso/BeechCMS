@@ -4,7 +4,7 @@
 import type { Seed } from '../types.js'
 import { isValidRetentionDays, MAX_RETENTION_DAYS } from '../../content/retention.js'
 import { AUTOMATION_RESERVED_WORDS } from '../../automations/automations-grammar-words.js'
-import { SYSTEM_COLUMNS } from '../ddl/ddl.js'
+import { isMultiRelation, SYSTEM_COLUMNS } from '../ddl/ddl.js'
 import { LOCALIZABLE_BRANCH_TYPES } from '../localization/localization.js'
 import { resolveClassification } from '../privacy/policies.js'
 import { sortSeedsByDependencies } from './seed-registry.js'
@@ -111,7 +111,7 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
   for (const seed of seeds) {
     const messages: string[] = []
     for (const branch of seed.branches) {
-      if (branch.type === 'relation' && branch.multiple === true && branch.onDelete === 'SET NULL') {
+      if (isMultiRelation(branch) && branch.onDelete === 'SET NULL') {
         messages.push(
           `Branch '${branch.alias}': multi-relations cannot use ON DELETE SET NULL. ` +
           `Use 'CASCADE' or 'RESTRICT'.`,
@@ -127,7 +127,7 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
     for (const seed of seeds) {
       const messages: string[] = []
       for (const branch of seed.branches) {
-        if (branch.type !== 'relation' || branch.multiple !== true) continue
+        if (!isMultiRelation(branch)) continue
         const name = `rel_${seed.slug}_${branch.alias}`
         if (name.length > 256) {
           messages.push(`Junction table name '${name}' exceeds 256 characters (${name.length})`)

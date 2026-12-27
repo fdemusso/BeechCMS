@@ -54,7 +54,7 @@ export const PLAN_TTL_MS = 10 * 60 * 1000 // strict 10-minute TTL
 const PLAN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Plan directory. Overridable so tests never touch the real home directory. */
-export function planStoreDir(): string {
+function planStoreDir(): string {
   return process.env.BEECH_PLAN_STORE ?? join(homedir(), '.beechcms', 'mcp-plans')
 }
 

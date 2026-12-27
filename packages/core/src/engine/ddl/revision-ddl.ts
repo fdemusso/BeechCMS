@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { Seed } from '../types.js'
-import { junctionTableName, tableName } from './ddl.js'
+import { isMultiRelation, junctionTableName, tableName } from './ddl.js'
 
 /** One row per scope; `revision` only ever grows, so a recreated seed can never reuse an old cache key. */
 export const CONTENT_REVISION_TABLE = 'content_revisions'
@@ -65,7 +65,7 @@ function triggersOn(table: string, scope: string): string[] {
 
 function multiRelationTables(seed: Seed): string[] {
   return seed.branches
-    .filter((branch) => branch.type === 'relation' && branch.multiple === true)
+    .filter(isMultiRelation)
     .map((branch) => junctionTableName(seed.slug, branch.alias))
 }
 

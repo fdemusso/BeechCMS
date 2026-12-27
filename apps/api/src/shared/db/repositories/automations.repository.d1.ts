@@ -2,14 +2,19 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type {
   IAutomationRepository,
+  IClock,
+  IIdGenerator,
+  IPrivacyService,
   Automation,
   AutomationAction,
   AutomationTrigger,
   AutomationTriggerEvent,
   CreateAutomationInput,
   UpdateAutomationInput,
+  WebhookHeaderValue,
   WhenNode,
 } from '@beechcms/core'
 
@@ -21,12 +26,67 @@ interface AutomationRow {
   triggers: string
   trigger_conditions: string | null
   actions: string
+  concealed_access: number
   created_at: number
   updated_at: number
 }
 
+/** Applies `convert` to every webhook header value of the actions. */
+async function mapHeaderValues(
+  actions: AutomationAction[],
+  convert: (value: WebhookHeaderValue) => Promise<WebhookHeaderValue>,
+): Promise<AutomationAction[]> {
+  return Promise.all(actions.map(async (action) => {
+    if (action.type !== 'webhook' || !action.headers) return action
+    const entries = Object.entries(action.headers).map(async ([name, value]) => [name, await convert(value)] as const)
+    return { ...action, headers: Object.fromEntries(await Promise.all(entries)) }
+  }))
+}
+
 export class D1AutomationRepository implements IAutomationRepository {
-  constructor(private readonly db: D1Database) {}
+  constructor(
+    private readonly db: D1Database,
+    private readonly privacyService: IPrivacyService = new UnconfiguredPrivacyService(),
+    private readonly clock: IClock = SystemClock,
+    private readonly idGenerator: IIdGenerator = SystemIdGenerator,
+  ) {}
+
+  private sealHeaders(actions: AutomationAction[]): Promise<AutomationAction[]> {
+    return mapHeaderValues(actions, async (value) =>
+      typeof value === 'string' ? { sealed: await this.privacyService.encrypt(value) } : value)
+  }
+
+  /** A value that cannot be decrypted stays sealed: its webhook fails when it runs, the other automations do not. */
+  private async openHeaders(automation: Automation): Promise<Automation> {
+    const actions = await mapHeaderValues(automation.actions, async (value) => {
+      if (typeof value === 'string') return value
+      try {
+        return await this.privacyService.decrypt(value.sealed)
+      } catch {
+        return value
+      }
+    })
+    return { ...automation, actions }
+  }
+
+  /** Seals the header values stored in clear text before they were encrypted at rest. Needs the privacy key. */
+  async sealStoredHeaders(): Promise<void> {
+    const { results } = await this.db
+      .prepare(
+        `SELECT DISTINCT a.id, a.actions
+           FROM automations a, json_each(a.actions) action, json_each(action.value, '$.headers') header
+          WHERE header.type = 'text'`,
+      )
+      .all<Pick<AutomationRow, 'id' | 'actions'>>()
+    for (const row of results ?? []) {
+      const sealed = await this.sealHeaders(JSON.parse(row.actions) as AutomationAction[])
+      // Compared with what was read, so an edit made in between is not overwritten; the next run picks it up.
+      await this.db
+        .prepare('UPDATE automations SET actions = ? WHERE id = ? AND actions = ?')
+        .bind(JSON.stringify(sealed), row.id, row.actions)
+        .run()
+    }
+  }
 
   async findActive(seedSlug: string, event: AutomationTriggerEvent): Promise<Automation[]> {
     const result = seedSlug === '*'
@@ -44,7 +104,7 @@ export class D1AutomationRepository implements IAutomationRepository {
           )
           .bind(seedSlug, event)
           .all<AutomationRow>()
-    return (result.results ?? []).map(rowToAutomation)
+    return Promise.all((result.results ?? []).map((row) => this.openHeaders(rowToAutomation(row))))
   }
 
   async list(seedSlug: string): Promise<Automation[]> {
@@ -64,13 +124,13 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async create(input: CreateAutomationInput): Promise<string> {
-    const id = crypto.randomUUID()
-    const now = Math.floor(Date.now() / 1000)
+    const id = this.idGenerator.uuid()
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(
         `INSERT INTO automations
-           (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, created_at, updated_at)
-         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+           (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, concealed_access, created_at, updated_at)
+         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -78,7 +138,8 @@ export class D1AutomationRepository implements IAutomationRepository {
         input.name,
         JSON.stringify(input.triggers),
         input.trigger_conditions ? JSON.stringify(input.trigger_conditions) : null,
-        JSON.stringify(input.actions),
+        JSON.stringify(await this.sealHeaders(input.actions)),
+        input.concealed_access ? 1 : 0,
         now,
         now,
       )
@@ -87,7 +148,7 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async update(id: string, input: UpdateAutomationInput): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     const fields: string[] = []
     const values: unknown[] = []
 
@@ -101,7 +162,8 @@ export class D1AutomationRepository implements IAutomationRepository {
             ? null
             : JSON.stringify(input.trigger_conditions)
           : undefined,
-      actions: input.actions !== undefined ? JSON.stringify(input.actions) : undefined,
+      actions: input.actions !== undefined ? JSON.stringify(await this.sealHeaders(input.actions)) : undefined,
+      concealed_access: input.concealed_access === undefined ? undefined : Number(input.concealed_access),
     }
 
     for (const [column, value] of Object.entries(map)) {
@@ -121,7 +183,7 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async toggle(id: string, enabled: boolean): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(`UPDATE automations SET enabled = ?, updated_at = ? WHERE id = ?`)
       .bind(enabled ? 1 : 0, now, id)
@@ -144,6 +206,7 @@ function rowToAutomation(row: AutomationRow): Automation {
       ? (JSON.parse(row.trigger_conditions) as WhenNode)
       : null,
     actions: JSON.parse(row.actions) as AutomationAction[],
+    concealed_access: row.concealed_access === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
   }

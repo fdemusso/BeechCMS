@@ -6,6 +6,7 @@ import * as React from 'react'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useFormContext, useFieldArray, Controller } from 'react-hook-form'
+import { resolvePolicies } from '@beechcms/core'
 import { Plus, Trash2 } from '@/components/icons'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -21,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useSchema } from '@/features/shared'
-import type { AutomationFormValues } from '../../schema/automation.schema'
+import type { AutomationFormValues, ActionFormItem } from '../../schema/automation.schema'
 
 interface WebhookFormProps {
   index: number
@@ -31,21 +32,24 @@ interface WebhookFormProps {
 export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
   const { t } = useTranslation()
   const { register, control, watch, setValue, getValues, formState: { errors } } = useFormContext<AutomationFormValues>()
-  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.headers` as any })
-  const method = watch(`actions.${index}.method` as any) as string
+  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.headers` })
+  const method = watch(`actions.${index}.method`)
   const { data: seeds = [] } = useSchema()
 
-  const actionErrors = (errors.actions as any)?.[index]
+  const actionErrors = errors.actions?.[index]
 
   useEffect(() => {
-    const current = getValues(`actions.${index}.body_template` as any) as string
+    const current = getValues(`actions.${index}.body_template`)
     if (current && current.trim() !== '') return
     const seed = seeds.find((s) => s.slug === triggerSeedSlug)
     if (!seed) return
-    const publicBranches = seed.branches.filter((b: any) => b.policies?.public !== false)
+    const publicBranches = seed.branches.filter((b) => {
+      const policies = resolvePolicies(b)
+      return policies.public && policies.visibility === 'full'
+    })
     const obj: Record<string, string> = { id: '{{id}}' }
     for (const b of publicBranches) obj[b.alias] = `{{${b.alias}}}`
-    setValue(`actions.${index}.body_template` as any, JSON.stringify(obj, null, 2))
+    setValue(`actions.${index}.body_template`, JSON.stringify(obj, null, 2))
   }, [index, triggerSeedSlug, seeds, getValues, setValue])
 
   return (
@@ -55,12 +59,12 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
           {t('automations.actions.webhookUrl')} *
         </label>
         <Input
-          {...register(`actions.${index}.url` as any)}
+          {...register(`actions.${index}.url`)}
           placeholder="https://example.com/webhook"
           className="h-8 text-sm"
         />
         {actionErrors?.url && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.url.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.url.message ?? '')}</p>
         )}
       </div>
 
@@ -70,7 +74,7 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
         </label>
         <Select
           value={method ?? 'POST'}
-          onValueChange={(v) => setValue(`actions.${index}.method` as any, v)}
+          onValueChange={(v) => setValue(`actions.${index}.method`, v as ActionFormItem['method'])}
         >
           <SelectTrigger size="sm" className="h-8 text-sm">
             <SelectValue />
@@ -100,15 +104,18 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
           </Button>
         </div>
         {fields.map((field, hIdx) => (
-          <div key={field.id} className="flex gap-2 mb-1">
+          <React.Fragment key={field.id}>
+          <div className="flex gap-2 mb-1">
             <Input
-              {...register(`actions.${index}.headers.${hIdx}.key` as any)}
+              {...register(`actions.${index}.headers.${hIdx}.key`)}
               placeholder={t('automations.actions.webhookHeaderKey.placeholder')}
               className="h-7 text-xs"
             />
             <Input
-              {...register(`actions.${index}.headers.${hIdx}.value` as any)}
-              placeholder={t('automations.actions.webhookHeaderValue.placeholder')}
+              {...register(`actions.${index}.headers.${hIdx}.value`)}
+              placeholder={t(field.storedForUrl === undefined
+                ? 'automations.actions.webhookHeaderValue.placeholder'
+                : 'automations.actions.webhookHeaderValue.stored')}
               className="h-7 text-xs"
             />
             <Button
@@ -122,6 +129,10 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
               <Trash2 className="size-3" />
             </Button>
           </div>
+          {actionErrors?.headers?.[hIdx]?.value && (
+            <p className="mb-1 text-xs text-status-danger-foreground">{t(actionErrors.headers[hIdx].value.message ?? '')}</p>
+          )}
+          </React.Fragment>
         ))}
       </div>
 
@@ -131,7 +142,7 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
         </label>
         <Controller
           control={control}
-          name={`actions.${index}.body_template` as any}
+          name={`actions.${index}.body_template`}
           render={({ field }) => (
             <React.Suspense fallback={<div className="h-40 w-full animate-pulse rounded-control bg-muted/50 border border-input" />}>
               <LazyJsonCodeEditor
@@ -144,7 +155,7 @@ export function WebhookForm({ index, triggerSeedSlug }: WebhookFormProps) {
           )}
         />
         {actionErrors?.body_template && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.body_template.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.body_template.message ?? '')}</p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">{t('automations.actions.templateHint', { example: '{{fieldAlias}}' })}</p>
       </div>

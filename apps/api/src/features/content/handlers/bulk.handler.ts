@@ -8,6 +8,7 @@ import {
   hasLocalizedSubFields,
   isEffectivelyEmpty,
   isLocalizedBranch,
+  isMultiRelation,
   resolvePolicies,
   validateAndSanitizeSeedPayload,
   type BulkFieldUpdate,
@@ -117,8 +118,7 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
     }
 
     // Multi-relation branches accept a { mode, value } wrapper or a plain array (treated as replace)
-    const branchAny = branch as { type: string; multiple?: boolean }
-    if (branchAny.type === 'relation' && branchAny.multiple === true) {
+    if (isMultiRelation(branch)) {
       if (isMultiRelWrapper(rawValue)) {
         const kindMap: Record<MultiRelMode, BulkFieldUpdate['kind']> = {
           replace: 'array_replace',

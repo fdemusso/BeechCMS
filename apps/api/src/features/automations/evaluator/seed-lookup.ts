@@ -52,14 +52,18 @@ function collectFromValue(value: unknown, out: string[]): void {
   }
 }
 
-/** Every seed-scoped key the automation can read: `when` refs plus `{{...}}` tags in action configs. */
-export function collectSeedScopedKeys(automation: Automation): SeedScopedKey[] {
-  const rawKeys: string[] = []
-  if (automation.trigger_conditions) collectFromWhen(automation.trigger_conditions, rawKeys)
-  collectFromValue(automation.actions, rawKeys)
+/** Every template key the automation can read, as written: `when` refs plus `{{...}}` tags in action configs. */
+export function collectTemplateKeys(automation: Pick<Automation, 'trigger_conditions' | 'actions'>): string[] {
+  const keys: string[] = []
+  if (automation.trigger_conditions) collectFromWhen(automation.trigger_conditions, keys)
+  collectFromValue(automation.actions, keys)
+  return keys
+}
 
+/** The keys of {@link collectTemplateKeys} that read another content type. */
+export function collectSeedScopedKeys(automation: Automation): SeedScopedKey[] {
   const unique = new Map<string, SeedScopedKey>()
-  for (const raw of rawKeys) {
+  for (const raw of collectTemplateKeys(automation)) {
     const parsed = parseTemplateKey(raw)
     if (isSeedScoped(parsed)) unique.set(seedLookupCacheKey(parsed.scope, parsed.selector), parsed)
   }

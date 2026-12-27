@@ -20,7 +20,7 @@ BeechCMS separates schema definitions (stored in D1 and managed via the dashboar
 | Race-safe counter / stock decrement (`field ± n` with `min`/`max`) | **`repository.mutateField(...)`** inside a hook or custom route | Application code | Yes |
 | Multi-seed atomic writes (`create` / `update` / `mutateField` in one batch) | **`repository.runBatch([...])`** | Application code | Yes |
 | Custom REST endpoints or background queue jobs | **`customRoutes`** & **`jobs`** in `createBeechApp(...)` | Application code | Yes |
-| Async email, webhook, draft entry creation, or single-field edit on the triggering entry | **Automations** (`POST /api/automations`, `beech.automations.*`) | Stored in D1 (dashboard / script) | No |
+| Async email, webhook, draft entry creation, or single-field edit on the triggering entry | **Automations** (`POST /api/automations`, `beech.automations.*`) | Stored in D1 (dashboard / script); needs [`manage_automations`](/manage/roles-permissions#automations) | No |
 | Bulk content updates, imports, or one-off maintenance | **Agent / CLI scripts** (`beech run` + `beech` SDK) | `.beech/scripts/*.ts` | No |
 | Anonymous form submissions, spam protection, rate limits, idempotency | **Public API flags** (`allowPublicPost`, `defaultPublicStatus`, Time-Trap, `Idempotency-Key`) | Seed definition + Worker config | Seed only |
 

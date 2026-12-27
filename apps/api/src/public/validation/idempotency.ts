@@ -2,7 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { canonicalStringify, sha256hex } from '@beechcms/core'
+import { canonicalStringify, resolveClassification, sha256hex } from '@beechcms/core'
+import type { IPrivacyService, Seed } from '@beechcms/core'
 
 export function parseIdempotencyKey(rawValue: string | undefined): string | null {
   if (!rawValue) return null
@@ -22,4 +23,31 @@ type FingerprintInput = {
 // and a retry with the same meaning must hit the same fingerprint.
 export function buildRequestFingerprint(input: FingerprintInput): Promise<string> {
   return sha256hex(canonicalStringify({ seedSlug: input.seedSlug, statusValue: input.statusValue, slug: input.slug, data: input.data }))
+}
+
+/**
+ * The fingerprint as stored. A plain digest of a short protected value can be guessed offline, so a submission that
+ * carries one is fingerprinted with the keyed hash that already protects its blind index.
+ */
+export async function buildStoredFingerprint(seed: Seed, input: FingerprintInput, privacyService: IPrivacyService): Promise<string> {
+  const fingerprint = await buildRequestFingerprint(input)
+  const carriesProtected = seed.branches.some(
+    (branch) => Object.hasOwn(input.data, branch.alias) && resolveClassification(branch).storage !== 'plain',
+  )
+  return carriesProtected ? privacyService.hash(fingerprint) : fingerprint
+}
+
+/** What a stored record keeps of the first response. The rest is rebuilt from the retry, whose fingerprint proves it equal. */
+export interface IdempotentEntry {
+  id: string
+  slug: string
+}
+
+export function parseIdempotentEntry(stored: string): IdempotentEntry | null {
+  try {
+    const { id, slug } = JSON.parse(stored) as Partial<IdempotentEntry>
+    return typeof id === 'string' && typeof slug === 'string' ? { id, slug } : null
+  } catch {
+    return null
+  }
 }

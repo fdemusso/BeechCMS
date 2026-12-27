@@ -26,7 +26,7 @@ Authorization: Bearer eyJ...
 | `sortBy` | `string` | `created_at` | Field alias or system column (`created_at`, `updated_at`, `slug`). A single-choice `tags` field sorts by option order (alphabetical without options), empty values last; a multiple-choice `tags` field is ignored. |
 | `sortDir` | `asc \| desc` | `asc` | Sort direction |
 | `search` | `string` | — | Full-text search across content fields and slug |
-| `filters` | `string` | — | Serialized JSON string of `QueryFilterGroup[]` |
+| `filters` | `string` | — | Serialized JSON string of `QueryFilterGroup[]`. A hidden or masked field answers `400 content-field-not-queryable` unless it sets `policies.filter: true`; `sortBy` follows the same rule with `policies.sort`. |
 | `kanbanAxis` | `string` | — | Branch id (`br_XX`) of a kanban axis. Orders rows by their stored board position and switches `filters` to the engine `FilterGroup[]` format. See [Kanban Board](#kanban-board). |
 
 **Response `200 OK` (with query parameters):**
@@ -1000,7 +1000,7 @@ Authorization: Bearer eyJ...
 | `404` | `draft-not-found` | No pending draft found for this entry |
 | `405` | `draft-not-allowed` | Seed does not have `allowDrafts: true` |
 | `409` | `draft-publish-conflict` | The live entry was modified after the draft was created |
-| `422` | `relation-target-not-found` | A target record referenced in a draft relation was deleted |
+| `422` | `relation-target-not-found` | A target record referenced in a draft relation was deleted or is in the Trash |
 
 ---
 

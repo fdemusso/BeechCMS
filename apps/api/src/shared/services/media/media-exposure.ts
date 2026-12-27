@@ -14,11 +14,11 @@
  */
 import type { IMediaReferenceRepository } from '@beechcms/core'
 
-export const MEDIA_EXPOSURE_PROBE_TIMEOUT_MS = 3000
+const MEDIA_EXPOSURE_PROBE_TIMEOUT_MS = 3000
 
-export type MediaExposureState = 'exposed' | 'not_exposed' | 'unknown'
+type MediaExposureState = 'exposed' | 'not_exposed' | 'unknown'
 
-export type MediaExposureReason =
+type MediaExposureReason =
   | 'cdn-serves-private-file'
   | 'private-file-protected'
   | 'no-cdn'

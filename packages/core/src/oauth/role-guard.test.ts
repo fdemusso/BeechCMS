@@ -46,12 +46,12 @@ describe('PermissionRoleGuard', () => {
   })
 
   it('counts a seed-scoped permission towards the scope', async () => {
-    const scopedReader: EffectivePermissions = {
+    const scopedAuthor: EffectivePermissions = {
       global: new Set(),
-      byScope: new Map([['posts', new Set<Permission>(['content:read'])]]),
+      byScope: new Map([['posts', new Set<Permission>(['manage_automations'])]]),
     }
 
-    const decision = await new PermissionRoleGuard().arbitrate(scopedReader, ['media:read', 'automations:read', 'content:delete'])
+    const decision = await new PermissionRoleGuard().arbitrate(scopedAuthor, ['media:read', 'automations:read', 'content:delete'])
 
     expect(decision).toEqual({ grantedScopes: ['automations:read'], deniedScopes: ['media:read', 'content:delete'] })
   })

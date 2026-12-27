@@ -5,6 +5,7 @@
 import { createBeechApp } from './factory'
 import { createTolerantSeedRegistry, PrivacyService, SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type { JobHandler, QueueMessage } from '@beechcms/core'
+import { isWebhookHeaderSealTick } from './features/automations/engine/cron-runner.utils'
 import { runCronAutomations } from './features/automations/engine/cron-runner'
 import { D1AutomationRepository } from './shared/db/repositories/automations.repository.d1'
 import { D1ContentRepository } from './shared/db/repositories/content.repository.d1'
@@ -18,6 +19,7 @@ import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
+import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
@@ -40,32 +42,6 @@ const privacyServiceFor = (env: Env) =>
   env.PRIVACY_MASTER_KEY ? new PrivacyService(env.PRIVACY_MASTER_KEY) : new UnconfiguredPrivacyService()
 
 const app = createBeechApp({ seeds: [], jobs, hooks: semanticSearchHooks })
-
-// // TODO: remove debug log endpoints
-// const globalLogs: any[] = []
-// app.post('/auth/kanban-debug-log', async (c) => {
-//   try {
-//     const body = await c.req.json()
-//     globalLogs.push({
-//       timestamp: new Date().toISOString(),
-//       message: body.message,
-//       data: body.data
-//     })
-//     if (globalLogs.length > 200) globalLogs.shift()
-//     return c.json({ success: true })
-//   } catch (err) {
-//     return c.json({ error: String(err) }, 500)
-//   }
-// })
-// 
-// app.get('/auth/kanban-debug-log', (c) => {
-//   return c.json(globalLogs)
-// })
-// 
-// app.delete('/auth/kanban-debug-log', (c) => {
-//   globalLogs.length = 0
-//   return c.json({ success: true })
-// })
 
 app.get('/', (c) => c.text('Beech API is running'))
 
@@ -111,14 +87,14 @@ export default {
   },
 
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
-    const scheduledTime = controller?.scheduledTime ?? Date.now()
+    const scheduledTime = controller?.scheduledTime ?? SystemClock.now()
 
     if (!env.DB) {
       console.warn('[cron] D1 binding missing. Skipping cron automations.')
       return
     }
 
-    const automationRepository = new D1AutomationRepository(env.DB)
+    const automationRepository = new D1AutomationRepository(env.DB, privacyServiceFor(env))
     const contentRepository = new D1ContentRepository(env.DB)
     const seedRepository = new D1SeedRepository(env.DB)
     const seeds = await seedRepository.listActive()
@@ -181,6 +157,22 @@ export default {
       ctx.waitUntil(
         prunePasswordAttempts(env.DB, SystemClock).catch((error) => {
           console.error('[password-attempts] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    if (isSubmissionRecordPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        pruneSubmissionRecords(env.DB, SystemClock).catch((error) => {
+          console.error('[submission-records] prune failed; next prune tick retries', error)
+        }),
+      )
+    }
+
+    if (env.PRIVACY_MASTER_KEY && isWebhookHeaderSealTick(scheduledTime)) {
+      ctx.waitUntil(
+        automationRepository.sealStoredHeaders().catch((error) => {
+          console.error('[automations] sealing webhook headers failed; next tick retries', error)
         }),
       )
     }

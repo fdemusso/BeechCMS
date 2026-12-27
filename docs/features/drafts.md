@@ -20,7 +20,7 @@ Drafting is enabled per Botanical Seed. When active, edits do not mutate the liv
 - **Isolated Staging**: Modifying an existing record stores changes as a pending draft in a parallel mirror table. Live readers (via the Public API) continue seeing the published snapshot until explicit publication.
 - **Unified Drafts Inbox**: A global view (`/drafts` route in the dashboard and `GET /api/content/drafts`) aggregates all pending work across every draft-enabled Seed.
 - **Partial Updates & Lenient Validation**: Drafts allow saving incomplete forms without failing strict `required` constraints, while still validating field types and sanitizing dangerous markup (XSS). Only modified fields (`_touched_fields`) are tracked and applied on publication.
-- **Referential Guard**: Attempting to publish a draft that references a deleted record fails atomically with a `422 Unprocessable Entity` (`relation-target-not-found`).
+- **Referential Guard**: Attempting to publish a draft that references a deleted record, or one in the Trash, fails atomically with a `422 Unprocessable Entity` (`relation-target-not-found`).
 - **Conflict Guard (Optimistic Concurrency)**: A draft that would overwrite a live record changed after the draft was created is refused with a `409 Conflict` (`draft-publish-conflict`) instead of silently winning. See [Publish Conflicts](#publish-conflicts).
 - **Audit Trails**: Draft creation, updates, and promotions trigger non-blocking audit events captured by the Activity Logger (`draft saved` and `draft published`).
 
@@ -155,14 +155,14 @@ Response (`200 OK`):
 }
 ```
 
-If a referenced relation was deleted in the meantime, the API guarantees consistency with RFC 9457 Problem Details:
+If a referenced relation was deleted or moved to the Trash in the meantime, the API guarantees consistency with RFC 9457 Problem Details:
 
 ```json
 {
   "type": "https://beechcms.dev/problems/relation-target-not-found",
   "title": "Relation Target Not Found",
   "status": 422,
-  "detail": "Field 'author' references 'authors' id='auth_999' which does not exist",
+  "detail": "Field 'author' references 'authors' id='auth_999' which does not exist or is in the Trash",
   "instance": "/api/content/articles/art_01HXYZ/draft/publish"
 }
 ```

@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { z } from 'zod'
+import { SystemIdGenerator } from '../common/id-generator.js'
 import type { Seed, Branch } from '../engine/types.js'
 import { findBranchById } from '../engine/seeds/seed-registry.js'
 
@@ -310,7 +311,7 @@ export const formLayoutSchema = z
 
 const DEFAULT_COLUMNS_PER_SECTION = 3
 
-const defaultIdFactory = (): string => crypto.randomUUID()
+const defaultIdFactory = (): string => SystemIdGenerator.uuid()
 
 function buildSectionsForBranches(
   branches: Branch[],

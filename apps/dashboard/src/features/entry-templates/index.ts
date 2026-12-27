@@ -18,6 +18,5 @@ export {
 export type { EntryTemplateSaveResult, SaveEntryTemplateInput } from "./hooks/use-entry-templates"
 export {
   ENTRY_TEMPLATE_EDITOR_PATH,
-  NEW_ENTRY_TEMPLATE_ID,
   useEntryTemplateEditorRoute,
 } from "./hooks/use-entry-template-editor-route"

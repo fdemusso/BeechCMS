@@ -97,7 +97,7 @@ describe('D1RoleRepository', () => {
     expect(stillThere).not.toBeNull()
   })
 
-  it('the migration-seeded SuperAdmin role has exactly the 14 permissions, media included, and isSystem true', async () => {
+  it('the migration-seeded SuperAdmin role has exactly the 15 permissions, media and automations included, and isSystem true', async () => {
     const superAdmin = await db
       .prepare(`SELECT id FROM roles WHERE name = 'SuperAdmin'`)
       .first<{ id: string }>()
@@ -122,6 +122,7 @@ describe('D1RoleRepository', () => {
         'media:organize',
         'media:delete',
         'media:delete_any',
+        'manage_automations',
       ]),
     )
   })

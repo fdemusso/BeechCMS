@@ -5,9 +5,6 @@
 /**
  * Shared helper: converts a TriggerCondition into a FilterGroup accepted by
  * ContentRepository.findMany. Used by cron-runner and context-resolver.
- *
- * TODO Sprint 8 (Task 12): when-pushdown.ts will call extractPushdownFilters
- * to convert safe WhenNode predicates to FilterGroup[] for SQL pre-filtering.
  */
 import type { BranchType, FilterGroup, FilterOperator, FilterType, Seed, TriggerCondition } from '@beechcms/core'
 

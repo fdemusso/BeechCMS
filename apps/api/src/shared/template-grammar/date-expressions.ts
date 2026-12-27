@@ -27,7 +27,7 @@ export interface DateExpressionClock {
   timeZone: string
 }
 
-export type TemplateTextSegment =
+type TemplateTextSegment =
   | { kind: 'literal'; text: string }
   | { kind: 'expression'; key: DateExpressionKey; source: string }
 

@@ -105,7 +105,8 @@ const webhookActionSchema = z.object({
       try { return !isPrivateHost(new URL(u).hostname) } catch { return false }
     }, { message: 'automations.editor.errors.webhookPrivateHostBlocked' }),
   method: z.enum(['POST', 'GET', 'PUT']).optional(),
-  headers: z.record(z.string(), z.string()).optional(),
+  // null keeps the stored value: responses never carry one, so an unchanged header comes back as null.
+  headers: z.record(z.string(), z.string().nullable()).optional(),
   body_template: z.preprocess(
     (v) => (v == null ? '' : v),
     z.string().min(1, 'automations.editor.errors.bodyRequired'),
@@ -201,4 +202,5 @@ export const listAutomationsQuerySchema = z.object({
 })
 
 type CreateAutomationBody = z.infer<typeof createAutomationSchema>
+export type AutomationActionBody = z.infer<typeof automationActionSchema>
 type UpdateAutomationBody = z.infer<typeof updateAutomationSchema>

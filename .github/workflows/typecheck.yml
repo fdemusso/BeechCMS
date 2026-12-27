@@ -37,6 +37,8 @@ jobs:
           cache: 'pnpm'
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+      - name: Check injected clock and ids
+        run: node scripts/check-determinism.mjs
       # type-check depends on the dist/ of the workspace packages it imports (turbo "^build").
       - name: Type check all packages
         run: pnpm type-check

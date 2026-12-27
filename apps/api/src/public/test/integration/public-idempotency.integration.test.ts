@@ -12,6 +12,7 @@ import { env } from 'cloudflare:test'
 import { defineSeed, generateTimeTrapToken } from '@beechcms/core'
 import { createTestHarness, TEST_SECRET_KEY, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../factory'
+import { buildRequestFingerprint } from '../../validation/idempotency'
 import { __resetSeedRegistryCache } from '../../../shared/services/cache/seed-registry-cache'
 
 const publicJsonSeed = defineSeed({
@@ -22,6 +23,20 @@ const publicJsonSeed = defineSeed({
   branches: [
     { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true, policies: { public: true } },
     { id: 'br_02', alias: 'settings', label: 'Settings', type: 'json', policies: { public: true } },
+  ],
+})
+
+const PRIVACY_MASTER_KEY = 'test-master-key-32-chars-long!!'
+const FISCAL_CODE = 'RSSMRA80A01H501U'
+
+const protectedSeed = defineSeed({
+  slug: 'protected_leads',
+  label: 'Protected Lead',
+  displayNameAlias: 'title',
+  allowPublicPost: true,
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true, policies: { public: true } },
+    { id: 'br_02', alias: 'fiscal_code', label: 'Fiscal Code', type: 'text', policies: { public: true, classification: 'confidential' } },
   ],
 })
 
@@ -37,8 +52,8 @@ describe('public slice — idempotent add (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [publicJsonSeed],
-      env: { PUBLIC_TIME_TRAP_SECRET: TIME_TRAP_SECRET },
+      seeds: [publicJsonSeed, protectedSeed],
+      env: { PUBLIC_TIME_TRAP_SECRET: TIME_TRAP_SECRET, PRIVACY_MASTER_KEY },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
     await harness.db.prepare('DELETE FROM public_time_trap_tokens').run()
@@ -60,6 +75,26 @@ describe('public slice — idempotent add (real D1)', () => {
       expect(body.id).toBe(id)
       const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM content_public_json').first<{ n: number }>()
       expect(row?.n).toBe(1)
+    })
+
+    it('keeps no submitted value in the stored record, and still replays the full response', async () => {
+      const headers = { 'Idempotency-Key': 'protected-retry' }
+      const payload = { title: 'Mario Rossi', fiscal_code: FISCAL_CODE }
+      const first = await publicClient.post('/api/v1/public/protected_leads/add', payload, { headers })
+      expect(first.status).toBe(201) // precondition
+      const firstBody = await first.json<{ id: string; slug: string }>()
+
+      const response = await publicClient.post('/api/v1/public/protected_leads/add', payload, { headers })
+
+      expect(response.status).toBe(201)
+      expect(await response.json()).toEqual(firstBody)
+      const record = await harness.db
+        .prepare('SELECT request_fingerprint, response_body FROM public_idempotency_keys WHERE idempotency_key = ?')
+        .bind('protected-retry')
+        .first<{ request_fingerprint: string; response_body: string }>()
+      expect(JSON.parse(record?.response_body ?? '')).toEqual({ id: firstBody.id, slug: firstBody.slug })
+      const plainFingerprint = await buildRequestFingerprint({ seedSlug: 'protected_leads', statusValue: 'draft', slug: null, data: payload })
+      expect(record?.request_fingerprint).not.toBe(plainFingerprint)
     })
 
     it('answers 409 idempotency-key-conflict when a retry changes a nested JSON value', async () => {

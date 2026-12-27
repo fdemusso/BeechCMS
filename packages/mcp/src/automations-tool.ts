@@ -42,7 +42,7 @@ export const AUTOMATIONS_GUIDE = {
   actions: {
     webhook: {
       required: ['type: "webhook"', 'url', 'body_template'],
-      optional: ['method ("POST" | "GET" | "PUT")', 'headers (Record<string, string>)'],
+      optional: ['method ("POST" | "GET" | "PUT")', 'headers (Record<string, string | null>; reads show null for every value, and null on update keeps the stored one while url is unchanged)'],
       notes: 'url must be a static https:// URL (no {{...}} interpolation) and cannot target private IP ranges.',
     },
     send_mail: {

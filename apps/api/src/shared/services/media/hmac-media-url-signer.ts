@@ -12,7 +12,7 @@ import { MEDIA_GRANT_MAX_TTL_SECONDS, MEDIA_SIGNING_KEYS_MAX, type IClock, type 
 export const MEDIA_URL_WINDOW_SECONDS = 15 * 60
 
 /** Id of the key derived from `JWT_SECRET`, used when `MEDIA_SIGNING_KEYS` is not set. */
-export const DEFAULT_MEDIA_KEY_ID = 'default'
+const DEFAULT_MEDIA_KEY_ID = 'default'
 
 /** A named signing key. The id travels in the grant, so the verifier knows which secret to check it with. */
 export interface MediaSigningKey {

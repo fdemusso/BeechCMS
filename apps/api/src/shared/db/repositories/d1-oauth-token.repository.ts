@@ -112,7 +112,7 @@ export class D1OAuthTokenRepository implements IOAuthTokenRepository {
       .prepare('UPDATE oauth_tokens SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL')
       .bind(nowTimestamp, tokenHash)
       .run()
-    const changes = (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    const changes = result.meta?.changes ?? 0
     return changes > 0
   }
 
@@ -123,7 +123,7 @@ export class D1OAuthTokenRepository implements IOAuthTokenRepository {
       )
       .bind(nowTimestamp, authorizationCodeHash)
       .run()
-    return (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    return result.meta?.changes ?? 0
   }
 
   async revokeAllForClientAndUser(clientId: string, userId: string, nowTimestamp: number): Promise<number> {
@@ -133,7 +133,7 @@ export class D1OAuthTokenRepository implements IOAuthTokenRepository {
       )
       .bind(nowTimestamp, clientId, userId)
       .run()
-    return (result as unknown as { meta?: { changes?: number } })?.meta?.changes ?? 0
+    return result.meta?.changes ?? 0
   }
 
   async listAuthorizedClientsForUser(userId: string, nowTimestamp: number): Promise<AuthorizedClientSummary[]> {
