@@ -18,6 +18,14 @@ export function login(email = ADMIN_EMAIL, password = ADMIN_PASSWORD, name = 'PO
   })
 }
 
+/** Second step of a sign-in with MFA: `challenge` comes from the password step. */
+export function mfaVerify(challenge, code, name = 'POST /auth/mfa/verify') {
+  return http.post(`${BASE_URL}/auth/mfa/verify`, JSON.stringify({ challenge, code }), {
+    headers: JSON_HEADERS,
+    ...withTags(name),
+  })
+}
+
 /** Rotates the refresh cookie held in this VU's jar. */
 export function refresh() {
   return http.post(`${BASE_URL}/auth/refresh`, null, withTags('POST /auth/refresh'))

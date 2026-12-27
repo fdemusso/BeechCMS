@@ -98,9 +98,10 @@ so Docker is the only prerequisite. Port 8789 (`pnpm beech dev`) is never touche
 | `02_public_read.js` | `read` | `GET /api/v1/public/:seed`: pagination, filters, sort, search, relation include, and a fixed warm URL |
 | `03_auth_cpu.js` | `auth` | `POST /auth/login` (bcrypt) and `/auth/refresh` under concurrency |
 | `04_write_contention.js` | `write` | Up to 3 authenticated plus 1 public writer: D1 serialises writes and Beech targets read-heavy sites |
-| `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy |
+| `05_rate_limit.js` | `rate` | 429 with `Retry-After`, no 5xx, the Worker stays healthy; the MFA verify step compares at most 5 codes per account |
 | `06_spa_assets.js` | `spa` | `/admin/*` served by Workers Assets, SPA fallback, security headers |
 | `07_read_capacity.js` | `capacity` | Breakpoint of the public read API: visits per second climb in steps, each step has its own thresholds. Not part of `all` |
+| `08_mfa_login.js` | `mfa` | Sign-in with TOTP (`/auth/login` then `/auth/mfa/verify`) and a wrong code, each with its own p95 and 5xx thresholds |
 
 | Profile | VUs | Duration | Use |
 |---------|-----|----------|-----|
@@ -113,13 +114,30 @@ a 429. The runner therefore starts the Worker with `DISABLE_RATE_LIMITS=true`, w
 with a no-op, and restarts it with the limiters on for `05_rate_limit.js`. The switch is honoured only when
 `ENV=development`; a deployed Worker ignores it.
 
+**MFA accounts.** For `mfa` and `rate` the runner also creates accounts and enrols them in TOTP over HTTP
+(user creation, sign-in, re-auth, enrolment, confirmation), then writes their secrets to
+`tests/k6/.wrangler-perf/mfa-users.json` for the scenarios; it sets `MFA_ENCRYPTION_KEY` on the throwaway
+Worker. A TOTP code is accepted once per account per 30 s step, so `mfa` gives each VU 30 accounts of its own
+and never repeats a step: 30 accounts for `smoke`, 180 for `load`, 360 for `stress`. `tests/k6/lib/totp.js`
+checks itself against the RFC 6238 test vectors at every run.
+
+Measured locally on 2026-12-27 (Windows, k6 from the Docker image, limiters off), p95:
+
+| Profile | Sign-in (both steps) | Verify step | Wrong code |
+|---------|---------------------:|------------:|-----------:|
+| `smoke` (1 VU) | 147 ms | 43 ms | 32 ms |
+| `load` (6 VUs), two runs | 650 and 671 ms | 186 and 187 ms | 408 and 422 ms |
+
+The thresholds are about 1.5x the `load` figures: 1,000 ms, 300 ms and 650 ms. The rise from `smoke` to `load`
+is time spent queued behind bcrypt, which runs on the Worker's single thread.
+
 **k6 in Docker on Windows.** Through `host.docker.internal` a few requests per minute hang until k6's 60 s
 timeout, while the Worker answers the same load from plain Node with no request above 1.2 s (20 content plus
 10 public writers, 120 s). On Windows install a native `k6` so the runner does not fall back to the image;
 otherwise read `http_req_failed` and p99 with that artifact in mind.
 
 **What a local run cannot tell you.** `workerd` does not enforce Cloudflare's 10 ms CPU cap, so
-`03_auth_cpu.js` reports wall-clock latency and will never raise error 1101: a pass is necessary, not
+`03_auth_cpu.js` and `08_mfa_login.js` report wall-clock latency and will never raise error 1102 (CPU limit): a pass is necessary, not
 sufficient. D1's replication and network latency are also absent locally. To check either against a
 deployed Worker, point the runner at it with `--target <url> --provision` (see below) and keep to the `smoke`
 or `load` profile so the run stays inside the free-tier quotas.
@@ -138,6 +156,10 @@ node tests/k6/cloud.mjs down    # delete both
 otherwise be throttled like one very busy visitor. `--provision` creates the admin and seeds on an empty
 Worker, and adds `--rows` more rows to one that already has them. `STEP_RATES=40,80 STEP_SECONDS=20`
 replaces the steps of `07_read_capacity.js`.
+
+`pnpm beech test:perf mfa --target <url> --provision --profile smoke` measures the sign-in with TOTP where the
+CPU cap applies. `--provision` enrols a new set of accounts each time; without it the runner reuses the ones
+of the last run from `.wrangler-perf/`, and refuses to start if a local run has wiped them.
 
 `caches.default` is a no-op on `workers.dev`, so the edge cache only shows on a custom domain (`--domain`). There the
 scenario first runs a 30 s warm-up at 10 visits/s (`STEP_WARMUP=0` turns it off), because a cold cache sends every
