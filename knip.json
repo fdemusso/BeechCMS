@@ -9,7 +9,9 @@
       ],
       "ignoreDependencies": [
         "@beechcms/api",
-        "@beechcms/core"
+        "@beechcms/core",
+        "@fontsource-variable/geist",
+        "@fontsource-variable/lora"
       ],
       "project": [
         "bin/**/*.mjs",
