@@ -11,11 +11,15 @@ import { StaticContentRepository } from '../mocks/static-content.repository'
 import { StaticIdempotencyRepository } from '../mocks/static-idempotency.repository'
 import { __resetSeedRegistryCache } from '../../src/shared/services/cache/seed-registry-cache'
 import { TEST_SEEDS, TEST_ENV, TEST_TIME_TRAP_SECRET } from '../fixtures'
+import { FixedClock } from '@beechcms/testing'
 
 /**
  * SPRINT: BeechCMS Test Redesign
  * FLOW: Guest Access (Public API)
  */
+// Frozen: token age is decided by the t0 each test stamps, never by how fast the machine is.
+const clock = new FixedClock(Date.UTC(2026, 0, 1))
+
 describe('Flow: Guest Access (Public API)', () => {
   let repo: StaticContentRepository
   let idempotencyRepo: StaticIdempotencyRepository
@@ -24,7 +28,7 @@ describe('Flow: Guest Access (Public API)', () => {
   beforeEach(() => {
     repo = new StaticContentRepository(TEST_SEEDS)
     idempotencyRepo = new StaticIdempotencyRepository()
-    app = createBeechApp({ seeds: TEST_SEEDS, repository: repo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
+    app = createBeechApp({ authProviders: { clock }, seeds: TEST_SEEDS, repository: repo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
   })
 
   describe('Configuration & Authentication', () => {
@@ -104,6 +108,7 @@ describe('Flow: Guest Access (Public API)', () => {
       const blockedLimiter = { checkLimit: vi.fn().mockResolvedValue({ isAllowed: false }) }
       const blockedRegistry: IRateLimiterRegistry = { getLimiter: () => blockedLimiter }
       const rateLimitedApp = createBeechApp({
+        authProviders: { clock },
         seeds: TEST_SEEDS,
         repository: repo,
         idempotencyRepository: idempotencyRepo,
@@ -127,6 +132,7 @@ describe('Flow: Guest Access (Public API)', () => {
       }
       const spyRegistry: IRateLimiterRegistry = { getLimiter: () => spyLimiter }
       const spyApp = createBeechApp({
+        authProviders: { clock },
         seeds: TEST_SEEDS,
         repository: repo,
         idempotencyRepository: idempotencyRepo,
@@ -160,6 +166,7 @@ describe('Flow: Guest Access (Public API)', () => {
       }
       const spyRegistry: IRateLimiterRegistry = { getLimiter: () => spyLimiter }
       const spyApp = createBeechApp({
+        authProviders: { clock },
         seeds: TEST_SEEDS,
         repository: repo,
         idempotencyRepository: idempotencyRepo,
@@ -193,8 +200,8 @@ describe('Flow: Guest Access (Public API)', () => {
 
   describe('POST /api/v1/public/:seed/add (Submit)', () => {
     it('success: valid payload creates a new entry', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -224,8 +231,8 @@ describe('Flow: Guest Access (Public API)', () => {
     })
 
     it('error: missing data object returns 400', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -235,8 +242,8 @@ describe('Flow: Guest Access (Public API)', () => {
     })
 
     it('success: client status is ignored and backend default status is used', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -247,8 +254,8 @@ describe('Flow: Guest Access (Public API)', () => {
 
     it('error: slug conflict returns 409', async () => {
       repo.load('posts', [{ id: 'existing', slug: 'conflict', status: 'published', title: 'Existing' }])
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -259,8 +266,8 @@ describe('Flow: Guest Access (Public API)', () => {
 
     it('success: idempotency-key returns cached result', async () => {
       const key = 'test-key'
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const payload = JSON.stringify({ data: { title: 'Idempotent' }, _timeTrapToken: token })
       
       const res1 = await app.request('/api/v1/public/posts/add', {
@@ -288,8 +295,8 @@ describe('Flow: Guest Access (Public API)', () => {
     })
 
     it('security: ignores reserved prototype keys in data payload and resolves safely', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -559,8 +566,8 @@ describe('Flow: Guest Access (Public API)', () => {
     })
 
     it('POST /api/v1/public/:seed/add returns 400 when missing required fields', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -571,9 +578,9 @@ describe('Flow: Guest Access (Public API)', () => {
 
     it('POST /api/v1/public/:seed/add returns 409 on idempotency key fingerprint conflict', async () => {
       const key = 'test-conflict-key'
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token1 = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
-      const token2 = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token1 = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
+      const token2 = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       // First call
       await app.request('/api/v1/public/posts/add', {
@@ -592,8 +599,8 @@ describe('Flow: Guest Access (Public API)', () => {
     })
 
     it('POST /api/v1/public/:seed/add returns 500 when repository throws generic error', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       vi.spyOn(repo, 'create').mockRejectedValueOnce(new Error('Generic create error'))
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -605,8 +612,8 @@ describe('Flow: Guest Access (Public API)', () => {
 
     // Regression: GH #201 - public-add never applied privacy policy
     it('error: returns 422 when writing an internal-only (public: false) field', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -628,11 +635,11 @@ describe('Flow: Guest Access (Public API)', () => {
         ],
       })
       const localRepo = new StaticContentRepository([HASH_SEED])
-      const localApp = createBeechApp({ seeds: [HASH_SEED], repository: localRepo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
+      const localApp = createBeechApp({ authProviders: { clock }, seeds: [HASH_SEED], repository: localRepo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
       __resetSeedRegistryCache()
 
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       const res = await localApp.request('/api/v1/public/hash_test/add', {
         method: 'POST',
@@ -658,11 +665,11 @@ describe('Flow: Guest Access (Public API)', () => {
         ],
       })
       const localRepo = new StaticContentRepository([ENCRYPT_SEED])
-      const localApp = createBeechApp({ seeds: [ENCRYPT_SEED], repository: localRepo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
+      const localApp = createBeechApp({ authProviders: { clock }, seeds: [ENCRYPT_SEED], repository: localRepo, idempotencyRepository: idempotencyRepo, automationRepository: new StaticAutomationRepository() })
       __resetSeedRegistryCache()
 
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       const res = await localApp.request('/api/v1/public/encrypt_test/add', {
         method: 'POST',

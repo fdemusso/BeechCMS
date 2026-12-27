@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
+import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
 import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
@@ -247,7 +247,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     if (!tokenConsumed) {
       const secret = context.env.PUBLIC_TIME_TRAP_SECRET
       if (!secret) return timeTrapNotConfiguredProblem(context)
-      const verification = await verifyTimeTrapToken(timeTrapToken, secret, 1.5, 3600)
+      const verification = await verifyTimeTrapToken(timeTrapToken, secret, context.get('clock'), 1.5, 3600)
       if (!verification.valid) {
         return publicProblem(context, {
           type: 'time-trap-violation',
@@ -369,8 +369,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const idempotencyRepository = context.get('idempotencyRepository')
 
   try {
-    const clock = context.get('clock') ?? SystemClock
-    const now = clock.nowSeconds()
+    const now = context.get('clock').nowSeconds()
     const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
       statusValue,
