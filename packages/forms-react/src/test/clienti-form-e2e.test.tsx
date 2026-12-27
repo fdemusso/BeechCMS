@@ -62,7 +62,7 @@ describe('Clienti Seed Form Integration E2E Test', () => {
   })
 
   it('renders all schema-driven fields for the clienti Seed', () => {
-    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} />)
+    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} locale="it" />)
 
     // Verify fields derived from 'clienti' seed schema
     expect(screen.getByLabelText(/Ragione Sociale \/ Nome Contatto/i)).toBeDefined()
@@ -126,7 +126,7 @@ describe('Clienti Seed Form Integration E2E Test', () => {
   })
 
   it('populates select options dynamically from Seed definition', () => {
-    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} />)
+    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} locale="it" />)
 
     const tierSelect = screen.getByLabelText(/Piano Richiesto/i) as HTMLSelectElement
     expect(tierSelect.options.length).toBe(4) // placeholder + 3 options
@@ -136,7 +136,7 @@ describe('Clienti Seed Form Integration E2E Test', () => {
   })
 
   it('validates required fields before allowing submission', async () => {
-    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} />)
+    render(<BeechForm seed={CLIENTI_SEED_SCHEMA} locale="it" />)
 
     const submitBtn = screen.getByRole('button', { name: /Invia richiesta/i })
     fireEvent.click(submitBtn)
@@ -198,6 +198,7 @@ describe('Clienti Seed Form Integration E2E Test', () => {
     render(
       <BeechForm
         seed={CLIENTI_SEED_SCHEMA}
+        locale="it"
         baseUrl="http://localhost:8787"
         apiKey="beech_sk_dev"
         onSuccess={onSuccess}

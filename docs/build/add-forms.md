@@ -37,24 +37,24 @@ Add `ContactForm.tsx`:
 
 ```tsx
 import { BeechForm } from '@beechcms/forms-react'
+import '@beechcms/forms-react/styles.css'
 
 export function ContactForm() {
   return (
     <BeechForm
       seed="contact"
       baseUrl="http://localhost:8789"
-      locale="en"
       onSuccess={({ id }) => console.log('created', id)}
     />
   )
 }
 ```
 
-`baseUrl` is the address of the Worker. It is required: without it, the component does not load the Seed. `locale` defaults to Italian.
+`baseUrl` is the address of the Worker. It is required: without it, the component does not load the Seed. The built-in texts are in English. Set `locale="it"` for Italian, or replace single texts with `translations`.
 
-The package ships no stylesheet. Style the `beech-*` class names yourself. For your own markup, use the `useBeechForm` hook: see the [forms-react reference](/reference/forms-react).
+`styles.css` holds the default look, and its colors and radius are `--beech-*` custom properties you can override. Leave the import out to style the `beech-*` class names yourself. The stylesheet needs a version later than 1.5.2, where the default language was also Italian. For your own markup, use the `useBeechForm` hook: see the [forms-react reference](/reference/forms-react).
 
-The form has no input for `group` or `repeater` Branches. Leave them out with `excludeFields`, declaring the array outside the component so that its identity does not change on every render.
+The form has no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
 
 The component saves what the visitor types to `localStorage` for 24 hours, except Branches classified above `public`. Set `disableDraft` to turn this off.
 
