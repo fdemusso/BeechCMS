@@ -55,18 +55,18 @@ test('dev applies the local migrations to the configured database before serving
 
 test('a deploy runs as production, a local run as development', () => {
   const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', appUrl: '',
   })))
   assert.match(scaffold().scripts.deploy, /--var ENV:production/)
   assert.equal(config.vars.ENV, 'development')
   assert.equal(config.d1_databases[0].database_name, 'demo-db')
 })
 
-test('wrangler.jsonc vars carry only ENV, CORS_ORIGINS, BEECH_PUBLISHABLE_KEY and APP_URL', () => {
+test('wrangler.jsonc vars carry only ENV, CORS_ORIGINS and BEECH_PUBLISHABLE_KEY', () => {
   const { vars } = JSON.parse(stripJsonComments(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', appUrl: '',
   })))
-  assert.deepEqual(Object.keys(vars), ['ENV', 'CORS_ORIGINS', 'BEECH_PUBLISHABLE_KEY', 'APP_URL'])
+  assert.deepEqual(Object.keys(vars), ['ENV', 'CORS_ORIGINS', 'BEECH_PUBLISHABLE_KEY'])
   assert.equal(vars.BEECH_PUBLISHABLE_KEY, DEV_PUBLISHABLE_KEY)
 })
 
@@ -138,7 +138,7 @@ const DASHBOARD_ENTRYPOINTS = ['/admin/', '/admin/index.html']
 
 test('the scaffolded Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
   const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', appUrl: '',
   })))
 
   assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
@@ -152,7 +152,7 @@ test('the monorepo API Worker runs first for the dashboard entrypoints so they c
 
 test('the scaffolded Worker has the cron and queue handlers, and wrangler.jsonc triggers them like the monorepo (#1176)', () => {
   const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', appUrl: '',
   })))
   const monorepo = JSON.parse(stripJsonComments(readFileSync(join(ROOT, 'apps/api/wrangler.jsonc'), 'utf8')))
   const [consumer] = config.queues.consumers
@@ -161,4 +161,16 @@ test('the scaffolded Worker has the cron and queue handlers, and wrangler.jsonc 
   assert.deepEqual(config.triggers, monorepo.triggers)
   assert.deepEqual(config.queues.producers, [{ binding: 'QUEUE', queue: 'demo-jobs' }])
   assert.deepEqual(consumer, { ...monorepo.queues.consumers[0], queue: 'demo-jobs' })
+})
+
+test('a new project never points at the monorepo ports, and an address given at creation applies to production only (#1177)', () => {
+  const base = { name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs' }
+  const varsOf = (config) => JSON.parse(stripJsonComments(buildWranglerJsonc(config))).vars
+  const cloudflare = { r2AccessKey: 'a', r2SecretKey: 's', r2Endpoint: 'e', r2Bucket: 'b', appUrl: 'https://cms.example.com' }
+
+  assert.equal(varsOf({ ...base, appUrl: '' }).APP_URL, undefined)
+  assert.equal(varsOf({ ...base, appUrl: '' }).CORS_ORIGINS, '')
+  assert.doesNotMatch(buildDevVars(null), /^APP_URL=/m)
+  assert.equal(varsOf({ ...base, appUrl: cloudflare.appUrl }).APP_URL, 'https://cms.example.com')
+  assert.match(buildDevVars(cloudflare), /^APP_URL=http:\/\/localhost:8789$/m)
 })

@@ -29,7 +29,7 @@ The cost is that the user never sees a delivery error. An invitation is still cr
 
 Reset and invitation links are built as `APP_URL` followed by `/admin/...`. Set `APP_URL` to the origin of your Worker, without `/admin`. When it is unset, the Worker uses the origin of the request.
 
-A project created with `npx @beechcms/cms` sets `APP_URL` to `http://localhost:5173` unless you gave another address, so check it before you deploy.
+A project created before 0.13.3 has `http://localhost:5173` there, so change it before you deploy.
 
 ## Multilingual support
 

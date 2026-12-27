@@ -16,18 +16,6 @@ You need:
 
 The schema tools need the `manage_seeds` permission. The first account you create has it.
 
-## Set the Dashboard address
-
-A new project sets `APP_URL` to `http://localhost:5173` in `wrangler.jsonc`. The sign-in flow sends your browser to the consent page at that address, where nothing is listening.
-
-Add this line to `.dev.vars`, which only affects your machine:
-
-```bash
-APP_URL=http://localhost:8789
-```
-
-Restart `npm run dev`.
-
 ## Add the server to your client
 
 For Claude Code, run this in the project folder:
@@ -78,7 +66,7 @@ Set `BEECH_API_URL` to your Worker address. `APP_URL` on the deployed Worker mus
 
 | Symptom | Fix |
 |---|---|
-| The browser opens on port 5173 and the page does not load | Set `APP_URL` as described above, then restart `npm run dev` |
+| The browser opens on port 5173 and the page does not load | A project created before 0.13.3 sets that address. Add `APP_URL=http://localhost:8789` to `.dev.vars`, then restart `npm run dev` |
 | `ECONNREFUSED` | Start the project with `npm run dev` |
 | `invalid_client` | Apply the migrations: `npm run db:migrate:local` |
 | `insufficient_scope` | Revoke the app under **Settings**, **Connected apps**, and allow access again |

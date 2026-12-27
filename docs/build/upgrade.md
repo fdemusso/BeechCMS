@@ -67,7 +67,7 @@ Apply every row newer than the version you come from.
 
 | To reach | What to do, besides the steps above |
 | :--- | :--- |
-| 0.13.3 | Migration `0061`. [Run background jobs](#run-background-jobs), if you created the project with an earlier version. Set `PRIVACY_MASTER_KEY` if automations use webhook headers. If you wrote values hashed elsewhere to `restricted` fields, send the clear value instead: every value is now hashed. If you call `generateTimeTrapToken` or `verifyTimeTrapToken` from `@beechcms/core`, pass a clock before the optional arguments. Read imports from `/api/content/import-jobs/:id`, because `/api/content/import_jobs` answers `404`. |
+| 0.13.3 | Migration `0061`. [Run background jobs](#run-background-jobs), if you created the project with an earlier version. If `APP_URL` in `wrangler.jsonc` is `http://localhost:5173`, set it to your public address. Set `PRIVACY_MASTER_KEY` if automations use webhook headers. If you wrote values hashed elsewhere to `restricted` fields, send the clear value instead: every value is now hashed. If you call `generateTimeTrapToken` or `verifyTimeTrapToken` from `@beechcms/core`, pass a clock before the optional arguments. Read imports from `/api/content/import-jobs/:id`, because `/api/content/import_jobs` answers `404`. |
 | 0.13.2 | Nothing. It has no migrations and no breaking changes. |
 | 0.13.1 | Security release with migrations `0058` to `0060`. Review your existing automations, give `manage_automations` to the roles that need it, and set `PRIVACY_MASTER_KEY` if automations use webhook headers. |
 | 0.13.0 | Migrations `0051` to `0057`. If no administrator exists yet, set `SETUP_TOKEN`. If you set `MEDIA_CDN_URL`, the CDN must forward to the Worker, not to the bucket. |

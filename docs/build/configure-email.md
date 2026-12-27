@@ -24,10 +24,9 @@ Add these lines to `.dev.vars`:
 EMAIL_PROVIDER=smtp
 SMTP_HOST=localhost
 SMTP_PORT=8025
-APP_URL=http://localhost:8789
 ```
 
-`APP_URL` makes the links in the messages point at your local project.
+If `wrangler.jsonc` sets `APP_URL`, also add `APP_URL=http://localhost:8789`, so that the links in the messages open your local project.
 
 Restart `npm run dev`, choose **Forgot your password?** on the sign-in page and enter your address. The message appears at `http://localhost:8025`.
 

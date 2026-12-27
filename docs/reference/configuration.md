@@ -14,8 +14,8 @@ The API reads its configuration from the Worker environment. A variable is plain
 
 | Where | Names |
 | :--- | :--- |
-| `wrangler.jsonc` bindings | `DB`, `MEDIA_BUCKET`, `ASSETS` |
-| `wrangler.jsonc` `vars` | `ENV`, `CORS_ORIGINS`, `BEECH_PUBLISHABLE_KEY`, `APP_URL` |
+| `wrangler.jsonc` bindings | `DB`, `MEDIA_BUCKET`, `ASSETS`, `QUEUE` |
+| `wrangler.jsonc` `vars` | `ENV`, `CORS_ORIGINS`, `BEECH_PUBLISHABLE_KEY`, and `APP_URL` if you entered an address |
 | `.dev.vars` | `JWT_SECRET`, `BEECH_SECRET_KEY`, `PUBLIC_TIME_TRAP_SECRET`, `PRIVACY_MASTER_KEY`, `MFA_ENCRYPTION_KEY`, and the four `R2_*` credentials if you entered them |
 
 The five secrets in `.dev.vars` are the ones to set again in production. See [Deploy a project](/build/deploy).
@@ -27,11 +27,11 @@ The five secrets in `.dev.vars` are the ones to set again in production. See [De
 | `DB` | D1 binding | required | Content, content types, accounts and logs. |
 | `ASSETS` | Assets binding | none | Serves the Dashboard. Without it `/admin` answers `503` with `Dashboard not configured. Set up the ASSETS binding in wrangler.toml pointing to node_modules/@beechcms/api/assets/dashboard`. |
 | `ENV` | Variable | unset. `development` in a new project; `npm run deploy` sets `production` | See [What `ENV` changes](#what-env-changes). |
-| `APP_URL` | Variable | a new project sets `http://localhost:5173` | Public origin of the installation. Used in password reset links, invitation links, the OAuth consent redirect and the QStash callback. When unset, reset and invitation links use the origin of the request. |
-| `CORS_ORIGINS` | Variable | `http://localhost:5173` | Comma-separated origins that browsers may call the API from. The API's own origin is always allowed, and so is any `localhost` or `127.0.0.1` port while `ENV` is not `production`. |
+| `APP_URL` | Variable | unset | Public origin of the installation. Used in password reset links, invitation links, the OAuth consent redirect and the QStash callback. When unset, reset and invitation links use the origin of the request and consent opens there. |
+| `CORS_ORIGINS` | Variable | `http://localhost:5173`; empty in a new project | Comma-separated origins that browsers may call the API from. The API's own origin is always allowed, and so is any `localhost` or `127.0.0.1` port while `ENV` is not `production`. |
 | `DATE_FORMAT` | Variable | `DD-MM-YYYY` | Date format returned by the settings endpoint. |
 
-The `APP_URL` of a new project points at port 5173, where nothing listens. To follow reset or invitation links on your machine, set it to `http://localhost:8789`.
+When `wrangler.jsonc` sets `APP_URL`, add `APP_URL=http://localhost:8789` to `.dev.vars` so that links on your machine open your local project.
 
 ### What `ENV` changes
 
