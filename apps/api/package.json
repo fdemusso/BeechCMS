@@ -3,10 +3,10 @@
   "version": "0.13.2",
   "type": "module",
   "main": "./dist/index.js",
-  "types": "./dist/factory.d.ts",
+  "types": "./dist/package.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/factory.d.ts",
+      "types": "./dist/package.d.ts",
       "import": "./dist/index.js"
     },
     "./routes": {
@@ -20,7 +20,7 @@
   ],
   "scripts": {
     "dev": "wrangler dev --port 8789",
-    "build": "esbuild src/factory.ts --bundle --packages=external --platform=neutral --format=esm --outfile=dist/index.js && tsc -p tsconfig.build.json",
+    "build": "esbuild src/package.ts --bundle --packages=external --platform=neutral --format=esm --outfile=dist/index.js && tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "type-check": "tsc --noEmit",
     "db:migrate:local": "node ./scripts/bootstrap-d1.mjs",

@@ -21,7 +21,7 @@ BeechCMS is a headless CMS that runs on Cloudflare. You define your content type
 
 The same project runs on your machine with `npm run dev`, against a local D1 database and a local R2 emulation.
 
-A scaffolded project handles HTTP requests only. It has no scheduled or queue handler, so cron-triggered automations, background CSV/JSON import, semantic indexing and periodic clean-up jobs do not run.
+The Worker also runs background work: a queue carries imports, and a cron trigger that fires every minute runs scheduled automations and the periodic clean-up.
 
 ## Seed, Branch, entry
 

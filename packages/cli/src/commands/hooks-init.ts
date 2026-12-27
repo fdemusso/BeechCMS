@@ -14,7 +14,7 @@ export const HOOKS_INIT_PATHS = {
 export const HOOKS_TEMPLATE = `import { HookValidationError, type BeechHooks } from '@beechcms/core'
 
 /**
- * Programmatic lifecycle hooks wired into \`createBeechApp({ hooks })\`.
+ * Programmatic lifecycle hooks wired into \`createBeechWorker({ hooks })\`.
  *
  * Hard D1 constraints:
  * - \`BeechHooks\` is global across all seeds: always scope logic with \`ctx.seed.slug\`.
@@ -60,11 +60,12 @@ export interface HooksInitOptions {
   force?: boolean
 }
 
+// Projects created before 0.13.3 start from createBeechApp.
 const STARTER_WORKER_RE =
-  /^(\/\/\/ <reference types="@cloudflare\/workers-types" \/>\r?\n)?import \{ createBeechApp \} from '@beechcms\/api'\r?\n\r?\nexport default createBeechApp\(\{ seeds: \[\] \}\)\r?\n?$/
+  /^(\/\/\/ <reference types="@cloudflare\/workers-types" \/>\r?\n)?import \{ (createBeechWorker|createBeechApp) \} from '@beechcms\/api'\r?\n\r?\nexport default \2\(\{ seeds: \[\] \}\)\r?\n?$/
 
 const DIFFERS_REASON = 'differs from the template; --force overwrites'
-const MISSING_WORKER_REASON = 'worker.ts not found; wire hooks manually in your createBeechApp({ hooks }) entrypoint'
+const MISSING_WORKER_REASON = 'worker.ts not found; wire hooks manually in your createBeechWorker({ hooks }) entrypoint'
 const CUSTOM_WORKER_REASON = 'worker.ts is customized; wire `import { hooks } from \'./hooks\'` manually'
 
 function planHooksFile(current: string | null, force: boolean): HooksInitFile {
@@ -83,7 +84,8 @@ function planWorkerWiring(current: string | null): HooksInitFile {
   if (!match) return { path, action: 'skip', reason: CUSTOM_WORKER_REASON }
 
   const refLine = match[1] ?? ''
-  const wired = `${refLine}import { createBeechApp } from '@beechcms/api'\nimport { hooks } from './hooks'\n\nexport default createBeechApp({ seeds: [], hooks })\n`
+  const factory = match[2]
+  const wired = `${refLine}import { ${factory} } from '@beechcms/api'\nimport { hooks } from './hooks'\n\nexport default ${factory}({ seeds: [], hooks })\n`
   return { path, action: 'update', content: wired }
 }
 
@@ -130,7 +132,7 @@ export async function hooksInit(options: HooksInitOptions = {}): Promise<void> {
     if (workerPlan?.action === 'skip') {
       console.log(pc.dim('\n  Wire hooks into your entrypoint:'))
       console.log(pc.cyan("    import { hooks } from './hooks'"))
-      console.log(pc.cyan('    export default createBeechApp({ seeds: [], hooks })\n'))
+      console.log(pc.cyan('    export default createBeechWorker({ seeds: [], hooks })\n'))
     } else {
       console.log(pc.dim('\n  Edit hooks.ts and deploy/restart your Worker to activate.\n'))
     }

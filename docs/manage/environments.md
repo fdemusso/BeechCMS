@@ -51,18 +51,23 @@ Add an `env.staging` block to `wrangler.jsonc`. Variables and bindings are not i
     ],
     "r2_buckets": [
       { "binding": "MEDIA_BUCKET", "bucket_name": "<project-name>-staging-media" }
-    ]
+    ],
+    "queues": {
+      "producers": [{ "binding": "QUEUE", "queue": "<project-name>-staging-jobs" }],
+      "consumers": [{ "queue": "<project-name>-staging-jobs", "max_batch_timeout": 5 }]
+    }
   }
 }
 ```
 
-The `assets`, `main` and `compatibility_date` settings are inherited. Set `ENV` to `production` so that staging behaves like production.
+The `assets`, `main`, `triggers` and `compatibility_date` settings are inherited. Set `ENV` to `production` so that staging behaves like production.
 
 Create the resources and copy the database id into the block:
 
 ```bash
 npx wrangler d1 create <project-name>-staging-db
 npx wrangler r2 bucket create <project-name>-staging-media
+npx wrangler queues create <project-name>-staging-jobs
 ```
 
 Set each secret with `--env staging`, using values that differ from production:

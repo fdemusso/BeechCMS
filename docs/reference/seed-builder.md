@@ -129,9 +129,7 @@ Irreversible. Works on active and deleted Seeds, and refuses with `409 seed-refe
 
 A background job collects the media files, drops the tables and removes the files.
 
-::: warning
-The job needs a queue consumer or a `scheduled` handler. A project scaffolded with 0.13.2 has neither, so the job does not progress.
-:::
+A project created before 0.13.3 does not run the job until you [add the queue and cron handlers](/build/upgrade#run-background-jobs).
 
 `GET /api/seeds/purges/:id` returns `{ id, slug, phase, stagedCount, purgedCount }`, where `phase` is `live`, `drafts`, `purging`, `done` or `failed`. Files that another Seed's entry template references are kept. If dropping the tables fails, the Seed returns to its previous status. Creating the slug again while cleanup is pending answers `409 seed-purge-pending`. An unknown job answers `404 seed-purge-not-found`.
 

@@ -9,9 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HOOKS_INIT_PATHS, HOOKS_TEMPLATE, hooksInit, planHooksInit, type HooksInitFile } from '../commands/hooks-init.js'
 
 const STARTER_WORKER = `/// <reference types="@cloudflare/workers-types" />
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 
-export default createBeechApp({ seeds: [] })
+export default createBeechWorker({ seeds: [] })
 `
 
 describe('planHooksInit', () => {
@@ -27,7 +27,16 @@ describe('planHooksInit', () => {
     const worker = fileAt(plan, HOOKS_INIT_PATHS.worker)
     expect(worker.action).toBe('update')
     expect(worker.content).toContain("import { hooks } from './hooks'")
-    expect(worker.content).toContain('createBeechApp({ seeds: [], hooks })')
+    expect(worker.content).toContain('createBeechWorker({ seeds: [], hooks })')
+  })
+
+  it('wires the starter worker.ts of a project created before createBeechWorker', () => {
+    const plan = planHooksInit({
+      existing: { [HOOKS_INIT_PATHS.hooks]: null, [HOOKS_INIT_PATHS.worker]: STARTER_WORKER.replaceAll('createBeechWorker', 'createBeechApp') },
+      force: false,
+    })
+
+    expect(fileAt(plan, HOOKS_INIT_PATHS.worker).content).toContain('export default createBeechApp({ seeds: [], hooks })')
   })
 
   it('is idempotent on a second run over its own output', () => {
@@ -57,7 +66,7 @@ describe('planHooksInit', () => {
   })
 
   it('never overwrites a customized worker.ts or fails when worker.ts is missing', () => {
-    const customWorker = "import { createBeechApp } from '@beechcms/api'\nexport default createBeechApp({ seeds: [], customRoutes: () => {} })\n"
+    const customWorker = "import { createBeechWorker } from '@beechcms/api'\nexport default createBeechWorker({ seeds: [], customRoutes: () => {} })\n"
 
     const customPlan = planHooksInit({ existing: { [HOOKS_INIT_PATHS.hooks]: null, [HOOKS_INIT_PATHS.worker]: customWorker }, force: true })
     const missingPlan = planHooksInit({ existing: { [HOOKS_INIT_PATHS.hooks]: null, [HOOKS_INIT_PATHS.worker]: null }, force: false })
@@ -95,11 +104,11 @@ describe('hooksInit', () => {
     await hooksInit()
 
     expect(readFileSync(join(workdir, HOOKS_INIT_PATHS.hooks), 'utf8')).toBe(HOOKS_TEMPLATE)
-    expect(readFileSync(join(workdir, HOOKS_INIT_PATHS.worker), 'utf8')).toContain('createBeechApp({ seeds: [], hooks })')
+    expect(readFileSync(join(workdir, HOOKS_INIT_PATHS.worker), 'utf8')).toContain('createBeechWorker({ seeds: [], hooks })')
   })
 
   it('leaves a customized worker.ts untouched and prints the manual wiring snippet', async () => {
-    const customWorker = "import { createBeechApp } from '@beechcms/api'\nexport default createBeechApp({ seeds: [], customRoutes: () => {} })\n"
+    const customWorker = "import { createBeechWorker } from '@beechcms/api'\nexport default createBeechWorker({ seeds: [], customRoutes: () => {} })\n"
     writeFileSync(join(workdir, HOOKS_INIT_PATHS.worker), customWorker)
 
     await hooksInit()

@@ -157,7 +157,7 @@ The Public API limits per client IP, Seed and limiter. It sends `X-RateLimit-Lim
 
 An account has 10 password attempts per 15 minutes, counted in D1 under a SHA-256 hash of the normalized email address. Login and password confirmations (re-authentication, turning off two-factor authentication, changing the password) share the count. The next attempt answers `429` with `Retry-After`, even with the right password. A successful attempt or a completed password reset clears the count.
 
-A cron run deletes elapsed rows. A project created with `npx @beechcms/cms` has no `scheduled` handler, so the rows stay there.
+A cron run deletes elapsed rows.
 
 To clear an account's count by hand:
 

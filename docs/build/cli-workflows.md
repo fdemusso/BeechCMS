@@ -202,7 +202,7 @@ npx beech forms --seed posts --framework react --out src/components/PostForm.tsx
 
 ### setup:cloudflare
 
-`npx beech setup:cloudflare` (`setup:cf`) creates the D1 database and the R2 bucket, writes them into the Wrangler configuration and sets the R2 and setup token secrets. Run `npx wrangler login` first. See [Deploy a project](/build/deploy#create-the-database-and-the-bucket).
+`npx beech setup:cloudflare` (`setup:cf`) creates the D1 database, the R2 bucket and the queue, writes the first two into the Wrangler configuration and sets the R2 and setup token secrets. Run `npx wrangler login` first. See [Deploy a project](/build/deploy#create-the-database-the-bucket-and-the-queue).
 
 | Flag | Effect |
 | :--- | :--- |

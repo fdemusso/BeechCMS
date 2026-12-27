@@ -1,23 +1,41 @@
 ---
 title: Application configuration
-description: The createBeechApp function of @beechcms/api and every field of BeechConfig.
+description: The createBeechWorker and createBeechApp functions of @beechcms/api and every field of BeechConfig.
 type: reference
 ---
 
 # Application configuration
 
-`createBeechApp(config)` from `@beechcms/api` builds the API as a [Hono](https://hono.dev/) app. The `worker.ts` of a new project is:
+`createBeechWorker(config)` from `@beechcms/api` builds the whole Worker. The `worker.ts` of a new project is:
 
 ```ts
 /// <reference types="@cloudflare/workers-types" />
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 
-export default createBeechApp({ seeds: [] })
+export default createBeechWorker({ seeds: [] })
 ```
+
+| Handler | What it does | Needs in `wrangler.jsonc` |
+| :--- | :--- | :--- |
+| `fetch` | The HTTP APIs and the Dashboard | |
+| `queue` | Imports, permanent removal of content types, search indexing, your own [jobs](#jobs) | The `QUEUE` producer and a consumer for the same queue |
+| `scheduled` | Scheduled automations, Trash retention, periodic clean-up | The cron trigger `* * * * *` |
+
+`createBeechApp(config)` takes the same object and returns only the HTTP part, as a [Hono](https://hono.dev/) app. Use it to mount the API in a Worker of your own. Imports and scheduled automations do not run there.
 
 Environment values are not part of this object. See [Configuration](/reference/configuration).
 
-The package also exports the types `BeechConfig`, `AppEnv`, `Env` and `Variables`.
+The package also exports the types `BeechConfig`, `BeechWorker`, `AppEnv`, `Env` and `Variables`.
+
+## Run the cron handler on your machine
+
+`wrangler dev` does not fire cron triggers. With `npm run dev` running, call the handler yourself:
+
+```bash
+curl "http://localhost:8789/cdn-cgi/handler/scheduled"
+```
+
+Queued jobs run locally with no extra step.
 
 ## Fields for your project
 
@@ -31,10 +49,10 @@ Pass `[]`: content types are read from the database. A non-empty list replaces t
 
 `BeechHooks`. Default none.
 
-Functions that run before and after writes: `beforeCreate`, `beforeUpdate`, `beforeDelete`, `afterCreate`, `afterUpdate`, `afterDelete`. They apply to every content type, and also to writes made by automations. See [Business rules](/build/business-rules).
+Functions that run before and after writes: `beforeCreate`, `beforeUpdate`, `beforeDelete`, `afterCreate`, `afterUpdate`, `afterDelete`. They apply to every content type, and also to writes made by automations. They do not run on imported rows. See [Business rules](/build/business-rules).
 
 ```ts
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 import { HookValidationError, type BeechHooks } from '@beechcms/core'
 
 const hooks: BeechHooks = {
@@ -48,7 +66,7 @@ const hooks: BeechHooks = {
   },
 }
 
-export default createBeechApp({ seeds: [], hooks })
+export default createBeechWorker({ seeds: [], hooks })
 ```
 
 ### customRoutes
@@ -63,9 +81,9 @@ Adds your own routes.
 | `protectedRouter` | `/api/custom` | A signed-in Dashboard user. No permission is checked. |
 
 ```ts
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 
-export default createBeechApp({
+export default createBeechWorker({
   seeds: [],
   customRoutes: ({ publicRouter, protectedRouter }) => {
     publicRouter.get('/ping', (c) => c.json({ ok: true }))
@@ -80,12 +98,12 @@ export default createBeechApp({
 
 Enqueue a job from a custom route with `c.get('queue').enqueue(name, payload)`. The context has `repository`, `bucket`, `clock`, `idGenerator`, `queue` and `env`.
 
-With no `QUEUE` binding the job runs in the background of the request that enqueued it. With the binding, it needs a `queue` handler in your Worker, which the package does not provide.
+The queue delivers the job to the `queue` handler. With no `QUEUE` binding, it runs in the background of the request that enqueued it. A job named like a built-in one, such as `compute_vector`, is ignored.
 
 ```ts
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 
-export default createBeechApp({
+export default createBeechWorker({
   seeds: [],
   jobs: {
     log: async (payload) => {
@@ -103,7 +121,7 @@ export default createBeechApp({
 
 ## Replacement fields
 
-Each of these replaces a built-in implementation. Leave them out unless you write your own. The interfaces are in `@beechcms/core` (see [`/api/`](/api/)), except `IRateLimiterRegistry`, which the package does not export by name.
+Each of these replaces a built-in implementation for HTTP requests. The `queue` and `scheduled` handlers always use the bindings. Leave them out unless you write your own. The interfaces are in `@beechcms/core` (see [`/api/`](/api/)), except `IRateLimiterRegistry`, which the package does not export by name.
 
 | Field | Type | Replaces |
 | :--- | :--- | :--- |

@@ -68,5 +68,3 @@ Use `RESEND_API_KEY`, not `EMAIL_API_KEY`. The second is read only by the automa
 Request a password reset for your own account. The page reports success whether or not the message left, and a reset link lasts 30 minutes. Invitation and reset emails are written in English or Italian.
 
 If nothing arrives, look in the list of sent emails in Resend. The Worker does not log send failures of reset and invitation emails in production.
-
-An automation with a schedule trigger does not run in a project created with `npx @beechcms/cms`, so neither does its email.

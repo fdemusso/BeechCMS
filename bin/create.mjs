@@ -51,9 +51,11 @@ async function askCloudflareConfig(name) {
       '',
       `  D1 database  →  ${pc.cyan('npx wrangler d1 create ' + name + '-db')}`,
       `  R2 bucket    →  ${pc.cyan('npx wrangler r2 bucket create ' + name + '-media')}`,
+      `  Queue        →  ${pc.cyan('npx wrangler queues create ' + name + '-jobs')}`,
       '',
       'Docs:  https://developers.cloudflare.com/d1/',
       '       https://developers.cloudflare.com/r2/',
+      '       https://developers.cloudflare.com/queues/',
     ].join('\n'),
     'Prerequisites'
   )
@@ -66,8 +68,8 @@ async function askCloudflareConfig(name) {
   if (p.isCancel(accountId)) return null
 
   const autoCreate = await p.confirm({
-    message: `Auto-create Cloudflare D1 (${name}-db) and R2 (${name}-media) now?`,
-    hint: 'Runs `wrangler d1 create` and `wrangler r2 bucket create`',
+    message: `Auto-create Cloudflare D1 (${name}-db), R2 (${name}-media) and Queue (${name}-jobs) now?`,
+    hint: 'Runs `wrangler d1 create`, `wrangler r2 bucket create` and `wrangler queues create`',
     initialValue: true,
   })
   if (p.isCancel(autoCreate)) return null
@@ -75,6 +77,7 @@ async function askCloudflareConfig(name) {
   let d1Id = ''
   const d1Name = `${name}-db`
   const r2Bucket = `${name}-media`
+  const queueName = `${name}-jobs`
 
   if (autoCreate) {
     const s = p.spinner()
@@ -94,6 +97,14 @@ async function askCloudflareConfig(name) {
     s.start(`Creating R2 bucket: ${pc.bold(r2Bucket)}…`)
     spawnSync('npx', ['wrangler', 'r2', 'bucket', 'create', r2Bucket], { encoding: 'utf-8', shell: true })
     s.stop(pc.green(`✓ R2 bucket ready (${r2Bucket})`))
+
+    s.start(`Creating queue: ${pc.bold(queueName)}…`)
+    const queueRes = spawnSync('npx', ['wrangler', 'queues', 'create', queueName], { encoding: 'utf-8', shell: true })
+    if (queueRes.status === 0) {
+      s.stop(pc.green(`✓ Queue ready (${queueName})`))
+    } else {
+      s.stop(pc.yellow(`ℹ Queue status: ${((queueRes.stdout || '') + (queueRes.stderr || '')).trim().slice(0, 150)}`))
+    }
   }
 
   if (!d1Id) {
@@ -142,6 +153,7 @@ async function askCloudflareConfig(name) {
     d1Name: d1Name.trim(),
     d1Id: d1Id.trim(),
     r2Bucket: r2Bucket.trim(),
+    queueName,
     r2AccessKey: r2AccessKey.trim(),
     r2SecretKey: r2SecretKey.trim(),
     r2Endpoint: `https://${accountId.trim()}.r2.cloudflarestorage.com`,
@@ -230,6 +242,7 @@ async function main() {
     d1Name,
     d1Id: cloudflare?.d1Id ?? 'FILL_IN_YOUR_D1_DATABASE_ID',
     r2Bucket: cloudflare?.r2Bucket ?? `${name}-media`,
+    queueName: cloudflare?.queueName ?? `${name}-jobs`,
     corsOrigins,
     appUrl: cloudflare?.appUrl ?? '',
   }))
@@ -283,7 +296,7 @@ async function main() {
       '',
       `${pc.bold('When you are ready to deploy')}`,
       ...(cloudflare ? [] : [
-        `   Edit ${pc.underline('wrangler.jsonc')}  →  fill in ${pc.yellow('database_id')} (D1) and ${pc.yellow('bucket_name')} (R2)`,
+        `   Create the database, the bucket and the queue: ${pc.cyan(`npx beech setup:cloudflare --name ${name}`)}`,
       ]),
       ...PRODUCTION_SECRETS.map((secret) => `   ${pc.cyan('npx wrangler secret put ' + secret)}`),
       `   Use fresh values, not the local ones.`,

@@ -34,8 +34,7 @@ Scripts and agents can manage the same rules with `beech.automations.*`, and the
 
 Bulk actions, imports and moving a Kanban card do not run automations. Writes made by an automation do not trigger other automations.
 
-> [!WARNING]
-> Scheduled automations do not run in a project created with `npx @beechcms/cms`: its Worker has no `scheduled` handler. You can save one, but it never fires.
+Scheduled automations fire on the deployed Worker, not under `npm run dev`: see [Run the cron handler on your machine](/reference/app-config#run-the-cron-handler-on-your-machine). A project created before 0.13.3 needs [an upgrade of its Worker](/build/upgrade#run-background-jobs) first.
 
 ## Add conditions
 

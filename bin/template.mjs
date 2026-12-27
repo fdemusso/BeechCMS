@@ -12,9 +12,9 @@ export const PRODUCTION_SECRETS = ['JWT_SECRET', 'BEECH_SECRET_KEY', 'PUBLIC_TIM
 
 export function buildWorkerTs() {
   return `/// <reference types="@cloudflare/workers-types" />
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 
-export default createBeechApp({ seeds: [] })
+export default createBeechWorker({ seeds: [] })
 `
 }
 
@@ -50,7 +50,7 @@ export function buildPackageJson(name, d1Name, versions) {
 }
 
 /**
- * @param {{ name: string, d1Name: string, d1Id: string, r2Bucket: string, corsOrigins: string, appUrl?: string }} cfg
+ * @param {{ name: string, d1Name: string, d1Id: string, r2Bucket: string, queueName: string, corsOrigins: string, appUrl?: string }} cfg
  */
 export function buildWranglerJsonc(cfg) {
   return `{
@@ -86,7 +86,20 @@ export function buildWranglerJsonc(cfg) {
       "binding": "MEDIA_BUCKET",
       "bucket_name": "${cfg.r2Bucket}"
     }
-  ]
+  ],
+
+  // Background jobs: imports, content type removal, search indexing
+  "queues": {
+    "producers": [{ "binding": "QUEUE", "queue": "${cfg.queueName}" }],
+    "consumers": [
+      { "queue": "${cfg.queueName}", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
+    ]
+  },
+
+  // Every minute: scheduled automations, Trash retention, clean-up. The API decides what is due at each run.
+  "triggers": {
+    "crons": ["* * * * *"]
+  }
 }
 `
 }

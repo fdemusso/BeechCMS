@@ -22,8 +22,8 @@ The scaffolder writes the project, installs its dependencies and prints the next
 
 | File | Content |
 |---|---|
-| `worker.ts` | The Worker entry point, which calls `createBeechApp` |
-| `wrangler.jsonc` | D1, R2 and Dashboard bindings, and plain variables |
+| `worker.ts` | The Worker entry point, which calls `createBeechWorker` |
+| `wrangler.jsonc` | D1, R2, queue and Dashboard bindings, the cron trigger, and plain variables |
 | `.dev.vars` | Local secrets. Git ignores it |
 | `package.json` | The `dev`, `deploy` and local database scripts |
 | `tsconfig.json` | TypeScript settings for the Worker |

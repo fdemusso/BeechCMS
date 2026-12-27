@@ -74,7 +74,8 @@ Cause: `JWT_SECRET` is shorter than 32 bytes. Set a longer value in `.dev.vars` 
 | **The file is too large** | Over `MAX_UPLOAD_BYTES`, 50 MiB by default. | Raise the variable, up to 500 MiB. |
 | **The file content does not match its type** | The bytes are not of the declared type. | Export the file again in the right format. |
 | Files uploaded locally appear in the production bucket | `.dev.vars` holds the `R2_*` credentials. | Remove them from `.dev.vars`. |
-| **Direct upload is not configured on this deployment.** on import | Import needs the `R2_*` credentials. | Set them. In a project created with `npx @beechcms/cms` the import then stays pending, because the job has no handler. |
+| **Direct upload is not configured on this deployment.** on import | Import needs the `R2_*` credentials. | Set them. |
+| An import stays **Pending** | The Worker has no queue handler. | [Add the background jobs](/build/upgrade#run-background-jobs) to a project created before 0.13.3. |
 
 ## CORS and origins
 

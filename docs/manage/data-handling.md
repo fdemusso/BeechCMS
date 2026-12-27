@@ -71,12 +71,11 @@ No screen or endpoint deletes an account. To erase a staff member, you have to e
 
 **Settings** → **Site** → **Trash** sets how long deleted entries are kept, and a content type can set its own `retentionDays`.
 
-A project created with `npx @beechcms/cms` has no scheduled jobs, so nothing expires by itself. Entries stay in the Trash until you use **Delete forever**, and read notifications, form submission records and sign-in attempt counts are not pruned. Run the statements you need on a schedule of your own:
+The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, and expired form submission records and sign-in attempt counts. A project created before 0.13.3 does none of this until you [upgrade its Worker](/build/upgrade#run-background-jobs).
+
+Nothing prunes the activity log, sessions and password reset tokens. Run the statements you need on a schedule of your own:
 
 ```sql
-DELETE FROM notifications WHERE is_read = 1 AND created_at < unixepoch() - 90 * 86400;
-DELETE FROM public_idempotency_keys WHERE expires_at < unixepoch();
-DELETE FROM public_time_trap_tokens WHERE expires_at < unixepoch();
 DELETE FROM refresh_tokens WHERE expires_at < unixepoch();
 DELETE FROM password_reset_tokens WHERE expires_at < unixepoch();
 DELETE FROM activity_logs WHERE created_at < unixepoch() - 365 * 86400;
