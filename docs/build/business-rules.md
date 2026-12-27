@@ -110,7 +110,7 @@ export default createBeechApp({
 })
 ```
 
-For asynchronous background work, register `jobs` on `createBeechApp({ jobs })` and enqueue from hooks via `ctx.queue?.enqueue(name, payload)` or from custom routes via `c.get('queue').enqueue(name, payload)`.
+For asynchronous background work, register `jobs` on `createBeechApp({ jobs })` and enqueue from hooks via `ctx.queue?.enqueue(name, payload)` or from custom routes via `c.get('queue').enqueue(name, payload)`. Both accept a third argument, `{ delaySeconds }`, to hold the message before delivery (Cloudflare Queues allows up to 24 hours; without a queue binding the job runs at once).
 
 ---
 

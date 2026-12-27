@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { IQueueService, QueueMessage } from '@beechcms/core'
+import type { EnqueueOptions, IQueueService, QueueMessage } from '@beechcms/core'
 
 /**
  * Production producer. Sends a QueueMessage envelope onto the Cloudflare Queue
@@ -16,9 +16,11 @@ import type { IQueueService, QueueMessage } from '@beechcms/core'
 export class CloudflareQueueService implements IQueueService {
   constructor(private readonly queue: Queue<QueueMessage>) {}
 
-  async enqueue<T>(name: string, payload: T): Promise<boolean> {
+  async enqueue<T>(name: string, payload: T, options?: EnqueueOptions): Promise<boolean> {
+    const message = { name, payload } satisfies QueueMessage<T>
     try {
-      await this.queue.send({ name, payload } satisfies QueueMessage<T>)
+      if (options?.delaySeconds === undefined) await this.queue.send(message)
+      else await this.queue.send(message, { delaySeconds: options.delaySeconds })
       return true
     } catch (error) {
       // Never crash the originating request (contract parity w/ notifications),

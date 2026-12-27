@@ -22,41 +22,68 @@ function isNoSuchTableError(err: unknown): boolean {
 export class D1VectorRepository implements IVectorRepository {
   constructor(private readonly db: D1Database) {}
 
-  async saveVector(seed: Seed, entryId: string, vector: Float32Array): Promise<void> {
-    const table = vectorTableName(seed)
+  saveVector(seed: Seed, entryId: string, vector: Float32Array): Promise<void>
+  /**
+   * @param companions - Statements committed in the same transaction as the vector write.
+   * @returns The results of the companion statements.
+   */
+  saveVector(
+    seed: Seed,
+    entryId: string,
+    vector: Float32Array,
+    companions: readonly D1PreparedStatement[],
+  ): Promise<D1Result[]>
+  async saveVector(
+    seed: Seed,
+    entryId: string,
+    vector: Float32Array,
+    companions: readonly D1PreparedStatement[] = [],
+  ): Promise<D1Result[] | void> {
     const blob = new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength)
-    try {
-      await this.db
+    // Built per attempt: preparing against a missing table already fails.
+    const write = async (): Promise<D1Result[]> => {
+      const upsert = this.db
         .prepare(
-          `INSERT INTO ${table} (entry_id, vector) VALUES (?, ?) ON CONFLICT(entry_id) DO UPDATE SET vector = ?`,
+          `INSERT INTO ${vectorTableName(seed)} (entry_id, vector) VALUES (?, ?) ON CONFLICT(entry_id) DO UPDATE SET vector = ?`,
         )
         .bind(entryId, blob, blob)
-        .run()
+      const [, ...companionResults] = await this.db.batch([upsert, ...companions])
+      return companionResults
+    }
+    try {
+      return await write()
     } catch (err: unknown) {
       if (isNoSuchTableError(err)) {
         const ddl = generateVectorTable(seed)
         if (ddl) {
-          await this.db.exec(ddl)
-          await this.db
-            .prepare(
-              `INSERT INTO ${table} (entry_id, vector) VALUES (?, ?) ON CONFLICT(entry_id) DO UPDATE SET vector = ?`,
-            )
-            .bind(entryId, blob, blob)
-            .run()
-          return
+          // `exec` runs one statement per line.
+          await this.db.exec(ddl.replace(/\s*\n\s*/g, ' '))
+          return await write()
         }
       }
       throw err
     }
   }
 
-  async deleteVector(seed: Seed, entryId: string): Promise<void> {
-    const table = vectorTableName(seed)
+  deleteVector(seed: Seed, entryId: string): Promise<void>
+  /**
+   * @param companions - Statements committed in the same transaction as the delete. They run even
+   * when the seed has no vector table yet.
+   * @returns The results of the companion statements.
+   */
+  deleteVector(seed: Seed, entryId: string, companions: readonly D1PreparedStatement[]): Promise<D1Result[]>
+  async deleteVector(
+    seed: Seed,
+    entryId: string,
+    companions: readonly D1PreparedStatement[] = [],
+  ): Promise<D1Result[] | void> {
     try {
-      await this.db.prepare(`DELETE FROM ${table} WHERE entry_id = ?`).bind(entryId).run()
+      const remove = this.db.prepare(`DELETE FROM ${vectorTableName(seed)} WHERE entry_id = ?`).bind(entryId)
+      const [, ...companionResults] = await this.db.batch([remove, ...companions])
+      return companionResults
     } catch (err: unknown) {
       if (isNoSuchTableError(err)) {
-        return
+        return companions.length > 0 ? await this.db.batch([...companions]) : []
       }
       throw err
     }

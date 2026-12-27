@@ -10,19 +10,32 @@
  * and consumed by the Cloudflare Queue worker export.
  *
  * Exported jobs:
- * - {@link computeVectorJob}    – Generate an embedding and persist it to D1, then compile R2.
- * - {@link updateR2ManifestJob} – Recompile R2 binary manifest without touching embeddings.
+ * - {@link computeVectorJob}    – Generate an embedding and persist it to D1.
+ * - {@link deleteVectorJob}     – Remove an embedding from D1.
+ * - {@link updateR2ManifestJob} – Recompile the R2 binary manifest of a seed.
+ *
+ * Vector jobs never compile: each write marks the seed's index dirty, and one delayed
+ * `update_r2_manifest` per coalescing window compiles it. {@link drainSearchIndex} is the
+ * cron backstop for a compile message that was lost.
  *
  * Exported registry:
  * - {@link semanticSearchJobs}  – `JobRegistry` map passed to `BeechConfig.jobs`.
  */
 
 /// <reference types="@cloudflare/workers-types" />
-import type { JobHandler, JobRegistry, Seed, JobContext } from '@beechcms/core'
-import { extractIndexableText, indexableSearchBranches } from '@beechcms/core'
+import type { IClock, IQueueService, JobHandler, JobRegistry, Seed, JobContext } from '@beechcms/core'
+import { extractIndexableText, indexableSearchBranches, NoOpQueueService } from '@beechcms/core'
 import { D1SeedRepository } from '../../../shared/db/repositories/seed.repository.d1'
 import { D1VectorRepository } from '../../../shared/db/repositories/d1-vector.repository'
-import { EMBEDDING_MODEL, EMBEDDING_DIMENSIONS, VECTOR_COMPILE_PAGE_SIZE } from '../constants'
+import { D1SearchIndexStateRepository } from '../../../shared/db/repositories/search-index-state.repository.d1'
+import type { Env } from '../../../types'
+import {
+  EMBEDDING_MODEL,
+  EMBEDDING_DIMENSIONS,
+  VECTOR_COMPILE_PAGE_SIZE,
+  INDEX_COALESCE_DELAY_SECONDS,
+  INDEX_CLAIM_LEASE_SECONDS,
+} from '../constants'
 import { normaliseEmbeddingResponse } from '../utils/embedding-response'
 import type { IndexManifest } from '@beechcms/search-client'
 
@@ -41,11 +54,16 @@ export interface ComputeVectorPayload {
 
 /**
  * Payload for the `update_r2_manifest` job.
- * Enqueued by {@link semanticSearchHooks.afterUpdate} and {@link semanticSearchHooks.afterDelete}.
+ * Enqueued by the vector jobs, by a compile that left newer writes behind, and by the cron drain.
  */
 export interface UpdateR2ManifestPayload {
   /** Slug of the seed whose R2 manifest files should be recompiled. */
   seedSlug: string
+  /**
+   * Generation already compiled when the message was claimed. Only the first delivery to move the
+   * seed past it may schedule a successor, so duplicated messages cannot fork into parallel chains.
+   */
+  compiledGeneration: number
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
@@ -233,18 +251,124 @@ export async function compileR2Manifest(
   throw new Error(`[semantic-search] R2 index for "${seed.slug}" kept changing under concurrent compiles — retrying job`)
 }
 
+// ─── Index state: claim, compile, recover ─────────────────────────────────────
+
+/** Sends the claimed compile message; a rejected send frees the claim for the next cron tick. */
+async function sendCompile(
+  queue:      IQueueService,
+  repository: D1SearchIndexStateRepository,
+  payload:    UpdateR2ManifestPayload,
+  leaseUntil: number,
+  delaySeconds?: number,
+): Promise<void> {
+  const accepted = await queue.enqueue(
+    'update_r2_manifest',
+    payload,
+    delaySeconds === undefined ? undefined : { delaySeconds },
+  )
+  if (!accepted) await repository.release(payload.seedSlug, leaseUntil)
+}
+
+/**
+ * Applies one vector write and marks the seed's index dirty in the same transaction. The writer that
+ * takes the claim schedules the compile; writes landing while it is held only bump the generation.
+ */
+async function commitVectorWrite(
+  seedSlug: string,
+  db:       D1Database,
+  context:  JobContext,
+  write:    (companions: D1PreparedStatement[]) => Promise<D1Result[]>,
+): Promise<void> {
+  const repository = new D1SearchIndexStateRepository(db)
+  const now        = context.clock.nowSeconds()
+  const leaseUntil = now + INDEX_CLAIM_LEASE_SECONDS
+
+  const results = await write(repository.changeStatements(seedSlug, now, leaseUntil))
+  const claimed = results.at(-1)?.results[0] as { compiled_generation: number } | undefined
+  if (!claimed) return
+
+  await sendCompile(
+    context.queue,
+    repository,
+    { seedSlug, compiledGeneration: claimed.compiled_generation },
+    leaseUntil,
+    INDEX_COALESCE_DELAY_SECONDS,
+  )
+}
+
+/** Compiles the seed a message claims, unless another delivery already did. */
+async function compileClaimedIndex(
+  payload:  UpdateR2ManifestPayload,
+  db:       D1Database,
+  searchR2: R2Bucket | undefined,
+  queue:    IQueueService,
+  clock:    IClock,
+): Promise<void> {
+  const repository = new D1SearchIndexStateRepository(db)
+  const state      = await repository.find(payload.seedSlug)
+  if (!state || state.compiledGeneration !== payload.compiledGeneration) return
+
+  const seed = (await new D1SeedRepository(db).get(payload.seedSlug))?.definition
+  if (!seed) {
+    await repository.forget(payload.seedSlug)
+    return
+  }
+
+  // Read before the compile, so the recorded generation never exceeds what the snapshot holds.
+  const generation = state.dirtyGeneration
+  await compileR2Manifest(seed, db, searchR2)
+
+  const leaseUntil = clock.nowSeconds() + INDEX_CLAIM_LEASE_SECONDS
+  const completed  = await repository.complete(payload.seedSlug, payload.compiledGeneration, generation, leaseUntil)
+  if (!completed?.stillDirty) return
+
+  await sendCompile(
+    queue,
+    repository,
+    { seedSlug: payload.seedSlug, compiledGeneration: generation },
+    leaseUntil,
+    INDEX_COALESCE_DELAY_SECONDS,
+  )
+}
+
+/**
+ * Cron backstop: re-sends every stale seed with no live claim (lost message, retries exhausted,
+ * crash between a write and its enqueue). Without a queue binding it compiles inline.
+ *
+ * @param env   - Worker bindings.
+ * @param queue - Producer for the compile messages, or `null` when the worker has no queue.
+ * @param clock - Time source of the claim lease.
+ */
+export async function drainSearchIndex(env: Env, queue: IQueueService | null, clock: IClock): Promise<void> {
+  const repository = new D1SearchIndexStateRepository(env.DB)
+  const now        = clock.nowSeconds()
+  const leaseUntil = now + INDEX_CLAIM_LEASE_SECONDS
+
+  for (const payload of await repository.claimStale(now, leaseUntil)) {
+    try {
+      if (queue) {
+        await sendCompile(queue, repository, payload, leaseUntil)
+      } else {
+        await compileClaimedIndex(payload, env.DB, env.SEARCH_R2, new NoOpQueueService(), clock)
+      }
+    } catch (error) {
+      console.error(`[semantic-search] drain of "${payload.seedSlug}" failed; retried after the lease`, error)
+    }
+  }
+}
+
 // ─── Job handlers ─────────────────────────────────────────────────────────────
 
 /**
  * Worker job that generates the embedding vector for a content entry,
- * persists it to D1, and recompiles the R2 manifest files.
+ * persists it to D1, and marks the seed's R2 index dirty.
  *
  * The job is a no-op (with a warning log) when:
  * - The `DB` binding is missing.
  * - The seed cannot be found.
  * - The seed has no indexable branches.
  * - The entry does not exist or is not published — in which case any
- *   existing vector is deleted and the manifest is recompiled.
+ *   existing vector is deleted and the index is marked dirty.
  * - The entry has no indexable text content.
  * - The `AI` binding is missing.
  *
@@ -255,7 +379,7 @@ export const computeVectorJob: JobHandler<ComputeVectorPayload> = async (
   payload,
   context,
 ): Promise<void> => {
-  const { db, ai, searchR2 } = resolveWorkerBindings(context)
+  const { db, ai } = resolveWorkerBindings(context)
 
   if (!db) {
     console.warn('[semantic-search] DB binding not found — skipping compute_vector job')
@@ -275,6 +399,10 @@ export const computeVectorJob: JobHandler<ComputeVectorPayload> = async (
   if (indexableBranches.length === 0) return
 
   const vectorRepository = new D1VectorRepository(db)
+  // Marked dirty even when no row matches: a hard delete already removed the vector by cascade.
+  const removeVector = () =>
+    commitVectorWrite(seed.slug, db, context, (companions) =>
+      vectorRepository.deleteVector(seed, payload.entryId, companions))
 
   let contentEntry: Record<string, unknown> | null = null
   try {
@@ -284,15 +412,13 @@ export const computeVectorJob: JobHandler<ComputeVectorPayload> = async (
   }
 
   if (!contentEntry || contentEntry['status'] !== 'published') {
-    await vectorRepository.deleteVector(seed, payload.entryId)
-    await compileR2Manifest(seed, db, searchR2)
+    await removeVector()
     return
   }
 
   const indexableText = extractIndexableText(seed, contentEntry)
   if (!indexableText) {
-    await vectorRepository.deleteVector(seed, payload.entryId)
-    await compileR2Manifest(seed, db, searchR2)
+    await removeVector()
     return
   }
 
@@ -304,13 +430,13 @@ export const computeVectorJob: JobHandler<ComputeVectorPayload> = async (
   const aiResponse      = await ai.run(EMBEDDING_MODEL, { text: indexableText })
   const embeddingVector = normaliseEmbeddingResponse(aiResponse)
 
-  await vectorRepository.saveVector(seed, payload.entryId, embeddingVector)
-  await compileR2Manifest(seed, db, searchR2)
+  await commitVectorWrite(seed.slug, db, context, (companions) =>
+    vectorRepository.saveVector(seed, payload.entryId, embeddingVector, companions))
 }
 
 /**
  * Worker job that removes an embedding vector from D1 for a specific entry
- * and recompiles the R2 binary and JSON manifest files.
+ * and marks the seed's R2 index dirty.
  *
  * Enqueued when an entry is unpublished or deleted.
  *
@@ -321,7 +447,7 @@ export const deleteVectorJob: JobHandler<ComputeVectorPayload> = async (
   payload,
   context,
 ): Promise<void> => {
-  const { db, searchR2 } = resolveWorkerBindings(context)
+  const { db } = resolveWorkerBindings(context)
 
   if (!db) {
     console.warn('[semantic-search] DB binding not found — skipping delete_vector job')
@@ -338,19 +464,17 @@ export const deleteVectorJob: JobHandler<ComputeVectorPayload> = async (
   }
 
   const vectorRepository = new D1VectorRepository(db)
-  await vectorRepository.deleteVector(seed, payload.entryId)
-  await compileR2Manifest(seed, db, searchR2)
+  await commitVectorWrite(seed.slug, db, context, (companions) =>
+    vectorRepository.deleteVector(seed, payload.entryId, companions))
 }
 
 /**
- * Worker job that recompiles the R2 binary and JSON manifest files for a seed
- * without touching the stored embedding vectors.
+ * Worker job that recompiles the R2 binary and JSON manifest files of a seed and records the
+ * generation it covered. A redelivered or superseded message does nothing; writes that landed
+ * during the compile schedule exactly one successor. A failed compile throws, so the queue retries.
  *
- * Enqueued after a vector is deleted (entry unpublished or deleted) to keep
- * the R2 manifests consistent with the D1 vector store.
- *
- * @param payload - `{ seedSlug }` identifying the seed to recompile.
- * @param context - Job execution context providing env bindings.
+ * @param payload - See {@link UpdateR2ManifestPayload}.
+ * @param context - Job execution context providing env bindings, queue and clock.
  */
 export const updateR2ManifestJob: JobHandler<UpdateR2ManifestPayload> = async (
   payload,
@@ -360,13 +484,7 @@ export const updateR2ManifestJob: JobHandler<UpdateR2ManifestPayload> = async (
 
   if (!db) return
 
-  const seedRepository = new D1SeedRepository(db)
-  const seedRecord     = await seedRepository.get(payload.seedSlug)
-  const seed           = seedRecord?.definition
-
-  if (!seed) return
-
-  await compileR2Manifest(seed, db, searchR2)
+  await compileClaimedIndex(payload, db, searchR2, context.queue, context.clock)
 }
 
 // ─── Job registry ─────────────────────────────────────────────────────────────
