@@ -1663,6 +1663,8 @@
       "none": "La bozza coincide con la versione attuale."
     },
     "conflict": "La voce è cambiata dopo la creazione della bozza, quindi non può essere pubblicata. Confronta le due versioni, poi scarta la bozza per ripartire da quella attuale.",
+    "incomplete_one": "{{count}} campo obbligatorio è vuoto. Apri la bozza per completarlo.",
+    "incomplete_other": "{{count}} campi obbligatori sono vuoti. Apri la bozza per completarli.",
     "missingPermission": "Manca il permesso: {{permission}}"
   },
   "media": {

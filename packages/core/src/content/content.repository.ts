@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { Seed, SelectOptions, TrashedMode } from '../engine/types.js'
+import type { ValidationDetail } from '../engine/validation/index.js'
 
 /**
  * One row of the cross-seed pending-drafts overview. Aggregates the minimum a
@@ -93,6 +94,17 @@ export class HookValidationError extends RepositoryError {
     super(message)
     this.name = 'HookValidationError'
     this.fields = fields
+  }
+}
+
+/**
+ * Thrown while publishing a draft whose required fields are empty.
+ * Mapped to 400 Bad Request, with one entry per field, by the API.
+ */
+export class DraftIncompleteError extends RepositoryError {
+  constructor(readonly issues: readonly ValidationDetail[]) {
+    super('The draft lacks required fields')
+    this.name = 'DraftIncompleteError'
   }
 }
 
@@ -242,6 +254,15 @@ export interface BulkDeleteResult {
   failed: Array<{ id: string; reason: string }>
 }
 
+/** Options of `publishDraft`. */
+export interface PublishDraftOptions {
+  /**
+   * Judges the drafted values the repository read and is about to publish; `null` when the entry itself is the
+   * draft. A rejection, usually a {@link DraftIncompleteError}, leaves the draft and the live entry untouched.
+   */
+  check?: (draft: Record<string, unknown> | null) => Promise<void>
+}
+
 /**
  * Interface defining the standard operations for content persistence.
  * This is platform-agnostic and should be implemented for specific databases (e.g., D1).
@@ -373,8 +394,9 @@ export interface ContentRepository {
   /**
    * Atomic promotion of a draft to the live table.
    * Must use a transaction (db.batch) to update live and delete draft.
+   * Must call `options.check` with the values it is about to publish, before writing anything.
    */
-  publishDraft(seed: Seed, entryId: string): Promise<void>
+  publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void>
 
   /**
    * Discards the pending draft. Never touches the live entry.

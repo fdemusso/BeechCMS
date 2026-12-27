@@ -11,6 +11,7 @@ import {
   UniqueConflictError,
   RelationTargetNotFoundError,
   DraftConflictError,
+  DraftIncompleteError,
   DraftSaveConflictError,
   EntryConflictError,
   type BulkFieldUpdate,
@@ -20,6 +21,7 @@ import {
   type Branch,
   type SelectOptions,
   type ParameterizedQuery,
+  type PublishDraftOptions,
   type RepositoryOptions,
   type BeechHooks,
   type HookActor,
@@ -1453,48 +1455,51 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         .bind(entryId)
         .first<Record<string, any>>()
 
-      if (!draftRow) return null
-
-      const mRelBranches = multiRelBranches(seed)
-      const touchedSet = parseTouchedFields(draftRow)
-
-      const draftData: Record<string, any> = {}
-
-      const draftEntries = await Promise.all(
-        seed.branches.map(async (branch) => {
-          if (isMultiRelation(branch)) return null
-
-          const stored = draftRow[branch.alias]
-          if (stored === null) return touchedSet.has(branch.alias) ? { alias: branch.alias, val: null } : null
-          return { alias: branch.alias, val: await this.readColumn(branch, stored) }
-        })
-      )
-
-      for (const entry of draftEntries) {
-        if (entry) {
-          draftData[entry.alias] = entry.val
-        }
-      }
-
-      // Fetch multi-relation draft arrays from junction draft tables
-      if (mRelBranches.length > 0) {
-        const stmts = mRelBranches.map(b =>
-          this.database
-            .prepare(`SELECT target_id FROM ${jDraftTable(seed.slug, b.alias)} WHERE entry_id = ? ORDER BY position ASC`)
-            .bind(entryId),
-        )
-        const results = await this.database.batch(stmts)
-        for (let i = 0; i < mRelBranches.length; i++) {
-          const alias = mRelBranches[i].alias
-          const ids = (results[i].results ?? []).map((r: any) => r.target_id as string)
-          if (touchedSet.has(alias) || ids.length > 0) draftData[alias] = ids
-        }
-      }
-
-      return draftData
+      return draftRow ? await this.draftRowToData(seed, entryId, draftRow) : null
     } catch (error) {
       throw this.mapError(error, `getDraft(${seed.slug}, ${entryId})`)
     }
+  }
+
+  /** The drafted values of a raw draft row, merged with its multi-relation draft arrays. */
+  private async draftRowToData(seed: Seed, entryId: string, draftRow: Record<string, any>): Promise<Record<string, any>> {
+    const mRelBranches = multiRelBranches(seed)
+    const touchedSet = parseTouchedFields(draftRow)
+
+    const draftData: Record<string, any> = {}
+
+    const draftEntries = await Promise.all(
+      seed.branches.map(async (branch) => {
+        if (isMultiRelation(branch)) return null
+
+        const stored = draftRow[branch.alias]
+        if (stored === null) return touchedSet.has(branch.alias) ? { alias: branch.alias, val: null } : null
+        return { alias: branch.alias, val: await this.readColumn(branch, stored) }
+      })
+    )
+
+    for (const entry of draftEntries) {
+      if (entry) {
+        draftData[entry.alias] = entry.val
+      }
+    }
+
+    // Fetch multi-relation draft arrays from junction draft tables
+    if (mRelBranches.length > 0) {
+      const stmts = mRelBranches.map(b =>
+        this.database
+          .prepare(`SELECT target_id FROM ${jDraftTable(seed.slug, b.alias)} WHERE entry_id = ? ORDER BY position ASC`)
+          .bind(entryId),
+      )
+      const results = await this.database.batch(stmts)
+      for (let i = 0; i < mRelBranches.length; i++) {
+        const alias = mRelBranches[i].alias
+        const ids = (results[i].results ?? []).map((r: any) => r.target_id as string)
+        if (touchedSet.has(alias) || ids.length > 0) draftData[alias] = ids
+      }
+    }
+
+    return draftData
   }
 
   /** Checks whether a draft row exists for `entryId`. Always `false` if `seed.allowDrafts` is false. */
@@ -1521,12 +1526,13 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * A no-op if `seed.allowDrafts` is false.
    *
    * @throws EntryNotFoundError if no draft row exists for `entryId`.
+   * @throws DraftIncompleteError if `options.check` rejects the drafted values.
    * @throws RelationTargetNotFoundError if any relation the draft references no longer exists or is in the Trash.
    * @throws DraftConflictError if the live row was written after the draft captured
    *   `live_snapshot_at`. A NULL snapshot (legacy draft, or a draft table that predates the column)
    *   disables the check.
    */
-  async publishDraft(seed: Seed, entryId: string): Promise<void> {
+  async publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void> {
     try {
       if (!seed.allowDrafts) return
 
@@ -1548,12 +1554,16 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           throw new EntryNotFoundError(`No draft found for ${entryId} in ${seed.slug}`)
         }
 
+        await options?.check?.(null)
         await this.database
           .prepare(`UPDATE ${liveTableName} SET status = 'published', updated_at = (unixepoch()) WHERE id = ?`)
           .bind(entryId)
           .run()
         return
       }
+
+      // The row read above is the one written below, so what the check approves is what goes live.
+      if (options?.check) await options.check(await this.draftRowToData(seed, entryId, draftRow))
 
       const touchedSet = parseTouchedFields(draftRow)
 
@@ -1639,6 +1649,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       await this.database.batch(batchStmts)
     } catch (error) {
       if (error instanceof DraftConflictError) throw error
+      if (error instanceof DraftIncompleteError) throw error
       if (error instanceof EntryNotFoundError) throw error
       if (error instanceof RelationTargetNotFoundError) throw error
       throw this.mapError(error, `publishDraft(${seed.slug}, ${entryId})`)

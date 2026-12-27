@@ -10,7 +10,7 @@ These short texts decide what a screen reader says about an image and what peopl
 
 ## Describe an image
 
-Fill in **Alt text** next to the image. If the field is required, you cannot save the entry without it. A draft is not checked, not even when you publish it, so look at the alt text before you click **Publish**.
+Fill in **Alt text** next to the image. If the field is required, you cannot save the entry without it. You can save a draft without it, but you cannot publish that draft until the text is there.
 
 Write what the image tells the reader in this page:
 

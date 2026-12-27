@@ -14,7 +14,7 @@ Each Seed with drafts has a mirror table, `content_<slug>_drafts`, next to `cont
 
 We chose a second table over a status column because an entry can be published and have pending changes at the same time. The cost is a second schema to keep in step, which the Botanical Engine does when the Seed changes.
 
-The draft records which fields you touched. Publishing applies only those to the live entry, then removes the draft. An unfinished draft may leave required fields empty, but values are still type-checked and sanitized.
+The draft records which fields you touched. Publishing applies only those to the live entry, then removes the draft. An unfinished draft may leave required fields empty until you publish it. Values are type-checked and sanitized on every save.
 
 ## Publish conflicts
 
@@ -26,6 +26,7 @@ Two people saving the same draft at once is a different case, answered with `409
 
 ## Other reasons for refusal
 
+- A required field would be empty in the published entry: `400 content-validation-failed`, with the list of fields. The draft is kept.
 - A relation in the draft points at an entry that was deleted or moved to the Trash: `422 relation-target-not-found`.
 - The draft contains a hashed field: `422 content-sensitive-field-edit`. See [Protected fields](/features/confidential-data).
 - The Seed has drafts off: `405 draft-not-allowed`.

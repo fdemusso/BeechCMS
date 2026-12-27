@@ -10,12 +10,14 @@ import {
   EntryNotFoundError,
   RelationTargetNotFoundError,
   DraftConflictError,
+  DraftIncompleteError,
   DraftSaveConflictError,
   ActorContext,
   localizedAliasesIn,
   mergeLocalizedFields,
   resolveLocalizedFields,
   ambiguousRowIssues,
+  publishRequirementIssues,
   hasPermission,
   resolveClassification,
   type Seed,
@@ -28,7 +30,7 @@ import { AppEnv } from '../../types'
 import { CONTENT_ERRORS } from '../../shared/content/constants'
 import { resolveIfMatch } from '../../shared/utils/occ'
 import { zodJson } from '../../shared/utils/zod-json'
-import { dispatchContentAutomation, handleContentDatabaseError, logContentActivity, restrictedByBackrefsProblem } from '../content/handlers/helpers'
+import { contentValidationProblem, dispatchContentAutomation, handleContentDatabaseError, logContentActivity, restrictedByBackrefsProblem } from '../content/handlers/helpers'
 import { draftGuard } from './draft.middleware'
 import { draftBodySchema } from './draft.schema'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
@@ -291,9 +293,17 @@ const draftApp = new Hono<AppEnv>()
 
     const repository = context.get('repository')
 
+    const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
+    const check = async (draft: Record<string, unknown> | null) => {
+      const live = await repository.findById(seed, id)
+      const issues = publishRequirementIssues(seed, { live, draft, isPublished: live.status === 'published' }, localeConfig)
+      if (issues.length > 0) throw new DraftIncompleteError(issues)
+    }
+
     try {
-      await repository.publishDraft(seed, id)
+      await repository.publishDraft(seed, id, { check })
     } catch (err) {
+      if (err instanceof DraftIncompleteError) return contentValidationProblem(context, [...err.issues])
       if (err instanceof DraftConflictError) {
         return publicProblem(context, {
           type: 'draft-publish-conflict',

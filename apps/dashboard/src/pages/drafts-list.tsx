@@ -142,6 +142,7 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
   const { can } = usePermissions()
   const canUpdate = can('content:update', seedSlug)
   const canDelete = can('content:delete', seedSlug)
+  const openEditor = () => navigate(`/content/${seedSlug}/${id}`, { state: { isDraftContext: true } })
 
   return (
     <>
@@ -153,7 +154,7 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => navigate(`/content/${seedSlug}/${id}`, { state: { isDraftContext: true } })}>
+          <DropdownMenuItem onClick={openEditor}>
             {t("drafts.actions.edit")}
           </DropdownMenuItem>
           {hasPendingChanges && (
@@ -171,6 +172,10 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
                   if (isApiError(error) && (error.data as { type?: string } | null)?.type?.endsWith("draft-publish-conflict")) {
                     toast.error(t("drafts.conflict"))
                     setShowCompare(true)
+                  } else if (isApiError(error) && error.status === 400 && error.data?.errors?.length) {
+                    toast.error(t("drafts.incomplete", { count: error.data.errors.length }), {
+                      action: { label: t("drafts.actions.edit"), onClick: openEditor },
+                    })
                   } else {
                     toast.error(t("drafts.error"))
                   }
