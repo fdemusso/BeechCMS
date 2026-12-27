@@ -12,7 +12,7 @@
 
 ### locale?
 
-[`Locale`](../type-aliases/Locale.md) = `'it'`
+[`Locale`](../type-aliases/Locale.md) = `'en'`
 
 ### custom?
 

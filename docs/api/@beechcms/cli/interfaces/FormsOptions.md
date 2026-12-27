@@ -10,7 +10,7 @@
 
 ### framework?
 
-> `optional` **framework?**: `"react"` \| `"vue"` \| `"svelte"` \| `"vanilla"`
+> `optional` **framework?**: `Framework`
 
 ***
 
@@ -22,7 +22,7 @@
 
 ### mode?
 
-> `optional` **mode?**: `"styled"` \| `"headless"`
+> `optional` **mode?**: `Mode`
 
 ***
 

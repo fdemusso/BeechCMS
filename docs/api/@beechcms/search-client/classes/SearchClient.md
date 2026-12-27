@@ -52,6 +52,9 @@
 
 > **search**(`query`, `limit?`): `Promise`&lt;[`SearchResult`](../interfaces/SearchResult.md)[]&gt;
 
+Debounced hybrid search. A call replaced by a newer one within `debounceMs` resolves to
+an empty list that [isSupersededSearch](../functions/isSupersededSearch.md) recognises.
+
 #### Parameters
 
 ##### query

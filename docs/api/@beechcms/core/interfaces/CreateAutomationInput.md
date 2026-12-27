@@ -14,6 +14,20 @@
 
 ***
 
+### concealed\_access
+
+> **concealed\_access**: `boolean`
+
+***
+
+### enabled?
+
+> `optional` **enabled?**: `boolean`
+
+Default `true`.
+
+***
+
 ### name
 
 > **name**: `string`

@@ -8,6 +8,14 @@
 
 ## Properties
 
+### filters?
+
+> `optional` **filters?**: readonly [`WidgetFilter`](WidgetFilter.md)[]
+
+Only the entries that match every filter.
+
+***
+
 ### limit
 
 > **limit**: `number`

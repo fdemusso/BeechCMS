@@ -16,8 +16,10 @@ Base Repository Error
 
 - [`EntryNotFoundError`](EntryNotFoundError.md)
 - [`SlugConflictError`](SlugConflictError.md)
+- [`UniqueConflictError`](UniqueConflictError.md)
 - [`RelationTargetNotFoundError`](RelationTargetNotFoundError.md)
 - [`HookValidationError`](HookValidationError.md)
+- [`DraftIncompleteError`](DraftIncompleteError.md)
 - [`DraftConflictError`](DraftConflictError.md)
 - [`EntryConflictError`](EntryConflictError.md)
 - [`DraftSaveConflictError`](DraftSaveConflictError.md)

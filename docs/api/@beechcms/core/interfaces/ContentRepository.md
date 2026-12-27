@@ -132,9 +132,9 @@ Throws SlugConflictError if the slug is already taken.
 
 ### deleteDraft()
 
-> **deleteDraft**(`seed`, `entryId`): `Promise`&lt;`void`&gt;
+> **deleteDraft**(`seed`, `entryId`): `Promise`&lt;`boolean`&gt;
 
-Discards the pending draft.
+Discards the pending draft. Never touches the live entry.
 
 #### Parameters
 
@@ -148,7 +148,9 @@ Discards the pending draft.
 
 #### Returns
 
-`Promise`&lt;`void`&gt;
+`Promise`&lt;`boolean`&gt;
+
+`false` when the entry has no pending draft.
 
 ***
 
@@ -516,10 +518,11 @@ if the guard conditions fail / the row does not exist.
 
 ### publishDraft()
 
-> **publishDraft**(`seed`, `entryId`): `Promise`&lt;`void`&gt;
+> **publishDraft**(`seed`, `entryId`, `options?`): `Promise`&lt;`void`&gt;
 
 Atomic promotion of a draft to the live table.
 Must use a transaction (db.batch) to update live and delete draft.
+Must call `options.check` with the values it is about to publish, before writing anything.
 
 #### Parameters
 
@@ -530,6 +533,10 @@ Must use a transaction (db.batch) to update live and delete draft.
 ##### entryId
 
 `string`
+
+##### options?
+
+[`PublishDraftOptions`](PublishDraftOptions.md)
 
 #### Returns
 

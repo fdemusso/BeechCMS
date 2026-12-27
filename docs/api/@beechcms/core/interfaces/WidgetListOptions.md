@@ -8,12 +8,6 @@
 
 ## Properties
 
-### filters?
-
-> `optional` **filters?**: [`WidgetListFilter`](WidgetListFilter.md)[]
-
-***
-
 ### limit
 
 > **limit**: `number`
@@ -35,6 +29,12 @@
 ### orderDirection?
 
 > `optional` **orderDirection?**: `"ASC"` \| `"DESC"`
+
+***
+
+### scope?
+
+> `optional` **scope?**: [`WidgetFilterScope`](WidgetFilterScope.md)
 
 ***
 

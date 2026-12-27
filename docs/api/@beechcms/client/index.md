@@ -36,12 +36,16 @@
 - [BeechListResult](type-aliases/BeechListResult.md)
 - [BeechResult](type-aliases/BeechResult.md)
 - [FieldFilter](type-aliases/FieldFilter.md)
+- [FilterableField](type-aliases/FilterableField.md)
 - [Listable](type-aliases/Listable.md)
 - [ListOptions](type-aliases/ListOptions.md)
 - [MediaFormat](type-aliases/MediaFormat.md)
 - [MediaQuality](type-aliases/MediaQuality.md)
 - [MediaScalePreset](type-aliases/MediaScalePreset.md)
 - [Single](type-aliases/Single.md)
+- [SystemField](type-aliases/SystemField.md)
+- [WhereArgument](type-aliases/WhereArgument.md)
+- [WhereFilter](type-aliases/WhereFilter.md)
 
 ## Variables
 

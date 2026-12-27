@@ -6,7 +6,7 @@
 
 # Variable: PERMISSIONS
 
-> `const` **PERMISSIONS**: readonly \[`"content:read"`, `"content:create"`, `"content:update"`, `"content:delete"`, `"manage_users"`, `"manage_roles"`, `"view_analytics"`, `"manage_layout"`, `"manage_seeds"`, `"media:read"`, `"media:upload"`, `"media:organize"`, `"media:delete"`, `"media:delete_any"`\]
+> `const` **PERMISSIONS**: readonly \[`"content:read"`, `"content:create"`, `"content:update"`, `"content:delete"`, `"manage_users"`, `"manage_roles"`, `"view_analytics"`, `"manage_layout"`, `"manage_seeds"`, `"media:read"`, `"media:upload"`, `"media:organize"`, `"media:delete"`, `"media:delete_any"`, `"manage_automations"`\]
 
 The closed atomic permission vocabulary.
 
@@ -33,3 +33,6 @@ confers nothing. `media:read` covers browse, picker, "used by", copy URL and dow
 `media:upload` adds files; `media:organize` handles folders, moves and display names;
 `media:delete` deletes the actor's own uploads; `media:delete_any` deletes anyone's, on
 its own as well. Each is independent of the others and of `content:*`.
+
+`manage_automations` covers every automation route, reads included, at the global scope only. An automation acts
+without its author, so saving one also requires the author to hold what it does (see the automations slice).

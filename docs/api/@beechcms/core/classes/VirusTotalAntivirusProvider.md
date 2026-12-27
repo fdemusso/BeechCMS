@@ -6,6 +6,9 @@
 
 # Class: VirusTotalAntivirusProvider
 
+Looks files up on VirusTotal by SHA-256 hash. File content and filename are never sent:
+submitted files can be downloaded by third parties.
+
 ## Implements
 
 - [`IAntivirusProvider`](../interfaces/IAntivirusProvider.md)
@@ -40,7 +43,7 @@
 
 ### scan()
 
-> **scan**(`fileBuffer`, `filename`): `Promise`&lt;[`AntivirusScanResult`](../interfaces/AntivirusScanResult.md)&gt;
+> **scan**(`fileBuffer`, `_filename`): `Promise`&lt;[`AntivirusScanResult`](../interfaces/AntivirusScanResult.md)&gt;
 
 #### Parameters
 
@@ -48,7 +51,7 @@
 
 `ArrayBuffer` \| `Uint8Array`&lt;`ArrayBufferLike`&gt;
 
-##### filename
+##### \_filename
 
 `string`
 
