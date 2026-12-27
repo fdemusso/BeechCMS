@@ -1,0 +1,73 @@
+/* Design tokens of the site. Contract: _config/design_system.html, block #design-tokens.
+   scripts/docs-fact-check.mjs fails when a value here differs from that manifest. */
+
+:root {
+  --background: oklch(0.935 0.003 286);
+  --foreground: #09090b;
+  --card: #f5f5f7;
+  --muted: oklch(0.91 0.003 286);
+  --muted-strong: oklch(0.885 0.004 286);
+  --muted-foreground: oklch(0.48 0.016 286);
+  --border: oklch(0.84 0.005 286);
+  --input: oklch(0.64 0.008 286);
+
+  --primary: #3F3D56;
+  --primary-foreground: #f5f5f7;
+  --ring: #3F3D56;
+
+  --signal: #FF6584;
+  --signal-on: #09090b;
+
+  --category: #DEA684;
+  --category-foreground: #3a2412;
+  --category-soft: color-mix(in oklab, var(--category) 28%, var(--card));
+
+  --status-live: oklch(0.622 0.152 155);
+  --status-live-soft: color-mix(in oklab, var(--status-live) 14%, var(--card));
+  --status-live-foreground: oklch(0.496 0.124 155);
+  --status-warning: oklch(0.643 0.132 80);
+  --status-warning-soft: color-mix(in oklab, var(--status-warning) 14%, var(--card));
+  --status-warning-foreground: oklch(0.513 0.108 80);
+  --status-danger: oklch(0.6 0.2 31);
+  --status-danger-soft: color-mix(in oklab, var(--status-danger) 14%, var(--card));
+  --status-danger-foreground: oklch(0.527 0.2 31);
+  --status-info: oklch(0.637 0.16 245);
+  --status-info-soft: color-mix(in oklab, var(--status-info) 14%, var(--card));
+  --status-info-foreground: oklch(0.508 0.13 245);
+
+  --scrim: oklch(0 0 0 / 30%);
+  --radius-control: 10px;
+  --radius-lg: 16px;
+  --duration-enter: 220ms;
+  --duration-exit: 176ms;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #f5f5f7;
+  --card: oklch(0.21 0.006 286);
+  --muted: oklch(0.274 0.006 286);
+  --muted-strong: oklch(0.338 0.006 286);
+  --muted-foreground: oklch(0.705 0.015 286);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+
+  --primary: oklch(0.772 0.043 288);
+  --primary-foreground: #09090b;
+  --ring: oklch(0.772 0.043 288);
+
+  --status-live-foreground: oklch(0.629 0.154 155);
+  --status-warning-foreground: oklch(0.651 0.134 80);
+  --status-danger-foreground: oklch(0.663 0.2 31);
+  --status-info-foreground: oklch(0.644 0.16 245);
+
+  --scrim: oklch(0 0 0 / 50%);
+}
+
+/* Equivalent squircles, as in apps/dashboard/src/index.css. */
+@supports (corner-shape: squircle) {
+  :root {
+    --radius-control: 14px;
+    --radius-lg: 28px;
+  }
+}

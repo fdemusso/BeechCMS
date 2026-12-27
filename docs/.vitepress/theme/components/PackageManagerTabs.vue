@@ -177,9 +177,9 @@ async function copyCommand() {
 <style scoped>
 .package-manager-tabs {
   margin: 16px 0;
-  border-radius: 8px;
-  border: 1px solid var(--vp-c-border);
-  background: var(--vp-c-bg-elv);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--card);
   overflow: hidden;
 }
 
@@ -188,8 +188,8 @@ async function copyCommand() {
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
-  background: var(--vp-c-bg-soft);
-  border-bottom: 1px solid var(--vp-c-border);
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
 }
 
 .tabs-list {
@@ -199,25 +199,24 @@ async function copyCommand() {
 
 .tab-trigger {
   padding: 8px 14px;
-  font-size: 0.85rem;
-  font-family: var(--vp-font-family-mono);
+  font-size: 0.889rem;
   font-weight: 500;
-  color: var(--vp-c-text-2);
+  color: var(--muted-foreground);
   background: transparent;
   border: none;
   border-bottom: 2px solid transparent;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--duration-enter);
 }
 
 .tab-trigger:hover {
-  color: var(--vp-c-brand-1);
+  color: var(--foreground);
 }
 
 .tab-trigger.active {
-  color: var(--vp-c-brand-1);
-  border-bottom-color: var(--vp-c-brand-1);
-  font-weight: 600;
+  color: var(--foreground);
+  border-bottom-color: var(--foreground);
+  font-weight: 500;
 }
 
 .copy-btn {
@@ -225,19 +224,19 @@ async function copyCommand() {
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
-  font-size: 0.78rem;
-  color: var(--vp-c-text-3);
+  font-size: 0.889rem;
+  color: var(--muted-foreground);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--duration-enter);
 }
 
 .copy-btn:hover {
-  color: var(--vp-c-brand-1);
-  background: var(--vp-c-bg-elv);
-  border-color: var(--vp-c-border);
+  color: var(--foreground);
+  background: var(--card);
+  border-color: var(--border);
 }
 
 .code-display {
@@ -245,7 +244,7 @@ async function copyCommand() {
   font-family: var(--vp-font-family-mono);
   font-size: 0.9rem;
   line-height: 1.5;
-  background: var(--vp-c-bg-alt);
+  background: var(--card);
   overflow-x: auto;
 }
 
@@ -256,14 +255,14 @@ async function copyCommand() {
 }
 
 .code-display code {
-  color: var(--vp-c-text-1) !important;
+  color: var(--foreground) !important;
   background: transparent !important;
   padding: 0 !important;
 }
 
 .cmd-prefix {
   user-select: none;
-  color: var(--vp-c-brand-1);
+  color: var(--foreground);
   margin-right: 8px;
 }
 

@@ -1,829 +1,406 @@
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/lora';
+@import './tokens.css';
 
-/* ==========================================================================
-   BeechCMS Design System - Theme Tokens & Typography
-   Brand Colors:
-     - Beech Base Black:     #212121
-     - Beech Deep Base:      #3F3D56
-     - Beech Iconic Accent:  #FF6584
-     - Beech Warm Accent:    #DEA684
-     - Shadow & Depth Tones: #9F616A / #2F2E41 / #323144
-   Typography:
-     - Sans (Body):          Geist, Inter, system-ui, sans-serif
-     - Headings (h1-h6):     Lora, Georgia, serif
-     - Mono:                 JetBrains Mono, ui-monospace, Menlo, monospace
-   ========================================================================== */
+/* ── VitePress variables mapped to the design tokens ─────────────────────────────────────────────── */
 
-:root {
-  /* Fonts */
-  --vp-font-family-base: 'Geist', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --vp-font-family-heading: 'Lora', Georgia, 'Times New Roman', serif;
-  --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-  /* BeechCMS Brand Tokens (Light Mode) */
-  --vp-c-brand-1: #FF6584;
-  --vp-c-brand-2: #e05371;
-  --vp-c-brand-3: #DEA684;
-  --vp-c-brand-soft: rgba(255, 101, 132, 0.12);
-  --vp-c-brand-light: #ff7f99;
-  --vp-c-brand-dark: #d84564;
-
-  /* Neutrals & Surfaces */
-  --vp-c-bg: #ffffff;
-  --vp-c-bg-alt: #fcfbfe;
-  --vp-c-bg-elv: #ffffff;
-  --vp-c-bg-soft: #f4f3f7;
-
-  --vp-c-border: #e6e4ec;
-  --vp-c-divider: #eae8f0;
-  --vp-c-gutter: #e6e4ec;
-
-  /* Typography Colors */
-  --vp-c-text-1: #212121;
-  --vp-c-text-2: #3F3D56;
-  --vp-c-text-3: #7d7a92;
-
-  /* Hero & Headings */
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(135deg, #212121 0%, #3F3D56 35%, #FF6584 75%, #DEA684 100%);
-  --vp-home-hero-image-background-image: none;
-  --vp-home-hero-image-filter: none;
-
-  /* Buttons */
-  --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #ffffff;
-  --vp-button-brand-bg: #212121;
-  --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #ffffff;
-  --vp-button-brand-hover-bg: #FF6584;
-  --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #ffffff;
-  --vp-button-brand-active-bg: #e05371;
-
-  --vp-button-alt-border: #dedbe6;
-  --vp-button-alt-text: #212121;
-  --vp-button-alt-bg: #ffffff;
-  --vp-button-alt-hover-border: #FF6584;
-  --vp-button-alt-hover-text: #FF6584;
-  --vp-button-alt-hover-bg: rgba(255, 101, 132, 0.08);
-
-  /* Shadows */
-  --vp-shadow-1: 0 1px 3px 0 rgba(33, 33, 33, 0.08), 0 1px 2px -1px rgba(33, 33, 33, 0.06);
-  --vp-shadow-2: 0 4px 12px -2px rgba(63, 61, 86, 0.1), 0 2px 4px -2px rgba(33, 33, 33, 0.06);
-  --vp-shadow-3: 0 12px 24px -4px rgba(63, 61, 86, 0.14), 0 4px 8px -4px rgba(33, 33, 33, 0.08);
-}
-
+:root,
 .dark {
-  /* BeechCMS Brand Tokens (Dark Mode) */
-  --vp-c-brand-1: #FF6584;
-  --vp-c-brand-2: #ff7e9a;
-  --vp-c-brand-3: #DEA684;
-  --vp-c-brand-soft: rgba(255, 101, 132, 0.18);
-  --vp-c-brand-light: #ffa0b5;
-  --vp-c-brand-dark: #FF6584;
+  --vp-font-family-base: 'Geist Variable', 'Inter', system-ui, sans-serif;
+  --vp-font-family-heading: 'Lora Variable', Georgia, serif;
+  --vp-font-family-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Surfaces (matching #212121 and #3F3D56 tones) */
-  --vp-c-bg: #19181e;
-  --vp-c-bg-alt: #201f27;
-  --vp-c-bg-elv: #262530;
-  --vp-c-bg-soft: #2e2d3b;
+  /* Links and active items are text colour: the emphasis is weight and underline, never a hue. */
+  --vp-c-brand-1: var(--foreground);
+  --vp-c-brand-2: var(--foreground);
+  --vp-c-brand-3: var(--primary);
+  --vp-c-brand-soft: var(--muted);
 
-  --vp-c-border: rgba(255, 255, 255, 0.1);
-  --vp-c-divider: rgba(255, 255, 255, 0.08);
-  --vp-c-gutter: rgba(255, 255, 255, 0.08);
+  --vp-c-bg: var(--background);
+  --vp-c-bg-alt: var(--muted);
+  --vp-c-bg-elv: var(--card);
+  --vp-c-bg-soft: var(--card);
+  --vp-c-border: var(--border);
+  --vp-c-divider: var(--border);
+  --vp-c-gutter: var(--border);
 
-  /* Typography Colors */
-  --vp-c-text-1: #fbfbfe;
-  --vp-c-text-2: #b9b8c9;
-  --vp-c-text-3: #7d7c90;
+  --vp-c-text-1: var(--foreground);
+  --vp-c-text-2: var(--muted-foreground);
+  --vp-c-text-3: var(--muted-foreground);
 
-  /* Hero & Headings */
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(135deg, #FF6584 0%, #DEA684 55%, #ff8fa5 100%);
-  --vp-home-hero-image-background-image: none;
-  --vp-home-hero-image-filter: none;
+  --vp-c-default-1: var(--border);
+  --vp-c-default-2: var(--muted-strong);
+  --vp-c-default-3: var(--muted);
+  --vp-c-default-soft: var(--muted);
 
-  /* Buttons */
+  /* Elevation is a surface level and a line, not a shadow. */
+  --vp-shadow-1: none;
+  --vp-shadow-2: none;
+  --vp-shadow-3: none;
+
+  --vp-nav-bg-color: var(--background);
+  --vp-local-nav-bg-color: var(--background);
+  --vp-sidebar-bg-color: var(--background);
+
+  --vp-button-brand-bg: var(--primary);
+  --vp-button-brand-text: var(--primary-foreground);
   --vp-button-brand-border: transparent;
-  --vp-button-brand-text: #212121;
-  --vp-button-brand-bg: #FF6584;
-  --vp-button-brand-hover-border: transparent;
-  --vp-button-brand-hover-text: #212121;
-  --vp-button-brand-hover-bg: #ff7e9a;
-  --vp-button-brand-active-border: transparent;
-  --vp-button-brand-active-text: #212121;
-  --vp-button-brand-active-bg: #e05371;
+  --vp-button-brand-hover-bg: var(--primary);
+  --vp-button-brand-hover-text: var(--primary-foreground);
+  --vp-button-brand-active-bg: var(--primary);
+  --vp-button-brand-active-text: var(--primary-foreground);
 
-  --vp-button-alt-border: rgba(255, 255, 255, 0.12);
-  --vp-button-alt-text: #fbfbfe;
-  --vp-button-alt-bg: #262530;
-  --vp-button-alt-hover-border: #FF6584;
-  --vp-button-alt-hover-text: #FF6584;
-  --vp-button-alt-hover-bg: rgba(255, 101, 132, 0.16);
+  --vp-code-color: var(--foreground);
+  --vp-code-bg: var(--muted);
+  --vp-code-block-bg: var(--card);
+  --vp-code-block-divider-color: var(--border);
+  --vp-code-tab-divider: var(--border);
+  --vp-code-tab-active-bar-color: var(--foreground);
+  --vp-code-line-highlight-color: var(--muted);
+  --vp-code-copy-code-bg: var(--card);
+  --vp-code-copy-code-border-color: var(--border);
+  --vp-code-copy-code-hover-bg: var(--muted);
+  --vp-code-copy-code-hover-border-color: var(--border);
 
-  /* Shadows */
-  --vp-shadow-1: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-  --vp-shadow-2: 0 4px 14px -2px rgba(0, 0, 0, 0.5);
-  --vp-shadow-3: 0 12px 28px -4px rgba(0, 0, 0, 0.6);
+  --vp-custom-block-note-bg: var(--status-info-soft);
+  --vp-custom-block-note-text: var(--foreground);
+  --vp-custom-block-info-bg: var(--status-info-soft);
+  --vp-custom-block-info-text: var(--foreground);
+  --vp-custom-block-tip-bg: var(--status-live-soft);
+  --vp-custom-block-tip-text: var(--foreground);
+  --vp-custom-block-important-bg: var(--status-warning-soft);
+  --vp-custom-block-important-text: var(--foreground);
+  --vp-custom-block-warning-bg: var(--status-warning-soft);
+  --vp-custom-block-warning-text: var(--foreground);
+  --vp-custom-block-danger-bg: var(--status-danger-soft);
+  --vp-custom-block-danger-text: var(--foreground);
+  --vp-custom-block-caution-bg: var(--status-danger-soft);
+  --vp-custom-block-caution-text: var(--foreground);
+
+  --vp-local-search-bg: var(--card);
+  --vp-local-search-result-bg: var(--card);
+  --vp-local-search-result-selected-bg: var(--muted);
+  --vp-local-search-result-border: var(--border);
+  --vp-local-search-result-selected-border: var(--muted-foreground);
+  --vp-local-search-highlight-bg: var(--category-soft);
+  --vp-local-search-highlight-text: var(--foreground);
+  --vp-backdrop-bg-color: var(--scrim);
+
+  --vp-input-switch-bg-color: var(--muted-strong);
+  --vp-input-border-color: var(--input);
 }
 
-/* ==========================================================================
-   Typography Overrides (h1-h6 in Lora Variable serif)
-   ========================================================================== */
-h1, h2, h3, h4, h5, h6,
-.vp-doc h1, .vp-doc h2, .vp-doc h3, .vp-doc h4, .vp-doc h5, .vp-doc h6,
-.VPHomeHero .name,
-.VPFeature .title {
-  font-family: var(--vp-font-family-heading) !important;
-  letter-spacing: -0.015em;
+@supports (corner-shape: squircle) {
+  * {
+    corner-shape: squircle;
+  }
+
+  .VPSwitch,
+  .VPSwitch .check,
+  .VPBadge {
+    corner-shape: round;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ── Headings: Lora, bold ────────────────────────────────────────────────────────────────────────── */
+
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3,
+.vp-doc h4,
+.VPNavBarTitle .title {
+  font-family: var(--vp-font-family-heading);
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .vp-doc h1 {
-  font-weight: 600;
-  font-size: 2.25rem;
+  font-size: 1.802rem;
   line-height: 1.25;
 }
 
 .vp-doc h2 {
-  font-weight: 600;
-  font-size: 1.65rem;
-  line-height: 1.3;
-  border-top: 1px solid var(--vp-c-divider);
-  padding-top: 24px;
-}
-
-.vp-doc hr + h2 {
-  border-top: none;
+  margin-top: 40px;
   padding-top: 0;
+  border-top: 0;
+  font-size: 1.424rem;
+  line-height: 1.3;
 }
 
 .vp-doc h3 {
-  font-weight: 600;
-  font-size: 1.3rem;
-  line-height: 1.35;
+  font-size: 1.125rem;
+  line-height: 1.4;
 }
 
-/* ==========================================================================
-   Hero Section Styling (Rebalanced Typography, Alignment & Spacing)
-   ========================================================================== */
-.VPHomeHero {
-  padding-top: 48px !important;
-  padding-bottom: 0 !important;
-  overflow: hidden !important;
+.vp-doc h4 {
+  font-size: 1rem;
 }
 
-.VPHomeHero .container {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: flex-end !important;
-  justify-content: space-between !important;
-  gap: 40px !important;
-  min-height: 420px !important;
+/* ── Running text ────────────────────────────────────────────────────────────────────────────────── */
+
+.vp-doc a:not(.card-link) {
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--muted-foreground);
+  text-underline-offset: 3px;
 }
 
-.VPHomeHero .main {
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: center !important;
-  align-self: center !important;
-  max-width: 600px !important;
-  flex: 1 1 auto !important;
-  z-index: 2 !important;
-  padding-bottom: 64px !important;
+.vp-doc a:not(.card-link):hover {
+  text-decoration-color: var(--foreground);
 }
 
-.VPHomeHero .heading {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0.35rem !important;
-  margin-bottom: 0.5rem !important;
+.vp-doc a.header-anchor {
+  color: var(--muted-foreground);
+  text-decoration: none;
 }
 
-.VPHomeHero .name,
-.VPHomeHero .name.clip,
-.VPHomeHero .name span.clip,
-.VPHomeHero h1.heading span.name {
-  background: none !important;
-  -webkit-background-clip: unset !important;
-  background-clip: unset !important;
-  -webkit-text-fill-color: #212121 !important;
-  color: #212121 !important;
-  font-family: var(--vp-font-family-heading) !important;
-  font-size: clamp(2.25rem, 4.5vw, 3rem) !important;
-  font-weight: 700 !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.02em !important;
+.vp-doc strong {
+  font-weight: 700;
 }
 
-.VPHomeHero .name .hero-cms-accent,
-.VPHomeHero .name.clip .hero-cms-accent,
-.VPHomeHero h1.heading span.name .hero-cms-accent {
-  color: #FF6584 !important;
-  -webkit-text-fill-color: #FF6584 !important;
-  background: none !important;
-}
-
-.dark .VPHomeHero .name,
-.dark .VPHomeHero .name.clip,
-.dark .VPHomeHero .name span.clip,
-.dark .VPHomeHero h1.heading span.name {
-  -webkit-text-fill-color: #fbfbfe !important;
-  color: #fbfbfe !important;
-}
-
-.dark .VPHomeHero .name .hero-cms-accent,
-.dark .VPHomeHero .name.clip .hero-cms-accent,
-.dark .VPHomeHero h1.heading span.name .hero-cms-accent {
-  color: #FF6584 !important;
-  -webkit-text-fill-color: #FF6584 !important;
-}
-
-.VPHomeHero .text {
-  font-family: var(--vp-font-family-heading) !important;
-  font-size: clamp(1.4rem, 2.5vw, 1.85rem) !important;
-  font-weight: 500 !important;
-  line-height: 1.25 !important;
-  color: var(--vp-c-text-1) !important;
-  letter-spacing: -0.01em !important;
-}
-
-.VPHomeHero .tagline {
-  color: var(--vp-c-text-2) !important;
-  font-size: 1.05rem !important;
-  line-height: 1.65 !important;
-  max-width: 520px !important;
-  margin: 1rem 0 1.75rem 0 !important;
-}
-
-.VPHomeHero .actions {
-  display: flex !important;
-  gap: 12px !important;
-  flex-wrap: wrap !important;
-}
-
-/* ---- Image: right column, bottom-flush ---------------------------------- */
-/* VitePress scoped CSS sets fixed w/h on .image-container and
-   position:absolute + transform on .image-src — reset everything */
-.VPHomeHero .image {
-  display: flex !important;
-  align-items: flex-end !important;
-  justify-content: flex-end !important;
-  align-self: flex-end !important;
-  flex: 0 0 auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  width: 40% !important;
-  max-width: 440px !important;
-}
-
-/* Reset the fixed 320/392px box VitePress applies */
-.VPHomeHero .image-container {
-  position: static !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  justify-content: flex-end !important;
-  width: 100% !important;
-  height: auto !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  /* Cancel the translate(-32px,-32px) VitePress applies at ≥960px */
-  transform: none !important;
-}
-
-/* Hide the decorative glow blob */
-.VPHomeHero .image-bg {
-  display: none !important;
-}
-
-/* Reset position:absolute + centered transform that VitePress applies.
-   NOTE: no display:block !important here — we let VitePress's own
-   light/dark toggle (VPImage.dark / VPImage.light) work normally. */
-.VPHomeHero .image-src {
-  position: static !important;
-  top: auto !important;
-  left: auto !important;
-  transform: none !important;
-  width: auto !important;
-  height: 380px !important;
-  max-width: 100% !important;
-  max-height: none !important;
-  object-fit: contain !important;
-  object-position: bottom right !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  border: none !important;
-  background: transparent !important;
-}
-
-/* Mirror VitePress's scoped light/dark visibility with enough specificity */
-html:not(.dark) .VPHomeHero .image-src.dark {
-  display: none !important;
-}
-html.dark .VPHomeHero .image-src.light {
-  display: none !important;
-}
-
-/* ---- Mobile: image hidden, single-column centred text ------------------- */
-@media (max-width: 959px) {
-  .VPHomeHero .container {
-    flex-direction: column !important;
-    align-items: center !important;
-    min-height: unset !important;
-    gap: 0 !important;
-    padding-bottom: 48px !important;
-  }
-
-  .VPHomeHero .main {
-    align-self: auto !important;
-    max-width: 100% !important;
-    padding-bottom: 0 !important;
-    text-align: center !important;
-  }
-
-  .VPHomeHero .actions {
-    justify-content: center !important;
-  }
-
-  /* Hide the illustration entirely on mobile */
-  .VPHomeHero .image {
-    display: none !important;
-  }
-}
-
-/* ==========================================================================
-   Feature Cards (Generous spacing & refined cards)
-   ========================================================================== */
-.VPFeatures,
-.VPHomeFeatures {
-  padding-top: 56px !important;
-  padding-bottom: 72px !important;
-}
-
-.VPFeature {
-  border-radius: 16px !important;
-  background-color: var(--vp-c-bg-alt) !important;
-  border: 1px solid var(--vp-c-border) !important;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease !important;
-}
-
-.VPFeature:hover {
-  transform: translateY(-3px);
-  border-color: var(--vp-c-brand-1) !important;
-  box-shadow: 0 14px 32px -8px var(--vp-c-brand-soft);
-}
-
-.VPFeature .icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 12px;
-  background: var(--vp-c-bg-soft);
-  color: var(--vp-c-brand-1);
-  margin-bottom: 18px;
-  border: 1px solid rgba(255, 101, 132, 0.15);
-  transition: background 0.25s ease, color 0.25s ease, transform 0.25s ease;
-}
-
-.VPFeature:hover .icon {
-  background: var(--vp-c-brand-soft);
-  color: var(--vp-c-brand-1);
-  transform: scale(1.05);
-}
-
-.VPFeature .title {
-  font-weight: 600 !important;
-  font-size: 1.1rem !important;
-  color: var(--vp-c-text-1) !important;
-}
-
-.VPFeature .details {
-  font-size: 0.925rem !important;
-  line-height: 1.6 !important;
-  color: var(--vp-c-text-2) !important;
-}
-
-/* ==========================================================================
-   Custom Blocks / Callouts
-   ========================================================================== */
-.custom-block.tip {
-  border-color: #FF6584 !important;
-  background-color: rgba(255, 101, 132, 0.07) !important;
-}
-.custom-block.tip .custom-block-title {
-  color: #FF6584 !important;
-}
-
-.custom-block.info {
-  border-color: #DEA684 !important;
-  background-color: rgba(222, 166, 132, 0.08) !important;
-}
-.custom-block.info .custom-block-title {
-  color: #DEA684 !important;
-}
-
-/* ==========================================================================
-   Code Blocks & Inline Code
-   ========================================================================== */
-:not(pre) > code {
-  color: #d84564 !important;
-  background-color: rgba(255, 101, 132, 0.08) !important;
-  border-radius: 6px !important;
-  padding: 2px 6px !important;
-  font-size: 0.88em !important;
-}
-
-.dark :not(pre) > code {
-  color: #ff8fa5 !important;
-  background-color: rgba(255, 101, 132, 0.15) !important;
-}
-
-/* ==========================================================================
-   Navbar & Sidebar Styling
-   ========================================================================== */
-.VPNavBarTitle .logo {
-  height: 28px;
-  width: auto;
+.vp-doc :not(pre) > code {
   border-radius: 6px;
+  color: var(--foreground);
+  font-size: 0.875em;
 }
 
-.VPSidebarItem.is-active > .item .link .text {
-  color: var(--vp-c-brand-1) !important;
-  font-weight: 600 !important;
+.vp-doc a > code {
+  color: inherit;
 }
 
-.VPSidebarItem.is-active > .item .indicator {
-  background-color: var(--vp-c-brand-1) !important;
+.vp-doc div[class*='language-'] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 
-.VPNavBarMenuLink.active {
-  color: var(--vp-c-brand-1) !important;
+.vp-doc .vp-code-group .tabs {
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
-/* ==========================================================================
-   Topbar Layout: Menu (Links/Categories) on Left, Search on Right, Theme Toggle on Far Right
-   ========================================================================== */
-@media (min-width: 768px) {
-  .VPNavBar .content-body {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-  }
-
-  /* 1. Menu (Links / Categories) on the Left */
-  .VPNavBar .content-body .menu {
-    order: 1 !important;
-    margin-right: auto !important;
-    padding-left: 24px !important;
-  }
-
-  /* 2. Search Bar on the Right */
-  .VPNavBar .content-body .search {
-    order: 2 !important;
-    flex-grow: 0 !important;
-    padding-left: 0 !important;
-    margin-left: auto !important;
-    margin-right: 4px !important;
-  }
-
-  .VPNavBar .content-body .search .VPNavBarSearch {
-    flex-grow: 0 !important;
-    padding-left: 0 !important;
-  }
-
-  .VPNavBar .content-body .search .DocSearch-Button {
-    min-width: 170px !important;
-    width: 200px !important;
-    max-width: 240px !important;
-    justify-content: space-between !important;
-  }
-
-  .VPNavBar .content-body .search .DocSearch-Button-Container {
-    flex-grow: 1 !important;
-  }
-
-  /* 3. Translations (if any) */
-  .VPNavBar .content-body .translations {
-    order: 3 !important;
-  }
-
-  /* 4. Appearance / Theme Toggle stays on the Right */
-  .VPNavBar .content-body .appearance {
-    order: 4 !important;
-  }
-
-  /* 5. Social Links / GitHub stays on the Right */
-  .VPNavBar .content-body .social-links {
-    order: 5 !important;
-  }
-
-  /* 6. Extra */
-  .VPNavBar .content-body .extra {
-    order: 6 !important;
-  }
+.vp-doc .vp-code-group div[class*='language-'] {
+  border-top: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
-/* ==========================================================================
-   VPHome Content Width & Lateral Margins (Override VitePress VPHomeContent)
-   ========================================================================== */
-.VPHome .vp-doc.container {
-  max-width: 1440px !important;
-  padding: 0 24px !important;
+/* The frame scrolls, so a wide reference table never widens the page. */
+.vp-doc .table-frame {
+  margin: 20px 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
-@media (min-width: 640px) {
-  .VPHome .vp-doc.container {
-    padding: 0 28px !important;
+.vp-doc table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  font-size: 0.889rem;
+}
+
+.vp-doc tr,
+.vp-doc tr:nth-child(2n) {
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+.vp-doc thead tr {
+  border-top: 0;
+}
+
+.vp-doc th,
+.vp-doc td {
+  border: 0;
+  padding: 8px 14px;
+  vertical-align: top;
+}
+
+.vp-doc th {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.custom-block {
+  border-radius: var(--radius-lg);
+}
+
+.custom-block .custom-block-title {
+  font-weight: 700;
+}
+
+.vp-doc .custom-block a {
+  color: var(--foreground);
+}
+
+.custom-block.warning .custom-block-title {
+  color: var(--status-warning-foreground);
+}
+
+.custom-block.danger .custom-block-title,
+.custom-block.caution .custom-block-title {
+  color: var(--status-danger-foreground);
+}
+
+.custom-block.note .custom-block-title,
+.custom-block.info .custom-block-title {
+  color: var(--status-info-foreground);
+}
+
+.custom-block.tip .custom-block-title {
+  color: var(--status-live-foreground);
+}
+
+/* ── Layout ──────────────────────────────────────────────────────────────────────────────────────── */
+
+/*
+ * VitePress centres a 1440px layout and widens the sidebar to fill what is left of it, so on a wide monitor the menu
+ * takes a third of the screen. With no maximum the menu keeps its own width and the page gets the rest.
+ */
+@media (min-width: 1440px) {
+  :root {
+    --vp-layout-max-width: 100vw;
+  }
+
+  .Layout .VPDoc.has-sidebar.has-aside > .container {
+    max-width: 1520px;
+  }
+
+  .Layout .VPDoc.has-sidebar.has-aside > .container > .content > .content-container {
+    max-width: 1120px;
+  }
+
+  /* Tables, code and pictures use the full width; text stops where a line is still easy to follow. */
+  .VPDoc.has-sidebar .vp-doc > div > :is(p, ul, ol) {
+    max-width: 84ch;
+  }
+
+  .Layout .VPHome .vp-doc.container {
+    max-width: 1440px;
   }
 }
 
 @media (min-width: 960px) {
-  .VPHome .vp-doc.container {
-    width: 100% !important;
-    max-width: 1440px !important;
-    padding: 0 32px !important;
+  .VPSidebar {
+    border-right: 1px solid var(--border);
   }
 }
 
-@media (max-width: 640px) {
-  .VPHome .vp-doc.container {
-    padding: 0 16px !important;
+/* ── Scrollbars ──────────────────────────────────────────────────────────────────────────────────── */
+
+/* The look of the Dashboard ScrollArea: a 10px lane, no track, a round thumb in the border colour. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--border) content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted-foreground);
+}
+
+/* As in the Dashboard, the bar of the menu appears only while the pointer is over it. */
+.VPSidebar:not(:hover)::-webkit-scrollbar-thumb {
+  background-color: transparent;
+}
+
+/* Firefox has no ::-webkit-scrollbar. Set elsewhere, these two would switch the rules above off. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
 }
 
-/* ==========================================================================
-   Main Hub & Bento Grid Styling
-   ========================================================================== */
-.main-hub-section {
-  width: 100%;
-  max-width: 100%;
-  margin: 40px auto;
-  padding: 0;
+/* ── Navigation ──────────────────────────────────────────────────────────────────────────────────── */
+
+.VPSidebarItem.level-0 > .item > .text {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
 }
 
-.main-hub-section h2 {
-  font-family: var(--vp-font-family-heading);
-  font-size: 1.6rem;
-  font-weight: 600;
-  margin: 48px 0 16px 0;
-  border-top: none;
-  padding-top: 0;
-  color: var(--vp-c-text-1);
+.VPSidebarItem .link {
+  border-radius: var(--radius-control);
 }
 
-.main-hub-section > p {
-  color: var(--vp-c-text-2);
-  margin-bottom: 24px;
-  font-size: 1rem;
+.VPSidebarItem.level-1 > .item {
+  border-radius: var(--radius-control);
 }
 
-.hub-macro-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 18px;
-  margin-top: 20px;
+.VPSidebarItem.level-1 > .item > .link {
+  padding: 0 10px;
+  margin-left: -10px;
 }
 
-.macro-card {
-  display: flex;
-  flex-direction: column;
-  padding: 22px;
-  border-radius: 12px;
-  border: 1px solid var(--vp-c-border);
-  background: var(--vp-c-bg-elv);
-  text-decoration: none !important;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: var(--vp-shadow-1);
+.VPSidebarItem.level-1 > .item > .link .text {
+  color: var(--foreground);
+  font-weight: 400;
 }
 
-.macro-card:hover {
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-bg-alt);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px -4px rgba(63, 61, 86, 0.15), 0 0 0 1px rgba(255, 101, 132, 0.2);
+.VPSidebarItem.level-1 > .item > .link:hover {
+  background: var(--muted-strong);
 }
 
-.macro-card h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 0 8px 0 !important;
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: var(--vp-c-text-1) !important;
+.VPSidebarItem.level-1.is-active > .item > .link {
+  background: var(--border);
 }
 
-.macro-card p {
-  margin: 0 !important;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--vp-c-text-2) !important;
+.dark .VPSidebarItem.level-1.is-active > .item > .link {
+  background: var(--muted-strong);
 }
 
-@media (max-width: 640px) {
-  .hub-macro-grid {
-    grid-template-columns: 1fr;
-  }
+.VPSidebarItem.level-1.is-active > .item > .link .text {
+  font-weight: 500;
 }
 
-/* ==========================================================================
-   Features Bento Page Layout
-   ========================================================================== */
-
-.features-bento-layout .content-container {
-  max-width: 1180px !important;
+.VPSidebarItem > .item > .indicator {
+  display: none;
 }
 
-.features-bento-layout .VPDoc:not(.has-aside) .content-container {
-  max-width: 1180px !important;
+.VPNavBarMenuLink.active {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
-.features-bento-layout .vp-doc {
-  max-width: 100% !important;
+.VPNavBarSearch .DocSearch-Button {
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+  background: var(--card);
 }
 
-/* ==========================================================================
-   Ultra-Wide & High-Resolution Display Support (>=1440px, >=1680px, >=1920px, >=2560px, >=3440px)
-   Adapts layout to large and ultra-wide screens by enlarging the central content body
-   and decreasing lateral margins and side column overhead.
-   ========================================================================== */
-
-/* 1. Large Desktop (>= 1440px) */
-@media (min-width: 1440px) {
-  :root {
-    --vp-layout-max-width: 1536px;
-    --vp-sidebar-width: 268px;
-  }
-
-  .VPDoc.has-aside .content-container {
-    max-width: 780px !important;
-  }
-
-  .VPDoc:not(.has-aside) .content-container {
-    max-width: 1080px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .content {
-    max-width: 860px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .container {
-    max-width: 1200px !important;
-  }
+.pager-link {
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
-/* 2. Wide Desktop (>= 1680px) */
-@media (min-width: 1680px) {
-  :root {
-    --vp-layout-max-width: 1680px;
-    --vp-sidebar-width: 260px;
-  }
+/* ── Home ────────────────────────────────────────────────────────────────────────────────────────── */
 
-  .VPDoc.has-aside .content-container {
-    max-width: 920px !important;
-  }
-
-  .VPDoc:not(.has-aside) .content-container {
-    max-width: 1220px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .content {
-    max-width: 1020px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .container {
-    max-width: 1360px !important;
-  }
-
-  .VPHome .vp-doc.container {
-    max-width: 1640px !important;
-  }
-
-  .features-bento-layout .content-container,
-  .features-bento-layout .VPDoc:not(.has-aside) .content-container {
-    max-width: 1380px !important;
-  }
-
-  .VPDoc .aside {
-    max-width: 240px !important;
-    padding-left: 24px !important;
-  }
+.VPHome .vp-doc.container {
+  max-width: 1152px;
 }
 
-/* 3. Full HD / Standard Wide (>= 1920px) */
-@media (min-width: 1920px) {
-  :root {
-    --vp-layout-max-width: 1880px;
-    --vp-sidebar-width: 260px;
-  }
-
-  .VPDoc.has-aside .content-container {
-    max-width: 1100px !important;
-  }
-
-  .VPDoc:not(.has-aside) .content-container {
-    max-width: 1420px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .content {
-    max-width: 1200px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .container {
-    max-width: 1560px !important;
-  }
-
-  .VPHome .vp-doc.container {
-    max-width: 1800px !important;
-  }
-
-  .features-bento-layout .content-container,
-  .features-bento-layout .VPDoc:not(.has-aside) .content-container {
-    max-width: 1560px !important;
-  }
-
-  .VPDoc .aside {
-    max-width: 240px !important;
-    padding-left: 24px !important;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }
-
-/* 4. 2K / 1440p Ultra-Wide (>= 2560px) */
-@media (min-width: 2560px) {
-  :root {
-    --vp-layout-max-width: 2400px;
-    --vp-sidebar-width: 260px;
-  }
-
-  .VPDoc.has-aside .content-container {
-    max-width: 1380px !important;
-  }
-
-  .VPDoc:not(.has-aside) .content-container {
-    max-width: 1740px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .content {
-    max-width: 1440px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .container {
-    max-width: 1840px !important;
-  }
-
-  .VPHome .vp-doc.container {
-    max-width: 2200px !important;
-  }
-
-  .features-bento-layout .content-container,
-  .features-bento-layout .VPDoc:not(.has-aside) .content-container {
-    max-width: 1880px !important;
-  }
-
-  .VPDoc .aside {
-    max-width: 240px !important;
-    padding-left: 24px !important;
-  }
-}
-
-/* 5. 21:9 & 32:9 Super Ultra-Wide (>= 3440px) */
-@media (min-width: 3440px) {
-  :root {
-    --vp-layout-max-width: 3000px;
-    --vp-sidebar-width: 260px;
-  }
-
-  .VPDoc.has-aside .content-container {
-    max-width: 1680px !important;
-  }
-
-  .VPDoc:not(.has-aside) .content-container {
-    max-width: 2100px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .content {
-    max-width: 1720px !important;
-  }
-
-  .VPDoc:not(.has-sidebar) .container {
-    max-width: 2200px !important;
-  }
-
-  .VPHome .vp-doc.container {
-    max-width: 2600px !important;
-  }
-
-  .features-bento-layout .content-container,
-  .features-bento-layout .VPDoc:not(.has-aside) .content-container {
-    max-width: 2200px !important;
-  }
-
-  .VPDoc .aside {
-    max-width: 250px !important;
-    padding-left: 24px !important;
-  }
-}
-
-
-

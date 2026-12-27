@@ -19,21 +19,14 @@ const frameworks: FrameworkItem[] = [
 ]
 </script>
 
+<!-- The logo colours belong to their projects: the design tokens do not apply to them. -->
 <template>
-  <section class="connect-framework-section">
-    <div class="connect-header">
-      <h2 class="connect-title">Connect a framework</h2>
-      <p class="connect-subtitle">
-        Start with a quickstart guide to connect your project in minutes.
-      </p>
-    </div>
-
-    <div class="framework-grid">
+  <div class="framework-grid">
       <a
         v-for="item in frameworks"
         :key="item.name"
         :href="withBase(item.link)"
-        class="framework-card"
+        class="card-link framework-card"
       >
         <div class="icon-box">
           <!-- React -->
@@ -93,113 +86,46 @@ const frameworks: FrameworkItem[] = [
         <span class="framework-name">{{ item.name }}</span>
       </a>
     </div>
-  </section>
 </template>
 
 <style scoped>
-.connect-framework-section {
-  display: grid;
-  grid-template-columns: 55% 45%;
-  gap: 48px;
-  align-items: center;
-  margin: 64px 0;
-  padding: 12px 0;
-}
-
-.connect-header {
-  display: flex;
-  flex-direction: column;
-  max-width: 560px;
-}
-
-.connect-title {
-  font-family: var(--vp-font-family-heading) !important;
-  font-size: 2.1rem !important;
-  font-weight: 700 !important;
-  line-height: 1.2 !important;
-  letter-spacing: -0.015em !important;
-  color: var(--vp-c-text-1) !important;
-  margin: 0 0 14px 0 !important;
-  border-top: none !important;
-  padding-top: 0 !important;
-}
-
-.connect-subtitle {
-  font-size: 1.05rem;
-  line-height: 1.6;
-  color: var(--vp-c-text-2);
-  margin: 0 !important;
-}
-
 .framework-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px 14px;
-  max-width: 500px;
-  width: 100%;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 16px 0;
 }
 
-.framework-card {
+.vp-doc .framework-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  text-decoration: none !important;
-  background: transparent;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  color: inherit !important;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: none;
 }
 
-.framework-card:hover {
-  background: var(--vp-c-bg-elv);
-  border-color: var(--vp-c-border);
-  box-shadow: var(--vp-shadow-1);
+.vp-doc .framework-card:hover {
+  background: var(--muted);
 }
 
 .icon-box {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 60px;
-  height: 60px;
   flex-shrink: 0;
-  border-radius: 14px;
-  background: var(--vp-c-bg-soft);
-  border: 1px solid var(--vp-c-border);
-  color: var(--vp-c-text-1);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.framework-card:hover .icon-box {
-  border-color: var(--vp-c-brand-1);
-  transform: scale(1.06);
-  box-shadow: 0 4px 14px rgba(255, 101, 132, 0.18);
-}
-
-.framework-name {
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: var(--vp-c-text-1) !important;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
+.icon-box svg {
+  width: 24px;
+  height: 24px;
 }
 
 @media (max-width: 960px) {
-  .connect-framework-section {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-
   .framework-grid {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 540px) {
-  .framework-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 </style>
