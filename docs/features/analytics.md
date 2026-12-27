@@ -1,54 +1,52 @@
 ---
-title: Edge Analytics & System Telemetry
-description: Edge-native request telemetry, media storage quotas, unused asset detection, and system health in BeechCMS.
+title: What the Worker measures
+description: The counters and health figures BeechCMS records, where the Dashboard shows them, and what they leave out.
+type: explanation
 ---
 
-# Edge Analytics & System Telemetry
+# What the Worker measures
 
-BeechCMS operates directly at the edge, where traditional heavy Application Performance Monitoring (APM) agents or external logging services can introduce unacceptable latency or out-of-memory errors.
+BeechCMS keeps a few counters in D1 so that the Dashboard can show traffic and storage without an external service. It is not an analytics product. In 0.13.2 the **Analytics** page (`/analytics`) is a placeholder that shows **No analytics data available**.
 
-Instead, BeechCMS features an asynchronous, edge-native **System Telemetry & Analytics Engine** (`/stats` and `/analytics`):
-- Non-blocking execution hooks (`waitUntil`) log edge traffic into Cloudflare D1 without delaying HTTP responses.
-- Real-time aggregations provide per-Seed query volumes, storage utilization, and project health checks.
-- Media auditing automatically discovers unreferenced or orphaned assets across Cloudflare R2.
+## Request counters
 
-<p align="center">
-  <img src="/images/edge-analytics-pipeline.svg" alt="BeechCMS Non-Blocking Edge Telemetry Pipeline" style="width: 100%; max-width: 860px; margin: 16px 0;" />
-</p>
+After a successful (2xx) request under `/api/`, the Worker adds one to a counter in the `analytics` table. The write happens in the background, so the response does not wait for it. `OPTIONS` requests and error responses are not counted.
 
----
+There is one counter per UTC day and per label. A Public API request is stored under the first path segment after `/api/v1/public/`, which for content reads is the Seed slug. Every other request is stored under an empty label. No IP address, user or URL is recorded.
 
-## Core Capabilities
+We aggregate at write time because a row per request would grow the database with the traffic. The cost is that you cannot ask questions the counter did not anticipate: there is no per-path, per-status or latency breakdown.
 
-- **Per-Seed Request Metrics**: Understand which content collections receive the highest read traffic over 24-hour, 7-day, and 30-day windows.
-- **D1 & R2 Quota Tracking**: Real-time tracking of Cloudflare D1 query operations and R2 storage consumption (bytes and total objects) relative to account limits.
-- **Unused Media Detection**: Unused files are listed by the media library's `Unused` filter (`GET /api/media-library/files?unused=true`, see [Media Engine](/reference/media-engine)).
-- **Setup & Health Checklist (`/stats/setup-checklist`)**: Verifies schema integrity, D1 database tables, a global administrator (`manage_users` at `*`), and seed table migrations.
+## Storage figure
 
----
+The Worker keeps a running total of stored bytes in the `system_stats` table and updates it on upload and deletion. The total can drift from the bucket, for example when an object is removed outside BeechCMS. A sync request measures the bucket again and overwrites the total. It lists the whole bucket, so it is expensive on a large one.
 
-## Telemetry Endpoints
+## Where you see it
 
-The Stats slice is mounted at `/api/content`:
+The home page widgets for these numbers (system health, site status and storage) are switched off in this version. You can see the stored bytes in [Storage settings](/manage/site-settings#check-storage), and read the rest from [the stats endpoints](#the-stats-endpoints).
 
-| Method | Endpoint | Required | Purpose |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/content/stats/total` | Authenticated | Entry totals (all time, today, week, month) |
-| `GET` | `/api/content/stats/breakdown` | Authenticated | Content distribution per seed for the "Content Pulse" widget |
-| `GET` | `/api/content/stats/recent-activity` | Authenticated | Recent activity feed |
-| `GET` | `/api/content/stats/setup-checklist` | `manage_users` at `*` | System health check (tables, seeds, admin status) |
-| `GET` | `/api/content/stats/health` | `view_analytics` at `*` | System health status and Cloudflare quotas |
-| `GET` | `/api/content/stats/cloudflare` | `view_analytics` at `*` | Visitors, requests and bandwidth over the last 30 days |
-| `POST` | `/api/content/stats/storage/sync` | `view_analytics` at `*` | Recalculates the space occupied on R2 (expensive) |
+Read them with these limits in mind:
 
-`total`, `breakdown` and `recent-activity` are scope-projected per caller: see [Roles & Permissions](/manage/roles-permissions#platform-gates).
+- The request totals cover the last 30 days and include only the requests with an empty label. **Public API traffic is not part of them.**
+- Visitors are never recorded, so that figure stays at 0. The cache rate and all trends are fixed at 0.
+- Bandwidth is an estimate of 0.15 MB per counted request, not a measurement.
+- The quota percentages compare against fixed values in the code: 10 GB of storage and 1,000,000 requests a month. They are not read from your Cloudflare account.
 
----
+For real traffic, latency and error rates, use the Cloudflare dashboard of your Worker.
 
-## Analytics Dashboard
+## The stats endpoints
 
-In the BeechCMS Dashboard under **Analytics** (`/admin/analytics`), administrators can monitor:
-1. **Traffic Velocity**: Charts showing total API requests over time.
-2. **Top Performing Seeds**: Bar charts highlighting the most queried collections.
-3. **Storage Utilization**: Storage gauge displaying current R2 bucket usage against limits.
-4. **Maintenance Actions**: One-click cleanup of unused media identified during cross-seed scans.
+The same numbers are available under `/api/content/stats`, on the protected API.
+
+| Endpoint | Who can call it | Returns |
+|---|---|---|
+| `GET /total` | any signed-in user | entry totals |
+| `GET /breakdown` | any signed-in user | entries per Seed |
+| `GET /recent-activity` | any signed-in user | latest activity |
+| `GET /setup-checklist` | `manage_users` at `*` | setup state |
+| `GET /health` | `view_analytics` at `*` | storage and request quotas |
+| `GET /cloudflare` | `view_analytics` at `*` | the 30-day figures above |
+| `POST /storage/sync` | `view_analytics` at `*` | the recalculated storage size |
+
+`total`, `breakdown` and `recent-activity` include only what the caller may read. See [Roles and permissions](/manage/roles-permissions).
+
+To find files that nothing uses, see [Media library](/manage/media-library).

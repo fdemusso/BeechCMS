@@ -1,0 +1,91 @@
+---
+title: Upgrade a project
+description: Move a BeechCMS project to a newer version and go back if something fails.
+type: how-to
+---
+
+# Upgrade a project
+
+This guide moves a project created with `npx @beechcms/cms` to the latest version. It assumes the project is already [deployed](/build/deploy).
+
+## Read what changed
+
+Open [CHANGELOG.md](https://github.com/fdemusso/BeechCMS/blob/master/CHANGELOG.md) and read every entry between your version and the new one, in particular the **Breaking** and upgrade sections. Your versions are in `package.json`.
+
+## Back up
+
+Note the time and the current position of the production database, so that you can return to it:
+
+```bash
+npx wrangler d1 time-travel info <project-name>-db
+```
+
+Commit `package.json` and `package-lock.json`. For a copy of the files too, see [Back up and restore](/build/backup-and-restore).
+
+## Update the packages
+
+```bash
+npx beech update
+npm install --save-dev @beechcms/cli@latest
+```
+
+`beech update` does two things:
+
+1. runs `npm install @beechcms/api@latest @beechcms/core@latest`
+2. applies the migrations to your local database
+
+It does not update the CLI or Wrangler, and it does not touch the production database. If the install fails, the command suggests `npm install --legacy-peer-deps`.
+
+If the project has agent files from `beech agent setup`, refresh them:
+
+```bash
+npx beech agent setup --force
+```
+
+## Check locally
+
+```bash
+npm run dev
+```
+
+Sign in at `http://localhost:8789/admin` and open the content types you use. If your code reads content through `@beechcms/client`, update it too and regenerate the [types](/build/cli-workflows#types-generate).
+
+## Update production
+
+Apply the migrations first, then deploy:
+
+```bash
+npx wrangler d1 migrations apply <project-name>-db --remote
+npx beech deploy
+```
+
+Then check the result as in [Deploy a project](/build/deploy#check-the-result).
+
+## Steps for particular versions
+
+Apply every row newer than the version you come from.
+
+| To reach | What to do, besides the steps above |
+| :--- | :--- |
+| 0.13.3 | Migration `0061`. Set `PRIVACY_MASTER_KEY` if automations use webhook headers. If you wrote values hashed elsewhere to `restricted` fields, send the clear value instead: every value is now hashed. If you call `generateTimeTrapToken` or `verifyTimeTrapToken` from `@beechcms/core`, pass a clock before the optional arguments. Read imports from `/api/content/import-jobs/:id`, because `/api/content/import_jobs` answers `404`. |
+| 0.13.2 | Nothing. It has no migrations and no breaking changes. |
+| 0.13.1 | Security release with migrations `0058` to `0060`. Review your existing automations, give `manage_automations` to the roles that need it, and set `PRIVACY_MASTER_KEY` if automations use webhook headers. |
+| 0.13.0 | Migrations `0051` to `0057`. If no administrator exists yet, set `SETUP_TOKEN`. If you set `MEDIA_CDN_URL`, the CDN must forward to the Worker, not to the bucket. |
+| Release with two-factor authentication | Migrations `0047` to `0050`. Run `npx beech init`, then set the `MFA_ENCRYPTION_KEY` secret. Users sign in again. |
+| From 0.10.x | Run `npx beech keys:migrate`. See [Move a 0.10.x project](/build/cli-workflows#moving-a-0-10-x-project-to-publishable-and-secret-keys). |
+
+## Go back
+
+Migrations only go forward: BeechCMS ships no down migrations. To return to the previous version:
+
+1. Restore `package.json` and `package-lock.json` from Git and run `npm install`.
+2. Restore the database to the position you noted:
+
+   ```bash
+   npx wrangler d1 time-travel restore <project-name>-db --bookmark=<bookmark>
+   ```
+
+3. Deploy with `npx beech deploy`.
+
+> [!WARNING]
+> Restoring the database discards everything written after that position, including form submissions received in the meantime. Read [what to run after a restore](/build/backup-and-restore#after-a-restore).

@@ -1,115 +1,37 @@
 ---
-title: Search SDK & Engine
-description: Edge-native vector semantic search and full-text hybrid search with @beechcms/search-client.
+title: Search
+description: The two kinds of search in BeechCMS, what each one indexes, and which of them work in a new project.
+type: explanation
 ---
 
-# Search SDK & Engine
+# Search
 
-The `@beechcms/search-client` SDK allows you to easily implement high-performance, edge-native vector search into your frontend applications. It provides hybrid search capabilities by combining full-text search (FTS) with vector semantic search.
+BeechCMS has two separate search paths. One serves people working in the Dashboard. The other lets a public site search its published titles. They differ in what they index and in what they need to run. To add search to your site, follow [Add search](/build/add-search).
 
-## Installation & Setup
+## Full-text search
 
-Install the package via your preferred package manager:
+`GET /api/search` is for signed-in users and powers the content results in the Dashboard. It uses SQLite FTS5 tables in D1, one per Seed, kept current by database triggers. An entry is findable as soon as it is saved, with no extra service.
 
-```bash
-npm install @beechcms/search-client
-```
+Only `text` and `richtext` fields that are public and searchable are indexed. Encrypted, hashed and concealed fields stay out, because a match would reveal their content. Results are limited to the content types the caller can read.
 
-Create the client with your API origin and the **publishable key** (`beech_pk_…`). Every search route sits under `/api/v1/public`, behind the same key check as the rest of the Public API, so without the key the index downloads fail and the semantic tier answers `401`. A secret key (`beech_sk_…`) is refused: this client runs in the browser.
+## Public site search
 
-```typescript
-import { createBeechSearchClient } from '@beechcms/search-client';
+A public site can search one compiled index per Seed. The indexing jobs write it to R2, and the browser downloads it with `@beechcms/search-client` and matches the query itself. This avoids a search server, at the cost that every visitor downloads the index, so it suits sites with a modest number of entries.
 
-const searchClient = createBeechSearchClient('https://your-api.beechcms.com', {
-  publishableKey: import.meta.env.PUBLIC_BEECH_PUBLISHABLE_KEY,
-  // Optional: called when the semantic tier fails (status 0 = network error); search() still returns lexical results.
-  onEmbedError: (error) => console.warn('semantic search unavailable', error.status, error.message),
-});
-```
+What you can rely on is text search:
 
-| Option | Default | Description |
-| :--- | :--- | :--- |
-| `publishableKey` | — | Sent as `X-API-Key` on the index and embed requests. |
-| `onEmbedError` | — | Receives `{ status, message }` when the embed call fails. Without it, a `401`/`403` is logged with `console.warn` and other failures (`429`, `5xx`, network) degrade to lexical silently. |
-| `debounceMs` | `250` | Debounce window of `search()`. |
-| `dimensions` | `384` | Vector size; must match the index manifest. |
+- Matching looks at titles only, because the index holds no other text.
+- Only published entries of Seeds with public read access are indexed.
+- The index also carries embeddings for ranking by meaning, but that ranking does not work in 0.13.2: the client does not read the answer of the embedding endpoint.
 
-## Loading the Index
+## How soon a change is searchable
 
-The Worker compiles each seed's semantic index into R2 and serves it from the Public API:
+Full-text search follows a save at once. The public index is compiled in the background. Writes are grouped, so a burst of changes compiles the index once per 15-second window and not once per entry. A change normally reaches the index within about 30 seconds. If a queue message is lost, the every-minute cron trigger compiles the index within about 3 minutes. A Worker without a queue binding compiles on every change.
 
-| Route | Returns |
-| :--- | :--- |
-| `GET /api/v1/public/search/index/:seedSlug/manifest.json` | The records and the index fingerprint |
-| `GET /api/v1/public/search/index/:seedSlug/vectors.bin` | The pre-computed vectors (`ETag` = the manifest fingerprint) |
-| `GET /api/v1/public/search/embed?q=…` | The query embedding, called by `search()` |
+The index routes are also cached for 5 minutes, so a visitor can see the previous index for that long.
 
-The index routes answer `404` when the seed is not publicly readable (`allowPublicRead`) or has no compiled index yet. Load the index before searching:
+## What a new project has
 
-```typescript
-const base = 'https://your-api.beechcms.com/api/v1/public/search/index/posts';
-await searchClient.loadIndex(`${base}/manifest.json`, `${base}/vectors.bin`);
-```
+A project created with `npx @beechcms/cms` has full-text search in the Dashboard. It does not build public indexes: its Worker registers neither the indexing hooks nor the background jobs, and has no `AI` or `SEARCH_R2` binding. The public index routes therefore answer `404`.
 
-### Index Freshness
-
-Publishing, editing, unpublishing and deleting update the index in the background. Writes are grouped: a burst of changes compiles the index once per 15-second window instead of once per entry, so the index normally follows a change within about 30 seconds. If a queue message is lost, the every-minute cron trigger compiles the index within about 3 minutes. The index routes are also cached for 5 minutes (`Cache-Control: max-age=300`). A worker without a queue binding compiles on every change.
-
-`loadIndex` accepts any two URLs, so you can also host copies of the two files on your own CDN. The `X-API-Key` header is sent there too.
-
-### Client-Side Vector Indexing & Caching
-
-The SDK heavily optimizes client-side performance:
-- **In-memory Search:** Vector comparisons (cosine similarity/dot product) are performed directly in-memory, resulting in blazingly fast querying.
-- **Index Caching (`ttlMs` & ETags):** Downloading the vector binary (`vectors.bin`) can be heavy. To prevent unnecessary downloads, the SDK uses intelligent caching via the browser's Cache API (with an IndexedDB fallback), respecting HTTP cache headers like `ETag`. You can conceptually manage data freshness via caching layers (e.g. configuring `ttlMs` on your API endpoints to issue fresh ETags) so that clients only pull new vectors when absolutely necessary.
-
-## Hybrid Search (Lexical + Semantic)
-
-Once loaded, the `search` method performs a powerful hybrid search using Reciprocal Rank Fusion (RRF).
-
-It internally executes:
-1. **Lexical Search:** Full-text keyword matching against the in-memory index metadata.
-2. **Semantic Search:** Fetches an embedding vector for the user's query from your API, then performs an in-memory dot product comparison against the cached vectors.
-3. **RRF:** The results from both tiers are seamlessly combined to provide highly accurate, ranked results.
-
-```typescript
-// search(query: string, limit: number = 10)
-const results = await searchClient.search('how to configure vitepress', 5);
-
-results.forEach(result => {
-  console.log(`Rank Score: ${result.score}`);
-  console.log(`Record Data: ${JSON.stringify(result.record)}`);
-});
-```
-
-### Debounced Search Calls
-
-To optimize network usage (specifically, generating the query embedding) during active typing, the `search` method includes built-in debouncing with a 250ms delay. You can bind it directly to an input's `onChange` event in your UI without overwhelming your API.
-
-A call replaced by a newer one before it runs resolves to an empty list. Skip it with `isSupersededSearch`, otherwise the list flashes empty while the user types.
-
-```tsx
-// React example
-import { isSupersededSearch } from '@beechcms/search-client';
-
-const SearchBox = () => {
-  const [results, setResults] = useState([]);
-
-  const handleSearch = async (e) => {
-    const query = e.target.value;
-    // Calling this on every keystroke is safe! 
-    // The SDK automatically debounces the execution.
-    const searchRes = await searchClient.search(query, 10);
-    if (!isSupersededSearch(searchRes)) setResults(searchRes);
-  };
-
-  return (
-    <div>
-      <input type="text" onChange={handleSearch} placeholder="Search documentation..." />
-      <ul>
-        {results.map(r => <li key={r.record.id}>{r.record.title}</li>)}
-      </ul>
-    </div>
-  );
-};
-```
+Client options and method signatures are in the [search-client reference](/reference/search-client).

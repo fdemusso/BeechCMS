@@ -1,76 +1,32 @@
 ---
-title: Community Assets & Starters
-description: Official branding assets, frontend starter kits, UI components, and community extensions for BeechCMS.
+title: Logos, example widget and licences
+description: The BeechCMS logo files, the example dashboard widget, and the licence that covers each part of the project.
+type: reference
 ---
 
-# Community Assets & Starters
+# Logos, example widget and licences
 
-Welcome to the BeechCMS resource hub. Here you will find official brand logos, frontend starter templates, UI components, and community developer tooling to accelerate your BeechCMS projects.
+## Logo files
 
----
+| File | Use |
+|---|---|
+| [BeechLogo.svg](/images/BeechLogo.svg) | Mark alone |
+| [LightBeech.svg](/images/LightBeech.svg) | Logo for light backgrounds |
+| [DarkBeech.svg](/images/DarkBeech.svg) | Logo for dark backgrounds |
 
-## Brand Assets & Logos
+The files are in `docs/public/images/`. The project licence grants no right to its names or logos beyond what the licence itself requires. Ask the author before using them to present your own product.
 
-BeechCMS brand marks and visual assets are free to use in your applications, documentation, and blog posts.
+## Example widget
 
-| Asset | Format | Preview / Link | Description |
-| :--- | :---: | :--- | :--- |
-| **Beech Logo Mark** | SVG | `/images/BeechLogo.svg` | The iconic BeechCMS leaf favicon and icon mark. |
-| **Beech Wordmark (Light Mode)** | SVG | `/images/LightBeech.svg` | Full dark-text logo designed for light backgrounds. |
-| **Beech Wordmark (Dark Mode)** | SVG | `/images/DarkBeech.svg` | Full light-text logo designed for dark backgrounds. |
+`docs/examples/widget-hello-world/` in the repository is a small dashboard widget with a configuration panel, under the MIT licence. It is built into a fork of the Dashboard, as explained in [Custom widgets](/build/custom-widgets).
 
-### Color Palette & Design Tokens
+## Licences
 
-BeechCMS uses a calming botanical design palette:
+| Part | Licence |
+|---|---|
+| `@beechcms/core`, `client`, `cli`, `mcp`, `forms-react`, `search-client`, `widget-sdk` | MIT |
+| `apps/api`, `apps/dashboard`, `packages/testing` | Business Source License 1.1 |
 
-- **Emerald Forest (Primary)**: `#10b981` (Accent: `#059669`)
-- **Deep Slate (Background Dark)**: `#090d16`
-- **Parchment Surface (Background Light)**: `#f8fafc`
-- **Text Headings**: `font-serif` (Lora) paired with `Geist` / `Inter` body typography.
+The Business Source License allows production use, except to offer third parties a CMS or content platform as a service whose main function is BeechCMS. Its change date is 27 December 2030, or four years after a version is first published, whichever comes first. The version then falls under GPL 2.0 or later. The `LICENSE` file at the repository root is the binding text.
 
----
-
-## Frontend Starter Kits
-
-Kickstart your frontend application with ready-to-deploy reference templates pre-configured with `@beechcms/client` and `@beechcms/forms-react`:
-
-### 1. Astro Starter
-- **Stack**: Astro 4 + Tailwind CSS + BeechCMS Client SDK
-- **Features**: Islands architecture, SSG build-time rendering with on-demand edge ISR, zero client-side JavaScript by default.
-- **Use Case**: High-performance marketing sites, blogs, and documentation portals.
-
-### 2. Next.js App Router Starter
-- **Stack**: Next.js 14 (App Router) + React Server Components + BeechCMS Forms React
-- **Features**: Streaming SSR, Server Actions for dynamic queries, zero-waterfall content rendering.
-- **Use Case**: Complex web applications, e-commerce storefronts, and customer portals.
-
-### 3. Remix & React Router Starter
-- **Stack**: Remix / React Router v7 + Cloudflare Pages
-- **Features**: Edge runtime loaders, nested routing, optimistic UI mutations.
-- **Use Case**: Dynamic interactive web applications with real-time editorial previews.
-
----
-
-## UI Kits & Component Libraries
-
-Integrate BeechCMS field types and form builders into your existing design systems:
-
-### `@beechcms/forms-react`
-- Full-featured dynamic form builder with invisible anti-bot defenses (Time-Trap + Honeypot).
-- Headless hooks (`useBeechForm`) for complete design control with Tailwind CSS and Shadcn UI.
-- [Read the Forms SDK Guide](/features/forms).
-
-### `@beechcms/widget-sdk`
-- Build custom visual field editors in the BeechCMS Dashboard.
-- Secure iframe isolation with bidirectional RPC communication.
-- [Read the Custom Widgets Guide](/build/custom-widgets).
-
----
-
-## Community & Contributing
-
-BeechCMS is built in the open with an active community of developers and designers.
-
-- **GitHub Repository**: [github.com/fdemusso/BeechCMS](https://github.com/fdemusso/BeechCMS)
-- **Report Issues**: Submit bug reports and feature requests via GitHub Issues.
-- **Pull Requests**: We welcome contributions! Review our contribution guidelines and code style before opening PRs.
+Source, issues and releases are on [GitHub](https://github.com/fdemusso/BeechCMS).
