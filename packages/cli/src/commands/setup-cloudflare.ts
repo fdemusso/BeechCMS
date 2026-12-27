@@ -8,36 +8,36 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { upsertDevVars } from '../lib/dev-vars.js'
 import { issueSetupToken, readDeployEnvironment, setupTokenCommand } from '../lib/setup-token.js'
-import { findWranglerConfig, readQueueNames } from '../lib/wrangler.js'
+import { findWranglerConfig, readWranglerConfig, type WranglerConfig } from '../lib/wrangler.js'
 
 export interface SetupCloudflareOptions {
   projectName?: string
   nonInteractive?: boolean
 }
 
-function parseWranglerConfig(configPath: string): { name: string; raw: string; parsed: any } {
-  const raw = readFileSync(configPath, 'utf-8')
-  const stripped = raw
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-  const parsed = JSON.parse(stripped)
-  return { name: parsed.name || 'my-beech-project', raw, parsed }
-}
-
 export async function setupCloudflare(options: SetupCloudflareOptions = {}): Promise<void> {
   p.intro(pc.cyan('⚡ BeechCMS — Automated Cloudflare Provisioning'))
 
   const configPath = findWranglerConfig()
-  let projectName = options.projectName
-
-  if (!projectName && configPath) {
+  let config: WranglerConfig = {}
+  if (configPath && !configPath.endsWith('.toml')) {
     try {
-      const cfg = parseWranglerConfig(configPath)
-      projectName = cfg.name
-    } catch {}
+      config = readWranglerConfig(configPath)
+    } catch (error) {
+      // Guessing names here would create resources the project does not use.
+      p.cancel(`Cannot read ${configPath}: ${error instanceof Error ? error.message : String(error)}`)
+      process.exitCode = 1
+      return
+    }
   }
 
-  if (!projectName) {
+  let projectName = options.projectName
+  // `--name` renames; otherwise the names the project already uses stay, because its scripts repeat them.
+  const configuredD1 = projectName ? undefined : config.d1_databases?.[0]?.database_name
+  const configuredR2 = projectName ? undefined : config.r2_buckets?.[0]?.bucket_name
+
+  if (!projectName) projectName = config.name
+  if (!projectName && !(configuredD1 && configuredR2)) {
     if (options.nonInteractive) {
       projectName = 'my-beech-project'
     } else {
@@ -57,8 +57,8 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
     }
   }
 
-  const d1Name = `${projectName}-db`
-  const r2Bucket = `${projectName}-media`
+  const d1Name = configuredD1 ?? `${projectName}-db`
+  const r2Bucket = configuredR2 ?? `${projectName}-media`
 
   const s = p.spinner()
 
@@ -103,7 +103,8 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
   }
 
   // 3. Create the queues wrangler.jsonc names: a deploy fails while one of them does not exist.
-  for (const queueName of readQueueNames(configPath)) {
+  for (const { queue: queueName } of config.queues?.producers ?? []) {
+    if (!queueName) continue
     s.start(`Creating Cloudflare queue: ${pc.bold(queueName)}…`)
     const queueResult = spawnSync('npx', ['wrangler', 'queues', 'create', queueName], {
       encoding: 'utf-8',

@@ -95,6 +95,46 @@ describe('setupCloudflare command', () => {
     expect(writeFileSync).toHaveBeenCalled()
   })
 
+  // The shape of the generated file: comments, and `//` inside a value.
+  const SCAFFOLDED = `{
+    "name": "my-app-api",
+    "vars": {
+      // Public address of the project
+      "APP_URL": "https://cms.example.com"
+    },
+    "d1_databases": [{ "binding": "DB", "database_name": "my-app-db", "database_id": "FILL_IN_YOUR_D1_DATABASE_ID" }],
+    "r2_buckets": [{ "binding": "MEDIA_BUCKET", "bucket_name": "my-app-media" }],
+  }`
+
+  it('without a name, keeps the database and bucket names of the generated wrangler.jsonc', async () => {
+    vi.mocked(spawnSync).mockReturnValue({
+      status: 0, stdout: 'database_id = "11111111-2222-3333-4444-555555555555"', stderr: '',
+    } as unknown as ReturnType<typeof spawnSync>)
+    vi.mocked(existsSync).mockReturnValue(true)
+    vi.mocked(readFileSync).mockReturnValue(SCAFFOLDED)
+
+    await setupCloudflare({ nonInteractive: true })
+
+    expect(spawnSync).toHaveBeenCalledWith('npx', ['wrangler', 'd1', 'create', 'my-app-db'], expect.any(Object))
+    expect(spawnSync).toHaveBeenCalledWith('npx', ['wrangler', 'r2', 'bucket', 'create', 'my-app-media'], expect.any(Object))
+    expect(vi.mocked(writeFileSync).mock.calls.map(([, content]) => content)).toEqual([
+      SCAFFOLDED.replace('FILL_IN_YOUR_D1_DATABASE_ID', '11111111-2222-3333-4444-555555555555'),
+    ])
+  })
+
+  it('creates nothing when wrangler.jsonc cannot be read', async () => {
+    vi.mocked(existsSync).mockReturnValue(true)
+    vi.mocked(readFileSync).mockReturnValue('{ "name": ')
+
+    await setupCloudflare({ nonInteractive: true })
+    const exitCode = process.exitCode
+    process.exitCode = undefined
+
+    expect(exitCode).toBe(1)
+    expect(p.cancel).toHaveBeenCalledWith(expect.stringContaining('Cannot read'))
+    expect(spawnSync).not.toHaveBeenCalled()
+  })
+
   it('creates the queue the Worker sends its background jobs to', async () => {
     vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '', stderr: '' } as unknown as ReturnType<typeof spawnSync>)
     vi.mocked(existsSync).mockReturnValue(true)
