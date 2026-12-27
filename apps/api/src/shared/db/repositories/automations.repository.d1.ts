@@ -146,12 +146,13 @@ export class D1AutomationRepository implements IAutomationRepository {
       .prepare(
         `INSERT INTO automations
            (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, concealed_access, created_at, updated_at)
-         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
         input.seed_slug,
         input.name,
+        Number(input.enabled ?? true),
         JSON.stringify(input.triggers),
         input.trigger_conditions ? JSON.stringify(input.trigger_conditions) : null,
         JSON.stringify(await this.sealHeaders(input.actions)),
@@ -171,6 +172,7 @@ export class D1AutomationRepository implements IAutomationRepository {
     const map: Record<string, unknown> = {
       seed_slug: input.seed_slug,
       name: input.name,
+      enabled: input.enabled === undefined ? undefined : Number(input.enabled),
       triggers: input.triggers !== undefined ? JSON.stringify(input.triggers) : undefined,
       trigger_conditions:
         input.trigger_conditions !== undefined

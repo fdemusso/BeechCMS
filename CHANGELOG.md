@@ -34,6 +34,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive. Automations created earlier with `enabled: false` are still on: turn them off.
 - **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).
 - **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.
 - **`beech setup:cloudflare`** (#1178): the command reads the generated `wrangler.jsonc` and keeps the database and bucket names in it. It stops, instead of guessing a name, when the file is not valid.

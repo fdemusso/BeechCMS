@@ -53,11 +53,7 @@ Cron triggers run from the Worker's `scheduled` handler. A project created befor
 }
 ```
 
-The create body is `seed_slug`, `name` (1 to 100 characters), `triggers`, `actions` (at least one) and optionally `trigger_conditions`.
-
-::: warning
-`enabled` is ignored on create and update: a new automation is always enabled. Use the toggle route.
-:::
+The create body is `seed_slug`, `name` (1 to 100 characters), `triggers`, `actions` (at least one) and optionally `trigger_conditions` and `enabled`, which defaults to `true`.
 
 ## Triggers
 

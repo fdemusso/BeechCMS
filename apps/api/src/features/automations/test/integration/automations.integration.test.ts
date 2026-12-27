@@ -82,6 +82,22 @@ describe('automations slice — CRUD (real D1)', () => {
       })
     })
 
+    it('stores an automation created with enabled false as disabled', async () => {
+      const response = await admin.post('/api/automations', { ...validBody, enabled: false })
+
+      expect(response.status).toBe(201)
+      const { id } = await response.json<{ id: string }>()
+      expect(await rowOf(id)).toMatchObject({ enabled: 0 })
+    })
+
+    it('answers 400 for an enabled that is not a boolean and stores nothing', async () => {
+      const response = await admin.post('/api/automations', { ...validBody, enabled: 'no' })
+
+      expect(response.status).toBe(400)
+      expect((await response.json<ProblemBody>()).type).toContain('automation-validation-failed')
+      expect(await automationCount()).toBe(0)
+    })
+
     it('answers 400 invalid-json for a body that is not JSON and stores nothing', async () => {
       const response = await admin.request('/api/automations', {
         method: 'POST',
@@ -153,6 +169,15 @@ describe('automations slice — CRUD (real D1)', () => {
 
       expect(response.status).toBe(204)
       expect(await rowOf(id)).toMatchObject({ name: 'renamed', seed_slug: 'posts', enabled: 1 })
+    })
+
+    it('an update that sends only enabled turns the automation off and keeps its name', async () => {
+      const id = await createAutomation()
+
+      const response = await admin.put(`/api/automations/${id}`, { enabled: false })
+
+      expect(response.status).toBe(204)
+      expect(await rowOf(id)).toMatchObject({ enabled: 0, name: 'notify-on-create' })
     })
 
     it('answers 404 automation-not-found before reading the body, even when it is not JSON', async () => {

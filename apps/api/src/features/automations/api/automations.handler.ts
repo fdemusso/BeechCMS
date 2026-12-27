@@ -143,6 +143,7 @@ const automationsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       id = await context.get('automationRepository').create({
         ...rule,
         name: body.name,
+        enabled: body.enabled,
         triggers: body.triggers,
         concealed_access: access.concealedAccess,
       })
