@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SearchClient } from './client.js';
+import { SearchClient, isSupersededSearch } from './client.js';
 import { IndexManifest } from './types.js';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -75,6 +75,33 @@ describe('SearchClient', () => {
       );
 
       await expect(client.loadIndex('https://cdn/manifest.json', 'https://cdn/vectors.bin')).resolves.toBeUndefined();
+    });
+
+    it('names the manifest URL and the HTTP status when the manifest request fails', async () => {
+      stubFetch(() => new Response(null, { status: 404 }));
+
+      const loading = client.loadIndex('https://cdn/manifest.json', 'https://cdn/vectors.bin');
+
+      await expect(loading).rejects.toThrow('Failed to load manifest: https://cdn/manifest.json answered 404');
+    });
+
+    it('names the manifest URL and both sizes when the dimensions do not match', async () => {
+      stubFetch(() => jsonResponse(makeManifest(1, 768)));
+
+      const loading = client.loadIndex('https://cdn/manifest.json', 'https://cdn/vectors.bin');
+
+      await expect(loading).rejects.toThrow('Invalid dimensions: expected 384, got 768 from https://cdn/manifest.json');
+    });
+
+    it('names the vectors URL and both lengths when the vectors do not match the manifest', async () => {
+      stubFetch(
+        () => jsonResponse(makeManifest(3)),
+        () => bufferResponse(makeBuffer(2)),
+      );
+
+      const loading = client.loadIndex('https://cdn/manifest.json', 'https://cdn/vectors.bin');
+
+      await expect(loading).rejects.toThrow('Vector array size mismatch: expected 1152 values, got 768 from https://cdn/vectors.bin');
     });
 
     it('rejects manifests with wrong dimensions', async () => {
@@ -322,6 +349,25 @@ describe('SearchClient', () => {
       const [firstRes, secondRes] = await Promise.all([firstCall, secondCall]);
       expect(firstRes).toEqual([]);
       expect(secondRes).toBeDefined();
+    });
+
+    it('tells a superseded search apart from a search that found nothing', async () => {
+      stubFetch(
+        () => jsonResponse(makeManifest(2)),
+        () => bufferResponse(makeBuffer(2)),
+      );
+      await client.loadIndex('https://cdn/manifest.json', 'https://cdn/vectors.bin');
+      vi.useFakeTimers();
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 503 }))));
+
+      const superseded = client.search('first', 10);
+      const withoutMatches = client.search('nothing-matches-this', 10);
+      vi.advanceTimersByTime(250);
+      const [supersededResults, emptyResults] = await Promise.all([superseded, withoutMatches]);
+
+      expect(isSupersededSearch(supersededResults)).toBe(true);
+      expect(emptyResults).toEqual([]);
+      expect(isSupersededSearch(emptyResults)).toBe(false);
     });
   });
 

@@ -20,6 +20,7 @@ import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/se
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
+import { isNotificationPruneTick, pruneReadNotifications } from './features/notifications/jobs/notification-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
@@ -173,6 +174,14 @@ export default {
       ctx.waitUntil(
         automationRepository.sealStoredHeaders().catch((error) => {
           console.error('[automations] sealing webhook headers failed; next tick retries', error)
+        }),
+      )
+    }
+
+    if (isNotificationPruneTick(scheduledTime)) {
+      ctx.waitUntil(
+        pruneReadNotifications(env.DB, SystemClock).catch((error) => {
+          console.error('[notifications] prune failed; next prune tick retries', error)
         }),
       )
     }

@@ -16,6 +16,7 @@ import {
   generateJunctionDraftTable,
   generateEnableSoftDelete,
   generateDropUniqueIndex,
+  generateDropCiphertextIndexes,
   isMultiRelation,
   isUniqueBranch,
   indexableSearchBranches,
@@ -119,6 +120,7 @@ export function planExtendSeed(
       statements.push(generateDropUniqueIndex(seed, branch.alias))
     }
   }
+  statements.push(...generateDropCiphertextIndexes(seed))
   // CREATE INDEX IF NOT EXISTS — idempotent, safe to re-run
   statements.push(...generateIndexes(seed))
   // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the media reference index or

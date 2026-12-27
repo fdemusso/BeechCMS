@@ -24,6 +24,19 @@ export const DASHBOARD_ICON_NAMES = [
 
 export type DashboardIconName = (typeof DASHBOARD_ICON_NAMES)[number]
 
+/**
+ * Names only a widget definition may use, on top of `DASHBOARD_ICON_NAMES`. Kept apart so the icon picker of
+ * content types and roles does not offer them. The dashboard types its table by this list.
+ */
+export const WIDGET_ONLY_ICON_NAMES = [
+  'LineChart', 'BarChart3', 'AreaChart', 'History', 'HeartPulse', 'Sparkles', 'FilePlus', 'Images', 'ListChecks', 'Type',
+] as const
+
+export type WidgetOnlyIconName = (typeof WIDGET_ONLY_ICON_NAMES)[number]
+
+/** Every name the dashboard draws for `WidgetDefinition.icon`. Any other renders the default icon. */
+export const WIDGET_ICON_NAMES = [...DASHBOARD_ICON_NAMES, ...WIDGET_ONLY_ICON_NAMES] as const
+
 /** Icon rendered when a name is missing or not in `DASHBOARD_ICON_NAMES`. */
 export const DEFAULT_DASHBOARD_ICON: DashboardIconName = 'Folder'
 
@@ -36,4 +49,17 @@ export function isDashboardIconName(name: string): name is DashboardIconName {
 /** The valid icon names nearest to `name`, best first. */
 export function closestDashboardIconNames(name: string, limit = 3): DashboardIconName[] {
   return closestNames(name, DASHBOARD_ICON_NAMES, limit)
+}
+
+/**
+ * The warning for an icon name the dashboard cannot draw, or `null` when there is nothing to say (a known name,
+ * or none given). Shared by the seed checks and the role routes, so both give the same advice.
+ *
+ * @param field - How the caller names the field, e.g. `dashboard.icon`.
+ */
+export function dashboardIconWarning(field: string, icon: string | null | undefined): string | null {
+  if (typeof icon !== 'string' || icon === '' || isDashboardIconName(icon)) return null
+  return `${field} '${icon}' is not a dashboard icon name; the dashboard shows '${DEFAULT_DASHBOARD_ICON}' instead. ` +
+    `Closest: ${closestDashboardIconNames(icon).join(', ')}. ` +
+    `Valid names: DASHBOARD_ICON_NAMES in @beechcms/core, or beech_docs_search "icon".`
 }

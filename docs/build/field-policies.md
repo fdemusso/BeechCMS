@@ -76,6 +76,7 @@ BeechCMS solves this via **Blind Indexing**:
    ALTER TABLE content_users ADD COLUMN email_bidx TEXT;
    CREATE INDEX idx_users_email_bidx ON content_users (email_bidx);
    ```
+   This is the only index of an encrypted field. Ciphertext differs on every write, so an index on the value column could never match. Databases created before 0.13.2 also carry that unused index: it is removed the next time the content type is saved.
 2. On every insert or update, BeechCMS computes an HMAC-SHA256 digest of the normalized input using a derived HMAC key:
    ```text
    email_bidx = HMAC_SHA256(hmacKey, normalize(input))

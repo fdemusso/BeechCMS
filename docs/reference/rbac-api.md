@@ -150,12 +150,12 @@ The full catalogue, system roles included (they are assignable). Readable by `ma
 |---|---|
 | `name` | trimmed, 1–80 chars, UNIQUE |
 | `description` | optional/nullable, ≤ 400 chars |
-| `icon` | optional/nullable, ≤ 64 chars — dashboard icon name (see `reference/icons`); unknown names render a folder |
+| `icon` | optional/nullable, ≤ 64 chars — dashboard icon name (see `reference/icons`); unknown names are saved, render a folder and add a warning to the response |
 | `permissions` | **at least one**, each from the closed vocabulary; a role granting nothing is a footgun, not a use case |
 
 | Status | Condition |
 |---|---|
-| `201` | `{ "id": "…" }` |
+| `201` | `{ "id": "…" }`, plus `warnings` (a list of messages) when `icon` is not a dashboard icon name |
 | `403` | `escalation-refused` — the role carries a permission the caller does not hold anywhere |
 | `409` | `role-name-taken` |
 | `422` | `validation-failed` (including an unknown permission) |
@@ -168,7 +168,7 @@ The actor must hold every permission in **both** the current and the incoming se
 
 | Status | Condition |
 |---|---|
-| `200` | `{ "id": "…" }` |
+| `200` | `{ "id": "…" }`, plus `warnings` as in `POST` |
 | `403` | `escalation-refused` |
 | `409` | `system-role-immutable` — `SuperAdmin` and any other `is_system` role |
 | `409` | `role-name-taken` — the new `name` belongs to another role |
