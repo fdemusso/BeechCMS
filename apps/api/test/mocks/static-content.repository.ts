@@ -384,9 +384,9 @@ export class StaticContentRepository implements ContentRepository {
     draftMap.delete(entryId)
   }
 
-  async deleteDraft(seed: Seed, entryId: string): Promise<void> {
-    if (!seed.allowDrafts) return
-    this.drafts.get(seed.slug)?.delete(entryId)
+  async deleteDraft(seed: Seed, entryId: string): Promise<boolean> {
+    if (!seed.allowDrafts) return false
+    return this.drafts.get(seed.slug)?.delete(entryId) ?? false
   }
 
   async bulkUpdate(

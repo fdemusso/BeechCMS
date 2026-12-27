@@ -739,12 +739,15 @@ describe('D1ContentRepository', () => {
       expect(batchMock).toHaveBeenCalled()
     })
 
-    it('calls DELETE on the live table when no mirror draft exists and status is draft', async () => {
-      const { db, prepareMock, firstMock, runMock } = makeMockDb()
+    it('leaves the live entry alone and answers false when there is no pending draft', async () => {
+      const { db, firstMock, runMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(null)
-      await new D1ContentRepository(db).deleteDraft(SEED, 'e1')
-      expect(runMock).toHaveBeenCalled()
-      expect(prepareMock).toHaveBeenCalledWith(expect.stringContaining("status = 'draft'"))
+
+      const discarded = await new D1ContentRepository(db).deleteDraft(SEED, 'e1')
+
+      expect(discarded).toBe(false)
+      expect(runMock).not.toHaveBeenCalled()
+      expect(batchMock).not.toHaveBeenCalled()
     })
   })
 
@@ -1408,8 +1411,8 @@ describe('D1ContentRepository', () => {
     })
 
     it('deleteDraft wraps unexpected errors in RepositoryError', async () => {
-      const { db, runMock } = makeMockDb()
-      runMock.mockRejectedValue(new Error('D1 down'))
+      const { db, firstMock } = makeMockDb()
+      firstMock.mockRejectedValue(new Error('D1 down'))
       await expect(new D1ContentRepository(db).deleteDraft(SEED, 'e1')).rejects.toThrow('deleteDraft')
     })
 

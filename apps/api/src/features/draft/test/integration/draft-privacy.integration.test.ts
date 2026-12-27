@@ -52,6 +52,15 @@ describe('draft slice — privacy policies (real D1)', () => {
     entryId = (await created.json<{ id: string }>()).id
   })
 
+  it.each(['a1'.repeat(32), '$2b$looks-hashed'])('hashes a restricted value whatever its shape: %s', async (pin) => {
+    const created = await admin.post(`/api/content/${SLUG}`, { title: 'Bob', slug: 'bob', status: 'published', pin })
+
+    expect(created.status).toBe(201)
+    const row = await harness.db.prepare(`SELECT pin FROM content_${SLUG} WHERE slug = 'bob'`).first<{ pin: string }>()
+    expect(row?.pin).toMatch(/^[a-f0-9]{64}$/)
+    expect(row?.pin).not.toBe(pin)
+  })
+
   async function rawDraftSsn(): Promise<string | null> {
     const row = await harness.db
       .prepare(`SELECT ssn FROM content_${SLUG}_drafts WHERE entry_id = ?`)

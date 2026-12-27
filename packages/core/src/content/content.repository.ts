@@ -377,9 +377,10 @@ export interface ContentRepository {
   publishDraft(seed: Seed, entryId: string): Promise<void>
 
   /**
-   * Discards the pending draft.
+   * Discards the pending draft. Never touches the live entry.
+   * @returns `false` when the entry has no pending draft.
    */
-  deleteDraft(seed: Seed, entryId: string): Promise<void>
+  deleteDraft(seed: Seed, entryId: string): Promise<boolean>
 
   /**
    * Checks if a slug is already taken by another entry.

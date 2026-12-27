@@ -2,7 +2,22 @@
 
 ## 0.13.3 — unreleased
 
-Performance and test groundwork. Apply migration `0061`.
+A security release from an internal review, with performance and test groundwork. Apply migration `0061`.
+
+### Security
+
+- Discarding an entry that was never published follows the rules of a deletion: it needs `content:delete`, and the entry goes to the Trash.
+- System content types, such as import jobs, are served only by the feature that owns them, not by the content routes. Automations cannot run on them or write to them.
+- Files keep the `Content-Security-Policy` of the media routes.
+- Every value of a `restricted` field is hashed, whatever it looks like.
+- Webhook header values saved before 0.13.1 are also encrypted the first time their automations are read, so projects without a cron trigger are covered. `PRIVACY_MASTER_KEY` must be set.
+
+### Breaking changes
+
+- `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
+- `/api/content/import_jobs` answers `404`. Read an import with `GET /api/content/import-jobs/:id`.
+- A `restricted` field no longer accepts a value hashed elsewhere: it is hashed again.
+- `ContentRepository.deleteDraft()` returns whether a pending draft was removed, and never deletes the entry.
 
 ### Changed
 

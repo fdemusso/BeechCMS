@@ -206,7 +206,10 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     context.header('X-Content-Type-Options', 'nosniff')
     context.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     context.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
-    context.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
+    // The media routes set a stricter policy of their own: keep it.
+    if (!context.res.headers.has('Content-Security-Policy')) {
+      context.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
+    }
   })
 
   // Analytics Middleware

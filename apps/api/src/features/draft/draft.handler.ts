@@ -16,6 +16,7 @@ import {
   mergeLocalizedFields,
   resolveLocalizedFields,
   ambiguousRowIssues,
+  hasPermission,
   resolveClassification,
   type Seed,
   UniqueConflictError,
@@ -27,7 +28,7 @@ import { AppEnv } from '../../types'
 import { CONTENT_ERRORS } from '../../shared/content/constants'
 import { resolveIfMatch } from '../../shared/utils/occ'
 import { zodJson } from '../../shared/utils/zod-json'
-import { dispatchContentAutomation } from '../content/handlers/helpers'
+import { dispatchContentAutomation, handleContentDatabaseError, logContentActivity, restrictedByBackrefsProblem } from '../content/handlers/helpers'
 import { draftGuard } from './draft.middleware'
 import { draftBodySchema } from './draft.schema'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
@@ -44,6 +45,34 @@ function concealedTitle(seed: Seed, title: string, id: string, actor: ActorConte
   if (resolveClassification(branch).storage === 'encrypt') return id
   const visible = applyVisibility({ [alias]: title }, seed, actor)
   return Object.hasOwn(visible, alias) ? String(visible[alias]) : id
+}
+
+/** Moves a never-published entry to the Trash, under the same permission and checks as its deletion. */
+async function trashUnpublishedEntry(context: Context<AppEnv>, seed: Seed, id: string) {
+  const repository = context.get('repository')
+  const live = await repository.findById(seed, id)
+  if (live.status !== 'draft') return context.json({ success: true }, 200)
+
+  if (!hasPermission(await resolveEffectivePermissions(context), 'content:delete', seed.slug)) {
+    return publicProblem(context, {
+      type: 'forbidden',
+      title: 'Forbidden',
+      status: 403,
+      detail: `Discarding an entry that was never published needs 'content:delete' on '${seed.slug}'.`,
+    })
+  }
+  const restricted = await restrictedByBackrefsProblem(context, seed, id)
+  if (restricted) return restricted
+
+  try {
+    const jwtPayload = context.get('jwtPayload')
+    const { row } = await repository.softDelete(seed, id, { actor: { id: jwtPayload.sub, email: jwtPayload.email } })
+    logContentActivity(context, 'trash', id, seed.slug, await liveDisplayTitle(context, seed, id, live))
+    dispatchContentAutomation(context, seed.slug, 'delete', { ...row, id })
+    return context.json({ success: true }, 200)
+  } catch (error) {
+    return handleContentDatabaseError(context, error)
+  }
 }
 
 /** A body that is not JSON at all is the only refusal that happens before the handler runs. */
@@ -312,7 +341,9 @@ const draftApp = new Hono<AppEnv>()
     const seed = context.get('getSeed')(slug)!
 
     const repository = context.get('repository')
-    await repository.deleteDraft(seed, id)
+    const discarded = await repository.deleteDraft(seed, id)
+    // Without a pending draft, discarding an entry that was never published removes the entry itself.
+    if (!discarded) return trashUnpublishedEntry(context, seed, id)
 
     const live = await repository.findById(seed, id)
     logDraftActivity(context, id, slug, await liveDisplayTitle(context, seed, id, live), 'draft discarded')
