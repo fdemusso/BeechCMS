@@ -17,6 +17,7 @@ A security release from an internal review, with performance and test groundwork
 - `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
 - `/api/content/import_jobs` answers `404`. Read an import with `GET /api/content/import-jobs/:id`.
 - A `restricted` field no longer accepts a value hashed elsewhere: it is hashed again.
+- `POST /api/content/:slug/:id/draft/publish` answers `400 content-validation-failed` when a required field would be empty in the published entry (#1186).
 - `ContentRepository.deleteDraft()` returns whether a pending draft was removed, and never deletes the entry.
 
 ### Changed
@@ -32,6 +33,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Required fields at publish** (#1186): publishing a draft checks the required fields, sub-fields included, so an image cannot go live without its required alt text. The draft is kept, and the Dashboard marks the fields. See [Drafts](/features/drafts).
 - **Requests from another origin** (#1185): the API accepts the `X-Time-Trap`, `If-None-Match` and `If-Match` headers in CORS requests, so a public form, the search client and the Dashboard work from an origin listed in `CORS_ORIGINS`. See [Add a public form](/build/add-forms).
 - **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.
 

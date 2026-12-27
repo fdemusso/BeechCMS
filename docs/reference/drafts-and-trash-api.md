@@ -47,7 +47,7 @@ Any signed-in user. The list covers the draft-enabled Seeds you can read, newest
 
 `PUT /api/content/:seed/:id/draft`
 
-Permission: `content:update`. The body holds field values by alias. `slug`, `status` and `updated_at` are not stored in the draft. Fields you send are added to the changes already saved, and required fields are not enforced.
+Permission: `content:update`. The body holds field values by alias. `slug`, `status` and `updated_at` are not stored in the draft. Fields you send are added to the changes already saved. Required fields are not enforced until the draft is published.
 
 ```json
 { "title": "New title" }
@@ -74,8 +74,11 @@ Permission: `content:read`. Response `200`: `{ "data": { "title": "New title" } 
 
 Permission: `content:update`. Applies the saved changes to the live entry, sets it to published and removes the draft. An entry with status `draft` and no saved changes is set to published. The `update` automations run. Response `200`: `{ "success": true }`.
 
+The first publication checks the fields with `requiredOnCreate`. For an entry that is already published, the check covers the fields with `requiredOnUpdate`, and the draft cannot empty a field with `requiredOnCreate`.
+
 | Status | `type` | When |
 | --- | --- | --- |
+| `400` | `content-validation-failed` | A required field would be empty. `errors` names each one, for example `cover.alt`. The draft is kept |
 | `404` | `draft-not-found` | There is nothing to publish |
 | `409` | `draft-publish-conflict` | The live entry changed after the draft was created. Nothing is written: discard the draft and edit the current version |
 | `409` | `content-unique-conflict` | A unique value is taken |

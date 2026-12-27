@@ -1680,6 +1680,9 @@
       "none": "El borrador coincide con la versión actual."
     },
     "conflict": "La entrada cambió después de crearse este borrador, así que no se puede publicar. Compara ambas y descarta el borrador para partir de la versión actual.",
+    "incomplete_one": "{{count}} campo obligatorio está vacío. Abre el borrador para completarlo.",
+    "incomplete_many": "{{count}} campos obligatorios están vacíos. Abre el borrador para completarlos.",
+    "incomplete_other": "{{count}} campos obligatorios están vacíos. Abre el borrador para completarlos.",
     "missingPermission": "Falta el permiso: {{permission}}"
   },
   "media": {

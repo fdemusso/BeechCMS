@@ -1680,6 +1680,9 @@
       "none": "Le brouillon est identique à la version actuelle."
     },
     "conflict": "L’entrée a changé après la création de ce brouillon, il ne peut donc pas être publié. Comparez les deux, puis abandonnez le brouillon pour repartir de la version actuelle.",
+    "incomplete_one": "{{count}} champ obligatoire est vide. Ouvrez le brouillon pour le remplir.",
+    "incomplete_many": "{{count}} champs obligatoires sont vides. Ouvrez le brouillon pour les remplir.",
+    "incomplete_other": "{{count}} champs obligatoires sont vides. Ouvrez le brouillon pour les remplir.",
     "missingPermission": "Autorisation manquante : {{permission}}"
   },
   "media": {

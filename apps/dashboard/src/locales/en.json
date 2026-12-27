@@ -1663,6 +1663,8 @@
       "none": "The draft matches the current version."
     },
     "conflict": "The entry changed after this draft was created, so it cannot be published. Compare the two, then discard the draft to start from the current version.",
+    "incomplete_one": "{{count}} required field is empty. Open the draft to complete it.",
+    "incomplete_other": "{{count}} required fields are empty. Open the draft to complete them.",
     "missingPermission": "Missing permission: {{permission}}"
   },
   "media": {

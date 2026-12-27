@@ -1663,6 +1663,8 @@
       "none": "Der Entwurf entspricht der aktuellen Version."
     },
     "conflict": "Der Eintrag wurde nach dem Anlegen dieses Entwurfs geändert und kann daher nicht veröffentlicht werden. Beide vergleichen, dann den Entwurf verwerfen, um von der aktuellen Version auszugehen.",
+    "incomplete_one": "{{count}} Pflichtfeld ist leer. Öffnen Sie den Entwurf, um es auszufüllen.",
+    "incomplete_other": "{{count}} Pflichtfelder sind leer. Öffnen Sie den Entwurf, um sie auszufüllen.",
     "missingPermission": "Fehlende Berechtigung: {{permission}}"
   },
   "media": {

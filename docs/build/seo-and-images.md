@@ -14,7 +14,7 @@ You need a Seed with public read access and a site that reads it, such as the on
 
 | You need | In BeechCMS |
 | :--- | :--- |
-| Image with alt text | Ready-made group. The Worker refuses to create or update an entry that has an image without alt text. Drafts are the exception, see [Known limits](#known-limits) |
+| Image with alt text | Ready-made group. The Worker refuses to create, update or publish an entry that has an image without alt text. A draft can be saved without it |
 | Search title, description and sharing image | Ready-made **SEO** group. The values are optional and their length is not checked |
 | Canonical URL, `noindex` | Not built in. Add your own Branches, as below |
 | JSON-LD | Not built in. Your site builds it from the Branches of the entry |
@@ -180,7 +180,7 @@ Publish an entry with a cover and an empty SEO group, then view the source of it
 
 ## Known limits
 
-In 0.13.3, publishing a draft does not check required fields. An image saved in a draft without alt text goes live without it, so the example falls back to `alt=""`.
+Before 0.13.3, publishing a draft did not check required fields. An image published that way can still lack its alt text until someone edits the entry, so the example falls back to `alt=""`.
 
 The rich text editor has no field for alt text, so an image placed in the body is rendered without an `alt` attribute. Put images that carry information in an image group or in a [gallery](/build/choosing-field-structure#galleries).
 
