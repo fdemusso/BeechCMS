@@ -26,7 +26,7 @@ The full middleware list is in [Architecture](/reference/architecture#middleware
 |---|---|
 | Allowed origins | `CORS_ORIGINS` (default `http://localhost:5173`), the Worker's own origin, and `localhost` or `127.0.0.1` on any port when `ENV` is not `production` |
 | Methods | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` |
-| Request headers | `Content-Type`, `Authorization`, `X-API-Key`, `Idempotency-Key`, `X-Setup-Token` |
+| Request headers | `Content-Type`, `Authorization`, `X-API-Key`, `Idempotency-Key`, `X-Setup-Token`, `X-Time-Trap`, `If-Match`, `If-None-Match` |
 | Credentials | Allowed |
 
 ## Security headers

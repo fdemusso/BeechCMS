@@ -15,7 +15,7 @@ type: reference
 - The Seed has `allowPublicPost`.
 - The Worker has the `PUBLIC_TIME_TRAP_SECRET` secret ([Configuration](/reference/configuration)).
 - Pass `baseUrl`. Without it the component loads no schema and fetches no Time-Trap token.
-- In 0.13.2 the API's CORS rules do not list the `x-time-trap` header that the hook sends, so a browser blocks a submission from another origin. Pages served from the Worker's own origin are not affected.
+- For a page on another origin, list that origin in `CORS_ORIGINS` and run the Worker on 0.13.3 or later. Earlier versions refuse the `x-time-trap` header that the hook sends.
 - Files are not stored. The API checks each attachment and then discards it; the file field keeps the filename.
 - There is no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
 - The package ships no stylesheet. Style the `beech-*` class names yourself.
