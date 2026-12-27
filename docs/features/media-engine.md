@@ -56,6 +56,6 @@ Responses carry `nosniff` and a sandboxing content security policy. SVG, HTML, X
 
 ## Sweeping files with no record
 
-`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in the Media library, but its bytes stay in storage. Such objects come from uploads that were never confirmed and from releases before 0.9.9, which kept files refused at confirm.
+`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in the Media library, but its bytes stay in storage. Such objects come from uploads that were never confirmed.
 
 Nothing deletes them automatically, because a wrong guess would erase a file for good: R2 keeps no previous versions. To list, back up and delete them yourself, follow [Delete files with no record](/manage/data-handling#delete-files-with-no-record).
