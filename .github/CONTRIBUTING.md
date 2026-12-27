@@ -5,6 +5,9 @@
 Thank you for your interest in contributing to BeechCMS.
 This document outlines every rule and convention that **must be followed** before opening a pull request. Please read it in full — it is the single source of truth for contributors.
 
+> [!IMPORTANT]
+> **Found a vulnerability? Do not open an issue or a pull request.** Report it privately, as described in the [security policy](SECURITY.md).
+
 ---
 
 ## Table of Contents
@@ -27,41 +30,37 @@ This document outlines every rule and convention that **must be followed** befor
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| Node.js | 20+ | Required |
-| pnpm | 11+ | Required |
-| **Docker Desktop** or **Docker Engine** | any recent | **Required** — media uploads use presigned URLs and need a local S3-compatible endpoint (MinIO) |
-
-Docker is a hard prerequisite. Without it, the API and dashboard start normally but any file upload will fail at runtime.
+| Node.js | 20+ (22 LTS recommended) | Required |
+| pnpm | pinned by `packageManager` in the root `package.json` | Run `corepack enable` |
+| **Docker Desktop** or **Docker Engine** | any recent | **Required** — MinIO (media), Mailpit (email) and a webhook sink run locally |
 
 ### First-time setup
 
 ```bash
-# 1. Clone and install dependencies
+# 1. Install dependencies
 pnpm install
 
 # 2. Configure local environment variables
 cp apps/api/.dev.vars.example apps/api/.dev.vars
-# The example file is pre-filled with MinIO credentials — no edits needed for local dev.
+# The example file is pre-filled for local development.
 
 # 3. Start the full development environment
-ppnpm run dev:full
+pnpm beech dev
 ```
 
-`ppnpm run dev:full` starts MinIO (local S3-compatible storage), the Cloudflare Workers API, and the React dashboard in parallel. It is the **canonical development command**.
-
-### Storage commands
+`pnpm beech dev` starts the Docker stack, applies the local migrations, and runs the API and the dashboard.
 
 | Command | Description |
 |---------|-------------|
-| `ppnpm run dev:full` | **Canonical**: starts MinIO + API + Dashboard |
-| `ppnpm run dev:storage` | Starts only MinIO (useful when restarting API/Dashboard independently) |
-| `ppnpm run dev:storage:stop` | Stops MinIO containers |
-| `ppnpm run dev:storage:reset` | Destroys MinIO containers and volumes (full reset) |
-| `ppnpm run dev` | API + Dashboard only — requires MinIO already running |
+| `pnpm beech dev` | Docker stack + API + Dashboard |
+| `pnpm beech db:migrate` | Apply D1 migrations locally |
+| `pnpm beech db:reset` | Remove local Wrangler state and bootstrap the database again |
+| `pnpm beech logs <service>` | Stream logs of `mailpit`, `db`, `tunnel` or `storage` |
+| `pnpm beech reset` | Stop the stack and wipe data, according to the flags |
 
 > **MinIO console**: [http://localhost:9001](http://localhost:9001) — username `beechdev`, password `beechdevsecret`.
 
-For a full explanation of the storage setup and environment variables, see [`docs/development.md`](../docs/development.md).
+For the services, ports and environment variables, see the [development setup guide](../docs/resources/development.md).
 
 ---
 
@@ -160,12 +159,12 @@ const result = a ? b ? c : d : e ? f : g;
 ### TypeScript
 
 - All new code must be fully typed — no `any` unless there is a documented reason.
-- Run `npx tsc --noEmit` in both `apps/api` and `apps/dashboard` before opening a PR. Both must be error-free.
+- Run `pnpm type-check` at the repo root before opening a PR. It must be error-free.
 
 ### Testing
 
-- New features and bug fixes must be accompanied by tests co-located with the file they test (e.g., `product.utils.test.ts` lives next to `product.utils.ts`).
-- Run `ppnpm run test` at the repo root before opening a PR. All suites must be green.
+- New features and bug fixes come with tests. Tier, placement and structure follow [`_config/testing_conventions.md`](../_config/testing_conventions.md): one tier per file (`unit`, `integration` or `e2e`), inside the slice it tests.
+- Run `pnpm beech test --diff` before opening a PR. CI runs the full tiers, and they must be green.
 
 ### Code duplication
 
@@ -179,7 +178,7 @@ const result = a ? b ? c : d : e ? f : g;
 
 BeechCMS is built on **Vertical Slice Architecture**. Every contribution must respect its rules without exception.
 
-A full reference is available in [`docs/vertical-slice.md`](../docs/vertical-slice.md).
+A full reference is available in [Vertical Slice Architecture](../docs/build/vertical-slice-architecture.md).
 
 ### Core principles
 
@@ -240,23 +239,18 @@ A PR that introduces a new feature, changes a public API, or modifies a shared i
 
 | Change type | Document to update |
 |-------------|--------------------|
-| New API endpoint or changed contract | `docs/api-reference.md` |
-| New feature slice or architectural change | `docs/vertical-slice.md` and, if the folder structure changes, `docs/architecture.md` |
-| New automation action or schema change | `docs/automations.md` |
-| Frontend field renderer or dashboard feature | `docs/frontend-guide.md` |
-| Email module change | `docs/email-module.md` |
+| New API endpoint or changed contract | `docs/reference/` |
+| New or changed feature | `docs/features/`, and `docs/manage/` when it affects people who run the dashboard |
+| Schema, hooks, widgets or CLI | `docs/build/` |
 | New or removed language, interface or email | `docs/features/localization.md`, `docs/features/email-module.md`, and the i18n lines of `_config/SYSTEM_MAP.md` |
-| Any cross-cutting change that affects the overall picture | **`docs/system-map.md`** |
+| User-visible change | `CHANGELOG.md` |
+| Folder structure, dependencies or codebase rules | **`_config/SYSTEM_MAP.md`** |
 
-### System Map (`docs/system-map.md`)
+Run `pnpm docs:check` after editing the docs.
 
-The system map is the high-level entry point for new contributors and AI tools. It must reflect the **current state** of the repository at all times.
+### System Map (`_config/SYSTEM_MAP.md`)
 
-- If you add or rename a feature slice, update the folder architecture section.
-- If you add a new integration or change a major dependency, update the tech-stack section.
-- If a non-obvious convention changes, update the relevant section in the system map.
-
-Do not leave the system map out of date. A stale system map is worse than no map.
+The system map is the high-level entry point for new contributors and AI tools. It must reflect the **current state** of the repository at all times: update it when you add or rename a feature slice, change a major dependency or change a non-obvious convention. A stale system map is worse than no map.
 
 ---
 
@@ -318,7 +312,7 @@ AI agents and coding assistants are welcome and encouraged in the BeechCMS workf
 
 ### Use the System Map as context
 
-Before asking an AI agent to write or modify code, provide the contents of `docs/system-map.md` as context. This ensures the agent understands the monorepo topology, the VSA conventions, and the dependency rules before generating any output.
+Before asking an AI agent to write or modify code, provide the contents of `_config/SYSTEM_MAP.md` as context. This ensures the agent understands the monorepo topology, the VSA conventions, and the dependency rules before generating any output.
 
 > The system map is specifically designed to be token-efficient. Reference only the sections relevant to your task to keep context within budget.
 
@@ -339,7 +333,7 @@ AI-generated code is subject to all the same rules as human-authored code: VSA c
 By submitting a pull request to BeechCMS, you agree to the following terms:
 1. **License Grant:** You grant BeechCMS (and Flavio De Musso) a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute your contributions and such derivative works.
 2. **Originality:** You confirm that you are the original author of the contribution and have the legal right to grant these rights.
-3. **Licensing:** Your contribution is submitted under the same licensing terms that govern the repository (MIT for \`packages/core\`, BUSL-1.1 for \`apps/*\`).
+3. **Licensing:** Your contribution is submitted under the same licensing terms that govern the repository (see the [licensing guide](../docs/LICENSING.md): MIT for the published \`packages/*\`, BUSL-1.1 for \`apps/*\` and \`packages/testing\`).
 
 **Note:** This serves as a lightweight Contributor License Agreement. By opening a PR, you explicitly agree to these terms. No separate CLA Assistant signing is required.
 
@@ -347,38 +341,20 @@ By submitting a pull request to BeechCMS, you agree to the following terms:
 
 - [ ] The branch targets `devs`, not `master`.
 - [ ] All commits follow the Conventional Commits format.
-- [ ] `pnpm run build` in `packages/core` exits with code 0.
-- [ ] `pnpm run build` in `apps/api` exits with code 0 (`tsc --noEmit`).
-- [ ] `pnpm run build` in `apps/dashboard` exits with code 0 (`tsc -b`).
-- [ ] `ppnpm run test` at the repo root — all suites are green.
-- [ ] If the change touches media upload, `ppnpm run dev:full` was used and an end-to-end upload (presign → PUT → confirm) was verified manually.
+- [ ] `pnpm build` and `pnpm type-check` exit with code 0.
+- [ ] `pnpm beech test --diff` is green.
+- [ ] If the change touches media upload, `pnpm beech dev` was used and an end-to-end upload (presign → PUT → confirm) was verified manually.
 - [ ] No cross-slice imports — each feature only imports from `shared/` or the routing layer.
 - [ ] No unexplained acronyms, dangling ternaries, or half-resolved logic.
 - [ ] No use of `any` without a documented reason in a comment.
 - [ ] New or changed UI strings exist in every dashboard locale and the locale tests (`apps/dashboard/src/locales`) pass.
-- [ ] New or changed public-facing behaviour is documented in the relevant `docs/` file.
-- [ ] `docs/system-map.md` is updated if the folder structure, tech stack, or major conventions changed.
+- [ ] New or changed public-facing behaviour is documented in the relevant `docs/` file and in `CHANGELOG.md`.
+- [ ] The PR does not disclose an unfixed vulnerability (see the [security policy](SECURITY.md)).
+- [ ] `_config/SYSTEM_MAP.md` is updated if the folder structure, tech stack, or major conventions changed.
 
 ### PR description
 
-Use this template when opening a pull request:
-
-```markdown
-## Summary
-<!-- What does this PR do? Why is it needed? -->
-
-## Changes
-<!-- List the files or slices modified -->
-
-## Testing
-<!-- How was this tested? Which test suites cover it? -->
-
-## Documentation
-<!-- Which docs files were updated, or why no update was needed? -->
-
-## Breaking changes
-<!-- List any breaking changes, or write "None" -->
-```
+GitHub fills the description from [`pull_request_template.md`](pull_request_template.md). Fill in every section.
 
 ---
 

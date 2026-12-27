@@ -197,6 +197,42 @@ If any failure occurs during type checking, building, or lockfile installation:
 
 ---
 
+## 🔐 Security releases
+
+This section is the single source for vulnerabilities in BeechCMS: `woodpecker_hunter.md`, `bug_fixer.md` and the review stage point here. A release needs it when its `CHANGELOG.md` section has a `### Security` part that fixes something exploitable in a published version. Only the latest version is supported (`.github/SECURITY.md`): no backports, no advisories per old line.
+
+**Reports from outside** arrive through GitHub private vulnerability reporting as advisories in `triage` state (or by email: create the draft yourself). `.github/SECURITY.md` promises an acknowledgement in 48 hours, an assessment in 7 days and a fix within 90; accept a valid report into a draft.
+
+**Before the fix is out.** A vulnerability is tracked in a **draft** security advisory, never in a public issue. Everything committed to this public repository (commits, PR bodies, test names, sprint plans, review reports, changelog) states the rule that now holds, never how to break it.
+
+```bash
+# list drafts and published advisories
+gh api repos/fdemusso/BeechCMS/security-advisories --jq '.[]|"\(.ghsa_id) \(.state) \(.summary)"'
+# create a draft (advisory.json: summary, description, severity, vulnerabilities[] with
+# package {ecosystem: "npm", name}, vulnerable_version_range, patched_versions)
+gh api -X POST repos/fdemusso/BeechCMS/security-advisories --input advisory.json --jq .ghsa_id
+```
+
+**Order of a security release.** Each step needs the one before it.
+
+1. Fixes merged into `devs`; `CHANGELOG.md` dated, with upgrade steps and breaking changes.
+2. **The maintainer** publishes from `devs` (`pnpm release patch`, then `git push && git push --tags`). This comes before the merge into `master`, otherwise `auto-release.yml` publishes from `master` with generated notes.
+3. PR `release: X (devs → master)`, squash merge once CI is green.
+4. Check every package on npm, then complete the advisory drafts: affected range, patched version, upgrade steps, and a score. One advisory per patched version may group several findings; score the worst one with `-f cvss_vector_string='CVSS:3.1/...'` (GitHub derives the severity, so do not send `severity` with it). Check the preconditions in the code of the affected version before choosing the vector.
+5. **The maintainer** publishes the advisories (a published advisory cannot go back to draft).
+6. **The maintainer** deprecates the vulnerable versions, only in the packages whose own code had the flaw:
+   ```bash
+   pnpm deprecate "@beechcms/<pkg>@<X.Y.Z" "Security issues: upgrade to X.Y.Z or later. See https://github.com/fdemusso/BeechCMS/security/advisories" --otp <code>
+   # with a passkey there is no code, and pnpm does not open the browser confirmation:
+   pnpm dlx npm@latest deprecate "@beechcms/<pkg>@<X.Y.Z" "<same message>"
+   ```
+   Then confirm with `pnpm view @beechcms/<pkg>@<old version> deprecated`, one preview version included.
+7. GitHub release with links to the advisories; close the milestone.
+
+An agent prepares drafts and commands and checks the results; publishing packages, publishing advisories and deprecating are the maintainer's actions. A dependency update released by `auto-release.yml` needs no advisory of ours unless the flaw was exploitable through BeechCMS.
+
+---
+
 ## 🤖 Dependency updates without a human
 
 Dependabot keeps dependencies (security patches included) current and the release pipeline publishes them. Three workflows cooperate; none needs a person for a routine update.
