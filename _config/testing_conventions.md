@@ -28,7 +28,9 @@ If it needs any of those, it is an integration test.
 **Rule 0.3 (MUST)** — The two faked services in the integration tier are `IClock` and `ITokenService`,
 and they are faked because deterministic time and deterministic auth expiry are untestable otherwise.
 `IIdGenerator` stays **real**: production mints entry ids with `context.get('idGenerator').uuid()`, and
-faking it reintroduces the ID-shape defect class this whole testing effort exists to kill.
+faking it reintroduces the ID-shape defect class this whole testing effort exists to kill. A suite that must
+assert WHICH id was minted passes `idGenerator: new RecordingIdGenerator()` to `createBeechApp`: it wraps the
+system generator and records its output. An invented or sequential id stays forbidden.
 
 ---
 

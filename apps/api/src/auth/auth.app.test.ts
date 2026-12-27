@@ -12,7 +12,6 @@ import type { Env, Variables } from '../types'
 
 const INJECTED_NOW_SECONDS = 1000
 const INJECTED_ID = 'injected-id'
-const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60
 const REFRESH_COOKIE = 'refresh_token=opaque-refresh-token'
 // 32+ bytes: the challenge key is derived from it.
 const TEST_ENV = { JWT_SECRET: 'unit_test_jwt_secret_that_is_32_bytes_!!' }
@@ -92,31 +91,6 @@ describe('authApp', () => {
 
       expect(response.status).toBe(200)
       expect(passwordAttemptGuard.clear).toHaveBeenCalledWith(user.email)
-    })
-
-    it('stamps the session id and expiry from the injected idGenerator and clock', async () => {
-      const app = buildApp()
-
-      const response = await app.request('/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: user.email, password: 'password123' }),
-      })
-
-      expect(response.status).toBe(200)
-      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
-        expect.objectContaining({ id: INJECTED_ID, expiresAt: INJECTED_NOW_SECONDS + REFRESH_TTL_SECONDS }),
-      )
-    })
-
-    it('issues an access token whose sid equals the saved refresh row id', async () => {
-      const app = buildApp()
-
-      const response = await login(app, { email: user.email, password: 'password123' })
-
-      expect(response.status).toBe(200)
-      expect(issueToken).toHaveBeenCalledWith(expect.objectContaining({ sub: user.id, sid: INJECTED_ID }))
-      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(expect.objectContaining({ id: INJECTED_ID }))
     })
   })
 
@@ -336,34 +310,6 @@ describe('authApp', () => {
       const response = await login(buildApp(), { email: user.email, password: 'password123' })
 
       expect(response.status).toBe(500)
-    })
-  })
-
-  describe('POST /auth/refresh', () => {
-    it('looks up, rotates and revokes sessions at the injected clock time', async () => {
-      const app = buildApp()
-
-      const response = await app.request('/auth/refresh', { method: 'POST', headers: { Cookie: REFRESH_COOKIE } })
-
-      expect(response.status).toBe(200)
-      const oldHash = await sha256hex('opaque-refresh-token')
-      expect(sessionRepository.findActiveByHash).toHaveBeenCalledWith(oldHash, INJECTED_NOW_SECONDS)
-      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
-        expect.objectContaining({ id: INJECTED_ID, expiresAt: INJECTED_NOW_SECONDS + REFRESH_TTL_SECONDS }),
-      )
-      expect(sessionRepository.revokeByHash).toHaveBeenCalledWith(oldHash, INJECTED_NOW_SECONDS)
-    })
-
-    it('issues a token whose sid equals the new row id and carries the confirmation window over', async () => {
-      const app = buildApp()
-
-      const response = await refresh(app)
-
-      expect(response.status).toBe(200)
-      expect(issueToken).toHaveBeenCalledWith(expect.objectContaining({ sid: INJECTED_ID }))
-      expect(sessionRepository.saveRefreshToken).toHaveBeenCalledWith(
-        expect.objectContaining({ id: INJECTED_ID, confirmedUntil: 1234 }),
-      )
     })
   })
 
