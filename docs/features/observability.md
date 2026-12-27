@@ -12,7 +12,7 @@ BeechCMS keeps two records in D1. The activity log answers "who changed this". N
 
 Each record has an action, a kind of target and the person. Content, media, Seeds, sign-ins, accounts, roles, settings, connected apps and automations are covered. A password change records that it happened, never the password.
 
-Sign-ins also record the IP address, country, city and browser that Cloudflare reports. These are personal data, and the log is kept without a time limit in 0.13.2.
+Sign-ins also record the IP address, country, city and browser that Cloudflare reports. These are personal data, and the log is kept without a time limit.
 
 Because writing is best-effort, treat the log as a history for your team, not as a guaranteed audit trail.
 

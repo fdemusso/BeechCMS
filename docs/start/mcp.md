@@ -66,7 +66,7 @@ Set `BEECH_API_URL` to your Worker address. `APP_URL` on the deployed Worker mus
 
 | Symptom | Fix |
 |---|---|
-| The browser opens on port 5173 and the page does not load | A project created before 0.13.3 sets that address. Add `APP_URL=http://localhost:8789` to `.dev.vars`, then restart `npm run dev` |
+| The browser opens on port 5173 and the page does not load | `APP_URL` has that address. Add `APP_URL=http://localhost:8789` to `.dev.vars`, then restart `npm run dev` |
 | `ECONNREFUSED` | Start the project with `npm run dev` |
 | `invalid_client` | Apply the migrations: `npm run db:migrate:local` |
 | `insufficient_scope` | Revoke the app under **Settings**, **Connected apps**, and allow access again |

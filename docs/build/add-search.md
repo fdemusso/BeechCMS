@@ -75,7 +75,7 @@ npx wrangler r2 bucket create <project-name>-search
 ]
 ```
 
-Workers AI has no local version: with the `ai` binding, `npm run dev` calls your Cloudflare account and needs `npx wrangler login`. An entry is indexed the next time it is saved as published. A project created before 0.13.3 also needs the [background jobs](/build/upgrade#run-background-jobs).
+Workers AI has no local version: with the `ai` binding, `npm run dev` calls your Cloudflare account and needs `npx wrangler login`. An entry is indexed the next time it is saved as published. The Worker compiles the index in a [background job](/reference/app-config).
 
 See the [search-client reference](/reference/search-client) for the API and [Search](/features/search) for how indexing works.
 

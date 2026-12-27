@@ -6,7 +6,7 @@ type: explanation
 
 # What the Worker measures
 
-BeechCMS keeps a few counters in D1 so that the Dashboard can show traffic and storage without an external service. It is not an analytics product. In 0.13.2 the **Analytics** page (`/analytics`) is a placeholder that shows **No analytics data available**.
+BeechCMS keeps a few counters in D1 so that the Dashboard can show traffic and storage without an external service. It is not an analytics product. The **Analytics** page (`/analytics`) is a placeholder that shows **No analytics data available**.
 
 ## Request counters
 

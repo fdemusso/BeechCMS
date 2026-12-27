@@ -60,7 +60,7 @@ Despite its name, `EMAIL_PROVIDER=smtp` does not speak SMTP: it calls the HTTP A
 
 Do not set `EMAIL_PROVIDER` in production.
 
-`EMAIL_API_KEY` works in place of `RESEND_API_KEY` and wins when both are set. In a project created before 0.13.3 only automations read it, until you [upgrade](/build/upgrade).
+`EMAIL_API_KEY` works in place of `RESEND_API_KEY` and wins when both are set.
 
 ## Check it
 

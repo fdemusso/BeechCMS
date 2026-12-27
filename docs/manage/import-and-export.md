@@ -6,9 +6,6 @@ type: how-to
 
 # Import and export entries
 
-> [!NOTE]
-> In a project created before 0.13.3, an import stays **Pending** until a developer [upgrades the Worker](/build/upgrade#run-background-jobs). Export works.
-
 Both actions start from the **Export / Import** icon above a content type's list.
 
 ## Export entries

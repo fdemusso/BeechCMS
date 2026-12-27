@@ -71,7 +71,7 @@ No screen or endpoint deletes an account. To erase a staff member, you have to e
 
 **Settings** → **Site** → **Trash** sets how long deleted entries are kept, and a content type can set its own `retentionDays`.
 
-The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, and expired form submission records and sign-in attempt counts. A project created before 0.13.3 does none of this until you [upgrade its Worker](/build/upgrade#run-background-jobs).
+The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, and expired form submission records and sign-in attempt counts.
 
 Nothing prunes the activity log, sessions and password reset tokens. Run the statements you need on a schedule of your own:
 

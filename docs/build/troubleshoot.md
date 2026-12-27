@@ -12,7 +12,7 @@ Find your symptom, then apply the fix. Every variable named here is described in
 
 ### `npm run dev` fails on the database after `setup:cloudflare`
 
-Cause: `beech setup:cloudflare` renamed the database in `wrangler.jsonc`. It does so with `--name`, and before 0.13.3 also without it, to `<project-name>-api-db`. The `db:migrate:local` and `db:reset:local` scripts still name `<project-name>-db`.
+Cause: `beech setup:cloudflare` renamed the database in `wrangler.jsonc`. It does so with `--name`. The `db:migrate:local` and `db:reset:local` scripts still name `<project-name>-db`.
 
 Fix: put the same name in `database_name` and in both scripts.
 
@@ -61,7 +61,7 @@ Cause: `JWT_SECRET` is shorter than 32 bytes. Set a longer value in `.dev.vars` 
 | `401 Invalid credentials` | Wrong email or password, or a deactivated account. | Reset the password, or ask an administrator to reactivate the account. |
 | **Too many sign-in attempts. Wait up to 15 minutes, or choose "Forgot your password?" to sign in now.** | 10 password checks for one account within 15 minutes. | Wait, or reset the password, which clears the count. |
 | **Two-factor sign-in is unavailable right now.** (`503`) | `MFA_ENCRYPTION_KEY` is missing or is not the key the user enrolled with. | Restore the original key. See [Lost or changed key](/manage/two-factor-authentication#lost-or-changed-key). |
-| Reset link opens nothing on your machine | `APP_URL` is `http://localhost:5173`, as in projects created before 0.13.3, or your production address. | Add `APP_URL=http://localhost:8789` to `.dev.vars`. |
+| Reset link opens nothing on your machine | `APP_URL` is your production address, or a port where nothing answers. | Add `APP_URL=http://localhost:8789` to `.dev.vars`. |
 | `503 Service not available` on password reset | No email provider. | [Configure email](/build/configure-email). |
 
 ## Uploads
@@ -75,7 +75,7 @@ Cause: `JWT_SECRET` is shorter than 32 bytes. Set a longer value in `.dev.vars` 
 | **The file content does not match its type** | The bytes are not of the declared type. | Export the file again in the right format. |
 | Files uploaded locally appear in the production bucket | `.dev.vars` holds the `R2_*` credentials. | Remove them from `.dev.vars`. |
 | **Direct upload is not configured on this deployment.** on import | Import needs the `R2_*` credentials. | Set them. |
-| An import stays **Pending** | The Worker has no queue handler. | [Add the background jobs](/build/upgrade#run-background-jobs) to a project created before 0.13.3. |
+| An import stays **Pending** | The Worker has no queue handler. | Export `createBeechWorker` from `worker.ts` and configure `QUEUE`: see [App configuration](/reference/app-config). |
 
 ## CORS and origins
 
