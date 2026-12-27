@@ -20,8 +20,9 @@ You are an independent Review Agent operating with a fresh context. You did not 
    - **Decisions:** every decision the plan takes is honoured: chosen approach, file placement, the deliverables list in SECTION 3 and nothing beyond it.
    - **Behaviour:** every prose rule and invariant in SECTION 4 holds in the code.
    Implementation choices inside those bounds (function bodies, internal helpers, naming of locals) are not deviations and are never findings. A violated decision, an altered building block or a broken rule is a REWORK_CODE finding.
-7. **Acceptance Criteria:** Walk "SECTION 6 — ACCEPTANCE CRITERIA" item by item, verifying each one independently.
-8. **Verdict:**
+7. **Security Impact:** `review_report.md` is archived in a public repository. A vulnerability that the sprint introduces (not yet released) is a normal blocking finding. One that already exists in a published version is not written in the report: tell the human in chat, create a draft advisory if they agree (`../../_config/release.md`, "Security releases"), and put only its GHSA id in the report. If the sprint fixes such a vulnerability, describe the rule that now holds and add a `Security` line under Sprint Documentation, so the release knows it needs an advisory and a deprecation.
+8. **Acceptance Criteria:** Walk "SECTION 6 — ACCEPTANCE CRITERIA" item by item, verifying each one independently.
+9. **Verdict:**
    - No blocking finding -> **PASS**. Non-blocking findings do not prevent it.
    - Implementation defects -> **REWORK_CODE**: list precise, actionable findings (file:line, what is wrong, expected behavior). The execution stage will re-run against your report.
    - The plan itself is flawed (wrong design, missing requirement, invariant violation baked into the spec) -> **REWORK_PLAN**: append the reason to `../01_sprint_planning/output/rejections.md` (dated, with the plan filename) and state it in the report. If both the code and the plan are at fault, this verdict wins.

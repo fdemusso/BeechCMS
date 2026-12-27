@@ -16,9 +16,13 @@ Le istruzioni dettagliate, le regole architetturali, i comandi e le guide NON so
 - `_config/SYSTEM_MAP.md`: Mappa dettagliata del sistema e dei vincoli architetturali.
 - `_config/bug_fixer.md`, `_config/woodpecker_hunter.md`: Persone per la caccia ai bug (Woodpecker segnala, Bug Fixer corregge); si caricano solo su richiesta esplicita.
 - `_config/ponytail_arch.md`, `_config/caveman_coder.md`, `_config/sprint_template.md`, `_config/graph_router.md`: Persone e template della pipeline `stages/`; li richiamano i `CONTEXT.md` di stage.
-- `_config/release.md`: Flusso di rilascio.
+- `_config/release.md`: Flusso di rilascio, incluse le release di sicurezza (advisory e deprecazione).
 
 Non tentare mai di indovinare le regole di migrazione o i comandi di build; leggi sempre i file in `_config/` specificati nel contratto del tuo stage corrente.
+
+## Sicurezza (vale sempre, anche fuori dalla pipeline)
+
+Il repo è pubblico. Una vulnerabilità di una versione già pubblicata non va mai in issue, commit, PR o sprint con i dettagli per sfruttarla: si traccia in un advisory in bozza. Ogni release che ne corregge una richiede advisory e deprecazione delle versioni vulnerabili: segui `_config/release.md`, sezione "Security releases".
 
 ## Unified CLI Workflow
 
