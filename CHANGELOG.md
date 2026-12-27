@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.3 — unreleased
+
+Performance and test groundwork. Apply migration `0061`.
+
+### Changed
+
+- **Search index** (#696): a burst of writes compiles a content type's semantic search index once per 15-second window, not once per entry. Changes reach the index within about 30 seconds, and the every-minute cron recovers a lost compile. See [Search](/features/search).
+- **Time-trap functions** (#879): `generateTimeTrapToken` and `verifyTimeTrapToken` in `@beechcms/core` now require a clock, placed before the optional arguments. The public API judges its tokens on the clock of the app.
+
+### Added
+
+- **Delayed jobs** (#696): `enqueue` accepts `{ delaySeconds }`. See [Business rules](/build/business-rules).
+- **Test seams** (#869, #1094): `createBeechApp` accepts an `idGenerator`, and the test harness client can run requests with an execution context, so tests reach the edge cache and background work. See [Testing](/testing).
+- **MFA load test** (#1083): `pnpm beech test:perf mfa` measures sign-in with two-factor authentication, and the rate-limit scenario covers the code step.
+
+### Fixed
+
+- **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.
+
 ## 0.13.2 — 2026-12-27
 
 A maintenance release with five small fixes. No migrations and no breaking changes.
