@@ -7,11 +7,12 @@
  * Integration/contract test verifying that the R2 manifest produced by
  * {@link compileR2Manifest} (apps/api) is directly consumable by
  * `SearchClient.loadIndex()` (@beechcms/search-client), closing the schema
- * gap described in issue #407.
+ * gap described in issue #407, and that `SearchClient.search()` reads the answer of the real embed route.
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { compileR2Manifest } from './jobs/semantic-search.worker'
+import { publicSearchRouter } from './public-search.router'
 import { createBeechSearchClient } from '@beechcms/search-client'
 import type { Seed } from '@beechcms/core'
 
@@ -79,5 +80,33 @@ describe('compileR2Manifest / SearchClient contract', () => {
     } finally {
       global.fetch = originalFetch
     }
+  })
+})
+
+describe('embed route / SearchClient contract', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('ranks by meaning a record whose title shares no word with the query', async () => {
+    const vectorAlong = (axis: number) => Array.from({ length: 384 }, (_, index) => (index === axis ? 1 : 0))
+    const manifest = {
+      model: 'm', dimensions: 384, fingerprint: 'fp',
+      records: [{ id: 'far', title: 'Tax forms' }, { id: 'near', title: 'Footwear' }],
+    }
+    // Workers AI has no local simulator: the binding is the only stub, the route and the client are real.
+    const env = { AI: { run: async () => ({ shape: [1, 384], data: [vectorAlong(7)] }) } }
+    vi.stubGlobal('fetch', async (url: string | URL) => {
+      const { pathname, search } = new URL(url)
+      if (pathname.endsWith('/manifest.json')) return Response.json(manifest)
+      if (pathname.endsWith('/vectors.bin')) return new Response(new Float32Array([...vectorAlong(3), ...vectorAlong(7)]).buffer)
+      return publicSearchRouter.request(`${pathname.replace('/api/v1/public/search', '')}${search}`, undefined, env)
+    })
+    const client = createBeechSearchClient('https://api.test', { debounceMs: 0 })
+    await client.loadIndex('https://cdn.test/manifest.json', 'https://cdn.test/vectors.bin')
+
+    const results = await client.search('shoes')
+
+    expect(results.map(({ record }) => record.id)).toEqual(['near'])
   })
 })

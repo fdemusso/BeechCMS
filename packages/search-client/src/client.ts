@@ -1,4 +1,4 @@
-import { IndexManifest, SearchResult, SearchClientOptions, SearchEmbedError } from './types.js';
+import { EmbedResponse, IndexManifest, SearchResult, SearchClientOptions, SearchEmbedError } from './types.js';
 import { fetchWithCache } from './utils/cache.js';
 import { dotProduct } from './utils/math.js';
 
@@ -129,9 +129,9 @@ export class SearchClient {
         const res = await fetch(url.toString(), { headers: this.headers });
         
         if (res.ok) {
-          const { embedding } = await res.json();
-          if (embedding && Array.isArray(embedding)) {
-            const queryVector = new Float32Array(embedding);
+          const { data } = (await res.json()) as Partial<EmbedResponse>;
+          if (Array.isArray(data) && data.length === this.dimensions) {
+            const queryVector = new Float32Array(data);
             
             // Keep only records with positive similarity; zero or negative means no match.
             semanticResults = this.manifest.records.map((record, index) => {
@@ -140,6 +140,8 @@ export class SearchClient {
               const score = dotProduct(queryVector, recordVector);
               return { record, score };
             }).filter(r => r.score > 0);
+          } else {
+            this.reportEmbedError({ status: res.status, message: `embed request answered without a vector of ${this.dimensions} values` });
           }
         } else {
           const keyHint = res.status === 401 || res.status === 403 ? ': check the publishableKey option' : '';

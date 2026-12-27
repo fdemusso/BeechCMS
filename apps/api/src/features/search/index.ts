@@ -37,5 +37,4 @@ export type {
   SearchResultItem,
   SearchResponse,
   FtsQueryParams,
-  EmbedResponse,
 } from './types'
