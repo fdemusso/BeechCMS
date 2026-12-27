@@ -32,8 +32,6 @@ The entry returns to the list. If another entry took its slug in the meantime, i
 
 **Retention** shows how many days an entry has left according to your site's retention setting, or **Kept indefinitely** when there is no limit. An administrator sets it in [Site settings](/manage/site-settings#set-how-long-the-trash-keeps-entries).
 
-In a project created before 0.13.3, entries are not erased when the count reaches zero until a developer [upgrades the Worker](/build/upgrade#run-background-jobs).
-
 ## Related pages
 
 - [Create and edit entries](/manage/content-editor#delete-an-entry)

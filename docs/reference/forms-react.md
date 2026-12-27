@@ -15,10 +15,9 @@ type: reference
 - The Seed has `allowPublicPost`.
 - The Worker has the `PUBLIC_TIME_TRAP_SECRET` secret ([Configuration](/reference/configuration)).
 - Pass `baseUrl`. Without it the component loads no schema and fetches no Time-Trap token.
-- For a page on another origin, list that origin in `CORS_ORIGINS` and run the Worker on 0.13.3 or later. Earlier versions refuse the `x-time-trap` header that the hook sends.
+- For a page on another origin, list that origin in `CORS_ORIGINS`.
 - Files are not stored. The API checks each attachment and then discards it; the file field keeps the filename.
 - There is no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
-- Versions up to 1.5.2 have no stylesheet, default to Italian, and load the schema without end when an `includeFields` or `excludeFields` array is written inline.
 
 ## Stylesheet
 

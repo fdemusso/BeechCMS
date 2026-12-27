@@ -4,6 +4,46 @@
 
 A security release from an internal review, with performance and test groundwork. Apply migration `0061`.
 
+### After you update
+
+1. Apply migration `0061`.
+2. In a project created with an earlier version, add the background jobs. Without them, imports stay pending, scheduled automations never fire and the Trash is not emptied.
+
+   1. In `worker.ts`, replace `createBeechApp` with `createBeechWorker`, in the import and in the call. The fields stay the same:
+
+      ```ts
+      /// <reference types="@cloudflare/workers-types" />
+      import { createBeechWorker } from '@beechcms/api'
+
+      export default createBeechWorker({ seeds: [] })
+      ```
+
+   2. In `wrangler.jsonc`, add the queue and the cron trigger next to `r2_buckets`:
+
+      ```jsonc
+      "queues": {
+        "producers": [{ "binding": "QUEUE", "queue": "<project-name>-jobs" }],
+        "consumers": [
+          { "queue": "<project-name>-jobs", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
+        ]
+      },
+      "triggers": {
+        "crons": ["* * * * *"]
+      }
+      ```
+
+   3. Create the queue, because a deploy fails without it:
+
+      ```bash
+      npx wrangler queues create <project-name>-jobs
+      ```
+
+   From its first run, the Worker erases the entries whose Trash retention has passed, 14 days by default, and fires the scheduled automations that are active. Before you deploy, restore what you want to keep and turn off the automations you do not want. An import that was already pending does not start again: upload the file once more.
+3. If `APP_URL` in `wrangler.jsonc` is `http://localhost:5173`, set it to your public address. For local links, add `APP_URL=http://localhost:8789` to `.dev.vars`.
+4. Add a `db:migrate:remote` script to `package.json`: copy `db:migrate:local` and write `--remote` in place of `--local`.
+5. Set `PRIVACY_MASTER_KEY` if your automations use webhook headers and it is missing.
+6. Turn off the automations you created with `enabled: false`: they were stored as on.
+
 ### Security
 
 - Discarding an entry that was never published follows the rules of a deletion: it needs `content:delete`, and the entry goes to the Trash.
@@ -41,12 +81,12 @@ A security release from an internal review, with performance and test groundwork
 
 - **Forms for React** (#1183): `@beechcms/forms-react/styles.css` is published. An `includeFields` or `excludeFields` array written inline no longer loads the schema without end, and the empty option of a select follows `locale`.
 - **Email key** (#1182): password reset and invitations also read `EMAIL_API_KEY`, as automations already did. The invitation routes answer `emailQueued`, and the Dashboard asks you to copy the link when no email was sent.
-- **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive. Automations created earlier with `enabled: false` are still on: turn them off.
+- **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive.
 - **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).
 - **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.
 - **`beech setup:cloudflare`** (#1178): the command reads the generated `wrangler.jsonc` and keeps the database and bucket names in it. It stops, instead of guessing a name, when the file is not valid.
-- **Links in new projects** (#1177): a new project no longer sets `APP_URL` to port 5173, where nothing answers. Reset, invitation and consent links open the project itself. `CORS_ORIGINS` starts empty. Change `APP_URL` yourself in an existing project.
-- **Background jobs in new projects** (#1176): a project created with `npx @beechcms/cms` runs imports, scheduled automations, Trash retention, the removal of content types and the periodic clean-up. `@beechcms/api` exports `createBeechWorker`, which returns the `fetch`, `queue` and `scheduled` handlers. An existing project needs [three changes](/build/upgrade#run-background-jobs).
+- **Links in new projects** (#1177): a new project no longer sets `APP_URL` to port 5173, where nothing answers. Reset, invitation and consent links open the project itself. `CORS_ORIGINS` starts empty.
+- **Background jobs in new projects** (#1176): a project created with `npx @beechcms/cms` runs imports, scheduled automations, Trash retention, the removal of content types and the periodic clean-up. `@beechcms/api` exports `createBeechWorker`, which returns the `fetch`, `queue` and `scheduled` handlers. An existing project needs the changes under "After you update".
 - **Required fields at publish** (#1186): publishing a draft checks the required fields, sub-fields included, so an image cannot go live without its required alt text. The draft is kept, and the Dashboard marks the fields. See [Drafts](/features/drafts).
 - **Requests from another origin** (#1185): the API accepts the `X-Time-Trap`, `If-None-Match` and `If-Match` headers in CORS requests, so a public form, the search client and the Dashboard work from an origin listed in `CORS_ORIGINS`. See [Add a public form](/build/add-forms).
 - **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.

@@ -23,8 +23,6 @@ Anonymous submissions can write `public` and `confidential` Branches. Classify p
 
 If your site and the Worker are on different origins, add the site's origin to `CORS_ORIGINS` in the Worker's `wrangler.jsonc`, separated by commas, and deploy it. In development, any `localhost` origin is allowed.
 
-The Worker must run 0.13.3 or later: earlier versions do not accept the `x-time-trap` header that the form components send, and the browser blocks the submission.
-
 ## Render the form
 
 Install the package in your site:
@@ -52,7 +50,7 @@ export function ContactForm() {
 
 `baseUrl` is the address of the Worker. It is required: without it, the component does not load the Seed. The built-in texts are in English. Set `locale="it"` for Italian, or replace single texts with `translations`.
 
-`styles.css` holds the default look, and its colors and radius are `--beech-*` custom properties you can override. Leave the import out to style the `beech-*` class names yourself. The stylesheet needs a version later than 1.5.2, where the default language was also Italian. For your own markup, use the `useBeechForm` hook: see the [forms-react reference](/reference/forms-react).
+`styles.css` holds the default look, and its colors and radius are `--beech-*` custom properties you can override. Leave the import out to style the `beech-*` class names yourself. For your own markup, use the `useBeechForm` hook: see the [forms-react reference](/reference/forms-react).
 
 The form has no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
 

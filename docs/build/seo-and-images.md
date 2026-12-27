@@ -180,8 +180,8 @@ Publish an entry with a cover and an empty SEO group, then view the source of it
 
 ## Known limits
 
-Before 0.13.3, publishing a draft did not check required fields. An image published that way can still lack its alt text until someone edits the entry, so the example falls back to `alt=""`.
+An entry saved before you made the alt text required can still lack it until someone edits the entry, so the example falls back to `alt=""`.
 
-The alt text of an image in a rich text body is optional. `renderRichText` leaves the `alt` attribute out when nobody wrote one, and renders `alt=""` for an image marked as decorative. Images added before 0.13.3 have no text until an editor writes it. Where the text must be there, use an image group or a [gallery](/build/choosing-field-structure#galleries).
+The alt text of an image in a rich text body is optional. `renderRichText` leaves the `alt` attribute out when nobody wrote one, and renders `alt=""` for an image marked as decorative. Where the text must be there, use an image group or a [gallery](/build/choosing-field-structure#galleries).
 
 To help editors write these texts, share [Write alt text and search descriptions](/manage/seo-and-alt-text) with them.

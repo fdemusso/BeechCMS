@@ -20,8 +20,6 @@ The timezone decides what "today" means in [template dates](/manage/use-template
 
 In **Trash**, enter **Retention (days)** and click **Save changes**. `0` means entries are never erased automatically.
 
-In a project created before 0.13.3, no entry is erased automatically until a developer [upgrades the Worker](/build/upgrade#run-background-jobs).
-
 ## Add content languages
 
 Content languages are the languages editors can translate translated fields into.

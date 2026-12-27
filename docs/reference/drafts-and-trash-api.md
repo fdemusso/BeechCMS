@@ -131,7 +131,7 @@ The newest deletion comes first. Search, sort and filters are not available.
 
 `retentionDays` is the Seed's retention, or else the site setting. `0` means entries are never purged automatically.
 
-The automatic purge runs from the Worker's `scheduled` handler. A project created before 0.13.3 has none until you [add it](/build/upgrade#run-background-jobs).
+The automatic purge runs from the Worker's `scheduled` handler. It needs [`createBeechWorker` and a cron trigger](/reference/app-config).
 
 ### Restore an entry
 

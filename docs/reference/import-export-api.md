@@ -42,7 +42,7 @@ The response holds every matching active entry, ordered by `id`, with field visi
 
 ## Import {#import}
 
-The rows are inserted by a background job. A project created before 0.13.3 does not run it until you [add the queue handler](/build/upgrade#run-background-jobs): the request answers `202`, but the job stays `pending`.
+The rows are inserted by a background job. Without the [queue handler](/reference/app-config), the request answers `202` but the job stays `pending`.
 
 Hooks do not run on imported rows.
 
