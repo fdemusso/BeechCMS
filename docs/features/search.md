@@ -22,7 +22,7 @@ What you can rely on is text search:
 
 - Matching looks at titles only, because the index holds no other text.
 - Only published entries of Seeds with public read access are indexed.
-- The index also carries embeddings for ranking by meaning, but that ranking does not work in 0.13.2: the client does not read the answer of the embedding endpoint.
+- The index also carries embeddings, so a query can match by meaning when the `AI` binding is set. When the embedding request fails, the client uses the text match alone.
 
 ## How soon a change is searchable
 

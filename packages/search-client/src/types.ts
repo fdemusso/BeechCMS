@@ -16,6 +16,13 @@ export interface SearchResult {
   score: number;
 }
 
+/** Body of `GET /api/v1/public/search/embed`. The API imports this type, so the two sides cannot drift apart. */
+export interface EmbedResponse {
+  /** The query vector, comparable with the vectors of the index. */
+  data: number[];
+  shape: [number];
+}
+
 /** A failed semantic (embed) call. `status` is 0 when the request itself failed. */
 export interface SearchEmbedError {
   status: number;

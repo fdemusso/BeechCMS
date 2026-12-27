@@ -14,7 +14,7 @@ type: reference
 
 - The Seed has `allowPublicRead`.
 - The Worker has the `AI` and `SEARCH_R2` bindings, which a new project does not have. See [Add search to your site](/build/add-search#hybrid-search).
-- In 0.13.2 the client reads an `embedding` property while the embed endpoint answers `data`, so results are ranked by text match only.
+- Ranking by meaning needs a version later than 0.4.1. Earlier versions do not read the answer of the embed endpoint and rank by text match only.
 - For a page on another origin, list that origin in `CORS_ORIGINS` and run the Worker on 0.13.3 or later. Earlier versions refuse `If-None-Match`, which `loadIndex` sends once the vectors file is cached.
 
 ## `createBeechSearchClient(apiOrigin, options?)`
@@ -41,7 +41,7 @@ export const search = createBeechSearchClient('http://localhost:8789', {
 | `publishableKey` | `string` | | Sent as `X-API-Key`. The search routes require a key |
 | `debounceMs` | `number` | `250` | Delay of `search()` |
 | `dimensions` | `number` | `384` | Vector size; must match the manifest |
-| `onEmbedError` | `(error: SearchEmbedError) => void` | | Called when the embed request fails. Without it, only `401` and `403` are logged |
+| `onEmbedError` | `(error: SearchEmbedError) => void` | | Called when the embed request fails or answers without a usable vector. Without it, only `401` and `403` are logged |
 
 ## `SearchClient`
 

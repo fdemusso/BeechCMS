@@ -34,6 +34,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).
 - **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.
 - **`beech setup:cloudflare`** (#1178): the command reads the generated `wrangler.jsonc` and keeps the database and bucket names in it. It stops, instead of guessing a name, when the file is not valid.
 - **Links in new projects** (#1177): a new project no longer sets `APP_URL` to port 5173, where nothing answers. Reset, invitation and consent links open the project itself. `CORS_ORIGINS` starts empty. Change `APP_URL` yourself in an existing project.

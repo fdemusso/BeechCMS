@@ -87,16 +87,3 @@ export interface FtsQueryParams {
    */
   cursor:       string | null
 }
-
-// ─── Embed response type ─────────────────────────────────────────────────────
-
-/**
- * Response body returned by `GET /api/v1/public/search/embed`.
- */
-export interface EmbedResponse {
-  /** Flat array of 32-bit floats representing the embedding vector. */
-  data:  number[]
-  /** Tuple describing the shape of the vector, e.g. `[384]`. */
-  shape: [number]
-}
-
