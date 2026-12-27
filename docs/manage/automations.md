@@ -9,7 +9,7 @@ type: how-to
 An automation belongs to one content type. When something happens to an entry, it checks your conditions and runs your actions.
 
 > [!NOTE]
-> In a project created before 0.13.3, **Scheduled (cron)** automations never run until a developer [upgrade the Worker](/build/upgrade#run-background-jobs).
+> In a project created before 0.13.3, **Scheduled (cron)** automations never run until a developer [upgrades the Worker](/build/upgrade#run-background-jobs).
 
 You need permission to manage automations. Saving one also needs the [permissions its conditions and actions use](/manage/roles-permissions#automations).
 

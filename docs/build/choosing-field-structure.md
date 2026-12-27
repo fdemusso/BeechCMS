@@ -13,7 +13,7 @@ The type of a Branch decides what editors can enter and what your site can do wi
 | Type | Best for | Avoid it for |
 | :--- | :--- | :--- |
 | `text` | Titles, summaries, emails, codes and phone numbers | A fixed list of choices: use `tags` with `options` |
-| `richtext` | The body of a page | Images that need alt text: the editor has no field for it |
+| `richtext` | The body of a page | Images that must have alt text: the editor asks for it but does not require it |
 | `number` | Prices and quantities you sort or compare | Postcodes and phone numbers, which lose their leading zeros |
 | `boolean` | A yes or no you filter on, such as `featured` | A state with more than two values: use `tags` with `multiple: false` |
 | `date` | Events and publication dates you sort by | Free text such as "Spring 2027" |
@@ -68,7 +68,7 @@ Default alias `main_image`. Use it for any image that carries information: a cov
 }
 ```
 
-The `cover` of the **Article** template is this same group. An entry without an image is valid. Creating or updating an entry with an image and no alt text is refused, with the error on the `alt` sub-field. Drafts are not checked: see [Known limits](/build/seo-and-images#known-limits).
+The `cover` of the **Article** template is this same group. An entry without an image is valid. Creating or updating an entry with an image and no alt text is refused, with the error on the `alt` sub-field. A draft is checked when you publish it.
 
 To show the image and translate its text, see [Set up SEO and accessible images](/build/seo-and-images).
 
