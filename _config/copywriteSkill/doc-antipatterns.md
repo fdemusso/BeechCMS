@@ -44,11 +44,17 @@ Intorno a uno snippet spiega il perché, i casi limite e le trappole.
 ## 8. Duplicazioni
 Una tabella di opzioni, un default o una procedura hanno una sola pagina. Le altre la linkano.
 
+## 9. Testo legato a una versione
+Una guida descrive il comportamento attuale. Tutto ciò che scade al rilascio successivo va nel `CHANGELOG.md`, che è datato.
+- No: "In a project created before 0.13.3, ...", "In 0.13.2 the page is a placeholder", tabelle di upgrade per versione.
+- Sì: i passi di upgrade nella sezione della versione, sotto "After you update".
+
 ## Checklist finale
 - [ ] La pagina ha un solo tipo.
 - [ ] La prima frase è utile.
 - [ ] Ogni affermazione è verificata nel codice.
 - [ ] I termini seguono il glossario.
+- [ ] Nessuna frase dipende dal numero di versione.
 - [ ] Gli snippet girano così come sono.
 - [ ] Puoi togliere un paragrafo senza perdere nulla? Toglilo.
 - [ ] I link funzionano (`pnpm docs:build`, se presente negli script).

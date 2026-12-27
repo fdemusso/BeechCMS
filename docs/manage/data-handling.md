@@ -89,7 +89,7 @@ npx wrangler d1 execute DB --remote --file=retention.sql
 
 ## Delete files with no record
 
-`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in **Media library**, but it is still stored. Such objects come from uploads that were never confirmed and from releases before 0.9.9. Nothing deletes them, so run these steps once after upgrading from an older release, and whenever you want the space back.
+`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in **Media library**, but it is still stored. Such objects come from uploads that were never confirmed. Nothing deletes them, so run these steps whenever you want the space back.
 
 You need the [AWS CLI](https://developers.cloudflare.com/r2/examples/aws/aws-cli/), `jq` and an R2 API token with **Object Read & Write** on the media bucket. Run every step in one Bash shell, from the folder of your `wrangler.jsonc`.
 
