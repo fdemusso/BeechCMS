@@ -319,6 +319,26 @@ The returned `TestHarness` object exposes:
 | `harness.tokenService` | `FakeTokenService` for issuing or inspecting deterministic test tokens. |
 | `harness.db` | Direct access to the `D1Database` instance for assertions or manual inserts. |
 
+### Background work (`waitUntil`)
+
+A harness client carries no `ExecutionContext`, so the app skips what depends on one, such as the public
+read cache. Opt in per client with a `CollectingExecutionContext`, then call `settle()` before asserting:
+it waits for everything handed to `waitUntil`, including work registered while it waits, and rejects if any
+of it failed.
+
+```ts
+import { CollectingExecutionContext } from '@beechcms/testing'
+
+const executionCtx = new CollectingExecutionContext()
+const reader = harness.anonymous().withExecutionContext(executionCtx)
+
+await reader.get('/api/v1/public/posts')
+await executionCtx.settle()
+```
+
+The setting carries over to `withHeaders()`. With a context, the in-memory queue also runs its jobs in the
+background, so settle before reading what a job wrote.
+
 ---
 
 ### Recipe 1: Testing a Custom Section (Seed)

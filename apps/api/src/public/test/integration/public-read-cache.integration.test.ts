@@ -4,14 +4,13 @@
 
 /**
  * Public slice — read cache integration tier. A write must be visible to the very next public read, from the
- * edge cache's point of view too. Real D1 and the real Cache API (Miniflare); the harness client passes no
- * ExecutionContext, which is what keeps the edge cache out of every other suite, so these reads go through
- * `harness.app` with one.
+ * edge cache's point of view too. Real D1 and the real Cache API (Miniflare); the reads run with an
+ * ExecutionContext, without which the app skips the edge cache.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { createTestHarness, TEST_PUBLISHABLE_KEY, type TestClient, type TestHarness } from '@beechcms/testing'
+import { CollectingExecutionContext, createTestHarness, TEST_PUBLISHABLE_KEY, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../factory'
 import { __resetSeedRegistryCache } from '../../../shared/services/cache/seed-registry-cache'
 import { __resetRevisionTriggers } from '../../../shared/services/cache/revision-triggers'
@@ -30,12 +29,13 @@ type WritePath = {
 describe('public slice — read cache (real D1, real Cache API)', () => {
   let harness: TestHarness
   let admin: TestClient
+  let reader: TestClient
+  let executionCtx: CollectingExecutionContext
 
   async function read(path: string, headers: Record<string, string> = {}): Promise<Response> {
-    const pending: Promise<unknown>[] = []
-    const executionCtx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise), passThroughOnException: () => {} }
-    const response = await harness.app.request(path, { headers: { 'X-API-Key': TEST_PUBLISHABLE_KEY, ...headers } }, harness.env, executionCtx)
-    await Promise.all(pending)
+    const response = await reader.request(path, { headers })
+    // The cache is filled inside waitUntil: the next read must find it.
+    await executionCtx.settle()
     return response
   }
 
@@ -64,6 +64,8 @@ describe('public slice — read cache (real D1, real Cache API)', () => {
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
     admin = await harness.asUser('admin')
+    executionCtx = new CollectingExecutionContext()
+    reader = harness.anonymous().withHeaders({ 'X-API-Key': TEST_PUBLISHABLE_KEY }).withExecutionContext(executionCtx)
   })
 
   describe('GET /api/v1/public/:seed', () => {

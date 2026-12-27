@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { observabilityMiddleware } from './observability.middleware'
 import type { IClock, IIdGenerator } from '@beechcms/core'
+import { CollectingExecutionContext } from '@beechcms/testing'
 
 describe('observabilityMiddleware', () => {
   it('injects default activityLogger and background notification service when no overrides are given', async () => {
@@ -27,13 +28,10 @@ describe('observabilityMiddleware', () => {
       })
     })
 
-    const executionCtx = {
-      waitUntil: vi.fn(),
-      passThroughOnException: vi.fn(),
-    }
+    const executionCtx = new CollectingExecutionContext()
 
     // Mock env with DB
-    const res = await app.request('/test', undefined, { DB: {} }, executionCtx as unknown as ExecutionContext)
+    const res = await app.request('/test', undefined, { DB: {} }, executionCtx)
     const body = await res.json() as any
     expect(body.hasLogger).toBe(true)
     expect(body.hasNotifications).toBe(true)

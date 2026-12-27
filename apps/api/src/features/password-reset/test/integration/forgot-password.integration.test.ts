@@ -11,8 +11,8 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
-import { CANONICAL_USERS, createTestHarness, type TestHarness } from '@beechcms/testing'
+import { env } from 'cloudflare:test'
+import { CANONICAL_USERS, CollectingExecutionContext, createTestHarness, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -40,17 +40,14 @@ describe('password-reset slice — forgot-password integration (real D1)', () =>
     await harness.db.prepare('UPDATE users SET is_active = 1 WHERE id = ?').bind(user.id).run()
   })
 
-  // The handler reads `executionCtx` eagerly and Hono throws when none is supplied; the harness
-  // client passes none, so the route is driven through the app with a real ExecutionContext.
+  // The handler reads `executionCtx` eagerly and Hono throws when the client carries none.
   async function forgotPassword(rawBody: string): Promise<Response> {
-    const executionCtx = createExecutionContext()
-    const response = await harness.app.request(
-      '/auth/forgot-password',
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: rawBody },
-      harness.env,
-      executionCtx,
-    )
-    await waitOnExecutionContext(executionCtx)
+    const executionCtx = new CollectingExecutionContext()
+    const response = await harness
+      .anonymous()
+      .withExecutionContext(executionCtx)
+      .request('/auth/forgot-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: rawBody })
+    await executionCtx.settle()
     return response
   }
 

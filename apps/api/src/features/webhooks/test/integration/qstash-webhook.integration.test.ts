@@ -10,8 +10,8 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createExecutionContext, env } from 'cloudflare:test'
-import { createTestHarness, type TestHarness } from '@beechcms/testing'
+import { env } from 'cloudflare:test'
+import { CollectingExecutionContext, createTestHarness, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -64,9 +64,11 @@ describe('webhooks slice — integration (real D1)', () => {
   // Every attempt of one QStash message carries the same Upstash-Message-Id; a different message
   // carries a different one, even when the payload is identical.
   async function deliver(body: string, messageId: string): Promise<Response> {
-    return harness.app.request(
-      '/api/webhooks/qstash',
-      {
+    const executionCtx = new CollectingExecutionContext()
+    const response = await harness
+      .anonymous()
+      .withExecutionContext(executionCtx)
+      .request('/api/webhooks/qstash', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -74,10 +76,9 @@ describe('webhooks slice — integration (real D1)', () => {
           'Upstash-Message-Id': messageId,
         },
         body,
-      },
-      harness.env,
-      createExecutionContext(),
-    )
+      })
+    await executionCtx.settle()
+    return response
   }
 
   async function storedNotifications(): Promise<{ title: string }[]> {
