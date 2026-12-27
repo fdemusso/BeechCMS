@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.13.2 — 2026-12-27
+
+A maintenance release with five small fixes. No migrations and no breaking changes.
+
+### Added
+
+- **Superseded searches** (#1012): `isSupersededSearch()` in `@beechcms/search-client` tells an empty list that only means "a newer search replaced this one" from a search with no results. See [Search](/features/search).
+
+### Changed
+
+- **Notification retention** (#875): read in-app notifications are deleted 90 days after creation, by an hourly job that removes up to 500 per run. Unread ones are kept. See [Data handling](/manage/data-handling).
+- **Unknown role icons** (#988): `POST` and `PUT /api/rbac/roles` add a `warnings` list with the closest valid names when `icon` is not a dashboard icon. The role is still saved as sent. See the [RBAC API](/reference/rbac-api).
+
+### Fixed
+
+- **Encrypted fields** (#969): they no longer get an index on their encrypted value, which no query could use. An existing one is removed the next time the content type is saved.
+- **Widget icons** (#989): the icon names a widget accepts come from one list in `@beechcms/core` (`WIDGET_ICON_NAMES`), also given to agents, so a documented name always draws its icon.
+- **Search client errors** (#1012): a failed index load names the URL, the status and the sizes it found.
+
 ## 0.13.1 — 2026-12-27
 
 Security release from an internal review of sign-in, permissions, the public API, files, webhooks and automations. Update as soon as you can, and apply migrations `0058` to `0060`.

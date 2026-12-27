@@ -2,6 +2,16 @@ import { IndexManifest, SearchResult, SearchClientOptions, SearchEmbedError } fr
 import { fetchWithCache } from './utils/cache.js';
 import { dotProduct } from './utils/math.js';
 
+const supersededResults = new WeakSet<SearchResult[]>();
+
+/**
+ * Whether `search()` resolved to this empty list only because a newer call replaced it before it ran. Skip such
+ * a list instead of rendering "no results" while the user is still typing.
+ */
+export function isSupersededSearch(results: SearchResult[]): boolean {
+  return supersededResults.has(results);
+}
+
 export class SearchClient {
   private manifest: IndexManifest | null = null;
   private vectors: Float32Array | null = null;
@@ -41,11 +51,11 @@ export class SearchClient {
 
   async loadIndex(manifestUrl: string, vectorsUrl: string): Promise<void> {
     const manifestRes = await fetch(manifestUrl, { headers: this.headers });
-    if (!manifestRes.ok) throw new Error('Failed to load manifest');
+    if (!manifestRes.ok) throw new Error(`Failed to load manifest: ${manifestUrl} answered ${manifestRes.status}`);
     this.manifest = await manifestRes.json();
     
     if (this.manifest!.dimensions !== this.dimensions) {
-      throw new Error(`Invalid dimensions: expected ${this.dimensions}`);
+      throw new Error(`Invalid dimensions: expected ${this.dimensions}, got ${this.manifest!.dimensions} from ${manifestUrl}`);
     }
 
     const buffer = await fetchWithCache(vectorsUrl, this.manifest!.fingerprint, this.headers);
@@ -53,17 +63,23 @@ export class SearchClient {
     
     const expectedLength = this.manifest!.records.length * this.dimensions;
     if (this.vectors.length !== expectedLength) {
-      throw new Error('Vector array size mismatch');
+      throw new Error(`Vector array size mismatch: expected ${expectedLength} values, got ${this.vectors.length} from ${vectorsUrl}`);
     }
   }
 
+  /**
+   * Debounced hybrid search. A call replaced by a newer one within `debounceMs` resolves to
+   * an empty list that {@link isSupersededSearch} recognises.
+   */
   async search(query: string, limit = 10): Promise<SearchResult[]> {
     return new Promise((resolve, reject) => {
       if (this.debounceTimer) {
         clearTimeout(this.debounceTimer);
         this.debounceTimer = null;
         if (this.pendingResolve) {
-          this.pendingResolve([]);
+          const superseded: SearchResult[] = [];
+          supersededResults.add(superseded);
+          this.pendingResolve(superseded);
           this.pendingResolve = null;
         }
       }

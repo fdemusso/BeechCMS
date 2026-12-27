@@ -13,7 +13,7 @@ import { isCompositeBranch, SUBFIELD_DISALLOWED_TYPES } from '../validation/comp
 import { tagOptionsIssues } from './tag-options.js'
 import { fieldConstraintIssues } from './field-constraint-rules.js'
 import { SQL_RESERVED_WORDS } from '../sql-reserved-words.js'
-import { DEFAULT_DASHBOARD_ICON, closestDashboardIconNames, isDashboardIconName } from './dashboard-icons.js'
+import { dashboardIconWarning } from './dashboard-icons.js'
 
 const BRANCH_ID_RE = /^br_[A-Za-z0-9]+$/
 
@@ -452,17 +452,8 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
   // ── Warning 19: dashboard.icon outside the dashboard icon set ───────────────
   // Not fatal: the dashboard still renders the default icon, so existing seeds keep working.
   for (const seed of seeds) {
-    const icon = seed.dashboard?.icon
-    if (typeof icon !== 'string' || icon === '' || isDashboardIconName(icon)) continue
-    result.push({
-      slug: seed.slug,
-      messages: [
-        `dashboard.icon '${icon}' is not a dashboard icon name; the dashboard shows '${DEFAULT_DASHBOARD_ICON}' instead. ` +
-        `Closest: ${closestDashboardIconNames(icon).join(', ')}. ` +
-        `Valid names: DASHBOARD_ICON_NAMES in @beechcms/core, or beech_docs_search "icon".`,
-      ],
-      fatal: false,
-    })
+    const warning = dashboardIconWarning('dashboard.icon', seed.dashboard?.icon)
+    if (warning) result.push({ slug: seed.slug, messages: [warning], fatal: false })
   }
 
   return result

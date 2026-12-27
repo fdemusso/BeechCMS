@@ -70,7 +70,7 @@ Deleted entries go to the Trash first. They are purged after the Seed's `retenti
 | :--- | :--- | :--- | :--- |
 | Activity log: who did what, with **IP address, country, city and user agent** on sign-ins, sign-outs, password reset requests, setup and invitation redeem | `activity_logs` | Yes: staff email and name, request origin | **Forever**: no retention, no purge |
 | Content event log | `content_event_log` | User id | Forever |
-| In-app notifications, including the title of each public form submission | `notifications` | Possibly: the submitted title or name | Until a user deletes them |
+| In-app notifications, including the title of each public form submission | `notifications` | Possibly: the submitted title or name | Read: 90 days after creation. Unread: until a user deletes them |
 | Idempotency records of public form submissions: a digest of the request, and the id and slug of the entry it created | `public_idempotency_keys` | No: the submitted fields are not stored. The slug can contain the submitted title | `expires_at` (default 24 h), then pruned hourly |
 | Time-Trap tokens (hashes) | `public_time_trap_tokens` | No | `expires_at`, then pruned hourly |
 | Request counters per day and Seed | `analytics` | No | Forever |
