@@ -183,6 +183,8 @@ const triggersSchema = z
 const createAutomationBaseSchema = z.object({
   seed_slug: z.string().min(1),
   name: z.string().min(1).max(100),
+  // No default here: on an update, an absent value must keep the stored one.
+  enabled: z.boolean().optional(),
   triggers: triggersSchema,
   trigger_conditions: triggerConditionsSchema,
   actions: z.array(automationActionSchema).min(1, 'At least one action is required'),
