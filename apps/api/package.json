@@ -1,6 +1,6 @@
 {
   "name": "@beechcms/api",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/factory.d.ts",
@@ -35,7 +35,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@beechcms/core": "workspace:^0.13.1",
+    "@beechcms/core": "workspace:^0.13.2",
     "aws4fetch": "^1.0.20",
     "bcryptjs": "^3.0.3",
     "hono": "^4.13.11",
@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
-    "@beechcms/search-client": "workspace:^0.4.0",
+    "@beechcms/search-client": "workspace:^0.4.1",
     "@beechcms/testing": "workspace:*",
     "@cloudflare/vitest-plugin": "^1.10.2",
     "@cloudflare/workers-types": "^5.20260911.1",
