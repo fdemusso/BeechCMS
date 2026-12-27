@@ -152,16 +152,12 @@ rotateFieldApp.post('/:slug/:id/rotate-field', async (context) => {
     })
   }
 
-  // Hash the sanitized output, not the raw request value: every other write path stores the
-  // value validateAndSanitizeSeedPayload produces, so hashing `nextValue` directly would let a
-  // rotated field's digest diverge from what create/update would have stored for the same input.
-  const newFieldValueHash = await privacyService.hash(fieldValidationResult.data[fieldAlias] as string)
-
   try {
     await context.get('repository').update(
       seed,
       entryId,
-      { [targetFieldBranch.alias]: newFieldValueHash },
+      // The sanitized value, not `nextValue` and not its hash: the repository hashes what it is given.
+      { [targetFieldBranch.alias]: fieldValidationResult.data[fieldAlias] },
       undefined,
       { ifMatch: contentRecord.updated_at as number },
     )
