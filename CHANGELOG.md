@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.2 — Unreleased
+## 0.13.2 — 2026-12-27
 
 A maintenance release with five small fixes. No migrations and no breaking changes.
 
