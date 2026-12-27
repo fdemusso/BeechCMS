@@ -19,7 +19,9 @@
   "scripts": {
     "build": "tsc",
     "lint": "eslint .",
-    "type-check": "tsc -p tsconfig.typecheck.json"
+    "type-check": "tsc -p tsconfig.typecheck.json",
+    "test": "vitest run",
+    "test:unit": "vitest run"
   },
   "dependencies": {
     "@beechcms/core": "workspace:*"
@@ -27,7 +29,9 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260911.1",
     "@types/node": "^26.5.1",
-    "typescript": "~7.0.2"
+    "@vitest/coverage-v8": "^5.0.5",
+    "typescript": "~7.0.2",
+    "vitest": "^5.0.5"
   },
   "license": "BUSL-1.1"
 }

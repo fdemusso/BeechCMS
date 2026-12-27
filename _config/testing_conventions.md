@@ -147,6 +147,17 @@ beforeEach(async () => {
 })
 ```
 
+**Rule 3.4b (MUST)** — A harness client carries no `ExecutionContext`, so the app skips what depends on one
+(the public edge cache, the waitUntil-backed scheduler). A test about such behaviour opts in with a
+`CollectingExecutionContext` and settles it before asserting; never hand-build the context.
+
+```ts
+const executionCtx = new CollectingExecutionContext()
+const reader = harness.anonymous().withExecutionContext(executionCtx)
+const response = await reader.get('/api/v1/public/posts')
+await executionCtx.settle()           // awaits everything handed to waitUntil, rejects if any of it failed
+```
+
 **Rule 3.5 (MUST)** — Fixture data comes from the canonical seeds and canonical entities exported by
 `@beechcms/testing`. Hand-rolled fixture objects are permitted for exactly one purpose: feeding
 deliberately malformed input to a validation or rejection test. Inventing an id, an entity shape, or a

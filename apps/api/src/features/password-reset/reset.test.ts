@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
-import { FixedClock } from '@beechcms/testing'
+import { CollectingExecutionContext, FixedClock } from '@beechcms/testing'
 import { passwordResetApp } from './index'
 
 vi.mock('../../shared/email', () => ({
@@ -48,7 +48,7 @@ function postReset(app: Hono): Promise<Response> {
       body: JSON.stringify({ token: 'plain-token', password: 'a-valid-password' }),
     },
     { RESEND_API_KEY: 'test-key', ENV: 'test' },
-    { waitUntil: vi.fn() } as unknown as ExecutionContext,
+    new CollectingExecutionContext(),
   ) as Promise<Response>
 }
 
@@ -64,7 +64,7 @@ describe('resetPassword', () => {
         body: JSON.stringify({ token: 'plain-token', password: 'a-valid-password' }),
       },
       { RESEND_API_KEY: 'test-key', ENV: 'test' },
-      { waitUntil: vi.fn() } as unknown as ExecutionContext,
+      new CollectingExecutionContext(),
     )
 
     expect(response.status).toBe(200)

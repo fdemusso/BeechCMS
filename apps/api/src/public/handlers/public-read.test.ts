@@ -5,6 +5,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { Hono } from 'hono'
 import { EntryNotFoundError, revisionTriggerSentinelScope, type ContentRepository, type IContentRevisionRepository, type Seed, type ISeedRegistry } from '@beechcms/core'
+import { CollectingExecutionContext } from '@beechcms/testing'
 import { readListEntries } from './read-list'
 import { readSingleEntry } from './read-single'
 import { publicReadHandler } from './public-read'
@@ -440,10 +441,9 @@ describe('public-read module', () => {
     }
 
     async function read(path: string, headers: Record<string, string> = {}): Promise<Response> {
-      const pending: Promise<unknown>[] = []
-      const executionCtx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise), passThroughOnException: () => {}, props: {} }
+      const executionCtx = new CollectingExecutionContext()
       const response = await buildCachedApp().request(path, { headers }, { PUBLIC_PUBLISHED_ONLY: 'true' }, executionCtx)
-      await Promise.all(pending)
+      await executionCtx.settle()
       return response
     }
 
@@ -535,7 +535,7 @@ describe('public-read module', () => {
         '/api/v1/public/posts',
         {},
         { PUBLIC_PUBLISHED_ONLY: 'true', PUBLIC_READ_MAX_AGE: '120' },
-        { waitUntil: () => {}, passThroughOnException: () => {}, props: {} },
+        new CollectingExecutionContext(),
       )
 
       expect(response.headers.get('Cache-Control')).toBe('public, max-age=120')

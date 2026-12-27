@@ -14,7 +14,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Hono } from 'hono'
 import type { BeechBucket, GetBucketResult, IImageTransformer, IMediaReferenceRepository, ImageTransformSpec, MediaDimensions, MediaObject, MediaRepository, TransformedImage } from '@beechcms/core'
-import { FixedClock } from '@beechcms/testing'
+import { CollectingExecutionContext, FixedClock } from '@beechcms/testing'
 import type { AppEnv } from '../../types'
 import { HmacMediaUrlSigner } from '../../shared/services/media/hmac-media-url-signer'
 import { serveMediaHandler } from './index'
@@ -410,24 +410,15 @@ describe('serveMediaHandler — transform path', () => {
 
   describe('edge cache', () => {
     let cache: FakeCache
-    let waitUntilCalls: Promise<unknown>[]
-
-    // The transform only calls waitUntil; the rest of ExecutionContext (exports, abort, ...) is the runtime's.
-    function executionCtx(): ExecutionContext {
-      return { waitUntil: (promise: Promise<unknown>) => { waitUntilCalls.push(promise) } } as unknown as ExecutionContext
-    }
-
-    async function flush(): Promise<void> {
-      await Promise.all(waitUntilCalls)
-    }
+    let executionCtx: CollectingExecutionContext
 
     function cachedRequest(path: string, headers: Record<string, string> = {}) {
-      return app.request(path, { headers }, {}, executionCtx())
+      return app.request(path, { headers }, {}, executionCtx)
     }
 
     beforeEach(() => {
       cache = new FakeCache()
-      waitUntilCalls = []
+      executionCtx = new CollectingExecutionContext()
       vi.stubGlobal('caches', { default: cache })
     })
 
@@ -439,7 +430,7 @@ describe('serveMediaHandler — transform path', () => {
       const response = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
 
       expect(response.status).toBe(200)
-      await flush()
+      await executionCtx.settle()
       expect(cache.putCalls).toHaveLength(1)
       const [, cachedResponse] = cache.putCalls[0]
       expect(cachedResponse.headers.get('ETag')).toBe(response.headers.get('ETag'))
@@ -447,7 +438,7 @@ describe('serveMediaHandler — transform path', () => {
 
     it('a cache hit serves the cached variant without invoking the transformer', async () => {
       await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
-      await flush()
+      await executionCtx.settle()
       transformer.specs = []
       cache.matchCalls = []
 
@@ -462,10 +453,10 @@ describe('serveMediaHandler — transform path', () => {
       transformer.probeResult = { width: 1000, height: 6000 }
       const warm = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=w-640`)
       expect(warm.status).toBe(200)
-      await flush()
+      await executionCtx.settle()
       transformer.specs = []
 
-      const response = await app.request(`/api/media/${PHOTO_KEY}?preset=w-640`, {}, { MEDIA_MAX_DIMENSION: '2048' }, executionCtx())
+      const response = await app.request(`/api/media/${PHOTO_KEY}?preset=w-640`, {}, { MEDIA_MAX_DIMENSION: '2048' }, executionCtx)
 
       expect(response.status).toBe(400)
       expect(transformer.specs).toHaveLength(0)
@@ -474,13 +465,13 @@ describe('serveMediaHandler — transform path', () => {
     it('a cache hit whose source was deleted is evicted and reported as 404', async () => {
       // Regression guard for VETO correction 4: a Cache API hit must not outlive its R2 source.
       await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
-      await flush()
+      await executionCtx.settle()
       bucket.objects.delete(PHOTO_KEY)
 
       const response = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
 
       expect(response.status).toBe(404)
-      await flush()
+      await executionCtx.settle()
       expect(cache.deleteCalls).toHaveLength(1)
     })
 
@@ -491,7 +482,7 @@ describe('serveMediaHandler — transform path', () => {
 
       expect(response.status).toBe(200)
       expect(response.headers.get('Cache-Control')).toMatch(/^private, max-age=\d+$/)
-      await flush()
+      await executionCtx.settle()
       expect(cache.matchCalls).toHaveLength(0)
       expect(cache.putCalls).toHaveLength(0)
     })
@@ -499,7 +490,7 @@ describe('serveMediaHandler — transform path', () => {
     it('a variant cached while the file was public is not served once the file is private', async () => {
       // The edge cache is shared by every caller: the access decision must come before it is read.
       await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
-      await flush()
+      await executionCtx.settle()
       references.publicKeys.delete(PHOTO_KEY)
       cache.matchCalls = []
 
@@ -511,7 +502,7 @@ describe('serveMediaHandler — transform path', () => {
 
     it('a cache hit matching If-None-Match is answered 304 without re-serving the cached body', async () => {
       const first = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`)
-      await flush()
+      await executionCtx.settle()
       const etag = first.headers.get('ETag')!
 
       const response = await cachedRequest(`/api/media/${PHOTO_KEY}?preset=card`, { 'If-None-Match': etag })

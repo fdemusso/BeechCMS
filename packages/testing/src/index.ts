@@ -5,6 +5,7 @@
 export { createTestHarness } from './harness'
 export type { TestHarness, HarnessOptions, HarnessAuthProviders, TestApp } from './harness'
 export type { TestClient } from './client/test-client'
+export { CollectingExecutionContext } from './client/execution-context'
 
 export { FixedClock } from './services/fixed-clock'
 export { FakeTokenService, TEST_TOKEN_PREFIX } from './services/fake-token.service'

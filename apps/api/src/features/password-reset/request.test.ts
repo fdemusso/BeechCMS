@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { Hono } from 'hono'
 import type { IIdGenerator } from '@beechcms/core'
 import { sha256hex } from '@beechcms/core'
-import { FixedClock } from '@beechcms/testing'
+import { CollectingExecutionContext, FixedClock } from '@beechcms/testing'
 import { passwordResetApp } from './index'
 
 const { sendPasswordResetEmailMock } = vi.hoisted(() => ({
@@ -59,7 +59,7 @@ function buildApp(opts: {
   return { app, userRepository, passwordResetTokenRepository }
 }
 
-function postForgotPassword(app: Hono, email: string, executionCtx?: any) {
+function postForgotPassword(app: Hono, email: string, executionCtx?: CollectingExecutionContext) {
   return app.request(
     '/auth/forgot-password',
     {
@@ -85,13 +85,13 @@ describe('POST /auth/forgot-password', () => {
       })
     )
 
-    const scheduledTasks: Promise<unknown>[] = []
-    const waitUntil = vi.fn((task: Promise<unknown>) => scheduledTasks.push(task))
+    const executionCtx = new CollectingExecutionContext()
+    const waitUntil = vi.spyOn(executionCtx, 'waitUntil')
     const { app, userRepository } = buildApp({
       userRepository: { findByEmail: vi.fn().mockResolvedValue({ id: 'u1', isActive: true }) },
     })
 
-    const res = await postForgotPassword(app, 'known@beechcms.com', { waitUntil })
+    const res = await postForgotPassword(app, 'known@beechcms.com', executionCtx)
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ success: true })
@@ -101,16 +101,17 @@ describe('POST /auth/forgot-password', () => {
     expect(waitUntil).toHaveBeenCalledTimes(1)
 
     resolveEmailSend()
-    await Promise.all(scheduledTasks)
+    await executionCtx.settle()
     expect(sendPasswordResetEmailMock).toHaveBeenCalledTimes(1)
   }, 2000)
 
   it('returns the same success body for an unknown email without sending an email', async () => {
     sendPasswordResetEmailMock.mockResolvedValue(undefined)
-    const waitUntil = vi.fn()
+    const executionCtx = new CollectingExecutionContext()
+    const waitUntil = vi.spyOn(executionCtx, 'waitUntil')
     const { app, passwordResetTokenRepository } = buildApp()
 
-    const res = await postForgotPassword(app, 'unknown@beechcms.com', { waitUntil })
+    const res = await postForgotPassword(app, 'unknown@beechcms.com', executionCtx)
 
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ success: true })
@@ -129,13 +130,14 @@ describe('POST /auth/forgot-password', () => {
         })
       ),
     }
-    const waitUntil = vi.fn()
+    const executionCtx = new CollectingExecutionContext()
+    const waitUntil = vi.spyOn(executionCtx, 'waitUntil')
     const { app } = buildApp({
       userRepository: { findByEmail: vi.fn().mockResolvedValue({ id: 'u1', isActive: true }) },
       passwordResetTokenRepository,
     })
 
-    const response = await postForgotPassword(app, 'known@beechcms.com', { waitUntil })
+    const response = await postForgotPassword(app, 'known@beechcms.com', executionCtx)
 
     // The response resolved while `create` was still pending: the D1 writes run inside waitUntil,
     // so a known account no longer takes measurably longer to answer than an unknown one.
@@ -147,13 +149,13 @@ describe('POST /auth/forgot-password', () => {
 
   it('stamps the token expiry from the injected clock', async () => {
     sendPasswordResetEmailMock.mockResolvedValue(undefined)
-    const tasks: Promise<unknown>[] = []
+    const executionCtx = new CollectingExecutionContext()
     const { app, passwordResetTokenRepository } = buildApp({
       userRepository: { findByEmail: vi.fn().mockResolvedValue({ id: 'u1', isActive: true }) },
     })
 
-    const response = await postForgotPassword(app, 'known@beechcms.com', { waitUntil: (task: Promise<unknown>) => tasks.push(task) })
-    await Promise.all(tasks)
+    const response = await postForgotPassword(app, 'known@beechcms.com', executionCtx)
+    await executionCtx.settle()
 
     expect(response.status).toBe(200)
     const nowSeconds = FIXED_NOW_MS / 1000
@@ -163,13 +165,13 @@ describe('POST /auth/forgot-password', () => {
 
   it('mints the reset token with the injected id generator and stores only its hash', async () => {
     sendPasswordResetEmailMock.mockResolvedValue(undefined)
-    const tasks: Promise<unknown>[] = []
+    const executionCtx = new CollectingExecutionContext()
     const { app, passwordResetTokenRepository } = buildApp({
       userRepository: { findByEmail: vi.fn().mockResolvedValue({ id: 'u1', isActive: true }) },
     })
 
-    const response = await postForgotPassword(app, 'known@beechcms.com', { waitUntil: (task: Promise<unknown>) => tasks.push(task) })
-    await Promise.all(tasks)
+    const response = await postForgotPassword(app, 'known@beechcms.com', executionCtx)
+    await executionCtx.settle()
 
     expect(response.status).toBe(200)
     expect(passwordResetTokenRepository.create).toHaveBeenCalledWith(expect.objectContaining({ tokenHash: await sha256hex(FIXED_TOKEN) }))
