@@ -159,7 +159,7 @@ export async function agentSetup(options: AgentSetupOptions = {}): Promise<void>
       console.log('    1. Install dependencies (@beechcms/cli was added to devDependencies)')
     }
     console.log('    - Restart your agent so it loads .mcp.json')
-    console.log('    - Try: pnpm beech run latest-entries --arg seed=<slug> --json\n')
+    console.log('    - Try: npx beech run latest-entries --arg seed=<slug> --json\n')
   } catch (error) {
     exitWithError(error)
   }

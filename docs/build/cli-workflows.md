@@ -183,11 +183,11 @@ A script that writes the Dashboard layout must pass the version it read: `beech.
 
 | Flag | Effect |
 | :--- | :--- |
-| `--seed <slug>` | Content type. Default `clienti`, so pass your own. |
+| `--seed <slug>` | Content type. Required with `--yes` or `--json`. |
 | `--framework <name>` | `react`, `vue`, `svelte` or `vanilla`. Default `react`. Another value produces a web component. |
 | `--mode <mode>` | `styled` (default) or `headless`. |
 | `--out <path>` | Destination. Default `src/components/BeechForm` with the extension of the framework. |
-| `--yes`, `-y` | Takes the defaults without asking. |
+| `--yes`, `-y` | Takes the defaults of the other flags without asking. |
 | `--json` | Skips the questions too. |
 
 ```bash

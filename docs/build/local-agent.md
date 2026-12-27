@@ -35,8 +35,6 @@ The command writes these files. It leaves a file of yours that differs untouched
 | `.beech/scripts/README.md` | Run flags and the approval policy |
 | `.beech/scripts/latest-entries.ts` | A read-only example script |
 
-The generated files say `pnpm beech run`. In an npm project, use `npx beech run`.
-
 ## Give consent
 
 Two OAuth clients each open your browser once:
