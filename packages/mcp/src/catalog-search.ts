@@ -13,7 +13,7 @@ import { OPERATION_CATALOG } from '@beechcms/core'
 import type { AgentOperationSpec, OperationMethod, OperationRisk } from '@beechcms/core'
 
 export type SearchDetail = 'name' | 'signature' | 'full'
-export type ApprovalRule = 'never' | 'always' | 'in-production' | 'depends-on-request'
+type ApprovalRule = 'never' | 'always' | 'in-production' | 'depends-on-request'
 
 export interface OperationSearchOptions {
   detail: SearchDetail
@@ -43,7 +43,7 @@ export interface OperationSearchHit {
 }
 
 /** Mirrors `SDK_OMITTED_OPERATIONS` (packages/cli/src/sdk/operations.ts). Keep both in sync. */
-export const SCRIPT_UNAVAILABLE_OPERATIONS: Readonly<Record<string, string>> = {
+const SCRIPT_UNAVAILABLE_OPERATIONS: Readonly<Record<string, string>> = {
   'intents.approve': 'Scripts never approve. Call beech_confirm with the intent ids.',
   'media.upload': 'Use the SDK helper beech.media.uploadFile (presign, PUT, confirm).',
 }

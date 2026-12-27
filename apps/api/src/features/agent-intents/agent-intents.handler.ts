@@ -63,7 +63,7 @@ const agentIntentsApp = new Hono<AppEnv>()
     if (!record) {
       return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
     }
-    return c.json({ intent: toIntentDetailView(record) }, 200)
+    return c.json({ intent: toIntentDetailView(record, c.get('clock').nowSeconds()) }, 200)
   })
   /** POST /intents/:id/approve: runs the stored request once, as its owner. The request body is ignored. */
   .post('/intents/:id/approve', async (c) => {

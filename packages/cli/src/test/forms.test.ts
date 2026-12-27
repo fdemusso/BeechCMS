@@ -59,6 +59,13 @@ describe('forms command (multi-framework generator)', () => {
     )
   })
 
+  it('closes the Vue defineEmits type argument exactly once', async () => {
+    await forms({ framework: 'vue', seed: 'leads', mode: 'styled', yes: true })
+
+    const content = String(vi.mocked(fs.writeFileSync).mock.calls[0][1])
+    expect(content).toMatch(/defineEmits<\{[^}]*\{[^}]*\}[^}]*\{[^}]*\}[^}]*\}>\(\)/)
+  })
+
   it('generates Svelte 5 form component in src/components/BeechForm.svelte', async () => {
     await forms({ framework: 'svelte', seed: 'contatti', mode: 'headless', yes: true })
 

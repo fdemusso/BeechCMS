@@ -3,7 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { IDemoDataRepository, ContentRepository, Seed } from '@beechcms/core'
+import { SystemClock } from '@beechcms/core'
+import type { IClock, IDemoDataRepository, ContentRepository, Seed } from '@beechcms/core'
 import { demoFixturesBySeedSlug } from '../fixtures/demo-data.fixtures'
 
 const WEEK_SECONDS = 7 * 24 * 60 * 60
@@ -19,7 +20,7 @@ function randomTimestamps(nowSeconds: number): { created_at: number; updated_at:
 }
 
 export class D1DemoDataRepository implements IDemoDataRepository {
-  constructor(private readonly _db?: unknown) {}
+  constructor(private readonly _db?: unknown, private readonly clock: IClock = SystemClock) {}
 
   /**
    * Loads structured demo datasets using ContentRepository domain methods.
@@ -30,7 +31,7 @@ export class D1DemoDataRepository implements IDemoDataRepository {
     repository: ContentRepository,
     getSeed: (slug: string) => Seed | null
   ): Promise<void> {
-    const nowSeconds = Math.floor(Date.now() / 1000)
+    const nowSeconds = this.clock.nowSeconds()
     for (const [slug, fixtures] of Object.entries(demoFixturesBySeedSlug(nowSeconds))) {
       const seed = getSeed(slug)
       if (!seed) {

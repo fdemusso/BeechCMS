@@ -5,7 +5,7 @@
 import { MEDIA_PURGE_BATCH_SIZE, type IMediaCachePurger, type IMediaPurgeQueue } from '@beechcms/core'
 
 /** Rounds per drain after a write; the cron drains the rest. */
-export const PURGE_DRAIN_MAX_ROUNDS = 5
+const PURGE_DRAIN_MAX_ROUNDS = 5
 
 export interface MediaPurgeDrainDependencies {
   queue: IMediaPurgeQueue

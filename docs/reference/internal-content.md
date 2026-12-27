@@ -1000,7 +1000,7 @@ Authorization: Bearer eyJ...
 | `404` | `draft-not-found` | No pending draft found for this entry |
 | `405` | `draft-not-allowed` | Seed does not have `allowDrafts: true` |
 | `409` | `draft-publish-conflict` | The live entry was modified after the draft was created |
-| `422` | `relation-target-not-found` | A target record referenced in a draft relation was deleted |
+| `422` | `relation-target-not-found` | A target record referenced in a draft relation was deleted or is in the Trash |
 
 ---
 

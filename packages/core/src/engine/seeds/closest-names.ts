@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-export function editDistance(a: string, b: string): number {
+function editDistance(a: string, b: string): number {
   let previous = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
     const current = [i]
@@ -15,7 +15,7 @@ export function editDistance(a: string, b: string): number {
 }
 
 /** Whether one name contains the other, ignoring case. An empty name is related to nothing. */
-export function areRelatedNames(a: string, b: string): boolean {
+function areRelatedNames(a: string, b: string): boolean {
   const left = a.toLowerCase()
   const right = b.toLowerCase()
   return left.length > 0 && right.length > 0 && (left.includes(right) || right.includes(left))

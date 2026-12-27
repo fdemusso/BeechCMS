@@ -16,6 +16,7 @@ import {
   generateJunctionDraftTable,
   generateEnableSoftDelete,
   generateDropUniqueIndex,
+  isMultiRelation,
   isUniqueBranch,
   indexableSearchBranches,
 } from './ddl.js'
@@ -38,7 +39,7 @@ export function planCreateSeed(seed: Seed): string[] {
   const vector = generateVectorTable(seed)
   if (vector) stmts.push(vector)
   for (const branch of seed.branches) {
-    if (branch.type !== 'relation' || branch.multiple !== true) continue
+    if (!isMultiRelation(branch)) continue
     stmts.push(generateJunctionTable(seed, branch), ...generateJunctionIndexes(seed, branch))
     const dj = generateJunctionDraftTable(seed, branch)
     if (dj) stmts.push(dj)
@@ -80,7 +81,7 @@ export function planExtendSeed(
   let ftsRebuildNeeded = false
 
   for (const branch of seed.branches) {
-    if (branch.type === 'relation' && branch.multiple === true) {
+    if (isMultiRelation(branch)) {
       // junction table is CREATE IF NOT EXISTS — safe to re-emit
       statements.push(generateJunctionTable(seed, branch), ...generateJunctionIndexes(seed, branch))
       const dj = generateJunctionDraftTable(seed, branch)

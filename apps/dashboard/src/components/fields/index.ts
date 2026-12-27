@@ -16,4 +16,4 @@ export {
   getEditComponent,
 } from "./registry"
 export { BranchEditorForm } from "./edit/repeater/repeater-branch-item"
-export type { DateExpressionBranch, FieldLocalization } from "./types"
+export type { DateExpressionBranch } from "./types"

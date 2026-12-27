@@ -6,7 +6,7 @@
 import type { IClock, IMediaPurgeQueue, MediaPurgeReason, PendingMediaPurge } from '@beechcms/core'
 
 /** Seconds a claim keeps its rows away from other drains; a drain that dies frees them when it elapses. */
-export const MEDIA_PURGE_LEASE_SECONDS = 300
+const MEDIA_PURGE_LEASE_SECONDS = 300
 const MIN_BACKOFF_SECONDS = 60
 const MAX_BACKOFF_SECONDS = 3600
 /** Keys per statement: well under D1's bound-parameter limit. */

@@ -20,8 +20,6 @@ export const CODE_VERIFIER = 'b'.repeat(64)
 export const SEED_SLUG = 'articles'
 /** Every scope the script client may request: all but `agent:approve`. */
 export const CLI_SCOPES = OAUTH_SCOPES.filter(scope => scope !== 'agent:approve').join(' ')
-/** Every scope the MCP client may request. */
-export const MCP_SCOPES = OAUTH_SCOPES.join(' ')
 
 export const CANDIDATE_SEED = {
   label: 'Articles',
@@ -55,7 +53,7 @@ export async function requestConsent(app: ReturnType<typeof createBeechApp>, db:
 }
 
 /** Exchanges an authorization code for tokens. */
-export async function exchangeCode(app: ReturnType<typeof createBeechApp>, db: D1TestDatabase, code: string, clientId = DEFAULT_CLIENT_ID) {
+async function exchangeCode(app: ReturnType<typeof createBeechApp>, db: D1TestDatabase, code: string, clientId = DEFAULT_CLIENT_ID) {
   const tokenRes = await app.request('/oauth/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

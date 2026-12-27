@@ -2,9 +2,11 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { UnconfiguredPrivacyService } from '@beechcms/core'
+import { SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import type {
   IAutomationRepository,
+  IClock,
+  IIdGenerator,
   IPrivacyService,
   Automation,
   AutomationAction,
@@ -45,6 +47,8 @@ export class D1AutomationRepository implements IAutomationRepository {
   constructor(
     private readonly db: D1Database,
     private readonly privacyService: IPrivacyService = new UnconfiguredPrivacyService(),
+    private readonly clock: IClock = SystemClock,
+    private readonly idGenerator: IIdGenerator = SystemIdGenerator,
   ) {}
 
   private sealHeaders(actions: AutomationAction[]): Promise<AutomationAction[]> {
@@ -120,8 +124,8 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async create(input: CreateAutomationInput): Promise<string> {
-    const id = crypto.randomUUID()
-    const now = Math.floor(Date.now() / 1000)
+    const id = this.idGenerator.uuid()
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(
         `INSERT INTO automations
@@ -144,7 +148,7 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async update(id: string, input: UpdateAutomationInput): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     const fields: string[] = []
     const values: unknown[] = []
 
@@ -179,7 +183,7 @@ export class D1AutomationRepository implements IAutomationRepository {
   }
 
   async toggle(id: string, enabled: boolean): Promise<void> {
-    const now = Math.floor(Date.now() / 1000)
+    const now = this.clock.nowSeconds()
     await this.db
       .prepare(`UPDATE automations SET enabled = ?, updated_at = ? WHERE id = ?`)
       .bind(enabled ? 1 : 0, now, id)

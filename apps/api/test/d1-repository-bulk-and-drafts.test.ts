@@ -45,10 +45,11 @@ function makeMockDb() {
 
 describe('D1ContentRepository — facets, slugs, drafts, relations', () => {
   it('getFacets returns status counts and distinct tag values', async () => {
-    const { db, allMock } = makeMockDb()
-    allMock
-      .mockResolvedValueOnce({ results: [{ status: 'published', count: 3 }, { status: 'draft', count: 1 }] })
-      .mockResolvedValueOnce({ results: [{ value: 'news' }, { value: 'tech' }] })
+    const { db, batchMock } = makeMockDb()
+    batchMock.mockResolvedValueOnce([
+      { results: [{ status: 'published', count: 3 }, { status: 'draft', count: 1 }] },
+      { results: [{ value: 'news' }, { value: 'tech' }] },
+    ])
 
     const repo = new D1ContentRepository(db)
     const facets = await repo.getFacets(ARTICLE_SEED)
@@ -112,38 +113,33 @@ describe('D1ContentRepository — facets, slugs, drafts, relations', () => {
   })
 
   it('publishDraft throws RelationTargetNotFoundError when a single relation target is missing', async () => {
-    const { db, firstMock } = makeMockDb()
-    firstMock
-      .mockResolvedValueOnce({ title: 'New Title', category: 'missing-cat', related_tags: null })
-      .mockResolvedValueOnce(null) // category target lookup fails
+    const { db, firstMock, batchMock } = makeMockDb()
+    firstMock.mockResolvedValueOnce({ title: 'New Title', category: 'missing-cat', related_tags: null })
+    batchMock.mockResolvedValueOnce([{ results: [] }, { results: [] }]) // category target missing, no related tags
 
     const repo = new D1ContentRepository(db)
     await expect(repo.publishDraft(ARTICLE_SEED, 'entry-1')).rejects.toBeInstanceOf(RelationTargetNotFoundError)
   })
 
   it('publishDraft throws RelationTargetNotFoundError when a multi-relation target is missing', async () => {
-    const { db, firstMock, allMock } = makeMockDb()
-    firstMock
-      .mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
-      .mockResolvedValueOnce(null) // target 'tagA' lookup fails
-    allMock.mockResolvedValueOnce({ results: [{ target_id: 'tagA' }] })
+    const { db, firstMock, batchMock } = makeMockDb()
+    firstMock.mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
+    batchMock.mockResolvedValueOnce([{ results: [{ target_id: 'tagA', found: 0 }] }])
 
     const repo = new D1ContentRepository(db)
     await expect(repo.publishDraft(ARTICLE_SEED, 'entry-1')).rejects.toBeInstanceOf(RelationTargetNotFoundError)
   })
 
   it('publishDraft promotes draft fields and multi-relation junctions to live tables', async () => {
-    const { db, firstMock, allMock, batchMock } = makeMockDb()
-    firstMock
-      .mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
-      .mockResolvedValueOnce({ 1: 1 }) // tagA exists
-      .mockResolvedValueOnce({ 1: 1 }) // tagB exists
-    allMock.mockResolvedValueOnce({ results: [{ target_id: 'tagA' }, { target_id: 'tagB' }] })
+    const { db, firstMock, batchMock } = makeMockDb()
+    firstMock.mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
+    batchMock.mockResolvedValueOnce([{ results: [{ target_id: 'tagA', found: 1 }, { target_id: 'tagB', found: 1 }] }])
 
     const repo = new D1ContentRepository(db)
     await repo.publishDraft(ARTICLE_SEED, 'entry-1')
 
-    expect(batchMock).toHaveBeenCalled()
+    // The first batch checks the targets, the second one publishes.
+    expect(batchMock).toHaveBeenCalledTimes(2)
   })
 
   it('publishDraft is a no-op when the seed does not allow drafts', async () => {

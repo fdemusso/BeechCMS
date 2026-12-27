@@ -136,7 +136,7 @@ function actionToFormItem(action: Automation['actions'][number]): ActionFormItem
     case 'set_variable': {
       // Translate legacy load_type: 'fruit' + single id-eq filter → fixed_id
       let fixedId = action.fixed_id ?? ''
-      if (!fixedId && (action as any).load_type === 'fruit') {
+      if (!fixedId && 'load_type' in action && action.load_type === 'fruit') {
         const idFilter = (action.filters ?? []).find(
           (f) => f.field === 'id' && f.op === 'eq' && typeof f.value === 'string',
         )

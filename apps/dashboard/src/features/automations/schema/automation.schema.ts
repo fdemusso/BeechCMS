@@ -20,6 +20,9 @@ const WHEN_OPS = [
 ] as const
 export type WhenOp = typeof WHEN_OPS[number]
 
+/** Schedule a trigger starts with when the user picks the cron event: every day at 09:00. */
+export const DEFAULT_CRON = '0 9 * * *'
+
 export const TRIGGER_EVENTS: AutomationTriggerEvent[] = ['create', 'update', 'delete', 'cron']
 
 export type TriggerForm = {

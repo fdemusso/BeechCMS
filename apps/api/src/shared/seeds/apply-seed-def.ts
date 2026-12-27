@@ -45,11 +45,11 @@ export function actorFromContext(context: AppContext) {
  * @param logDetails - Metadata payload for audit trail recording.
  * @returns `null` upon successful execution, or a 422 Unprocessable Entity Problem Details Response on validation or DDL failure.
  */
-export async function validateAndApplySeedDef(context: AppContext, slug: string, candidate: Seed, action: 'create' | 'update', logDetails: any) {
+export async function validateAndApplySeedDef(context: AppContext, slug: string, candidate: Seed, action: 'create' | 'update', logDetails: Record<string, unknown>) {
   const repo = context.get('seedRepository')
   const expectedVersion = await repo.getRegistryVersion()
   const activeSeeds = await repo.listActive()
-  const candidateSet = [...activeSeeds.filter((s: any) => s.slug !== slug), candidate]
+  const candidateSet = [...activeSeeds.filter(s => s.slug !== slug), candidate]
   const issues = validateSeedDefinitions(candidateSet)
   const fatalIssues = issues.filter(i => i.fatal && i.slug === slug)
   if (fatalIssues.length > 0) {

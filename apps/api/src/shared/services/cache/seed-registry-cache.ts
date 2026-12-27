@@ -2,8 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { createTolerantSeedRegistry, buildBackrefMap } from '@beechcms/core'
-import type { ISeedRegistry, BackrefMap, Seed, ISeedRepository, QuarantinedSeed } from '@beechcms/core'
+import { createTolerantSeedRegistry, buildBackrefMap, SystemClock } from '@beechcms/core'
+import type { IClock, ISeedRegistry, BackrefMap, Seed, ISeedRepository, QuarantinedSeed } from '@beechcms/core'
 
 interface CachedRegistry {
   version: number
@@ -47,7 +47,7 @@ function stateFor(repo: ISeedRepository): RepositoryCacheState {
  * changed or TTL lapsed. The repository instance must be stable across requests for the
  * cache to hit (repositoryMiddleware memoizes the D1 one per binding).
  */
-export async function getHydratedRegistry(repo: ISeedRepository): Promise<HydratedRegistry> {
+export async function getHydratedRegistry(repo: ISeedRepository, clock: IClock = SystemClock): Promise<HydratedRegistry> {
   const state = stateFor(repo)
   let version = -1
   let tokenError: unknown = null
@@ -56,7 +56,7 @@ export async function getHydratedRegistry(repo: ISeedRepository): Promise<Hydrat
   } catch (err) {
     tokenError = err
   }
-  const now = Date.now()
+  const now = clock.now()
   const { cache } = state
   if (cache) {
     const isVersionMatch = version !== -1 && cache.version === version

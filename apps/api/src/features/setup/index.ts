@@ -268,7 +268,7 @@ const setupApp = new Hono<AppEnv>()
 
       // Rehydrate the registry in-request: getSeed() was captured by seedRegistryMiddleware
       // before the seeds above existed, so it must be refreshed before loadDemoData() runs.
-      const { registry } = await getHydratedRegistry(seedRepository)
+      const { registry } = await getHydratedRegistry(seedRepository, context.get('clock'))
       context.set('seedRegistry', registry)
       context.set('getSeed', (slug: string) => registry.get(slug))
     }
@@ -346,7 +346,7 @@ const setupApp = new Hono<AppEnv>()
         }
 
         await seedRepo.bumpRegistryVersion()
-        const { registry, backrefMap } = await getHydratedRegistry(seedRepo)
+        const { registry, backrefMap } = await getHydratedRegistry(seedRepo, context.get('clock'))
         context.set('seedRegistry', registry)
         const freshGetSeed = (slug: string) => registry.get(slug)
         context.set('getSeed', freshGetSeed)

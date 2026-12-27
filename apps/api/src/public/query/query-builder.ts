@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { Seed, FilterGroup, FilterOperator, FilterType, BranchType } from '@beechcms/core'
+import type { Seed, FilterCondition, FilterGroup, FilterOperator, FilterType, BranchType } from '@beechcms/core'
 import { resolvePolicies } from '@beechcms/core'
 import { parsePositiveInt } from '../../shared/utils/query-utils'
 
@@ -194,7 +194,7 @@ export function toEngineFilters(seed: Seed, parsedFilter: ParsedPublicFilter | n
       type,
       conditions: [{
         op: cond.op as FilterOperator,
-        value: cond.value as any
+        value: cond.value as FilterCondition['value']
       }]
     }
   })

@@ -268,8 +268,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       if (automationRepo) {
         const automations = await automationRepo.list(slug)
         affectedAutomations = automations
-          .filter((a: any) => automationReferencesAlias(a, branch.alias))
-          .map((a: any) => a.id)
+          .filter(a => automationReferencesAlias(a, branch.alias))
+          .map(a => a.id)
       }
     } catch { /* non-fatal */ }
 

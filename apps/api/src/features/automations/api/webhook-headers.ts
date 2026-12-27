@@ -8,7 +8,7 @@ import type { AutomationActionBody } from './automations.schema'
 type WebhookAction = Extract<AutomationAction, { type: 'webhook' }>
 
 /** What a response carries of an action: a webhook shows the names of its headers, never a value. */
-export type AutomationActionView =
+type AutomationActionView =
   | Exclude<AutomationAction, WebhookAction>
   | (Omit<WebhookAction, 'headers'> & { headers?: Record<string, null> })
 

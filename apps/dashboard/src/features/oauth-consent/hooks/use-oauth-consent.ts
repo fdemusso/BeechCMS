@@ -46,7 +46,7 @@ export function useRevokeConnectedApp() {
 }
 
 /** Poll interval of the pending list while the section is on screen. Intents live 10 minutes. */
-export const AGENT_INTENTS_REFETCH_MS = 30_000
+const AGENT_INTENTS_REFETCH_MS = 30_000
 
 export function usePendingAgentIntents() {
   return useQuery({

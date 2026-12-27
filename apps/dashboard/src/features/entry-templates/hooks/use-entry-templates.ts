@@ -22,7 +22,7 @@ import {
 } from "../api/entry-templates.api"
 
 export const ENTRY_TEMPLATES_QUERY_KEY = (slug: string) => ["entry-templates", slug] as const
-export const ENTRY_TEMPLATE_QUERY_KEY = (slug: string, templateId: string) =>
+const ENTRY_TEMPLATE_QUERY_KEY = (slug: string, templateId: string) =>
   ["entry-templates", slug, templateId] as const
 
 /** The seed's templates. `enabled` is the caller's content:read AND content:create on the seed. */

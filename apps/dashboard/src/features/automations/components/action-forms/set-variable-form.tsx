@@ -21,6 +21,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useSchema } from '@/features/shared'
 import { TRIGGER_OPS } from '../../schema/automation.schema'
 import type { AutomationFormValues } from '../../schema/automation.schema'
+import type { TriggerCondition } from '@beechcms/core'
 
 interface SetVariableFormProps {
   index: number
@@ -50,7 +51,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
   const { t } = useTranslation()
   const { register, control, watch, setValue, formState: { errors } } = useFormContext<AutomationFormValues>()
   const { data: seeds = [] } = useSchema()
-  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.filters` as any })
+  const { fields, append, remove } = useFieldArray({ control, name: `actions.${index}.filters` })
 
   const [sourceOpen, setSourceOpen] = useState(false)
   const [sourceInput, setSourceInput] = useState('')
@@ -61,10 +62,10 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
   const columnId = useId()
   const filtersLabelId = useId()
 
-  const seedSlug = watch(`actions.${index}.seed_slug` as any) as string
-  const fixedId = watch(`actions.${index}.fixed_id` as any) as string
-  const column = watch(`actions.${index}.column` as any) as string
-  const actionErrors = (errors.actions as any)?.[index]
+  const seedSlug = watch(`actions.${index}.seed_slug`)
+  const fixedId = watch(`actions.${index}.fixed_id`)
+  const column = watch(`actions.${index}.column`)
+  const actionErrors = errors.actions?.[index]
 
   const isCollectionMode = !fixedId
   const targetSeed = seeds.find((s) => s.slug === (seedSlug || triggerSeedSlug))
@@ -79,8 +80,8 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
   }, [fixedId, seedSlug])
 
   function handleSourceSelect(slug: string) {
-    setValue(`actions.${index}.seed_slug` as any, slug)
-    setValue(`actions.${index}.fixed_id` as any, '')
+    setValue(`actions.${index}.seed_slug`, slug)
+    setValue(`actions.${index}.fixed_id`, '')
     setSourceInput(slug)
     setSourceOpen(false)
   }
@@ -90,8 +91,8 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
     if (matchedSeed) {
       handleSourceSelect(matchedSeed.slug)
     } else {
-      setValue(`actions.${index}.fixed_id` as any, value)
-      setValue(`actions.${index}.seed_slug` as any, '')
+      setValue(`actions.${index}.fixed_id`, value)
+      setValue(`actions.${index}.seed_slug`, '')
       setSourceInput(value)
     }
   }
@@ -100,8 +101,8 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
     setSourceInput(value)
     // If empty, clear both
     if (!value) {
-      setValue(`actions.${index}.seed_slug` as any, '')
-      setValue(`actions.${index}.fixed_id` as any, '')
+      setValue(`actions.${index}.seed_slug`, '')
+      setValue(`actions.${index}.fixed_id`, '')
     }
   }
 
@@ -116,12 +117,12 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
         </label>
         <Input
           id={nameId}
-          {...register(`actions.${index}.name` as any)}
+          {...register(`actions.${index}.name`)}
           placeholder={t('automations.actions.variableName.placeholder')}
           className="h-8 text-sm font-mono"
         />
         {actionErrors?.name && (
-          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.name.message)}</p>
+          <p className="mt-1 text-xs text-status-danger-foreground">{t(actionErrors.name.message ?? '')}</p>
         )}
         <p className="mt-1 text-xs text-muted-foreground">{t('automations.actions.variableName.hint')}</p>
       </div>
@@ -215,7 +216,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
               type="button"
               className="text-xs text-muted-foreground hover:text-foreground"
               onClick={() => {
-                setValue(`actions.${index}.fixed_id` as any, '')
+                setValue(`actions.${index}.fixed_id`, '')
                 setSourceInput('')
               }}
             >
@@ -233,7 +234,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
           </label>
           <Select
             value={column ?? ''}
-            onValueChange={(v) => setValue(`actions.${index}.column` as any, v === '__all__' ? '' : v)}
+            onValueChange={(v) => setValue(`actions.${index}.column`, v === '__all__' ? '' : v)}
           >
             <SelectTrigger id={columnId} size="sm" className="h-8 text-sm">
               <SelectValue placeholder={t('automations.actions.columnAll')} />
@@ -267,15 +268,15 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
             </Button>
           </div>
           {fields.map((field, fIdx) => {
-            const fieldAlias = watch(`actions.${index}.filters.${fIdx}.field` as any) as string
-            const op = watch(`actions.${index}.filters.${fIdx}.op` as any) as string
+            const fieldAlias = watch(`actions.${index}.filters.${fIdx}.field`)
+            const op = watch(`actions.${index}.filters.${fIdx}.op`)
             const showValue = op !== 'isempty' && op !== 'isnotempty'
 
             return (
               <div key={field.id} className="flex gap-1.5 items-center mb-1.5">
                 <Select
                   value={fieldAlias ?? ''}
-                  onValueChange={(v) => setValue(`actions.${index}.filters.${fIdx}.field` as any, v)}
+                  onValueChange={(v) => setValue(`actions.${index}.filters.${fIdx}.field`, v)}
                 >
                   <SelectTrigger size="sm" className="h-7 text-xs flex-1">
                     <SelectValue placeholder={t('automations.editor.conditionField')} />
@@ -289,7 +290,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
 
                 <Select
                   value={op ?? 'eq'}
-                  onValueChange={(v) => setValue(`actions.${index}.filters.${fIdx}.op` as any, v)}
+                  onValueChange={(v) => setValue(`actions.${index}.filters.${fIdx}.op`, v as TriggerCondition['op'])}
                 >
                   <SelectTrigger size="sm" className="h-7 text-xs w-28">
                     <SelectValue />
@@ -303,7 +304,7 @@ export function SetVariableForm({ index, triggerSeedSlug }: SetVariableFormProps
 
                 {showValue && (
                   <Input
-                    {...register(`actions.${index}.filters.${fIdx}.value` as any)}
+                    {...register(`actions.${index}.filters.${fIdx}.value`)}
                     placeholder="{{this.field}}"
                     className="h-7 text-xs flex-1 font-mono"
                   />

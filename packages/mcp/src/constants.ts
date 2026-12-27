@@ -20,7 +20,6 @@ export const MCP_OAUTH_SCOPES = [
 export const MCP_OAUTH_SCOPE: string = MCP_OAUTH_SCOPES.join(' ')
 /** Scopes that trigger a one-time grant reset when missing from a cached grant (e.g. pre-2.0 or pre-automations grants). */
 export const MCP_CONSENT_MARKER_SCOPES: readonly OAuthScope[] = ['agent:read', 'automations:read']
-export const MCP_V2_MARKER_SCOPE: OAuthScope = 'agent:read'
 /** Dashboard address of "Pending agent actions" (sprint 05b), relative to the auth origin. */
 export const PENDING_ACTIONS_PATH = '/admin/?settings=connected-apps&section=agent-actions'
 

@@ -29,7 +29,7 @@ You are assisting with the Beech CMS codebase. You MUST strictly adhere to the f
 - **Drafts**: Uses a Mirror Table strategy (`content_{slug}_drafts`).
   - **CONSTRAINT**: Live tables (`content_{slug}`) are NEVER modified by draft endpoints. Promotion is an atomic `INSERT ... SELECT`.
 - **Time & Identifiers**: 
-  - **CONSTRAINT**: NEVER use `Date.now()` or `crypto.randomUUID()` directly in repositories or services. Always use constructor-injected `IClock` and `IIdGenerator` for deterministic testing.
+  - **CONSTRAINT**: NEVER use `Date.now()` or `crypto.randomUUID()` directly in repositories or services. Always use constructor-injected `IClock` and `IIdGenerator` for deterministic testing. `pnpm lint:determinism` (pre-commit and CI) rejects both in `apps/api/src` and `packages/core/src`.
 - **Side Effects (Automations)**:
   - **CONSTRAINT**: Handlers MUST NOT perform synchronous side-effects (e.g. emails, webhooks). Trigger them asynchronously via `c.get('automationRunner').run()` wrapped in `c.get('scheduler').waitUntil()`.
 - **Schema Management**: Seeds are DB-resident. Schema mutations (DDL) are calculated by `planSeedDdl` and applied via `ISchemaMutator`.

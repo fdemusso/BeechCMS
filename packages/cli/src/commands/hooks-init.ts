@@ -42,7 +42,7 @@ export const hooks: BeechHooks = {
 }
 `
 
-export type HooksInitAction = 'create' | 'update' | 'unchanged' | 'skip'
+type HooksInitAction = 'create' | 'update' | 'unchanged' | 'skip'
 
 export interface HooksInitFile {
   path: string

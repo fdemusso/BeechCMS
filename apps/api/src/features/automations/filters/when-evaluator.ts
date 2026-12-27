@@ -24,8 +24,8 @@ function evalGroup(group: WhenGroup, context: ResolvedContext): boolean {
 
   for (const child of group.children) {
     const r = evaluateWhen(child, context)
-    if (group.op === 'AND' && !r) return group.negate ? true : false
-    if (group.op === 'OR' && r)  return group.negate ? false : true
+    if (group.op === 'AND' && !r) return Boolean(group.negate)
+    if (group.op === 'OR' && r)  return !group.negate
   }
 
   const combined = group.op === 'AND'
