@@ -194,7 +194,11 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
         return null
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key', 'X-Setup-Token'],
+      // Every non-safelisted header the client packages and the Dashboard send: a browser drops the request otherwise.
+      allowHeaders: [
+        'Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key', 'X-Setup-Token',
+        'X-Time-Trap', 'If-Match', 'If-None-Match',
+      ],
       credentials: true,
     })(context, next)
   })

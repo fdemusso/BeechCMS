@@ -19,23 +19,11 @@ A submission is saved as a draft, so unmoderated input does not reach the public
 
 Anonymous submissions can write `public` and `confidential` Branches. Classify personal data as `confidential` to store it encrypted: see [Protect fields with policies](/build/field-policies).
 
-## Serve the API from the page's origin
+## Allow the origin of your site
 
-In 0.13.2, the form components send the timing token in an `x-time-trap` header that the Worker's CORS rules do not allow. A browser therefore blocks the submission when the page and the API are on different origins. Serve `/api` from the same origin as the page.
+If your site and the Worker are on different origins, add the site's origin to `CORS_ORIGINS` in the Worker's `wrangler.jsonc`, separated by commas, and deploy it. In development, any `localhost` origin is allowed.
 
-With Vite, proxy it in `vite.config.ts`:
-
-```typescript
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    proxy: { '/api': 'http://localhost:8789' },
-  },
-})
-```
+The Worker must run 0.13.3 or later: earlier versions do not accept the `x-time-trap` header that the form components send, and the browser blocks the submission.
 
 ## Render the form
 
@@ -54,7 +42,7 @@ export function ContactForm() {
   return (
     <BeechForm
       seed="contact"
-      baseUrl={window.location.origin}
+      baseUrl="http://localhost:8789"
       locale="en"
       onSuccess={({ id }) => console.log('created', id)}
     />
@@ -62,7 +50,7 @@ export function ContactForm() {
 }
 ```
 
-`baseUrl` is required: without it, the component does not load the Seed. `locale` defaults to Italian. The component reads `window`, so render it in the browser only.
+`baseUrl` is the address of the Worker. It is required: without it, the component does not load the Seed. `locale` defaults to Italian.
 
 The package ships no stylesheet. Style the `beech-*` class names yourself. For your own markup, use the `useBeechForm` hook: see the [forms-react reference](/reference/forms-react).
 
@@ -78,11 +66,11 @@ The CLI can write a standalone component for React, Vue, Svelte or plain JavaScr
 npx @beechcms/cli forms --framework react --seed contact --mode headless
 ```
 
-`--mode` is `styled` or `headless`. The file is written to `src/components/`. It has fixed `name`, `email` and `message` inputs, so edit them to match your Seed. The React version also needs a `baseUrl` prop outside Next.js, because its default reads `process.env`. It sends the same header, so the origin rule above applies.
+`--mode` is `styled` or `headless`. The file is written to `src/components/`. It has fixed `name`, `email` and `message` inputs, so edit them to match your Seed. The React version also needs a `baseUrl` prop outside Next.js, because its default reads `process.env`. The origin rule above applies to it too.
 
 ## Post from your own code
 
-If the page must stay on another origin, send the token in the body instead of the header, and add the page's origin to `CORS_ORIGINS` on the Worker:
+You can also send the token in the body, as `_timeTrapToken`:
 
 ```typescript
 const api = 'https://cms.example.com/api/v1/public'
