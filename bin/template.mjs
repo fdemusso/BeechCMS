@@ -7,6 +7,9 @@ import { randomBytes } from 'node:crypto'
 export const DEV_PUBLISHABLE_KEY = 'beech_pk_dev'
 export const DEV_SECRET_KEY = 'beech_sk_dev'
 
+/** Where `npm run dev` serves the API and the Dashboard. */
+const LOCAL_ORIGIN = 'http://localhost:8789'
+
 /** Secrets the worker reads in production. `.dev.vars` holds their local values; the order is the order the scaffolder prints. */
 export const PRODUCTION_SECRETS = ['JWT_SECRET', 'BEECH_SECRET_KEY', 'PUBLIC_TIME_TRAP_SECRET', 'PRIVACY_MASTER_KEY', 'MFA_ENCRYPTION_KEY']
 
@@ -50,7 +53,7 @@ export function buildPackageJson(name, d1Name, versions) {
 }
 
 /**
- * @param {{ name: string, d1Name: string, d1Id: string, r2Bucket: string, queueName: string, corsOrigins: string, appUrl?: string }} cfg
+ * @param {{ name: string, d1Name: string, d1Id: string, r2Bucket: string, queueName: string, appUrl?: string }} cfg
  */
 export function buildWranglerJsonc(cfg) {
   return `{
@@ -61,9 +64,11 @@ export function buildWranglerJsonc(cfg) {
 
   "vars": {
     "ENV": "development",
-    "CORS_ORIGINS": "${cfg.corsOrigins}",
-    "BEECH_PUBLISHABLE_KEY": "${DEV_PUBLISHABLE_KEY}",
-    "APP_URL": "${cfg.appUrl || 'http://localhost:5173'}"
+    // Origins of your websites, separated by commas. Any localhost origin is allowed in development.
+    "CORS_ORIGINS": "",
+    // Public address of the project, for the links in emails. Unset, they use the origin of the request.
+    ${cfg.appUrl ? `"APP_URL": "${cfg.appUrl}",` : '// "APP_URL": "https://cms.example.com",'}
+    "BEECH_PUBLISHABLE_KEY": "${DEV_PUBLISHABLE_KEY}"
   },
 
   "assets": {
@@ -105,7 +110,7 @@ export function buildWranglerJsonc(cfg) {
 }
 
 /**
- * @param {null | { r2AccessKey: string, r2SecretKey: string, r2Endpoint: string, r2Bucket: string }} cloudflare
+ * @param {null | { r2AccessKey: string, r2SecretKey: string, r2Endpoint: string, r2Bucket: string, appUrl?: string }} cloudflare
  */
 export function buildDevVars(cloudflare) {
   const PRIVACY_KEY_LINES = `# Master key for protected fields (AES-GCM + blind index). Do NOT change once data is stored.\nPRIVACY_MASTER_KEY=${randomBytes(32).toString('hex')}`
@@ -129,6 +134,11 @@ export function buildDevVars(cloudflare) {
   if (cloudflare) {
     return [
       SECRET_LINES,
+      ...(cloudflare.appUrl ? [
+        '# Overrides the production APP_URL of wrangler.jsonc, so that links open this project.',
+        `APP_URL=${LOCAL_ORIGIN}`,
+        '',
+      ] : []),
       `# Cloudflare R2 S3 credentials (required for direct client upload via Presigned URLs)`,
       `# Guide: https://developers.cloudflare.com/r2/api/s3/tokens/`,
       `R2_ACCESS_KEY_ID=${cloudflare.r2AccessKey}`,

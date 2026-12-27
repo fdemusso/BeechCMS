@@ -61,7 +61,7 @@ Cause: `JWT_SECRET` is shorter than 32 bytes. Set a longer value in `.dev.vars` 
 | `401 Invalid credentials` | Wrong email or password, or a deactivated account. | Reset the password, or ask an administrator to reactivate the account. |
 | **Too many sign-in attempts. Wait up to 15 minutes, or choose "Forgot your password?" to sign in now.** | 10 password checks for one account within 15 minutes. | Wait, or reset the password, which clears the count. |
 | **Two-factor sign-in is unavailable right now.** (`503`) | `MFA_ENCRYPTION_KEY` is missing or is not the key the user enrolled with. | Restore the original key. See [Lost or changed key](/manage/two-factor-authentication#lost-or-changed-key). |
-| Reset link opens nothing on your machine | `APP_URL` is `http://localhost:5173`. | Add `APP_URL=http://localhost:8789` to `.dev.vars`. |
+| Reset link opens nothing on your machine | `APP_URL` is `http://localhost:5173`, as in projects created before 0.13.3, or your production address. | Add `APP_URL=http://localhost:8789` to `.dev.vars`. |
 | `503 Service not available` on password reset | No email provider. | [Configure email](/build/configure-email). |
 
 ## Uploads

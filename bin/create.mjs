@@ -142,7 +142,7 @@ async function askCloudflareConfig(name) {
   if (p.isCancel(r2SecretKey)) return null
 
   const appUrl = await p.text({
-    message: 'Production dashboard URL (for CORS)',
+    message: 'Production dashboard URL (for links in emails)',
     placeholder: `https://cms.${name}.com`,
     hint: 'Leave empty to configure later in wrangler.jsonc',
   })
@@ -220,11 +220,6 @@ async function main() {
     )
   }
 
-  const corsOrigins = cloudflare
-    ? ['http://localhost:5173', 'http://localhost:5174', cloudflare.appUrl]
-        .filter(Boolean).join(',')
-    : 'http://localhost:5173,http://localhost:5174'
-
   const d1Name = cloudflare?.d1Name ?? `${name}-db`
   const versions = await loadTemplateVersions()
 
@@ -243,7 +238,6 @@ async function main() {
     d1Id: cloudflare?.d1Id ?? 'FILL_IN_YOUR_D1_DATABASE_ID',
     r2Bucket: cloudflare?.r2Bucket ?? `${name}-media`,
     queueName: cloudflare?.queueName ?? `${name}-jobs`,
-    corsOrigins,
     appUrl: cloudflare?.appUrl ?? '',
   }))
   writeFile(join(targetDir, '.dev.vars'), buildDevVars(cloudflare))

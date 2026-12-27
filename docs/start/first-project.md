@@ -184,7 +184,7 @@ $env:BEECH_API_URL = 'https://my-app-api.example.workers.dev'; node read.mjs
 
 Replace the address with the one `beech deploy` printed.
 
-Last, set `APP_URL` in `wrangler.jsonc` to that address and run `npm run deploy` again. BeechCMS builds the links in password reset and invitation emails from it.
+Last, set `APP_URL` in the `vars` of `wrangler.jsonc` to that address and run `npm run deploy` again. BeechCMS builds the links in password reset and invitation emails from it.
 
 ## Next steps
 

@@ -12,25 +12,19 @@ You need Node 22.19 or later, a project created with `npx @beechcms/cms`, and an
 
 ## Setup
 
-1. Add this line to `.dev.vars`. The template sets `APP_URL` to `http://localhost:5173`, where nothing listens in your project, so the consent screen would not open:
-
-   ```ini
-   APP_URL=http://localhost:8789
-   ```
-
-2. Start the project:
+1. Start the project:
 
    ```bash
    npm run dev
    ```
 
-3. In a second terminal, from the project root, run:
+2. In a second terminal, from the project root, run:
 
    ```bash
    npx beech agent setup
    ```
 
-4. Restart your agent so that it loads the new MCP server.
+3. Restart your agent so that it loads the new MCP server.
 
 The command writes these files. It leaves a file of yours that differs untouched unless you pass `--force`:
 
@@ -98,7 +92,7 @@ Every intent creation, approval and rejection is recorded in the activity log.
 
 | Symptom | Fix |
 | :--- | :--- |
-| The consent page points at port 5173 and does not load | Set `APP_URL=http://localhost:8789` in `.dev.vars` and restart `npm run dev` |
+| The consent page points at port 5173 and does not load | A project created before 0.13.3 sets that address. Add `APP_URL=http://localhost:8789` to `.dev.vars` and restart `npm run dev` |
 | `ECONNREFUSED` | Run `npm run dev` |
 | `403 insufficient_scope` | Revoke the client under **Connected apps** and consent again, with a role that covers the scope |
 | `intent_expired` | Run the script again to create a new intent |
