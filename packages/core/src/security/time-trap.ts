@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { SystemClock, type IClock } from '../common/clock.js'
+import type { IClock } from '../common/clock.js'
 
 async function getHmacKey(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey(
@@ -15,8 +15,8 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 
 export async function generateTimeTrapToken(
   secret: string,
-  timestampSeconds?: number,
-  clock: IClock = SystemClock
+  clock: IClock,
+  timestampSeconds?: number
 ): Promise<string> {
   const t0 = timestampSeconds ?? clock.nowSeconds()
   const payload = `t0_${t0}`
@@ -29,9 +29,9 @@ export async function generateTimeTrapToken(
 export async function verifyTimeTrapToken(
   token: string,
   secret: string,
+  clock: IClock,
   minDeltaSeconds: number = 1.5,
-  maxAgeSeconds: number = 3600,
-  clock: IClock = SystemClock
+  maxAgeSeconds: number = 3600
 ): Promise<{ valid: boolean; reason?: string; elapsedSeconds?: number }> {
   if (!token || typeof token !== 'string') {
     return { valid: false, reason: 'Missing or invalid token format' }

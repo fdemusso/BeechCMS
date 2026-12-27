@@ -66,7 +66,7 @@ describe('public slice — Time-Trap signing key (real D1)', () => {
 
   describe('POST /api/v1/public/:seed/add', () => {
     it('answers 503 and persists nothing for a token forged with the repo-published key while the secret is unset', async () => {
-      const forged = await generateTimeTrapToken(REPO_PUBLISHED_SECRET, Math.floor(Date.now() / 1000) - 2)
+      const forged = await generateTimeTrapToken(REPO_PUBLISHED_SECRET, harness.clock, harness.clock.nowSeconds() - 2)
 
       const response = await anonymous.post('/api/v1/public/public_form/add', { data: { title: 'Bot' }, _timeTrapToken: forged })
 
@@ -79,7 +79,7 @@ describe('public slice — Time-Trap signing key (real D1)', () => {
 
     it('rejects a token forged with the repo-published key with 422 when the operator secret is configured', async () => {
       harness.env.PUBLIC_TIME_TRAP_SECRET = OPERATOR_SECRET
-      const forged = await generateTimeTrapToken(REPO_PUBLISHED_SECRET, Math.floor(Date.now() / 1000) - 2)
+      const forged = await generateTimeTrapToken(REPO_PUBLISHED_SECRET, harness.clock, harness.clock.nowSeconds() - 2)
 
       const response = await anonymous.post('/api/v1/public/public_form/add', { data: { title: 'Bot' }, _timeTrapToken: forged })
 

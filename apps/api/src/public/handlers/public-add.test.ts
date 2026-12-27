@@ -11,6 +11,10 @@ import { StaticContentRepository } from '../../../test/mocks/static-content.repo
 import { StaticIdempotencyRepository } from '../../../test/mocks/static-idempotency.repository'
 import { StaticAutomationRepository } from '../../../test/mocks/static-automation.repository'
 import { TEST_SEEDS, TEST_ENV, TEST_PUBLISHABLE_KEY, TEST_SECRET_KEY, TEST_TIME_TRAP_SECRET } from '../../../test/fixtures'
+import { FixedClock } from '@beechcms/testing'
+
+// Frozen: token age is decided by the t0 each test stamps, never by how fast the machine is.
+const clock = new FixedClock(Date.UTC(2026, 0, 1))
 
 describe('publicAddHandler Quarantine & Security Integration', () => {
   let app: ReturnType<typeof createBeechApp>
@@ -38,6 +42,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
     }
 
     app = createBeechApp({
+      authProviders: { clock },
       seeds: TEST_SEEDS,
       repository: repo,
       idempotencyRepository: idempotencyRepo,
@@ -56,6 +61,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
     const del = vi.fn().mockResolvedValue(undefined)
 
     const customApp = createBeechApp({
+      authProviders: { clock },
       seeds: TEST_SEEDS,
       repository: new StaticContentRepository(TEST_SEEDS),
       idempotencyRepository: new StaticIdempotencyRepository(),
@@ -65,8 +71,8 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       scheduler: { waitUntil: (p: Promise<unknown>) => { pending.push(p) } },
     })
 
-    const t0 = Math.floor(Date.now() / 1000) - 2
-    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+    const t0 = clock.nowSeconds() - 2
+    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
     const res = await customApp.request('/api/v1/public/posts/add', {
       method: 'POST',
@@ -96,7 +102,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
 
   it('a seed with no public flag answers the same 404 seed-not-found as an unknown seed and stores nothing', async () => {
     const repository = new StaticContentRepository(TEST_SEEDS)
-    const privateApp = createBeechApp({ seeds: TEST_SEEDS, repository })
+    const privateApp = createBeechApp({ authProviders: { clock }, seeds: TEST_SEEDS, repository })
     const privateSeed = TEST_SEEDS.find((seed) => seed.slug === 'documentation')!
     const post = (slug: string) => privateApp.request(`/api/v1/public/${slug}/add`, {
       method: 'POST',
@@ -138,6 +144,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
         run: vi.fn().mockResolvedValue({ success: true }),
       }
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository: new StaticContentRepository([leadsSeed]),
         idempotencyRepository: new StaticIdempotencyRepository(),
@@ -145,8 +152,8 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
         automationRunner: mockAutomationRunner as any,
       })
 
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       const res = await testApp.request('/api/v1/public/leads/add', {
         method: 'POST',
@@ -183,14 +190,15 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
 
     it('rejects internal and restricted fields with HTTP 422 Problem Details', async () => {
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository: new StaticContentRepository([leadsSeed]),
         idempotencyRepository: new StaticIdempotencyRepository(),
         automationRepository: new StaticAutomationRepository(),
       })
 
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       const res = await testApp.request('/api/v1/public/leads/add', {
         method: 'POST',
@@ -217,14 +225,15 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
 
     it('rejects explicit public: false fields with HTTP 422 Problem Details', async () => {
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository: new StaticContentRepository([leadsSeed]),
         idempotencyRepository: new StaticIdempotencyRepository(),
         automationRepository: new StaticAutomationRepository(),
       })
 
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
 
       const res = await testApp.request('/api/v1/public/leads/add', {
         method: 'POST',
@@ -249,6 +258,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
 
     it('allows authenticated write with X-API-Key to bypass Time-Trap and return enriched single payload', async () => {
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository: new StaticContentRepository([leadsSeed]),
         idempotencyRepository: new StaticIdempotencyRepository(),
@@ -279,6 +289,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
 
     it('rejects POST /add when an invalid X-API-Key is provided', async () => {
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository: new StaticContentRepository([leadsSeed]),
       })
@@ -303,6 +314,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
     it('rejects POST /add with 403 secret-key-required when the publishable key is sent', async () => {
       const repository = new StaticContentRepository([leadsSeed])
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: [leadsSeed],
         repository,
       })
@@ -338,6 +350,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       const pending: Promise<unknown>[] = []
       const notify = vi.spyOn(BackgroundNotificationService.prototype, 'notify').mockResolvedValue(undefined)
       const testApp = createBeechApp({
+        authProviders: { clock },
         seeds: TEST_SEEDS,
         repository: new StaticContentRepository(TEST_SEEDS),
         idempotencyRepository: new StaticIdempotencyRepository(),
@@ -413,6 +426,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       branches: [{ id: 'br_01', alias: 'title', label: 'Title', type: 'text' }],
     })
     const accessApp = () => createBeechApp({
+      authProviders: { clock },
       seeds: [...TEST_SEEDS, readOnlySeed],
       repository: new StaticContentRepository([...TEST_SEEDS, readOnlySeed]),
       idempotencyRepository: new StaticIdempotencyRepository(),
@@ -428,7 +442,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
     }
 
     it('answers an anonymous submission to a seed without allowPublicPost with 403 operation-not-allowed', async () => {
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 2)
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, clock.nowSeconds() - 2)
 
       const res = await post('/api/v1/public/catalog/add', {}, { data: { title: 'Nope' }, _timeTrapToken: token })
 
@@ -446,7 +460,7 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
     })
 
     it('stores an anonymous submission as draft and ignores a status in the body', async () => {
-      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 2)
+      const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, clock.nowSeconds() - 2)
 
       const res = await post('/api/v1/public/posts/add', {}, { data: { title: 'Anon post' }, _timeTrapToken: token, status: 'published' })
 

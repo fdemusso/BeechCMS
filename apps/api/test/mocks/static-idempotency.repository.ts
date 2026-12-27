@@ -8,13 +8,8 @@ export class StaticIdempotencyRepository implements IdempotencyRepository {
   private records = new Map<string, IdempotencyRecord>()
 
   async lookup(key: string): Promise<IdempotencyRecord | null> {
-    const record = this.records.get(key)
-    if (!record) return null
-    if (record.expiresAt < Math.floor(Date.now() / 1000)) {
-      this.records.delete(key)
-      return null
-    }
-    return record
+    // Like the D1 repository: expiry is the handler's decision, on the app's clock.
+    return this.records.get(key) ?? null
   }
 
   async store(record: IdempotencyRecord): Promise<void> {

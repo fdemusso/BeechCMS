@@ -113,7 +113,7 @@ describe('public slice — idempotent add (real D1)', () => {
     })
 
     it('replays the cached 201 when an anonymous retry resends its already consumed Time-Trap token', async () => {
-      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 2)
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 2)
       const anonymous = harness.anonymous()
       const headers = { 'Idempotency-Key': 'anonymous-lost-response-retry' }
       const first = await anonymous.post('/api/v1/public/public_json/add', { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers })
@@ -131,7 +131,7 @@ describe('public slice — idempotent add (real D1)', () => {
     })
 
     it('answers 422 time-trap-replayed when a consumed token is resent without a matching idempotent request', async () => {
-      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 3)
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 3)
       const anonymous = harness.anonymous()
       const first = await anonymous.post('/api/v1/public/public_json/add', { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers: { 'Idempotency-Key': 'first-key' } })
       expect(first.status).toBe(201) // precondition
@@ -146,7 +146,7 @@ describe('public slice — idempotent add (real D1)', () => {
     })
 
     it('answers 409 idempotency-key-conflict when a consumed token is resent with a different payload under the same key', async () => {
-      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 4)
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 4)
       const anonymous = harness.anonymous()
       const headers = { 'Idempotency-Key': 'changed-payload-key' }
       const first = await anonymous.post('/api/v1/public/public_json/add', { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers })

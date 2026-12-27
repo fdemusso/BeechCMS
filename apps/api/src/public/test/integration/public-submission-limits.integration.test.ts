@@ -55,8 +55,8 @@ describe('public slice — submission limits (real D1)', () => {
       .bind(MEDIA_KEY, 'contract.pdf', 'application/pdf', 16, CANONICAL_USERS.admin.id)
       .run()
     visitor = harness.anonymous()
-    // The time trap checks real time, not the harness clock, and refuses a token younger than 1.5 s.
-    token = await generateTimeTrapToken(TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 3)
+    // The time trap refuses a token younger than 1.5 s, and the harness clock only moves when told to.
+    token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 3)
   })
 
   async function countEntries(): Promise<number | undefined> {

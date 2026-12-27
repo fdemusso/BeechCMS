@@ -20,9 +20,13 @@ import {
   getSampleBufferForExtension,
   bufferToBase64,
 } from './fixtures/file-samples'
+import { FixedClock } from '@beechcms/testing'
 
 const FIXTURES_DIR = path.join(__dirname, 'fixtures', 'files')
 const SECRET = 'test-time-trap-secret-e2e-file-signatures'
+
+// Frozen: token age is decided by the t0 each test stamps, never by how fast the machine is.
+const clock = new FixedClock(Date.UTC(2026, 0, 1))
 
 describe('End-to-End File Signatures & Ingestion Pipeline', () => {
   let app: ReturnType<typeof createBeechApp>
@@ -56,6 +60,7 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
     timeTrapRepo = new StaticTimeTrapTokenRepository()
 
     app = createBeechApp({
+      authProviders: { clock },
       seeds: TEST_SEEDS,
       repository: repo,
       idempotencyRepository: idempotencyRepo,
@@ -84,8 +89,8 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
     it.each(supportedList)(
       'accepts authentic file for .%s (%s) and returns 201 Created',
       async (ext: string, def: FileTypeDefinition) => {
-        const t0 = Math.floor(Date.now() / 1000) - 2
-        const token = await generateTimeTrapToken(SECRET, t0)
+        const t0 = clock.nowSeconds() - 2
+        const token = await generateTimeTrapToken(SECRET, clock, t0)
 
         // Read the actual physical file from disk
         const filePath = path.join(FIXTURES_DIR, `sample.${ext}`)
@@ -127,8 +132,8 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
 
   describe('Security Rejection & Signature Mismatches', () => {
     it('rejects an executable script disguised with .pdf extension and application/pdf MIME', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const evilScriptBytes = new TextEncoder().encode('#!/bin/bash\nrm -rf /')
       const evilBase64 = bufferToBase64(evilScriptBytes)
@@ -162,8 +167,8 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
     })
 
     it('rejects a JPEG binary image declared as image/png (signature mismatch)', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       // Real JPEG sample declared as image/png
       const jpegBuffer = getSampleBufferForExtension('jpg')
@@ -198,8 +203,8 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
     })
 
     it('rejects SVG upload even if sent as attachment', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const svgBytes = new TextEncoder().encode('<svg><script>alert(1)</script></svg>')
       const svgBase64 = bufferToBase64(svgBytes)
@@ -233,8 +238,8 @@ describe('End-to-End File Signatures & Ingestion Pipeline', () => {
     })
 
     it('rejects 1-byte truncated attachment buffer', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const truncatedBytes = new Uint8Array([0x89])
       const truncatedBase64 = bufferToBase64(truncatedBytes)

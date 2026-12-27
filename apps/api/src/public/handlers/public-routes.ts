@@ -39,7 +39,7 @@ publicApp.get('/health', (c) => {
 publicApp.get('/timetrap/token', async (c) => {
   const secret = c.env.PUBLIC_TIME_TRAP_SECRET
   if (!secret) return timeTrapNotConfiguredProblem(c)
-  const token = await generateTimeTrapToken(secret)
+  const token = await generateTimeTrapToken(secret, c.get('clock'))
   return c.json({ token, minDeltaSeconds: 1.5 }, 200)
 })
 

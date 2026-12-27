@@ -37,7 +37,7 @@ describe('public slice — add status and access (real D1)', () => {
   let publishableClient: TestClient
 
   async function anonymousToken(): Promise<string> {
-    return generateTimeTrapToken(TIME_TRAP_SECRET, Math.floor(Date.now() / 1000) - 2)
+    return generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 2)
   }
 
   async function storedStatuses(table: string): Promise<string[]> {
