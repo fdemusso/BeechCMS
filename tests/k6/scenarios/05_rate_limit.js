@@ -41,6 +41,7 @@ export const options = {
     mfa_throttled_429: ['count>0'],
     mfa_guesses_checked: ['count<=5'],
     'checks{kind:mfa}': ['rate==1'],
+    'checks{kind:health}': ['rate==1'],
   },
 }
 
@@ -86,5 +87,5 @@ export function teardown({ challenge, secret }) {
   check(throttledUser, { 'right code refused while throttled': (r) => r.status === 429 }, { kind: 'mfa' })
 
   const res = http.get(`${BASE_URL}/api/v1/public/health`, { headers: { 'X-API-Key': PUBLISHABLE_KEY } })
-  check(res, { 'worker still healthy after the flood': (r) => r.status === 200 })
+  check(res, { 'worker still healthy after the flood': (r) => r.status === 200 }, { kind: 'health' })
 }

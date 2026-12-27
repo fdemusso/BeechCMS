@@ -31,6 +31,8 @@ and they are faked because deterministic time and deterministic auth expiry are 
 faking it reintroduces the ID-shape defect class this whole testing effort exists to kill. A suite that must
 assert WHICH id was minted passes `idGenerator: new RecordingIdGenerator()` to `createBeechApp`: it wraps the
 system generator and records its output. An invented or sequential id stays forbidden.
+A suite that calls background jobs directly may also stub the two transports with no deterministic local form,
+the queue (record what is enqueued) and the Workers AI binding, and says so in its header. D1 and R2 stay real.
 
 ---
 
