@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.1 — Unreleased
+## 0.13.1 — 2026-12-27
 
 Security release from an internal review of sign-in, permissions, the public API, files, webhooks and automations. Update as soon as you can, and apply migrations `0058` to `0060`.
 

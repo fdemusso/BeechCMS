@@ -263,7 +263,7 @@ Returns the authoritative schema for BeechCMS automation rules (`triggers`, `Whe
   - `seed` (string, optional): Seed slug to list existing automations for. Omit to inspect the rule schema and limits with zero API calls.
 - **Transport**: In-process schema reference; `GET /api/automations?seed=<slug>` (`automations:read`) when `seed` is set.
 - **Returns**: `{ schema }` or `{ seed, automations, schema }`.
-- **Errors**: `403 insufficient_scope` when `seed` is provided without `automations:read`.
+- **Errors**: when `seed` is provided, `403 insufficient_scope` without the `automations:read` scope, and `403 forbidden` if the account lacks `manage_automations` at `*`.
 
 ### Approval
 
