@@ -32,7 +32,7 @@ import { drainMediaPurges } from './shared/services/media/media-purge-drain'
 import { D1SystemStatsRepository } from './shared/db/repositories/system-stats.repository.d1'
 import { D1SiteSettingsRepository } from './shared/db/repositories/site-settings.repository.d1'
 import { R2DeletionLedger } from './shared/storage/deletion-ledger'
-import { semanticSearchHooks, semanticSearchJobs } from './features/search'
+import { semanticSearchHooks, semanticSearchJobs, drainSearchIndex } from './features/search'
 import { contentImportJobs } from './features/content/jobs/import-chunk.worker'
 import type { Env } from './types'
 
@@ -222,5 +222,11 @@ export default {
         console.error('[media-purge] drain failed; next cron tick retries', error)
       }
     })())
+
+    ctx.waitUntil(
+      drainSearchIndex(env, purgeQueue, SystemClock).catch((error) => {
+        console.error('[semantic-search] index drain failed; next cron tick retries', error)
+      }),
+    )
   },
 } satisfies ExportedHandler<Env>

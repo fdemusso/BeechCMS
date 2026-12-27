@@ -55,3 +55,9 @@ export const EMBED_RATE_LIMITER_KEY = 'publicApiRead' as const
 
 /** Max vector rows read from D1 per query while compiling a seed's R2 index. */
 export const VECTOR_COMPILE_PAGE_SIZE = 500 as const
+
+/** Seconds a compile message is held, so the writes of one burst share a compile. */
+export const INDEX_COALESCE_DELAY_SECONDS = 15
+
+/** Seconds a compile message is presumed in flight before the cron sends it again. */
+export const INDEX_CLAIM_LEASE_SECONDS = 120

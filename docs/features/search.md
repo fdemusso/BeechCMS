@@ -51,6 +51,10 @@ const base = 'https://your-api.beechcms.com/api/v1/public/search/index/posts';
 await searchClient.loadIndex(`${base}/manifest.json`, `${base}/vectors.bin`);
 ```
 
+### Index Freshness
+
+Publishing, editing, unpublishing and deleting update the index in the background. Writes are grouped: a burst of changes compiles the index once per 15-second window instead of once per entry, so the index normally follows a change within about 30 seconds. If a queue message is lost, the every-minute cron trigger compiles the index within about 3 minutes. The index routes are also cached for 5 minutes (`Cache-Control: max-age=300`). A worker without a queue binding compiles on every change.
+
 `loadIndex` accepts any two URLs, so you can also host copies of the two files on your own CDN. The `X-API-Key` header is sent there too.
 
 ### Client-Side Vector Indexing & Caching

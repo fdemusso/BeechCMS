@@ -20,11 +20,10 @@ const TEST_SEED: Seed = {
 
 describe('D1VectorRepository', () => {
   it('correctly serializes Float32Array into SQLite BLOB on saveVector', async () => {
-    const bindMock = vi.fn().mockReturnValue({
-      run: vi.fn().mockResolvedValue({ success: true, meta: { changes: 1 } }),
-    })
+    const bindMock = vi.fn().mockReturnValue({})
     const prepareMock = vi.fn().mockReturnValue({ bind: bindMock })
-    const mockDb = { prepare: prepareMock } as unknown as D1Database
+    const batchMock = vi.fn().mockResolvedValue([{}])
+    const mockDb = { prepare: prepareMock, batch: batchMock } as unknown as D1Database
 
     const repo = new D1VectorRepository(mockDb)
     const vector = new Float32Array([0.1, -0.25, 0.75, 1.5])
@@ -44,17 +43,18 @@ describe('D1VectorRepository', () => {
   })
 
   it('correctly deletes vector from table on deleteVector', async () => {
-    const runMock = vi.fn().mockResolvedValue({ success: true, meta: { changes: 1 } })
-    const bindMock = vi.fn().mockReturnValue({ run: runMock })
+    const statement = {}
+    const bindMock = vi.fn().mockReturnValue(statement)
     const prepareMock = vi.fn().mockReturnValue({ bind: bindMock })
-    const mockDb = { prepare: prepareMock } as unknown as D1Database
+    const batchMock = vi.fn().mockResolvedValue([{}])
+    const mockDb = { prepare: prepareMock, batch: batchMock } as unknown as D1Database
 
     const repo = new D1VectorRepository(mockDb)
     await repo.deleteVector(TEST_SEED, 'entry-123')
 
     expect(prepareMock).toHaveBeenCalledWith('DELETE FROM vector_articles WHERE entry_id = ?')
     expect(bindMock).toHaveBeenCalledWith('entry-123')
-    expect(runMock).toHaveBeenCalled()
+    expect(batchMock).toHaveBeenCalledWith([statement])
   })
 
   it('correctly deserializes SQLite BLOBs back into Float32Array on getAllVectors', async () => {
@@ -137,13 +137,13 @@ describe('D1VectorRepository', () => {
 
   it('deleteVector does not throw when table does not exist', async () => {
     const error = new Error('D1_ERROR: no such table: vector_articles: SQLITE_ERROR')
-    const runMock = vi.fn().mockRejectedValue(error)
-    const bindMock = vi.fn().mockReturnValue({ run: runMock })
+    const bindMock = vi.fn().mockReturnValue({})
     const prepareMock = vi.fn().mockReturnValue({ bind: bindMock })
-    const mockDb = { prepare: prepareMock } as unknown as D1Database
+    const batchMock = vi.fn().mockRejectedValue(error)
+    const mockDb = { prepare: prepareMock, batch: batchMock } as unknown as D1Database
 
     const repo = new D1VectorRepository(mockDb)
-    await expect(repo.deleteVector(TEST_SEED, 'entry-123')).resolves.toBeUndefined()
+    await expect(repo.deleteVector(TEST_SEED, 'entry-123')).resolves.toEqual([])
   })
 
   it('countVectors returns 0 when table does not exist', async () => {
@@ -170,24 +170,19 @@ describe('D1VectorRepository', () => {
   })
 
   it('saveVector creates table lazily if missing and succeeds on retry', async () => {
-    let callCount = 0
-    const runMock = vi.fn().mockImplementation(async () => {
-      callCount++
-      if (callCount === 1) {
-        throw new Error('D1_ERROR: no such table: vector_articles: SQLITE_ERROR')
-      }
-      return { success: true, meta: { changes: 1 } }
-    })
-    const bindMock = vi.fn().mockReturnValue({ run: runMock })
+    const batchMock = vi.fn()
+      .mockRejectedValueOnce(new Error('D1_ERROR: no such table: vector_articles: SQLITE_ERROR'))
+      .mockResolvedValue([{}])
+    const bindMock = vi.fn().mockReturnValue({})
     const prepareMock = vi.fn().mockReturnValue({ bind: bindMock })
     const execMock = vi.fn().mockResolvedValue(undefined)
-    const mockDb = { prepare: prepareMock, exec: execMock } as unknown as D1Database
+    const mockDb = { prepare: prepareMock, exec: execMock, batch: batchMock } as unknown as D1Database
 
     const repo = new D1VectorRepository(mockDb)
     const vector = new Float32Array([0.1, 0.2])
     await repo.saveVector(TEST_SEED, 'entry-123', vector)
 
     expect(execMock).toHaveBeenCalledWith(expect.stringContaining('CREATE TABLE IF NOT EXISTS vector_articles'))
-    expect(callCount).toBe(2)
+    expect(batchMock).toHaveBeenCalledTimes(2)
   })
 })

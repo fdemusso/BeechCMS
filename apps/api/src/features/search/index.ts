@@ -27,6 +27,7 @@ export {
   computeVectorJob,
   deleteVectorJob,
   updateR2ManifestJob,
+  drainSearchIndex,
   manifestKey,
   vectorsKey,
   type ComputeVectorPayload,

@@ -12,7 +12,7 @@
  *
  * Job names match the keys registered in {@link semanticSearchJobs}:
  * - `compute_vector`    – generate/refresh the embedding for a published entry.
- * - `update_r2_manifest` – recompile the R2 binary manifest after a deletion.
+ * - `delete_vector`     – remove the embedding of an unpublished or deleted entry.
  */
 
 /// <reference types="@cloudflare/workers-types" />
@@ -46,8 +46,8 @@ async function enqueueComputeVector(entryId: string, ctx: HookContext): Promise<
 }
 
 /**
- * Enqueues a `delete_vector` job to remove the vector from D1 and recompile
- * the R2 manifest asynchronously in the background.
+ * Enqueues a `delete_vector` job to remove the vector from D1 asynchronously in
+ * the background; the R2 index follows with the next compile.
  *
  * @param entryId - Unique identifier of the entry whose vector should be deleted.
  * @param ctx     - Hook execution context providing the queue service.
@@ -93,7 +93,7 @@ export const semanticSearchHooks: BeechHooks = {
    *
    * - **`published`**: Enqueue vector computation (create or refresh).
    * - **Any other status** (e.g. `draft`, `archived`): Enqueue `delete_vector` job
-   *   to remove the vector and recompile the R2 manifest in background.
+   *   to remove the vector in background.
    * - **`status` absent** (partial update): Enqueue vector computation only
    *   when an indexable branch field is present in the updated payload.
    *
@@ -126,7 +126,7 @@ export const semanticSearchHooks: BeechHooks = {
 
   /**
    * After an entry is deleted, enqueue a `delete_vector` job to remove its vector
-   * from D1 and recompile the R2 manifest in background.
+   * from D1 in background.
    *
    * @param entryId - Unique identifier of the deleted entry.
    * @param ctx     - Hook execution context.
