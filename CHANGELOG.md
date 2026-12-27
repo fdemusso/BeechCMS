@@ -30,6 +30,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Added
 
+- **Alt text in rich text** (#1187): the editor asks for the alt text of an image when you insert it, and **Edit alt text** changes it later. An image marked as decorative renders `alt=""`, and one without a text renders no `alt`. See [Rich text editor](/features/richtext-editor).
 - **Migrations at deploy** (#1179): `beech deploy` lists the pending migrations of the remote database and asks before it applies them. New projects have a `db:migrate:remote` script. See [Deploy a project](/build/deploy#deploy).
 - **Delayed jobs** (#696): `enqueue` accepts `{ delaySeconds }`. See [Business rules](/build/business-rules).
 - **Test seams** (#869, #1094): `createBeechApp` accepts an `idGenerator`, and the test harness client can run requests with an execution context, so tests reach the edge cache and background work. See [Testing](/testing).

@@ -40,6 +40,14 @@ If you render with TipTap instead, load extensions for everything the editor can
 
 Images you add in the editor are uploaded to storage at once, before you save. If you remove one or cancel, the editor deletes the uploads made in that session that the content no longer uses. See [Media engine](/features/media-engine).
 
+An image node carries its description in `attrs`:
+
+| `attrs` | Meaning | `renderRichText` |
+| --- | --- | --- |
+| `alt` with text | Described | `alt="…"` |
+| `decorative: true` | Adds no information | `alt=""` |
+| `alt` empty or `null` | Nobody described it | No `alt` attribute |
+
 ## Safety
 
 The Worker validates and sanitizes rich text on every write and refuses dangerous markup with `422`. Links are limited to the `http`, `https`, `mailto` and `tel` protocols. This protects what is stored; your frontend still has to escape anything it adds to the page itself.

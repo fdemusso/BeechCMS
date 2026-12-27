@@ -17,6 +17,21 @@ import StarterKit from '@tiptap/starter-kit'
 
 import { isRichtextEnvelopeV1 } from './richtext.js'
 
+/** Same rule as `renderRichText` in `@beechcms/client`: only `decorative` makes an empty `alt` intended. */
+const DescribedImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      alt: {
+        default: null,
+        renderHTML: ({ alt, decorative }: Record<string, unknown>) =>
+          decorative === true ? { alt: '' } : alt ? { alt } : {},
+      },
+      decorative: { default: false, rendered: false },
+    }
+  },
+})
+
 /**
  * Allinea l'output HTML allo schema TipTap usato dall'editor dashboard.
  * Mantieni sincronizzato con `apps/dashboard/src/features/richtext-editor/extensions/build-editor-extensions.ts`.
@@ -43,7 +58,7 @@ function createRichTextHtmlExtensions() {
     Color,
     TaskList,
     TaskItem,
-    Image.configure({
+    DescribedImage.configure({
       allowBase64: false,
     }),
     TextAlign.configure({

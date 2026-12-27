@@ -575,7 +575,20 @@
     "image": "Image",
     "insertImage": "Insérer une image",
     "selectImage": "Sélectionner une image",
-    "uploadImageDescription": "Téléversez une image depuis votre ordinateur"
+    "uploadImageDescription": "Téléversez une image depuis votre ordinateur",
+    "altText": "Texte alternatif",
+    "altTextHint": "Décrivez ce que montre l’image, pour les personnes qui ne peuvent pas la voir.",
+    "decorativeImage": "Image décorative",
+    "decorativeImageHint": "Elle n’apporte aucune information, les lecteurs d’écran l’ignorent donc.",
+    "editAltText": "Modifier le texte alternatif",
+    "imageLink": "Lien de l’image",
+    "uploadFromComputer": "Téléverser depuis votre ordinateur",
+    "continue": "Continuer",
+    "insert": "Insérer",
+    "viewImage": "Afficher l’image",
+    "downloadImage": "Télécharger l’image",
+    "copyImage": "Copier l’image",
+    "copyImageLink": "Copier le lien de l’image"
   },
   "settings": {
     "title": "Paramètres",
