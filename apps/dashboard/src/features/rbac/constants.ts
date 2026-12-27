@@ -16,7 +16,6 @@ export const RBAC_ERROR_CODES = {
   SYSTEM_ROLE_IMMUTABLE: 'system-role-immutable',
   LAST_GLOBAL_ADMIN: 'last-global-admin',
   UNKNOWN_SCOPE: 'unknown-scope',
-  EMAIL_UNAVAILABLE: 'email-unavailable',
   INVITATION_INVALID: 'invitation-invalid',
   INVITATION_REVOKED: 'invitation-revoked',
   INVITATION_ALREADY_USED: 'invitation-already-used',

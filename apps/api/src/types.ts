@@ -115,7 +115,7 @@ export interface Env {
   IMPORT_CHUNK_ROWS?: string
   /** API key for the Resend transactional email provider. */
   RESEND_API_KEY?: string
-  /** Generic email provider API key, used when `EMAIL_PROVIDER` is not Resend/SMTP-specific. */
+  /** Same as `RESEND_API_KEY`, and wins over it when both are set. */
   EMAIL_API_KEY?: string
   /** Public base URL of the dashboard app, used in outbound email links. */
   APP_URL?: string

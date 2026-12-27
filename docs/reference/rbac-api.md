@@ -36,7 +36,6 @@ OAuth tokens need `users:read` or `users:write`. Role changes, assignments, invi
 | `system-role-immutable` | `409` | System roles cannot change |
 | `last-global-admin` | `409` | No active global administrator would remain |
 | `unknown-scope` | `422` | The scope is neither `*` nor an active Seed |
-| `email-unavailable` | `409` | No email provider is configured |
 | `invitation-invalid` | `404` | Unknown, expired or used invitation |
 | `invitation-revoked` | `409` | The issuer can no longer grant this role |
 | `invitation-already-used` | `409` | An accepted invitation cannot be regenerated |
@@ -179,7 +178,7 @@ Response `204`. Errors: `not-found`, `last-global-admin`.
 
 ## Invitations
 
-An invitation emails a link that creates an account with a role already assigned. It lasts 72 hours, and one invitation per email is pending at a time. Creating one needs the same permissions as an assignment, and an [email provider](/reference/configuration).
+An invitation emails a link that creates an account with a role already assigned. It lasts 72 hours, and one invitation per email is pending at a time. Creating one needs the same permissions as an assignment.
 
 ### Invite
 
@@ -191,7 +190,7 @@ An invitation emails a link that creates an account with a role already assigned
 
 `locale` is `en` or `it` and selects the email language. Other values fall back to `en`.
 
-Response `201`: `{ "id", "email", "roleId", "scope", "expiresAt" }`. A Dashboard session also receives `inviteUrl`, and an OAuth token never does. Errors: `forbidden`, `escalation-refused`, `not-found`, `email-taken`, `email-unavailable`, `unknown-scope`, `validation-failed`.
+Response `201`: `{ "id", "email", "roleId", "scope", "expiresAt", "emailQueued" }`. `emailQueued` is `false` when no [email provider](/reference/configuration) is configured. `true` means that the message was handed over for sending, not that it arrived. A Dashboard session also receives `inviteUrl`, and an OAuth token never does. Errors: `forbidden`, `escalation-refused`, `not-found`, `email-taken`, `unknown-scope`, `validation-failed`.
 
 ### List invitations
 
@@ -201,7 +200,7 @@ Paged like accounts, newest first, limited to your scopes. Each entry carries `r
 
 ### Regenerate or revoke
 
-`POST /api/rbac/invitations/:invitationId/regenerate` sends a new link for a pending or expired invitation and restarts the 72 hours. Errors include `invitation-already-used` and `email-unavailable`.
+`POST /api/rbac/invitations/:invitationId/regenerate` sends a new link for a pending or expired invitation and restarts the 72 hours. The response is `{ "id", "expiresAt", "emailQueued" }`, with `inviteUrl` for a Dashboard session. Errors include `invitation-already-used`.
 
 `DELETE /api/rbac/invitations/:invitationId` revokes it and answers `204`.
 

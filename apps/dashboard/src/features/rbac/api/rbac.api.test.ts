@@ -171,7 +171,7 @@ describe("rbacApi", () => {
 
   describe("invitations", () => {
     it("createInvitation posts the payload with the email locale", async () => {
-      const issued = { id: "i1", email: "i@beech.local", roleId: "r1", scope: "*", expiresAt: 10, inviteUrl: "https://cms/admin/accept-invite?token=t" }
+      const issued = { id: "i1", email: "i@beech.local", roleId: "r1", scope: "*", expiresAt: 10, emailQueued: true, inviteUrl: "https://cms/admin/accept-invite?token=t" }
       fetchMock.mockResolvedValueOnce(json(201, issued))
 
       const result = await rbacApi.createInvitation({ email: "i@beech.local", roleId: "r1", scope: "*", locale: "it" })
@@ -184,7 +184,7 @@ describe("rbacApi", () => {
     })
 
     it("regenerateInvitation posts to the regenerate route and returns the new link", async () => {
-      fetchMock.mockResolvedValueOnce(json(200, { id: "i1", expiresAt: 20, inviteUrl: "https://cms/admin/accept-invite?token=n" }))
+      fetchMock.mockResolvedValueOnce(json(200, { id: "i1", expiresAt: 20, emailQueued: true, inviteUrl: "https://cms/admin/accept-invite?token=n" }))
 
       const result = await rbacApi.regenerateInvitation("i1")
 

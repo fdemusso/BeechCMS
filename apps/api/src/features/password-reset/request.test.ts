@@ -13,7 +13,8 @@ const { sendPasswordResetEmailMock } = vi.hoisted(() => ({
   sendPasswordResetEmailMock: vi.fn(),
 }))
 
-vi.mock('../../shared/email', () => ({
+vi.mock('../../shared/email', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   sendPasswordResetEmail: sendPasswordResetEmailMock,
   resolveEmailLocale: () => 'en',
 }))

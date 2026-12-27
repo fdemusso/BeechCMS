@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { rpc } from "@/lib/rpc"
-import type { AccountView, AssignmentView, InvitationView, RoleRecord } from "../types/rbac.types"
+import type { AccountView, AssignmentView, InvitationLink, InvitationView, RoleRecord } from "../types/rbac.types"
 import type {
   CreateAssignmentPayload, CreateInvitationPayload, CreateUserPayload, RoleBodyPayload,
 } from "../types/rbac.types"
@@ -82,12 +82,12 @@ export const rbacApi = {
       return { rows: invitations, nextOffset }
     }),
 
-  createInvitation: async (payload: CreateInvitationPayload): Promise<{ id: string; expiresAt: number; inviteUrl?: string }> => {
+  createInvitation: async (payload: CreateInvitationPayload): Promise<InvitationLink> => {
     const response = await rpc.api.rbac.invitations.$post({ json: payload })
     return response.json()
   },
 
-  regenerateInvitation: async (invitationId: string): Promise<{ id: string; expiresAt: number; inviteUrl?: string }> => {
+  regenerateInvitation: async (invitationId: string): Promise<InvitationLink> => {
     const response = await rpc.api.rbac.invitations[":invitationId"].regenerate.$post({ param: { invitationId } })
     return response.json()
   },

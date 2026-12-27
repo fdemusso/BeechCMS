@@ -39,4 +39,4 @@ Automation messages are not translated: they contain what you wrote in the templ
 
 ## Keys
 
-Reset, password and invitation messages use `RESEND_API_KEY`. The automation action uses `EMAIL_API_KEY` when it is set and `RESEND_API_KEY` otherwise, so setting only `EMAIL_API_KEY` leaves account emails without a key. The sender is `EMAIL_FROM`, which defaults to `Beech CMS <onboarding@resend.dev>`. All variables are in [Configuration](/reference/configuration).
+Every message uses `EMAIL_API_KEY` when it is set and `RESEND_API_KEY` otherwise. The sender is `EMAIL_FROM`, which defaults to `Beech CMS <onboarding@resend.dev>`. All variables are in [Configuration](/reference/configuration).

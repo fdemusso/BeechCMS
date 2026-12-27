@@ -7,7 +7,7 @@ import { logActivity, requestOrigin } from '../../shared/services/activity-log/l
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
-import { sendPasswordResetEmail, resolveEmailLocale } from '../../shared/email'
+import { sendPasswordResetEmail, resolveEmailLocale, resolveMailTransport } from '../../shared/email'
 import { sha256hex } from '@beechcms/core'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { checkDualKeyRateLimit, normalizeAccountKey } from '../../shared/utils/dual-key-rate-limiter'
@@ -90,21 +90,17 @@ export async function requestPasswordReset(
   const idGenerator = context.get('idGenerator')
   const nowTimestamp = context.get('clock').nowSeconds()
   const baseUrl = (env.APP_URL ?? new URL(req.url).origin).replace(/\/$/, '')
-  const smtpBaseUrl = env.SMTP_HOST
-    ? `http://${env.SMTP_HOST}:${env.SMTP_PORT ?? '8025'}`
-    : undefined
+  const transport = resolveMailTransport(env)
 
   const sendNotification = async (resetToken: string) => {
+    if (!transport) return
     try {
       await sendPasswordResetEmail({
         to: normalizedEmail,
         resetUrl: `${baseUrl}/admin/reset-password?token=${resetToken}`,
         locale: emailLocale,
-        apiKey: env.RESEND_API_KEY ?? '',
-        from: env.EMAIL_FROM,
         isDev: env.ENV !== 'production',
-        provider: env.EMAIL_PROVIDER as 'smtp' | 'resend' | undefined,
-        smtpBaseUrl,
+        ...transport,
       })
     } catch (error) {
       if (env.ENV !== 'production') {

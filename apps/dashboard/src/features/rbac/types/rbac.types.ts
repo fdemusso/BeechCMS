@@ -20,6 +20,14 @@ export type AssignmentView = InferResponseType<Rbac["users"][":userId"]["assignm
 
 export type InvitationView = InferResponseType<Rbac["invitations"]["$get"]>["invitations"][number]
 
+/** What issuing or regenerating an invitation answers. `emailQueued` is false when the instance has no email provider. */
+export interface InvitationLink {
+  id: string
+  expiresAt: number
+  emailQueued: boolean
+  inviteUrl?: string
+}
+
 export type CreateUserPayload = InferRequestType<Rbac["users"]["$post"]>["json"]
 
 /** `permissions` has at least one entry: the server rejects an empty array (422). */

@@ -29,7 +29,6 @@ export const RBAC_ERRORS = {
   /** Scope is neither `'*'` nor the slug of an active seed. */
   UNKNOWN_SCOPE: 'unknown-scope',
   /** Email service is not configured, so no invitation can be delivered. */
-  EMAIL_UNAVAILABLE: 'email-unavailable',
   /** Token is unknown, expired or already redeemed (deliberately indistinguishable). */
   INVITATION_INVALID: 'invitation-invalid',
   /** The issuer no longer holds the authority the invitation would grant. */
