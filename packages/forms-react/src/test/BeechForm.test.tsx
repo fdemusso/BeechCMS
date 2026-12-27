@@ -39,7 +39,7 @@ describe('BeechForm Component', () => {
   })
 
   it('renders all schema fields and labels correctly with ARIA attributes', () => {
-    render(<BeechForm seed={testSchema} />)
+    render(<BeechForm seed={testSchema} locale="it" />)
 
     expect(screen.getByLabelText(/Nome Completo/i)).toBeDefined()
     expect(screen.getByLabelText(/Indirizzo Email/i)).toBeDefined()
@@ -53,7 +53,7 @@ describe('BeechForm Component', () => {
   })
 
   it('hides and shows conditional fields based on selection', () => {
-    render(<BeechForm seed={testSchema} />)
+    render(<BeechForm seed={testSchema} locale="it" />)
 
     // Initially orderNumber should not be in document
     expect(screen.queryByLabelText(/Numero Ordine/i)).toBeNull()
@@ -101,6 +101,7 @@ describe('BeechForm Component', () => {
     render(
       <BeechForm
         seed={testSchema}
+        locale="it"
         baseUrl="https://api.example.com"
         disableAntiBot={true}
       />
@@ -122,6 +123,14 @@ describe('BeechForm — loading state and accessibility', () => {
     window.localStorage.clear()
     window.sessionStorage.clear()
     vi.restoreAllMocks()
+  })
+
+  it.each([['en', 'Select…'], ['it', 'Seleziona…']] as const)('a select without a placeholder uses the %s text', (locale, text) => {
+    const schema: FormSeedSchema = { slug: 'plain-select', branches: [{ alias: 'plan', label: 'Plan', type: 'select', options: [{ label: 'Free', value: 'free' }] }] }
+
+    render(<BeechForm seed={schema} locale={locale} disableAntiBot />)
+
+    expect((screen.getByLabelText('Plan') as HTMLSelectElement).options[0].text).toBe(text)
   })
 
   it('the schema loading state is a status region in the form locale', () => {

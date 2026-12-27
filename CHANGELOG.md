@@ -14,6 +14,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Breaking changes
 
+- `@beechcms/forms-react` uses English when `locale` is not set. The default was Italian: pass `locale="it"` to keep it (#1183).
 - `beech forms --yes` and `beech forms --json` need `--seed <slug>`. The default was `clienti`, a content type of the demo data (#1184).
 - `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
 - `/api/content/import_jobs` answers `404`. Read an import with `GET /api/content/import-jobs/:id`.
@@ -34,6 +35,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Forms for React** (#1183): `@beechcms/forms-react/styles.css` is published. An `includeFields` or `excludeFields` array written inline no longer loads the schema without end, and the empty option of a select follows `locale`.
 - **Email key** (#1182): password reset and invitations also read `EMAIL_API_KEY`, which wins over `RESEND_API_KEY` as it already did for automations. If you set both, check that the first one is valid. The invitation routes answer `emailQueued`, and the Dashboard asks you to copy the link when no email was sent.
 - **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive. Automations created earlier with `enabled: false` are still on: turn them off.
 - **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).

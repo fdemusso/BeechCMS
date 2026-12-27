@@ -18,7 +18,15 @@ type: reference
 - For a page on another origin, list that origin in `CORS_ORIGINS` and run the Worker on 0.13.3 or later. Earlier versions refuse the `x-time-trap` header that the hook sends.
 - Files are not stored. The API checks each attachment and then discards it; the file field keeps the filename.
 - There is no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
-- The package ships no stylesheet. Style the `beech-*` class names yourself.
+- Versions up to 1.5.2 have no stylesheet, default to Italian, and load the schema without end when an `includeFields` or `excludeFields` array is written inline.
+
+## Stylesheet
+
+```typescript
+import '@beechcms/forms-react/styles.css'
+```
+
+Styles the `beech-*` class names of the components. Override the `--beech-*` custom properties, such as `--beech-primary` and `--beech-radius`, to match your site.
 
 ## `<BeechForm />`
 
@@ -35,16 +43,14 @@ Renders a `<form>` with the honeypot, the notices and one [`FormField`](#formfie
 
 ```tsx
 import { BeechForm } from '@beechcms/forms-react'
-
-const HIDDEN = ['seo']
+import '@beechcms/forms-react/styles.css'
 
 export function ContactForm() {
   return (
     <BeechForm
       seed="contacts"
       baseUrl="https://cms.example.com"
-      locale="en"
-      excludeFields={HIDDEN}
+      excludeFields={['seo']}
     />
   )
 }
@@ -65,7 +71,6 @@ export function NameForm() {
   const form = useBeechForm<{ name: string }>({
     seed: 'contacts',
     baseUrl: 'https://cms.example.com',
-    locale: 'en',
   })
 
   if (form.isSuccess) return <p>{form.translations.successMessage}</p>
@@ -89,7 +94,7 @@ export function NameForm() {
 | `seed` | `string \| FormSeedSchema` | Required | Seed slug, or a schema you write |
 | `baseUrl` | `string` | `''` | Origin of the Worker |
 | `apiKey` | `string` | `''` | Sent as `X-API-Key`. Leave it unset in a browser: a submission with the publishable key is refused with `403`, and the secret key must not reach a browser |
-| `locale` | `'it' \| 'en'` | `'it'` | Language of the built-in texts |
+| `locale` | `'it' \| 'en'` | `'en'` | Language of the built-in texts |
 | `translations` | `Partial<FormTranslations>` | | Overrides single texts |
 | `initialValues` | `Partial<TValues>` | `{}` | Starting values |
 | `disableDraft` | `boolean` | `false` | Turns off the [local draft](#local-drafts) |
@@ -103,7 +108,7 @@ export function NameForm() {
 | `onError` | `(error: { status: number; message: string; details?: unknown }) => void` | | After a refused submission. `status` is `0` for network errors |
 | `clock` | `{ now(): number }` | `Date.now` | Time source, for tests |
 
-Declare the `includeFields` and `excludeFields` arrays outside the component. An array written inline is new on every render and makes the hook load the schema again without end. Both options are ignored when `seed` is an object.
+`includeFields` and `excludeFields` are ignored when `seed` is an object.
 
 ### Return value
 
@@ -210,7 +215,7 @@ clearFormDraft('contacts')
 | `fetchTimeTrapToken` | `(baseUrl, fetch?) => Promise<{ token, timestamp } \| null>` | `null` on any failure |
 | `verifyClientMagicBytes` | `(bytes: Uint8Array, declaredMime) => ClientMagicBytesResult` | `{ valid, error? }` |
 | `fileToAttachment` | `(file: File) => Promise<{ attachment, error? }>` | `{ filename, mimeType, data }` with base64 `data` |
-| `getTranslations` | `(locale?, custom?) => FormTranslations` | Default locale `it` |
+| `getTranslations` | `(locale?, custom?) => FormTranslations` | Default locale `en` |
 | `translationsEN`, `translationsIT` | `FormTranslations` | Built-in texts |
 | `DEFAULT_HONEYPOT_NAME` | `'fax_number'` | |
 | `HONEYPOT_DECOYS` | `readonly string[]` | Names the API treats as honeypots |

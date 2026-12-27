@@ -73,6 +73,8 @@ export interface FormTranslations {
   successMessage: string
   errorTitle: string
   genericErrorMessage: string
+  /** First option of a select without a placeholder of its own. */
+  selectPlaceholder: string
   requiredField: string
   invalidEmail: string
   invalidNumber: string

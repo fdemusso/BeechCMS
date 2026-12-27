@@ -36,7 +36,7 @@ export const FormField: FC<FormFieldProps> = ({ branch, form, className = 'beech
           className={`beech-input beech-select ${error ? 'beech-input-error' : ''}`}
           {...reg}
         >
-          <option value="">{placeholder || '-- Seleziona --'}</option>
+          <option value="">{placeholder || form.translations.selectPlaceholder}</option>
           {options?.map((opt, idx) => {
             const optVal = typeof opt === 'string' ? opt : opt.value
             const optLabel = typeof opt === 'string' ? opt : opt.label

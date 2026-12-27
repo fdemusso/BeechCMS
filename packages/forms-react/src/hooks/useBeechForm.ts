@@ -68,7 +68,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     seed,
     baseUrl = '',
     apiKey = '',
-    locale = 'it',
+    locale = 'en',
     translations: customTranslations,
     initialValues = {},
     disableDraft = false,
@@ -85,8 +85,8 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const seedSlug = typeof seed === 'string' ? seed : seed.slug
 
-  const [schema, setSchema] = useState<FormSeedSchema | null>(() => {
-    if (typeof seed === 'object') return seed
+  const [loadedSchema, setLoadedSchema] = useState<FormSeedSchema | null>(() => {
+    if (typeof seed === 'object') return null
     try {
       if (typeof window !== 'undefined') {
         const raw = window.sessionStorage?.getItem(`beech_schema_${seedSlug}`) || window.localStorage?.getItem(`beech_schema_${seedSlug}`)
@@ -95,6 +95,9 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     } catch {}
     return null
   })
+
+  // Read from the option, not copied to state: an object written inline is new on every render.
+  const schema = typeof seed === 'object' ? seed : loadedSchema
 
   const [isLoadingSchema, setIsLoadingSchema] = useState<boolean>(() => {
     if (typeof seed === 'object') return false
@@ -109,15 +112,21 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const translations = useMemo(() => getTranslations(locale, customTranslations), [locale, customTranslations])
 
+  // Keyed by content so an inline `excludeFields={[...]}` does not load the schema again on every render
+  const includeFieldsKey = (includeFields ?? []).join('\n')
+  const excludeFieldsKey = (excludeFields ?? []).join('\n')
+  const isSchemaRemote = typeof seed === 'string'
+
   // Fetch scoped schema dynamically with SWR background revalidation
   useEffect(() => {
-    if (typeof seed === 'object') {
-      setSchema(seed)
+    if (!isSchemaRemote) {
       setIsLoadingSchema(false)
       return
     }
 
-    if (typeof seed === 'string' && baseUrl) {
+    if (baseUrl) {
+      const included = includeFieldsKey.split('\n').filter(Boolean)
+      const excluded = excludeFieldsKey.split('\n').filter(Boolean)
       const cleanBase = baseUrl.replace(/\/+$/, '')
       const headers: Record<string, string> = {}
       if (apiKey) headers['X-API-Key'] = apiKey
@@ -131,8 +140,8 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           if (found && Array.isArray(found.branches)) {
             const rawBranches = found.branches.filter((b) => {
               const alias = String(b.alias || '')
-              if (includeFields && includeFields.length > 0 && !includeFields.includes(alias)) return false
-              if (excludeFields && excludeFields.includes(alias)) return false
+              if (included.length > 0 && !included.includes(alias)) return false
+              if (excluded.includes(alias)) return false
               return true
             })
 
@@ -183,7 +192,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
               branches: adaptedBranches,
             }
 
-            setSchema(resolved)
+            setLoadedSchema(resolved)
             try {
               if (typeof window !== 'undefined') {
                 window.sessionStorage?.setItem(`beech_schema_${seedSlug}`, JSON.stringify(resolved))
@@ -198,7 +207,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           setIsLoadingSchema(false)
         })
     }
-  }, [seed, seedSlug, baseUrl, apiKey, includeFields, excludeFields])
+  }, [isSchemaRemote, seedSlug, baseUrl, apiKey, includeFieldsKey, excludeFieldsKey])
 
   const [values, setValues] = useState<TValues>(() => {
     const base = { ...initialValues } as TValues

@@ -10,6 +10,7 @@ export const translationsIT: FormTranslations = {
   successMessage: 'Grazie per averci contattato. Ti risponderemo al più presto.',
   errorTitle: 'Errore durante l\'invio',
   genericErrorMessage: 'Si è verificato un errore durante l\'invio del form. Riprova più tardi.',
+  selectPlaceholder: 'Seleziona…',
   requiredField: 'Questo campo è obbligatorio',
   invalidEmail: 'Inserisci un indirizzo email valido',
   invalidNumber: 'Inserisci un valore numerico valido',
@@ -29,6 +30,7 @@ export const translationsEN: FormTranslations = {
   successMessage: 'Thank you for reaching out. We will get back to you soon.',
   errorTitle: 'Submission Error',
   genericErrorMessage: 'An error occurred while submitting the form. Please try again.',
+  selectPlaceholder: 'Select…',
   requiredField: 'This field is required',
   invalidEmail: 'Please enter a valid email address',
   invalidNumber: 'Please enter a valid number',
@@ -41,7 +43,7 @@ export const translationsEN: FormTranslations = {
   honeypotLabel: 'Do not fill this field',
 }
 
-export function getTranslations(locale: Locale = 'it', custom?: Partial<FormTranslations>): FormTranslations {
-  const base = locale === 'en' ? translationsEN : translationsIT
+export function getTranslations(locale: Locale = 'en', custom?: Partial<FormTranslations>): FormTranslations {
+  const base = locale === 'it' ? translationsIT : translationsEN
   return { ...base, ...custom }
 }
