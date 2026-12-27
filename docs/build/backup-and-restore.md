@@ -81,10 +81,9 @@ Restore in this order.
    ```
 
 4. If you rebuilt the project, set the [secrets](/build/deploy#set-the-production-secrets) again with the saved values.
-5. Run the code version that matches the data. If the restore point is older than your last upgrade, apply the migrations again, then deploy:
+5. Run the code version that matches the data. If the restore point is older than your last upgrade, deploy again and confirm the migrations:
 
    ```bash
-   npx wrangler d1 migrations apply <project-name>-db --remote
    npx beech deploy
    ```
 

@@ -51,7 +51,7 @@ Run it from the project root. It removes `PUBLIC_READ_API_KEY`, `PUBLIC_WRITE_AP
 
 ### db:migrate
 
-`npx beech db:migrate` applies the migrations to the local database, through the `db:migrate:local` script of the project. No flags. No command applies them to the remote database: use `npx wrangler d1 migrations apply <database-name> --remote`.
+`npx beech db:migrate` applies the migrations to the local database, through the `db:migrate:local` script of the project. No flags. For the remote database, use [`beech deploy`](#deploy) or `npm run db:migrate:remote`.
 
 ### db:reset
 
@@ -211,7 +211,9 @@ npx beech forms --seed posts --framework react --out src/components/PostForm.tsx
 
 ### deploy
 
-`npx beech deploy` runs `npm run deploy`. While no administrator exists it issues a `SETUP_TOKEN` and prints the wizard link. It then requests `/admin`. It does not apply migrations.
+`npx beech deploy` lists the pending migrations of the remote database and asks before it applies them. It then runs `npm run deploy`. While no administrator exists it issues a `SETUP_TOKEN` and prints the wizard link. Last, it requests `/admin`.
+
+It exits with `1`, before it deploys, when you refuse, when a migration fails, when Wrangler cannot read the database, or when migrations are pending and there is no interactive terminal.
 
 | Flag | Effect |
 | :--- | :--- |

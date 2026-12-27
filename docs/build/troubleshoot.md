@@ -40,7 +40,7 @@ Fix: restore this block in `wrangler.jsonc`. The message mentions `wrangler.toml
 
 Cause: the database migrations have not all been applied.
 
-Fix: run `npx beech db:migrate` locally, or `npx wrangler d1 migrations apply <database-name> --remote` in production. The message suggests a command of the BeechCMS repository that your project does not have.
+Fix: run `npx beech db:migrate` locally, or `npx wrangler d1 migrations apply DB --remote` in production. The message suggests a command of the BeechCMS repository that your project does not have.
 
 ### The setup wizard says the setup token is missing or wrong
 

@@ -53,6 +53,11 @@ test('dev applies the local migrations to the configured database before serving
   assert.match(scripts.dev, /^npm run db:migrate:local && wrangler dev/)
 })
 
+test('the scaffold can apply the migrations to its remote database (#1179)', () => {
+  const { scripts } = scaffold()
+  assert.equal(scripts['db:migrate:remote'], 'wrangler d1 migrations apply demo-db --remote')
+})
+
 test('a deploy runs as production, a local run as development', () => {
   const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
     name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', appUrl: '',

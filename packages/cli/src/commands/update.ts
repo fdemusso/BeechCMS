@@ -45,6 +45,6 @@ export async function update(_args: UpdateOptions): Promise<void> {
 
   console.log(pc.dim('\n  Local update complete.\n'))
   console.log(pc.dim('  Next steps:'))
-  console.log(pc.cyan('  1. npm run deploy'))
-  console.log(pc.dim('      → deploy updated API + dashboard\n'))
+  console.log(pc.cyan('  1. npx beech deploy'))
+  console.log(pc.dim('      → apply the migrations to the remote database, then deploy the updated API + dashboard\n'))
 }
