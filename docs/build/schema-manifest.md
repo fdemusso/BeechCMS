@@ -38,10 +38,21 @@ The helpers give you type inference and autocomplete. They never validate, throw
 // beech.schema.ts
 import { defineSchema, defineSeed, defineField, defineGroup } from '@beechcms/core/schema'
 
-// A bundle shared by several seeds. Author-time only: it leaves no trace in the database.
-const seo = defineGroup('seo', [
-  defineField.text({ alias: 'meta_title', label: 'Meta title' }),
-  defineField.text({ alias: 'meta_description', label: 'Meta description' }),
+// One object with named sub-fields, stored in a single `seo` branch. Reuse the constant in any seed.
+const seo = defineField.group({
+  alias: 'seo',
+  label: 'SEO',
+  fields: [
+    defineField.text({ alias: 'title', label: 'Search title' }),
+    defineField.text({ alias: 'description', label: 'Search description' }),
+    defineField.file({ alias: 'image', label: 'Sharing image', fileOptions: { accept: 'image' } }),
+  ],
+})
+
+// A bundle of separate branches. Author-time only: it leaves no trace in the database.
+const publishing = defineGroup('publishing', [
+  defineField.date({ alias: 'published_at', label: 'Published on', format: 'datetime' }),
+  defineField.boolean({ alias: 'featured', label: 'Featured' }),
 ])
 
 export default defineSchema({
@@ -81,7 +92,8 @@ export default defineSchema({
           targetSeed: 'authors',
           onDelete: 'SET NULL',
         }),
-        seo, // splices meta_title + meta_description into this seed's branch list
+        seo,
+        publishing, // splices published_at + featured into this seed's branch list
       ],
     }),
   ],
@@ -129,7 +141,7 @@ Never write a branch `id`. `br_01`-style ids are optional in the manifest and ar
 
 ## Reuse fields with `defineGroup`
 
-`defineGroup()` exists so an SEO block (or an address block, or an audit block) is written once. `defineSeed()` splices its branches into the seed's own list at author time, and the group leaves no trace in the canonical JSON or the database. It only copies flat fields. To store one object of named sub-fields, use the `group` type with `defineField.group()` (see [Choosing a Field Structure](/build/choosing-field-structure)).
+`defineGroup()` exists so a set of separate branches, such as a publication date and a `featured` flag, is written once. `defineSeed()` splices its branches into the seed's own list at author time, and the group leaves no trace in the canonical JSON or the database. It only copies flat fields. To store one object of named sub-fields, use the `group` type with `defineField.group()` (see [Choose the right field type](/build/choosing-field-structure)).
 
 ## Apply the manifest
 

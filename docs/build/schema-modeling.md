@@ -99,11 +99,13 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | `richtext` | `TEXT (TipTap JSON Document)` | Long-form blog posts, articles, documentation | TipTap document format (HTML rendering is provided client-side by `@beechcms/client`) |
 | `json` | `TEXT (JSON String)` | Metadata dictionaries, custom payload configurations | Raw JSON payload (validated, max depth 50) |
 
+For what each type is best at and when to avoid it, see [Choose the right field type](/build/choosing-field-structure).
+
 There is no `password` or `secret` type. A plain `text` Branch is searchable, filterable, sortable and public by default, so classify sensitive values: see [Protect fields with policies](/build/field-policies).
 
 ### Group values
 
-To decide when a group is the right type, and for the ready-made ones, see [Choose a field structure](/build/choosing-field-structure).
+To decide when a group is the right type, and for the ready-made ones, see [Choose the right field type](/build/choosing-field-structure).
 
 A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object, except its [localized sub-fields](/features/localization#localized-sub-fields), which are merged per language. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the Dashboard, the content type editor creates a group with the "Group" type and its sub-fields in the field panel, and the entry editor shows it as one block of labelled sub-fields with each error at its own sub-field.
 
@@ -269,7 +271,7 @@ Permanently removes the branch metadata and drops the corresponding column from 
 
 ## Related
 
-- [Choose a field structure](/build/choosing-field-structure)
+- [Choose the right field type](/build/choosing-field-structure)
 - [Protect fields with policies](/build/field-policies)
 - [Trash](/features/trash)
 - [Seed API](/reference/seed-builder)

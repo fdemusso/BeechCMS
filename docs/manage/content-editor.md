@@ -57,7 +57,7 @@ To start from a prepared entry, click the arrow next to **New**. See [Entry temp
 
 - Translated fields: choose a language with the **Content language** switcher at the top of the editor. **Copy from default** copies the text of the default language.
 - Images and files: upload a file, choose one with **Choose from library**, or paste an address that starts with `https://`. See [Attach a file to an entry](/manage/media-library#attach-a-file-to-an-entry).
-- Groups: leave every field of a group empty to skip it. If you fill one, fill the required ones too.
+- Groups: leave every field of a group empty to skip it. If you fill one, fill the required ones too. For images and the **SEO** tab, see [Write alt text and search descriptions](/manage/seo-and-alt-text).
 - Lists: add, remove and reorder the rows.
 
 ## Edit an entry

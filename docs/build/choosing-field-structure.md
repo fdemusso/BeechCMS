@@ -1,14 +1,35 @@
 ---
-title: Choose a field structure
-description: Pick between file, group, repeater and relation, and use the ready-made groups.
+title: Choose the right field type
+description: What each field type is best at, when to avoid it, and a complete article that uses them together.
 type: how-to
 ---
 
-# Choose a field structure
+# Choose the right field type
 
-An article has a cover with a description, a page has a gallery, a post has an author. Pick the Branch type for each, or start from a ready-made group.
+The type of a Branch decides what editors can enter and what your site can do with it: filter it, sort it, search it, or keep its parts together. For the options of each type, see [Branch types](/build/schema-modeling#branch-types).
 
-## Pick the type
+## Get the most from each type
+
+| Type | Best for | Avoid it for |
+| :--- | :--- | :--- |
+| `text` | Titles, summaries, emails, codes and phone numbers | A fixed list of choices: use `tags` with `options` |
+| `richtext` | The body of a page | Images that need alt text: the editor has no field for it |
+| `number` | Prices and quantities you sort or compare | Postcodes and phone numbers, which lose their leading zeros |
+| `boolean` | A yes or no you filter on, such as `featured` | A state with more than two values: use `tags` with `multiple: false` |
+| `date` | Events and publication dates you sort by | Free text such as "Spring 2027" |
+| `tags` | Labels and closed choices | Things with their own page or data: use `relation` |
+| `relation` | Something that exists on its own and is reused, such as an author | Parts that belong to one entry only: use `group` or `repeater` |
+| `file` | Downloads, decorative images and profile photos | Images that carry information: use an image `group` |
+| `group` | Values that make sense only together, such as an image and its alt text | Anything you filter or sort by |
+| `repeater` | An ordered list that belongs to the entry, such as a gallery | Long lists you search or reuse: use `relation` |
+| `json` | Data written by another system | Anything an editor fills in by hand |
+
+Two rules settle most cases:
+
+- If your site filters or sorts by a value, give it its own Branch. Prices, dates and `noindex` stay outside groups, because sub-fields cannot be filtered.
+- If a value has no meaning without another one, put both in a group. An alt text without its image describes nothing, and in a group you can require one when the other is present.
+
+## Compare the four structures
 
 | You have | Use | Example | Shape in the API | Main limit |
 | :--- | :--- | :--- | :--- | :--- |
@@ -47,11 +68,13 @@ Default alias `main_image`. Use it for any image that carries information: a cov
 }
 ```
 
-The `cover` of the **Article** template is this same group.
+The `cover` of the **Article** template is this same group. An entry without an image is valid. Creating or updating an entry with an image and no alt text is refused, with the error on the `alt` sub-field. Drafts are not checked: see [Known limits](/build/seo-and-images#known-limits).
+
+To show the image and translate its text, see [Set up SEO and accessible images](/build/seo-and-images).
 
 ### SEO
 
-Default alias `seo`. Use it for the title, description and sharing image a search engine or a social network reads. Nothing is required. In the default editor layout it sits in the **SEO** tab, as long as its alias is `seo` or starts with `seo_`. A name typed before you add the group changes the alias, so leave the name empty to keep it there.
+Default alias `seo`. Use it for the title, description and sharing image a search engine or a social network reads. Nothing is required. In the default editor layout it sits in the **SEO** tab, as long as its alias is `seo` or starts with `seo_`. A name typed before you add the group changes the alias, so leave the name empty to keep it there. To turn these values into meta tags, see [Set up SEO and accessible images](/build/seo-and-images).
 
 ```json
 {
@@ -72,34 +95,6 @@ Default alias `cta`. Use it for a call to action. `label` and `url` are both req
   "cta": { "label": "Read more", "url": "https://example.com/more" }
 }
 ```
-
-## Render images with alt text
-
-In the image group both `image` and `alt` are required, and the group is optional. An entry without an image is valid; an entry with an image and no alt text is refused, with the error on the `alt` sub-field.
-
-A frontend reads the two values from the same object, and must handle the absent group:
-
-```tsx
-type Image = { image: string; alt: string }
-
-export function Cover({ cover }: { cover: Image | null }) {
-  if (!cover) return null
-  return <img src={cover.image} alt={cover.alt} />
-}
-```
-
-A purely decorative image needs no description. Use a plain `file` field for it, or turn off **Required** on the alt text sub-field when you create the group, and render `alt=""` on your site.
-
-## Alt text in several languages
-
-1. Add the languages of the project in **Settings → Site → Content languages**.
-2. In the content type editor, open the alt text sub-field of the group and switch on **Localized**.
-3. In the entry editor, pick a language with the **Content language** switcher and write the alt text for it.
-4. Request one language from the Public API with `?lang=en`: `cover.alt` comes back as a plain string.
-
-An alt text written before you switched on **Localized** becomes the text of the default language. See [Localized Sub-fields](/features/localization#localized-sub-fields) for the write and fallback rules.
-
-The ready-made groups do not localize anything by default. A group with localized sub-fields is refused by bulk edit and by the `edit_field` automation action.
 
 ## Galleries
 
@@ -129,17 +124,73 @@ Every row has an [`_id`](/build/schema-modeling#row-identity): send it back to k
 
 A `repeater` with `maxItems: 1` stays an array and is not converted. To move to a group, add a new `group` Branch and copy the values into it.
 
-## Declare a group in code
+## A complete article
 
-Declare a group with `defineField.group` in the [schema manifest](/build/schema-manifest):
+This [schema manifest](/build/schema-manifest) uses each type for what it does best:
 
 ```typescript
-defineField.group({
-  alias: 'cover',
-  label: 'Cover',
-  fields: [
-    defineField.file({ alias: 'image', label: 'Image', fileOptions: { accept: 'image' }, requiredOnCreate: true, requiredOnUpdate: true }),
-    defineField.text({ alias: 'alt', label: 'Alt text', requiredOnCreate: true, requiredOnUpdate: true }),
+// beech.schema.ts
+import { defineSchema, defineSeed, defineField } from '@beechcms/core/schema'
+
+export default defineSchema({
+  seeds: [
+    defineSeed({
+      slug: 'authors',
+      label: 'Author',
+      labelPlural: 'Authors',
+      displayNameAlias: 'name',
+      allowPublicRead: true,
+      branches: [
+        defineField.text({ alias: 'name', label: 'Name', requiredOnCreate: true }),
+        defineField.file({ alias: 'photo', label: 'Photo', fileOptions: { accept: 'image' } }),
+      ],
+    }),
+    defineSeed({
+      slug: 'articles',
+      label: 'Article',
+      labelPlural: 'Articles',
+      displayNameAlias: 'title',
+      allowPublicRead: true,
+      allowDrafts: true,
+      branches: [
+        defineField.text({ alias: 'title', label: 'Title', requiredOnCreate: true }),
+        defineField.text({ alias: 'excerpt', label: 'Excerpt' }),
+        defineField.richtext({ alias: 'body', label: 'Body' }),
+        defineField.date({ alias: 'published_at', label: 'Published on', format: 'datetime' }),
+        defineField.boolean({ alias: 'featured', label: 'Featured' }),
+        defineField.tags({ alias: 'topics', label: 'Topics' }),
+        defineField.relation({ alias: 'author', label: 'Author', targetSeed: 'authors', onDelete: 'SET NULL' }),
+        defineField.group({
+          alias: 'cover',
+          label: 'Cover',
+          fields: [
+            defineField.file({ alias: 'image', label: 'Image', fileOptions: { accept: 'image' }, requiredOnCreate: true, requiredOnUpdate: true }),
+            defineField.text({ alias: 'alt', label: 'Alt text', requiredOnCreate: true, requiredOnUpdate: true }),
+          ],
+        }),
+        defineField.repeater({
+          alias: 'gallery',
+          label: 'Gallery',
+          fields: [
+            defineField.file({ alias: 'image', label: 'Image', fileOptions: { accept: 'image' }, requiredOnCreate: true, requiredOnUpdate: true }),
+            defineField.text({ alias: 'alt', label: 'Alt text', requiredOnCreate: true, requiredOnUpdate: true }),
+          ],
+        }),
+        defineField.group({
+          alias: 'seo',
+          label: 'SEO',
+          fields: [
+            defineField.text({ alias: 'title', label: 'Search title' }),
+            defineField.text({ alias: 'description', label: 'Search description' }),
+            defineField.file({ alias: 'image', label: 'Sharing image', fileOptions: { accept: 'image' } }),
+            defineField.text({ alias: 'canonical', label: 'Canonical URL' }),
+          ],
+        }),
+        defineField.boolean({ alias: 'noindex', label: 'Hide from search engines' }),
+      ],
+    }),
   ],
 })
 ```
+
+The author is a `relation` because one person writes many articles. `published_at`, `featured` and `noindex` are separate Branches because the site sorts or selects by them. The cover, the gallery and the SEO block keep their parts together.

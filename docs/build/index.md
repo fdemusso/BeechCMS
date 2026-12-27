@@ -11,12 +11,13 @@ These guides are for developers who build a site or an application on a BeechCMS
 ## Model your content
 
 - [Model your content](/build/schema-modeling): Seeds, Branches and field types.
-- [Choose a field structure](/build/choosing-field-structure): `file`, `group`, `repeater` or `relation`.
+- [Choose the right field type](/build/choosing-field-structure): what each type is best at, with a complete article.
 - [Keep your content model in a schema manifest](/build/schema-manifest): review model changes as code.
 - [Protect fields with policies](/build/field-policies): classification, visibility and encryption.
 
 ## Show content on your site
 
+- [Set up SEO and accessible images](/build/seo-and-images)
 - [Add a public form](/build/add-forms)
 - [Add search to your site](/build/add-search)
 - [Localize content](/build/localize-content)
