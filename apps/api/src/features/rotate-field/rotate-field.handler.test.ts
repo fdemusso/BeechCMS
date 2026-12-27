@@ -85,7 +85,7 @@ describe('rotate-field handler', () => {
     expect(res.status).toBe(409)
   })
 
-  it('hashes the sanitized next value, not the raw request value', async () => {
+  it('hands the repository the sanitized next value, which it hashes itself', async () => {
     const update = vi.fn(async (..._args: unknown[]) => undefined)
     const app = await buildApp(update)
 
@@ -94,8 +94,7 @@ describe('rotate-field handler', () => {
 
     expect(res.status).toBe(200)
     const written = update.mock.calls[0]?.[2] as Record<string, string>
-    expect(written.pin).toBe(await privacyService.hash('newvalue'))
-    expect(written.pin).not.toBe(await privacyService.hash(rawNext))
+    expect(written.pin).toBe('newvalue')
   })
 
   it('rejects dangerous richtext content with a dedicated 422 instead of hashing it', async () => {

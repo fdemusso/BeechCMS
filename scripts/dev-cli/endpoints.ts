@@ -80,11 +80,11 @@ function parseRouteMounts(source: string): RouteMount[] {
 
 /**
  * Mounts declared as a method chain: `const router = new Hono<...>().route('/a', a).route('/b', b)`.
- * The chain ends at the first statement terminator, a blank line.
+ * `.use(...)` lines may sit between the mounts. The chain ends at the first statement terminator, a blank line.
  */
 function parseChainMounts(source: string): RouteMount[] {
   const mounts: RouteMount[] = []
-  const chainRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+Hono\b[^\n]*\n((?:[ \t]*\.route\([^\n]*\n?)*)/g
+  const chainRe = /(?:const|let)\s+(\w+)\s*=\s*new\s+Hono\b[^\n]*\n((?:[ \t]*\.(?:route|use)\([^\n]*\n?)*)/g
   const routeRe = /\.route\(\s*['"]([^'"]*)['"]\s*,\s*(\w+)\s*\)/g
   let chain: RegExpExecArray | null
   while ((chain = chainRe.exec(source))) {
