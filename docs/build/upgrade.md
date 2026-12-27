@@ -52,12 +52,11 @@ Sign in at `http://localhost:8789/admin` and open the content types you use. If 
 
 ## Update production
 
-Apply the migrations first, then deploy:
-
 ```bash
-npx wrangler d1 migrations apply <project-name>-db --remote
 npx beech deploy
 ```
+
+The command lists the pending migrations, asks before it applies them, and then deploys. From CI, [apply them first](/build/deploy#deploy-from-ci). A project created before 0.13.3 has no `db:migrate:remote` script: add it to `package.json`, next to `db:migrate:local`, with `--remote` in place of `--local`.
 
 Then check the result as in [Deploy a project](/build/deploy#check-the-result).
 

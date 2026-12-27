@@ -14,6 +14,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Breaking changes
 
+- `beech deploy` stops with exit code `1` when migrations are pending and there is no interactive terminal. In CI, run `npx wrangler d1 migrations apply DB --remote` first (#1179).
 - `@beechcms/forms-react` uses English when `locale` is not set. The default was Italian: pass `locale="it"` to keep it (#1183).
 - `beech forms --yes` and `beech forms --json` need `--seed <slug>`. The default was `clienti`, a content type of the demo data (#1184).
 - `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
@@ -29,6 +30,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Added
 
+- **Migrations at deploy** (#1179): `beech deploy` lists the pending migrations of the remote database and asks before it applies them. New projects have a `db:migrate:remote` script. See [Deploy a project](/build/deploy#deploy).
 - **Delayed jobs** (#696): `enqueue` accepts `{ delaySeconds }`. See [Business rules](/build/business-rules).
 - **Test seams** (#869, #1094): `createBeechApp` accepts an `idGenerator`, and the test harness client can run requests with an execution context, so tests reach the edge cache and background work. See [Testing](/testing).
 - **MFA load test** (#1083): `pnpm beech test:perf mfa` measures sign-in with two-factor authentication, and the rate-limit scenario covers the code step.

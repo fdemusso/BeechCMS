@@ -107,7 +107,7 @@ function help() {
       Interactive 1-step Cloudflare provisioning (D1, R2, Presigned S3 secrets)
       --name <n>      Project name override
       --yes, -y       Non-interactive mode
-    ${pc.cyan('deploy')}          Compile, test, deploy to Cloudflare environment
+    ${pc.cyan('deploy')}          Apply the pending remote migrations (asks first), then deploy
       --skip-check    Skip /admin reachability check
 
   ${pc.bold('6. Agent Scripts')}

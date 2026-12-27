@@ -71,14 +71,6 @@ npx wrangler r2 bucket cors list <project-name>-media
 
 Without this policy the browser blocks the upload. See [Configure CORS](https://developers.cloudflare.com/r2/buckets/cors/).
 
-## Create the tables
-
-No BeechCMS command applies migrations to the production database. Run:
-
-```bash
-npx wrangler d1 migrations apply <project-name>-db --remote
-```
-
 ## Set the production secrets
 
 Generate new values: do not copy the local ones.
@@ -109,7 +101,20 @@ For password reset and invitation emails, also [configure email](/build/configur
 npx beech deploy
 ```
 
-The command runs `npm run deploy`, then requests `/admin` on the deployed address. `--skip-check` leaves that request out. If it fails, check that the migrations above ran.
+The command lists the migrations that the remote database still misses and asks before it applies them. On a first deploy they create the tables. It then runs `npm run deploy` and requests `/admin` on the deployed address. `--skip-check` leaves that request out.
+
+If you refuse, or a migration fails, nothing is deployed.
+
+### Deploy from CI
+
+Without an interactive terminal the command cannot ask, so it stops with an error when migrations are pending. Apply them in a step of their own:
+
+```bash
+npm run db:migrate:remote
+npx beech deploy
+```
+
+`npm run deploy` uploads the Worker without looking at the database.
 
 ## Create the first administrator
 

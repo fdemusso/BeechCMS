@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from 'node:child_process'
 import { writeFileSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -31,6 +31,18 @@ interface WranglerResult {
   results: D1Row[]
   success: boolean
   error?: string
+}
+
+/** Runs the Wrangler this package depends on, without a shell, so no argument needs quoting. */
+export function spawnWrangler(args: string[], options: Pick<SpawnSyncOptions, 'stdio'> = {}): SpawnSyncReturns<string> {
+  const wrangler = join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js')
+  return spawnSync(process.execPath, [wrangler, ...args], {
+    ...options,
+    encoding: 'utf-8',
+    cwd: process.cwd(),
+    shell: false,
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+  })
 }
 
 function buildArgs(options: WranglerOptions): string[] {
@@ -84,12 +96,7 @@ export function executeD1File(sql: string, options: WranglerOptions): boolean {
   try {
     writeFileSync(tmpFile, sql, 'utf-8')
     const args = ['d1', 'execute', options.db, '--file', tmpFile, ...buildArgs(options)]
-    const result = spawnSync(process.execPath, [join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js'), ...args], {
-      stdio: 'inherit',
-      cwd: process.cwd(),
-      shell: false,
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    })
+    const result = spawnWrangler(args, { stdio: 'inherit' })
     return result.status === 0
   } finally {
     try { rmSync(tmpFile) } catch {}
@@ -118,12 +125,7 @@ export function queryD1<T extends D1Row = D1Row>(sql: string, options: WranglerO
   try {
     writeFileSync(tmpFile, sql, 'utf-8')
     const args = ['d1', 'execute', options.db, '--file', tmpFile, '--json', ...buildArgs(options)]
-    result = spawnSync(process.execPath, [join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js'), ...args], {
-      encoding: 'utf-8',
-      cwd: process.cwd(),
-      shell: false,
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    })
+    result = spawnWrangler(args)
   } finally {
     try { rmSync(tmpFile) } catch {}
   }

@@ -37,6 +37,7 @@ export function buildPackageJson(name, d1Name, versions) {
       // ENV decides dev-only behaviour (open rate limits, reset links in responses): production must say so.
       deploy: 'wrangler deploy --minify --var ENV:production',
       'db:migrate:local': 'wrangler d1 migrations apply ' + d1Name + ' --local',
+      'db:migrate:remote': 'wrangler d1 migrations apply ' + d1Name + ' --remote',
       'db:reset:local': 'node -e "require(\'fs\').rmSync(\'.wrangler/state\',{recursive:true,force:true})" && npm run db:migrate:local',
     },
     dependencies: {

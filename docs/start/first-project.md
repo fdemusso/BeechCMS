@@ -125,14 +125,6 @@ npx wrangler r2 bucket create my-app-media
 
 In `wrangler.jsonc`, replace `FILL_IN_YOUR_D1_DATABASE_ID` with the `database_id` that Wrangler prints. The names already match the ones in the file.
 
-## Apply the migrations to the remote database
-
-```bash
-npx wrangler d1 migrations apply my-app-db --remote
-```
-
-No other command does this: neither `npm run deploy` nor `beech deploy` changes the remote database.
-
 ## Set the production secrets
 
 Production needs its own values, not the ones in `.dev.vars`. Generate a random value with:
@@ -162,7 +154,7 @@ Start the `BEECH_SECRET_KEY` value with `beech_sk_live_`. Outside development th
 npx beech deploy
 ```
 
-The command runs `npm run deploy`, which deploys the Worker with `ENV` set to `production`. While no administrator exists, it also stores a new `SETUP_TOKEN` secret and prints a link ending in `/admin/setup#token=...`.
+The command lists the migrations that the remote database misses. Confirm them: they create the tables. It then runs `npm run deploy`, which deploys the Worker with `ENV` set to `production`. While no administrator exists, it also stores a new `SETUP_TOKEN` secret and prints a link ending in `/admin/setup#token=...`.
 
 Open the link and complete the wizard. In production, step 3 asks for your company name and website.
 
