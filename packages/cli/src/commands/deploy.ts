@@ -3,9 +3,8 @@
 
 import pc from 'picocolors'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { issueSetupToken, readDeployEnvironment, setupTokenCommand, setupWizardUrl } from '../lib/setup-token.js'
-import { findWranglerConfig } from '../lib/wrangler.js'
+import { findWranglerConfig, readWranglerConfig } from '../lib/wrangler.js'
 
 export interface DeployOptions {
   skipCheck?: boolean
@@ -16,12 +15,7 @@ export interface DeployOptions {
 function readWorkerName(configPath: string | null): string | null {
   if (!configPath) return null
   try {
-    const raw = readFileSync(configPath, 'utf-8')
-    const stripped = raw
-      .replace(/\/\/[^\n]*/g, '')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-    const parsed = JSON.parse(stripped)
-    return (parsed?.name as string) ?? null
+    return readWranglerConfig(configPath).name ?? null
   } catch {
     return null
   }

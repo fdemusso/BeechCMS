@@ -290,7 +290,7 @@ async function main() {
       '',
       `${pc.bold('When you are ready to deploy')}`,
       ...(cloudflare ? [] : [
-        `   Create the database, the bucket and the queue: ${pc.cyan(`npx beech setup:cloudflare --name ${name}`)}`,
+        `   Create the database, the bucket and the queue: ${pc.cyan('npx beech setup:cloudflare')}`,
       ]),
       ...PRODUCTION_SECRETS.map((secret) => `   ${pc.cyan('npx wrangler secret put ' + secret)}`),
       `   Use fresh values, not the local ones.`,

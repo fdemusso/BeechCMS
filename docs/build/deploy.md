@@ -14,16 +14,14 @@ Scheduled publishing does not exist, and the **Scheduled** and **Analytics** pag
 
 ## Create the database, the bucket and the queue
 
-Sign in to Cloudflare, then run the setup command with the name of your project folder:
+Sign in to Cloudflare, then run the setup command:
 
 ```bash
 npx wrangler login
-npx beech setup:cloudflare --name <project-name>
+npx beech setup:cloudflare
 ```
 
-Pass `--name`. Without it the command takes the Worker name, `<project-name>-api`, and renames the database to `<project-name>-api-db`, while the scripts in `package.json` still use `<project-name>-db`.
-
-The command creates the D1 database `<project-name>-db` and the R2 bucket `<project-name>-media`, and writes their names and the database id into `wrangler.jsonc`. It also creates the queue named there, `<project-name>-jobs`, which carries imports and other background jobs. Without the queue, the deploy fails. If the database already existed, copy its id from `npx wrangler d1 list` into `database_id` yourself.
+The command creates the resources named in `wrangler.jsonc`: the D1 database `<project-name>-db`, the R2 bucket `<project-name>-media` and the queue `<project-name>-jobs`, which carries imports and other background jobs. It writes the database id into the file. Without the queue, the deploy fails. If the database already existed, copy its id from `npx wrangler d1 list` into `database_id` yourself.
 
 In an interactive terminal it then asks for your account ID and an [R2 API token](https://developers.cloudflare.com/r2/api/s3/tokens/) with read and write access to the bucket. It stores the four `R2_*` values as production secrets and in `.dev.vars`. Last, it creates the `SETUP_TOKEN` secret and shows it.
 

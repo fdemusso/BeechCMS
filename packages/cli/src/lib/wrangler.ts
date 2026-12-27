@@ -300,16 +300,17 @@ function dropTrailingCommas(text: string): string {
   return out
 }
 
-/** Names of the queues the Worker sends to, from a wrangler.jsonc/json. Empty when the file has none or cannot be read. */
-export function readQueueNames(configPath: string | null): string[] {
-  if (!configPath || configPath.endsWith('.toml')) return []
-  try {
-    const parsed = JSON.parse(stripJsonc(readFileSync(configPath, 'utf-8')))
-    const producers: { queue?: string }[] = parsed?.queues?.producers ?? []
-    return producers.flatMap(({ queue }) => (queue ? [queue] : []))
-  } catch {
-    return []
-  }
+/** The parts of a Wrangler configuration the CLI reads. */
+export interface WranglerConfig {
+  name?: string
+  d1_databases?: { database_name?: string }[]
+  r2_buckets?: { bucket_name?: string }[]
+  queues?: { producers?: { queue?: string }[] }
+}
+
+/** Reads a wrangler.jsonc/json. Throws when the file is not valid. */
+export function readWranglerConfig(configPath: string): WranglerConfig {
+  return JSON.parse(stripJsonc(readFileSync(configPath, 'utf-8'))) as WranglerConfig
 }
 
 /**
@@ -329,9 +330,7 @@ export function resolveDbName(configPath: string | null): string {
       const d1SectionMatch = raw.match(/\[\[?d1_databases\]\]?[\s\S]*?(?=\n\[|$)/)
       name = d1SectionMatch?.[0].match(/database_name\s*=\s*["'](.+?)["']/)?.[1]
     } else {
-      const parsed = JSON.parse(stripJsonc(raw))
-      const bindings: { database_name?: string }[] = parsed?.d1_databases ?? []
-      name = bindings[0]?.database_name
+      name = readWranglerConfig(configPath).d1_databases?.[0]?.database_name
     }
   } catch (error) {
     throw new Error(

@@ -12,7 +12,7 @@ Find your symptom, then apply the fix. Every variable named here is described in
 
 ### `npm run dev` fails on the database after `setup:cloudflare`
 
-Cause: `beech setup:cloudflare` ran without `--name` and renamed the database in `wrangler.jsonc` to `<project-name>-api-db`. The `db:migrate:local` and `db:reset:local` scripts still name `<project-name>-db`.
+Cause: `beech setup:cloudflare` renamed the database in `wrangler.jsonc`. It does so with `--name`, and before 0.13.3 also without it, to `<project-name>-api-db`. The `db:migrate:local` and `db:reset:local` scripts still name `<project-name>-db`.
 
 Fix: put the same name in `database_name` and in both scripts.
 
