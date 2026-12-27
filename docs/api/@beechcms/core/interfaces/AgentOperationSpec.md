@@ -66,6 +66,14 @@ Hono route pattern, byte-identical to `createBeechApp().routes[].path`.
 
 ***
 
+### requiresVersion?
+
+> `optional` **requiresVersion?**: `true`
+
+The API answers 428 without the current version of the resource.
+
+***
+
 ### risk
 
 > **risk**: [`OperationRiskRule`](../type-aliases/OperationRiskRule.md)

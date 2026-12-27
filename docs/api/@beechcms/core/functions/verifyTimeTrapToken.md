@@ -6,7 +6,7 @@
 
 # Function: verifyTimeTrapToken()
 
-> **verifyTimeTrapToken**(`token`, `secret`, `minDeltaSeconds?`, `maxAgeSeconds?`, `clock?`): `Promise`&lt;\{ `elapsedSeconds?`: `number`; `reason?`: `string`; `valid`: `boolean`; \}&gt;
+> **verifyTimeTrapToken**(`token`, `secret`, `clock`, `minDeltaSeconds?`, `maxAgeSeconds?`): `Promise`&lt;\{ `elapsedSeconds?`: `number`; `reason?`: `string`; `valid`: `boolean`; \}&gt;
 
 ## Parameters
 
@@ -18,6 +18,10 @@
 
 `string`
 
+### clock
+
+[`IClock`](../interfaces/IClock.md)
+
 ### minDeltaSeconds?
 
 `number` = `1.5`
@@ -25,10 +29,6 @@
 ### maxAgeSeconds?
 
 `number` = `3600`
-
-### clock?
-
-[`IClock`](../interfaces/IClock.md) = `SystemClock`
 
 ## Returns
 

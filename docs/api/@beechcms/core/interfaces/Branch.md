@@ -28,6 +28,15 @@ Validated by seed-validation.ts (must be an image `file` branch of the target).
 
 ***
 
+### default?
+
+> `optional` **default?**: [`BranchDefaultValue`](../type-aliases/BranchDefaultValue.md)
+
+Value stored when a create does not send the field. An explicit value, `null` included, is kept.
+Top-level `text | number | boolean | date | tags` branches only.
+
+***
+
 ### fields?
 
 > `optional` **fields?**: `Branch`[]
@@ -220,6 +229,13 @@ Whether the field is included in full-text search queries. Default: true.
 
 Whether the field is available as a sort column in the dashboard. Default: true.
 
+#### unique?
+
+> `optional` **unique?**: `boolean`
+
+No two active (not trashed) entries may hold the same value. Exact comparison. Default: false.
+Top-level `text | number | date | relation` (single) branches only; enforced by a partial unique index.
+
 #### visibility?
 
 > `optional` **visibility?**: `"full"` \| `"masked"` \| `"hidden"`
@@ -251,6 +267,14 @@ Required on update.
 Slug of the referenced Seed (without the `content_` prefix).
 REQUIRED when `type === 'relation'`. Ignored otherwise.
 Example: 'team' → references table `content_team(id)`.
+
+***
+
+### textOptions?
+
+> `optional` **textOptions?**: [`TextFieldOptions`](TextFieldOptions.md)
+
+Value constraints for text fields. Valid only when type === 'text'.
 
 ***
 

@@ -88,6 +88,14 @@ Shown while the form schema loads.
 
 ***
 
+### selectPlaceholder
+
+> **selectPlaceholder**: `string`
+
+First option of a select without a placeholder of its own.
+
+***
+
 ### submitButton
 
 > **submitButton**: `string`

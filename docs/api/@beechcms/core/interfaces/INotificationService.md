@@ -28,6 +28,12 @@ request that triggered it.
 
 `string` = `...`
 
+###### seedSlug?
+
+`string` = `...`
+
+Slug of the content type the text is about. Without it, only readers of all content see the notification.
+
 ###### title
 
 `string` = `...`

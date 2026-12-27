@@ -12,6 +12,8 @@
 
 > **create**(`input`): `Promise`&lt;`string`&gt;
 
+Seals clear-text webhook header values. Rejects with `PrivacyNotConfiguredError` when there are some and no key.
+
 #### Parameters
 
 ##### input
@@ -44,6 +46,8 @@
 
 > **findActive**(`seedSlug`, `event`): `Promise`&lt;[`Automation`](Automation.md)[]&gt;
 
+The automations to run, with their webhook header values in clear text.
+
 #### Parameters
 
 ##### seedSlug
@@ -64,6 +68,8 @@
 
 > **findById**(`id`): `Promise`&lt;[`Automation`](Automation.md) \| `null`&gt;
 
+Webhook header values come back as stored, sealed.
+
 #### Parameters
 
 ##### id
@@ -79,6 +85,8 @@
 ### list()
 
 > **list**(`seedSlug`): `Promise`&lt;[`Automation`](Automation.md)[]&gt;
+
+Webhook header values come back as stored, sealed.
 
 #### Parameters
 
@@ -115,6 +123,8 @@
 ### update()
 
 > **update**(`id`, `input`): `Promise`&lt;`void`&gt;
+
+Seals like [create](#create); an already sealed value is stored unchanged.
 
 #### Parameters
 

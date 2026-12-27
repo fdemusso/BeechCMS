@@ -6,7 +6,7 @@
 
 # Function: planExtendSeed()
 
-> **planExtendSeed**(`seed`, `existingColumns`, `existingDraftColumns?`): [`ExtendPlan`](../interfaces/ExtendPlan.md)
+> **planExtendSeed**(`seed`, `existingColumns`, `existingDraftColumns?`, `previous?`): [`ExtendPlan`](../interfaces/ExtendPlan.md)
 
 Additive extension: given the columns that already exist on content_\{slug\}
 (from PRAGMA table_info, passed in by the caller), return ONLY the statements
@@ -19,6 +19,9 @@ searchable branch was added, ftsRebuildNeeded=true signals the caller
 
 Draft tables: pass `existingDraftColumns` (PRAGMA table_info on content_\{slug\}_drafts) to have the
 `live_snapshot_at` system column added retroactively; omit it to skip that check entirely.
+
+Unique indexes: pass `previous` (the stored definition) to drop the index of a branch that stopped being
+unique. Dropping an index removes a constraint, never data.
 
 ## Parameters
 
@@ -33,6 +36,10 @@ Draft tables: pass `existingDraftColumns` (PRAGMA table_info on content_\{slug\}
 ### existingDraftColumns?
 
 `Set`&lt;`string`&gt; \| `null`
+
+### previous?
+
+[`Seed`](../interfaces/Seed.md) \| `null`
 
 ## Returns
 

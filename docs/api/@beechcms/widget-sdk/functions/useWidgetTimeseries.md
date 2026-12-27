@@ -16,7 +16,7 @@
 
 ### formula
 
-[`AggregateFormula`](../type-aliases/AggregateFormula.md)
+[`TimeseriesFormula`](../type-aliases/TimeseriesFormula.md)
 
 ### window
 
