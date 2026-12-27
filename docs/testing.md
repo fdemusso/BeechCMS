@@ -55,6 +55,19 @@ changed on the branch. The flow tier is never implicit — it costs the whole Do
 still refuses `--tier e2e`: the e2e tier is pre-merge/nightly only, never selected by a diff. Add
 `--tier flow` to include the flow tier.
 
+### What `--diff` runs
+
+- A changed test file goes only to the tier whose vitest config includes it. If that tier was not
+  selected, the file is listed as `NOT RUN`, and the run fails when nothing else tested the change.
+- A source file whose compiled JavaScript did not change (types, comments, JSDoc) needs no test.
+- A script under a `scripts/` directory that a `node --test` suite in `scripts/lib` names or imports
+  is judged by that suite, as part of the unit tier.
+- A tier with nothing to select is `SKIPPED`, with the reason, when there is nothing to test or
+  another tier tested the change. The integration tier always runs as a whole, so it counts only
+  when the change includes one of its tests: an `apps/api` source change needs a related unit test
+  or a new or edited integration test.
+- Otherwise the tier fails and names the files, and the run exits 1.
+
 Tiers are declared once in `scripts/lib/test-tiers.mjs`; the vitest projects in
 `apps/api/vitest.config.ts` and the CI jobs in `.github/workflows/test.yml` are its two consumers.
 
