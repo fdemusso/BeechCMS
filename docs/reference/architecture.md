@@ -1,120 +1,141 @@
 ---
-title: Technical Architecture
-description: Vertical Slice Architecture, Content Repository pattern (mutateField, runBatch), programmatic lifecycle hooks (beforeCreate, HookValidationError), and Cloudflare D1 transaction semantics.
-keywords: hooks, lifecycle hooks, beforeCreate, beforeUpdate, beforeDelete, afterCreate, HookValidationError, mutateField, runBatch, validation rule, cross-field, stock, computed field, custom endpoint
+title: Architecture reference
+description: Request pipeline, middleware order, context variables, lifecycle hooks and packages of BeechCMS, for contributors.
+type: reference
+keywords: hooks, lifecycle hooks, beforeCreate, beforeUpdate, beforeDelete, afterCreate, HookValidationError, middleware, context variables, request pipeline, custom endpoint
 ---
 
-# Technical Architecture
+# Architecture reference
 
-Starting from v0.4.0, the Beech CMS API follows a **Vertical Slice Architecture** and the **Repository Pattern**.
+The API is a Hono application on Cloudflare Workers, organized in feature slices with repository interfaces between handlers and storage. For the design and its reasons, see [Architecture](/resources/architecture).
 
----
+## Entry points
 
-## Content Repository Pattern
+`createBeechApp(config)` in `apps/api/src/factory.ts` returns the Hono application. The published package exports it, so a project created with `npx @beechcms/cms` has the HTTP handler only. The monorepo's `apps/api/src/index.ts` adds the `queue` and `scheduled` handlers.
 
-The API does not interact directly with Cloudflare D1 SQL inside its handlers. Instead, it interacts through the platform-agnostic `ContentRepository` interface defined in `@beechcms/core` (`packages/core/src/content/content.repository.ts`).
+## Route order
 
-- **Decoupling**: Business logic and HTTP handlers are separated from raw SQL queries.
-- **Atomic Operations**: Operations like publishing a draft use the repository's batching capabilities (`database.batch`) to guarantee atomicity across content rows, draft mirrors, and relation junction tables.
-- **Error Mapping**: Internal database errors are caught at the repository layer and mapped to standard Beech error classes (`EntryNotFoundError`, `SlugConflictError`, `RelationTargetNotFoundError`).
+Routes are mounted in this order:
 
----
+| Order | Prefix | Gate |
+|---|---|---|
+| 1 | `/auth/*`, `/oauth/*` | Each handler |
+| 2 | `/api/v1/public/*` | Schema revision, rate limit, API key |
+| 3 | `/api/webhooks/*` | QStash signature |
+| 4 | `GET /api/media/:key` | None |
+| 5 | `/api/custom/public/*` | None |
+| 6 | `/api/custom/*` | JWT, active account, media grant |
+| 7 | `/api/*` | See [protected chain](#protected-chain) |
+| 8 | `/admin/*` | Static Dashboard |
 
-## Vertical Slice Implementation
+Inside the protected router (`routes.ts`) the order is settings, schema, Dashboard layout, seeds, RBAC, agent, content, widgets, automations, search, media library and uploads. Several routers share `/content`, and the first match wins: notifications, stats, field rotation, drafts, backrefs, transfer, views, entry templates, trash, CRUD, features.
 
-Each API feature is a self-contained slice:
-- Content operations: `apps/api/src/features/content/`
-- Draft lifecycles: `apps/api/src/features/draft/`
-- Authentication & Sessions: `apps/api/src/auth/`
-- Widget data aggregations: `apps/api/src/features/widget/`
-- Schema and Seed builder: `apps/api/src/features/seeds/`
-- Event automations: `apps/api/src/features/automations/`
+## Middleware order
 
-Handlers are "thin" and focus strictly on request validation, context injection, and response formatting, delegating data persistence to the repository layer.
+Every request:
 
----
+1. `repositoryMiddleware`
+2. `seedRegistryMiddleware`
+3. `storageMiddleware`
+4. `queueMiddleware`
+5. `mediaReferenceDrainMiddleware`
+6. `authProvidersMiddleware`
+7. `rateLimiterMiddleware`
+8. `observabilityMiddleware`
+9. CORS
+10. Security headers (outside `/admin`)
+11. Analytics (`/api/*`)
 
-## R2 Media Cleanup
+### Protected chain
 
-Media cleanup during entry deletion is coordinated by the content delete handler using data returned by the repository. When an entry row is removed from D1, its associated uploaded files in Cloudflare R2 are deleted on a best-effort basis without rolling back the committed database transaction.
+1. `authMiddleware({ acceptOAuth: true })`
+2. `oauthScopeMiddleware`
+3. `permissionMiddleware`
+4. `mediaGrantMiddleware`
+5. `agentIntentGate`
 
-The repository never calls R2 itself: it returns the row as it existed immediately before erasure, and the handler extracts the media keys from it. A **soft** delete does not touch the bucket at all — a trashed entry must stay restorable with its media attached.
+The mechanisms are described in the [security stack](/reference/security-stack).
 
----
+## Context variables
 
-## Deletion Semantics & the Erasure Ledger
+Read them with `c.get(name)`. The type is `Variables` in `apps/api/src/types.ts`.
 
-On every Seed (see [Trash, Soft Delete & GDPR Purge](/features/trash)), deletion splits into two verbs on the repository:
+| Set by | Variables |
+|---|---|
+| Repository middleware | `repository`, `deletionLedger`, `privacyService`, `clock`, `idGenerator`, `scheduler`, `mfaService`, `passwordAttemptGuard`, `antivirusProvider`, `schemaMutator`, `roleGuard`, `mediaPurgeQueue`, `mediaCachePurger` |
+| Repository middleware: `…Repository` | `idempotency`, `media`, `mediaReference`, `mediaLibrary`, `mediaUsage`, `systemStats`, `user`, `session`, `passwordResetToken`, `activityLog`, `notification`, `widget`, `search`, `analytics`, `automation`, `siteSettings`, `demoData`, `setupChecklist`, `seedLayout`, `contentView`, `entryTemplate`, `contentRevision`, `seed`, `seedMediaPurge`, `dashboardLayout`, `timeTrapToken`, `oauthClient`, `oauthAuthorizationCode`, `oauthToken`, `oauthConsent`, `role`, `roleAssignment`, `invitation`, `agentIntent`, `backref` |
+| Seed registry middleware | `seedRegistry`, `getSeed`, `backrefMap` |
+| Storage middleware | `bucket`, `imageTransformer`, `mediaUrlSigner` |
+| Queue middleware | `queue`: Cloudflare Queues with a `QUEUE` binding, otherwise in memory |
+| Auth providers middleware | `hashProvider`, `tokenService` |
+| Rate limiter middleware | `rateLimiters` |
+| Observability middleware | `activityLogger`, `notificationService` |
+| Auth middleware | `jwtPayload`, `oauthGrant` |
+| Permission middleware | `effectivePermissions` |
+| Agent intent gate | `intentDispatcher` |
 
-- `softDelete` / `restore` / `bulkRestore` — reversible, row-level (`deleted_at`).
-- `purge` / `bulkPurge` — irreversible, only on an entry already in the Trash, plus one **deletion-ledger** event.
+`automationRunner` and `actor` are also part of the type.
 
-Three properties are enforced at this layer rather than in handlers:
+## Content repository
 
-1. **One chokepoint.** The `deleted_at IS NULL` predicate is compiled by `buildSelectQuery` in `@beechcms/core`, so the dashboard list, the Public API, relation expansion, and relation subqueries are filtered by the same code path. `SelectOptions.trashed` (`'active' | 'trashed' | 'any'`) defaults to `'active'`: a caller that forgets it cannot leak a trashed row. The repository's non-compiled reads (`findById`, `findBySlug`, `existsSlug`, `getFacets`, `bulkUpdate`, `findParentIdsByRelation`) carry the equivalent guard.
-2. **Hook symmetry.** `softDelete` and `purge` both run `beforeDelete` / `afterDelete`, and the bulk variants loop per entry so a hook-based integration never silently desynchronizes. `restore` runs no delete hooks — it is not a deletion.
-3. **The ledger outlives D1.** `IDeletionLedger` is a port declared in `@beechcms/core`; its implementation (`R2DeletionLedger`) writes one immutable object per erasure to Cloudflare R2 under `_deletion-ledger/{seedSlug}/{entryId}.json`. It lives outside the database on purpose: a D1 Time Travel restore rewinds every table it wrote, including any ledger stored there. The ledger write is awaited and never swallowed — a purge that reported success without a durable record is the exact failure the feature exists to prevent. `POST /api/content/:seed/trash/reconcile` replays it and re-erases anything a restore resurrected.
+Handlers reach content through the `ContentRepository` interface of `@beechcms/core` (`packages/core/src/content/content.repository.ts`), implemented for D1. D1 has no interactive transactions: multi-statement writes use `database.batch`.
 
----
+## Programmatic lifecycle hooks
 
-## Programmatic Lifecycle Hooks
+`BeechConfig.hooks` accepts a `BeechHooks` object. The hooks apply to every Seed; test `ctx.seed.slug` to limit one.
 
-`BeechConfig.hooks` (`apps/api/src/factory.ts`) accepts a `BeechHooks` object (defined in `@beechcms/core`, `packages/core/src/common/hooks.ts`) with optional `beforeCreate`, `beforeUpdate`, `beforeDelete`, `afterCreate`, `afterUpdate`, `afterDelete` callbacks. They are wired into `D1ContentRepository` via `repositoryMiddleware` and also execute for writes issued by the `AutomationRunner` (`edit_field`, `create_entry`).
+| Hook | Arguments | May return |
+|---|---|---|
+| `beforeCreate` | `(data, ctx)` | A replacement payload, keyed by alias |
+| `beforeUpdate` | `(id, patches, ctx)` | Replacement patches |
+| `beforeDelete` | `(id, ctx)` | |
+| `afterCreate` | `(entry, ctx)` | |
+| `afterUpdate` | `(entry, ctx)` | |
+| `afterDelete` | `(id, ctx)` | |
 
-Each hook receives a `HookContext`: `{ seed, repository, actor?, db, queue? }`:
-- `seed`: The active Seed blueprint.
-- `repository`: The `ContentRepository` instance — the sanctioned channel for side-effect reads/writes from a hook.
-- `actor`: The JWT-derived `{ id, email? }` context (absent for background cron operations).
-- `db`: The underlying database instance (`D1Database` in production, `better-sqlite3` in unit tests).
-- `queue`: Optional `IQueueService` enabling lifecycle hooks to enqueue asynchronous background jobs via Cloudflare Queues.
+| `HookContext` | Type | Description |
+|---|---|---|
+| `seed` | `Seed` | Seed of the write |
+| `repository` | `ContentRepository` | For reads and writes from the hook |
+| `actor` | `{ id, email? }`, optional | Absent for system operations |
+| `db` | `unknown` | Native database; writing to it bypasses the Botanical Engine |
+| `queue` | `IQueueService`, optional | For background jobs |
 
-`beforeCreate` / `beforeUpdate` may return a modified (alias-keyed) payload object to overwrite the persisted data, or return nothing (`void`) to leave the payload unchanged. Throwing a `HookValidationError` (from `@beechcms/core`) fails the write and maps to HTTP `422 Unprocessable Entity` with a field-level `errors[]` array.
-
-### Registration
-
-Hooks are configured at app-construction time via `createBeechApp` (`worker.ts` in scaffolded projects — generated with `npx beech hooks init` — or `apps/api/src/index.ts` in the monorepo). See [Business Rules, Hooks & Automations](/build/business-rules) for the decision matrix with automations and `customRoutes`:
+An error thrown by a `before*` hook stops the write. A `HookValidationError` answers `422` with an `errors[]` array. `after*` hooks run after the write is committed, so their errors do not undo it.
 
 ```typescript
-import { createBeechApp } from './factory'
+import { createBeechApp } from '@beechcms/api'
 import { HookValidationError } from '@beechcms/core'
 
-const app = createBeechApp({
+export default createBeechApp({
   seeds: [],
   hooks: {
-    beforeCreate: async (data, ctx) => {
-      if (ctx.seed.slug !== 'events') return // scope to specific seed
-
-      // 1. Business validation — prevents the write entirely
-      if (data.endDate && data.startDate && data.endDate < data.startDate) {
-        throw new HookValidationError('endDate must be after startDate', [
+    beforeCreate: (data, ctx) => {
+      if (ctx.seed.slug !== 'events') return
+      if (data.endDate < data.startDate) {
+        throw new HookValidationError('endDate must not be before startDate', [
           { field: 'endDate', message: 'must be on or after startDate' },
         ])
       }
-
-      // 2. Server-side derived field (return full payload)
-      return { ...data, fullName: `${data.firstName} ${data.lastName}` }
-    },
-
-    beforeUpdate: async (id, patches, ctx) => {
-      // Receives (id, patches, ctx) — return modified object to replace patch payload
-      return patches
-    },
-
-    afterCreate: async (entry, ctx) => {
-      // Non-blocking side effect (e.g. notify, sync to external system)
-      await ctx.repository.update(ctx.seed, entry.id, { syncedAt: Math.floor(Date.now() / 1000) })
     },
   },
 })
 ```
 
-- `beforeCreate(data, ctx)` receives the incoming creation payload.
-- `beforeUpdate(id, patches, ctx)` receives the target entry `id`, the update patches, and the context.
-- `beforeDelete(id, ctx)` and `afterDelete(id, ctx)` receive the entry `id`.
-- Use `ctx.seed.slug` to scope hooks to specific content types (`BeechHooks` is global across all seeds).
+See [Business rules](/build/business-rules) for `mutateField`, `runBatch`, custom endpoints and the choice between hooks and automations.
 
-**Hard constraints (Cloudflare D1 has no interactive transactions — only `database.batch`):**
+## Packages
 
-1. **No rollback for `after*` hooks.** They execute after the write batch has been committed. An unhandled error thrown from `afterCreate`/`afterUpdate`/`afterDelete` propagates to the client as an error, but the data **remains persisted**. Use `before*` hooks for checks that must abort the transaction.
-2. **`mutateField(seed, id, fieldName, operation, options?)` bypasses document-level hooks.** It is a single atomic `UPDATE ... SET field = field ± ?` with optional `min`/`max` guards, used to avoid race conditions on counters (stock, balances).
-3. **`runBatch(operations: BatchWrite[])` does not execute document-level hooks.** It composes `create`/`update`/`mutateField` operations from multiple seeds into a single `db.batch` call for multi-write atomicity.
+| Path | Package | Published | License |
+|---|---|---|---|
+| `apps/api` | `@beechcms/api` | Yes | BUSL-1.1 |
+| `apps/dashboard` | Dashboard | | BUSL-1.1 |
+| `packages/core` | `@beechcms/core` | Yes | MIT |
+| `packages/cli` | `@beechcms/cli` | Yes | MIT |
+| `packages/client` | `@beechcms/client` | Yes | MIT |
+| `packages/forms-react` | `@beechcms/forms-react` | Yes | MIT |
+| `packages/search-client` | `@beechcms/search-client` | Yes | MIT |
+| `packages/widget-sdk` | `@beechcms/widget-sdk` | Yes | MIT |
+| `packages/mcp` | `@beechcms/mcp` | Yes | MIT |
+| `packages/api-client` | Internal API client | No | |
+| `packages/testing` | `@beechcms/testing` | No | BUSL-1.1 |

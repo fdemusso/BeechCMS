@@ -1,170 +1,140 @@
-# Integrate BeechCMS with Remix / React Router v7
+---
+title: Show published entries in Remix (React Router)
+description: List the entries of a Seed with React Router framework mode, the successor of Remix, and show one by its slug.
+type: how-to
+---
 
-Connect BeechCMS to your Remix / React Router application utilizing edge loaders, robust server fetching, and typed route hooks.
+# Show published entries in Remix (React Router)
 
-<LlmPromptNode
-  framework="Remix"
-  title="Remix Integration Prompt"
-  description="Copy this prompt into Cursor, Claude, or ChatGPT to generate your Remix integration code:"
-/>
+List your posts with server loaders, and show one post by its slug. Remix v2 continues as React Router, and its framework mode is the path for new apps, so this page uses it.
 
-## 1. Set up your BeechCMS backend & sample Seed
+## Before you start
 
-Before querying data in Remix, ensure you have a running BeechCMS instance with sample content:
+You need the project from [Your first project](/start/first-project) running on `http://localhost:8789`: a `posts` Seed with `title` and `body`, public read on, and at least one entry.
 
-1. **Start BeechCMS**: If running locally, start your backend via `pnpm run dev` (running on `http://localhost:8789`), or use your deployed Cloudflare Worker URL.
-2. **Verify or Create the Seed**: In your BeechCMS admin dashboard (`/admin`), verify you have an `articles` Seed with:
-   - **Branches**: `title` (Text) and `body` (Rich Text). Do not add a `slug` branch: `slug` is a reserved system column that BeechCMS fills from the title on every entry (`hello-beechcms`); the `slug` field used below is that column.
-   - **Permissions**: Ensure **Allow Public Read** (`allowPublicRead`) is checked so public requests can fetch content without admin secrets.
-3. **Publish a Fruit (Record)**: Create at least one article and click **Publish**.
-
-## 2. Create a Remix app
-
-Create a new Remix / React Router project:
+## Create the app
 
 ```bash
-npx create-remix@latest my-remix-app
-cd my-remix-app
+npx create-react-router@latest my-site
+cd my-site
+npm install
+npm install @beechcms/client
 ```
 
-## 3. Install the official client SDK
+## Configure the address and key
 
-Install `@beechcms/client` in your Remix project:
+The code reads `BEECH_URL` and `BEECH_PUBLISHABLE_KEY` from the server environment and falls back to the local values.
 
-<PackageManagerTabs command="@beechcms/client" />
+Reading needs only the publishable key. The `browser` client is the read-only one and also runs on the server. To create or update entries, use `createBeechServerClient` with the secret key, in server code only; see [Client SDK](/reference/client-sdk).
 
-## 4. Declare environment variables
+Create `app/lib/beech.server.ts`. The `.server` suffix keeps the module out of the browser bundle.
 
-Create a `.env` file in your Remix project root:
+```ts
+import { createBeechBrowserClient } from '@beechcms/client/browser'
 
-```bash
-BEECH_API_URL=http://localhost:8789
-BEECH_SECRET_KEY=beech_sk_dev
-```
-
-> `beech_sk_dev` is the local secret key every new project has in `.dev.vars`. Keep this variable server-only. In production, configure these variables in your deployment environment.
-
-## 5. Initialize the Beech client
-
-Create `app/lib/beech.server.ts` to instantiate a typed server client:
-
-```typescript
-// app/lib/beech.server.ts
-import { createBeechServerClient } from '@beechcms/client/server'
-
-export interface Article {
+export interface Post {
   id: string
-  title: string
   slug: string
-  cover_image?: string
-  body: string | Record<string, unknown>
+  title: string
+  body: unknown
   created_at: number
-  updated_at: number
 }
 
-export interface AppRegistry {
-  articles: Article
-}
-
-export const beech = createBeechServerClient<AppRegistry>({
-  baseUrl: process.env.BEECH_API_URL || 'http://localhost:8789',
-  secretKey: process.env.BEECH_SECRET_KEY!
+export const beech = createBeechBrowserClient<{ posts: Post }>({
+  baseUrl: process.env.BEECH_URL ?? 'http://localhost:8789',
+  publishableKey: process.env.BEECH_PUBLISHABLE_KEY ?? 'beech_pk_dev',
 })
 ```
 
-## 6. Query and render content
+Replace `app/routes.ts`:
 
-Replace `app/routes/_index.tsx` with a server loader and route component rendering content with `renderRichText`:
+```ts
+import { type RouteConfig, index, route } from '@react-router/dev/routes'
+
+export default [
+  index('routes/home.tsx'),
+  route('posts/:slug', 'routes/post.tsx'),
+] satisfies RouteConfig
+```
+
+## Fetch the list
+
+Replace `app/routes/home.tsx`:
 
 ```tsx
-// app/routes/_index.tsx
-import { json, type LoaderFunctionArgs } from '@remix-run/node'
-import { useLoaderData, Link } from '@remix-run/react'
-import { beech } from '~/lib/beech.server'
-import { renderRichText } from '@beechcms/client/richtext'
+import { data, Link } from 'react-router'
+import { beech } from '../lib/beech.server'
+import type { Route } from './+types/home'
 
-export async function loader({ request }: LoaderFunctionArgs) {
-  const result = await beech
-    .collection('articles')
-    .orderBy('created_at', 'desc')
-    .limit(10)
-    .list()
-
-  return json({
-    articles: result.data ?? []
-  })
+export async function loader() {
+  const { data: posts, error } = await beech.collection('posts').orderBy('created_at', 'desc').limit(10).list()
+  if (error) throw data(error.detail, { status: error.status || 500 })
+  return { posts }
 }
 
-export default function IndexRoute() {
-  const { articles } = useLoaderData<typeof loader>()
-
+export default function Home({ loaderData }: Route.ComponentProps) {
   return (
-    <main style={{ maxWidth: '800px', margin: '0 auto', padding: '2rem', fontFamily: 'sans-serif' }}>
-      <h1>BeechCMS + Remix</h1>
-
-      {articles.length === 0 ? (
-        <p>No articles found. Plant an article in the BeechCMS dashboard!</p>
-      ) : (
-        <div style={{ display: 'grid', gap: '1.5rem' }}>
-          {articles.map((article) => (
-            <article
-              key={article.id}
-              style={{
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '1.25rem'
-              }}
-            >
-              <h2 style={{ marginTop: 0 }}>{article.title}</h2>
-              <div
-                dangerouslySetInnerHTML={{ __html: renderRichText(article.body) }}
-              />
-              <Link to={`/articles/${article.slug}`}>Read article →</Link>
-            </article>
-          ))}
-        </div>
-      )}
+    <main>
+      <h1>Posts</h1>
+      <ul>
+        {loaderData.posts.map((post) => (
+          <li key={post.id}>
+            <Link to={`/posts/${post.slug}`}>{post.title}</Link>
+          </li>
+        ))}
+      </ul>
     </main>
   )
 }
 ```
 
-## 7. Start the app
+## Show one entry by slug
 
-Run the Remix development server:
+Create `app/routes/post.tsx`:
+
+```tsx
+import { renderRichText } from '@beechcms/client/richtext'
+import { data } from 'react-router'
+import { beech } from '../lib/beech.server'
+import type { Route } from './+types/post'
+
+export async function loader({ params }: Route.LoaderArgs) {
+  const { data: post, error } = await beech.collection('posts').where({ slug: params.slug }).first()
+  if (error) throw data(error.detail, { status: error.status || 500 })
+  if (!post) throw data('Post not found', { status: 404 })
+  return { post }
+}
+
+export default function PostRoute({ loaderData }: Route.ComponentProps) {
+  const { post } = loaderData
+
+  return (
+    <article>
+      <h1>{post.title}</h1>
+      <div dangerouslySetInnerHTML={{ __html: renderRichText(post.body) }} />
+    </article>
+  )
+}
+```
+
+`renderRichText` turns the rich text value into HTML and escapes the text in it.
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser. You will see your BeechCMS articles rendered through Remix server loaders.
+Open `http://localhost:5173`. You see your post titles, and each one opens its page.
 
-## Production requirements
+## Deploy
 
-Before deploying to production:
+Set `BEECH_URL` and `BEECH_PUBLISHABLE_KEY` in the environment of your server to the address and publishable key of the deployed Worker. On a runtime without `process.env`, pass the values from that platform's bindings to the client instead. See [React Router deployment](https://reactrouter.com/start/framework/deploying).
 
-- **Configure Seed Permissions**: Ensure your Seed has `allowPublicRead: true` enabled in the admin dashboard so public visitors can fetch published content.
-- **Production API URL**: Point `BEECH_API_URL` to your production Cloudflare Worker URL (`https://api.yourdomain.com`).
-- **Production Secret Key**: Set `BEECH_SECRET_KEY` to the production secret key, the generated `beech_sk_live_…` value you stored on the BeechCMS Worker with `npx wrangler secret put BEECH_SECRET_KEY`. The API refuses `beech_sk_dev` outside development.
-- **Server Isolation**: Naming the file `beech.server.ts` guarantees that Remix tree-shakes client logic and never leaks server credentials into client browser bundles.
+## Fix common problems
 
-## Cloudflare Edge Deployment
+| Symptom | Fix |
+|---|---|
+| `Content type 'posts' not found.` | Create the Seed on that CMS and turn on **Public access**, **Read** |
+| `Missing or invalid API key` | Use the `BEECH_PUBLISHABLE_KEY` value of that Worker |
+| `fetch failed` | Start the CMS, or check `BEECH_URL` |
 
-When deploying Remix to Cloudflare Workers or Pages:
-
-- **Cloudflare Context Bindings (`context.cloudflare.env`)**: On Cloudflare edge runtimes, environment variables and bindings are passed directly via the loader's `context.cloudflare.env`:
-  ```typescript
-  export async function loader({ context }: LoaderFunctionArgs) {
-    const apiUrl = context.cloudflare.env.BEECH_API_URL || process.env.BEECH_API_URL
-    // ...
-  }
-  ```
-- **Cloudflare Adapter**: Use the `@remix-run/cloudflare` (or `@react-router/cloudflare`) adapter to bundle your application for edge Workers without Node.js dependencies.
-- **Node.js Compatibility**: Add `compatibility_flags = ["nodejs_compat"]` to your `wrangler.jsonc`.
-
-## Next steps
-
-- **[5-Minute First Project Tutorial](/start/first-project)**: Follow a step-by-step tutorial covering project scaffolding, database bootstrap, visual modeling, and deployment.
-- **[Client SDK Reference](/reference/client-sdk)**: Explore advanced querying, filtering, and pagination parameters.
-- **[Public API Reference](/reference/public-api)**: Understand Edge REST endpoints, caching headers, and RFC 7807 error responses.
-- **[Forms SDK (@beechcms/forms-react)](/features/forms)**: Capture user submissions and feedback with zero secrets and built-in bot defense.
+<LlmPromptNode framework="Remix" />

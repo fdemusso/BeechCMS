@@ -1,311 +1,195 @@
-# Your First Project
-
-Follow this step-by-step guide to scaffold a BeechCMS edge backend, visually model your content schema, and query published entries with the official SDK in just 5 minutes.
-
-## Architecture overview
-
-BeechCMS eliminates server management by running natively on Cloudflare's serverless primitives:
-
-<p align="center">
-  <img src="/images/first-project-architecture.svg" alt="BeechCMS Full-Stack Edge Architecture" style="width: 100%; max-width: 860px; margin: 16px 0;" />
-</p>
-
+---
+title: Build and deploy your first project
+description: Create a BeechCMS project, publish an entry, read it from code and deploy it to Cloudflare.
+type: tutorial
 ---
 
-## 1. Project scaffolding
+# Build and deploy your first project
 
-Generate a new BeechCMS project using the scaffolding CLI:
+You will run BeechCMS on your machine, create a `posts` Seed (a content type), publish one entry, read it with the client SDK and deploy the project to Cloudflare.
 
-<PackageManagerTabs
-  npm="npx @beechcms/cms@latest my-app"
-  pnpm="pnpm dlx @beechcms/cms@latest my-app"
-  yarn="yarn dlx @beechcms/cms@latest my-app"
-  bun="bunx @beechcms/cms@latest my-app"
-/>
+You need Node.js 22.19 or later and npm. The deploy steps also need a Cloudflare account.
 
-### Automated setup
-
-To skip interactive prompts and scaffold immediately with sensible defaults:
+## Create the project
 
 ```bash
-npx @beechcms/cms@latest my-app --yes
+npx @beechcms/cms@latest my-app
+```
+
+The wizard asks for a **Project name** and then **Configure Cloudflare credentials now?** Enter `my-app` and answer **No**: you create the Cloudflare resources when you deploy.
+
+The scaffolder writes the project, installs its dependencies and prints the next steps.
+
+| File | Content |
+|---|---|
+| `worker.ts` | The Worker entry point, which calls `createBeechApp` |
+| `wrangler.jsonc` | D1, R2 and Dashboard bindings, and plain variables |
+| `.dev.vars` | Local secrets. Git ignores it |
+| `package.json` | The `dev`, `deploy` and local database scripts |
+| `tsconfig.json` | TypeScript settings for the Worker |
+
+## Start it
+
+```bash
 cd my-app
 npm run dev
 ```
 
-The scaffolder installs the dependencies for you (pass `--no-install` to skip that).
+The command applies the database migrations to the local D1 database, then starts the Worker on port 8789.
 
-### Project layout
+## Create the administrator account
 
-```text
-my-app/
-├── worker.ts       # Cloudflare Worker entry point delegating to @beechcms/api
-├── wrangler.jsonc  # Cloudflare bindings (D1, R2, Assets, environment vars)
-├── .dev.vars       # Local development secrets (git-ignored)
-├── tsconfig.json   # TypeScript configuration for Workers runtime
-└── package.json    # Project dependencies and operational scripts
-```
+Open `http://localhost:8789/admin`. The setup wizard has three steps.
 
-The entire CMS engine and admin SPA live inside `@beechcms/api`. Your workspace remains minimal and focused purely on configuration.
+1. Choose the language, timezone and currency, then select **Next**.
+2. Enter your name, email and a password of at least 8 characters, then select **Next**.
+3. On a local project the wizard shows the developer setup. Leave **Load demo content into the database** unchecked and select **Complete setup**.
 
----
+<Shot name="setup" alt="The BeechCMS setup wizard" />
 
-## 2. Local environment setup
+Sign in with the email and password you chose. You see the Dashboard.
 
-### Launch the dev server
+## Create the posts Seed
+
+1. In the sidebar, open **Content Types** and select **New content type**.
+2. In the **General** step, enter `Posts` as **Label**. The **Slug** fills in as `posts`.
+3. Under **Public access**, turn on **Read**. Without it, the Public API answers as if the Seed did not exist. Select **Next**.
+4. In the **Fields** step, type `Title` in **Field name, then Enter**, keep the **Text** type and press Enter. In the field settings, turn on **Required**.
+5. Type `Body`, choose the **Rich text** type and press Enter. Select **Next**.
+6. In the **Dashboard** step, keep the defaults and select **Create**.
+
+<Shot name="content-type-fields" alt="The Fields step of a new content type" />
+
+**Posts** appears in the sidebar. BeechCMS has created the `content_posts` table in D1.
+
+You did not add a slug field. Every entry already has a `slug` column, filled from the title.
+
+## Publish an entry
+
+1. Open **Posts** in the sidebar and select **Create your first Posts**.
+2. Enter `Hello BeechCMS` as the title and write a sentence in the body.
+3. Select **Create**.
+
+<Shot name="entry-editor" alt="The entry editor with a title and a body" />
+
+The entry appears in the list. It is saved as published, so the Public API returns it, and its slug is `hello-beechcms`.
+
+## Read the entry from code
+
+In a second terminal, in the `my-app` folder, install the client:
 
 ```bash
-npm run dev
+npm install @beechcms/client
 ```
 
-`npm run dev` first applies every pending system migration to your local Cloudflare D1 emulator (the same as `npm run db:migrate:local`, or `npx beech db:migrate`), then starts the local Workers runtime on `http://localhost:8789`. Nothing needs to be provisioned on Cloudflare to run locally, and media uploads work out of the box.
+Create `read.mjs`:
 
-### Open dashboard
-
-Open [http://localhost:8789/admin](http://localhost:8789/admin) in your browser. Complete the initial setup by creating your administrator credentials.
-
----
-
-## 3. Visual Seed modeling
-
-BeechCMS models content through **Seeds** (Blueprints) containing **Branches** (Fields).
-
-### Create the Posts Seed
-
-1. In the Admin Dashboard navigation, click **Content Modeling** (or **Seeds**).
-2. Click **Create Seed** and configure the blueprint:
-   - **Label**: `Posts`
-   - **Slug**: `posts`
-   - **Display Name Branch**: `title`
-   - **Public Read Access**: Toggle **ON** (`allowPublicRead: true`) to enable public REST API queries.
-   - **Drafts Workflow**: Toggle **ON** (`allowDrafts: true`) to enable dual-table draft staging.
-
-### Configure Branches
-
-Add the following Branches to the Seed:
-- **Title**: Type `text`, alias `title`, required, search indexed (`search: true`).
-- **Cover Image**: Type `file`, alias `cover_image`, accept `image`.
-- **Body**: Type `richtext`, alias `body`.
-
-Do not add a `slug` branch. Every entry already has a `slug` system column, generated from the title (`Hello BeechCMS` becomes `hello-beechcms`), and the API rejects branch aliases that collide with system columns (`id`, `slug`, `status`, `created_at`, `updated_at`, `deleted_at`).
-
-Click **Save Seed**. Under the hood, the Botanical Engine compiles the SQLite DDL: provisioning `content_posts`, the draft mirror table `content_posts_drafts`, B-tree indexes, and the full-text search virtual table `fts_posts`.
-
-> [!TIP]
-> **AI-Assisted Modeling:** Prefer using an AI coding assistant in your editor? You can connect Cursor, Claude Desktop, Antigravity, or VSCode to create and evolve seeds automatically via the native [AI & MCP Setup](/start/mcp).
-
----
-
-## 4. Publish content
-
-BeechCMS guarantees draft isolation using **Dual-Table Mirror Staging**:
-
-<p align="center">
-  <img src="/images/dual-table-drafts-pipeline.svg" alt="Dual-Table Mirror Staging Pipeline" style="width: 100%; max-width: 860px; margin: 16px 0;" />
-</p>
-
-### Dual-Table Mirror Staging
-
-- **Draft Table (`content_posts_drafts`)**: Every draft save or live edit is written to the staging table. Editors can preview unpublished drafts safely without leaking unapproved changes.
-- **Production Table (`content_posts`)**: When you click **Publish**, BeechCMS atomically promotes the staging record into the production table.
-- **Public API Safety**: Public queries (`GET /api/v1/public/posts`) query ONLY the production table by default. The internal route `GET /api/content/posts` requires authenticated admin session permissions.
-
-### Publish your first post
-
-1. Navigate to **Content > Posts** in the dashboard and click **New Entry**.
-2. Fill in the title `"Hello BeechCMS"`, write some body text, and click **Publish**.
-
-> [!NOTE]
-> Public API reads are edge-cached for 60 seconds and publishing does not purge the cache, so a deployed site can show the previous content for up to a minute after you publish. See [Response headers and caching](/reference/public-api#response-headers-and-caching).
-
----
-
-## 5. Invite your team
-
-The account you created during setup is the **Developer / instance owner** — the only account that can evolve schemas. Everyone else is onboarded through **scoped RBAC**: an account plus one or more `(role, scope)` assignments.
-
-Open **Settings → Access**. Three entries appear there, each gated by what you hold:
-
-| Tab | Visible when | What it does |
-|---|---|---|
-| **Users** | `manage_users` on any scope | Create accounts, assign roles per scope, deactivate |
-| **Roles** | `manage_users` or `manage_roles` on any scope | Author permission bundles |
-| **Invitations** | `manage_users` on any scope | Send, regenerate and revoke 72-hour invite links |
-
-### Create a role
-
-In **Roles → Create role**, give it a name, pick an **icon**, and tick permissions grouped as **Content** (`content:read`, `content:create`, `content:update`, `content:delete`), **Media** (`media:read`, `media:upload`, `media:organize`, `media:delete`, `media:delete_any`) and **System** (`manage_users`, `manage_roles`, `manage_layout`, `manage_seeds`, `manage_automations`, `view_analytics`).
-
-For a blog editor, `content:read` + `content:create` + `content:update` is enough. A permission you do not hold yourself is disabled in the form — you can never mint a role more powerful than you are.
-
-`SuperAdmin` is seeded by migration with the full set and is read-only: its edit and delete buttons are permanently disabled.
-
-### Option A — create the account directly
-
-**Users → Create account** asks for email, password, name and surname. The account is created **zero-trust**: it has no role, no scope and sees nothing until you assign one. It appears in the table as *No access*.
-
-Click the account's roles button, pick the role and a **scope** — either a single seed (`posts`) or **All seeds (global)** — and add the assignment. The scope dropdown only ever lists scopes *you* may grant on.
-
-### Option B — invite by email
-
-**Invitations → Invite** takes the email plus the same `(role, scope)` pair, then emails a link valid for **72 hours**. No account exists until the invitee redeems it.
-
-The invitee lands on `/admin/accept-invite?token=…`, sees "you were invited as *Role* on *Scope*", chooses a password, and is sent to the login page. Their authority is re-checked at that moment: if you were deactivated or lost the permission in the meantime, the invitation stops working.
-
-Rows show a derived status — `pending`, `expired` or `accepted` — with actions to regenerate (a fresh token and a new 72-hour window) or revoke.
-
-> [!NOTE]
-> Invitations need a configured email provider. Locally that is Mailpit (`EMAIL_PROVIDER=smtp`, `SMTP_HOST=localhost`, `SMTP_PORT=8025`); in production, `RESEND_API_KEY`. Without either, the invite button returns `email-unavailable`. Option A works with no email configured at all.
-
-Full model and API: [Roles & Permissions](/manage/roles-permissions) and the [RBAC Administration API](/reference/rbac-api).
-
----
-
-## 6. Query with SDK
-
-Connect your frontend to BeechCMS using the official `@beechcms/client` SDK.
-
-### Install the SDK
-
-<PackageManagerTabs command="@beechcms/client" />
-
-### Fetch published posts
-
-Create a script or module to query your published entries:
-
-```typescript
-import { createBeechServerClient } from '@beechcms/client/server'
+```js
+import { createBeechBrowserClient } from '@beechcms/client/browser'
 import { renderRichText } from '@beechcms/client/richtext'
 
-interface Post {
-  id: string
-  title: string
-  slug: string
-  cover_image?: string
-  body: string | Record<string, unknown>
-  created_at: number
-  updated_at: number
-}
-
-interface AppRegistry {
-  posts: Post
-}
-
-// Initialize the Beech client with baseUrl and secretKey
-const client = createBeechServerClient<AppRegistry>({
-  baseUrl: 'http://localhost:8789',             // Your Worker URL
-  secretKey: 'beech_sk_dev'                      // BEECH_SECRET_KEY from .dev.vars (local only; read it from the environment in real code)
+const beech = createBeechBrowserClient({
+  baseUrl: process.env.BEECH_API_URL ?? 'http://localhost:8789',
+  publishableKey: 'beech_pk_dev',
 })
 
-async function fetchPosts() {
-  const result = await client
-    .collection('posts')
-    .orderBy('created_at', 'desc')
-    .limit(10)
-    .list()
-
-  if (result.error) {
-    console.error('Failed to fetch posts:', result.error.detail)
-    return
-  }
-
-  const posts = result.data
-  console.log('Published Posts:', posts)
-
-  // Example: Convert TipTap richtext to HTML
-  if (posts[0]?.body) {
-    const html = renderRichText(posts[0].body)
-    console.log('Rendered HTML:', html)
-  }
-}
-
-fetchPosts()
-```
-
-### Refine the query
-
-`collection(seed)` returns a chainable query builder. Each method compiles to the Public API query string — there is no second query language to learn:
-
-```typescript
-// Filter, search, project, paginate
-const result = await client
+const { data, error } = await beech
   .collection('posts')
-  .where({ status: 'published', views: { gte: 100 } })
-  .search('edge rendering')
-  .select(['id', 'title', 'slug'])
-  .orderBy('created_at', 'desc')
-  .limit(12)
-  .page(1)
-  .list()
-
-// A single entry by slug — .first() resolves null when nothing matches; .firstOrError() returns a 404 problem instead
-const post = await client.collection('posts').where({ slug: 'hello-world' }).first()
-
-// Pull related entries in the SAME request instead of an N+1 follow-up
-const withAuthor = await client
-  .collection('posts')
-  .where({ slug: 'hello-world' })
-  .include(['author'])
+  .where({ slug: 'hello-beechcms' })
   .first()
-// → entry.author holds the raw id, entry._includes.author holds the expanded record
 
-// Filter through a relation, resolved server-side
-const byAuthorName = await client
-  .collection('posts')
-  .whereRelation('author', { where: { name: { contains: 'Jane' } } })
-  .list()
+if (error) throw new Error(error.detail)
+if (!data) throw new Error('No entry with that slug')
+
+console.log(data.title)
+console.log(renderRichText(data.body))
 ```
 
-> [!TIP]
-> Stop hand-writing the row interfaces above: `npx beech types generate` reads the live schema and writes `beech.generated.ts`. Pass its `BeechDatabase` type as the client generic and every seed slug, field name, and sort key becomes compile-checked. Full reference: [Client SDK](/reference/client-sdk).
+```bash
+node read.mjs
+```
 
----
+The terminal shows `Hello BeechCMS` followed by the body as HTML.
 
-## 7. Cloudflare edge deployment
+`beech_pk_dev` is the publishable key in `wrangler.jsonc`. It can only read, and only Seeds with public read, so it may appear in client code. The `browser` client is the read-only one; it also runs in Node.js.
 
-When you are ready to deploy your production edge CMS to Cloudflare:
+## Create the Cloudflare resources
 
-### Authenticate with Wrangler
+Sign in to Cloudflare, then create the database and the bucket:
 
 ```bash
 npx wrangler login
+npx wrangler d1 create my-app-db
+npx wrangler r2 bucket create my-app-media
 ```
 
-### Provision edge resources
+In `wrangler.jsonc`, replace `FILL_IN_YOUR_D1_DATABASE_ID` with the `database_id` that Wrangler prints. The names already match the ones in the file.
 
-Let the Beech CLI provision your D1 database, R2 media bucket, and secrets:
+## Apply the migrations to the remote database
 
 ```bash
-npx beech setup:cloudflare
+npx wrangler d1 migrations apply my-app-db --remote
 ```
 
-### Deploy to Workers
+No other command does this: neither `npm run deploy` nor `beech deploy` changes the remote database.
+
+## Set the production secrets
+
+Production needs its own values, not the ones in `.dev.vars`. Generate a random value with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+Run each command and paste a new value when asked. If Wrangler offers to create the Worker, accept.
+
+```bash
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put BEECH_SECRET_KEY
+npx wrangler secret put PUBLIC_TIME_TRAP_SECRET
+npx wrangler secret put PRIVACY_MASTER_KEY
+npx wrangler secret put MFA_ENCRYPTION_KEY
+```
+
+Start the `BEECH_SECRET_KEY` value with `beech_sk_live_`. Outside development the API refuses the local key `beech_sk_dev`.
+
+> [!WARNING]
+> Keep a copy of `PRIVACY_MASTER_KEY` and `MFA_ENCRYPTION_KEY`, and never change them once data is stored. Protected fields can no longer be read without the first, and users with two-factor authentication can no longer sign in without the second.
+
+## Deploy
 
 ```bash
 npx beech deploy
 ```
 
-### Create the first administrator
+The command runs `npm run deploy`, which deploys the Worker with `ENV` set to `production`. While no administrator exists, it also stores a new `SETUP_TOKEN` secret and prints a link ending in `/admin/setup#token=...`.
 
-A deployed Worker creates the first account only for someone who holds its `SETUP_TOKEN` secret. While no administrator exists, `beech deploy` run in a terminal stores a new token and prints a link such as `https://<your-worker>/admin/setup#token=...`. Open it: the wizard reads the token from the link.
+Open the link and complete the wizard. In production, step 3 asks for your company name and website.
 
-If no link was printed (CI, `npm run deploy`, or a URL the CLI could not read), set the secret yourself, then open `/admin/setup` and type the same value:
+If no link was printed, set `SETUP_TOKEN` yourself with `npx wrangler secret put SETUP_TOKEN`, open `<your-worker-url>/admin/setup` and enter the same value.
 
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-npx wrangler secret put SETUP_TOKEN
+The deployed database has no content types yet: the Seed and the entry you created live in your local database. Create them again in the deployed Dashboard. Then read them by running the script against your Worker:
+
+::: code-group
+
+```bash [macOS and Linux]
+BEECH_API_URL=https://my-app-api.example.workers.dev node read.mjs
 ```
 
-Your CMS API and embedded Admin Dashboard are now live worldwide on Cloudflare's global edge network with zero cold starts!
+```powershell [PowerShell]
+$env:BEECH_API_URL = 'https://my-app-api.example.workers.dev'; node read.mjs
+```
 
----
+:::
+
+Replace the address with the one `beech deploy` printed.
+
+Last, set `APP_URL` in `wrangler.jsonc` to that address and run `npm run deploy` again. BeechCMS builds the links in password reset and invitation emails from it.
 
 ## Next steps
 
-- Explore [Schema Modeling & Evolution](/build/schema-modeling) for advanced field types and relations.
-- Move your content model into reviewable code with a [`beech.schema.ts` manifest](/build/schema-manifest).
-- Read the [Client SDK](/reference/client-sdk) reference for the full query builder, relation expansion, and typed registries.
-- Set up your team with [Roles & Permissions](/manage/roles-permissions) — scopes, invitations, and anti-escalation rules.
-- Connect your AI assistant via [AI & MCP Setup](/start/mcp) to inspect and evolve content models directly from your editor.
-- Connect your frontend with dedicated [Framework Quickstarts](/start/frameworks/react).
-- Learn about [Field Policies & ALE Encryption](/build/field-policies).
+- [Deploy to production](/build/deploy): custom domain, CORS, email and file uploads
+- [Schema modeling](/build/schema-modeling): the other field types and relations
+- [Show entries in your framework](/start/frameworks/react)
+- [Roles and permissions](/manage/roles-permissions): add your team
+- [Connect an AI assistant](/start/mcp)

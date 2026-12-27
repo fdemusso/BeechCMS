@@ -1,102 +1,64 @@
+---
+title: Public API
+description: Routes under /api/v1/public for websites, apps and forms to read, create and edit entries.
+type: reference
+---
+
 # Public API
 
-The Public API (`/api/v1/public/`) is an edge-native, hardened endpoint designed for external consumers — headless frontends, mobile apps, static site generators, and public form submissions. All error responses conform to **RFC 9457 Problem Details** (`Content-Type: application/problem+json`).
+The Public API, under `/api/v1/public`, serves frontends and public forms.
 
----
+Errors are [problem details](/reference/error-model). The [client SDK](/reference/client-sdk) wraps these routes.
 
-## Permission Model
+## Permission model {#permission-model}
 
-Access is controlled across three distinct layers:
+### Seed flags
 
-### Level 1 — Seed Capability Flags
-Defined in each Seed blueprint schema:
-```typescript
-interface Seed {
-  allowPublicRead?: boolean;   // Enables GET /api/v1/public/:seed
-  allowPublicPost?: boolean;   // Enables anonymous POST /api/v1/public/:seed/add (form submissions)
-  defaultPublicStatus?: 'draft' | 'review' | 'published'; // Status of an anonymous submission. Default: 'draft'
-  allowPublicEdit?: boolean;   // Enables PUT & PATCH /api/v1/public/:seed/edit/:id
-}
-```
-If a capability flag is `false` or absent, the endpoint fails closed regardless of credentials. A seed with no public flag at all, and a seed whose `allowPublicRead` is `false` on a read, answer the same `404` (`seed-not-found`) as a seed that does not exist, so a public caller cannot learn which private seeds exist. A seed that is public for another operation answers `403 Forbidden` (`operation-not-allowed`) on a write it does not allow. `allowPublicPost` gates anonymous submissions only: on a seed that has at least one public flag, a request with the secret key creates entries without it. A draft entry and a missing entry answer the same `404`.
+A Seed opens each operation with a flag. Without it, the operation is refused.
 
-### Level 2 — Key Roles & Zero-Secret Mode
-1. **Authenticated Requests (`X-API-Key` header):**
+| Flag | Opens |
+| --- | --- |
+| `allowPublicRead` | `GET /:seed` |
+| `allowPublicPost` | Anonymous `POST /:seed/add` |
+| `allowPublicEdit` | `PUT` and `PATCH /:seed/edit/:id` |
 
-   | Key | Variable | Allows | Local value |
-   | --- | --- | --- | --- |
-   | Publishable | `BEECH_PUBLISHABLE_KEY` | `GET` / `HEAD` / `OPTIONS` | `beech_pk_dev` |
-   | Secret | `BEECH_SECRET_KEY` | Every method, server only | `beech_sk_dev` |
+A Seed with no flag, and a read on a Seed without `allowPublicRead`, answer `404 seed-not-found`, like a Seed that does not exist. A Seed with another public flag answers `403 operation-not-allowed` on a write it does not allow. A request with the secret key can create entries without `allowPublicPost`, on a Seed that has at least one flag.
 
-   The key authenticates, Level 1 still authorizes. The API denies a request in four cases:
+### Keys
 
-   | Case | Status | Problem type |
-   | --- | --- | --- |
-   | The key is wrong | `401` | `public-api-key-unauthorized` |
-   | A publishable key is sent on a write | `403` | `public-api-secret-key-required` |
-   | No secret key is configured on a write, or neither key on a read | `403` | `public-api-not-configured` |
-   | The secret key is `beech_sk_dev` while `ENV` is not `development` | `403` | `public-api-dev-secret-key` |
+Send the key in the `X-API-Key` header.
 
-   For the last case the Worker also logs a warning once per refused request. The log never prints the key.
-2. **Zero-Secret Public Form Mode:**
-   - Public frontends can create entries via `POST /api/v1/public/:seed/add` without exposing any secret API key by utilizing the built-in **Time-Trap token** anti-bot mechanism (`_timeTrapToken`) and hidden honeypot fields.
-   - These routes need no key: `GET /api/v1/public/health`, `GET /api/v1/public/timetrap/token`, `GET /api/v1/public/:seed/schema` and `POST /api/v1/public/:seed/add`. `PUT` / `PATCH /api/v1/public/:seed/edit/:id` always needs the secret key.
-   - A key sent on `POST /add` is checked: a publishable key gets `403`, and the secret key skips the Time-Trap and honeypot checks.
+| Key | Variable | Allows | Local value |
+| --- | --- | --- | --- |
+| Publishable | `BEECH_PUBLISHABLE_KEY` | `GET`, `HEAD`, `OPTIONS` | `beech_pk_dev` |
+| Secret | `BEECH_SECRET_KEY` | Every method, server side only | `beech_sk_dev` |
 
-### Level 3 — Published-Only Filter
-By default, all public read queries automatically filter by `AND status = 'published'` (`PUBLIC_PUBLISHED_ONLY !== 'false'`). Content in `draft` or `review` status is invisible to external consumers. To expose drafts publicly, explicitly set `PUBLIC_PUBLISHED_ONLY=false`.
+| Case | Status | `type` |
+| --- | --- | --- |
+| Wrong key | `401` | `public-api-key-unauthorized` |
+| Publishable key on a write | `403` | `public-api-secret-key-required` |
+| No secret key configured on a write, or no key at all on a read | `403` | `public-api-not-configured` |
+| `beech_sk_dev` with `ENV` other than `development` | `403` | `public-api-dev-secret-key` |
 
-### Level 4 — Trashed-Row Exclusion
-On every Seed, every public read additionally filters by `AND deleted_at IS NULL`. The predicate is compiled by the engine's single SQL compiler and defaults to active-only, so it covers list reads, single reads, relation expansion (`?include=`), and relation subquery filters at once — a trashed parent can never surface through a subquery, and there is no opt-out on any public route. Trashed entries are reachable only through the authenticated Trash endpoints. Unlike the published-only filter, this one has **no environment variable** and cannot be disabled.
+These routes need no key: `GET /health`, `GET /timetrap/token`, `GET /:seed/schema` and `POST /:seed/add`. A key sent to `/add` is still checked. Editing always needs the secret key.
 
-A live row never carries a `deleted_at` key, so active-row payloads are unaffected by the Trash. See [Trash, Soft Delete & GDPR Purge](/features/trash).
+### Entries and fields
 
----
+- Reads return published entries only, unless `PUBLIC_PUBLISHED_ONLY` is `false`. A draft answers like a missing entry.
+- [Trashed](/features/trash) entries are never returned.
+- A field with `policies.public: false` is never public. `policies.public: true` keeps a field public whatever its classification. Without either, `internal` and `restricted` fields are withheld.
 
-## Rate Limiting
+## Rate limiting {#rate-limiting}
 
-The Public API uses Cloudflare's native Rate Limiting API (with an in-engine Token Bucket fallback):
+Requests are limited per client IP, Seed and kind (read or write). With the [`PUBLIC_READ_RATE_LIMITER` and `PUBLIC_WRITE_RATE_LIMITER`](/reference/configuration) bindings, Cloudflare applies them as well as the in-memory limit of the Worker: bursts of 60 reads and 10 writes, refilled at 1 and 0.2 per second.
 
-```jsonc
-// wrangler.jsonc
-{
-  "ratelimits": [
-    { "name": "PUBLIC_READ_RATE_LIMITER",  "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
-    { "name": "PUBLIC_WRITE_RATE_LIMITER", "namespace_id": "1004", "simple": { "limit": 20,  "period": 60 } }
-  ]
-}
-```
+A refused request answers `429 rate-limit-exceeded` with `Retry-After`. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` when the limiter reports them.
 
-The rate limit key is `<client_ip>:<seed>:<publicApiRead|publicApiWrite>`. On limit breach, the endpoint returns:
+## Get a Seed schema {#seed-schema}
 
-```http
-HTTP/1.1 429 Too Many Requests
-Content-Type: application/problem+json
+`GET /api/v1/public/:seed/schema`
 
-{
-  "type": "https://beechcms.dev/problems/rate-limit-exceeded",
-  "title": "Too Many Requests",
-  "status": 429,
-  "detail": "Too many requests",
-  "instance": "/api/v1/public/articoli"
-}
-```
-
----
-
-## Seed Schema — `GET /api/v1/public/:seed/schema`
-
-Returns the public schema for a single seed. Useful for frontend dynamic form generation and client-side validation. **Zero-secret: no API key required.**
-
-> **Privacy Filtering:** Branches with `policies.public: false`, `internal`, or `restricted` classifications are automatically stripped from the schema.
-
-**Request**
-
-```http
-GET /api/v1/public/posts/schema
-```
-
-**Response `200 OK`**
+Returns the public fields of a Seed, for building forms.
 
 ```json
 {
@@ -104,102 +66,46 @@ GET /api/v1/public/posts/schema
   "label": "Post",
   "labelPlural": "Posts",
   "allowPublicRead": true,
-  "allowPublicPost": true,
+  "allowPublicPost": false,
   "allowPublicEdit": false,
   "branches": [
-    {
-      "alias": "title",
-      "type": "text",
-      "label": "Title",
-      "requiredOnCreate": true,
-      "policies": { "public": true, "visibility": "full" }
-    },
-    {
-      "alias": "body",
-      "type": "richtext",
-      "label": "Body",
-      "requiredOnCreate": false,
-      "policies": { "public": true, "visibility": "full" }
-    },
     {
       "alias": "priority",
       "type": "tags",
       "label": "Priority",
-      "options": [
-        { "label": "low", "value": "low", "color": "#64748b" },
-        { "label": "high", "value": "high", "color": "#ef4444" }
-      ],
+      "options": [{ "label": "low", "value": "low", "color": "#64748b" }],
       "multiple": false,
       "requiredOnCreate": false,
-      "policies": { "public": true, "visibility": "full" }
+      "policies": { "classification": "public", "public": true, "visibility": "full" }
     }
   ]
 }
 ```
 
-A branch also carries `default` and `textOptions` (`pattern`, `minLength`, `maxLength`) when the seed declares them, so a form can prefill and check the value before sending it.
+A field also carries `placeholder`, `helpText`, `default` and `textOptions` when the Seed declares them. `multiple` is present on `tags` fields.
 
-Branch keys specific to `tags`:
+A `tags` value is always an array. It accepts at most 10 tags of 25 characters, and only the listed `options` if the field has them. See [Tag values](/build/schema-modeling#tag-values).
 
-| Key | Value | Present when |
-|---|---|---|
-| `options` | `Array<{ label: string; value: string; color: string }>` — `label` equals `value` | the branch declares `options` |
-| `multiple` | `boolean` — `false` = single choice, `true` = multiple choice | `type` is `tags` |
+## Read entries {#read}
 
-The value of a `tags` branch is always an array of strings, single choice included. A value outside `options`, a duplicate, or more than one value on a single-choice branch is rejected with `400 content-validation-failed`.
+`GET /api/v1/public/:seed`
 
-Tag values are normalized on write (invisible/control characters removed, whitespace collapsed, trimmed, Unicode NFC; case preserved). A field holds at most 10 tags of 25 characters each; a longer tag or a larger array is rejected with `400 content-validation-failed`, never truncated. See [Tag values](/build/schema-modeling#tag-values).
-
----
-
-## Read — `GET /api/v1/public/:seed`
-
-Reads entries for a seed. Requires `allowPublicRead: true` and the publishable or the secret key.
-
-**Query parameters:**
+Needs `allowPublicRead` and a key.
 
 | Parameter | Description |
-|---|---|
-| `id` | Fetch a single entry by UUID |
-| `slug` | Fetch a single entry by its unique slug |
-| `page` / `limit` | Pagination (limit clamped to max 100) |
-| `all=true` | Returns up to 100 entries ignoring pagination |
-| `latest=N` | Returns the N most recent entries (clamped 1–100, default 10) |
-| `search` | Full-text search across content fields and slug |
-| `orderBy` / `orderDir` | Sorting by field alias or system timestamp (`asc` \| `desc`) |
-| `filter` | JSON-encoded filter object (see below) |
-| `fields` | Comma-separated list of aliases to project |
-| `include` | Comma-separated relation aliases to expand at depth 1 (max 3 includes) |
-| `lang` | Response language for localized fields: a locale code (`en`, `pt-BR`) or `all`. See [Localization](#localization) |
+| --- | --- |
+| `id` or `slug` | Return one entry |
+| `page`, `limit` | Pagination. `limit` is at most 100 |
+| `all=true` | Up to 100 entries, without pagination |
+| `latest=N` | The N newest entries, 1 to 100 |
+| `search` | Search across content fields and slug |
+| `orderBy`, `orderDir` | Field alias or system column, `asc` or `desc` |
+| `filter` | JSON filter |
+| `fields` | Comma-separated aliases to return |
+| `include` | Relations to [expand](#relation-expansion-include) |
+| `lang` | A locale code or `all`, see [Localization](#localization) |
 
-**Filter syntax:**
-
-```json
-{
-  "logic": "AND",
-  "where": [
-    { "field": "status",     "op": "eq",          "value": "published" },
-    { "field": "budget",     "op": "gte",         "value": 1000 },
-    { "field": "tags",       "op": "has_any_tag", "value": ["design", "dev"] }
-  ]
-}
-```
-
-**Supported filter operators (snake_case required):**
-`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `not_contains`, `starts_with`, `ends_with`, `is_empty`, `is_not_empty`, `in`, `not_in`, `has_tag`, `has_any_tag`, `has_all_tags`.
-
-On a `tags` field, `eq`, `contains` and `in` test membership of the stored array, and `neq`, `not_contains` and `not_in` are their negation.
-
-`has_tag`, `has_any_tag` and `has_all_tags` on a `tags` field normalize each requested tag with the same rule used on write, so `" design "` matches `design`. A tag that cannot be normalized (blank, too long) matches nothing, and `has_all_tags` containing one matches no entry. A list of more than 50 tags is a malformed filter and is ignored.
-
-**Single entry request:**
-
-```http
-GET /api/v1/public/articoli?slug=my-article
-X-API-Key: beech_pk_dev
-```
-
-**Response `200 OK` (single entry):**
+One entry, `GET /api/v1/public/posts?slug=my-article`:
 
 ```json
 {
@@ -209,382 +115,207 @@ X-API-Key: beech_pk_dev
     "status": "published",
     "created_at": 1713600000,
     "updated_at": 1713600000,
-    "title": "My Article",
-    "body": { "schemaVersion": 1, "doc": { "type": "doc", "content": [] } },
-    "cover_image": "https://api.beech.local/api/media/1713600000-cover.jpg"
+    "title": "My article"
   },
-  "meta": { "seed": "articoli" }
+  "meta": { "seed": "posts" }
 }
 ```
 
-> **Note:** The response is **flat** — content fields are projected at the root of `data` alongside system properties (`id`, `slug`, `status`).
+Fields sit next to the system columns. A list returns `data` as an array, with `meta` holding `total`, `page`, `limit`, `returned` and `seed`.
 
-Every row of a `repeater` field carries an `_id`. Send it back when you write the list, so each row keeps its identity, and omit it only for new rows. See [Row identity](/build/schema-modeling#row-identity).
+`repeater` rows carry an `_id`, see [Row identity](/build/schema-modeling#row-identity).
 
-**List request:**
+| Status | `type` | When |
+| --- | --- | --- |
+| `404` | `entry-not-found` | No such entry |
+| `400` | `invalid-filter`, `invalid-include`, `invalid-subquery`, `invalid-lang` | Bad parameter |
 
-```http
-GET /api/v1/public/articoli?page=1&limit=10&orderBy=created_at&orderDir=desc
-X-API-Key: beech_pk_dev
-```
-
-**Response `200 OK` (list):**
+### Filters
 
 ```json
 {
-  "data": [
-    { "id": "...", "slug": "...", "status": "published", "title": "..." }
-  ],
-  "meta": {
-    "total": 24,
-    "page": 1,
-    "limit": 10,
-    "returned": 10,
-    "seed": "articoli"
-  }
+  "logic": "AND",
+  "where": [
+    { "field": "price", "op": "gte", "value": 100 },
+    { "field": "tags", "op": "has_any_tag", "value": ["design", "dev"] }
+  ]
 }
 ```
 
----
+Operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `not_contains`, `starts_with`, `ends_with`, `is_empty`, `is_not_empty`, `in`, `not_in`, `has_tag`, `has_any_tag`, `has_all_tags`.
 
-## Relation Expansion — `?include=`
+On a `tags` field, `eq`, `contains` and `in` test membership, and `neq`, `not_contains` and `not_in` negate it.
 
-The `include` query parameter enables server-side resolution and expansion of related entries in a single request. Expanded targets are returned under the `_includes` object on each entry.
+## Relation expansion (`include`) {#relation-expansion-include}
 
-**Request with relation expansion:**
+`include` adds the related entries under `_includes`.
 
 ```http
-GET /api/v1/public/posts?slug=my-first-post&include=category_id,related_posts
+GET /api/v1/public/posts?slug=my-article&include=category
 X-API-Key: beech_pk_dev
 ```
-
-**Response `200 OK` with `_includes`:**
 
 ```json
 {
   "data": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
-    "slug": "my-first-post",
+    "slug": "my-article",
     "status": "published",
-    "title": "My First Post",
-    "category_id": "8a01f92e-3367-42f2-8ce1-b9242a7fa5bc",
-    "related_posts": ["661e8400-e29b-41d4-a716-446655440111"],
+    "category": "8a01f92e-3367-42f2-8ce1-b9242a7fa5bc",
     "_includes": {
-      "category_id": {
-        "id": "8a01f92e-3367-42f2-8ce1-b9242a7fa5bc",
-        "slug": "technology",
-        "name": "Technology",
-        "status": "published"
-      },
-      "related_posts": [
-        {
-          "id": "661e8400-e29b-41d4-a716-446655440111",
-          "slug": "second-post",
-          "title": "Second Post",
-          "status": "published"
-        }
-      ]
+      "category": { "id": "8a01f92e-3367-42f2-8ce1-b9242a7fa5bc", "slug": "technology", "status": "published", "name": "Technology" }
     }
   },
   "meta": { "seed": "posts" }
 }
 ```
 
-### Operational Limits & Invariants
-- **Depth 1 Only**: Nested dot paths (e.g., `include=category_id.author`) are rejected with `400 Bad Request` (`invalid-include`).
-- **Maximum 3 Includes**: A single request may request at most 3 distinct include branches. Requests with >3 branches return `400 Bad Request`.
-- **Target ID Clamping**: Sub-queries for included entries are bounded at a maximum of 200 target IDs per branch.
-- **Access Policies**: A relation branch is expandable only if its resolved policy allows public read (`resolvePolicies(branch).public`) and the target seed specifies `allowPublicRead: true`.
-- **Projection Independence**: Relation expansion works seamlessly with `?fields=`. Even if the foreign key alias is omitted from `?fields=`, `_includes` is still populated.
+- Depth is 1: `category.parent` answers `invalid-include`.
+- At most 3 relations per request, and 200 target ids per relation.
+- The field must be public and the target Seed must set `allowPublicRead`.
+- `_includes` is filled even when `fields` leaves the relation out.
 
----
+## Relation subquery filters {#relation-subquery-filters}
 
-## Relation Subquery Filters
-
-A relation subquery filters the collection by a condition evaluated against the **target** of a relation branch, instead of against the parent entry itself. It is a nested object in the `value` position of an existing `in` condition inside the `filter` query parameter — no new query parameter is introduced.
-
-**Request — posts in the category named "Tech":**
-
-```http
-GET /api/v1/public/posts?filter={"logic":"AND","where":[
-  {"field":"category_id","op":"in","value":{"logic":"AND","where":[{"field":"name","op":"eq","value":"Tech"}]}}
-]}
-X-API-Key: beech_pk_dev
-```
-
-The nested value is `{ where: [...], logic?: 'AND' | 'OR' }`; `where` entries share the ordinary `{field, op, value}` shape and are validated **against the target seed**, through the same public + filterable policy gate as a top-level filter. An `in` condition on a relation alias whose value is a **plain array of ids** (rather than a subquery object) stays legal and is routed through the same resolver — this also fixes a multi-relation `in` filter that answered `500` before this endpoint existed.
-
-### Operational Limits & Invariants
-- **Relation Reachability**: `field` must be a publicly reachable relation branch of the queried seed — the same five checks `?include=` enforces. Both single and multi relations are accepted.
-- **Operator**: `op` must be `in`. Any other operator paired with an object value returns `400` (`invalid-subquery`).
-- **Depth 1 Only**: A nested condition whose own `value` is an object (a subquery inside a subquery) returns `400`.
-- **Request Bound**: At most **2** relation subqueries per request; each inner `where` carries at most **5** conditions.
-- **Published Only**: The inner query resolves against published entries only, matching `?include=`.
-- **Refused, Not Truncated**: A resolved target-id set larger than **200**, or a resolved parent-id set larger than **500** (multi-relation fan-out), is refused with `400` — never silently truncated, since truncation would silently drop matching parent rows.
-- **Composability**: A subquery filter composes with `?include=` in the same request; the filtered set is resolved first, then relations are expanded on the surviving entries.
-
-### Error Responses
-- `400 invalid-subquery`: the relation is not publicly reachable, the operator/shape is wrong, or a resolved id set exceeds its cap.
-- `400 invalid-filter`: an inner `where` condition names a field on the target seed that is not public or not filterable — the same contract an ordinary top-level filter enforces.
-
----
-
-## Localization
-
-When a seed has [localized fields](/features/localization), every Public API endpoint that returns entry data negotiates a **response language**. If no seed in the project has a localized branch, none of this applies: `lang` and `Accept-Language` are ignored, no settings are read, and no language headers are added.
-
-### Language negotiation
-
-The response language is the first match of:
-
-1. **`?lang=<code>`** — if the code is registered in the project's content languages. An exact match wins, then the primary language subtag (`?lang=en-US` resolves to `en` when only `en` is registered). Codes are case-normalised (`EN-us` → `en-US`).
-2. **`Accept-Language`** — each tag in preference order (`q` descending, header order among equals), with the same exact-then-primary lookup. `*`, `q=0` and malformed entries are skipped.
-3. **The default locale** of the project.
-
-A well-formed `lang` that the project does not register (for example after a language was removed) is **not** an error: negotiation falls through to `Accept-Language` and then the default, so a stale frontend keeps rendering. A **malformed** `lang` is refused:
+Filter by a condition on the related entry: give an `in` condition a nested filter as its value.
 
 ```json
 {
-  "type": "invalid-lang",
-  "title": "Bad Request",
-  "status": 400,
-  "detail": "'lang' must be a language code such as 'en' or 'pt-BR', or 'all'."
+  "where": [
+    { "field": "category", "op": "in", "value": { "where": [{ "field": "name", "op": "eq", "value": "Tech" }] } }
+  ]
 }
 ```
 
-### Single language (default)
+- The relation must be reachable as with `include`, and `op` must be `in`. An array of ids is also accepted.
+- The inner fields must be public and filterable, and only published targets match.
+- At most 2 subqueries per request, 5 conditions each, without nesting.
+- More than 200 matching targets, or 500 matching parents, is refused.
 
-Localized fields are returned as **plain values** in the resolved language, following the fallback chain requested locale → default locale → first stored translation → `null`:
+Errors: `400 invalid-subquery` or `invalid-filter`.
 
-```http
-GET /api/v1/public/products?slug=trail-shoe&lang=en
-X-API-Key: beech_pk_dev
-```
+## Localization {#localization}
+
+This applies only to projects with [localized fields](/features/localization). The response language is the first match of `?lang=`, `Accept-Language` and the default locale. A region such as `en-US` falls back to `en`. A well-formed code that is not registered is ignored, and a malformed one answers `400 invalid-lang`.
+
+Localized fields are returned as plain values, falling back to the default locale, then to the first translation, then `null`. With `lang=all` (or `*`) they are `{ locale: value }` objects:
 
 ```json
-{
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "slug": "trail-shoe",
-    "status": "published",
-    "name": "Trail shoe",
-    "price": 129
-  },
-  "meta": { "seed": "products" }
-}
+{ "name": { "en": "Trail shoe", "it": "Scarpa da trail" } }
 ```
 
-Localized [sub-fields](/features/localization#localized-sub-fields) of a group or repeater are flattened the same way (`cover.alt`, `gallery[0].alt`).
-
-### Every language — `?lang=all`
-
-`?lang=all` (or `?lang=*`) returns each localized field as its full `{ locale: value }` dictionary, including translations for locales no longer registered. A legacy plain value is returned as `{ "<defaultLocale>": value }`, an empty field as `null`:
-
-```json
-{
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "slug": "trail-shoe",
-    "name": { "it": "Scarpa da trail", "en": "Trail shoe" },
-    "price": 129
-  },
-  "meta": { "seed": "products" }
-}
-```
-
-A localized sub-field is returned as its dictionary inside the group or row: `"cover": { "image": "…", "alt": { "it": "Scarpa", "en": "Shoe" } }`.
-
-### Filters, sort, search and includes
-
-- `filter` and `orderBy` on a localized field compare the value **resolved to the response language** — what the reader sees. Under `?lang=all` they compare the default-locale value.
-- `search` matches **every** translation.
-- `include` expands related entries in the **same language** as the parent response; relation subquery filters resolve in that language too.
-- Field policies apply per translation: under `?lang=all` a masked field masks every entry of its dictionary.
-
-### Response headers and caching
-
-| Header | When | Value |
-| :--- | :--- | :--- |
-| `Content-Language` | Single-language responses | The locale the response resolved to (use it to detect a fallback) |
-| `Vary` | Every negotiated response | Includes `Accept-Language` |
-| `Cache-Control` | Successful reads (`200`) | `public, max-age=0, must-revalidate`: a client may keep the response but asks again before reusing it. Set `PUBLIC_READ_MAX_AGE=<seconds>` (1 to 86400) to allow a window instead |
-| `ETag` | Successful reads (`200`) | Changes whenever anything the response depends on changes. Send it back as `If-None-Match` and an unchanged read answers `304 Not Modified` with no body |
-| `X-Beech-Cache` | Reads that reach the edge cache | `HIT`, `MISS`, `REVALIDATED` (the `304`) or `BYPASS` (the read skipped the cache, for example right after an upgrade) |
-
-**A write is visible on the next read.** Every seed has a revision that the database bumps in the same transaction as any write to it: create, edit, publish, trash, restore, delete, bulk edit, import, an automation or a change to a relation. The edge cache keys each read on the URL, the resolved language **and** that revision, so a cached response can never outlive the content it was built from. Nothing is purged and there is no window to plan for: after you press **Publish**, the next read of the same URL, from any location, is a miss that returns the new content.
-
-A read depends on its own seed and on every seed it can reach through relations, because `include` and relation filters pull their rows into the response. Writing to a seed no relation reaches leaves the read cached. A change to the site settings (the languages) or to the schema also moves the key.
-
-Details that matter in production:
-
-- The revision is one indexed D1 read per public read. If that read fails, the Worker serves the last revision it saw for that read, so a cached response keeps working through a D1 incident. A read with no known revision skips the cache and goes to D1, which answers `503 service-overloaded` when D1 is overloaded.
-- An entry stays at the edge for at most five minutes. That only bounds what the key cannot see, such as a changed Worker environment variable. Error responses are never cached.
-- Revalidating costs a Worker invocation and the revision read, but no query and no body. Set `PUBLIC_READ_MAX_AGE` when a frontend should not ask on every use, and accept that it then sees a change only after that many seconds.
-- `X-API-Key` is checked before the cache on every request, so a request without a valid key never receives a cached response.
+`filter` and `orderBy` use the value of the response language, or of the default locale with `lang=all`. `search` matches every translation, and `include` uses the same language. Localized [sub-fields](/features/localization#localized-sub-fields) follow the same rules.
 
 ### Writing localized fields
 
-`POST /add` and `PUT`/`PATCH /edit/:id` accept, for each localized field, either a plain value or a dictionary. Writes are **merged** into the stored translations:
-
 | Value sent | Effect |
-| :--- | :--- |
-| Plain value (`"Trail shoe"`) | Sets the **default-locale** translation |
-| Dictionary (`{ "en": "Trail shoe" }`) | Sets each named registered locale; unnamed locales are kept; unregistered keys are dropped |
-| `{ "fr": null }` | Clears that locale only |
-| `null` for the field | Clears every translation |
+| --- | --- |
+| Plain value | Sets the default-locale translation |
+| `{ "en": "..." }` | Sets the named locales and keeps the others. Unregistered keys are dropped |
+| `{ "fr": null }` | Clears that locale |
+| `null` | Clears every translation |
 
-The localized sub-fields of a `group` are merged by the same rules, and an omitted one stays stored; its other sub-fields are replaced, so send them back. `repeater` rows are paired with their stored row by `_id`, never by position. A write with rows lacking `_id` that would drop a stored row's translations is refused with `400 validation_failed`. See [Localized sub-fields](/features/localization#localized-sub-fields).
+`repeater` rows are matched by `_id`. A write with rows lacking `_id` that would lose translations is refused. `requiredOnCreate` checks the default locale only. If the entry changes while translations are being merged, the edit answers `409 entry-update-conflict`: read it again and retry.
 
-```http
-PUT /api/v1/public/products/edit/550e8400-e29b-41d4-a716-446655440000?lang=en
-X-API-Key: beech_sk_dev
-Content-Type: application/json
+## Response headers and caching {#response-headers-and-caching}
 
-{
-  "data": {
-    "name": { "en": "Trail running shoe" }
-  }
-}
-```
+| Header | When | Value |
+| --- | --- | --- |
+| `Content-Language` | Single-language responses | The resolved locale |
+| `Vary` | Negotiated responses | Includes `Accept-Language` |
+| `Cache-Control` | Successful reads | `public, max-age=0, must-revalidate`. [`PUBLIC_READ_MAX_AGE`](/reference/configuration) sets 1 to 86400 seconds |
+| `ETag` | Successful reads | Send it as `If-None-Match` to get `304` |
+| `X-Beech-Cache` | Reads that use the edge cache | `HIT`, `MISS`, `REVALIDATED` or `BYPASS` |
 
-The `data` echoed in the response follows the same negotiation as a read (`lang`, then `Accept-Language`, then the default), and a malformed `lang` is a `400 invalid-lang` before anything is written. `requiredOnCreate` checks the default-locale translation only.
+A write is visible on the next read: the edge cache key includes a revision that changes with every write to the Seed, to the Seeds it reaches through relations, to the languages or to the schema. An entry stays at the edge for at most five minutes, errors are not cached, and the key is checked before the cache.
 
-**Concurrency.** An edit that merges a localized field is a read-modify-write, so it is version-guarded: if the entry changed between the read and the write, the request fails with `409 entry-update-conflict` instead of silently dropping a translation. Re-read the entry and retry.
+### `X-Schema-Revision` {#x-schema-revision}
 
----
+Public API responses carry `X-Schema-Revision: v2:<32 hex characters>`, a fingerprint of the schema. The client SDK compares it with the `SCHEMA_FINGERPRINT` it was generated with and reports `409 schema_drift` when they differ.
 
-## Schema Revision Header — `X-Schema-Revision`
+## Get a form token {#timetrap-token}
 
-All responses emitted across the Public API surface (`/api/v1/public/*`) carry the `X-Schema-Revision` response header:
-
-```http
-X-Schema-Revision: v2:a1b2c3d4e5f60718293a4b5c6d7e8f90
-```
-
-- **Format**: `v<version>:<32_hex_sha256>`.
-- **Ubiquity**: Injected early by `schemaRevisionMiddleware` on all status codes (`200`, `201`, `400`, `401`, `404`, `429`).
-- **Cache Memoization**: Computed once from `computeSchemaFingerprint` and cached per isolate via a `WeakMap` on the `SeedRegistry` instance.
-- **Drift Detection**: `@beechcms/client` compares it with the `schemaFingerprint` passed to the client (the generated `SCHEMA_FINGERPRINT`) and returns a `409 schema_drift` problem on mismatch, without out-of-band polling.
-
-## Anti-Bot Helper — `GET /api/v1/public/timetrap/token`
-
-Generates an encrypted, single-use Time-Trap token for zero-secret form submissions.
-
-**Response `200 OK`**
+`GET /api/v1/public/timetrap/token`
 
 ```json
-{
-  "token": "ey...",
-  "minDeltaSeconds": 1.5
-}
+{ "token": "...", "minDeltaSeconds": 1.5 }
 ```
 
----
+The single-use token protects anonymous forms. Without the `PUBLIC_TIME_TRAP_SECRET` secret the route answers `503 time-trap-not-configured`.
 
-## Create — `POST /api/v1/public/:seed/add`
+## Create an entry {#create}
 
-Creates an entry via the Public API. An anonymous submission requires `allowPublicPost: true`; a request with the secret key does not.
+`POST /api/v1/public/:seed/add`
 
-**Status of the new entry**
+There are two ways to call it:
 
-| Caller | Status |
-|---|---|
-| Anonymous (Time-Trap token, no key) | `defaultPublicStatus` of the seed, `draft` when unset. A `status` in the body is ignored. Set `defaultPublicStatus: 'published'` only for a seed where unmoderated public content is intended. |
-| Secret key | `status` in the body, else `defaultPublicStatus`, else `published`. |
-
-**Authentication Modes:**
-1. **Authenticated Mode:** Send `X-API-Key` with the secret key (`beech_sk_dev` locally). A publishable key answers 403 `public-api-secret-key-required`.
-2. **Zero-Secret Form Mode:** Include `_timeTrapToken` in the payload (or `x-time-trap` header) and ensure the anti-bot honeypot fields (`fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha`, `honeypot`) remain empty.
-
-**Request**
+- With the secret key, from a server.
+- Anonymously, with `_timeTrapToken` in the body or the `x-time-trap` header. The honeypot fields `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` must be empty.
 
 ```http
-POST /api/v1/public/articoli/add
+POST /api/v1/public/posts/add
 X-API-Key: beech_sk_dev
 Content-Type: application/json
-Idempotency-Key: my-client-request-id-001
+Idempotency-Key: request-001
 
-{
-  "status": "published",
-  "slug": "my-article",
-  "data": {
-    "title": "My Article",
-    "body": "Content here"
-  }
-}
+{ "status": "published", "slug": "my-article", "data": { "title": "My article" } }
 ```
 
-**Response `201 Created`**
+| Caller | Status of the new entry |
+| --- | --- |
+| Anonymous | `defaultPublicStatus` of the Seed, or `draft`. A `status` in the body is ignored |
+| Secret key | `status`, else `defaultPublicStatus`, else `published` |
+
+Response `201`:
 
 ```json
 {
   "success": true,
   "id": "550e8400-e29b-41d4-a716-446655440000",
   "slug": "my-article",
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "slug": "my-article",
-    "status": "published",
-    "title": "My Article",
-    "body": "Content here"
-  },
-  "meta": {
-    "seed": "articoli"
-  }
+  "data": { "id": "550e8400-e29b-41d4-a716-446655440000", "slug": "my-article", "status": "published", "title": "My article" },
+  "meta": { "seed": "posts" }
 }
 ```
 
-**Limits:** the body of a public write is at most 10 MiB (`413 request-body-too-large`), and a submission carries at most 5 attachments (`413 too-many-attachments`). Base64 adds about a third, so attachments fit up to roughly 7.5 MB in total. An anonymous submission cannot reference a file already stored in BeechCMS (`422 media-reference-not-allowed`).
+A body holds at most 10 MiB and 5 attachments. Base64 adds a third, so attachments fit up to about 7.5 MB in total.
 
-**Idempotency guarantees:**
-- **Same key, same payload:** Answers `201 Created` again with the `id` and `slug` of the first submission, and creates nothing. Only those two values and a digest of the request are stored.
-- **Same key, different payload:** Fails with `409 Conflict` (`idempotency-key-conflict`).
-- **TTL:** Defaults to 24 hours (`PUBLIC_IDEMPOTENCY_TTL_SECONDS`).
+With an `Idempotency-Key`, repeating the same request answers `201` with the `id` and `slug` of the first one and creates nothing. Keys last 24 hours, or `PUBLIC_IDEMPOTENCY_TTL_SECONDS`.
 
----
+| Status | `type` | When |
+| --- | --- | --- |
+| `400` | `invalid-json-body`, `invalid-data-object`, `validation-failed` | Invalid body or values |
+| `400` | `invalid-file-signature` | An attachment does not match its MIME type |
+| `403` | `operation-not-allowed`, `forbidden-origin` | Not allowed, or an origin outside `ALLOWED_ORIGINS` |
+| `409` | `slug-conflict`, `idempotency-key-conflict` | Slug taken, or key reused with another body |
+| `413` | `request-body-too-large`, `too-many-attachments` | Over a limit |
+| `422` | `sensitive-field-write`, `dangerous-content` | Withheld field, or dangerous markup |
+| `422` | `media-reference-not-allowed` | An anonymous submission references a stored file |
+| `422` | `honeypot-triggered`, `time-trap-missing`, `time-trap-replayed`, `time-trap-violation` | Anti-bot checks |
+| `501` | `policy-not-implemented` | A field uses an unsupported policy |
 
-## Update — `PUT` & `PATCH /api/v1/public/:seed/edit/:id`
+## Edit an entry {#update}
 
-Partially updates an existing entry. Requires `allowPublicEdit: true` and the secret key.
+`PUT` or `PATCH /api/v1/public/:seed/edit/:id`
 
-**Merge semantics:**
-- Fields present in `data` overwrite existing values.
-- Omitted fields retain current values.
-- Fields explicitly sent as `null` are cleared in SQLite.
-- A `repeater` list is replaced as a whole. Send each existing row with the `_id` you read, and new rows without one.
-
-**Request**
-
-```http
-PUT /api/v1/public/articoli/edit/550e8400-e29b-41d4-a716-446655440000
-X-API-Key: beech_sk_dev
-Content-Type: application/json
-
-{
-  "status": "published",
-  "data": {
-    "title": "Updated Title",
-    "body": null
-  }
-}
-```
-
-**Response `200 OK`**
+Needs `allowPublicEdit` and the secret key. Both methods update partially: omitted fields stay, and `null` clears. A `repeater` list is replaced as a whole, so send existing rows with their `_id`.
 
 ```json
-{
-  "success": true,
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "slug": "my-article",
-  "data": {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "slug": "my-article",
-    "status": "published",
-    "title": "Updated Title",
-    "body": null
-  },
-  "meta": {
-    "seed": "articoli"
-  }
-}
+{ "status": "published", "data": { "title": "Updated title" } }
 ```
+
+Response `200`: the same shape as create. `data` follows the language negotiation of a read.
+
+| Status | `type` | When |
+| --- | --- | --- |
+| `400` | `invalid-json-body`, `invalid-data-object`, `invalid-entry-id`, `invalid-slug`, `invalid-status`, `invalid-lang` | Invalid request |
+| `400` | `validation_failed` | Invalid values. This route spells it with an underscore |
+| `404` | `entry-not-found` | No such entry |
+| `409` | `slug-conflict`, `entry-update-conflict` | Slug taken, or concurrent change |
+| `422` | `sensitive-field-edit`, `dangerous-content` | Withheld field, or dangerous markup |
+
+## Semantic search {#search}
+
+`GET /api/v1/public/search/embed?q=<text>` returns the embedding of a query, `{ "data": [...], "shape": [<dimensions>] }`, using the `AI` binding. It answers `503` without the binding, `400` for a missing or too long query and `429` when rate limited, all as `{ "error": "..." }`.
+
+`GET /api/v1/public/search/index/:seedSlug/manifest.json` and `/vectors.bin` serve the vector index of a Seed. See [Search](/features/search).

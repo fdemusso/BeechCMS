@@ -1,196 +1,179 @@
-# Integrate BeechCMS with Vue 3
+---
+title: Show published entries in Vue
+description: List the entries of a Seed in a Vue app and show one by its slug.
+type: how-to
+---
 
-Connect your Vue 3 application (Vite or Vue CLI) to BeechCMS using the Composition API and `@beechcms/client`.
+# Show published entries in Vue
 
-<LlmPromptNode
-  framework="Vue"
-  title="Vue 3 Integration Prompt"
-  description="Copy this prompt into Cursor, Claude, or ChatGPT to generate your Vue 3 integration code:"
-/>
+List your posts in a Vue 3 single-page app built with Vite, and show one post by its slug.
 
-## 1. Set up your BeechCMS backend & sample Seed
+## Before you start
 
-Before querying data in Vue, ensure you have a running BeechCMS instance with sample content:
+You need the project from [Your first project](/start/first-project) running on `http://localhost:8789`: a `posts` Seed with `title` and `body`, public read on, and at least one entry.
 
-1. **Start BeechCMS**: If running locally, start your backend via `pnpm run dev` (running on `http://localhost:8789`), or use your deployed Cloudflare Worker URL.
-2. **Verify or Create the Seed**: In your BeechCMS admin dashboard (`/admin`), verify you have an `articles` Seed with:
-   - **Branches**: `title` (Text) and `body` (Rich Text). Do not add a `slug` branch: `slug` is a reserved system column that BeechCMS fills from the title on every entry (`hello-beechcms`); the `slug` field used below is that column.
-   - **Permissions**: Ensure **Allow Public Read** (`allowPublicRead`) is checked so public requests can fetch content without admin secrets.
-3. **Publish a Fruit (Record)**: Create at least one article and click **Publish**.
-
-## 2. Create a Vue app
-
-Create a new Vue 3 project with TypeScript using the [Vite](https://vitejs.dev/) template:
+## Create the app
 
 ```bash
-npm create vite@latest my-vue-app -- --template vue-ts
-cd my-vue-app
+npm create vite@latest my-site -- --template vue-ts
+cd my-site
+npm install
+npm install @beechcms/client
 ```
 
-## 3. Install the official client SDK
+## Configure the address and key
 
-Install `@beechcms/client` in your Vue project:
-
-<PackageManagerTabs command="@beechcms/client" />
-
-## 4. Declare environment variables
-
-Create a `.env.local` file in your Vue project root:
+Create `.env.local`:
 
 ```bash
-VITE_BEECH_API_URL=http://localhost:8789
+VITE_BEECH_URL=http://localhost:8789
 VITE_BEECH_PUBLISHABLE_KEY=beech_pk_dev
 ```
 
-> `beech_pk_dev` is the publishable key every new project has in `wrangler.jsonc`. It is read-only and safe in the bundle.
+Use only the publishable key here. It is read-only, and every `VITE_` variable ends up in the browser bundle.
 
-## 5. Initialize the Beech client
+Create `src/beech.ts`:
 
-Create `src/lib/beech.ts` to instantiate the browser client with strong TypeScript typing:
-
-```typescript
-// src/lib/beech.ts
+```ts
 import { createBeechBrowserClient } from '@beechcms/client/browser'
 
-export interface Article {
+export interface Post {
   id: string
-  title: string
   slug: string
-  cover_image?: string
-  body: string | Record<string, unknown>
+  title: string
+  body: unknown
   created_at: number
-  updated_at: number
 }
 
-export interface AppRegistry {
-  articles: Article
-}
-
-export const beech = createBeechBrowserClient<AppRegistry>({
-  baseUrl: import.meta.env.VITE_BEECH_API_URL || 'http://localhost:8789',
-  publishableKey: import.meta.env.VITE_BEECH_PUBLISHABLE_KEY!
+export const beech = createBeechBrowserClient<{ posts: Post }>({
+  baseUrl: import.meta.env.VITE_BEECH_URL,
+  publishableKey: import.meta.env.VITE_BEECH_PUBLISHABLE_KEY,
 })
 ```
 
-## 6. Query and render content
+`npx beech types generate`, run in the CMS project, can write these types for you. See [Client SDK](/reference/client-sdk).
 
-Replace the contents of `src/App.vue` with an idiomatic Composition API component that fetches articles and renders TipTap rich text via `renderRichText`:
+## Fetch the list
+
+Create `src/PostList.vue`:
+
+::: v-pre
 
 ```vue
-<!-- src/App.vue -->
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { beech, type Article } from './lib/beech'
-import { renderRichText } from '@beechcms/client/richtext'
+import { onMounted, ref } from 'vue'
+import { beech, type Post } from './beech'
 
-const articles = ref<Article[]>([])
-const loading = ref(true)
-const error = ref<string | null>(null)
+const posts = ref<Post[]>([])
+const message = ref('Loading...')
 
 onMounted(async () => {
-  try {
-    loading.value = true
-    const result = await beech
-      .collection('articles')
-      .orderBy('created_at', 'desc')
-      .limit(10)
-      .list()
+  const { data, error } = await beech
+    .collection('posts')
+    .orderBy('created_at', 'desc')
+    .limit(10)
+    .list()
 
-    if (result.error) {
-      error.value = result.error.detail || 'Failed to load articles'
-    } else if (result.data) {
-      articles.value = result.data
-    }
-  } catch (err) {
-    error.value = err instanceof Error ? err.message : 'Network error'
-  } finally {
-    loading.value = false
+  if (error) {
+    message.value = error.detail
+    return
   }
+  posts.value = data
+  message.value = data.length ? '' : 'No posts yet.'
 })
 </script>
 
 <template>
-  <main class="container">
-    <h1>BeechCMS + Vue 3</h1>
-
-    <div v-if="loading" class="notice">Loading articles...</div>
-    <div v-else-if="error" class="notice error">Error: {{ error }}</div>
-    <div v-else-if="articles.length === 0" class="notice">
-      No articles found. Publish an article in the BeechCMS dashboard!
-    </div>
-
-    <div v-else class="grid">
-      <article v-for="article in articles" :key="article.id" class="card">
-        <img v-if="article.cover_image" :src="article.cover_image" :alt="article.title" />
-        <h2>{{ article.title }}</h2>
-        <div v-html="renderRichText(article.body)" class="body-content" />
-      </article>
-    </div>
+  <main>
+    <h1>Posts</h1>
+    <p v-if="message">{{ message }}</p>
+    <ul>
+      <li v-for="post in posts" :key="post.id">
+        <a :href="`/posts/${post.slug}`">{{ post.title }}</a>
+      </li>
+    </ul>
   </main>
 </template>
-
-<style scoped>
-.container {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-family: sans-serif;
-}
-.notice {
-  padding: 1rem 0;
-}
-.notice.error {
-  color: #ef4444;
-}
-.grid {
-  display: grid;
-  gap: 1.5rem;
-}
-.card {
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 1.25rem;
-}
-.card img {
-  max-width: 100%;
-  border-radius: 4px;
-}
-</style>
 ```
 
-## 7. Start the app
+:::
 
-Run the Vite development server:
+## Show one entry by slug
+
+Create `src/PostPage.vue`:
+
+::: v-pre
+
+```vue
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { renderRichText } from '@beechcms/client/richtext'
+import { beech, type Post } from './beech'
+
+const props = defineProps<{ slug: string }>()
+const post = ref<Post | null>(null)
+const message = ref('Loading...')
+
+onMounted(async () => {
+  const { data, error } = await beech.collection('posts').where({ slug: props.slug }).first()
+
+  if (error) {
+    message.value = error.detail
+    return
+  }
+  post.value = data
+  message.value = data ? '' : 'Post not found.'
+})
+</script>
+
+<template>
+  <p v-if="!post">{{ message }}</p>
+  <article v-else>
+    <h1>{{ post.title }}</h1>
+    <div v-html="renderRichText(post.body)" />
+  </article>
+</template>
+```
+
+:::
+
+`renderRichText` turns the rich text value into HTML and escapes the text in it.
+
+Replace `src/App.vue`. This version picks the page from the URL; use Vue Router if you have it.
+
+```vue
+<script setup lang="ts">
+import PostList from './PostList.vue'
+import PostPage from './PostPage.vue'
+
+const slug = window.location.pathname.match(/^\/posts\/([^/]+)/)?.[1]
+</script>
+
+<template>
+  <PostPage v-if="slug" :slug="slug" />
+  <PostList v-else />
+</template>
+```
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser. You will see your BeechCMS articles rendered reactively on screen.
+Open `http://localhost:5173`. You see your post titles, and each one opens its page.
 
-## Production requirements
+## Deploy
 
-Before deploying to production:
+Set `VITE_BEECH_URL` to your Worker address and `VITE_BEECH_PUBLISHABLE_KEY` to the `BEECH_PUBLISHABLE_KEY` of that Worker before you run `npm run build`. Configure your host to serve `index.html` for unknown paths, so that `/posts/...` loads.
 
-- **Configure Seed Permissions**: Verify that your Seed has `allowPublicRead: true` enabled in the admin dashboard so public visitors can fetch published content.
-- **Production API URL**: Point `VITE_BEECH_API_URL` to your production Cloudflare Worker URL (`https://api.yourdomain.com`).
-- **Production Publishable Key**: Set `VITE_BEECH_PUBLISHABLE_KEY` to the `BEECH_PUBLISHABLE_KEY` value in the BeechCMS Worker's `wrangler.jsonc` `vars`. It is read-only and public by design.
-- **Client Security**: Notice that `@beechcms/client/browser` is physically read-only. Mutation methods (`create`, `update`, `delete`) are omitted from browser bundles to keep administrative credentials secure.
+The browser calls the Worker from another origin, so add your site's origin to `CORS_ORIGINS` in the CMS `wrangler.jsonc` (comma-separated) and deploy the CMS again.
 
-## Cloudflare Edge Deployment
+## Fix common problems
 
-When deploying your Vue 3 SPA to Cloudflare Pages:
+| Symptom | Fix |
+|---|---|
+| The browser console shows a CORS error in production | Add the exact origin of your site to `CORS_ORIGINS`. In development any `localhost` origin is accepted |
+| `Content type 'posts' not found.` | Create the Seed on that CMS and turn on **Public access**, **Read** |
+| `Missing or invalid API key` | Use the `BEECH_PUBLISHABLE_KEY` value of that Worker |
+| `Failed to fetch` | Start the CMS, or check `VITE_BEECH_URL` |
 
-- **Zero-Cost Static Hosting**: Run `npm run build` to compile into static assets (`dist/`). In Cloudflare Pages, connect your repository with build command `npm run build` and output directory `dist` to host your application on Cloudflare's global edge network at zero compute cost.
-- **SPA History Mode Routing (`_redirects`)**: To support HTML5 History Mode without 404 errors when visitors refresh deep URLs, create a `public/_redirects` file:
-  ```text
-  /*    /index.html   200
-  ```
-- **CORS Configuration**: Add your Pages URL (e.g. `https://my-vue-app.pages.dev`) to `CORS_ORIGINS` in your BeechCMS Cloudflare Worker bindings.
-
-## Next steps
-
-- **[5-Minute First Project Tutorial](/start/first-project)**: Follow a step-by-step tutorial covering project scaffolding, database bootstrap, visual modeling, and deployment.
-- **[Client SDK Reference](/reference/client-sdk)**: Explore advanced querying, filtering, and pagination parameters.
-- **[Public API Reference](/reference/public-api)**: Understand Edge REST endpoints, caching headers, and RFC 7807 error responses.
-- **[Forms SDK (@beechcms/forms-react)](/features/forms)**: Capture user submissions and feedback with zero secrets and built-in bot defense.
+<LlmPromptNode framework="Vue" />

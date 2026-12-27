@@ -1,10 +1,14 @@
-# Choosing a Field Structure
-
-A piece of content is rarely flat: an article has a cover with a description, a page has a gallery, a post has an author. This page helps you pick the right field type for each of these, and shows the ready-made groups that cover the most common cases.
-
+---
+title: Choose a field structure
+description: Pick between file, group, repeater and relation, and use the ready-made groups.
+type: how-to
 ---
 
-## Which Type
+# Choose a field structure
+
+An article has a cover with a description, a page has a gallery, a post has an author. Pick the Branch type for each, or start from a ready-made group.
+
+## Pick the type
 
 | You have | Use | Example | Shape in the API | Main limit |
 | :--- | :--- | :--- | :--- | :--- |
@@ -15,11 +19,9 @@ A piece of content is rarely flat: an article has a cover with a description, a 
 
 A `relation` can also point to a single entry, when the thing already exists on its own, such as the author of an article.
 
----
+## Add a ready-made group
 
-## The Ready-made Groups
-
-In the seed builder, the **Fields** step has a **Ready-made groups** menu next to **Add**. It works when you create a content type and when you edit one. Type a name first to use it as the label and alias of the group; leave the field empty to take the default. A second group of the same kind gets the alias with `_2`.
+In the editor of a content type (a Seed), the **Fields** step has a **Ready-made groups** menu next to **Add**. It works when you create a content type and when you edit one. Type a name first to use it as the label and alias of the group; leave the field empty to take the default. A second group of the same kind gets the alias with `_2`.
 
 A ready-made group is an ordinary `group`: you can rename, add or remove its sub-fields. The group itself is optional. A sub-field marked as required is checked only when the group has at least one value.
 
@@ -71,9 +73,7 @@ Default alias `cta`. Use it for a call to action. `label` and `url` are both req
 }
 ```
 
----
-
-## Images with Alt Text
+## Render images with alt text
 
 In the image group both `image` and `alt` are required, and the group is optional. An entry without an image is valid; an entry with an image and no alt text is refused, with the error on the `alt` sub-field.
 
@@ -90,20 +90,16 @@ export function Cover({ cover }: { cover: Image | null }) {
 
 A purely decorative image needs no description. Use a plain `file` field for it, or turn off **Required** on the alt text sub-field when you create the group, and render `alt=""` on your site.
 
----
-
-## Alt Text in Several Languages
+## Alt text in several languages
 
 1. Add the languages of the project in **Settings → Site → Content languages**.
-2. In the seed builder, open the alt text sub-field of the group and switch on **Localized**.
+2. In the content type editor, open the alt text sub-field of the group and switch on **Localized**.
 3. In the entry editor, pick a language with the **Content language** switcher and write the alt text for it.
 4. Request one language from the Public API with `?lang=en`: `cover.alt` comes back as a plain string.
 
 An alt text written before you switched on **Localized** becomes the text of the default language. See [Localized Sub-fields](/features/localization#localized-sub-fields) for the write and fallback rules.
 
 The ready-made groups do not localize anything by default. A group with localized sub-fields is refused by bulk edit and by the `edit_field` automation action.
-
----
 
 ## Galleries
 
@@ -120,26 +116,20 @@ For a list of images that each need a description, use a `repeater` with the sub
 
 Every row has an [`_id`](/build/schema-modeling#row-identity): send it back to keep the row's identity. A `file` cannot be localized, so for a different image in each language, add one `file` sub-field per language to the row.
 
----
-
-## Limits of Groups and Repeaters
+## Limits of groups and repeaters
 
 - No filtering, sorting or full-text search on a sub-field.
 - Data classification applies to the whole group or repeater, not to one sub-field.
 - A content type with a group or repeater cannot be exported or imported as CSV. NDJSON works.
 - No nesting: a sub-field cannot be a `group`, a `repeater` or a `relation`.
 - A group cannot be the avatar of a relation. The avatar must be a top-level image field.
-- `@beechcms/forms-react` does not render groups or repeaters: leave them out with [`excludeFields`](/features/forms#groups-and-repeaters).
+- `@beechcms/forms-react` does not render groups or repeaters: leave them out with `excludeFields`. See [Add a public form](/build/add-forms).
 
----
+## Move an existing Branch to a group
 
-## Existing Content Types
+A `repeater` with `maxItems: 1` stays an array and is not converted. To move to a group, add a new `group` Branch and copy the values into it.
 
-Nothing changes for the content types you already have. A `repeater` with `maxItems: 1` stays an array and is not converted. To move to a group, add a new `group` field and copy the values into it.
-
----
-
-## In Code
+## Declare a group in code
 
 Declare a group with `defineField.group` in the [schema manifest](/build/schema-manifest):
 

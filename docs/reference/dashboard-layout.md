@@ -1,63 +1,50 @@
-# Dashboard Layout API
+---
+title: Dashboard layout API
+description: Routes that read, save and reset the layout of the Dashboard home page.
+type: reference
+---
 
-Persists the **Dashboard Composer** layout shown on the Cockpit dashboard, backed by the `dashboard_layouts` table. There is exactly one layout, stored under the `'default'` scope (`DEFAULT_DASHBOARD_SCOPE` in `@beechcms/core`). Rows under any other scope are ignored.
+# Dashboard layout API
 
-On save, the server validates the Zod shape (`dashboardLayoutSchema`), the semantic constraints and the options of every built-in (`core/`) widget. Widgets whose `config.seedSlug` references a deleted seed are dropped (reported via `warnings`). Custom widget types (e.g. `@acme/ghost`) are stored unchanged, with a warning that their options were not checked.
+These routes store the layout of the Dashboard home page. There is one layout per project.
+
+Every route needs `Authorization: Bearer <access_token>`. Errors are [problem details](/reference/error-model).
 
 ## Who may do what
 
-| Capability | Required authority |
-|---|---|
-| Read the layout | Any authenticated user. The body is projected per caller. |
-| Edit tab **content** (sections, columns, widgets) | `manage_layout` or `manage_roles`, held at the global scope (`*`). |
-| Edit tab **structure** (add, remove, reorder tabs; change a tab's `id`, `slug`, `label`, `icon` or `roles`) and the first save | `manage_roles` at `*`. |
-| Reset the layout | `manage_roles` at `*`. |
-| List roles for the audience picker | `manage_roles` at `*`. |
+| Action | Permission on `*` |
+| --- | --- |
+| Read the layout | Signed in. The content depends on the user |
+| Read the widget catalog | `manage_layout` or `manage_roles` |
+| Edit tab content (sections, columns, widgets) | `manage_layout` or `manage_roles` |
+| Add, remove, reorder or rename tabs, change their audience, save the first layout | `manage_roles` |
+| Reset the layout, list roles | `manage_roles` |
 
-A seed-scoped grant of `manage_layout` confers nothing on the dashboard.
+A permission on a single Seed gives nothing here.
 
-## Versioning
+## Versions
 
-Every stored layout carries a version, `updatedAt` (unix seconds). It strictly increases on every write, even when two writes land in the same second. A client echoes the version it loaded as a precondition on every `PUT` and `DELETE`:
+A stored layout has a version, `updatedAt`, which increases on every write. `PUT` and `DELETE` require a precondition:
 
-| Header | Meaning |
-|---|---|
-| `If-Match: "<updatedAt>"` | Write only while the stored version equals `<updatedAt>` (weak or strong, quoted or bare). |
-| `If-None-Match: *` | Write only while nothing is stored. |
+| Header | Writes only if |
+| --- | --- |
+| `If-Match: "<updatedAt>"` | The stored version matches |
+| `If-None-Match: *` | Nothing is stored |
 
-`If-Match` wins when both headers are present. A request carrying neither is refused with `428`, and a stale or lost race with `409 layout-conflict`.
+`If-Match` wins when both are sent.
 
----
+## Get the layout
 
-## `GET /api/dashboard-layout`
+`GET /api/dashboard-layout`
 
-Returns the layout projected for the caller, with its `updatedAt` version. The response is `Cache-Control: no-store` because the body is per-caller.
+The response is `Cache-Control: no-store`. When nothing is stored:
 
-| Caller | Tabs | Widgets the caller cannot use |
-|---|---|---|
-| Layout editor (`manage_layout@*` or `manage_roles@*`) | Every tab, in stored order, with `roles` intact. Empty sections are kept. | Replaced in place by a placeholder. |
-| Anyone else | Only tabs with no `roles`, or whose `roles` include a role the caller holds through an active assignment. The `roles` key is removed. | Dropped, then sections and tabs that this emptied are dropped. |
-
-A widget is unusable when it is a placeholder, when its `config.seedSlug` names a seed the caller may not `content:read`, or when it is a built-in whose requirement the caller does not meet (for example `core/setup-checklist` without `manage_users@*`). A custom widget's own `requires` is client-side only.
-
-The placeholder carries nothing but the original widget id, so it reveals no type, title or seed:
-
-```json
-{ "id": "w-locked", "type": "core/locked", "config": {} }
-```
-
-**Request**
-```http
-GET /api/dashboard-layout
-Authorization: Bearer eyJ...
-```
-
-**Response `200`** — nothing stored; the dashboard regenerates its default layout client-side
 ```json
 { "layout": null, "updatedAt": null }
 ```
 
-**Response `200`** — stored layout
+A stored layout:
+
 ```json
 {
   "layout": {
@@ -69,12 +56,7 @@ Authorization: Bearer eyJ...
         "label": "Overview",
         "icon": "LayoutDashboard",
         "sections": [
-          {
-            "id": "section-1",
-            "columns": [
-              { "id": "col-1", "widgets": [{ "id": "w1", "type": "core/stat", "config": {} }] }
-            ]
-          }
+          { "id": "section-1", "columns": [{ "id": "col-1", "widgets": [{ "id": "w1", "type": "core/stat", "config": {} }] }] }
         ]
       }
     ]
@@ -83,29 +65,80 @@ Authorization: Bearer eyJ...
 }
 ```
 
-> Auto-cleanup is read-time only — the cleaned result is **not** written back. Persistence catches up on the next save.
+A widget is locked for you when you cannot read the Seed in its `config.seedSlug`, or lack a permission it requires.
 
----
+- Layout editors get every tab. A locked widget is replaced with `{ "id": "w-locked", "type": "core/locked", "config": {} }`, which keeps only its id.
+- Other users get the tabs without `roles` and the tabs for one of their roles. Locked widgets, and sections and tabs left empty, are removed.
 
-## `GET /api/dashboard-layout/roles`
+## Save the layout
 
-Lists every role as `{ id, name, icon }`, for the tab audience picker. Requires `manage_roles` at `*`. `Cache-Control: no-store`.
+`PUT /api/dashboard-layout`
 
-**Response `200`**
-```json
-[
-  { "id": "0f3c...", "name": "Editor", "icon": "Store" },
-  { "id": "9a1d...", "name": "SuperAdmin", "icon": "Shield" }
-]
+```http
+PUT /api/dashboard-layout
+Content-Type: application/json
+If-Match: "1767225600"
+
+{ "version": 1, "pages": [] }
 ```
 
----
+The server checks the whole layout and the options of every built-in widget. Widgets that point to a deleted Seed are dropped. Custom widgets are stored as sent. Both add a warning. Locked widgets are kept from the stored layout: you cannot move, remove or forge them.
 
-## `GET /api/dashboard-layout/widgets`
+Response `200`:
 
-The catalog of the built-in widgets: what a layout may contain and which options each widget accepts. Any authenticated user may read it; an OAuth agent needs `settings:read`. Widgets that are switched off are not listed.
+```json
+{ "ok": true, "layout": { "version": 1, "pages": [] }, "warnings": [], "updatedAt": 1767225601 }
+```
 
-**Response `200`** (shortened)
+`layout` is what `GET` would return to you.
+
+An invalid layout answers `422` and stores nothing:
+
+```json
+{
+  "type": "https://beechcms.dev/problems/invalid-layout",
+  "title": "Invalid layout",
+  "status": 422,
+  "detail": "Widget 'w1' (core/text), option 'content': a value is required.",
+  "errors": [
+    { "field": "widgets.w1.config.content", "expected": "string", "received": "", "message": "Widget 'w1' (core/text), option 'content': a value is required." }
+  ]
+}
+```
+
+Problems with the layout itself are described in `detail` only: duplicate widget ids or tab slugs, unknown role ids, `columnSpans` that do not add up to 12, a widget `config` over 8 KB.
+
+| Status | `type` | When |
+| --- | --- | --- |
+| `400` | `invalid-json` | The body is not JSON |
+| `403` | `layout-edit-forbidden` | You hold the permission on a Seed, not on `*` |
+| `403` | `layout-structure-forbidden` | Changing tabs without `manage_roles` |
+| `409` | `layout-conflict` | The version does not match. Reload and apply your change again |
+| `422` | `invalid-layout` | Invalid layout or locked widget changed |
+| `428` | `precondition-required` | No precondition header |
+
+## Reset the layout
+
+`DELETE /api/dashboard-layout`
+
+Needs `manage_roles` and a precondition. Response `200`: `{ "ok": true }`. The Dashboard then shows its default layout. Errors: `409 layout-conflict`, `428 precondition-required`.
+
+## List roles
+
+`GET /api/dashboard-layout/roles`
+
+```json
+[{ "id": "...", "name": "Editor", "icon": "Store" }]
+```
+
+`icon` can be `null`.
+
+## Widget catalog
+
+`GET /api/dashboard-layout/widgets`
+
+Lists the built-in widgets that are available, with the JSON Schema of their `config`.
+
 ```json
 {
   "widgets": [
@@ -119,107 +152,4 @@ The catalog of the built-in widgets: what a layout may contain and which options
 }
 ```
 
-`core/stat` and `core/data-table` accept `filters`; their shape and rules are in [Filters](/reference/widget-api#filters), and the save refuses a wrong one with an option such as `filters.0.compare.column`.
-
-`options` is the JSON Schema of the widget's `config`; `example` is a valid `config`. The `seedSlug` and field names in an example are placeholders: use your own content types and fields.
-
----
-
-## `PUT /api/dashboard-layout`
-
-Replaces the stored layout. The route admits a caller holding `manage_layout` or `manage_roles` on any scope; the handler then requires one of them at `*`.
-
-The handler checks, in this order:
-
-1. The caller holds `manage_layout@*` or `manage_roles@*`.
-2. A precondition header is present.
-3. The body passes semantic validation (seeds, role ids, duplicate ids) and every built-in widget's options are valid. Fields are checked against the content types the caller may `content:read`, so a message never names the fields of the others.
-4. The precondition equals the stored `updatedAt` (`null` when nothing is stored).
-5. A caller without `manage_roles@*` changes no tab structure, and does not save over nothing.
-6. Locked widgets are reconciled: each widget the caller cannot use is taken back verbatim from the stored layout. A placeholder sent back in its own column is replaced by the stored widget, and moving, removing or forging one is refused. Locked widgets of a tab the caller deleted are dropped with it.
-7. The layout is written with a conditional statement, so a concurrent writer cannot slip in between steps 4 and 7.
-
-**Request**
-```http
-PUT /api/dashboard-layout
-Authorization: Bearer eyJ...
-Content-Type: application/json
-If-Match: "1767225600"
-
-{
-  "version": 1,
-  "pages": [ /* DashboardPageLayout[] */ ]
-}
-```
-
-**Response `200`**
-```json
-{
-  "ok": true,
-  "layout": { "version": 1, "pages": [ /* cleaned, projected for the caller */ ] },
-  "warnings": [],
-  "updatedAt": 1767225601
-}
-```
-
-`layout` is the same projection `GET` serves, never the raw stored layout: re-injected locked widgets come back as placeholders. `warnings` surfaces non-blocking notices — e.g. a widget bound via `config.seedSlug` referenced a seed that no longer exists, so it was dropped before storing.
-
-A custom widget adds a warning, for example `Widget '@acme/ghost' (id=w1) is a custom widget: the server did not check its options.`
-
-**Response `422`** — one answer lists everything that is wrong, and nothing is stored
-```json
-{
-  "type": "invalid-layout",
-  "title": "Invalid layout",
-  "status": 422,
-  "detail": "Widget 'w1' (core/text), option 'content': a value is required.",
-  "errors": [
-    {
-      "field": "widgets.w1.config.content",
-      "expected": "string",
-      "received": "",
-      "message": "Widget 'w1' (core/text), option 'content': a value is required."
-    }
-  ]
-}
-```
-
-`field` is `widgets.<widgetId>.config.<option>`, or `widgets.<widgetId>.type` for a `core/` type that does not exist. `received` is the JSON of the value, cut at 80 characters, and empty when the value is missing. Problems with the layout itself are in `detail` only.
-
-**Errors**
-
-| `type` slug | HTTP Status | Meaning |
-|---|---|---|
-| `forbidden` | `403` | The route table refused the caller: they hold neither permission on any scope. |
-| `layout-edit-forbidden` | `403` | The caller holds `manage_layout` or `manage_roles`, but not at `*`. |
-| `layout-structure-forbidden` | `403` | A caller without `manage_roles@*` changed the tab set, order or metadata, or saved when nothing is stored. |
-| `precondition-required` | `428` | Neither a parsable `If-Match` nor `If-None-Match: *` was sent. |
-| `layout-conflict` | `409` | The stored `updatedAt` differs from the precondition, or the conditional write lost a race. Reload and apply the change again. |
-| `invalid-json` | `400` | Request body is not valid JSON. |
-| `invalid-layout` | `422` | Body fails `dashboardLayoutSchema`, fails semantic validation (duplicate widget IDs, duplicate page slugs, unknown role id, `columnSpans` not summing to 12, widget `config` over 8 KB, invalid options of a built-in widget), or violates a locked widget (moved, removed, forged, or an unusable widget added). A locked-widget refusal names widget ids only. |
-
----
-
-## `DELETE /api/dashboard-layout`
-
-Removes the stored row ("Reset"). Requires `manage_roles` at `*`; reset is structural, so it is allowed even over widgets the caller cannot use. It needs the same precondition as `PUT`; with `If-None-Match: *` and nothing stored it succeeds as a no-op. The next `GET` returns `{ "layout": null, "updatedAt": null }` and the dashboard regenerates its default layout client-side.
-
-**Request**
-```http
-DELETE /api/dashboard-layout
-Authorization: Bearer eyJ...
-If-Match: "1767225600"
-```
-
-**Response `200`**
-```json
-{ "ok": true }
-```
-
-**Errors**
-
-| `type` slug | HTTP Status | Meaning |
-|---|---|---|
-| `forbidden` | `403` | Caller does not hold `manage_roles` at `*`. |
-| `precondition-required` | `428` | Neither a parsable `If-Match` nor `If-None-Match: *` was sent. |
-| `layout-conflict` | `409` | The stored `updatedAt` differs from the precondition. |
+Seed slugs and field names in examples are placeholders. The `filters` of `core/stat` and `core/data-table` follow the [widget filter rules](/reference/widget-api#filters).
