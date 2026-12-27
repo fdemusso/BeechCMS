@@ -524,6 +524,8 @@ async function main() {
       ? findScriptSuites(file, scriptSuites)
       : []
 
+    if (isSharedHarnessFile(file)) harnessChanged = true
+
     const ws = matchWorkspace(file)
     if (ws && suites.length > 0) {
       nodeTestFiles.push(file)
@@ -532,11 +534,6 @@ async function main() {
     }
     if (ws) {
       workspaceGroups.get(ws.name).files.push(path.join(ROOT, file))
-      continue
-    }
-
-    if (isSharedHarnessFile(file)) {
-      harnessChanged = true
       continue
     }
 
@@ -552,10 +549,7 @@ async function main() {
   }
 
   if (harnessChanged && selectedTiers.includes('integration')) {
-    const apiGroup = workspaceGroups.get('apps/api')
-    if (apiGroup && apiGroup.files.length === 0) {
-      apiGroup.harnessTriggered = true
-    }
+    workspaceGroups.get('apps/api').harnessTriggered = true
   }
 
   const untrackedSources = findUntrackedSourceFiles(
@@ -620,6 +614,9 @@ async function main() {
       console.log()
     }
   }
+
+  // Outcome of the apps/api integration tier, reused to judge packages/testing (registered after it).
+  let apiIntegration = null
 
   for (const { workspace, files, harnessTriggered } of workspaceGroups.values()) {
     if (files.length === 0 && !harnessTriggered) continue
@@ -774,6 +771,12 @@ async function main() {
       console.log(dim(`   [${tier}] whole-file figures (context)`))
       renderTierTable(tierTableRows)
       console.log()
+    }
+
+    if (workspace.name === 'apps/api') apiIntegration = results.find((r) => r.tier === 'integration') ?? null
+    if (workspace.name === 'packages/testing' && apiIntegration) {
+      results.push({ ...apiIntegration, ownedTests: [], exercises: true })
+      if (apiIntegration.passed) unmeasuredTierPassed = true
     }
 
     const verdict = judgeWorkspace({

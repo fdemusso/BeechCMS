@@ -62,6 +62,7 @@ still refuses `--tier e2e`: the e2e tier is pre-merge/nightly only, never select
 - A source file whose compiled JavaScript did not change (types, comments, JSDoc) needs no test.
 - A script under a `scripts/` directory that a `node --test` suite in `scripts/lib` names or imports
   is judged by that suite, as part of the unit tier.
+- A change in `packages/testing` also runs the `apps/api` integration tier, whose every suite goes through the harness.
 - A tier with nothing to select is `SKIPPED`, with the reason, when there is nothing to test or
   another tier tested the change. The integration tier always runs as a whole, so it counts only
   when the change includes one of its tests: an `apps/api` source change needs a related unit test

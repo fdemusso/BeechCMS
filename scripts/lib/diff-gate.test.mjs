@@ -175,6 +175,16 @@ describe('judgeWorkspace', () => {
     assert.deepEqual([statuses(verdict), verdict.notRun], [['unit:SKIPPED'], []])
   })
 
+  it('counts a passed full tier as evidence only when it exercises the workspace', () => {
+    const integration = { tier: 'integration', mode: 'all', ran: true, passed: true, testsRun: true, ownedTests: [] }
+    const executableSources = ['packages/testing/src/harness.ts']
+
+    const exercised = judge({ results: [unit({ testsRun: false }), { ...integration, exercises: true }], executableSources })
+    const unrelated = judge({ results: [unit({ testsRun: false }), integration], executableSources })
+
+    assert.deepEqual([statuses(exercised), statuses(unrelated)], [['unit:SKIPPED'], ['unit:FAIL']])
+  })
+
   it('fails a changed test file that no tier includes', () => {
     const verdict = judge({ results: [unit({ testsRun: true })], changedTests: [{ file: 'apps/api/x.test.ts', owners: [] }] })
 

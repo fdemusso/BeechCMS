@@ -70,6 +70,7 @@ export function findScriptSuites(file, suites) {
  * @property {boolean}         passed     Vitest exit status 0 (ignored when `ran` is false)
  * @property {boolean}         testsRun   at least one test executed
  * @property {string[]}        ownedTests changed test files this tier's config includes
+ * @property {boolean}        [exercises] the whole tier exists to exercise this workspace (the harness and apps/api integration)
  */
 
 /**
@@ -77,7 +78,8 @@ export function findScriptSuites(file, suites) {
  *
  * Evidence that the change was tested: a related run that executed tests, or a full-tier run that
  * passed and includes a test the change brings. A full-tier run without one says nothing about
- * the change, because it cannot tell which files it exercised.
+ * the change, because it cannot tell which files it exercised, unless every test of it goes
+ * through the workspace (`exercises`).
  *
  * A related tier that executed nothing is skipped when there is nothing to test or when another
  * tier produced evidence; otherwise it fails.
@@ -90,7 +92,7 @@ export function findScriptSuites(file, suites) {
  */
 export function judgeWorkspace({ results, executableSources, changedTests, selectableTiers }) {
   const selected = new Set(results.map((r) => r.tier))
-  const evidence = results.filter((r) => r.ran && r.passed && (r.mode === 'related' ? r.testsRun : r.ownedTests.length > 0))
+  const evidence = results.filter((r) => r.ran && r.passed && (r.mode === 'related' ? r.testsRun : r.exercises || r.ownedTests.length > 0))
 
   const orphans = changedTests.filter((t) => t.owners.length === 0)
   // Tests of a tier `--diff` never runs (scale) carry no obligation here.
