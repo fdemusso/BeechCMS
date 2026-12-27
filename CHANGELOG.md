@@ -33,6 +33,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Background jobs in new projects** (#1176): a project created with `npx @beechcms/cms` runs imports, scheduled automations, Trash retention, the removal of content types and the periodic clean-up. `@beechcms/api` exports `createBeechWorker`, which returns the `fetch`, `queue` and `scheduled` handlers. An existing project needs [three changes](/build/upgrade#run-background-jobs).
 - **Required fields at publish** (#1186): publishing a draft checks the required fields, sub-fields included, so an image cannot go live without its required alt text. The draft is kept, and the Dashboard marks the fields. See [Drafts](/features/drafts).
 - **Requests from another origin** (#1185): the API accepts the `X-Time-Trap`, `If-None-Match` and `If-Match` headers in CORS requests, so a public form, the search client and the Dashboard work from an origin listed in `CORS_ORIGINS`. See [Add a public form](/build/add-forms).
 - **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.

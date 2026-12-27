@@ -14,6 +14,7 @@ import {
   buildDevVars,
   buildPackageJson,
   buildTsConfig,
+  buildWorkerTs,
   buildWranglerJsonc,
 } from '../../bin/template.mjs'
 import { computeTemplateVersions } from './template-versions.mjs'
@@ -21,6 +22,7 @@ import { computeTemplateVersions } from './template-versions.mjs'
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const manifest = (path) => JSON.parse(readFileSync(join(ROOT, path, 'package.json'), 'utf8'))
 const scaffold = () => JSON.parse(buildPackageJson('demo', 'demo-db', computeTemplateVersions(ROOT)))
+const stripJsonComments = (source) => source.replace(/^\s*\/\/.*$/gm, '')
 
 test('wrangler and workers-types follow the ranges the CLI and the API are built against (#1020)', () => {
   const pkg = scaffold()
@@ -52,18 +54,18 @@ test('dev applies the local migrations to the configured database before serving
 })
 
 test('a deploy runs as production, a local run as development', () => {
-  const config = JSON.parse(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', corsOrigins: 'http://localhost:5173', appUrl: '',
-  }))
+  const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+  })))
   assert.match(scaffold().scripts.deploy, /--var ENV:production/)
   assert.equal(config.vars.ENV, 'development')
   assert.equal(config.d1_databases[0].database_name, 'demo-db')
 })
 
 test('wrangler.jsonc vars carry only ENV, CORS_ORIGINS, BEECH_PUBLISHABLE_KEY and APP_URL', () => {
-  const { vars } = JSON.parse(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', corsOrigins: 'http://localhost:5173', appUrl: '',
-  }))
+  const { vars } = JSON.parse(stripJsonComments(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+  })))
   assert.deepEqual(Object.keys(vars), ['ENV', 'CORS_ORIGINS', 'BEECH_PUBLISHABLE_KEY', 'APP_URL'])
   assert.equal(vars.BEECH_PUBLISHABLE_KEY, DEV_PUBLISHABLE_KEY)
 })
@@ -133,12 +135,11 @@ test('two builds generate different MFA keys, and the MFA key differs from PRIVA
 // The dashboard build emits real files under /admin/, and Workers Assets answers an existing file before the
 // Worker runs, so the factory's security headers never reach it unless the route is handed to the Worker.
 const DASHBOARD_ENTRYPOINTS = ['/admin/', '/admin/index.html']
-const stripJsonComments = (source) => source.replace(/^\s*\/\/.*$/gm, '')
 
 test('the scaffolded Worker runs first for the dashboard entrypoints so they carry the security headers (#1077)', () => {
-  const config = JSON.parse(buildWranglerJsonc({
-    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', corsOrigins: 'http://localhost:5173', appUrl: '',
-  }))
+  const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+  })))
 
   assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
 })
@@ -147,4 +148,17 @@ test('the monorepo API Worker runs first for the dashboard entrypoints so they c
   const config = JSON.parse(stripJsonComments(readFileSync(join(ROOT, 'apps/api/wrangler.jsonc'), 'utf8')))
 
   assert.deepEqual(config.assets.run_worker_first, DASHBOARD_ENTRYPOINTS)
+})
+
+test('the scaffolded Worker has the cron and queue handlers, and wrangler.jsonc triggers them like the monorepo (#1176)', () => {
+  const config = JSON.parse(stripJsonComments(buildWranglerJsonc({
+    name: 'demo', d1Name: 'demo-db', d1Id: 'x', r2Bucket: 'demo-media', queueName: 'demo-jobs', corsOrigins: 'http://localhost:5173', appUrl: '',
+  })))
+  const monorepo = JSON.parse(stripJsonComments(readFileSync(join(ROOT, 'apps/api/wrangler.jsonc'), 'utf8')))
+  const [consumer] = config.queues.consumers
+
+  assert.match(buildWorkerTs(), /^export default createBeechWorker\(\{ seeds: \[\] \}\)$/m)
+  assert.deepEqual(config.triggers, monorepo.triggers)
+  assert.deepEqual(config.queues.producers, [{ binding: 'QUEUE', queue: 'demo-jobs' }])
+  assert.deepEqual(consumer, { ...monorepo.queues.consumers[0], queue: 'demo-jobs' })
 })

@@ -34,8 +34,6 @@ A restored database can contain entries that were erased. `POST /api/content/:sl
 
 A trashed entry has a retention time: `retentionDays` of its Seed, otherwise the site setting, which defaults to 14 days. `0` keeps entries forever. A periodic job purges at most 25 expired entries per run, through the same path as a manual purge.
 
-That job needs a `scheduled` handler, which a project created with `npx @beechcms/cms` does not have. There the Trash shows the countdown, but nothing is purged automatically.
-
 ## Limits
 
 The Trash is per Seed, with no global view and no "empty Trash" action. It applies to entries only; deleting a Seed follows its own steps, see [Schema modeling](/build/schema-modeling). Request and response shapes are in the [Drafts and Trash API](/reference/drafts-and-trash-api).

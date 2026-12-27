@@ -131,9 +131,7 @@ The newest deletion comes first. Search, sort and filters are not available.
 
 `retentionDays` is the Seed's retention, or else the site setting. `0` means entries are never purged automatically.
 
-::: warning
-The automatic retention purge runs from the Worker's `scheduled` handler. A project scaffolded with 0.13.2 has none, so trashed entries stay until someone purges them.
-:::
+The automatic purge runs from the Worker's `scheduled` handler. A project created before 0.13.3 has none until you [add it](/build/upgrade#run-background-jobs).
 
 ### Restore an entry
 

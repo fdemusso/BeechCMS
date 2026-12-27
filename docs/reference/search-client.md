@@ -13,7 +13,7 @@ type: reference
 ## Requirements and limits
 
 - The Seed has `allowPublicRead`.
-- The Worker has the `AI` and `SEARCH_R2` bindings, and a queue handler that builds the index. A project created with `npx @beechcms/cms` has no queue handler, so no index is built there.
+- The Worker has the `AI` and `SEARCH_R2` bindings, which a new project does not have. See [Add search to your site](/build/add-search#hybrid-search).
 - In 0.13.2 the client reads an `embedding` property while the embed endpoint answers `data`, so results are ranked by text match only.
 - For a page on another origin, list that origin in `CORS_ORIGINS` and run the Worker on 0.13.3 or later. Earlier versions refuse `If-None-Match`, which `loadIndex` sends once the vectors file is cached.
 

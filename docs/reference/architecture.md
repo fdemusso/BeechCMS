@@ -11,7 +11,7 @@ The API is a Hono application on Cloudflare Workers, organized in feature slices
 
 ## Entry points
 
-`createBeechApp(config)` in `apps/api/src/factory.ts` returns the Hono application. The published package exports it, so a project created with `npx @beechcms/cms` has the HTTP handler only. The monorepo's `apps/api/src/index.ts` adds the `queue` and `scheduled` handlers.
+`createBeechApp(config)` in `apps/api/src/factory.ts` returns the Hono application. `createBeechWorker(config)` in `apps/api/src/worker.ts` wraps it and adds the `queue` and `scheduled` handlers. The published package exports both from `apps/api/src/package.ts`. A project created with `npx @beechcms/cms` and the monorepo's `apps/api/src/index.ts` use `createBeechWorker`.
 
 ## Route order
 
@@ -104,10 +104,10 @@ Handlers reach content through the `ContentRepository` interface of `@beechcms/c
 An error thrown by a `before*` hook stops the write. A `HookValidationError` answers `422` with an `errors[]` array. `after*` hooks run after the write is committed, so their errors do not undo it.
 
 ```typescript
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 import { HookValidationError } from '@beechcms/core'
 
-export default createBeechApp({
+export default createBeechWorker({
   seeds: [],
   hooks: {
     beforeCreate: (data, ctx) => {

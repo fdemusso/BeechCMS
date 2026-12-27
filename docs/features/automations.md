@@ -46,6 +46,6 @@ A rule that reads a hidden or masked field, saved by someone who could not read 
 
 ## Scheduled triggers
 
-A cron trigger uses a five-field expression in UTC and needs a Worker with a `scheduled` handler. A project created with `npx @beechcms/cms` has none: you can save a cron automation there, but it never runs.
+A cron trigger uses a five-field expression in UTC and runs from the Worker's cron trigger, which fires every minute. Hooks of the project apply to the entries it writes.
 
-Where a handler exists, a run selects the entries that match the conditions. **Edit field** and **Create entry** run once per entry. **Webhook** and **Send email** run once for the whole batch.
+A run selects the entries that match the conditions. **Edit field** and **Create entry** run once per entry. **Webhook** and **Send email** run once for the whole batch.

@@ -108,11 +108,11 @@ See [Configure email](/build/configure-email).
 
 ## Background jobs, webhooks and notifications
 
-A project created with `npx @beechcms/cms` has no queue handler and no scheduled handler. Adding the `QUEUE` binding does not add them.
+The Worker also needs the cron trigger `* * * * *`, which runs scheduled automations and the periodic clean-up. A new project has both the trigger and the `QUEUE` binding in `wrangler.jsonc`.
 
 | Name | Kind | Default | Effect |
 | :--- | :--- | :--- | :--- |
-| `QUEUE` | Queue binding | none | Background jobs. Without it they run in memory, and only jobs registered with [`createBeechApp`](/reference/app-config) have a handler. |
+| `QUEUE` | Queue binding | none | Background jobs. Without it they run in the background of the request that enqueued them. |
 | `WEBHOOK_SECRET` | Secret | unset | Signs automation webhooks. Unset, they are sent unsigned and a warning is logged. |
 | `QSTASH_TOKEN` | Secret | unset | Delivers notifications through Upstash QStash. |
 | `QSTASH_URL` | Variable | `https://qstash.upstash.io` | QStash address. |
@@ -128,7 +128,7 @@ The type also declares `WEBHOOK_TESTER_URL`, which the API does not read.
 | `AI` | Workers AI binding | Creates embeddings. |
 | `SEARCH_R2` | R2 binding | Stores the search index. |
 
-Semantic indexing does not run in a project created with `npx @beechcms/cms`.
+A new project has neither, so it builds no semantic index. See [Add search to your site](/build/add-search#hybrid-search).
 
 ## Rate limiting
 

@@ -95,6 +95,20 @@ describe('setupCloudflare command', () => {
     expect(writeFileSync).toHaveBeenCalled()
   })
 
+  it('creates the queue the Worker sends its background jobs to', async () => {
+    vi.mocked(spawnSync).mockReturnValue({ status: 0, stdout: '', stderr: '' } as unknown as ReturnType<typeof spawnSync>)
+    vi.mocked(existsSync).mockReturnValue(true)
+    vi.mocked(readFileSync).mockReturnValue(`{
+      "name": "my-app-api",
+      "vars": { "APP_URL": "http://localhost:8789" }, // a URL, not a comment
+      "queues": { "producers": [{ "binding": "QUEUE", "queue": "my-app-jobs" }] },
+    }`)
+
+    await setupCloudflare({ projectName: 'my-app', nonInteractive: true })
+
+    expect(spawnSync).toHaveBeenCalledWith('npx', ['wrangler', 'queues', 'create', 'my-app-jobs'], expect.any(Object))
+  })
+
   async function runSetup(isTTY: boolean): Promise<string[]> {
     const wasTTY = process.stdout.isTTY
     process.stdout.isTTY = isTTY

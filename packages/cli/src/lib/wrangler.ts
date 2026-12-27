@@ -300,6 +300,18 @@ function dropTrailingCommas(text: string): string {
   return out
 }
 
+/** Names of the queues the Worker sends to, from a wrangler.jsonc/json. Empty when the file has none or cannot be read. */
+export function readQueueNames(configPath: string | null): string[] {
+  if (!configPath || configPath.endsWith('.toml')) return []
+  try {
+    const parsed = JSON.parse(stripJsonc(readFileSync(configPath, 'utf-8')))
+    const producers: { queue?: string }[] = parsed?.queues?.producers ?? []
+    return producers.flatMap(({ queue }) => (queue ? [queue] : []))
+  } catch {
+    return []
+  }
+}
+
 /**
  * Risolve il nome del database D1 da wrangler.jsonc/json/toml.
  * Senza config restituisce il default; con un config presente ma illeggibile o senza

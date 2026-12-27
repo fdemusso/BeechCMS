@@ -10,9 +10,7 @@ An automation runs actions when entries of a Seed are created, updated or delete
 
 Every route needs `Authorization: Bearer <access_token>` and `manage_automations` on `*`. Saving also needs the permissions the actions use, otherwise the answer is `403 automation-forbidden`, see [Roles and permissions](/manage/roles-permissions#automations). Errors are [problem details](/reference/error-model).
 
-::: warning
-Cron triggers run from the Worker's `scheduled` handler. A project scaffolded with 0.13.2 has none, so `cron` automations do not run.
-:::
+Cron triggers run from the Worker's `scheduled` handler. A project created before 0.13.3 has none until you [add it](/build/upgrade#run-background-jobs).
 
 ## Routes
 

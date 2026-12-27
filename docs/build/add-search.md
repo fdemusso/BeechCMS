@@ -6,7 +6,7 @@ type: how-to
 
 # Add search to your site
 
-Full-text search is part of the Public API and works in every project. Hybrid search, which adds semantic matching, needs a semantic index that a scaffolded project does not build.
+Full-text search is part of the Public API and works in every project. Hybrid search, which adds semantic matching, needs a semantic index that a new project does not build until you add two bindings.
 
 You need a running project with a few published entries.
 
@@ -59,7 +59,23 @@ Search for the first letters of a word from a published entry. The entry appears
 
 ## Hybrid search
 
-`@beechcms/search-client` searches in the browser over an index that the Worker compiles into R2. Compiling it needs a queue, a Workers AI binding, a `SEARCH_R2` bucket and the semantic indexing hooks. A project created with `npx @beechcms/cms` has none of these, so the index routes answer `404`: use the `search` parameter.
+`@beechcms/search-client` searches in the browser over an index that the Worker compiles into R2. Compiling it needs two bindings that a new project does not have: Workers AI and an R2 bucket named `SEARCH_R2`. Without them the index routes answer `404`: use the `search` parameter.
+
+To build the index, create a bucket and add both bindings to `wrangler.jsonc`:
+
+```bash
+npx wrangler r2 bucket create <project-name>-search
+```
+
+```jsonc
+"ai": { "binding": "AI" },
+"r2_buckets": [
+  { "binding": "MEDIA_BUCKET", "bucket_name": "<project-name>-media" },
+  { "binding": "SEARCH_R2", "bucket_name": "<project-name>-search" }
+]
+```
+
+Workers AI has no local version: with the `ai` binding, `npm run dev` calls your Cloudflare account and needs `npx wrangler login`. An entry is indexed the next time it is saved as published. A project created before 0.13.3 also needs the [background jobs](/build/upgrade#run-background-jobs).
 
 In 0.13.2 the client also does not read the vector that the embedding route returns, so its results are lexical only. See the [search-client reference](/reference/search-client) for the API and [Search](/features/search) for how indexing works.
 

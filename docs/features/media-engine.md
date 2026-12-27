@@ -27,7 +27,7 @@ A file has no permissions of its own. It takes them from the content that refere
 
 A grant lasts 15 to 30 minutes, or 24 hours in a webhook or an automation email. Grants are never stored: the API strips them from URLs it receives. Someone who loses access keeps it to private files until the grants they already hold expire.
 
-We derive access from content so that there is no second set of permissions to keep in step. The cost is bookkeeping: publishing, trashing or changing which fields are public updates the affected files right after the write. A periodic job finishes what a large change leaves behind, and a project created with `npx @beechcms/cms` does not run it.
+We derive access from content so that there is no second set of permissions to keep in step. The cost is bookkeeping: publishing, trashing or changing which fields are public updates the affected files right after the write. A periodic job finishes what a large change leaves behind.
 
 ## Rotating the signing keys
 

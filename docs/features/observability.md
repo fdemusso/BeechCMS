@@ -22,7 +22,7 @@ The **Recent Activity** widget shows work on content, media and content types, l
 
 ## Notifications
 
-Notifications appear under the bell icon. A notification about an entry is shown only to users who can read that content type. One that belongs to no content type is shown only to users who can read all content. Read notifications are pruned after 90 days by a periodic job, which a project created with `npx @beechcms/cms` does not run.
+Notifications appear under the bell icon. A notification about an entry is shown only to users who can read that content type. One that belongs to no content type is shown only to users who can read all content. Read notifications are pruned after 90 days by a periodic job.
 
 ## Delivery through QStash
 

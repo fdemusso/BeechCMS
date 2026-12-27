@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { upsertDevVars } from '../lib/dev-vars.js'
 import { issueSetupToken, readDeployEnvironment, setupTokenCommand } from '../lib/setup-token.js'
-import { findWranglerConfig } from '../lib/wrangler.js'
+import { findWranglerConfig, readQueueNames } from '../lib/wrangler.js'
 
 export interface SetupCloudflareOptions {
   projectName?: string
@@ -102,7 +102,24 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
     s.stop(pc.yellow(`⚠ Note on R2 create: ${r2Output.trim().slice(0, 150)}`))
   }
 
-  // 3. Update wrangler.jsonc
+  // 3. Create the queues wrangler.jsonc names: a deploy fails while one of them does not exist.
+  for (const queueName of readQueueNames(configPath)) {
+    s.start(`Creating Cloudflare queue: ${pc.bold(queueName)}…`)
+    const queueResult = spawnSync('npx', ['wrangler', 'queues', 'create', queueName], {
+      encoding: 'utf-8',
+      shell: true,
+      cwd: process.cwd(),
+    })
+
+    const queueOutput = (queueResult.stdout || '') + (queueResult.stderr || '')
+    if (queueResult.status === 0 || /already (exists|taken)/i.test(queueOutput)) {
+      s.stop(pc.green(`✓ Queue ready: ${pc.bold(queueName)}`))
+    } else {
+      s.stop(pc.yellow(`⚠ Note on queue create: ${queueOutput.trim().slice(0, 150)}`))
+    }
+  }
+
+  // 4. Update wrangler.jsonc
   if (configPath && existsSync(configPath)) {
     try {
       let content = readFileSync(configPath, 'utf-8')
@@ -122,7 +139,7 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
     }
   }
 
-  // 4. Setup R2 Presigned Credentials
+  // 5. Setup R2 Presigned Credentials
   if (!options.nonInteractive) {
     p.note(
       [
@@ -200,7 +217,7 @@ export async function setupCloudflare(options: SetupCloudflareOptions = {}): Pro
     }
   }
 
-  // 5. Without SETUP_TOKEN the deployed Worker refuses to create the first administrator.
+  // 6. Without SETUP_TOKEN the deployed Worker refuses to create the first administrator.
   const environment = readDeployEnvironment()
   const setupToken = issueSetupToken(environment)
   if (setupToken) {

@@ -67,12 +67,52 @@ Apply every row newer than the version you come from.
 
 | To reach | What to do, besides the steps above |
 | :--- | :--- |
-| 0.13.3 | Migration `0061`. Set `PRIVACY_MASTER_KEY` if automations use webhook headers. If you wrote values hashed elsewhere to `restricted` fields, send the clear value instead: every value is now hashed. If you call `generateTimeTrapToken` or `verifyTimeTrapToken` from `@beechcms/core`, pass a clock before the optional arguments. Read imports from `/api/content/import-jobs/:id`, because `/api/content/import_jobs` answers `404`. |
+| 0.13.3 | Migration `0061`. [Run background jobs](#run-background-jobs), if you created the project with an earlier version. Set `PRIVACY_MASTER_KEY` if automations use webhook headers. If you wrote values hashed elsewhere to `restricted` fields, send the clear value instead: every value is now hashed. If you call `generateTimeTrapToken` or `verifyTimeTrapToken` from `@beechcms/core`, pass a clock before the optional arguments. Read imports from `/api/content/import-jobs/:id`, because `/api/content/import_jobs` answers `404`. |
 | 0.13.2 | Nothing. It has no migrations and no breaking changes. |
 | 0.13.1 | Security release with migrations `0058` to `0060`. Review your existing automations, give `manage_automations` to the roles that need it, and set `PRIVACY_MASTER_KEY` if automations use webhook headers. |
 | 0.13.0 | Migrations `0051` to `0057`. If no administrator exists yet, set `SETUP_TOKEN`. If you set `MEDIA_CDN_URL`, the CDN must forward to the Worker, not to the bucket. |
 | Release with two-factor authentication | Migrations `0047` to `0050`. Run `npx beech init`, then set the `MFA_ENCRYPTION_KEY` secret. Users sign in again. |
 | From 0.10.x | Run `npx beech keys:migrate`. See [Move a 0.10.x project](/build/cli-workflows#moving-a-0-10-x-project-to-publishable-and-secret-keys). |
+
+## Run background jobs
+
+A project created before 0.13.3 answers HTTP requests only. Imports stay pending, scheduled automations never fire and the Trash is not emptied. After you update the packages:
+
+1. In `worker.ts`, replace `createBeechApp` with `createBeechWorker`, in the import and in the call. The fields stay the same:
+
+   ```ts
+   /// <reference types="@cloudflare/workers-types" />
+   import { createBeechWorker } from '@beechcms/api'
+
+   export default createBeechWorker({ seeds: [] })
+   ```
+
+2. In `wrangler.jsonc`, add the queue and the cron trigger next to `r2_buckets`:
+
+   ```jsonc
+   "queues": {
+     "producers": [{ "binding": "QUEUE", "queue": "<project-name>-jobs" }],
+     "consumers": [
+       { "queue": "<project-name>-jobs", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
+     ]
+   },
+   "triggers": {
+     "crons": ["* * * * *"]
+   }
+   ```
+
+3. Create the queue, because a deploy fails without it:
+
+   ```bash
+   npx wrangler queues create <project-name>-jobs
+   ```
+
+4. Deploy with `npx beech deploy`.
+
+> [!WARNING]
+> From the first run, the Worker erases the entries whose Trash retention has passed, 14 days by default, and fires the scheduled automations that are active. Before you deploy, restore what you want to keep and turn off the automations you do not want.
+
+An import that was already pending does not start again: upload the file once more.
 
 ## Go back
 

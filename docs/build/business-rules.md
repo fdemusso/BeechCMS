@@ -17,14 +17,14 @@ Seeds live in D1. Rules that a Seed cannot express live in code in your Worker, 
 | Server-derived / computed fields before save | Lifecycle hooks (`beforeCreate`, `beforeUpdate` returning modified payload) | Application code | Yes |
 | Race-safe counter / stock decrement (`field ± n` with `min`/`max`) | `repository.mutateField(...)` inside a hook or custom route | Application code | Yes |
 | Multi-seed atomic writes (`create` / `update` / `mutateField` in one batch) | `repository.runBatch([...])` | Application code | Yes |
-| Custom REST endpoints or background queue jobs | `customRoutes` and `jobs` in `createBeechApp(...)` | Application code | Yes |
+| Custom REST endpoints or background queue jobs | `customRoutes` and `jobs` in `createBeechWorker(...)` | Application code | Yes |
 | Async email, webhook, draft entry creation, or single-field edit on the triggering entry | [Automations](/build/create-automations) | Stored in D1 (dashboard / script); needs [`manage_automations`](/manage/roles-permissions#automations) | No |
 | Bulk content updates, imports, or one-off maintenance | Scripts (`beech run` + `beech` SDK) | `.beech/scripts/*.ts` | No |
 | Anonymous form submissions, spam protection, rate limits, idempotency | Public API flags (`allowPublicPost`, `defaultPublicStatus`, Time-Trap, `Idempotency-Key`) | Seed definition + Worker config | Seed only |
 
 ## Lifecycle hooks
 
-Hooks are configured at Worker startup via `createBeechApp({ hooks })` (see [Architecture](/reference/architecture#programmatic-lifecycle-hooks)). In a project scaffolded with `@beechcms/cms`, generate a typed `hooks.ts` file with:
+Hooks are configured at Worker startup via `createBeechWorker({ hooks })` (see [Architecture](/reference/architecture#programmatic-lifecycle-hooks)). In a project scaffolded with `@beechcms/cms`, generate a typed `hooks.ts` file with:
 
 ```bash
 npx beech hooks init
@@ -79,13 +79,13 @@ For multi-seed writes that must succeed or fail together, use `ctx.repository.ru
 
 ## Custom endpoints and queue jobs
 
-When business logic needs its own HTTP surface (for example, an atomic checkout endpoint that resolves multiple seeds and calls `runBatch`, or a third-party callback), register `customRoutes` in `createBeechApp(...)`:
+When business logic needs its own HTTP surface (for example, an atomic checkout endpoint that resolves multiple seeds and calls `runBatch`, or a third-party callback), register `customRoutes` in `createBeechWorker(...)`:
 
 ```typescript
-import { createBeechApp } from '@beechcms/api'
+import { createBeechWorker } from '@beechcms/api'
 import { hooks } from './hooks'
 
-export default createBeechApp({
+export default createBeechWorker({
   seeds: [],
   hooks,
   customRoutes: ({ publicRouter, protectedRouter }) => {
@@ -103,7 +103,7 @@ export default createBeechApp({
 })
 ```
 
-For asynchronous background work, register `jobs` on `createBeechApp({ jobs })` and enqueue from hooks via `ctx.queue?.enqueue(name, payload)` or from custom routes via `c.get('queue').enqueue(name, payload)`. A scaffolded project has no `queue` handler, so do not add a `QUEUE` binding: without it, a job runs in the background of the request that enqueued it. With a queue, a third argument `{ delaySeconds }` holds the message before delivery, for up to 24 hours; without one, the job runs at once.
+For asynchronous background work, register `jobs` on `createBeechWorker({ jobs })` and enqueue from hooks via `ctx.queue?.enqueue(name, payload)` or from custom routes via `c.get('queue').enqueue(name, payload)`. A third argument `{ delaySeconds }` holds the message before delivery, for up to 24 hours. In a Worker with no `QUEUE` binding, the job runs at once in the background of the request that enqueued it.
 
 ## Automations
 

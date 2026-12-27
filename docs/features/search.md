@@ -32,6 +32,6 @@ The index routes are also cached for 5 minutes, so a visitor can see the previou
 
 ## What a new project has
 
-A project created with `npx @beechcms/cms` has full-text search in the Dashboard. It does not build public indexes: its Worker registers neither the indexing hooks nor the background jobs, and has no `AI` or `SEARCH_R2` binding. The public index routes therefore answer `404`.
+A project created with `npx @beechcms/cms` has full-text search in the Dashboard. It does not build public indexes until you add the `AI` and `SEARCH_R2` bindings, so the public index routes answer `404`. See [Add search to your site](/build/add-search#hybrid-search).
 
 Client options and method signatures are in the [search-client reference](/reference/search-client).
