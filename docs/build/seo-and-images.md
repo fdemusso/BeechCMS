@@ -163,7 +163,7 @@ Do not use `.where({ noindex: false })`. Entries saved before you added the Bran
 
 ## Handle decorative images
 
-A purely decorative image needs an empty description. Use a plain `file` Branch for it and render `alt=""` on your site.
+A purely decorative image needs an empty description. Use a plain `file` Branch for it and render `alt=""` on your site. In a rich text body, the editor marks the image with **Decorative image** and `renderRichText` does the rest.
 
 ## Translate the texts
 
