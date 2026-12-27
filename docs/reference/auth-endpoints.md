@@ -121,7 +121,7 @@ Revokes the session of the cookie, clears it and answers `200 { "message": "Logg
 { "passwordReset": true }
 ```
 
-`passwordReset` is `true` when `EMAIL_PROVIDER` is `smtp` or `RESEND_API_KEY` is set. Without it, both password reset routes answer `503`. See [Configuration](/reference/configuration).
+`passwordReset` is `true` when `EMAIL_PROVIDER` is `smtp` with an `SMTP_HOST`, or when `EMAIL_API_KEY` or `RESEND_API_KEY` is set. Otherwise both password reset routes answer `503`. See [Configuration](/reference/configuration).
 
 ## `POST /auth/forgot-password` {#post-auth-forgot-password}
 

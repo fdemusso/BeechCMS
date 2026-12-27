@@ -11,7 +11,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { passwordResetApp } from './index'
 
-vi.mock('../../shared/email', () => ({
+vi.mock('../../shared/email', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   sendPasswordResetEmail: vi.fn().mockResolvedValue(undefined),
   sendPasswordChangedEmail: vi.fn().mockResolvedValue(undefined),
   resolveEmailLocale: () => 'en',

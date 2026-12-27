@@ -19,7 +19,7 @@ Open **Settings**, then **Users & roles**. It has the sections **Users**, **Role
 
 The person receives a link that lasts 72 hours. The list shows **Pending**, **Accepted** or **Expired**. You can **Regenerate** a pending or expired invitation, or **Revoke** it. A new invitation to the same address replaces the previous one. If you are demoted or deactivated before the person accepts, the invitation no longer works.
 
-Right after you invite or regenerate, the row offers **Copy invite link**, so you can send the link yourself. This is the only way to deliver it if email is not set up for your site, even though the Dashboard reports **Invitation emailed**.
+Right after you invite or regenerate, the row offers **Copy invite link**, so you can send the link yourself. If email is not set up for your site, the Dashboard tells you, and this is the only way to deliver the invitation.
 
 <Shot name="invitations" alt="The Invitations section with their status" />
 

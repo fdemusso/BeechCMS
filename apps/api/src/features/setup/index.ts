@@ -14,6 +14,7 @@ import { DEMO_SEED_DEFINITIONS } from '../../shared/db/fixtures/demo-seeds'
 import { DEMO_DASHBOARD_LAYOUT } from './demo-dashboard-layout'
 import { validateAndApplySeedDef } from '../../shared/seeds/apply-seed-def'
 import { getHydratedRegistry } from '../../shared/services/cache/seed-registry-cache'
+import { resolveMailTransport } from '../../shared/email'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { zodJson } from '../../shared/utils/zod-json'
 import { setupBodySchema } from './setup.schema'
@@ -114,9 +115,7 @@ const setupApp = new Hono<AppEnv>()
     }
 
     const isDeveloper = context.env.ENV === 'development'
-    const mail =
-      context.env.EMAIL_PROVIDER === 'smtp' ||
-      !!(context.env.EMAIL_API_KEY || context.env.RESEND_API_KEY)
+    const mail = resolveMailTransport(context.env) !== null
     const qstash = !!context.env.QSTASH_TOKEN
 
     return context.json({

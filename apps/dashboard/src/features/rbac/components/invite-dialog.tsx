@@ -52,7 +52,7 @@ export function InviteDialog({ open, onOpenChange, onInvited }: InviteDialogProp
     try {
       const result = await createInvitation.mutateAsync({ email, roleId, scope })
       onInvited?.(result.id, result.inviteUrl)
-      toast.success(t("rbac.invitations.emailSent", "Invitation emailed"))
+      toast.success(t(result.emailQueued ? "rbac.invitations.emailSent" : "rbac.invitations.emailNotConfigured"))
       reset()
       onOpenChange(false)
     } catch (err) {

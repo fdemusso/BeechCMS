@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../../shared/email', () => ({ sendAutomationMail: vi.fn().mockResolvedValue(undefined) }))
+vi.mock('../../../shared/email', async (importOriginal) => ({ ...(await importOriginal<object>()), sendAutomationMail: vi.fn().mockResolvedValue(undefined) }))
 
 import { sendAutomationMail } from '../../../shared/email'
 import { executeSendMail } from './send-mail.executor'

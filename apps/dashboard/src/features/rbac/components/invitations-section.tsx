@@ -55,7 +55,7 @@ export function InvitationsSection() {
       const result = await regenerate.mutateAsync(invitationId)
       const { inviteUrl } = result
       if (inviteUrl) setPendingLinks((prev) => ({ ...prev, [invitationId]: inviteUrl }))
-      toast.success(t("rbac.invitations.emailSent", "Invitation emailed"))
+      toast.success(t(result.emailQueued ? "rbac.invitations.emailSent" : "rbac.invitations.emailNotConfigured"))
     } catch (err) {
       const code = rbacErrorCode(err)
       if (code === RBAC_ERROR_CODES.INVITATION_ALREADY_USED) {

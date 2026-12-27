@@ -2919,6 +2919,7 @@
       "regenerate": "Neu erstellen",
       "revoke": "Widerrufen",
       "emailSent": "Einladung per E-Mail gesendet",
+      "emailNotConfigured": "Einladung bereit. E-Mail ist nicht eingerichtet: Kopieren Sie den Einladungslink und senden Sie ihn selbst.",
       "revokeWarning": "Dieser Einladungslink funktioniert dann nicht mehr.",
       "copyLink": "Einladungslink kopieren",
       "linkCopied": "Einladungslink kopiert",

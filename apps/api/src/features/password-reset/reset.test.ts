@@ -7,7 +7,8 @@ import { Hono } from 'hono'
 import { CollectingExecutionContext, FixedClock } from '@beechcms/testing'
 import { passwordResetApp } from './index'
 
-vi.mock('../../shared/email', () => ({
+vi.mock('../../shared/email', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   sendPasswordChangedEmail: vi.fn().mockResolvedValue(undefined),
   resolveEmailLocale: () => 'en',
 }))

@@ -2919,6 +2919,7 @@
       "regenerate": "Rigenera",
       "revoke": "Revoca",
       "emailSent": "Invito inviato via email",
+      "emailNotConfigured": "Invito pronto. L'email non è configurata: copia il link di invito e invialo tu.",
       "revokeWarning": "Questo link di invito smetterà di funzionare.",
       "copyLink": "Copia link di invito",
       "linkCopied": "Link di invito copiato",

@@ -15,12 +15,14 @@
  *
  * ─── TIPI E UTILITY ESPORTATI ────────────────────────────────────────────────
  *   EmailLocale               — 'en' | 'it'  (aggiungere lingue in email.types.ts)
+ *   resolveMailTransport      — provider, chiave e mittente dall'ambiente, o null se l'email non è configurata
  *   resolveEmailLocale        — resolver sicuro per locale da input non verificato
  *   PasswordResetEmailParams  — shape dei parametri per sendPasswordResetEmail
  *   PasswordChangedEmailParams — shape dei parametri per sendPasswordChangedEmail
  */
 
 export { sendPasswordResetEmail, sendPasswordChangedEmail, sendAutomationMail, sendInvitationEmail } from './email.service'
+export { resolveMailTransport } from './mail-transport'
 export { escapeHtml } from './templates/shell'
 export {
   resolveEmailLocale,

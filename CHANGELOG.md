@@ -34,6 +34,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Email key** (#1182): password reset and invitations also read `EMAIL_API_KEY`, which wins over `RESEND_API_KEY` as it already did for automations. If you set both, check that the first one is valid. The invitation routes answer `emailQueued`, and the Dashboard asks you to copy the link when no email was sent.
 - **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive. Automations created earlier with `enabled: false` are still on: turn them off.
 - **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).
 - **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.

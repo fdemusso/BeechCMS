@@ -2919,6 +2919,7 @@
       "regenerate": "Regenerate",
       "revoke": "Revoke",
       "emailSent": "Invitation emailed",
+      "emailNotConfigured": "Invitation ready. Email is not set up: copy the invite link and send it yourself.",
       "revokeWarning": "This invitation link will stop working.",
       "copyLink": "Copy invite link",
       "linkCopied": "Invite link copied",

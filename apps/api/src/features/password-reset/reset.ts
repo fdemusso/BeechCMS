@@ -9,7 +9,7 @@ import { verifySecondFactor } from '../../shared/services/second-factor/verify-s
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
-import { sendPasswordChangedEmail, resolveEmailLocale } from '../../shared/email'
+import { sendPasswordChangedEmail, resolveEmailLocale, resolveMailTransport } from '../../shared/email'
 import { sha256hex } from '@beechcms/core'
 import type { resetPasswordBodySchema } from './password-reset.schema'
 
@@ -110,19 +110,15 @@ export async function resetPassword(
     })
   }
 
-  const smtpBaseUrl = env.SMTP_HOST
-    ? `http://${env.SMTP_HOST}:${env.SMTP_PORT ?? '8025'}`
-    : undefined
+  const transport = resolveMailTransport(env)
   const sendNotification = async () => {
+    if (!transport) return
     try {
       await sendPasswordChangedEmail({
         to: tokenRecord.email,
         locale: emailLocale,
-        apiKey: env.RESEND_API_KEY ?? '',
-        from: env.EMAIL_FROM,
         isDev: env.ENV !== 'production',
-        provider: env.EMAIL_PROVIDER as 'smtp' | 'resend' | undefined,
-        smtpBaseUrl,
+        ...transport,
       })
     } catch (error) {
       if (env.ENV !== 'production') {
