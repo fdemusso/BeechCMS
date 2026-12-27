@@ -7,7 +7,7 @@ import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { z } from 'zod'
-import { GLOBAL_SCOPE, PrivacyNotConfiguredError, hasPermission, type Automation } from '@beechcms/core'
+import { GLOBAL_SCOPE, PrivacyNotConfiguredError, hasPermission, isSystemSeedSlug, type Automation } from '@beechcms/core'
 import type { AppEnv, Env, Variables } from '../../../types'
 import { resolveEffectivePermissions } from '../../../shared/rbac/effective-permissions'
 import { findConcealedReads, requiredGrants } from '../engine/automation-access'
@@ -69,6 +69,9 @@ async function authorizeRule(context: Context<AppEnv>, rule: AutomationRule) {
   const forbidden = (detail: string) => ({
     refusal: publicProblem(context, { type: 'automation-forbidden', status: 403, title: 'Forbidden', detail }),
   })
+
+  const targets = [rule.seed_slug, ...rule.actions.flatMap((action) => action.type === 'create_entry' ? [action.seed_slug] : [])]
+  if (targets.some(isSystemSeedSlug)) return forbidden('An automation cannot run on, or write to, a system content type.')
 
   const missing = requiredGrants(rule).find(({ permission, seedSlug }) => !hasPermission(effective, permission, seedSlug))
   if (missing) return forbidden(`This automation needs '${missing.permission}' on '${missing.seedSlug}', which you do not have.`)

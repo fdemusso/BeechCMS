@@ -84,6 +84,18 @@ describe('upload slice — media permissions (real D1 + R2)', () => {
     expect(await bucket.head(FILE_KEY)).not.toBeNull()
   })
 
+  it('serves a file under the policy of the media route, not the one of the API', async () => {
+    await grantEditor(['media:read'])
+    await trackFile(FILE_KEY, CANONICAL_USERS.editor.id)
+    const library = await (await editor.get('/api/media-library/files')).json<{ items: Array<{ url: string }> }>()
+    const { pathname, search } = new URL(library.items[0].url, 'http://localhost')
+
+    const response = await editor.get(`${pathname}${search}`)
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('Content-Security-Policy')).toBe("default-src 'none'; sandbox")
+  })
+
   it('lets a media:read@* holder read the library and its unused list but not upload', async () => {
     await grantEditor(['media:read'])
 

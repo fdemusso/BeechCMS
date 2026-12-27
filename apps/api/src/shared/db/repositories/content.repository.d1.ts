@@ -184,9 +184,6 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       return { value: ciphertext, bidx }
     }
     if (resolved.storage === 'hash') {
-      if (typeof value === 'string' && (/^[a-f0-9]{64}$/i.test(value) || value.startsWith('$2'))) {
-        return { value }
-      }
       const hashed = await this.privacyService.hash(String(serialized))
       return { value: hashed }
     }
@@ -1680,29 +1677,27 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   }
 
   /** Deletes the draft row for `entryId`, if any. A no-op if `seed.allowDrafts` is false. */
-  async deleteDraft(seed: Seed, entryId: string): Promise<void> {
+  async deleteDraft(seed: Seed, entryId: string): Promise<boolean> {
     try {
-      if (!seed.allowDrafts) return
+      if (!seed.allowDrafts) return false
       const draftTableName = this.getTableName(seed.slug, true)
-      const liveTableName = this.getTableName(seed.slug)
 
       const hasMirror = await this.database
         .prepare(`SELECT 1 FROM ${draftTableName} WHERE entry_id = ? LIMIT 1`)
         .bind(entryId)
         .first()
 
-      if (hasMirror) {
-        const batchStmts: D1PreparedStatement[] = [
-          this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ?`).bind(entryId),
-        ]
-        for (const branch of multiRelBranches(seed)) {
-          const jdt = jDraftTable(seed.slug, branch.alias)
-          batchStmts.push(this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId))
-        }
-        await this.database.batch(batchStmts)
-      } else {
-        await this.database.prepare(`DELETE FROM ${liveTableName} WHERE id = ? AND status = 'draft'`).bind(entryId).run()
+      if (!hasMirror) return false
+
+      const batchStmts: D1PreparedStatement[] = [
+        this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ?`).bind(entryId),
+      ]
+      for (const branch of multiRelBranches(seed)) {
+        const jdt = jDraftTable(seed.slug, branch.alias)
+        batchStmts.push(this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId))
       }
+      await this.database.batch(batchStmts)
+      return true
     } catch (error) {
       throw this.mapError(error, `deleteDraft(${seed.slug}, ${entryId})`)
     }
