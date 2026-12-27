@@ -4,7 +4,6 @@
 
 import { createMiddleware } from 'hono/factory'
 import type { IActivityLogger, INotificationService, IClock, IIdGenerator } from '@beechcms/core'
-import { SystemClock, SystemIdGenerator } from '@beechcms/core'
 import type { AppEnv } from '../types'
 import { D1ActivityLogger } from '../shared/services/activity-log/d1-activity-logger'
 import { BackgroundNotificationService } from '../shared/services/notification/background-notification-service'
@@ -22,9 +21,9 @@ export interface ObservabilityOverrides {
  *
  * Injects the activity logger and the notification service into the Hono
  * context. Both depend on `executionCtx.waitUntil` to fire-and-forget their
- * persistence work in production. The notification service additionally
- * depends on the notification repository — `repositoryMiddleware` MUST run
- * before this middleware in the factory pipeline.
+ * persistence work in production. `repositoryMiddleware` MUST run before this
+ * middleware: the clock, the id generator and the notification repository come
+ * from the context.
  *
  * Tests can pass their own implementations via `overrides` to bypass D1.
  */
@@ -38,8 +37,8 @@ export const observabilityMiddleware = (overrides?: ObservabilityOverrides) => {
       scheduleBackgroundTask = undefined
     }
 
-    const resolvedClock = overrides?.clock ?? SystemClock
-    const resolvedIdGenerator = overrides?.idGenerator ?? SystemIdGenerator
+    const resolvedClock = overrides?.clock ?? context.get('clock')
+    const resolvedIdGenerator = overrides?.idGenerator ?? context.get('idGenerator')
 
     const activityLogger =
       overrides?.activityLogger ??

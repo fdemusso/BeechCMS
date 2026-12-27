@@ -15,7 +15,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { CANONICAL_USERS, createTestHarness, UUID_V4_PATTERN, type TestClient, type TestHarness } from '@beechcms/testing'
+import { CANONICAL_USERS, createTestHarness, RecordingIdGenerator, UUID_V4_PATTERN, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { contentImportJobs } from '../../jobs/import-chunk.worker'
@@ -68,6 +68,27 @@ describe('content slice — import integration (real D1, real R2)', () => {
 
       const head = await MEDIA_BUCKET.head(key)
       expect(head).toBeNull()
+    })
+
+    // Without a QUEUE binding the job runs in-process, on the context the queue middleware builds for it.
+    it('a job run by the in-memory queue mints its entry ids with the injected id generator', async () => {
+      __resetSeedRegistryCache()
+      const idGenerator = new RecordingIdGenerator()
+      const recording = await createTestHarness({
+        db: env.DB,
+        env: { MEDIA_BUCKET },
+        createApp: (authProviders) => createBeechApp({ seeds: [], authProviders, jobs: contentImportJobs, idGenerator }),
+      })
+      const key = `${ADMIN_PREFIX}categories-ids.csv`
+      await MEDIA_BUCKET.put(key, 'name\r\nAlpha\r\nBeta\r\n')
+      const importer = await recording.asUser('admin')
+
+      const response = await importer.post('/api/content/categories/import', { objectKey: key, format: 'csv' })
+
+      expect(response.status).toBe(202)
+      const { results } = await env.DB.prepare('SELECT id FROM content_categories').all<{ id: string }>()
+      expect(results).toHaveLength(2)
+      expect(idGenerator.minted).toEqual(expect.arrayContaining(results.map((row) => row.id)))
     })
 
     it('a CSV import against the flat canonical seed inserts its rows', async () => {

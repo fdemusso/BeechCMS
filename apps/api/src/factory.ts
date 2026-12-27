@@ -24,7 +24,7 @@ import {
   publicRateLimitMiddleware,
   schemaRevisionMiddleware,
 } from './public'
-import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler, IContentRevisionRepository } from '@beechcms/core'
+import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler, IContentRevisionRepository, IIdGenerator } from '@beechcms/core'
 import { repositoryMiddleware } from './middleware/repository.middleware'
 import { publicAuthRoutes, protectedRoutes } from './routes'
 import { seedRegistryMiddleware } from './middleware/seed-registry.middleware'
@@ -93,6 +93,11 @@ export interface BeechConfig {
   scheduler?: IScheduler
   /** Test seam: replaces the D1 reader of the revisions that key the public read cache. */
   contentRevisionRepository?: IContentRevisionRepository
+  /**
+   * Test seam: replaces the system id generator for every id a request mints. It must still produce the
+   * system id format (see `RecordingIdGenerator` in `@beechcms/testing`).
+   */
+  idGenerator?: IIdGenerator
 }
 
 // --- Costanti e helper ---
@@ -134,6 +139,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     contentRevisionRepository: config.contentRevisionRepository,
     bucket: config.bucket,
     clock: config.authProviders?.clock,
+    idGenerator: config.idGenerator,
   }))
 
   // Seed Registry Hydration (D1-backed, version-token-cached per isolate)
