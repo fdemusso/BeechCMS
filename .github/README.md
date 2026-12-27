@@ -121,17 +121,20 @@ npx beech schema migrate  # Migrate pre-0.9 tag/choice seeds to closed-vocabular
 Consume your content with the official TypeScript client (`@beechcms/client`). Enjoy automatic type inference, relation subqueries, and eager expansion:
 
 ```typescript
-import { createClient } from '@beechcms/client'
+import { createBeechServerClient } from '@beechcms/client/server'
 
-const client = createClient({ baseUrl: 'https://cms.my-client.workers.dev' })
+const beech = createBeechServerClient({
+  baseUrl: 'https://cms.example.com',
+  secretKey: process.env.BEECH_SECRET_KEY!,
+})
 
-// Fluent, type-safe queries with relation expansion
-const posts = await client
+// Published entries, newest first, with the author expanded in the same request
+const { data: posts, error } = await beech
   .collection('posts')
-  .where('status', 'eq', 'published')
-  .include('author')
+  .include(['author'])
   .orderBy('created_at', 'desc')
-  .all()
+  .limit(10)
+  .list()
 ```
 
 ### Full-Featured Edge Content Platform

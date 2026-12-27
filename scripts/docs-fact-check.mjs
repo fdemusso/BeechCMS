@@ -171,29 +171,28 @@ if (clientRoot && clientBrowser && clientServer && clientRichtext) {
 // -------------------------------------------------------------
 // 3. Fact-Checking CLI Command Matrix Parity
 // -------------------------------------------------------------
-header('3. Fact-Checking CLI Command Matrix vs docs/build/cli-workflows.md')
+header('3. Fact-Checking CLI commands vs the pages that document them')
 
-// The published bin and the monorepo router (scripts/beech.mjs) each register their own commands.
-const cliSourcePaths = [
-  resolve(ROOT_DIR, 'packages/cli/bin/beech.mjs'),
-  resolve(ROOT_DIR, 'scripts/beech.mjs'),
+// The published bin is documented for project owners, the monorepo router (scripts/beech.mjs) for contributors.
+const cliDocs = [
+  { source: resolve(ROOT_DIR, 'packages/cli/bin/beech.mjs'), page: 'build/cli-workflows.md' },
+  { source: resolve(ROOT_DIR, 'scripts/beech.mjs'), page: 'resources/development.md' },
 ]
-const cliDocsPath = resolve(DOCS_DIR, 'build/cli-workflows.md')
 
-if (cliSourcePaths.every((path) => existsSync(path)) && existsSync(cliDocsPath)) {
+for (const { source, page } of cliDocs) {
+  const cliDocsPath = resolve(DOCS_DIR, page)
+  if (!existsSync(source) || !existsSync(cliDocsPath)) continue
   const docsContent = readFileSync(cliDocsPath, 'utf-8')
 
   const registeredCommands = []
-  for (const sourcePath of cliSourcePaths) {
-    const commandsMatch = readFileSync(sourcePath, 'utf-8').match(/const COMMANDS = \{([\s\S]*?)\n\}/)
-    if (!commandsMatch) {
-      error(`No COMMANDS table found in ${sourcePath}`)
-      continue
-    }
-    for (const line of commandsMatch[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'))) {
-      const match = line.match(/^['"]?([a-zA-Z0-9_:-]+)['"]?\s*:/)
-      if (match) registeredCommands.push(match[1])
-    }
+  const commandsMatch = readFileSync(source, 'utf-8').match(/const COMMANDS = \{([\s\S]*?)\n\}/)
+  if (!commandsMatch) {
+    error(`No COMMANDS table found in ${source}`)
+    continue
+  }
+  for (const line of commandsMatch[1].split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('//'))) {
+    const match = line.match(/^['"]?([a-zA-Z0-9_:-]+)['"]?\s*:/)
+    if (match) registeredCommands.push(match[1])
   }
 
   {
@@ -222,19 +221,19 @@ if (cliSourcePaths.every((path) => existsSync(path)) && existsSync(cliDocsPath))
         checked.add(key)
         const documented = group.some((alias) => docsContent.includes(`beech ${alias}`))
         if (!documented) {
-          error(`CLI command group [${group.join(', ')}] is missing from cli-workflows.md`)
+          error(`CLI command group [${group.join(', ')}] is missing from ${page}`)
           missingDocs++
         }
       } else {
         if (!docsContent.includes(`beech ${cmd}`)) {
-          error(`CLI command "beech ${cmd}" is registered but missing from cli-workflows.md`)
+          error(`CLI command "beech ${cmd}" is registered but missing from ${page}`)
           missingDocs++
         }
       }
     }
 
     if (missingDocs === 0) {
-      success(`All ${registeredCommands.length} CLI command aliases (published bin and scripts/beech.mjs) are documented in cli-workflows.md.`)
+      success(`All ${registeredCommands.length} CLI command aliases of ${relative(ROOT_DIR, source)} are documented in ${page}.`)
     }
   }
 }
@@ -359,6 +358,56 @@ function getSiteSourceFiles(dir) {
 
   if (failureCount === failuresBefore) {
     success(`No legacy key names in ${keyModelFiles.length} files (migration sections excepted).`)
+  }
+}
+
+// -------------------------------------------------------------
+// 7. Page type, screenshots and design tokens
+// -------------------------------------------------------------
+header('7. Checking page types, screenshots and design tokens')
+
+{
+  const failuresBefore = failureCount
+  const themeDir = resolve(DOCS_DIR, '.vitepress/theme')
+  const shots = JSON.parse(readFileSync(join(themeDir, 'shots.json'), 'utf-8'))
+  const PAGE_TYPE = /^type: (tutorial|how-to|reference|explanation)$/m
+  // The home page and the licence texts have no reader task, so they have no type.
+  const UNTYPED = /^(index|LICENSE|LICENSING|IP_PROVENANCE)\.md$|^api\//
+
+  for (const filePath of mdFiles) {
+    const page = relative(DOCS_DIR, filePath).replaceAll('\\', '/')
+    if (page.startsWith('api/')) continue
+    const content = readFileSync(filePath, 'utf-8')
+    if (!UNTYPED.test(page)) {
+      const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1]?.replaceAll('\r', '') ?? ''
+      if (!PAGE_TYPE.test(frontmatter)) error(`${page}: frontmatter has no valid "type" (tutorial, how-to, reference, explanation)`)
+    }
+    if (/^\s*```mermaid/m.test(content)) error(`${page}: mermaid is not rendered by the site, use <Flow>`)
+    for (const [, name] of content.matchAll(/<Shot\b[^>]*?\bname="([^"]+)"/g)) {
+      const missing = ['light', 'dark'].filter((theme) => !existsSync(join(DOCS_DIR, `public/images/dashboard/${name}-${theme}.webp`)))
+      if (!shots[name] || missing.length > 0) error(`${page}: screenshot "${name}" does not exist, add it to e2e/docs-shots and run pnpm docs:shots`)
+    }
+  }
+
+  // The site theme repeats the Dashboard tokens. The manifest in the design system decides the values.
+  const manifest = readFileSync(resolve(ROOT_DIR, '_config/design_system.html'), 'utf-8')
+    .match(/<script type="application\/json" id="design-tokens">([\s\S]*?)<\/script>/)
+  const css = readFileSync(join(themeDir, 'tokens.css'), 'utf-8')
+  const readBlock = (selector) => {
+    const start = css.indexOf(`\n${selector} {`)
+    const body = css.slice(start, css.indexOf('\n}', start))
+    return new Map([...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]))
+  }
+  const light = readBlock(':root')
+  const dark = readBlock('.dark')
+  for (const token of JSON.parse(manifest[1]).tokens) {
+    if (light.has(token.name) && light.get(token.name) !== token.light) error(`tokens.css: ${token.name} is ${light.get(token.name)} in light, the design system says ${token.light}`)
+    const darkValue = dark.get(token.name) ?? light.get(token.name)
+    if (light.has(token.name) && darkValue !== token.dark) error(`tokens.css: ${token.name} is ${darkValue} in dark, the design system says ${token.dark}`)
+  }
+
+  if (failureCount === failuresBefore) {
+    success(`Page types are declared, ${Object.keys(shots).length} screenshots are available and the tokens match the design system.`)
   }
 }
 

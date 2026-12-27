@@ -100,3 +100,7 @@ scripts/orchestrate_sprints.js
 # k6 load suite: throwaway D1 (tests/k6/run.mjs)
 tests/k6/.wrangler-perf/
 tests/k6/.cloud/
+
+# Documentation screenshot run (pnpm docs:shots)
+e2e/.wrangler-docs/
+apps/api/wrangler.docs-shots.jsonc

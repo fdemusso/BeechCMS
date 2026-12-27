@@ -1,0 +1,130 @@
+{
+  "account-profile": {
+    "width": 1152,
+    "height": 680
+  },
+  "automation-editor": {
+    "width": 576,
+    "height": 648
+  },
+  "automations-panel": {
+    "width": 384,
+    "height": 800
+  },
+  "connected-apps": {
+    "width": 1152,
+    "height": 680
+  },
+  "content-filters": {
+    "width": 975,
+    "height": 537
+  },
+  "content-gallery": {
+    "width": 984,
+    "height": 784
+  },
+  "content-kanban": {
+    "width": 984,
+    "height": 784
+  },
+  "content-type-fields": {
+    "width": 1280,
+    "height": 800
+  },
+  "content-type-new": {
+    "width": 1280,
+    "height": 800
+  },
+  "content-types": {
+    "width": 952,
+    "height": 501
+  },
+  "draft-compare": {
+    "width": 672,
+    "height": 800
+  },
+  "drafts-hub": {
+    "width": 951,
+    "height": 379
+  },
+  "entry-editor": {
+    "width": 896,
+    "height": 736
+  },
+  "export-dialog": {
+    "width": 384,
+    "height": 296
+  },
+  "home": {
+    "width": 1280,
+    "height": 800
+  },
+  "home-builder": {
+    "width": 1280,
+    "height": 800
+  },
+  "import-wizard": {
+    "width": 384,
+    "height": 316
+  },
+  "invitations": {
+    "width": 1152,
+    "height": 680
+  },
+  "media-details": {
+    "width": 384,
+    "height": 800
+  },
+  "media-library": {
+    "width": 906,
+    "height": 536
+  },
+  "media-picker": {
+    "width": 1024,
+    "height": 680
+  },
+  "roles": {
+    "width": 1152,
+    "height": 680
+  },
+  "sessions": {
+    "width": 1152,
+    "height": 306
+  },
+  "setup": {
+    "width": 576,
+    "height": 634
+  },
+  "sidebar": {
+    "width": 272,
+    "height": 784
+  },
+  "site-settings": {
+    "width": 1152,
+    "height": 680
+  },
+  "storage": {
+    "width": 1152,
+    "height": 680
+  },
+  "template-editor": {
+    "width": 896,
+    "height": 736
+  },
+  "template-menu": {
+    "width": 320,
+    "height": 166
+  },
+  "trash": {
+    "width": 976,
+    "height": 321
+  },
+  "two-factor": {
+    "width": 1152,
+    "height": 230
+  },
+  "users": {
+    "width": 1152,
+    "height": 680
+  }
+}
