@@ -106,7 +106,7 @@ export default defineConfig({
           text: 'Model content',
           items: [
             { text: 'Model Seeds and Branches', link: '/build/schema-modeling' },
-            { text: 'Choose a field structure', link: '/build/choosing-field-structure' },
+            { text: 'Choose the right field type', link: '/build/choosing-field-structure' },
             { text: 'Manage the schema in code', link: '/build/schema-manifest' },
             { text: 'Set field policies', link: '/build/field-policies' },
             { text: 'Localize content', link: '/build/localize-content' }
@@ -115,6 +115,7 @@ export default defineConfig({
         {
           text: 'Show content on a site',
           items: [
+            { text: 'Set up SEO and alt text', link: '/build/seo-and-images' },
             { text: 'Serve images and files', link: '/build/serve-media' },
             { text: 'Add a form', link: '/build/add-forms' },
             { text: 'Add search', link: '/build/add-search' }
@@ -162,6 +163,7 @@ export default defineConfig({
             { text: 'Write and publish entries', link: '/manage/content-editor' },
             { text: 'Views and filters', link: '/manage/views-and-filters' },
             { text: 'Drafts', link: '/manage/drafts' },
+            { text: 'Alt text and search texts', link: '/manage/seo-and-alt-text' },
             { text: 'Media library', link: '/manage/media-library' },
             { text: 'Import and export', link: '/manage/import-and-export' },
             { text: 'Entry templates', link: '/manage/use-templates' },

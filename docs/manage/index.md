@@ -15,6 +15,7 @@ Find the guide for what you want to do.
 | Sign in, create, edit or delete an entry | [Create and edit entries](/manage/content-editor) |
 | Prepare work before it goes live | [Drafts](/manage/drafts) |
 | Start entries from prepared values | [Entry templates](/manage/use-templates) |
+| Describe images and set the search texts | [Alt text and search descriptions](/manage/seo-and-alt-text) |
 | Add, organize or delete files | [Media library](/manage/media-library) |
 | Get back a deleted entry | [Trash](/manage/trash) |
 

@@ -18,7 +18,7 @@ A file takes its access from the content that references it. It is public when a
 - a file in a `confidential`, `internal` or `restricted` Branch;
 - an upload that no entry uses yet.
 
-Publish the entry and the file becomes readable. To describe an image, store it with its alternative text in a [group](/build/choosing-field-structure#image-with-alt-text).
+Publish the entry and the file becomes readable. To describe an image, store it with its alt text in a group: see [Set up SEO and accessible images](/build/seo-and-images).
 
 ## Show an image
 
