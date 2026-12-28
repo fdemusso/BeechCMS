@@ -234,13 +234,13 @@ importers:
         version: 1.1.1
     devDependencies:
       '@beechcms/api':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:apps/api
       '@beechcms/cli':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:packages/cli
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:packages/core
       '@eslint/js':
         specifier: ^10.0.1
@@ -303,7 +303,7 @@ importers:
   apps/api:
     dependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../../packages/core
       aws4fetch:
         specifier: ^1.0.20
@@ -325,7 +325,7 @@ importers:
         specifier: ^3.1183.0
         version: 3.1185.0
       '@beechcms/search-client':
-        specifier: workspace:^0.4.1
+        specifier: workspace:^0.4.2
         version: link:../../packages/search-client
       '@beechcms/testing':
         specifier: workspace:*
@@ -358,10 +358,10 @@ importers:
   apps/dashboard:
     dependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../../packages/core
       '@beechcms/widget-sdk':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../../packages/widget-sdk
       '@codemirror/lang-json':
         specifier: ^6.0.1
@@ -524,7 +524,7 @@ importers:
         version: 4.6.7
     devDependencies:
       '@beechcms/api':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../api
       '@beechcms/testing':
         specifier: workspace:*
@@ -694,7 +694,7 @@ importers:
   packages/cli:
     dependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../core
       '@clack/prompts':
         specifier: ^1.8.1
@@ -725,7 +725,7 @@ importers:
   packages/client:
     devDependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../core
       '@types/node':
         specifier: ^26.5.1
@@ -834,7 +834,7 @@ importers:
   packages/mcp:
     dependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../core
       '@modelcontextprotocol/sdk':
         specifier: ^1.31.0
@@ -893,7 +893,7 @@ importers:
   packages/widget-sdk:
     dependencies:
       '@beechcms/core':
-        specifier: workspace:^0.13.2
+        specifier: workspace:^0.13.3
         version: link:../core
       clsx:
         specifier: ^2.1.1
