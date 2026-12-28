@@ -53,6 +53,7 @@ import {
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
+import { formFromServer, shouldLoadServerValues, type LoadedForm, type ServerEntry } from "../lib/form-sync"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -353,20 +354,33 @@ export function useEntryEditorDialog({
     }
   }, [effectiveDraftContext, isDraftContext, isCreate, navigate, onClose])
 
-  const reloadDraft = async () => {
-    const [live, draft] = await Promise.all([refetchEntry(), refetchDraft()])
-    if (live.isError || draft.isError || !live.data) {
+  // A dialog can be opened again while its host keeps it mounted: that is a new form, not the one left behind.
+  const [dialog, setDialog] = React.useState({ open, reopened: 0 })
+  if (dialog.open !== open) setDialog({ open, reopened: dialog.reopened + (open ? 1 : 0) })
+
+  const opening = { reopened: dialog.reopened, schemaSlug, entryId, draftContext: effectiveDraftContext }
+  const [loaded, setLoaded] = React.useState<LoadedForm | null>(null)
+
+  const loadServerValues = (entry: ServerEntry, draft: Record<string, unknown> | undefined) => {
+    const form = formFromServer(entry, draft)
+    setFormData(form.values)
+    setOpenedValues(form.values)
+    setStatus(form.status)
+    setSlug(form.slug)
+    setIsDirty(false)
+    setTouchedLocales({})
+    setLoaded({ opening, entry, draft })
+  }
+
+  /** Replaces the form, unsaved edits included, with what the server holds now: the save conflicts' way out. */
+  const reload = async () => {
+    const [live, draft] = await Promise.all([refetchEntry(), effectiveDraftContext ? refetchDraft() : undefined])
+    if (!live?.data || live.isError || draft?.isError) {
       toast.error(t("content.editor.save.error"))
       return
     }
-    const reloaded = { ...live.data.data, ...draft.data }
-    setFormData(reloaded)
-    setOpenedValues(reloaded)
-    setStatus(live.data.status ?? "draft")
-    setSlug(live.data.slug ?? "")
+    loadServerValues(live.data, draft?.data)
     setFieldErrors({})
-    setTouchedLocales({})
-    setIsDirty(false)
   }
 
   const handleDraftError = (err: unknown) => {
@@ -388,7 +402,7 @@ export function useEntryEditorDialog({
           label: t(publishConflict ? "content.editor.discardDraft.label" : "content.editor.reload"),
           onClick: () => {
             if (publishConflict) setShowDiscardConfirm(true)
-            else void reloadDraft()
+            else void reload()
           },
         },
       })
@@ -424,35 +438,14 @@ export function useEntryEditorDialog({
     }
   }
 
-  // Sync live data and draft data from queries to local state
-  const [prevEntryData, setPrevEntryData] = React.useState<unknown>(undefined)
-  const [prevDraftData, setPrevDraftData] = React.useState<unknown>(undefined)
-  const [prevEffectiveDraftContext, setPrevEffectiveDraftContext] = React.useState<boolean | undefined>(undefined)
-
-  const hasNewEntryData = entryData !== prevEntryData
-  const hasNewDraftData = draftData !== prevDraftData
-  const hasNewContext = effectiveDraftContext !== prevEffectiveDraftContext
-
-  if (hasNewEntryData || hasNewDraftData || hasNewContext) {
-    if (hasNewEntryData) setPrevEntryData(entryData)
-    if (hasNewDraftData) setPrevDraftData(draftData)
-    if (hasNewContext) setPrevEffectiveDraftContext(effectiveDraftContext)
-
-    if (entryData) {
-      const liveData = entryData.data ?? {}
-      const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
-      const serverValues = activeDraft ? { ...liveData, ...activeDraft } : liveData
-      setFormData(serverValues)
-      setOpenedValues(serverValues)
-      setStatus(entryData.status ?? "draft")
-      setSlug(entryData.slug ?? "")
-      setIsDirty(false)
-      setTouchedLocales({})
-    }
+  const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
+  if (entryData && shouldLoadServerValues(loaded, { opening, entry: entryData, draft: activeDraft }, isDirty)) {
+    loadServerValues(entryData, activeDraft)
   }
 
+  // A failed background refetch keeps the data already read: the error replaces the form only when there is none.
   const errorEntry =
-    errorEntryQuery instanceof Error ? errorEntryQuery.message : null
+    !entryData && errorEntryQuery instanceof Error ? errorEntryQuery.message : null
 
   // Initialize form for create mode
   const [prevSeed, setPrevSeed] = React.useState<unknown>(undefined)
@@ -567,7 +560,9 @@ export function useEntryEditorDialog({
     setFieldErrors({})
     try {
       const payload = buildPayload()
-      const ifMatch = !isCreate && entryData?.updated_at != null ? String(entryData.updated_at) : undefined
+      // The version of the values in the form, not of the last refetch: a write made since then must conflict.
+      const version = loaded?.entry.updated_at
+      const ifMatch = !isCreate && version != null ? String(version) : undefined
       const result = await saveContent({ slug: schemaSlug, id: isCreate ? undefined : entryId, data: payload, ifMatch })
       toast.success(isCreate ? t("content.editor.created.success") : t("content.editor.saved.success"))
       setIsDirty(false)
@@ -585,7 +580,7 @@ export function useEntryEditorDialog({
           toast.error(t("content.editor.updateConflict"), {
             action: {
               label: t("content.editor.reload"),
-              onClick: () => { void refetchEntry() },
+              onClick: () => { void reload() },
             },
           })
           return

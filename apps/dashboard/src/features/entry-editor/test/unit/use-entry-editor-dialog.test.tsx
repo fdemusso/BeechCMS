@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocked = vi.hoisted(() => ({ schema: vi.fn(), entryGet: vi.fn(), draftGet: vi.fn(), draftPut: vi.fn(), publish: vi.fn(), discard: vi.fn(), canGlobally: vi.fn(), settings: vi.fn(), create: vi.fn(), update: vi.fn() }))
 vi.mock("@/lib/rpc", () => ({
@@ -34,7 +34,7 @@ vi.mock("react-i18next", () => {
 })
 
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import type { PropsWithChildren, SyntheticEvent } from "react"
 import { MASK_PLACEHOLDER } from "@beechcms/core"
@@ -333,6 +333,80 @@ describe("useEntryEditorDialog", () => {
       const sent = await editAndSubmit({ internal_note: "Rewritten" })
 
       expect(sent.internal_note).toBe("Rewritten")
+    })
+  })
+
+  describe("when the server data changes under an open form", () => {
+    // React Query tells its observers on a later tick by default: deliver inside `act`, so an assertion that the
+    // form did NOT change is made after the hook has seen the new data.
+    beforeEach(() => notifyManager.setScheduler((notify) => notify()))
+    afterEach(() => notifyManager.setScheduler((notify) => setTimeout(notify, 0)))
+
+    function serveLive(title: string, updatedAt: number) {
+      mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data: { title }, status: "published", updated_at: updatedAt }) })
+    }
+
+    async function liveEditor() {
+      serveLive("Live", 1)
+      mocked.update.mockResolvedValue({ json: async () => ({ success: true }) })
+      const hook = renderEditor({ entryId })
+      await waitFor(() => expect(hook.result.current.formData.title).toBe("Live"))
+      return hook
+    }
+
+    const refetch = () => act(async () => { await client.refetchQueries() })
+
+    function sentVersion(call: number): unknown {
+      return (mocked.update.mock.calls[call][1] as { headers: Record<string, string> }).headers["If-Match"]
+    }
+
+    it("keeps what the user typed, and saves it against the version the form opened with", async () => {
+      const { result } = await liveEditor()
+      act(() => result.current.handleInputChange("title", "Typed"))
+      serveLive("Colleague", 2)
+
+      await refetch()
+
+      expect(result.current.formData.title).toBe("Typed")
+      await act(async () => result.current.handleSubmit(submitEvent))
+      expect(sentVersion(0)).toBe("1")
+    })
+
+    it("follows the newer data, version included, while nothing was changed", async () => {
+      const { result } = await liveEditor()
+      serveLive("Colleague", 2)
+
+      await refetch()
+
+      await waitFor(() => expect(result.current.formData.title).toBe("Colleague"))
+      await act(async () => result.current.handleSubmit(submitEvent))
+      expect(sentVersion(0)).toBe("2")
+    })
+
+    it("keeps the form on screen when a background refetch fails", async () => {
+      const { result } = await liveEditor()
+      act(() => result.current.handleInputChange("title", "Typed"))
+      mocked.entryGet.mockRejectedValue(new Error("Failed to fetch"))
+
+      await refetch()
+
+      expect(result.current.errorEntry).toBeNull()
+      expect(result.current.formData.title).toBe("Typed")
+    })
+
+    it("loads the latest entry and its version when the save conflict action is selected", async () => {
+      const { result } = await liveEditor()
+      mocked.update.mockRejectedValueOnce(new ApiError(409, { type: "https://beechcms.dev/problems/content-update-conflict" }))
+      act(() => result.current.handleInputChange("title", "Typed"))
+      await act(async () => result.current.handleSubmit(submitEvent))
+      serveLive("Colleague", 2)
+      const recover = conflictAction()
+
+      await act(async () => { recover() })
+
+      await waitFor(() => expect(result.current.formData.title).toBe("Colleague"))
+      await act(async () => result.current.handleSubmit(submitEvent))
+      expect(sentVersion(1)).toBe("2")
     })
   })
 
