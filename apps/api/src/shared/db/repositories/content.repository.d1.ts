@@ -1815,7 +1815,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
             d.entry_id IS NOT NULL AS has_changes
           FROM ${liveTable} l
           LEFT JOIN ${draftTable} d ON d.entry_id = l.id
-          WHERE l.status = 'draft' OR d.entry_id IS NOT NULL
+          WHERE (l.status = 'draft' OR d.entry_id IS NOT NULL)${activeClause(seed, 'active', 'l')}
         `)
         bindings.push(seed.slug, seedLabel)
       }
