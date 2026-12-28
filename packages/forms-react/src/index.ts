@@ -16,7 +16,6 @@ export {
   type SaveFormDraftOptions,
 } from './core/draft-storage.js'
 export { fetchTimeTrapToken } from './core/time-trap.js'
-export { verifyClientMagicBytes, fileToAttachment, type ClientMagicBytesResult } from './core/file-uploader.js'
 export { translationsIT, translationsEN, getTranslations } from './i18n/translations.js'
 export { DEFAULT_HONEYPOT_NAME, HONEYPOT_DECOYS, HONEYPOT_CONTAINER_STYLE } from './core/honeypot.js'
 export type {
@@ -31,7 +30,6 @@ export type {
   FormDataClassification,
   ConditionalRule,
   ConditionalOperator,
-  FormFileAttachment,
   FormTranslations,
   Locale,
 } from './types.js'

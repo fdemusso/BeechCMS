@@ -165,7 +165,6 @@ Files with a row but of a type that uploads now refuse are not touched. List the
 | Cloudflare | Always | Everything |
 | Resend | `RESEND_API_KEY` | Recipient, reset and invitation links, message content |
 | Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
-| VirusTotal | `VIRUSTOTAL_API_KEY` | Nothing: public forms accept no files |
 | Your webhook receivers | Automations | What the body template sends |
 
 > [!WARNING]

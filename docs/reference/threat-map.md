@@ -181,7 +181,7 @@ Open gaps:
 | Worker parsing bytes | The proxied `POST /api/upload` is refused in production; the Worker only signs. |
 | Deleting a file still in use | Deletion goes through one checked path that refuses files referenced by content unless the caller acknowledges it. |
 
-Open gap. Dashboard uploads are not scanned for malware: no route calls the antivirus provider. Text formats (CSV, plain text) have no signature to check.
+Open gap. Dashboard uploads are not scanned for malware. Text formats (CSV, plain text) have no signature to check.
 
 ### 11. Inbound webhooks
 
