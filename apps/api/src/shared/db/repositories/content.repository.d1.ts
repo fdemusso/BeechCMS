@@ -1638,41 +1638,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       const { mRelBranches, mRelDraftIds } = await this.validatePublishDraftRelations(seed, draftRow, entryId)
 
-      // Relation validation runs first on purpose: a validation failure must not leave a bumped
-      // updated_at behind on a live row that was never published.
       const rawSnapshot = draftRow['live_snapshot_at']
       const snapshotAt = typeof rawSnapshot === 'number' ? rawSnapshot : null
 
-      // Compare-and-set. The comparison MUST live in the WHERE clause: a SELECT-then-compare in
+      // Compare-and-set. The comparison MUST live in the WHERE clauses: a SELECT-then-compare in
       // application code lets two concurrent publishes both pass the check before either writes.
-      // MAX(unixepoch(), updated_at + 1) guarantees the post-claim value is strictly greater than
-      // any snapshot that just matched — unixepoch() is second-granular, so a plain
-      // `updated_at = (unixepoch())` could rewrite the same value and let the loser match too.
-      // This claim is therefore the sole writer of updated_at for the whole publish; the batch
-      // below deliberately does not set it again.
-      const claim = await this.database
-        .prepare(
-          `UPDATE ${liveTableName} SET updated_at = MAX(unixepoch(), updated_at + 1) ` +
-            `WHERE id = ? AND (? IS NULL OR updated_at = ?)`,
-        )
-        .bind(entryId, snapshotAt, snapshotAt)
-        .run()
-
-      if ((claim.meta?.changes ?? 0) === 0) {
-        const live = await this.database
-          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ?`)
-          .bind(entryId)
-          .first<{ updated_at: number }>()
-
-        if (!live) {
-          throw new EntryNotFoundError(`No live entry ${entryId} in ${seed.slug}`)
-        }
-        throw new DraftConflictError({
-          seedSlug: seed.slug,
-          entryId,
-          snapshotAt,
-          liveUpdatedAt: live.updated_at,
-        })
+      const versionSql = '(? IS NULL OR updated_at = ?)'
+      const guard: WriteGuard = {
+        sql: `EXISTS (SELECT 1 FROM ${liveTableName} WHERE id = ? AND ${versionSql})`,
+        bindings: [entryId, snapshotAt, snapshotAt],
       }
 
       const updateClauses: string[] = []
@@ -1692,36 +1666,52 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         }
       }
 
-      // `updated_at` is already stamped by the claim above. Re-stamping here with a bare
-      // unixepoch() would undo the +1 the claim may have applied and reopen the same-second race.
-      updateClauses.push("status = 'published'")
-      const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ?`
-      queryBindings.push(entryId)
+      // MAX(unixepoch(), updated_at + 1) guarantees the new value is strictly greater than any
+      // snapshot that just matched — unixepoch() is second-granular, so a plain
+      // `updated_at = (unixepoch())` could rewrite the same value and let a second publish match too.
+      updateClauses.push("status = 'published'", 'updated_at = MAX(unixepoch(), updated_at + 1)')
+      const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ? AND ${versionSql}`
+      queryBindings.push(entryId, snapshotAt, snapshotAt)
 
-      const batchStmts: D1PreparedStatement[] = [
-        this.database.prepare(updateSql).bind(...queryBindings),
-        this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ?`).bind(entryId),
-      ]
+      const batchStmts: D1PreparedStatement[] = []
 
       for (const branch of mRelBranches) {
-        const jdt = jDraftTable(seed.slug, branch.alias)
         if (touchedSet.has(branch.alias)) {
-          const lt = junctionTableName(seed.slug, branch.alias)
-          const targetIds = mRelDraftIds.get(branch.alias) ?? []
-
-          batchStmts.push(
-            this.database.prepare(`DELETE FROM ${lt} WHERE parent_id = ?`).bind(entryId),
-            this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId),
-            ...this.buildJunctionInserts(seed.slug, entryId, branch.alias, targetIds)
-          )
-        } else {
-          batchStmts.push(
-            this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId)
-          )
+          const targets = { [branch.alias]: mRelDraftIds.get(branch.alias) ?? [] }
+          batchStmts.push(...this.buildJunctionReplacements(seed.slug, entryId, [branch], targets, guard))
         }
+        batchStmts.push(
+          this.database
+            .prepare(`DELETE FROM ${jDraftTable(seed.slug, branch.alias)} WHERE entry_id = ? AND ${guard.sql}`)
+            .bind(entryId, ...guard.bindings),
+        )
       }
 
-      await this.database.batch(batchStmts)
+      // The live row goes last: it moves the version every statement above checks. It is all one
+      // batch, so a publish the database refuses leaves the live version and the draft as they were.
+      batchStmts.push(
+        this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ? AND ${guard.sql}`).bind(entryId, ...guard.bindings),
+        this.database.prepare(updateSql).bind(...queryBindings),
+      )
+
+      const results = await this.database.batch(batchStmts)
+
+      if ((results[results.length - 1].meta?.changes ?? 0) === 0) {
+        const live = await this.database
+          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ?`)
+          .bind(entryId)
+          .first<{ updated_at: number }>()
+
+        if (!live) {
+          throw new EntryNotFoundError(`No live entry ${entryId} in ${seed.slug}`)
+        }
+        throw new DraftConflictError({
+          seedSlug: seed.slug,
+          entryId,
+          snapshotAt,
+          liveUpdatedAt: live.updated_at,
+        })
+      }
     } catch (error) {
       if (error instanceof DraftConflictError) throw error
       if (error instanceof DraftIncompleteError) throw error

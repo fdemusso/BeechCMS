@@ -676,16 +676,17 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null }
       const { db, batchMock, firstMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
       expect(batchMock).toHaveBeenCalledTimes(1)
       const batchArgs: any[] = batchMock.mock.calls[0][0]
       expect(batchArgs).toHaveLength(2)
     })
 
-    it('throws DraftConflictError when the guarded claim matches no row', async () => {
+    it('throws DraftConflictError when the guarded live-row write matches no row', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null, live_snapshot_at: 1000 }
-      const { db, firstMock, batchMock } = makeMockDb({ runChanges: 0 })
+      const { db, firstMock, batchMock, prepareMock } = makeMockDb()
+      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 0 } }])
       firstMock
         .mockResolvedValueOnce(draftRow)
         .mockResolvedValueOnce({ updated_at: 2000 })
@@ -693,16 +694,17 @@ describe('D1ContentRepository', () => {
       const publish = new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
       await expect(publish).rejects.toBeInstanceOf(DraftConflictError)
-      // The regression guard: a zero-row claim must abort BEFORE the batch, or the draft row is
-      // deleted while the live row keeps the other writer's content.
-      expect(batchMock).not.toHaveBeenCalled()
+      // The regression guard: the draft delete carries the same version condition, or the draft row
+      // is deleted while the live row keeps the other writer's content.
+      const deleteSql = prepareMock.mock.calls.map((c: unknown[]) => c[0] as string).find((s: string) => s.includes('DELETE FROM content_posts_drafts'))
+      expect(deleteSql).toContain('EXISTS (SELECT 1 FROM content_posts WHERE id = ? AND (? IS NULL OR updated_at = ?))')
     })
 
-    it('binds the snapshot into the claim WHERE clause rather than comparing in application code', async () => {
+    it('binds the snapshot into the live-row WHERE clause rather than comparing in application code', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null, live_snapshot_at: 1000 }
       const { db, firstMock, prepareMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
@@ -716,7 +718,7 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null }
       const { db, firstMock, batchMock } = makeMockDb({ runChanges: 1 })
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
@@ -1344,7 +1346,7 @@ describe('D1ContentRepository', () => {
       firstMock.mockResolvedValueOnce(draftRow)
       batchMock
         .mockResolvedValueOnce([{ results: [{ 1: 1 }] }]) // author exists
-        .mockResolvedValueOnce([{}, {}])
+        .mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1')
 
@@ -1367,7 +1369,7 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', author: null }
       const { db, firstMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1')
 
