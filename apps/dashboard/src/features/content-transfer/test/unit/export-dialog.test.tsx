@@ -18,6 +18,16 @@ const postsSeed = defineSeed({
   branches: [{ id: "br_01", alias: "title", label: "Title", type: "text" }],
 })
 
+const peopleSeed = defineSeed({
+  slug: "people",
+  label: "People",
+  displayNameAlias: "name",
+  branches: [
+    { id: "br_01", alias: "name", label: "Name", type: "text" },
+    { id: "br_02", alias: "email", label: "Email", type: "text", policies: { classification: "confidential" } },
+  ],
+})
+
 describe("ExportDialog", () => {
   beforeEach(() => vi.clearAllMocks())
 
@@ -30,7 +40,23 @@ describe("ExportDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download" }))
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
-    expect(downloadExport).toHaveBeenCalledWith("posts", "csv", { search: "bee", filters, safe: false })
+    expect(downloadExport).toHaveBeenCalledWith("posts", "csv", { search: "bee", filters, safe: false, includeConfidential: false })
+  })
+
+  it("asks for confidential fields only when the box is ticked", async () => {
+    vi.mocked(downloadExport).mockResolvedValueOnce()
+    render(<ExportDialog open onOpenChange={vi.fn()} seed={peopleSeed} />)
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Include confidential fields" }))
+    fireEvent.click(screen.getByRole("button", { name: "Download" }))
+
+    await waitFor(() => expect(downloadExport).toHaveBeenCalledWith("people", "csv", expect.objectContaining({ includeConfidential: true })))
+  })
+
+  it("offers no confidential choice for a content type that has none", () => {
+    render(<ExportDialog open onOpenChange={vi.fn()} seed={postsSeed} />)
+
+    expect(screen.queryByRole("checkbox", { name: "Include confidential fields" })).not.toBeInTheDocument()
   })
 
   it("stays open and states the row cap when the export is too large", async () => {

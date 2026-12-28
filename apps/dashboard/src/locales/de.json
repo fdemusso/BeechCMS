@@ -94,6 +94,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> hat einen Entwurf von <target>{{target}}</target> verworfen"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> hat <target>{{target}}</target> exportiert"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> hat <target>{{target}}</target> importiert"
         },
@@ -827,6 +830,7 @@
         "purge": "Endgültig gelöscht",
         "publish": "Veröffentlicht",
         "discard_draft": "Entwurf verworfen",
+        "export": "Exportiert",
         "import": "Importiert",
         "revoke": "Widerrufen",
         "accept": "Akzeptiert",
@@ -907,7 +911,9 @@
         "renamedFrom": "Umbenannt von {{name}}",
         "wasInUse": "war in Verwendung",
         "mediaForced_one": "{{count}} war in Verwendung",
-        "mediaForced_other": "{{count}} waren in Verwendung"
+        "mediaForced_other": "{{count}} waren in Verwendung",
+        "confidential": "Vertraulich, unverschlüsselt: {{fields}}",
+        "filtered": "Gefiltert"
       },
       "sessionsRevoked": "andere Sitzungen abgemeldet",
       "scope": {
@@ -3029,6 +3035,10 @@
       "title": "{{label}} exportieren",
       "scopeAll": "Alle Einträge werden exportiert.",
       "scopeFiltered": "Nur Einträge, die zur aktuellen Suche und den Filtern passen, werden exportiert.",
+      "confidential": {
+        "label": "Vertrauliche Felder einschließen",
+        "hint": "Ihre Werte stehen unverschlüsselt unter Namen, die mit „confidential:“ beginnen. Schützen Sie die Datei wie die Daten selbst."
+      },
       "safe": {
         "label": "Tabellenkalkulationen vor Formeln schützen",
         "hint": "Zellen, die wie eine Formel beginnen, erhalten einen vorangestellten Apostroph. Diese Datei nicht wieder importieren."

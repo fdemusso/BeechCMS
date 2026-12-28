@@ -95,6 +95,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> ha descartado un borrador de <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> exportó <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> ha importado <target>{{target}}</target>"
         },
@@ -834,6 +837,7 @@
         "purge": "Eliminado definitivamente",
         "publish": "Publicado",
         "discard_draft": "Borrador descartado",
+        "export": "Exportado",
         "import": "Importado",
         "revoke": "Revocado",
         "accept": "Aceptado",
@@ -915,7 +919,9 @@
         "wasInUse": "estaba en uso",
         "mediaForced_one": "{{count}} estaba en uso",
         "mediaForced_other": "{{count}} estaban en uso",
-        "mediaForced_many": "{{count}} estaban en uso"
+        "mediaForced_many": "{{count}} estaban en uso",
+        "confidential": "Confidenciales sin cifrar: {{fields}}",
+        "filtered": "Filtrado"
       },
       "sessionsRevoked": "otras sesiones cerradas",
       "scope": {
@@ -3052,6 +3058,10 @@
       "title": "Exportar {{label}}",
       "scopeAll": "Se exportan todas las entradas.",
       "scopeFiltered": "Solo se exportan las entradas que coinciden con la búsqueda y los filtros actuales.",
+      "confidential": {
+        "label": "Incluir los campos confidenciales",
+        "hint": "Sus valores se escriben sin cifrar, con nombres que empiezan por «confidential:». Protege el archivo como los propios datos."
+      },
       "safe": {
         "label": "Proteger las hojas de cálculo de fórmulas",
         "hint": "Las celdas que empiezan como una fórmula reciben un apóstrofo delante. No vuelvas a importar este archivo."

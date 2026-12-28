@@ -94,6 +94,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> discarded a draft of <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> exported <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> imported <target>{{target}}</target>"
         },
@@ -827,6 +830,7 @@
         "purge": "Permanently deleted",
         "publish": "Published",
         "discard_draft": "Draft discarded",
+        "export": "Exported",
         "import": "Imported",
         "revoke": "Revoked",
         "accept": "Accepted",
@@ -907,7 +911,9 @@
         "renamedFrom": "Renamed from {{name}}",
         "wasInUse": "was in use",
         "mediaForced_one": "{{count}} was in use",
-        "mediaForced_other": "{{count}} were in use"
+        "mediaForced_other": "{{count}} were in use",
+        "confidential": "Confidential, unencrypted: {{fields}}",
+        "filtered": "Filtered"
       },
       "sessionsRevoked": "other sessions signed out",
       "scope": {
@@ -3029,6 +3035,10 @@
       "title": "Export {{label}}",
       "scopeAll": "Every entry is exported.",
       "scopeFiltered": "Only the entries matching the current search and filters are exported.",
+      "confidential": {
+        "label": "Include confidential fields",
+        "hint": "Their values are written unencrypted, under names starting with “confidential:”. Protect the file like the data itself."
+      },
       "safe": {
         "label": "Protect spreadsheets from formulas",
         "hint": "Cells starting like a formula get a leading apostrophe. Do not import this file back."

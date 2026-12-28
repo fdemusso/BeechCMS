@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { Seed } from '../engine/types.js'
+import { exportFieldName, type ExportProjectionOptions } from './confidential.js'
 import { nonFlatBranches } from './flat-seed.js'
 import type { ImportPayload, LineParseResult, TransferRecord } from './transfer.types.js'
 
@@ -26,15 +27,19 @@ const IMPORT_REJECTED_COLUMNS: ReadonlySet<string> = new Set([
 
 /**
  * The ordered column projection for exporting `seed`: system columns, then one column per
- * scalar branch in declaration order. Non-flat branches are omitted — this projection is
- * only ever used for CSV, and `checkFormatCompatibility` has already refused a seed that
- * has any. NDJSON export emits the record whole and does not call this.
+ * scalar branch in declaration order, named as {@link exportFieldName} names it. Non-flat
+ * branches are omitted — this projection is only ever used for CSV, and
+ * `checkFormatCompatibility` has already refused a seed that has any. NDJSON export does
+ * not call this.
  */
-export function exportColumns(seed: Seed): string[] {
+export function exportColumns(seed: Seed, options: ExportProjectionOptions = {}): string[] {
   const excluded = new Set(nonFlatBranches(seed).map((branch) => branch.alias))
   return [
     ...EXPORT_SYSTEM_COLUMNS,
-    ...seed.branches.map((branch) => branch.alias).filter((alias) => !excluded.has(alias)),
+    ...seed.branches
+      .filter((branch) => !excluded.has(branch.alias))
+      .map((branch) => exportFieldName(branch, options))
+      .filter((name): name is string => name !== null),
   ]
 }
 

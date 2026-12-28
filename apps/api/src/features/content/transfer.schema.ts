@@ -15,6 +15,8 @@ export const exportQuerySchema = z.object({
   filters: z.string().optional(),
   /** `1`/`true`: CSV only. Prefixes `'` to formula-like cells (one-way, not re-importable as-is). */
   safe: z.string().optional(),
+  /** `include`: confidential fields are exported decrypted, as `confidential:<alias>`. Any other value leaves them out. */
+  confidential: z.string().optional(),
 })
 
 /** What the import endpoint reads from its body. */

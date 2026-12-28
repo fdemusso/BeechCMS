@@ -24,8 +24,13 @@ Permission: `content:read`.
 | `search` | | As in [List entries](/reference/internal-content#list-entries) |
 | `filters` | | As in [List entries](/reference/internal-content#list-entries) |
 | `safe` | | `1` or `true` prefixes CSV cells that a spreadsheet would read as formulas with `'`. Such a file is not suited to re-import |
+| `confidential` | | `include` adds the `confidential` Branches to the file, with their values unencrypted |
 
-The response holds every matching active entry, ordered by `id`, with field visibility applied. Sorting and paging are not available.
+The response holds every matching active entry, ordered by `id`. Sorting and paging are not available.
+
+`restricted`, masked and hidden Branches are never exported: the file has no column or key for them. `confidential` Branches are left out too, unless you send `confidential=include`. Each of them is then written as `confidential:<alias>`, which tells an import where the value came from. See [Protected fields](/features/confidential-data).
+
+Every export is recorded in the activity log with the format, whether `search` or `filters` narrowed it, the number of entries and the aliases of the `confidential` Branches in the file. Values are not recorded.
 
 | Header | Value |
 | --- | --- |

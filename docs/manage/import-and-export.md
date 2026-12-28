@@ -16,9 +16,12 @@ Both actions start from the **Export / Import** icon above a content type's list
    - **CSV** opens in spreadsheet programs. It is disabled when the content type has fields that do not fit one cell, such as rich text, tags, relations, groups, lists or translated fields.
    - **NDJSON** works for every content type, with one entry per line.
 4. For CSV, tick **Protect spreadsheets from formulas** if you will open the file in a spreadsheet. Do not import a protected file back.
-5. Click **Download**.
+5. Fields classified as confidential are left out of the file. To export them, tick **Include confidential fields**: their values are written unencrypted, under names that start with `confidential:`.
+6. Click **Download**.
 
 <Shot name="export-dialog" alt="The export dialog with the CSV and NDJSON formats" />
+
+Restricted, masked and hidden fields are never exported. The activity log records who exported what, including which confidential fields were in the file.
 
 An export holds up to 50,000 entries unless your administrator changed the limit. Above it, narrow your filters. Exporting needs permission to read the content type.
 

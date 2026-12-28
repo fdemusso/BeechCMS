@@ -41,5 +41,6 @@ The answer is `{ "success": true }`. A wrong current value answers `403` with th
 
 - A draft cannot change a hashed field: the request answers `422` with `content-sensitive-field-edit`. Encrypted and internal fields can be drafted.
 - The activity log records that an entry changed, and a rotation records the field alias. Neither is a per-field audit trail.
+- An [export](/reference/import-export-api#export) can carry `confidential` values unencrypted when the caller asks for them. From then on the file is as sensitive as the data.
 - A file in a protected field is private. See [Who can read a file](/features/media-engine#who-can-read-a-file).
 - Localized fields must be stored in `plain` form, so they cannot be encrypted or hashed.
