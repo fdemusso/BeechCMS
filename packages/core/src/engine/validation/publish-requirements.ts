@@ -12,6 +12,7 @@ import { asLocaleDictionary, isLocalizedBranch, type LocaleConfig } from '../loc
 import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import type { ValidationDetail } from './index.js'
+import { MAX_VALIDATION_ISSUES } from './limits.js'
 import { isPlainObject } from './primitives.js'
 import { REPEATER_ROW_ID_KEY } from './repeater-rows.js'
 
@@ -39,7 +40,8 @@ function isValueMissing(branch: Branch, value: unknown, config: LocaleConfig | u
  *
  * On an update, a default translation the live entry already lacks is not reported: the draft did not remove it.
  *
- * @returns One issue per missing field, with paths such as `cover.alt` and `gallery[0].image`; empty when complete.
+ * @returns One issue per missing field, with paths such as `cover.alt` and `gallery[0].image`, at most
+ *   {@link MAX_VALIDATION_ISSUES}; empty when complete.
  */
 export function publishRequirementIssues(
   seed: Pick<Seed, 'branches'>,
@@ -100,5 +102,5 @@ export function publishRequirementIssues(
       })
     }
   }
-  return issues
+  return issues.slice(0, MAX_VALIDATION_ISSUES)
 }

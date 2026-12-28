@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
+import { MAX_VALIDATION_ISSUES } from './limits.js'
 import { publishRequirementIssues } from './publish-requirements.js'
 import type { LocaleConfig } from '../localization/localization.js'
 import type { Branch, Seed } from '../types.js'
@@ -72,5 +73,11 @@ describe('publishRequirementIssues', () => {
     const draft = { gallery: [{ _id: 'r2', image: IMAGE }, { _id: 'r1', image: IMAGE, alt: { en: 'Sole' } }] }
 
     expect(missing(live, draft, true)).toEqual(['gallery[0].alt'])
+  })
+
+  it('reports at most MAX_VALIDATION_ISSUES errors', () => {
+    const gallery = Array.from({ length: MAX_VALIDATION_ISSUES + 1 }, (_, index) => ({ _id: `r${index}` }))
+
+    expect(missing(COMPLETE, { gallery }, true)).toHaveLength(MAX_VALIDATION_ISSUES)
   })
 })
