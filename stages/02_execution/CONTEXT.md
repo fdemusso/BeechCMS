@@ -2,7 +2,7 @@
 - Layer 4 (working): ../01_sprint_planning/output/[NameOfTheSprint].md (The sprint plan generated in the previous stage. There must be exactly ONE .md file at the root of that folder — ignore the backlog/ subfolder; if there are zero or more than one, stop and output ERROR instead of guessing.)
 - Layer 4 (working, optional): ../03_review/output/review_report.md (If present AND its verdict is REWORK_CODE, you are in REWORK MODE: implement ONLY its blocking findings, re-run validation, update execution_log.md. Ignore it for any other verdict.)
 - Layer 3 (reference): ../../_config/caveman_coder.md (The execution persona: only what the plan asks, Botanical dialect, blocked protocol)
-- Layer 3 (reference): ../../_config/architecture.md (§8 is MANDATORY whenever the sprint adds or modifies code in apps/dashboard: logic in `.ts`, rendering in `.tsx`)
+- Layer 3 (reference): ../../_config/architecture.md (§8 is MANDATORY whenever the sprint adds or modifies code in apps/dashboard: logic in `.ts`, rendering in `.tsx`; then run `node scripts/check-tsx-logic.mjs --format agent <changed files>` and fix every line it prints. Never add entries to its baseline)
 - Layer 3 (reference): ../../_config/testing_conventions.md (MANDATORY whenever the sprint adds or modifies a test file: tier choice, file placement, the four-zone anatomy, environment setup, act, assertions, comment policy)
 - Layer 3 (reference): ../../_config/design_system.html (MANDATORY whenever the sprint adds or modifies UI in apps/dashboard: read #rules and #lookup, build with its tokens and components, then run `node scripts/check-design-tokens.mjs --format agent <changed files>` and fix every line it prints)
 

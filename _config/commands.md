@@ -27,6 +27,7 @@ All commands are unified under the `pnpm beech` CLI.
 - `pnpm beech lint`            : Runs lint checks across the monorepo
 - `pnpm beech deploy`          : Compiles and deploys Worker and assets to Cloudflare production
 - `pnpm beech doctor`          : Executes dashboard diagnostics checks
+- `pnpm lint:tsx`              : Fails when a dashboard `.tsx` gains logic (`_config/architecture.md` §8); `--all` lists every violation, `--update-baseline` drops the fixed ones
 - `pnpm knip`                  : Dead-code scan (unused files, dependencies, exports, types); config in `knip.json`
 - `pnpm knip:ci`               : Same scan limited to files and dependencies; exits 1 on any finding (runs in CI)
 - `pnpm knip:production`       : Scan limited to code reachable from production entry points
