@@ -10,7 +10,8 @@ import { useNavigate, useBlocker } from "react-router-dom"
 import { toast } from "sonner"
 import { isApiError } from "@/lib/http/api-error"
 import {
-  slugify,
+  deriveEntrySlug,
+  resolveLocalizedFields,
   generateDefaultLayout,
   carriesLocalizedContent,
   hasLocalizedSubFields,
@@ -103,16 +104,6 @@ function createInitialFormData(branches: EditorBranch[]): Record<string, unknown
     }
   }
   return initial
-}
-
-function deriveAutoSlugText(rawValue: unknown): string {
-  if (typeof rawValue === "string") {
-    return rawValue
-  }
-  if (typeof rawValue === "number" || typeof rawValue === "boolean") {
-    return String(rawValue)
-  }
-  return ""
 }
 
 export function getInitialStatus(
@@ -262,7 +253,6 @@ export function useEntryEditorDialog({
     getInitialStatus(defaultValues, isDraftContext)
   )
   const [slug, setSlug] = React.useState<string>("")
-  const [slugTouched, setSlugTouched] = React.useState(false)
   const [isDirty, setIsDirty] = React.useState(false)
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({})
   const [hasRestrictedRefs, setHasRestrictedRefs] = React.useState(false)
@@ -504,27 +494,17 @@ export function useEntryEditorDialog({
       setOpenedValues({})
       setStatus(getInitialStatus(defaultValues, isDraftContext))
       setSlug("")
-      setSlugTouched(false)
       setTouchedLocales(touchedLocalesOf(seedBranches, defaultValues ?? {}))
       setFieldErrors(foldFieldErrors(initialFieldErrors ?? [], seedBranches))
     }
   }
 
-  // Auto-slug from first text field
-  const firstTextBranch = React.useMemo(() => seedBranches.find((b) => b.type === "text"), [seedBranches])
-  const firstTextAlias = firstTextBranch?.alias
-  const rawFirstTextValue =
-    firstTextAlias && Object.hasOwn(formData, firstTextAlias) ? formData[firstTextAlias] : undefined
-  // Slugs are global, never translated (brief §5): a localized source field feeds the slug from its default locale.
-  const firstTextValue =
-    firstTextBranch && localeConfig && localizedByAlias.has(firstTextBranch.alias)
-      ? localeValue(firstTextBranch, rawFirstTextValue, localeConfig.defaultLocale, localeConfig)
-      : rawFirstTextValue
-
-  React.useEffect(() => {
-    if (!isCreate || slugTouched || firstTextAlias == null) return
-    setSlug(slugify(deriveAutoSlugText(firstTextValue)))
-  }, [isCreate, slugTouched, firstTextAlias, firstTextValue])
+  // The form has no slug field: a new entry gets its slug from the values typed so far. Slugs are global, never
+  // translated (brief §5), so a localized source feeds it from its default locale.
+  const autoSlug = React.useMemo(() => {
+    if (!seed || !isCreate) return ""
+    return deriveEntrySlug(seed, localeConfig ? resolveLocalizedFields(seed, formData, localeConfig) : formData)
+  }, [seed, isCreate, formData, localeConfig])
 
   const handleDelete = async () => {
     if (!schemaSlug || !entryId) return
@@ -542,7 +522,7 @@ export function useEntryEditorDialog({
     const payload = prepareSubmissionPayload({
       branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
       formData,
-      slug,
+      slug: isCreate ? autoSlug : slug,
       status,
     })
     if (!localeConfig) return payload

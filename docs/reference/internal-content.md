@@ -134,7 +134,7 @@ Permission: `content:create`. Field values go at the top level of the body, not 
 | Key | Description |
 | --- | --- |
 | `status` | `draft` (default), `review` or `published` |
-| `slug` | Optional. Without it the slug comes from the display-name field, `title`, `name` or the entry id. It is lowercased, made URL-safe and cut at 80 characters |
+| `slug` | Optional. Without it the slug comes from the display-name field, `title` or `name`, if that field is public with `visibility: 'full'`; otherwise it is the entry id. It is lowercased, made URL-safe and cut at 80 characters |
 | any field alias | The field value. Defaults apply to omitted fields, and required fields must have a value |
 
 A `repeater` row may omit `_id`, and the server generates it. See [Row identity](/build/schema-modeling#row-identity).

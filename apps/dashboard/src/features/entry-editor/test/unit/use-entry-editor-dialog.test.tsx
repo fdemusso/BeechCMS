@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-const mocked = vi.hoisted(() => ({ schema: vi.fn(), entryGet: vi.fn(), draftGet: vi.fn(), draftPut: vi.fn(), publish: vi.fn(), discard: vi.fn(), canGlobally: vi.fn(), settings: vi.fn() }))
+const mocked = vi.hoisted(() => ({ schema: vi.fn(), entryGet: vi.fn(), draftGet: vi.fn(), draftPut: vi.fn(), publish: vi.fn(), discard: vi.fn(), canGlobally: vi.fn(), settings: vi.fn(), create: vi.fn(), update: vi.fn() }))
 vi.mock("@/lib/rpc", () => ({
   rpc: {
     api: {
@@ -12,8 +12,10 @@ vi.mock("@/lib/rpc", () => ({
       settings: { $get: mocked.settings },
       content: {
         ":slug": {
+          $post: mocked.create,
           ":id": {
             $get: mocked.entryGet,
+            $put: mocked.update,
             draft: { $get: mocked.draftGet, $put: mocked.draftPut, $delete: mocked.discard, publish: { $post: mocked.publish } },
           },
         },
@@ -39,7 +41,7 @@ import { CANONICAL_SEEDS, CANONICAL_ENTRIES } from "@beechcms/testing"
 import { ApiError } from "@/lib/http/api-error"
 import { toast } from "sonner"
 import { getPageActionDeclarations, type PageAction } from "@/features/shared/hooks/use-page-actions"
-import { useEntryEditorDialog } from "../../hooks/use-entry-editor-dialog"
+import { useEntryEditorDialog, type UseEntryEditorDialogProps } from "../../hooks/use-entry-editor-dialog"
 
 const entryId = "550e8400-e29b-41d4-a716-446655440000"
 const detail = "Discard the draft and re-open the entry."
@@ -243,6 +245,58 @@ describe("useEntryEditorDialog", () => {
     unmount()
 
     expect(getPageActionDeclarations()).toEqual([])
+  })
+
+  const submitEvent = { preventDefault() {} } as SyntheticEvent<HTMLFormElement>
+
+  /** The canonical `posts` seed with policies or options added to some of its branches. */
+  function postsSeedWith(overrides: Record<string, object>) {
+    return CANONICAL_SEEDS.map((seed) => seed.slug !== "posts" ? seed : {
+      ...seed,
+      branches: seed.branches.map((branch) => ({ ...branch, ...overrides[branch.alias] })),
+    })
+  }
+
+  function renderEditor(props: Partial<UseEntryEditorDialogProps> = {}) {
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <RouterProvider router={createMemoryRouter([{ path: "/", element: children }])} />
+      </QueryClientProvider>
+    )
+    return renderHook(
+      (overrides: Partial<UseEntryEditorDialogProps>) =>
+        useEntryEditorDialog({ schemaSlug: "posts", entryId: undefined, isDraftContext: false, onClose, open: true, ...props, ...overrides }),
+      { wrapper, initialProps: {} },
+    )
+  }
+
+  describe("creating an entry", () => {
+    beforeEach(() => mocked.create.mockResolvedValue({ json: async () => ({ id: entryId }) }))
+
+    async function createWithTitle(title: string) {
+      const { result } = renderEditor()
+      await waitFor(() => expect(result.current.formData).toHaveProperty("title"))
+      act(() => result.current.handleInputChange("title", title))
+      await act(async () => result.current.handleSubmit(submitEvent))
+      return mocked.create.mock.calls[0][0] as { json: Record<string, unknown> }
+    }
+
+    it("sends a slug built from a public display name", async () => {
+      const sent = await createWithTitle("Mario Rossi")
+
+      expect(sent.json.slug).toBe("mario-rossi")
+    })
+
+    it.each([{ classification: "restricted" }, { classification: "confidential" }, { visibility: "masked" }, { public: false }])(
+      "sends no slug when the display name is not public and fully visible: %o",
+      async (policies) => {
+        mocked.schema.mockResolvedValue({ json: async () => postsSeedWith({ title: { policies } }) })
+
+        const sent = await createWithTitle("Mario Rossi")
+
+        expect(sent.json.slug).toBeNull()
+      },
+    )
   })
 
   describe("with a localized alt on the cover group", () => {

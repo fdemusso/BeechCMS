@@ -7,6 +7,7 @@ import type { ZodJsonInput } from '../../../shared/utils/zod-json'
 import type { contentEntryBodySchema } from '../crud.schema'
 import {
   slugify,
+  deriveEntrySlug,
   isValidContentStatus,
   validateAndSanitizeSeedPayload,
   mergeLocalizedFields,
@@ -110,11 +111,7 @@ export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Re
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
   const id = context.get('idGenerator').uuid()
-  let finalSlug = entrySlug
-  if (!finalSlug) {
-    const fallbackSource = displayData[seed.displayNameAlias ?? 'title'] || displayData.title || displayData.name || id
-    finalSlug = slugify(String(fallbackSource))
-  }
+  const finalSlug = entrySlug || deriveEntrySlug(seed, displayData) || id
 
   try {
     const repository = context.get('repository')

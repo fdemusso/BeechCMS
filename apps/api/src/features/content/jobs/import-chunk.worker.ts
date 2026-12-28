@@ -15,6 +15,7 @@ import {
   resolveClassification,
   resolveLocalizedFields,
   slugify,
+  deriveEntrySlug,
   toImportPayload,
   validateAndSanitizeSeedPayload,
   type JobContext,
@@ -225,12 +226,11 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
 
       const localizedData = mergeLocalizedFields(targetSeed, null, validation.data, localeConfig)
       const displayData = resolveLocalizedFields(targetSeed, localizedData, localeConfig)
-      const displayName = displayData[targetSeed.displayNameAlias]
 
       const id = context.idGenerator.uuid()
       const entrySlug = rawSlug
         ? slugify(rawSlug)
-        : slugify(displayName != null ? String(displayName) : await fallbackSlugSeed(job.id, rowNumber))
+        : deriveEntrySlug(targetSeed, displayData) || slugify(await fallbackSlugSeed(job.id, rowNumber))
 
       // toImportPayload already drops id/created_at/updated_at/deleted_at (brief §2), so this
       // is always an insert — never an overwrite of an existing entry.
