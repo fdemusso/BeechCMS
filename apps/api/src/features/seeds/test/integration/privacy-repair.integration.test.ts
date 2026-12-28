@@ -42,6 +42,9 @@ const plainBranches: Branch[] = [
   { id: 'br_04', alias: 'pin', label: 'Pin', type: 'text' },
   { id: 'br_05', alias: 'code', label: 'Code', type: 'text' },
   { id: 'br_06', alias: 'card', label: 'Card', type: 'text', policies: { visibility: 'masked' } },
+  { id: 'br_07', alias: 'member', label: 'Member', type: 'boolean' },
+  { id: 'br_08', alias: 'mentor', label: 'Mentor', type: 'relation', targetSeed: SLUG },
+  { id: 'br_09', alias: 'friends', label: 'Friends', type: 'relation', targetSeed: SLUG, multiple: true, onDelete: 'CASCADE' },
 ]
 
 const PROTECTION: Record<string, Branch['policies']> = {
@@ -49,6 +52,7 @@ const PROTECTION: Record<string, Branch['policies']> = {
   salary: { classification: 'confidential', filter: true },
   pin: { classification: 'restricted' },
   code: { classification: 'confidential', filter: true, unique: true },
+  member: { classification: 'confidential', filter: true },
 }
 
 const plainSeed = defineSeed({
@@ -71,7 +75,8 @@ describe('seeds slice — privacy repair (real D1)', () => {
   const privacy = new PrivacyService(MASTER_KEY)
 
   beforeEach(async () => {
-    for (const table of [`fts_${SLUG}`, `vector_${SLUG}`, DRAFTS, LIVE]) {
+    const relations = [`rel_${SLUG}_friends_drafts`, `rel_${SLUG}_friends`]
+    for (const table of [`fts_${SLUG}`, `vector_${SLUG}`, ...relations, DRAFTS, LIVE]) {
       await env.DB.prepare(`DROP TABLE IF EXISTS ${table}`).run()
     }
     await env.DB.prepare('DELETE FROM privacy_repair_jobs').run()
@@ -353,6 +358,66 @@ describe('seeds slice — privacy repair (real D1)', () => {
 
       expect(response.status).toBe(403)
       expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM privacy_repair_jobs').first<{ n: number }>())?.n).toBe(0)
+    })
+  })
+
+  describe('a protected boolean', () => {
+    async function schemaObjects(): Promise<unknown[]> {
+      const objects = await env.DB.prepare(
+        `SELECT type, name, tbl_name FROM sqlite_master WHERE tbl_name IN (?, ?) AND type IN ('index', 'trigger') ORDER BY name`,
+      ).bind(LIVE, DRAFTS).all()
+      return objects.results
+    }
+
+    async function tableSql(table: string): Promise<string> {
+      return (await env.DB.prepare('SELECT sql FROM sqlite_master WHERE name = ?').bind(table).first<{ sql: string }>())!.sql
+    }
+
+    async function arrangeMembers(): Promise<{ ada: string; grace: string }> {
+      const first = await createPerson({ ...ada, member: true })
+      const second = await createPerson({ title: 'Grace', member: false, mentor: first, friends: [first] })
+      expect((await admin.put(`/api/content/${SLUG}/${first}/draft`, { member: false })).status).toBe(200)
+      await protectFields()
+      return { ada: first, grace: second }
+    }
+
+    it('frees the column from its value check and keeps rows, relations, indexes and triggers', async () => {
+      const ids = await arrangeMembers()
+      const before = await schemaObjects()
+
+      const job = await repair()
+
+      expect(job.phase).toBe('done')
+      expect(job.report.rebuiltColumns).toEqual([`${LIVE}.member`, `${DRAFTS}.member`])
+      expect(await tableSql(LIVE)).not.toContain('IN (0, 1)')
+      expect(await tableSql(DRAFTS)).not.toContain('IN (0, 1)')
+      expect(await schemaObjects()).toEqual(before)
+      expect(await privacy.decrypt(String((await live(ids.ada)).member))).toBe('1')
+      expect(await privacy.decrypt(String((await live(ids.grace)).member))).toBe('0')
+      expect(await privacy.decrypt(String((await draft(ids.ada)).member))).toBe('0')
+      expect((await live(ids.grace)).mentor).toBe(ids.ada)
+      const friends = await env.DB.prepare(`SELECT parent_id, target_id FROM rel_${SLUG}_friends`).all()
+      expect(friends.results).toEqual([{ parent_id: ids.grace, target_id: ids.ada }])
+    })
+
+    it('accepts writes once repaired', async () => {
+      await arrangeMembers()
+      await repair()
+
+      const response = await admin.post(`/api/content/${SLUG}`, { title: 'Alan', member: true })
+
+      expect(response.status).toBe(201)
+      const { id } = await response.json<{ id: string }>()
+      expect(await privacy.decrypt(String((await live(id)).member))).toBe('1')
+    })
+
+    it('leaves the schema as it is on a dry run and names the columns', async () => {
+      await arrangeMembers()
+
+      const job = await repair(true)
+
+      expect(job.report.rebuiltColumns).toEqual([`${LIVE}.member`, `${DRAFTS}.member`])
+      expect(await tableSql(LIVE)).toContain('member IN (0, 1)')
     })
   })
 

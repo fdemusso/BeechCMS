@@ -14,6 +14,7 @@ import {
   UnconfiguredPrivacyService,
   draftTableName,
   fromTrashedSlug,
+  getExpectedColumns,
   hasBlindIndex,
   planFtsRebuild,
   resolveClassification,
@@ -320,6 +321,17 @@ async function prepareTables(job: PrivacyRepairJob, seed: Seed, deps: PrivacyRep
   const counts = { scannedCount, updatedCount, report, cursor: '' }
 
   if (!(await keyOpensStoredValues(seed, tables, deps))) return { ...counts, phase: 'failed', error: 'wrong_key' }
+
+  const sqlTypes = new Map(getExpectedColumns(seed).map(column => [column.name, column.sqlType]))
+  const booleans = repairedFields(seed, new Set(sqlTypes.keys()))
+    .filter(field => field.branch.type === 'boolean' && field.storage !== 'plain')
+  for (const table of tables) {
+    for (const { branch } of booleans) {
+      if (!(await repository.hasBooleanCheck(table, branch.alias))) continue
+      report.rebuiltColumns.push(`${table}.${branch.alias}`)
+      if (!job.dryRun) await repository.dropColumnConstraints(table, branch.alias, sqlTypes.get(branch.alias)!)
+    }
+  }
 
   return { ...counts, phase: hasDrafts ? 'drafts' : 'live' }
 }

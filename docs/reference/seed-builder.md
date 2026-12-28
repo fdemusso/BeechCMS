@@ -139,6 +139,7 @@ Returns the latest job of the Seed, or `404 privacy-repair-not-found`.
 | `scannedCount`, `updatedCount` | Rows read, and rows rewritten or that a dry run would rewrite |
 | `error` | `null`, or `wrong_key`, `not_configured`, `seed_not_found` or `step_failed` |
 | `report.fields` | Per Branch: `encrypted`, `hashed`, `indexed`, `unindexed` |
+| `report.rebuiltColumns` | `table.alias` of each protected boolean column the job replaced, or would replace |
 | `report.issues` | Findings by kind, each with `count` and up to 200 `entries` of `{ "id", "alias", "table" }` |
 
 The report holds entry ids and aliases, never values.

@@ -104,6 +104,8 @@ You can protect a Branch that already holds data. When you apply the change, Bee
 | `confidential` to `restricted` | Decrypted, then hashed |
 | `filter: false` to `filter: true` on a `confidential` Branch | Blind index computed |
 
+A boolean column of an existing table accepts only `0` and `1`. When the Branch becomes protected, the job first replaces the column with one that accepts a sealed value, and the new column allows empty values even if the Branch is required. Writes to the Branch fail until the job has done this.
+
 Until the job reaches an entry, that entry still holds its old value. [Read the repair](/reference/seed-builder#read-a-repair) and check that `phase` is `done` and that `report.issues` is empty or understood.
 
 Two changes are refused with `422 validation-failed`: a `restricted` Branch cannot take another classification, because hashes cannot be reversed, and a `confidential` Branch cannot become `public` or `internal`. To change such a Branch, drop it and add it again, which deletes its values.

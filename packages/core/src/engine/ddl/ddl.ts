@@ -75,6 +75,13 @@ function sqlTypeOf(branch: Branch): BranchSqlDef['sqlType'] {
 }
 
 
+/** The value check of a boolean column. Sealed values are stored as text, which it would refuse. */
+function booleanCheck(branch: Branch): string {
+  if (branch.type !== 'boolean' || resolveClassification(branch).storage !== 'plain') return ''
+  return ` CHECK (${branch.alias} IN (0, 1))`
+}
+
+
 /** `REFERENCES content_{target}(id) ON DELETE …` for a relation branch. */
 function referenceClause(branch: Branch, defaultRule: NonNullable<Branch['onDelete']>): string {
   if (!branch.targetSeed) {
@@ -207,7 +214,7 @@ export function generateCreateTable(seed: Seed): string {
     if (isMultiRelation(branch)) continue
     let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
     if (branch.requiredOnCreate) col += ' NOT NULL'
-    if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
+    col += booleanCheck(branch)
     col += buildForeignKeyClause(branch)
     lines.push(col + ',')
     if (hasBlindIndex(branch)) {
@@ -228,8 +235,7 @@ export function generateCreateTable(seed: Seed): string {
 function draftBranchColumns(seed: Seed): { name: string; definition: string }[] {
   return seed.branches.flatMap(branch => {
     if (isMultiRelation(branch)) return []
-    const check = branch.type === 'boolean' ? ` CHECK (${branch.alias} IN (0, 1))` : ''
-    const column = { name: branch.alias, definition: `${sqlTypeOf(branch)}${check}` }
+    const column = { name: branch.alias, definition: `${sqlTypeOf(branch)}${booleanCheck(branch)}` }
     return hasBlindIndex(branch) ? [column, { name: `${branch.alias}_bidx`, definition: 'TEXT' }] : [column]
   })
 }
