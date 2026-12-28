@@ -6,10 +6,10 @@
 
 # Function: generateDropColumn()
 
-> **generateDropColumn**(`seed`, `alias`): `string`[]
+> **generateDropColumn**(`seed`, `alias`, `state`): `string`[]
 
 Returns the `DROP COLUMN` SQL statements for removing a single field.
-Drops the junction table for multi-relations, or alters the tables to drop the column.
+Drops the junction table for multi-relations, or alters the tables to drop the column (and its blind index).
 
 ## Parameters
 
@@ -24,6 +24,12 @@ The seed definition.
 `string`
 
 The alias of the branch to drop.
+
+### state
+
+[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md)
+
+What the database holds for the seed.
 
 ## Returns
 

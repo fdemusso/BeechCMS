@@ -6,11 +6,11 @@
 
 # Function: generateDropOrphanColumn()
 
-> **generateDropOrphanColumn**(`seed`, `column`, `inDraftTable`): `string`[]
+> **generateDropOrphanColumn**(`seed`, `column`, `state`): `string`[]
 
 Returns the SQL statements that drop an orphan column: one left in the physical table after its
-branch was removed from the definition. Removes the conventional filter indexes first, since
-SQLite refuses to drop an indexed column.
+branch was removed from the definition. Removes whatever covers it first, since SQLite refuses to
+drop an indexed column.
 
 ## Parameters
 
@@ -26,11 +26,11 @@ The seed definition (the column must not belong to it).
 
 The orphan column name.
 
-### inDraftTable
+### state
 
-`boolean`
+[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md)
 
-Whether the draft table also holds the column.
+What the database holds for the seed.
 
 ## Returns
 

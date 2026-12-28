@@ -31,7 +31,7 @@ Only contains valid fields that matched the seed branches.
 
 > **details**: [`ValidationDetail`](ValidationDetail.md)[]
 
-Detailed information about all validation errors or unrecognized fields.
+Validation errors and unrecognized fields, at most [MAX\_VALIDATION\_ISSUES](../variables/MAX_VALIDATION_ISSUES.md).
 
 ***
 
@@ -55,4 +55,4 @@ List of required fields that were missing or effectively empty.
 
 > **unknownAliases**: `string`[]
 
-List of field aliases that were present in the payload but are not defined in the seed.
+Field aliases present in the payload but not defined in the seed, at most [MAX\_VALIDATION\_ISSUES](../variables/MAX_VALIDATION_ISSUES.md).

@@ -32,4 +32,5 @@ On an update, a default translation the live entry already lacks is not reported
 
 [`ValidationDetail`](../interfaces/ValidationDetail.md)[]
 
-One issue per missing field, with paths such as `cover.alt` and `gallery[0].image`; empty when complete.
+One issue per missing field, with paths such as `cover.alt` and `gallery[0].image`, at most
+  [MAX\_VALIDATION\_ISSUES](../variables/MAX_VALIDATION_ISSUES.md); empty when complete.

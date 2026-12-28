@@ -6,7 +6,7 @@
 
 # Function: generateRetypeIncompatibleCount()
 
-> **generateRetypeIncompatibleCount**(`seed`, `branch`): `string`[]
+> **generateRetypeIncompatibleCount**(`seed`, `branch`, `state`): `string`[]
 
 Returns `SELECT COUNT(*)` statements counting rows whose current value would be silently altered
 (zeroed or truncated) by the `CAST` in [generateRetypeColumn](generateRetypeColumn.md). Empty when the target type
@@ -27,6 +27,12 @@ The seed definition.
 [`Branch`](../interfaces/Branch.md)
 
 The target branch definition (carrying the new type).
+
+### state
+
+[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md)
+
+What the database holds for the seed.
 
 ## Returns
 

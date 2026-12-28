@@ -57,8 +57,9 @@ Executes additive schema DDL against the live database and introspects columns.
 > **execDdl**(`statements`): `Promise`&lt;`void`&gt;
 
 Runs the given DDL statements in order as a single D1 batch.
- All statements must be additive (CREATE … IF NOT EXISTS / ALTER … ADD COLUMN /
- CREATE INDEX IF NOT EXISTS). Throws on the first failing statement.
+ No statement may lose data (CREATE … IF NOT EXISTS / ALTER … ADD COLUMN / CREATE INDEX IF NOT EXISTS,
+ and the drop, rename or backfill of an object derived from the definition). Throws on the first failing
+ statement.
 
 #### Parameters
 
@@ -131,6 +132,24 @@ Column names currently on a table, or null if the table does not exist.
 #### Returns
 
 `Promise`&lt;`Set`&lt;`string`&gt; \| `null`&gt;
+
+***
+
+### getIndexes()
+
+> **getIndexes**(`table`): `Promise`&lt;`object`[]&gt;
+
+Indexes created on a table with `CREATE INDEX`, each with the columns it covers in index order.
+
+#### Parameters
+
+##### table
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`object`[]&gt;
 
 ***
 
