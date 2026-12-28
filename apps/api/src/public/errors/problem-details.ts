@@ -154,6 +154,17 @@ export function publicProblem<S extends PublicProblemStatus>(c: Context, input: 
   })
 }
 
+/** 409 for a request whose `Idempotency-Key` is held by one that has not finished. */
+export function idempotencyInProgressProblem(c: Context, retryAfterSeconds: number) {
+  return publicProblem(c, {
+    type: 'idempotency-in-progress',
+    title: 'Conflict',
+    status: 409,
+    detail: 'A request with this Idempotency-Key is still being processed. Retry shortly.',
+    headers: { 'Retry-After': String(retryAfterSeconds) },
+  })
+}
+
 /** 503 for the Time-Trap routes while PUBLIC_TIME_TRAP_SECRET is unset: no key means no trustworthy token. */
 /**
  * The single answer for an unknown seed and for a seed the public API does not expose, so the status and

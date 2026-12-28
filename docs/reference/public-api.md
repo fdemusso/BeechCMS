@@ -286,12 +286,15 @@ A body holds at most 10 MiB. The route stores no files: a body with `attachments
 
 With an `Idempotency-Key`, repeating the same request answers `201` and creates nothing. `data` is the entry as it is now, or only its `id` and `slug` if it is gone. Keys last 24 hours, or `PUBLIC_IDEMPOTENCY_TTL_SECONDS`.
 
+The API holds the key before it saves the entry, so two requests sent at once create one entry. While the first is unfinished, the other answers `409 idempotency-in-progress` with `Retry-After`: send the same request again. If the first never finishes, the same request takes over after 60 seconds and creates the entry under the id the first one held. A request that saves nothing frees its key.
+
 | Status | `type` | When |
 | --- | --- | --- |
 | `400` | `invalid-json-body`, `invalid-data-object`, `invalid-status`, `validation-failed` | Invalid body or values |
 | `400` | `attachments-not-supported` | The body carries a file |
 | `403` | `operation-not-allowed`, `forbidden-origin` | Not allowed, or an origin outside `ALLOWED_ORIGINS` |
 | `409` | `slug-conflict`, `idempotency-key-conflict` | Slug taken, or key reused with another body |
+| `409` | `idempotency-in-progress` | The first request with this key is still being processed |
 | `413` | `request-body-too-large` | Over the body limit |
 | `422` | `sensitive-field-write`, `dangerous-content` | Withheld field, or dangerous markup |
 | `422` | `relation-target-not-found` | A `relation` Branch names an entry that does not exist |
