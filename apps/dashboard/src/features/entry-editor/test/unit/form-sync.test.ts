@@ -5,11 +5,11 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from "vitest"
-import { formFromServer, isFormOpen, resolveDraft, shouldLoadServerValues, type LoadedForm } from "../../lib/form-sync"
+import { formFromServer, isFormOpen, newFormStep, resolveDraft, shouldLoadServerValues, type LoadedForm } from "../../lib/form-sync"
 
 const opening = { reopened: 0, schemaSlug: "posts", entryId: "e1", draftContext: false }
 const entry = { id: "e1", slug: "a", status: "published", updated_at: 1, data: { title: "Live", body: "B" } }
-const loaded: LoadedForm = { opening, entry, draft: undefined }
+const loaded = { opening, entry, draft: undefined }
 
 describe("shouldLoadServerValues", () => {
   it("loads a form that has no server values yet, dirty or not", () => {
@@ -103,5 +103,39 @@ describe("resolveDraft", () => {
     ]
 
     expect(drafts).toEqual([{ state: "ready", draft: { title: "Draft" } }, { state: "ready", draft: undefined }])
+  })
+})
+
+describe("newFormStep", () => {
+  const branches = [{ alias: "title" }]
+  const values = { title: "Preset" }
+  const start = { ...opening, entryId: undefined, values }
+  const started: LoadedForm = { opening: start, branches }
+
+  it("starts a form that is not open yet", () => {
+    const steps = [newFormStep(null, start, branches), newFormStep(loaded, start, branches)]
+
+    expect(steps).toEqual(["start", "start"])
+  })
+
+  it("starts over when it is opened on other values or errors", () => {
+    const steps = [
+      newFormStep(started, { ...start, values: { title: "Preset" } }, branches),
+      newFormStep(started, { ...start, errors: [] }, branches),
+    ]
+
+    expect(steps).toEqual(["start", "start"])
+  })
+
+  it("only extends an open form when the content type changes", () => {
+    const step = newFormStep(started, { ...start }, [...branches])
+
+    expect(step).toBe("extend")
+  })
+
+  it("keeps an open form whose content type did not change", () => {
+    const step = newFormStep(started, { ...start }, branches)
+
+    expect(step).toBe("keep")
   })
 })

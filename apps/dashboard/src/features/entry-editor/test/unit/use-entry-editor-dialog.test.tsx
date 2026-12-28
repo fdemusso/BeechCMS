@@ -452,6 +452,66 @@ describe("useEntryEditorDialog", () => {
     })
   })
 
+  describe("when the content type changes under a new entry", () => {
+    beforeEach(() => {
+      notifyManager.setScheduler((notify) => notify())
+      mocked.create.mockResolvedValue({ json: async () => ({ id: entryId }) })
+    })
+    afterEach(() => notifyManager.setScheduler((notify) => setTimeout(notify, 0)))
+
+    /** The `posts` seed as a saved layout or a new field would answer it. */
+    function changedPosts(extraBranches: object[] = []) {
+      return CANONICAL_SEEDS.map((seed) => seed.slug !== "posts" ? seed : {
+        ...seed,
+        label: "Posts, edited",
+        branches: [...seed.branches, ...extraBranches],
+      })
+    }
+
+    async function typedForm(props: Partial<UseEntryEditorDialogProps> = {}) {
+      const hook = renderEditor(props)
+      await waitFor(() => expect(hook.result.current.formData).toHaveProperty("title"))
+      act(() => hook.result.current.handleInputChange("internal_note", "Typed"))
+      return hook
+    }
+
+    async function refetchSchema(seeds: unknown, hook: Awaited<ReturnType<typeof typedForm>>) {
+      mocked.schema.mockResolvedValue({ json: async () => seeds })
+      await act(async () => { await client.refetchQueries() })
+      await waitFor(() => expect(hook.result.current.seed?.label).toBe("Posts, edited"))
+    }
+
+    it("keeps what was typed, and the slug of the values it opened with", async () => {
+      const hook = await typedForm({ defaultValues: { title: "From opening" } })
+
+      await refetchSchema(changedPosts(), hook)
+
+      expect(hook.result.current.formData.internal_note).toBe("Typed")
+      await act(async () => hook.result.current.handleSubmit(submitEvent))
+      expect((mocked.create.mock.calls[0][0] as { json: Record<string, unknown> }).json).toMatchObject({
+        slug: "from-opening",
+        title: "From opening",
+        internal_note: "Typed",
+      })
+    })
+
+    it("adds the default of a new field and nothing else", async () => {
+      const hook = await typedForm()
+
+      await refetchSchema(changedPosts([{ id: "br_99", alias: "featured", label: "Featured", type: "boolean" }]), hook)
+
+      expect(hook.result.current.formData).toMatchObject({ internal_note: "Typed", featured: false })
+    })
+
+    it("starts over when the values it opens with change", async () => {
+      const hook = await typedForm({ defaultValues: { title: "First" } })
+
+      hook.rerender({ defaultValues: { title: "Second" } })
+
+      expect(hook.result.current.formData).toMatchObject({ title: "Second", internal_note: "" })
+    })
+  })
+
   describe("publishing a draft", () => {
     beforeEach(() => {
       mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })

@@ -53,7 +53,15 @@ import {
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
-import { formFromServer, isFormOpen, resolveDraft, shouldLoadServerValues, type LoadedForm, type ServerEntry } from "../lib/form-sync"
+import {
+  formFromServer,
+  isFormOpen,
+  newFormStep,
+  resolveDraft,
+  shouldLoadServerValues,
+  type LoadedForm,
+  type ServerEntry,
+} from "../lib/form-sync"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -368,7 +376,15 @@ export function useEntryEditorDialog({
   const [dialog, setDialog] = React.useState({ open, reopened: 0 })
   if (dialog.open !== open) setDialog({ open, reopened: dialog.reopened + (open ? 1 : 0) })
 
-  const opening = { reopened: dialog.reopened, schemaSlug, entryId, draftContext: effectiveDraftContext }
+  const openingValues = isTemplateMode ? templateMode.values : defaultValues
+  const opening = {
+    reopened: dialog.reopened,
+    schemaSlug,
+    entryId,
+    draftContext: isCreate ? isDraftContext : effectiveDraftContext,
+    values: isCreate ? openingValues : undefined,
+    errors: isCreate ? initialFieldErrors : undefined,
+  }
   const [loaded, setLoaded] = React.useState<LoadedForm | null>(null)
 
   const loadServerValues = (entry: ServerEntry, draft: Record<string, unknown> | undefined) => {
@@ -458,48 +474,26 @@ export function useEntryEditorDialog({
     !entryData && errorEntryQuery instanceof Error ? errorEntryQuery.message : draftLoadError
   const isLoadingForm = isLoadingEntry || (!!entryData && resolvedDraft.state === "loading")
 
-  // Initialize form for create mode
-  const [prevSeed, setPrevSeed] = React.useState<unknown>(undefined)
-  const [prevIsCreate, setPrevIsCreate] = React.useState<boolean | undefined>(undefined)
-  const [prevBranches, setPrevBranches] = React.useState<EditorBranch[] | undefined>(undefined)
-  const [prevDefaultValues, setPrevDefaultValues] = React.useState<Record<string, unknown> | undefined>(undefined)
-  const [prevInitialFieldErrors, setPrevInitialFieldErrors] = React.useState<readonly ApiFieldError[] | undefined>(
-    undefined
-  )
-  const [prevIsDraftContext, setPrevIsDraftContext] = React.useState<boolean | undefined>(undefined)
-  const openingValues = isTemplateMode ? templateMode.values : defaultValues
-  // Template values still loading: leave the markers alone so the block runs again once they arrive.
+  // A new entry or template. Template values still loading: the form starts once they arrive.
   const isAwaitingTemplateValues = isTemplateMode && openingValues === undefined
-  if (
-    !isAwaitingTemplateValues &&
-    (seed !== prevSeed ||
-      isCreate !== prevIsCreate ||
-      branches !== prevBranches ||
-      openingValues !== prevDefaultValues ||
-      initialFieldErrors !== prevInitialFieldErrors ||
-      isDraftContext !== prevIsDraftContext)
-  ) {
-    setPrevSeed(seed)
-    setPrevIsCreate(isCreate)
-    setPrevBranches(branches)
-    setPrevDefaultValues(openingValues)
-    setPrevInitialFieldErrors(initialFieldErrors)
-    setPrevIsDraftContext(isDraftContext)
-    if (seed && isCreate && isTemplateMode) {
-      const values = openingValues ?? {}
-      setFormData({ ...createInitialFormData(branches), ...values })
-      setOpenedValues({})
-      setTouchedLocales(touchedLocalesOf(seedBranches, values))
+  const createStep = isCreate && seed && !isAwaitingTemplateValues ? newFormStep(loaded, opening, branches) : "keep"
+  if (createStep === "extend") {
+    setLoaded({ opening, branches })
+    setFormData((prev) => ({ ...createInitialFormData(branches), ...prev }))
+  } else if (createStep === "start") {
+    setLoaded({ opening, branches })
+    setIsDirty(false)
+    const values = openingValues ?? {}
+    setFormData({ ...createInitialFormData(branches), ...values })
+    setOpenedValues({})
+    setTouchedLocales(touchedLocalesOf(seedBranches, values))
+    if (isTemplateMode) {
       setTemplateAliases(new Set(Object.keys(values)))
       setTemplateName(templateMode.name)
       setTemplateNameError(undefined)
       setFieldErrors({})
-    } else if (seed && isCreate) {
-      setFormData({ ...createInitialFormData(branches), ...(defaultValues ?? {}) })
-      setOpenedValues({})
+    } else {
       setStatus(getInitialStatus(defaultValues, isDraftContext))
-      setSlug("")
-      setTouchedLocales(touchedLocalesOf(seedBranches, defaultValues ?? {}))
       setFieldErrors(foldFieldErrors(initialFieldErrors ?? [], seedBranches))
     }
   }
@@ -572,7 +566,7 @@ export function useEntryEditorDialog({
     try {
       const payload = buildPayload()
       // The version of the values in the form, not of the last refetch: a write made since then must conflict.
-      const version = loaded?.entry.updated_at
+      const version = loaded?.entry?.updated_at
       const ifMatch = !isCreate && version != null ? String(version) : undefined
       const result = await saveContent({ slug: schemaSlug, id: isCreate ? undefined : entryId, data: payload, ifMatch })
       toast.success(isCreate ? t("content.editor.created.success") : t("content.editor.saved.success"))

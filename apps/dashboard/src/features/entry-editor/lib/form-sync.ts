@@ -6,8 +6,11 @@
  * When the editor form takes values from outside. The rule: a form takes its values when it is opened; after
  * that, newer server data reaches it only while the user has changed nothing. The values and the version they
  * are saved against (`If-Match`) always come from the same load. A draft form opens only once the draft query
- * has settled, so it never starts on the live values of an entry that has a draft.
+ * has settled, so it never starts on the live values of an entry that has a draft. A new entry's form starts
+ * over only when it is opened again or opened on other values, never because its content type changed.
  */
+
+import type { ApiFieldError } from "./localized-form"
 
 /** What the form is open on. While these stay the same it is the same form, whatever the server answers. */
 export interface FormOpening {
@@ -17,6 +20,10 @@ export interface FormOpening {
   entryId: string | undefined
   /** Whether the form edits a draft. */
   draftContext: boolean
+  /** The values a new entry or a template opens with, compared by identity. */
+  values?: Record<string, unknown>
+  /** The field errors a new entry opens with, compared by identity. */
+  errors?: readonly ApiFieldError[]
 }
 
 /** The part of a content entry the form is built from. */
@@ -27,11 +34,14 @@ export interface ServerEntry {
   data?: Record<string, unknown>
 }
 
-/** An opened form and the server data its values came from. */
+/** The opened form and what its values came from. */
 export interface LoadedForm {
   opening: FormOpening
-  entry: ServerEntry
-  draft: Record<string, unknown> | undefined
+  /** Set by the form of an existing entry. */
+  entry?: ServerEntry
+  draft?: Record<string, unknown>
+  /** The fields a new entry's form was built with. */
+  branches?: unknown
 }
 
 function isSameOpening(a: FormOpening, b: FormOpening): boolean {
@@ -39,7 +49,9 @@ function isSameOpening(a: FormOpening, b: FormOpening): boolean {
     a.reopened === b.reopened &&
     a.schemaSlug === b.schemaSlug &&
     a.entryId === b.entryId &&
-    a.draftContext === b.draftContext
+    a.draftContext === b.draftContext &&
+    a.values === b.values &&
+    a.errors === b.errors
   )
 }
 
@@ -79,9 +91,22 @@ export function resolveDraft(query: {
  * True when an existing entry's form takes `next` as its values: when the form opens, and later only while
  * nothing was changed. `loaded` is what the form holds now, `null` before the first load.
  */
-export function shouldLoadServerValues(loaded: LoadedForm | null, next: LoadedForm, isDirty: boolean): boolean {
+export function shouldLoadServerValues(
+  loaded: LoadedForm | null,
+  next: LoadedForm & { entry: ServerEntry },
+  isDirty: boolean,
+): boolean {
   if (loaded === null || !isFormOpen(loaded, next.opening)) return true
   return !isDirty && (loaded.entry !== next.entry || loaded.draft !== next.draft)
+}
+
+/**
+ * What a new entry's form does: `start` from its opening values, `extend` itself with the fields its content
+ * type gained or changed, or `keep` what it holds.
+ */
+export function newFormStep(loaded: LoadedForm | null, opening: FormOpening, branches: unknown): "start" | "extend" | "keep" {
+  if (loaded === null || !isFormOpen(loaded, opening)) return "start"
+  return loaded.branches === branches ? "keep" : "extend"
 }
 
 /** The form's values for an existing entry: the live values, with the draft being edited laid over them. */
