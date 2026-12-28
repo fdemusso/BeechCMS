@@ -70,6 +70,8 @@ export const SDK_OPERATIONS = {
     apply: 'seeds.apply',
     ftsRebuild: 'seeds.ftsRebuild',
     orphansList: 'seeds.orphansList',
+    privacyRepair: 'seeds.privacyRepair',
+    privacyRepairStatus: 'seeds.privacyRepairStatus',
     purgeStatus: 'seeds.purgeStatus',
     delete: 'seeds.delete',
     hardDelete: 'seeds.hardDelete',

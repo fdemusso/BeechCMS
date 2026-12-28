@@ -18,6 +18,8 @@ import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
 import { createBucketProvider } from './shared/storage/factory'
 import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue-service'
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
+import { PRIVACY_REPAIR_JOB } from './features/seeds/privacy-repair'
+import { privacyRepairQueueJob, resumePrivacyRepairs } from './features/seeds/privacy-repair.worker'
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
@@ -102,7 +104,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         if (more) await context.queue.enqueue(SEED_MEDIA_PURGE_JOB, payload)
       }
       await dispatchQueueBatch(batch as MessageBatch<QueueMessage>, env, ctx,
-        { ...jobs, [SEED_MEDIA_PURGE_JOB]: purgeJob })
+        { ...jobs, [SEED_MEDIA_PURGE_JOB]: purgeJob, [PRIVACY_REPAIR_JOB]: privacyRepairQueueJob(env.DB, privacyServiceFor(env)) })
     },
 
     async scheduled(controller, env, ctx) {
@@ -143,6 +145,8 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
           }
         })())
       }
+
+      ctx.waitUntil(resumePrivacyRepairs(env.DB, privacyServiceFor(env), purgeQueue))
 
       const mediaPurgeQueue = new D1MediaPurgeQueue(env.DB, SystemClock)
 

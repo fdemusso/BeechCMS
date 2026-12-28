@@ -34,6 +34,7 @@ import {
 } from './seeds.helpers'
 import { destructiveApp } from './seeds.destructive'
 import { mcpApp } from './seeds.mcp'
+import { privacyRepairApp } from './seeds.privacy-repair'
 import { branchBodySchema, createSeedBodySchema, seedBodySchema } from './seeds.schema'
 
 /**
@@ -47,6 +48,7 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    */
   .route('/', destructiveApp)
   .route('/', mcpApp)
+  .route('/', privacyRepairApp)
 
   /**
    * Lists all user-manageable seed records (both active and soft-deleted).

@@ -99,6 +99,57 @@ Body: one field, such as `{ "alias": "published_year", "label": "Published year"
 
 Recreates the full-text index of the Seed and fills it from its entries. Response `200`: `{ "success": true }`.
 
+### Repair stored values
+
+`POST /api/seeds/:slug/privacy-repair`
+
+Rewrites the values that are not stored the way their Branch now asks: it encrypts and hashes values in clear and recomputes blind indexes, in the content table, the drafts and the Trash. It does not change `updated_at`. A second run finds nothing left to rewrite.
+
+Body: `{}`, or `{ "dryRun": true }` to count what would change and write nothing. Response `202`: `{ "jobId": "...", "status": "pending" }`. The Worker runs the job in small steps from its queue and resumes it from the cron trigger.
+
+| Status | `type` | When |
+| --- | --- | --- |
+| `404` | `seed-not-found` | No active Seed with this slug |
+| `409` | `privacy-repair-pending` | A repair of this Seed is already running |
+| `503` | `privacy-not-configured` | `PRIVACY_MASTER_KEY` is not set |
+
+| Stored value | What the job does |
+| --- | --- |
+| `v1:` ciphertext the key opens, in an encrypted Branch | Recomputes the blind index |
+| `v1:` value the key cannot open | Reports it and leaves it |
+| Any other value in an encrypted Branch | Encrypts it |
+| 64 hex characters in a hashed Branch | Treats it as a digest and reports it |
+| Any other value in a hashed Branch | Hashes it |
+| Any value of an encrypted Branch with `filter: false` | Removes the blind index |
+
+If the Seed holds ciphertext and the key opens none of it, the job fails with `wrong_key` before it writes anything. A dry run does not detect collisions of `unique` values.
+
+### Read a repair
+
+`GET /api/seeds/:slug/privacy-repair`
+
+Returns the latest job of the Seed, or `404 privacy-repair-not-found`.
+
+| Field | Meaning |
+| --- | --- |
+| `phase` | `ddl`, `drafts`, `live`, `fts`, `done` or `failed` |
+| `dryRun` | Whether the job writes |
+| `scannedCount`, `updatedCount` | Rows read, and rows rewritten or that a dry run would rewrite |
+| `error` | `null`, or `wrong_key`, `not_configured`, `seed_not_found` or `step_failed` |
+| `report.fields` | Per Branch: `encrypted`, `hashed`, `indexed`, `unindexed` |
+| `report.issues` | Findings by kind, each with `count` and up to 200 `entries` of `{ "id", "alias", "table" }` |
+
+The report holds entry ids and aliases, never values.
+
+| Issue | Meaning |
+| --- | --- |
+| `unreadable` | A `v1:` value the key cannot open |
+| `collision` | A `unique` value another entry holds. An encrypted value is encrypted without its blind index, a hashed value is left as it is |
+| `skipped` | Written by someone else while the job ran |
+| `already_hashed` | Taken to be a digest |
+| `slug_exposure` | The entry slug contains the value of a protected or masked Branch. The job does not change slugs |
+| `masked_value` | A masked Branch holds the mask itself instead of a value |
+
 ## Destructive changes
 
 Each of these needs a `confirm` string in a JSON body. A missing or wrong value answers `confirmation-required`.

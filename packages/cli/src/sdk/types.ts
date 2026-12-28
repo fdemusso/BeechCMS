@@ -209,6 +209,8 @@ export interface SeedsNamespace {
   apply(slug: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   ftsRebuild(slug: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
   orphansList(slug: string, query?: SdkQuery): Promise<SdkJson>
+  privacyRepair(slug: string, body?: SdkBody): Promise<WriteOutcome<SdkJson>>
+  privacyRepairStatus(slug: string, query?: SdkQuery): Promise<SdkJson>
   purgeStatus(id: string, query?: SdkQuery): Promise<SdkJson>
   delete(slug: string, query?: SdkQuery): Promise<WriteOutcome<SdkJson>>
   hardDelete(slug: string, query?: SdkQuery): Promise<WriteOutcome<SdkJson>>
