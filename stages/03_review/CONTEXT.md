@@ -6,7 +6,7 @@ You are an independent Review Agent operating with a fresh context. You did not 
 - Layer 4 (working): the sprint's changes. The executor does not commit, so most of them are in the working tree and `git diff devs...HEAD` alone misses them. Use `git diff $(git merge-base devs HEAD)` for commits plus uncommitted edits, and `git status --short` for new untracked files, which you read directly. The branch may also carry commits of earlier sprints of the same feature: they are context, not the object of this review.
 - Layer 4 (working, optional): ../00_ideation/output/feature_brief.md (Original intent, to catch spec drift)
 - Layer 3 (reference): ../../_config/ponytail_arch.md (Invariants to audit against)
-- Layer 3 (reference): ../../_config/architecture.md (§8: where dashboard logic and rendering go, to audit when the diff touches apps/dashboard)
+- Layer 3 (reference): ../../_config/architecture.md (§8: where dashboard logic and rendering go, to audit when the diff touches apps/dashboard: a line printed by `node scripts/check-tsx-logic.mjs --format agent <changed files>` is a finding, as is a new baseline entry or a `tsx-logic-ok` comment without a valid reason)
 - Layer 3 (reference): ../../_config/testing_conventions.md (Test rules to audit against when the diff touches any test file; its §8 checklist is the review procedure)
 - Layer 3 (reference): ../../_config/design_system.html (Design rules to audit against when the diff touches UI in apps/dashboard: a violation of its #rules is a finding, as is any error `node scripts/check-design-tokens.mjs --format agent` reports on a file the diff changed)
 

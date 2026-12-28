@@ -47,6 +47,7 @@ You are assisting with the Beech CMS codebase. You MUST strictly adhere to the f
 - **CONSTRAINT**: A `.tsx` file only renders UI. It may hold local UI state (open, hover, focus, active tab) and call hooks, never data loading, state decisions or payload building.
 - **CONSTRAINT**: That logic lives in `.ts` files: hooks in `hooks/`, and decisions that do not need React in pure functions under `lib/`, tested without rendering.
 - **CONSTRAINT**: A hook never returns or builds JSX. It returns data and handlers; the component picks the elements. Context providers are the one exception: they need JSX and stay thin.
-- **Existing violations** (tracked in #1229) are not a pattern to copy. New logic never goes into them: put it in a `.ts` file they import.
+- **Check**: `pnpm lint:tsx` (pre-commit and CI) fails on new violations. It cannot see a decision written inline in a component. A deliberate exception takes `// tsx-logic-ok: <reason>`.
+- **Existing violations** (tracked in #1229, listed in `scripts/tsx-logic-baseline.json`) are not a pattern to copy. New logic never goes into them: put it in a `.ts` file they import.
 
 </architecture_rules>

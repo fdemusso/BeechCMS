@@ -10,3 +10,5 @@ node scripts/check-migration-numbering.mjs
 node scripts/check-determinism.mjs
 
 node scripts/check-design-tokens.mjs
+
+node scripts/check-tsx-logic.mjs
