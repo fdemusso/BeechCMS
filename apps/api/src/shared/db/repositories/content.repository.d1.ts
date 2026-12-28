@@ -540,13 +540,16 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       const tableName = this.getTableName(seed.slug)
 
       const tagBranches = seed.branches.filter(branch => branch.type === 'tags')
+      // An encrypted or hashed column holds no JSON to take elements from: it lists no values.
+      const readableBranches = tagBranches.filter(branch => resolveClassification(branch).storage === 'plain')
 
       const [statusResults, ...tagResults] = await this.database.batch<Record<string, unknown>>([
         this.database
           .prepare(`SELECT status, COUNT(*) as count FROM ${tableName} WHERE 1=1${activeClause(seed)} GROUP BY status`),
-        ...tagBranches.map(branch =>
+        ...readableBranches.map(branch =>
           this.database
-            .prepare(`SELECT DISTINCT value FROM ${tableName}, json_each(${tableName}.${branch.alias}) WHERE value IS NOT NULL${activeClause(seed)}`),
+            // `json_each` names its column `value`, which a field may be called too.
+            .prepare(`SELECT DISTINCT element.value FROM ${tableName}, json_each(${tableName}.${branch.alias}) AS element WHERE element.value IS NOT NULL${activeClause(seed)}`),
         ),
       ])
 
@@ -556,7 +559,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
 
       const tagsByColumn: Record<string, string[]> = {}
-      tagBranches.forEach((branch, i) => {
+      for (const branch of tagBranches) tagsByColumn[branch.alias] = []
+      readableBranches.forEach((branch, i) => {
         tagsByColumn[branch.alias] = (tagResults[i].results || []).map(row => row.value as string)
       })
 
