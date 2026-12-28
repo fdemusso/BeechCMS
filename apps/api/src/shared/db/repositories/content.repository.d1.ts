@@ -51,10 +51,6 @@ import { BaseD1Repository } from './base.repository.d1'
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
-function isCiphertext(value: unknown): boolean {
-  return typeof value === 'string' && /^v1:[A-Za-z0-9+/=]+:[A-Za-z0-9+/=]+$/.test(value)
-}
-
 async function prepareBlindIndexOptions(
   seed: Seed,
   options: SelectOptions,
@@ -167,6 +163,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return { seed, repository: this, actor, db: this.database, queue: this.queue }
   }
 
+  /**
+   * The stored form of a caller's value. An encrypted field is always encrypted here, whatever the
+   * input looks like: a path that moves already stored values copies the columns instead of calling this.
+   */
   private async serializeAndProtect(
     branch: Branch,
     value: unknown
@@ -178,9 +178,6 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const resolved = resolveClassification(branch)
     if (resolved.storage === 'encrypt') {
-      if (isCiphertext(value) || isCiphertext(serialized)) {
-        return { value: String(serialized) }
-      }
       const ciphertext = await this.privacyService.encrypt(String(serialized))
       const bidx = await this.privacyService.hash(String(serialized))
       return { value: ciphertext, bidx }
@@ -220,8 +217,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /**
    * Deserializes a DB row using the Seed's branch definitions.
    * Skips multi-relation branches — their values come from junction tables.
+   *
+   * @param options.tolerateUnreadable A column that cannot be decrypted reads as null instead of
+   *   failing the row. Only for deletions: removing an entry must not depend on reading it.
    */
-  private async rowToData(seed: Seed, row: Record<string, any>): Promise<Record<string, any>> {
+  private async rowToData(
+    seed: Seed,
+    row: Record<string, any>,
+    options?: { tolerateUnreadable?: boolean },
+  ): Promise<Record<string, any>> {
     const data: Record<string, any> = {
       id: row.id,
       slug: row.slug,
@@ -239,7 +243,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const branchEntries = await Promise.all(
       seed.branches.map(async (branch) => {
         if (isMultiRelation(branch) || !Object.hasOwn(row, branch.alias)) return null
-        return { alias: branch.alias, val: await this.readColumn(branch, row[branch.alias]) }
+        const read = this.readColumn(branch, row[branch.alias])
+        if (!options?.tolerateUnreadable) return { alias: branch.alias, val: await read }
+        return {
+          alias: branch.alias,
+          val: await read.catch(() => {
+            console.warn(`Unreadable column ${seed.slug}.${branch.alias} on entry ${row.id}`)
+            return null
+          }),
+        }
       })
     )
 
@@ -1033,7 +1045,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         .bind(Math.floor(deletedAtMs / 1000), toTrashedSlug(entryRow.slug as string, deletedAtMs), id)
         .run()
 
-      row = await this.rowToData(seed, entryRow)
+      row = await this.rowToData(seed, entryRow, { tolerateUnreadable: true })
     } catch (error) {
       if (error instanceof EntryNotFoundError) throw error
       throw this.mapError(error, `softDelete(${seed.slug}, ${id})`)
@@ -1121,7 +1133,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       if (!entryRow) throw new EntryNotFoundError(`Entry ${id} not found in ${seed.slug}`)
 
-      row = await this.rowToData(seed, entryRow)
+      row = await this.rowToData(seed, entryRow, { tolerateUnreadable: true })
     } catch (error) {
       if (error instanceof EntryNotFoundError) throw error
       throw this.mapError(error, `purge(${seed.slug}, ${id})`)
