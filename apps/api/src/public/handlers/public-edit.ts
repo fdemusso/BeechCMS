@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, clearedRequiredColumnIssues, UniqueConflictError } from '@beechcms/core'
+import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, clearedRequiredColumnIssues, isPublicEditWritable, UniqueConflictError } from '@beechcms/core'
 import type { LocaleConfig, Seed, ValidationDetail } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
@@ -65,6 +65,11 @@ function resolveStatus(context: PublicCtx, body: Record<string, unknown>): Resol
 
 function validationFailed(context: PublicCtx, errors: ValidationDetail[]): Response {
   return publicProblem(context, { type: 'validation_failed', title: 'Bad Request', status: 400, detail: 'Validation failed', errors })
+}
+
+/** `seed` as this route validates it: `requiredOnUpdate` binds only the fields it accepts, the others keep their stored value. */
+function requiringOnlyWritable(seed: Seed): Seed {
+  return { ...seed, branches: seed.branches.map((branch) => isPublicEditWritable(branch) ? branch : { ...branch, requiredOnUpdate: false }) }
 }
 
 /** `written` is the data as the caller sent it, `data` its validated form (row ids already minted). */
@@ -145,7 +150,7 @@ function resolveData(
     }
   }
 
-  const sanitized = sanitizePublicPayload(seed, rawData, {
+  const sanitized = sanitizePublicPayload(requiringOnlyWritable(seed), rawData, {
     allowNull: true,
     operation: 'update',
     requireAtLeastOneValidField: true,
