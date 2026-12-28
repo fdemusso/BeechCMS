@@ -44,6 +44,7 @@ import {
   activeClause,
   activeCondition,
   SystemClock,
+  UnconfiguredPrivacyService,
   toTrashedSlug,
   fromTrashedSlug,
 } from '@beechcms/core'
@@ -167,7 +168,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   constructor(
     database: D1Database,
     private readonly hooks?: BeechHooks,
-    private readonly privacyService?: IPrivacyService,
+    private readonly privacyService: IPrivacyService = new UnconfiguredPrivacyService(),
     queue?: IQueueService,
     private readonly deletionLedger?: IDeletionLedger,
     private readonly clock: IClock = SystemClock,
@@ -194,7 +195,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     value: unknown
   ): Promise<{ value: string | number | null; bidx?: string }> {
     const serialized = serializeForDb(branch, value)
-    if (serialized === null || serialized === undefined || !this.privacyService) {
+    if (serialized === null || serialized === undefined) {
       return { value: serialized }
     }
 
@@ -226,7 +227,6 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /** Decrypts a stored column value when its branch is encrypted, then deserializes it. */
   private async readColumn(branch: Branch, stored: unknown): Promise<unknown> {
     if (
-      this.privacyService &&
       typeof stored === 'string' &&
       stored !== '' &&
       resolveClassification(branch).storage === 'encrypt'
@@ -387,9 +387,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     options: SelectOptions
   ): Promise<{ items: Record<string, any>[]; total: number }> {
     try {
-      const processedOptions = this.privacyService
-        ? await prepareBlindIndexOptions(seed, options, this.privacyService)
-        : options
+      const processedOptions = await prepareBlindIndexOptions(seed, options, this.privacyService)
       const { sql, bindings } = buildSelectQuery(seed, processedOptions)
       const { sql: countSql, bindings: countBindings } = buildSelectQuery(seed, {
         ...processedOptions,
