@@ -16,6 +16,7 @@ export { isEffectivelyEmpty }
 
 // Re-export the public file-branch symbol so the barrel surface stays complete.
 export { MAX_ASSET_LIST_ITEMS, resolveFileOptions } from './file-branch.js'
+export { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS } from './limits.js'
 
 export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 
