@@ -53,7 +53,7 @@ import {
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
-import { formFromServer, shouldLoadServerValues, type LoadedForm, type ServerEntry } from "../lib/form-sync"
+import { formFromServer, isFormOpen, resolveDraft, shouldLoadServerValues, type LoadedForm, type ServerEntry } from "../lib/form-sync"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -206,6 +206,10 @@ export function validateEntryJsonFields(
   return { isValid: true }
 }
 
+function isDraftNotFound(error: unknown): boolean {
+  return contentErrorCode(error) === CONTENT_ERROR_CODES.DRAFT_NOT_FOUND
+}
+
 export function useEntryEditorDialog({
   schemaSlug,
   entryId,
@@ -241,7 +245,13 @@ export function useEntryEditorDialog({
 
   const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false)
 
-  const { data: draftData, refetch: refetchDraft } = useDraftEntry(
+  const {
+    data: draftData,
+    error: draftError,
+    isPending: isDraftPending,
+    isFetching: isDraftFetching,
+    refetch: refetchDraft,
+  } = useDraftEntry(
     (hasPendingDraftNotice || effectiveDraftContext) ? schemaSlug : undefined,
     (hasPendingDraftNotice || effectiveDraftContext) ? entryId : undefined
   )
@@ -375,11 +385,11 @@ export function useEntryEditorDialog({
   /** Replaces the form, unsaved edits included, with what the server holds now: the save conflicts' way out. */
   const reload = async () => {
     const [live, draft] = await Promise.all([refetchEntry(), effectiveDraftContext ? refetchDraft() : undefined])
-    if (!live?.data || live.isError || draft?.isError) {
+    if (!live?.data || live.isError || (draft?.isError && !isDraftNotFound(draft.error))) {
       toast.error(t("content.editor.save.error"))
       return
     }
-    loadServerValues(live.data, draft?.data)
+    loadServerValues(live.data, draft?.isError ? undefined : draft?.data)
     setFieldErrors({})
   }
 
@@ -425,14 +435,28 @@ export function useEntryEditorDialog({
     }
   }
 
-  const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
-  if (entryData && shouldLoadServerValues(loaded, { opening, entry: entryData, draft: activeDraft }, isDirty)) {
-    loadServerValues(entryData, activeDraft)
+  const resolvedDraft = resolveDraft({
+    draftContext: effectiveDraftContext,
+    isOpen: isFormOpen(loaded, opening),
+    data: draftData,
+    error: draftError,
+    isNotFound: isDraftNotFound(draftError),
+    isPending: isDraftPending,
+    isFetching: isDraftFetching,
+  })
+  if (
+    entryData &&
+    resolvedDraft.state === "ready" &&
+    shouldLoadServerValues(loaded, { opening, entry: entryData, draft: resolvedDraft.draft }, isDirty)
+  ) {
+    loadServerValues(entryData, resolvedDraft.draft)
   }
 
   // A failed background refetch keeps the data already read: the error replaces the form only when there is none.
+  const draftLoadError = resolvedDraft.state === "failed" ? resolvedDraft.message : null
   const errorEntry =
-    !entryData && errorEntryQuery instanceof Error ? errorEntryQuery.message : null
+    !entryData && errorEntryQuery instanceof Error ? errorEntryQuery.message : draftLoadError
+  const isLoadingForm = isLoadingEntry || (!!entryData && resolvedDraft.state === "loading")
 
   // Initialize form for create mode
   const [prevSeed, setPrevSeed] = React.useState<unknown>(undefined)
@@ -778,7 +802,7 @@ export function useEntryEditorDialog({
   )
 
   const isFormOnScreen =
-    !!seed && !isSeedLoading && !isLocaleConfigPending && !(entryId && (isLoadingEntry || errorEntry)) && !builderMode
+    !!seed && !isSeedLoading && !isLocaleConfigPending && !(entryId && (isLoadingForm || errorEntry)) && !builderMode
   const isWorking = isBusy || isDeleting || isDiscarding
   const declaration = React.useMemo(
     () =>
@@ -813,7 +837,7 @@ export function useEntryEditorDialog({
     isDraftContext,
     seed,
     isSeedLoading: isSeedLoading || isLocaleConfigPending || (isTemplateMode && templateMode.values === undefined),
-    isLoadingEntry,
+    isLoadingEntry: isLoadingForm,
     errorEntry,
     notFoundLabel,
     showDiscardConfirm,

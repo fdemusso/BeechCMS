@@ -5,7 +5,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from "vitest"
-import { formFromServer, shouldLoadServerValues, type LoadedForm } from "../../lib/form-sync"
+import { formFromServer, isFormOpen, resolveDraft, shouldLoadServerValues, type LoadedForm } from "../../lib/form-sync"
 
 const opening = { reopened: 0, schemaSlug: "posts", entryId: "e1", draftContext: false }
 const entry = { id: "e1", slug: "a", status: "published", updated_at: 1, data: { title: "Live", body: "B" } }
@@ -53,5 +53,55 @@ describe("formFromServer", () => {
     const form = formFromServer(entry, { title: "Draft" })
 
     expect(form).toEqual({ values: { title: "Draft", body: "B" }, status: "published", slug: "a" })
+  })
+})
+
+describe("isFormOpen", () => {
+  it("is true only for the opening the form was loaded for", () => {
+    const open = [isFormOpen(null, opening), isFormOpen(loaded, { ...opening }), isFormOpen(loaded, { ...opening, draftContext: true })]
+
+    expect(open).toEqual([false, true, false])
+  })
+})
+
+describe("resolveDraft", () => {
+  const settled = { draftContext: true, isOpen: false, data: { title: "Draft" }, error: null, isNotFound: false, isPending: false, isFetching: false }
+
+  it("has no draft outside a draft context, whatever the query holds", () => {
+    const draft = resolveDraft({ ...settled, draftContext: false })
+
+    expect(draft).toEqual({ state: "ready", draft: undefined })
+  })
+
+  it.each([
+    { data: undefined, isPending: true, isFetching: true },
+    { isFetching: true },
+  ])("waits before opening the form for the draft the server holds now: %o", (query) => {
+    const draft = resolveDraft({ ...settled, ...query })
+
+    expect(draft).toEqual({ state: "loading" })
+  })
+
+  it("treats a missing draft as none, over one still cached", () => {
+    const draft = resolveDraft({ ...settled, error: new Error("gone"), isNotFound: true })
+
+    expect(draft).toEqual({ state: "ready", draft: undefined })
+  })
+
+  it("fails the opening when the draft cannot be read and none was read before", () => {
+    const draft = resolveDraft({ ...settled, data: undefined, error: new Error("offline") })
+
+    expect(draft).toEqual({ state: "failed", message: "offline" })
+  })
+
+  it("never takes an open form away for a refetch in progress or failed", () => {
+    const open = { ...settled, isOpen: true }
+
+    const drafts = [
+      resolveDraft({ ...open, isFetching: true }),
+      resolveDraft({ ...open, data: undefined, error: new Error("offline") }),
+    ]
+
+    expect(drafts).toEqual([{ state: "ready", draft: { title: "Draft" } }, { state: "ready", draft: undefined }])
   })
 })

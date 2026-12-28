@@ -410,6 +410,48 @@ describe("useEntryEditorDialog", () => {
     })
   })
 
+  describe("opening a draft", () => {
+    function serveEntryWithDraft() {
+      mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data: { title: "Live" }, status: "published", has_pending_draft: true }) })
+    }
+
+    it("stays loading, without the live values, until the draft arrives", async () => {
+      serveEntryWithDraft()
+      let answer: (value: unknown) => void = () => {}
+      mocked.draftGet.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+      const { result } = renderEditor({ entryId, isDraftContext: true })
+      // Only known from the live entry: the entry is in, the draft is not.
+      await waitFor(() => expect(result.current.hasPendingDraftNotice).toBe(true))
+
+      expect(result.current.isLoadingEntry).toBe(true)
+      expect(result.current.formData.title).toBeUndefined()
+      await act(async () => answer({ json: async () => ({ data: { title: "Draft" } }) }))
+      await waitFor(() => expect(result.current.formData.title).toBe("Draft"))
+      expect(result.current.isLoadingEntry).toBe(false)
+    })
+
+    it("shows the error instead of the form when the draft cannot be read", async () => {
+      serveEntryWithDraft()
+      mocked.draftGet.mockRejectedValue(new ApiError(500, {}))
+
+      const { result } = renderEditor({ entryId, isDraftContext: true })
+
+      await waitFor(() => expect(result.current.errorEntry).not.toBeNull())
+      expect(result.current.isLoadingEntry).toBe(false)
+      expect(result.current.formData.title).toBeUndefined()
+    })
+
+    it("opens on the live values when the entry has no draft", async () => {
+      serveEntryWithDraft()
+      mocked.draftGet.mockRejectedValue(new ApiError(404, { type: "https://beechcms.dev/problems/draft-not-found" }))
+
+      const { result } = renderEditor({ entryId, isDraftContext: true })
+
+      await waitFor(() => expect(result.current.formData.title).toBe("Live"))
+      expect(result.current.errorEntry).toBeNull()
+    })
+  })
+
   describe("publishing a draft", () => {
     beforeEach(() => {
       mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })

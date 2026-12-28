@@ -5,7 +5,8 @@
 /**
  * When the editor form takes values from outside. The rule: a form takes its values when it is opened; after
  * that, newer server data reaches it only while the user has changed nothing. The values and the version they
- * are saved against (`If-Match`) always come from the same load.
+ * are saved against (`If-Match`) always come from the same load. A draft form opens only once the draft query
+ * has settled, so it never starts on the live values of an entry that has a draft.
  */
 
 /** What the form is open on. While these stay the same it is the same form, whatever the server answers. */
@@ -42,12 +43,44 @@ function isSameOpening(a: FormOpening, b: FormOpening): boolean {
   )
 }
 
+/** True when the form on screen already holds the values of `opening`. */
+export function isFormOpen(loaded: LoadedForm | null, opening: FormOpening): boolean {
+  return loaded !== null && isSameOpening(loaded.opening, opening)
+}
+
+/** The draft to build the form from, once the draft query allows it. */
+export type ResolvedDraft =
+  | { state: "loading" }
+  | { state: "failed"; message: string }
+  | { state: "ready"; draft: Record<string, unknown> | undefined }
+
+export function resolveDraft(query: {
+  draftContext: boolean
+  isOpen: boolean
+  data: Record<string, unknown> | undefined
+  error: unknown
+  /** The API answered that there is no draft: an entry that was never published, or never edited as one. */
+  isNotFound: boolean
+  isPending: boolean | undefined
+  isFetching: boolean | undefined
+}): ResolvedDraft {
+  const { draftContext, isOpen, data, error, isNotFound, isPending, isFetching } = query
+  if (!draftContext) return { state: "ready", draft: undefined }
+  // A cached draft may be behind the server: the form waits for the answer before it opens on one.
+  if (!isOpen && (isPending || isFetching)) return { state: "loading" }
+  if (isNotFound) return { state: "ready", draft: undefined }
+  if (!isOpen && data === undefined && error) {
+    return { state: "failed", message: error instanceof Error ? error.message : String(error) }
+  }
+  return { state: "ready", draft: data }
+}
+
 /**
  * True when an existing entry's form takes `next` as its values: when the form opens, and later only while
  * nothing was changed. `loaded` is what the form holds now, `null` before the first load.
  */
 export function shouldLoadServerValues(loaded: LoadedForm | null, next: LoadedForm, isDirty: boolean): boolean {
-  if (loaded === null || !isSameOpening(loaded.opening, next.opening)) return true
+  if (loaded === null || !isFormOpen(loaded, next.opening)) return true
   return !isDirty && (loaded.entry !== next.entry || loaded.draft !== next.draft)
 }
 
