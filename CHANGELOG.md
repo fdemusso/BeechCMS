@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 — unreleased
+
+### Fixed
+
+- Clearing a field with `requiredOnCreate` answers `400` and names the field. It was a `500` on the public edit and in the Dashboard. A bulk edit now refuses the whole request.
+
 ## 0.13.3 — unreleased
 
 A security release from an internal review, with performance and test groundwork. Apply migration `0061`.

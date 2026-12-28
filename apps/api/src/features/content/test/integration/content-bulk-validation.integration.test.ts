@@ -38,20 +38,21 @@ describe('content slice — bulk validation (real D1)', () => {
         { alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true, requiredOnUpdate: true },
         { alias: 'body', label: 'Body', type: 'richtext' },
         { alias: 'score', label: 'Score', type: 'number' },
+        { alias: 'code', label: 'Code', type: 'text', requiredOnCreate: true },
       ],
     })
     expect(seed.status).toBe(201) // precondition
 
-    const created = await admin.post(`/api/content/${slug}`, { title: 'Original', slug: 'original', body: '<p>ok</p>', score: 1 })
+    const created = await admin.post(`/api/content/${slug}`, { title: 'Original', slug: 'original', body: '<p>ok</p>', score: 1, code: 'A1' })
     expect(created.status).toBe(201) // precondition
     id = (await created.json<{ id: string }>()).id
   })
 
-  async function rawRow(): Promise<{ title: string; body: string | null; score: number | null }> {
+  async function rawRow(): Promise<{ title: string; body: string | null; score: number | null; code: string }> {
     return (await harness.db
-      .prepare(`SELECT title, body, score FROM content_${slug} WHERE id = ?`)
+      .prepare(`SELECT title, body, score, code FROM content_${slug} WHERE id = ?`)
       .bind(id)
-      .first<{ title: string; body: string | null; score: number | null }>())!
+      .first<{ title: string; body: string | null; score: number | null; code: string }>())!
   }
 
   describe('PATCH /api/content/:slug/bulk', () => {
@@ -86,6 +87,18 @@ describe('content slice — bulk validation (real D1)', () => {
       const response = await admin.patch(`/api/content/${slug}/bulk`, {
         ids: [id],
         fields: { title: null },
+      })
+
+      expect(response.status).toBe(400)
+      expect(await rawRow()).toEqual(before)
+    })
+
+    it('rejects null on a field required only on create with 400 and writes nothing', async () => {
+      const before = await rawRow()
+
+      const response = await admin.patch(`/api/content/${slug}/bulk`, {
+        ids: [id],
+        fields: { code: null },
       })
 
       expect(response.status).toBe(400)

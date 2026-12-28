@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, UniqueConflictError } from '@beechcms/core'
+import { isValidContentStatus, resolveClassification, resolvePolicies, EntryConflictError, EntryNotFoundError, localizedAliasesIn, mergeLocalizedFields, resolveLocalizedFields, ambiguousRowIssues, mergedCompositeIssues, clearedRequiredColumnIssues, UniqueConflictError } from '@beechcms/core'
 import type { LocaleConfig, Seed, ValidationDetail } from '@beechcms/core'
 import type { Context } from 'hono'
 import { cleanStr } from '../../shared/utils/query-utils'
@@ -238,6 +238,8 @@ export async function publicEditHandler(context: PublicCtx) {
     const updateData: Record<string, unknown> = { ...mergeLocalizedFields(seed, entry, data, localeConfig) }
     const mergedIssues = mergedCompositeIssues(seed, entry, updateData, localeConfig)
     if (mergedIssues.length > 0) return validationFailed(context, mergedIssues)
+    const clearedIssues = clearedRequiredColumnIssues(seed, entry, updateData)
+    if (clearedIssues.length > 0) return validationFailed(context, clearedIssues)
     if (slugResult.value.slugRequested) {
       updateData.slug = slugResult.value.nextSlug
     }

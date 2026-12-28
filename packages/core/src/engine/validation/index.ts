@@ -19,6 +19,8 @@ export { MAX_ASSET_LIST_ITEMS, resolveFileOptions } from './file-branch.js'
 
 export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 
+export { clearedRequiredColumnIssues } from './cleared-columns.js'
+
 export { publishRequirementIssues, type PublishCandidate } from './publish-requirements.js'
 
 export {
