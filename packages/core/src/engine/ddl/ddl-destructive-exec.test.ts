@@ -111,7 +111,9 @@ describe('indexes of an encrypted branch — executed against SQLite', () => {
   it('removes the index an earlier version left on the ciphertext when the seed is next saved', () => {
     const db = bootCustomers(LEGACY_INDEX)
 
-    const { statements } = planExtendSeed(customers, new Set(columnsOf(db, 'content_customers')))
+    const { statements } = planExtendSeed(customers, {
+      tables: new Map([['content_customers', new Set(columnsOf(db, 'content_customers'))]]),
+    })
     for (const stmt of statements) db.exec(stmt)
 
     expect(indexesOf(db)).not.toContain('idx_customers_tax_code')

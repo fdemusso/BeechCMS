@@ -10,6 +10,7 @@ import type {
   ParameterizedQuery,
 } from '../types.js';
 import { resolvePolicies, resolveClassification } from '../privacy/policies.js'
+import { SEED_SLUG_RE } from '../seeds/seed-slug.js'
 
 
 /**
@@ -52,6 +53,40 @@ const BRANCH_TYPE_SQL: Record<BranchType, BranchSqlDef> = {
   relation: { sqlType: 'TEXT'    },  // Foreign Key reference stored as TEXT (id of the target row)
   repeater: { sqlType: 'TEXT'    },  // Serialized JSON array of records
   group:    { sqlType: 'TEXT'    },  // Serialized JSON object of named sub-fields
+}
+
+
+/** The only referential actions a relation may declare. */
+export const ON_DELETE_RULES: ReadonlySet<string> = new Set<NonNullable<Branch['onDelete']>>(['CASCADE', 'SET NULL', 'RESTRICT'])
+
+
+/** Whether `type` is a branch type the engine knows how to store. */
+export function isBranchType(type: unknown): type is BranchType {
+  return typeof type === 'string' && Object.hasOwn(BRANCH_TYPE_SQL, type)
+}
+
+
+// DDL cannot bind parameters: the type, the target and the delete rule are written into the statement as they are.
+// The generators check them again, so a definition that never went through seed validation cannot reach SQL.
+function sqlTypeOf(branch: Branch): BranchSqlDef['sqlType'] {
+  if (!isBranchType(branch.type)) throw new Error(`Branch "${branch.alias}" has an unknown type`)
+  return BRANCH_TYPE_SQL[branch.type].sqlType
+}
+
+
+/** `REFERENCES content_{target}(id) ON DELETE …` for a relation branch. */
+function referenceClause(branch: Branch, defaultRule: NonNullable<Branch['onDelete']>): string {
+  if (!branch.targetSeed) {
+    throw new Error(`Branch "${branch.alias}" is of type 'relation' but has no targetSeed`)
+  }
+  if (!SEED_SLUG_RE.test(branch.targetSeed)) {
+    throw new Error(`Branch "${branch.alias}" has an invalid targetSeed`)
+  }
+  const rule = branch.onDelete ?? defaultRule
+  if (!ON_DELETE_RULES.has(rule)) {
+    throw new Error(`Branch "${branch.alias}" has an unknown onDelete rule`)
+  }
+  return `REFERENCES content_${branch.targetSeed}(id) ON DELETE ${rule}`
 }
 
 
@@ -134,12 +169,6 @@ export function indexableSearchBranches(seed: Seed): Branch[] {
 
 
 /**
- * The default ON DELETE referential integrity rule for single-value relations.
- */
-const DEFAULT_ON_DELETE_RULE: NonNullable<Branch['onDelete']> = 'SET NULL'
-
-
-/**
  * Builds the SQL foreign key clause for a single-value relation branch.
  * 
  * Multi-relation branches (multiple: true) produce NO column on the parent table;
@@ -151,13 +180,7 @@ const DEFAULT_ON_DELETE_RULE: NonNullable<Branch['onDelete']> = 'SET NULL'
  */
 function buildForeignKeyClause(branch: Branch): string {
   if (branch.type !== 'relation' || isMultiRelation(branch)) return ''
-  if (!branch.targetSeed) {
-    throw new Error(
-      `Branch "${branch.alias}" is of type 'relation' but has no targetSeed`,
-    )
-  }
-  const onDeleteRule = branch.onDelete ?? DEFAULT_ON_DELETE_RULE
-  return ` REFERENCES content_${branch.targetSeed}(id) ON DELETE ${onDeleteRule}`
+  return ` ${referenceClause(branch, 'SET NULL')}`
 }
 
 
@@ -181,8 +204,7 @@ export function generateCreateTable(seed: Seed): string {
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) continue
-    const { sqlType } = BRANCH_TYPE_SQL[branch.type]
-    let col = `  ${branch.alias}  ${sqlType}`
+    let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
     if (branch.requiredOnCreate) col += ' NOT NULL'
     if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
     col += buildForeignKeyClause(branch)
@@ -221,8 +243,7 @@ export function generateDraftTable(seed: Seed): string | null {
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) continue
-    const { sqlType } = BRANCH_TYPE_SQL[branch.type]
-    let col = `  ${branch.alias}  ${sqlType}`
+    let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
     if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
     lines.push(col + ',')
     if (hasBlindIndex(branch)) {
@@ -250,7 +271,7 @@ export function generateDraftTable(seed: Seed): string | null {
  * @returns The ALTER TABLE SQL statement.
  */
 export function generateAddColumn(seed: Seed, branch: Branch): string {
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   return `ALTER TABLE ${tableName(seed)} ADD COLUMN ${branch.alias} ${sqlType}${buildForeignKeyClause(branch)};`
 }
 
@@ -355,7 +376,7 @@ export function generateUniqueDuplicateCount(seed: Seed, branch: Branch): string
 
 
 /** Drops the full-text search triggers and table of a seed. */
-function generateDropFts(seed: Seed): string[] {
+export function generateDropFts(seed: Seed): string[] {
   return [
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_insert;`,
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_update;`,
@@ -528,7 +549,7 @@ export function getExpectedColumns(seed: Seed): SchemaColumn[] {
     if (isMultiRelation(b)) continue
     branchCols.push({
       name:    b.alias,
-      sqlType: BRANCH_TYPE_SQL[b.type].sqlType,
+      sqlType: sqlTypeOf(b),
       notNull: b.requiredOnCreate ?? false,
       isPk:    false,
     })
@@ -579,15 +600,12 @@ export function generateJunctionTable(seed: Seed, branch: Branch): string {
   if (!isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is not a multi-relation`)
   }
-  if (!branch.targetSeed) {
-    throw new Error(`Branch "${branch.alias}" has no targetSeed`)
-  }
-  const onDeleteRule = branch.onDelete ?? 'CASCADE'
+  const targetReference = referenceClause(branch, 'CASCADE')
   const table = junctionTableName(seed.slug, branch.alias)
   return [
     `CREATE TABLE IF NOT EXISTS ${table} (`,
     `  parent_id  TEXT NOT NULL REFERENCES content_${seed.slug}(id)    ON DELETE CASCADE,`,
-    `  target_id  TEXT NOT NULL REFERENCES content_${branch.targetSeed}(id) ON DELETE ${onDeleteRule},`,
+    `  target_id  TEXT NOT NULL ${targetReference},`,
     `  position   INTEGER NOT NULL DEFAULT 0,`,
     `  created_at INTEGER NOT NULL DEFAULT (unixepoch()),`,
     `  PRIMARY KEY (parent_id, target_id)`,
@@ -657,10 +675,9 @@ export function generateDropTable(seed: Seed): string[] {
     stmts.push(`DROP TABLE IF EXISTS ${draftTableName(seed)};`)
   }
 
-  if (indexableSearchBranches(seed).length > 0) {
-    stmts.push(...generateDropFts(seed))
-    stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
-  }
+  // Unconditional: an index left by an earlier definition would be reused by the next seed with this slug.
+  stmts.push(...generateDropFts(seed))
+  stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
 
   stmts.push(`DROP TABLE IF EXISTS ${tableName(seed)};`)
   return stmts
@@ -764,7 +781,7 @@ export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
   if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   const alias = branch.alias
   const tmp = `__retype_${alias}`
 
@@ -803,7 +820,7 @@ export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch): str
   if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   if (sqlType === 'TEXT') return []
 
   const col = branch.alias

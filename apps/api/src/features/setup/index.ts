@@ -8,11 +8,12 @@ import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import { GLOBAL_SCOPE, SUPER_ADMIN_ROLE_NAME, isValidAccountEmail, timingSafeEqual } from '@beechcms/core'
 import type { AppEnv } from '../../types'
-import { sortSeedsByDependencies, planCreateSeed, planExtendSeed } from '@beechcms/core'
+import { sortSeedsByDependencies, planCreateSeed, planExtendSeed, planFtsRebuild } from '@beechcms/core'
 import { publicProblem } from '../../public/errors/problem-details'
 import { DEMO_SEED_DEFINITIONS } from '../../shared/db/fixtures/demo-seeds'
 import { DEMO_DASHBOARD_LAYOUT } from './demo-dashboard-layout'
 import { validateAndApplySeedDef } from '../../shared/seeds/apply-seed-def'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
 import { getHydratedRegistry } from '../../shared/services/cache/seed-registry-cache'
 import { resolveMailTransport } from '../../shared/email'
 import { getClientIp } from '../../shared/utils/request-utils'
@@ -334,12 +335,15 @@ const setupApp = new Hono<AppEnv>()
 
         const sortedSeeds = sortSeedsByDependencies(DEMO_SEED_DEFINITIONS)
         for (const seed of sortedSeeds) {
-          const existingCols = await schemaMutator.getColumns(`content_${seed.slug}`)
-          const stmts = existingCols === null
-            ? planCreateSeed(seed)
-            : planExtendSeed(seed, existingCols).statements
-          if (stmts.length > 0) {
-            await schemaMutator.execDdl(stmts)
+          const state = await readSeedState(schemaMutator, seed)
+          const plan = state.tables.has(`content_${seed.slug}`)
+            ? planExtendSeed(seed, state)
+            : { statements: planCreateSeed(seed), ftsRebuildNeeded: false }
+          if (plan.statements.length > 0) {
+            await schemaMutator.execDdl(plan.statements)
+          }
+          if (plan.ftsRebuildNeeded) {
+            await schemaMutator.execDestructive(planFtsRebuild(seed))
           }
           await seedRepo.upsert(seed.slug, seed, 'runtime')
         }

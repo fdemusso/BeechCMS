@@ -4,6 +4,15 @@
 import { describe, it, expect } from 'vitest'
 import { planCreateSeed, planExtendSeed } from './seed-ddl.js'
 import type { Seed } from '../types.js'
+import type { SeedPhysicalState } from './physical-state.js'
+
+/** Physical state holding only what a test says exists. */
+function stateOf(seed: Seed, columns: string[], draftColumns?: string[], ftsColumns?: string[]): SeedPhysicalState {
+  const tables = new Map([[`content_${seed.slug}`, new Set(columns)]])
+  if (draftColumns) tables.set(`content_${seed.slug}_drafts`, new Set(draftColumns))
+  if (ftsColumns) tables.set(`fts_${seed.slug}`, new Set(ftsColumns))
+  return { tables }
+}
 
 const fullSeed: Seed = {
   slug: 'posts',
@@ -78,7 +87,7 @@ describe('planCreateSeed', () => {
 })
 
 describe('planExtendSeed', () => {
-  const existing = new Set(['title', 'body', 'deleted_at'])
+  const existing = ['title', 'body', 'deleted_at']
 
   it('returns ADD COLUMN for new non-relation branch', () => {
     const seed: Seed = {
@@ -91,7 +100,7 @@ describe('planExtendSeed', () => {
         { id: 'br_03', alias: 'summary', label: 'Summary', type: 'text' },
       ],
     }
-    const { statements } = planExtendSeed(seed, existing)
+    const { statements } = planExtendSeed(seed, stateOf(seed, existing))
     const addCols = statements.filter(s => s.toUpperCase().includes('ADD COLUMN'))
     expect(addCols).toHaveLength(1)
     expect(addCols[0]).toContain('summary')
@@ -107,7 +116,7 @@ describe('planExtendSeed', () => {
         { id: 'br_02', alias: 'newfield', label: 'New', type: 'text', policies: { search: true } },
       ],
     }
-    const { ftsRebuildNeeded } = planExtendSeed(seed, new Set(['title']))
+    const { ftsRebuildNeeded } = planExtendSeed(seed, stateOf(seed, ['title'], undefined, ['entry_id', 'title']))
     expect(ftsRebuildNeeded).toBe(true)
   })
 
@@ -121,7 +130,7 @@ describe('planExtendSeed', () => {
         { id: 'br_02', alias: 'count', label: 'Count', type: 'number' },
       ],
     }
-    const { ftsRebuildNeeded } = planExtendSeed(seed, new Set(['title']))
+    const { ftsRebuildNeeded } = planExtendSeed(seed, stateOf(seed, ['title'], undefined, ['entry_id', 'title']))
     expect(ftsRebuildNeeded).toBe(false)
   })
 
@@ -135,7 +144,7 @@ describe('planExtendSeed', () => {
         { id: 'br_02', alias: 'cats', label: 'Categories', type: 'relation', targetSeed: 'cats', multiple: true },
       ],
     }
-    const { statements } = planExtendSeed(seed, new Set(['title']))
+    const { statements } = planExtendSeed(seed, stateOf(seed, ['title']))
     expect(statements.some(s => s.includes('rel_posts_cats'))).toBe(true)
   })
 
@@ -152,7 +161,7 @@ describe('planExtendSeed', () => {
         },
       ],
     }
-    const { statements, ftsRebuildNeeded } = planExtendSeed(seed, new Set(['title', 'deleted_at']))
+    const { statements, ftsRebuildNeeded } = planExtendSeed(seed, stateOf(seed, ['title', 'deleted_at'], undefined, ['entry_id', 'title']))
     const addCols = statements.filter(s => s.toUpperCase().includes('ADD COLUMN'))
     expect(addCols).toEqual(['ALTER TABLE content_posts ADD COLUMN items TEXT;'])
     expect(statements.some(s => s.includes('idx_posts_items'))).toBe(false)
@@ -170,7 +179,7 @@ describe('planExtendSeed', () => {
         { id: 'br_02', alias: 'body', label: 'Body', type: 'text' },
       ],
     }
-    const { statements } = planExtendSeed(seed, new Set(['title', 'body', 'deleted_at']))
+    const { statements } = planExtendSeed(seed, stateOf(seed, ['title', 'body', 'deleted_at']))
     expect(statements.filter(s => s.toUpperCase().includes('ADD COLUMN'))).toHaveLength(0)
     expect(statements.some(s => s.includes('CREATE TABLE IF NOT EXISTS vector_posts'))).toBe(true)
   })
@@ -182,7 +191,7 @@ describe('planExtendSeed', () => {
       displayNameAlias: 'title',
       branches: [{ id: 'br_01', alias: 'newthing', label: 'New', type: 'text' }],
     }
-    const { statements } = planExtendSeed(seed, new Set())
+    const { statements } = planExtendSeed(seed, stateOf(seed, []))
     for (const s of statements) {
       expect(s.toUpperCase()).not.toContain('DROP ')
       expect(s.toUpperCase()).not.toContain('RENAME ')
@@ -199,7 +208,7 @@ describe('planExtendSeed', () => {
     }
 
     it('adds live_snapshot_at when the draft table lacks it', () => {
-      const plan = planExtendSeed(draftSeed, new Set(['id', 'title']), new Set(['entry_id', 'title']))
+      const plan = planExtendSeed(draftSeed, stateOf(draftSeed, ['id', 'title'], ['entry_id', 'title']))
 
       expect(plan.statements).toContain(
         'ALTER TABLE content_articles_drafts ADD COLUMN live_snapshot_at INTEGER;',
@@ -207,21 +216,17 @@ describe('planExtendSeed', () => {
     })
 
     it('omits the ALTER when the draft table already carries the column', () => {
-      const plan = planExtendSeed(
-        draftSeed,
-        new Set(['id', 'title']),
-        new Set(['entry_id', 'title', 'live_snapshot_at']),
-      )
+      const plan = planExtendSeed(draftSeed, stateOf(draftSeed, ['id', 'title'], ['entry_id', 'title', 'live_snapshot_at']))
 
       expect(plan.statements).not.toContain(
         'ALTER TABLE content_articles_drafts ADD COLUMN live_snapshot_at INTEGER;',
       )
     })
 
-    // ADD COLUMN is not idempotent and execDdl aborts the whole batch on the first failure, so an
-    // un-introspected draft table must never be guessed at.
-    it('omits the ALTER when the caller did not introspect the draft table', () => {
-      const plan = planExtendSeed(draftSeed, new Set(['id', 'title']))
+    // ADD COLUMN is not idempotent and execDdl aborts the whole batch on the first failure, so a
+    // draft table that does not exist must never be altered.
+    it('omits the ALTER when there is no draft table', () => {
+      const plan = planExtendSeed(draftSeed, stateOf(draftSeed, ['id', 'title']))
 
       expect(plan.statements).not.toContain(
         'ALTER TABLE content_articles_drafts ADD COLUMN live_snapshot_at INTEGER;',
@@ -231,7 +236,7 @@ describe('planExtendSeed', () => {
     it('never emits the ALTER for a seed with allowDrafts=false', () => {
       const noDraftSeed: Seed = { ...draftSeed, allowDrafts: false }
 
-      const plan = planExtendSeed(noDraftSeed, new Set(['id', 'title']), new Set(['entry_id', 'title']))
+      const plan = planExtendSeed(noDraftSeed, stateOf(noDraftSeed, ['id', 'title'], ['entry_id', 'title']))
 
       expect(plan.statements).not.toContain(
         'ALTER TABLE content_articles_drafts ADD COLUMN live_snapshot_at INTEGER;',
@@ -248,7 +253,7 @@ describe('planExtendSeed', () => {
     }
 
     it('emits the enable statements once when deleted_at is absent, with no flag on the seed', () => {
-      const { statements } = planExtendSeed(softDeleteSeed, new Set(['title']))
+      const { statements } = planExtendSeed(softDeleteSeed, stateOf(softDeleteSeed, ['title']))
       const alters = statements.filter(s => s.includes('ADD COLUMN deleted_at'))
       expect(alters).toHaveLength(1)
       expect(statements.some(s => s.includes('idx_posts_deleted_at'))).toBe(true)
@@ -256,7 +261,7 @@ describe('planExtendSeed', () => {
     })
 
     it('emits no ADD COLUMN deleted_at when the column already exists', () => {
-      const { statements } = planExtendSeed(softDeleteSeed, new Set(['title', 'deleted_at']))
+      const { statements } = planExtendSeed(softDeleteSeed, stateOf(softDeleteSeed, ['title', 'deleted_at']))
       expect(statements.some(s => s.includes('ADD COLUMN deleted_at'))).toBe(false)
     })
   })

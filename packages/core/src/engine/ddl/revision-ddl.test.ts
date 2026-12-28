@@ -162,7 +162,7 @@ describe('plan wiring', () => {
   })
 
   it('planExtendSeed re-emits the triggers so an existing seed gets them', () => {
-    const { statements } = planExtendSeed(posts, new Set(['id', 'slug', 'status', 'title', 'created_at', 'updated_at', 'deleted_at']))
+    const { statements } = planExtendSeed(posts, { tables: new Map([['content_posts', new Set(['id', 'slug', 'status', 'title', 'created_at', 'updated_at', 'deleted_at'])]]) })
 
     expect(statements).toEqual(expect.arrayContaining([generateRevisionTable(), ...generateRevisionTriggers(posts)]))
   })

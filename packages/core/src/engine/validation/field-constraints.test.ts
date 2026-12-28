@@ -74,14 +74,14 @@ describe('validateAndSanitizeSeedPayload with field constraints', () => {
 })
 
 describe('unique index lifecycle', () => {
-  const columns = new Set(['id', 'slug', 'status', 'name', 'sku', 'created_at', 'updated_at', 'deleted_at'])
+  const state = { tables: new Map([['content_parts', new Set(['id', 'slug', 'status', 'name', 'sku', 'created_at', 'updated_at', 'deleted_at'])]]) }
   const drop = 'DROP INDEX IF EXISTS "uq_parts:sku";'
 
   it('planExtendSeed drops the index only of a field that stopped being unique', () => {
     const relaxed = seedOf({ ...sku, policies: {} })
 
-    const plan = planExtendSeed(relaxed, columns, null, seedOf(sku))
-    const unchanged = planExtendSeed(seedOf(sku), columns, null, seedOf(sku))
+    const plan = planExtendSeed(relaxed, state, seedOf(sku))
+    const unchanged = planExtendSeed(seedOf(sku), state, seedOf(sku))
 
     expect(plan.statements).toContain(drop)
     expect(unchanged.statements).not.toContain(drop)

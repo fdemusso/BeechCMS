@@ -11,7 +11,7 @@ import { generateUniqueDuplicateCount, hasBlindIndex, isUniqueBranch, type ISche
 export async function findUniqueViolations(
   schemaMutator: ISchemaMutator,
   candidate: Seed,
-  existingColumns: Set<string> | null,
+  existingColumns: ReadonlySet<string> | null,
   previous: Seed | null | undefined,
 ): Promise<string[]> {
   if (existingColumns === null) return []

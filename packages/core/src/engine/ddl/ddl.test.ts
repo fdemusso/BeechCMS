@@ -168,13 +168,13 @@ describe('DDL', () => {
       expect(stmts).toContain('DROP TABLE IF EXISTS vector_articles;')
     })
 
-    it('omits vector table drop when no search branches exist', () => {
+    it('drops a leftover vector table even when no search branch is left', () => {
       const noSearchSeed: Seed = {
         ...mockSeed,
         branches: [{ id: 'br_price', alias: 'price', type: 'number', label: 'Price' }],
       }
       const stmts = generateDropTable(noSearchSeed)
-      expect(stmts.some(s => s.includes('vector_articles'))).toBe(false)
+      expect(stmts).toContain('DROP TABLE IF EXISTS vector_articles;')
     })
 
     it('returns expected columns for the seed', () => {

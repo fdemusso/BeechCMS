@@ -57,13 +57,13 @@ describe('generateDropTable', () => {
     expect(junctionIdx).toBeLessThan(mainIdx)
   })
 
-  it('omits FTS/draft statements for a minimal seed', () => {
+  it('omits draft statements for a minimal seed, and still drops a leftover search index', () => {
     const minimal: Seed = {
       slug: 'logs', label: 'Logs', displayNameAlias: 'code',
       branches: [{ id: 'br_01', alias: 'code', label: 'Code', type: 'text', policies: { search: false } }],
     }
     const stmts = generateDropTable(minimal)
-    expect(stmts.some(s => s.includes('fts_logs'))).toBe(false)
+    expect(stmts).toContain('DROP TABLE IF EXISTS fts_logs;')
     expect(stmts.some(s => s.includes('_drafts'))).toBe(false)
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS content_logs;')).toBe(true)
   })
@@ -175,12 +175,17 @@ describe('planFtsRebuild', () => {
     expect(backfill).toContain('SELECT id, title, body FROM content_posts')
   })
 
-  it('returns empty for a seed with no searchable branches', () => {
+  it('only drops the index for a seed with no searchable branches', () => {
     const minimal: Seed = {
       slug: 'logs', label: 'Logs', displayNameAlias: 'code',
       branches: [{ id: 'br_01', alias: 'code', label: 'Code', type: 'text', policies: { search: false } }],
     }
-    expect(planFtsRebuild(minimal)).toEqual([])
+    expect(planFtsRebuild(minimal)).toEqual([
+      'DROP TRIGGER IF EXISTS fts_logs_insert;',
+      'DROP TRIGGER IF EXISTS fts_logs_update;',
+      'DROP TRIGGER IF EXISTS fts_logs_delete;',
+      'DROP TABLE IF EXISTS fts_logs;',
+    ])
   })
 })
 
