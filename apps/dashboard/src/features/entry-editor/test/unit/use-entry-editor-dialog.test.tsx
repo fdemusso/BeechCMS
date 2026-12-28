@@ -512,6 +512,20 @@ describe("useEntryEditorDialog", () => {
     })
   })
 
+  it("drops the field errors of the live values when the form switches to the draft", async () => {
+    mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data: { title: "Live" }, status: "published", has_pending_draft: true }) })
+    mocked.update.mockRejectedValueOnce(new ApiError(400, { errors: [{ field: "title", message: "Invalid title" }] }))
+    const hook = renderEditor({ entryId })
+    await waitFor(() => expect(hook.result.current.formData.title).toBe("Live"))
+    await act(async () => hook.result.current.handleSubmit(submitEvent))
+    expect(hook.result.current.fieldErrors).toEqual({ title: "Invalid title" }) // precondition
+
+    hook.rerender({ isDraftContext: true })
+
+    await waitFor(() => expect(hook.result.current.formData.title).toBe("Draft"))
+    expect(hook.result.current.fieldErrors).toEqual({})
+  })
+
   describe("publishing a draft", () => {
     beforeEach(() => {
       mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })

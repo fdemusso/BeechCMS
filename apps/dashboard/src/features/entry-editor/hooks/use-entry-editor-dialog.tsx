@@ -395,6 +395,8 @@ export function useEntryEditorDialog({
     setSlug(form.slug)
     setIsDirty(false)
     setTouchedLocales({})
+    // They describe the values just replaced.
+    setFieldErrors({})
     setLoaded({ opening, entry, draft })
   }
 
@@ -406,7 +408,6 @@ export function useEntryEditorDialog({
       return
     }
     loadServerValues(live.data, draft?.isError ? undefined : draft?.data)
-    setFieldErrors({})
   }
 
   const handleDraftError = (err: unknown) => {
