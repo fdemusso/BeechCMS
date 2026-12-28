@@ -411,19 +411,6 @@ export function useEntryEditorDialog({
     toast.error(err instanceof Error ? err.message : t("content.editor.save.error"))
   }
 
-  const handlePublishDraft = async () => {
-    if (!schemaSlug || !entryId) return
-    setFieldErrors({})
-    try {
-      await publishDraft({ slug: schemaSlug, id: entryId })
-      toast.success(t("content.editor.draftPublish.success"))
-      hasJustSavedRef.current = true
-      goBack()
-    } catch (err) {
-      handleDraftError(err)
-    }
-  }
-
   const handleDiscardDraft = async () => {
     if (!schemaSlug || !entryId) return
     try {
@@ -600,6 +587,31 @@ export function useEntryEditorDialog({
     }
   }
 
+  /** Writes the form to the entry's draft, without the envelope a draft does not hold. */
+  const writeDraft = async (id: string) => {
+    const draftPayload = { ...buildPayload() }
+    delete draftPayload.slug
+    delete draftPayload.status
+    await saveDraft({ slug: schemaSlug, id, data: draftPayload })
+    setIsDirty(false)
+  }
+
+  const handlePublishDraft = async () => {
+    if (!schemaSlug || !entryId) return
+    // Publishing takes the stored draft: what is only in the form has to be saved to it first.
+    if (isDirty && hasInvalidJson()) return
+    setFieldErrors({})
+    try {
+      if (isDirty) await writeDraft(entryId)
+      await publishDraft({ slug: schemaSlug, id: entryId })
+      toast.success(t("content.editor.draftPublish.success"))
+      hasJustSavedRef.current = true
+      goBack()
+    } catch (err) {
+      handleDraftError(err)
+    }
+  }
+
   const handleSaveDraftOnly = async () => {
     if (!schemaSlug || !entryId || !seed) return
 
@@ -607,13 +619,8 @@ export function useEntryEditorDialog({
 
     setFieldErrors({})
     try {
-      const fullPayload = buildPayload()
-      const draftPayload = { ...fullPayload }
-      delete draftPayload.slug
-      delete draftPayload.status
-      await saveDraft({ slug: schemaSlug, id: entryId, data: draftPayload })
+      await writeDraft(entryId)
       toast.success(t("content.editor.draftSave.success"))
-      setIsDirty(false)
       hasJustSavedRef.current = true
       goBack()
     } catch (err) {

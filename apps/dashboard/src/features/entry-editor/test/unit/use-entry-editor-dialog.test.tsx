@@ -410,6 +410,44 @@ describe("useEntryEditorDialog", () => {
     })
   })
 
+  describe("publishing a draft", () => {
+    beforeEach(() => {
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+      mocked.publish.mockResolvedValue({ json: async () => ({ success: true }) })
+    })
+
+    it("saves unsaved edits to the draft before publishing it", async () => {
+      const { result } = await editor()
+      act(() => result.current.handleInputChange("title", "Typed"))
+
+      await act(async () => result.current.handlePublishDraft())
+
+      expect(mocked.draftPut).toHaveBeenCalledWith(expect.objectContaining({ json: expect.objectContaining({ title: "Typed" }) }))
+      expect(mocked.publish.mock.invocationCallOrder[0]).toBeGreaterThan(mocked.draftPut.mock.invocationCallOrder[0])
+    })
+
+    it("publishes nothing when the unsaved edits cannot be saved", async () => {
+      mocked.draftPut.mockRejectedValueOnce(new ApiError(400, { errors: [{ field: "title", message: "Invalid title" }] }))
+      const { result } = await editor()
+      act(() => result.current.handleInputChange("title", "Typed"))
+
+      await act(async () => result.current.handlePublishDraft())
+
+      expect(mocked.publish).not.toHaveBeenCalled()
+      expect(result.current.fieldErrors.title).toBe("Invalid title")
+      expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it("publishes an untouched draft without writing it again", async () => {
+      const { result } = await editor()
+
+      await act(async () => result.current.handlePublishDraft())
+
+      expect(mocked.publish).toHaveBeenCalledOnce()
+      expect(mocked.draftPut).not.toHaveBeenCalled()
+    })
+  })
+
   describe("with a localized alt on the cover group", () => {
     const localizedSeeds = CANONICAL_SEEDS.map((seed) => ({
       ...seed,
