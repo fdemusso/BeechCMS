@@ -7,9 +7,12 @@ import { seedTableNames, type ISchemaMutator, type Seed, type SeedPhysicalState 
 /** Reads what the database holds for `seed`: the input of every DDL plan on a seed that already exists. */
 export async function readSeedState(schemaMutator: ISchemaMutator, seed: Seed): Promise<SeedPhysicalState> {
   const tables = new Map<string, Set<string>>()
+  const indexes: SeedPhysicalState['indexes'][number][] = []
   for (const table of seedTableNames(seed)) {
     const columns = await schemaMutator.getColumns(table)
-    if (columns) tables.set(table, columns)
+    if (!columns) continue
+    tables.set(table, columns)
+    for (const index of await schemaMutator.getIndexes(table)) indexes.push({ ...index, table })
   }
-  return { tables }
+  return { tables, indexes }
 }

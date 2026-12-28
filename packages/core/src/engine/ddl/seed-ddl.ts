@@ -21,12 +21,17 @@ import {
   isUniqueBranch,
   indexableSearchBranches,
   generateDropFts,
+  generateDropIndexesOn,
+  generateFreeIndexNames,
+  generateRenameColumn,
+  hasBlindIndex,
+  junctionTableName,
   draftTableName,
   ftsTableName,
   tableName,
 } from './ddl.js'
 import type { SeedPhysicalState } from './physical-state.js'
-import { generateRevisionTable, generateRevisionTriggers } from './revision-ddl.js'
+import { generateJunctionRevisionTriggerDrops, generateRevisionTable, generateRevisionTriggers } from './revision-ddl.js'
 import { generateMediaReferenceTables, generateMediaReferenceTriggers } from './media-reference-ddl.js'
 
 /**
@@ -54,6 +59,70 @@ export function planCreateSeed(seed: Seed): string[] {
   // Last: the triggers name the content table and every junction table.
   stmts.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
   return stmts
+}
+
+/**
+ * The revision triggers of a junction table are named after the alias. Before a table gets them, the names are
+ * freed: a table renamed away from the alias may still hold them, and `IF NOT EXISTS` would skip the new ones.
+ */
+function freeJunctionTriggerNames(seed: Seed, alias: string): string[] {
+  return generateJunctionRevisionTriggerDrops(junctionTableName(seed.slug, alias))
+}
+
+/**
+ * Everything a field rename needs: {@link generateRenameColumn} and, for a multi-relation, the triggers of the
+ * renamed junction table under its new name. Destructive: run through `ISchemaMutator.execDestructive`.
+ */
+export function planRenameBranch(seed: Seed, from: string, to: string, state: SeedPhysicalState): string[] {
+  const statements = generateRenameColumn(seed, from, to, state)
+  const branch = seed.branches.find(b => b.alias === from)
+  if (!branch || !isMultiRelation(branch)) return statements
+  const renamed: Seed = { ...seed, branches: [{ ...branch, alias: to }] }
+  return [
+    ...statements,
+    ...freeJunctionTriggerNames(seed, from),
+    ...freeJunctionTriggerNames(seed, to),
+    generateRevisionTable(),
+    ...generateRevisionTriggers(renamed),
+  ]
+}
+
+/**
+ * An earlier version renamed an encrypted field and left its blind index under the old alias, so every later
+ * write failed. The rows still hold the right hashes: the column is renamed to follow the field.
+ *
+ * Such a column still carries an index while the column it was made for is gone. A field was renamed only if
+ * the stored definition already asked for a blind index: one that is becoming encrypted now has no hashes.
+ */
+function findLeftBehindBlindIndexes(seed: Seed, state: SeedPhysicalState, previous?: Seed | null): [string, string][] {
+  const table = tableName(seed)
+  const columns = [...(state.tables.get(table) ?? [])]
+  const present = new Set(columns)
+  const wasEncrypted = new Set(previous?.branches.filter(hasBlindIndex).map(b => b.alias))
+  const defined = new Set(seed.branches.map(b => b.alias))
+
+  const waiting = seed.branches
+    .filter(b => !isMultiRelation(b) && hasBlindIndex(b) && wasEncrypted.has(b.alias))
+    .map(b => b.alias)
+    .filter(alias => present.has(alias) && !present.has(`${alias}_bidx`))
+  const leftBehind = columns.filter(column =>
+    column.endsWith('_bidx')
+    && !defined.has(column)
+    && !present.has(column.slice(0, -'_bidx'.length))
+    && state.indexes.some(index => index.table === table && index.columns.includes(column)),
+  )
+
+  // The engine creates the blind index right after its field; a rename keeps both in place.
+  const pairs = waiting.flatMap((alias): [string, string][] => {
+    const next = columns[columns.indexOf(alias) + 1]
+    return next && leftBehind.includes(next) ? [[next, `${alias}_bidx`]] : []
+  })
+  const unpairedColumns = leftBehind.filter(column => !pairs.some(([from]) => from === column))
+  const unpairedAliases = waiting.filter(alias => !pairs.some(([, to]) => to === `${alias}_bidx`))
+  if (unpairedColumns.length === 1 && unpairedAliases.length === 1) {
+    pairs.push([unpairedColumns[0]!, `${unpairedAliases[0]}_bidx`])
+  }
+  return pairs
 }
 
 export interface ExtendPlan {
@@ -84,11 +153,32 @@ function isFtsOutdated(seed: Seed, state: SeedPhysicalState): boolean {
  */
 export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: Seed | null): ExtendPlan {
   const statements: string[] = []
-  const existingColumns = state.tables.get(tableName(seed)) ?? new Set<string>()
-  const existingDraftColumns = state.tables.get(draftTableName(seed))
+  const existingColumns = new Set(state.tables.get(tableName(seed)))
+  const existingDraftColumns = state.tables.has(draftTableName(seed))
+    ? new Set(state.tables.get(draftTableName(seed)))
+    : undefined
+
+  for (const [column, target] of findLeftBehindBlindIndexes(seed, state, previous)) {
+    statements.push(
+      ...generateDropIndexesOn(seed, [column], state),
+      `ALTER TABLE ${tableName(seed)} RENAME COLUMN ${column} TO ${target};`,
+    )
+    existingColumns.add(target)
+    if (existingDraftColumns?.has(column) && !existingDraftColumns.has(target)) {
+      statements.push(`ALTER TABLE ${draftTableName(seed)} RENAME COLUMN ${column} TO ${target};`)
+      existingDraftColumns.add(target)
+    }
+  }
+  statements.push(...generateFreeIndexNames(seed, state))
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) {
+      const parentIndex = `idx_${junctionTableName(seed.slug, branch.alias)}_parent`
+      const table = junctionTableName(seed.slug, branch.alias)
+      // A junction table without its own index is new, or lost its names to a rename.
+      if (!state.indexes.some(index => index.table === table && index.name === parentIndex)) {
+        statements.push(...freeJunctionTriggerNames(seed, branch.alias))
+      }
       // junction table is CREATE IF NOT EXISTS — safe to re-emit
       statements.push(generateJunctionTable(seed, branch), ...generateJunctionIndexes(seed, branch))
       const dj = generateJunctionDraftTable(seed, branch)

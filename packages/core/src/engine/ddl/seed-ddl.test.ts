@@ -11,7 +11,7 @@ function stateOf(seed: Seed, columns: string[], draftColumns?: string[], ftsColu
   const tables = new Map([[`content_${seed.slug}`, new Set(columns)]])
   if (draftColumns) tables.set(`content_${seed.slug}_drafts`, new Set(draftColumns))
   if (ftsColumns) tables.set(`fts_${seed.slug}`, new Set(ftsColumns))
-  return { tables }
+  return { tables, indexes: [] }
 }
 
 const fullSeed: Seed = {

@@ -9,9 +9,8 @@ import {
   fieldConstraintIssues,
   generateDropColumn,
   generateDropOrphanColumn,
-  draftTableName,
   tableName,
-  generateRenameColumn,
+  planRenameBranch,
   generateRetypeColumn,
   generateRetypeIncompatibleCount,
   planFtsRebuild,
@@ -19,6 +18,7 @@ import {
 } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { zodJson } from '../../shared/utils/zod-json'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
 import type { Env, Variables } from '../../types'
 import {
   rejectInvalidBody,
@@ -122,7 +122,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
    * @remarks
    * Irreversible destructive operation.
    * - Requires body `{ confirm: "<slug>.<alias>" }`.
-   * - Generates and applies destructive DDL (`generateDropColumn`).
+   * - Generates destructive DDL (`generateDropColumn`) from what the database holds for the seed.
    * - Updates the seed definition in `SeedRepository` and bumps the registry version.
    *
    * @route DELETE /api/seeds/:slug/branches/:branchId
@@ -161,7 +161,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       branches: existing.definition.branches.filter((b: Branch) => b.id !== branchId),
     }
 
-    const stmts = generateDropColumn(existing.definition, branch.alias)
+    const state = await readSeedState(context.get('schemaMutator'), existing.definition)
+    const stmts = generateDropColumn(existing.definition, branch.alias, state)
     const error = await applyDestructiveSeedDef(context, slug, updatedDef, stmts, { op: 'drop-branch', branchId, alias: branch.alias })
     if (error) return error
 
@@ -204,8 +205,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     const confirmErr = requireConfirm(context, `${slug}.${column}`, context.req.valid('json'))
     if (confirmErr) return confirmErr
 
-    const draftColumns = definition.allowDrafts ? await mutator.getColumns(draftTableName(definition)) : null
-    const stmts = generateDropOrphanColumn(definition, column, draftColumns?.has(column) === true)
+    const stmts = generateDropOrphanColumn(definition, column, await readSeedState(mutator, definition))
     const error = await applyDestructiveSeedDef(context, slug, definition, stmts, { op: 'drop-orphan', alias: column })
     if (error) return error
 
@@ -256,7 +256,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       ),
     }
 
-    const renameStmts = generateRenameColumn(existing.definition, branch.alias, newAlias)
+    const state = await readSeedState(context.get('schemaMutator'), existing.definition)
+    const renameStmts = planRenameBranch(existing.definition, branch.alias, newAlias, state)
     const ftsStmts = planFtsRebuild(renamedDef)
   
     const error = await applyDestructiveSeedDef(context, slug, renamedDef, [...renameStmts, ...ftsStmts], { op: 'rename-branch', branchId, from: branch.alias, to: newAlias })
@@ -353,7 +354,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       })
     }
 
-    const incompatible = await context.get('schemaMutator').sumCounts(generateRetypeIncompatibleCount(existing.definition, retypedBranch))
+    const state = await readSeedState(context.get('schemaMutator'), existing.definition)
+    const incompatible = await context.get('schemaMutator').sumCounts(generateRetypeIncompatibleCount(existing.definition, retypedBranch, state))
     if (incompatible > 0) {
       return publicProblem(context, {
         type: 'retype-data-incompatible',
@@ -367,7 +369,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       branches: existing.definition.branches.map((b: Branch) => b.id === branchId ? retypedBranch : b),
     }
 
-    const retypeStmts = generateRetypeColumn(existing.definition, retypedBranch)
+    const retypeStmts = generateRetypeColumn(existing.definition, retypedBranch, state)
     const ftsStmts = planFtsRebuild(retypedDef)
 
     const error = await applyDestructiveSeedDef(context, slug, retypedDef, [...retypeStmts, ...ftsStmts], { op: 'retype-branch', branchId, from: branch.type, to: newType })

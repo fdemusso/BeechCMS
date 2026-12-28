@@ -18,6 +18,19 @@ export class D1SchemaMutator implements ISchemaMutator {
     return new Set(rows.map(r => r.name))
   }
 
+  async getIndexes(table: string): Promise<{ name: string; columns: string[] }[]> {
+    D1SchemaMutator.assertIdentifier(table)
+    const list = await this.db.prepare(`PRAGMA index_list(${table})`).all<{ name: string; origin: string }>()
+    const indexes: { name: string; columns: string[] }[] = []
+    // 'c' is CREATE INDEX: the indexes behind a PRIMARY KEY or UNIQUE constraint cannot be dropped.
+    for (const { name } of (list.results ?? []).filter(row => row.origin === 'c')) {
+      // An index name is not a plain identifier (`uq_{slug}:{alias}`), so it is quoted rather than rejected.
+      const info = await this.db.prepare(`PRAGMA index_info("${name.replaceAll('"', '""')}")`).all<{ name: string | null }>()
+      indexes.push({ name, columns: (info.results ?? []).flatMap(column => column.name ?? []) })
+    }
+    return indexes
+  }
+
   async execDdl(statements: string[]): Promise<void> {
     if (statements.length === 0) return
     // D1 batch is atomic per call; if one statement fails, the rest roll back.

@@ -33,6 +33,7 @@ describe('seeds slice — schema evolution (real D1)', () => {
     harness = await createTestHarness({
       db: env.DB,
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
+      env: { PRIVACY_MASTER_KEY: 'test-master-key-32-chars-minimum-1234567890' },
     })
     admin = await harness.asUser('admin')
   })
@@ -144,6 +145,205 @@ describe('seeds slice — schema evolution (real D1)', () => {
       }))
 
       expect(await matches(slug, 'heron')).toBe(1)
+    })
+  })
+
+  async function branchId(slug: string, alias: string) {
+    return (await definitionOf(slug)).branches.find(b => b.alias === alias)!.id
+  }
+
+  async function renameBranch(slug: string, from: string, to: string) {
+    const response = await admin.patch(`/api/seeds/${slug}/branches/${await branchId(slug, from)}/rename`, { newAlias: to, confirm: `${slug}.${from}` })
+    expect(response.status, await response.clone().text()).toBe(200)
+  }
+
+  async function dropBranch(slug: string, alias: string) {
+    return admin.delete(`/api/seeds/${slug}/branches/${await branchId(slug, alias)}`, {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ confirm: `${slug}.${alias}` }),
+    })
+  }
+
+  async function dropOrphan(slug: string, column: string) {
+    return admin.delete(`/api/seeds/${slug}/orphans/${column}`, {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ confirm: `${slug}.${column}` }),
+    })
+  }
+
+  async function indexes(table: string) {
+    const rows = await harness.db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL ORDER BY name`)
+      .bind(table)
+      .all<{ name: string }>()
+    return rows.results.map(row => row.name)
+  }
+
+  async function triggers(table: string) {
+    const rows = await harness.db
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ? ORDER BY name`)
+      .bind(table)
+      .all<{ name: string }>()
+    return rows.results.map(row => row.name)
+  }
+
+  async function values(table: string, column: string) {
+    const rows = await harness.db.prepare(`SELECT ${column} AS value FROM ${table} ORDER BY ${column}`).all<{ value: unknown }>()
+    return rows.results.map(row => row.value)
+  }
+
+  const encrypted = (alias: string, policies: Record<string, unknown> = {}) => ({
+    alias, label: alias, type: 'text', policies: { classification: 'confidential', ...policies },
+  })
+
+  describe('renamed fields', () => {
+    it('keeps the blind index with an encrypted field, so writes, updates and uniqueness still work', async () => {
+      const slug = uniqueSlug('ren_enc')
+      await createSeed(slug, [title, encrypted('email', { unique: true })], { allowDrafts: true })
+      await createEntry(slug, { title: 'first', email: 'a@example.com' })
+      const hashes = await values(`content_${slug}`, 'email_bidx')
+
+      await renameBranch(slug, 'email', 'mail')
+      await updateSeed(slug, definition => definition)
+
+      expect(await columns(`content_${slug}`)).not.toContain('email_bidx')
+      expect(await columns(`content_${slug}_drafts`)).toContain('mail_bidx')
+      expect(await values(`content_${slug}`, 'mail_bidx')).toEqual(hashes)
+      await createEntry(slug, { title: 'second', mail: 'b@example.com' })
+      const duplicate = await admin.post(`/api/content/${slug}`, { title: 'third', mail: 'a@example.com' })
+      expect(duplicate.status).toBe(409)
+    })
+
+    it('moves the value index to the new name, and the field can then be retyped and dropped', async () => {
+      const slug = uniqueSlug('ren_idx')
+      await createSeed(slug, [title, { alias: 'price', label: 'Price', type: 'number' }])
+
+      await renameBranch(slug, 'price', 'cost')
+      const renamed = await indexes(`content_${slug}`)
+      const retype = await admin.patch(`/api/seeds/${slug}/branches/${await branchId(slug, 'cost')}/retype`, { newType: 'text', confirm: `${slug}.cost` })
+      const drop = await dropBranch(slug, 'cost')
+
+      expect(renamed).toContain(`idx_${slug}_cost`)
+      expect(renamed).not.toContain(`idx_${slug}_price`)
+      expect(retype.status, await retype.clone().text()).toBe(200)
+      expect(drop.status, await drop.clone().text()).toBe(200)
+      expect(await columns(`content_${slug}`)).not.toContain('cost')
+    })
+
+    it('leaves an index added by hand in place', async () => {
+      const slug = uniqueSlug('ren_custom')
+      await createSeed(slug, [title, { alias: 'price', label: 'Price', type: 'number' }])
+      await harness.db.prepare(`CREATE INDEX custom_${slug} ON content_${slug}(status, price)`).run()
+
+      await renameBranch(slug, 'price', 'cost')
+
+      expect(await indexes(`content_${slug}`)).toContain(`custom_${slug}`)
+    })
+
+    it('frees the index and trigger names of a renamed multi-relation for the next field that takes the alias', async () => {
+      const target = uniqueSlug('ren_target')
+      const slug = uniqueSlug('ren_rel')
+      const relation = (alias: string) => ({ alias, label: alias, type: 'relation', targetSeed: target, multiple: true })
+      await createSeed(target, [title])
+      await createSeed(slug, [title, relation('tags')], { allowDrafts: true })
+
+      await renameBranch(slug, 'tags', 'topics')
+      await updateSeed(slug, definition => ({ ...definition, branches: [...definition.branches, relation('tags')] }))
+
+      for (const alias of ['tags', 'topics']) {
+        const table = `rel_${slug}_${alias}`
+        expect(await indexes(table)).toEqual([`idx_${table}_parent`, `idx_${table}_target`])
+        expect(await triggers(table)).toEqual([`rev_${table}_delete`, `rev_${table}_insert`, `rev_${table}_update`])
+      }
+    })
+  })
+
+  describe('dropping a field whose policies changed', () => {
+    it.each([
+      ['filtering was turned off', { filter: false }],
+      ['search and filtering were turned off', { filter: false, search: false }],
+      ['the field became unique, then stopped being filterable', { filter: false, unique: true }],
+    ])('drops the field once %s', async (_name, policies) => {
+      const slug = uniqueSlug('drop_policy')
+      await createSeed(slug, [title, { alias: 'notes', label: 'Notes', type: 'text' }])
+      await updateSeed(slug, definition => ({
+        ...definition,
+        branches: definition.branches.map(b => (b.alias === 'notes' ? { ...b, policies } : b)),
+      }))
+
+      const response = await dropBranch(slug, 'notes')
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await columns(`content_${slug}`)).not.toContain('notes')
+    })
+
+    it('drops the blind index column together with an encrypted field', async () => {
+      const slug = uniqueSlug('drop_enc')
+      await createSeed(slug, [title, encrypted('secret')], { allowDrafts: true })
+
+      const response = await dropBranch(slug, 'secret')
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await columns(`content_${slug}`)).not.toContain('secret_bidx')
+      expect(await columns(`content_${slug}_drafts`)).not.toContain('secret_bidx')
+    })
+
+    it('drops an orphan column that an earlier update left behind with its indexes', async () => {
+      const slug = uniqueSlug('drop_orphan')
+      await createSeed(slug, [title, { alias: 'notes', label: 'Notes', type: 'text' }])
+      // The index an earlier version left under the old alias of a renamed field.
+      await harness.db.prepare(`CREATE INDEX idx_${slug}_memo ON content_${slug}(notes)`).run()
+      await updateSeed(slug, definition => ({ ...definition, branches: definition.branches.filter(b => b.alias !== 'notes') }))
+
+      const response = await dropOrphan(slug, 'notes')
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await columns(`content_${slug}`)).not.toContain('notes')
+    })
+  })
+
+  describe('a database damaged by an earlier rename', () => {
+    /** What a rename used to leave behind: the column and the definition carry the new alias, nothing else does. */
+    async function renameColumnOnly(slug: string, from: string, to: string) {
+      const definition = await definitionOf(slug)
+      const renamed = { ...definition, branches: definition.branches.map(b => (b.alias === from ? { ...b, alias: to } : b)) }
+      await harness.db.prepare(`ALTER TABLE content_${slug} RENAME COLUMN ${from} TO ${to}`).run()
+      if (definition.allowDrafts) await harness.db.prepare(`ALTER TABLE content_${slug}_drafts RENAME COLUMN ${from} TO ${to}`).run()
+      await harness.db.prepare('UPDATE seeds SET definition = ? WHERE slug = ?').bind(JSON.stringify(renamed), slug).run()
+      __resetSeedRegistryCache()
+    }
+
+    it('gives each encrypted field its hashes back on the next update', async () => {
+      const slug = uniqueSlug('damaged_enc')
+      await createSeed(slug, [title, encrypted('email'), encrypted('phone', { unique: true })], { allowDrafts: true })
+      await createEntry(slug, { title: 'first', email: 'a@example.com', phone: '123' })
+      const emails = await values(`content_${slug}`, 'email_bidx')
+      const phones = await values(`content_${slug}`, 'phone_bidx')
+      await renameColumnOnly(slug, 'email', 'mail')
+      await renameColumnOnly(slug, 'phone', 'mobile')
+
+      await updateSeed(slug, definition => definition)
+
+      expect(await values(`content_${slug}`, 'mail_bidx')).toEqual(emails)
+      expect(await values(`content_${slug}`, 'mobile_bidx')).toEqual(phones)
+      expect(await columns(`content_${slug}`)).not.toContain('email_bidx')
+      expect(await columns(`content_${slug}_drafts`)).toEqual(expect.arrayContaining(['mail_bidx', 'mobile_bidx']))
+      await createEntry(slug, { title: 'second', mail: 'b@example.com', mobile: '456' })
+    })
+
+    it('gives a new field the index a renamed one still holds under its alias', async () => {
+      const slug = uniqueSlug('damaged_idx')
+      await createSeed(slug, [title, { alias: 'price', label: 'Price', type: 'number' }])
+      await renameColumnOnly(slug, 'price', 'cost')
+
+      await updateSeed(slug, definition => ({
+        ...definition,
+        branches: [...definition.branches, { id: 'br_90', alias: 'price', label: 'Price', type: 'number' }],
+      }))
+
+      const rows = await harness.db.prepare(`PRAGMA index_info(idx_${slug}_price)`).all<{ name: string }>()
+      expect(rows.results.map(row => row.name)).toEqual(['price'])
+      expect(await indexes(`content_${slug}`)).toContain(`idx_${slug}_cost`)
     })
   })
 })
