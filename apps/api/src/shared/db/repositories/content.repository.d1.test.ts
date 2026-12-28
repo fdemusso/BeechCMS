@@ -1195,6 +1195,21 @@ describe('D1ContentRepository', () => {
       expect(bindMock).toHaveBeenCalledWith('New title', 'New body', 'e1')
     })
 
+    // The bulk route refuses protected fields, so only the statement can show that the rule holds here too.
+    it('sets the blind index to NULL when it clears an encrypted field', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [{ id: 'br_01', alias: 'email', type: 'text', policies: { classification: 'confidential' } }],
+      } as unknown as Seed
+      const { db, batchMock, prepareMock } = makeMockDb()
+      batchMock.mockResolvedValue([{ meta: { changes: 1 } }])
+
+      const result = await new D1ContentRepository(db).bulkUpdate(seed, ['e1'], { email: { kind: 'set', value: null } })
+
+      expect(result.updated).toBe(1)
+      expect(prepareMock).toHaveBeenCalledWith(expect.stringContaining('email = ?, email_bidx = ?'))
+    })
+
     it('applies array_replace, array_add and array_remove junction updates', async () => {
       const { db, batchMock } = makeMockDb()
       batchMock.mockResolvedValue([{ meta: { changes: 1 } }])

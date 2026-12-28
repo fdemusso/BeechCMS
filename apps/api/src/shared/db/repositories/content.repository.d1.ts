@@ -654,9 +654,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       updateClauses.push(`${branch.alias} = ?`)
       queryBindings.push(value)
 
-      if (hasBlindIndex(branch) && bidx !== undefined) {
+      // A cleared value has no index: leaving the old one would keep matching, and reserving, it.
+      if (hasBlindIndex(branch)) {
         updateClauses.push(`${branch.alias}_bidx = ?`)
-        queryBindings.push(bidx)
+        queryBindings.push(bidx ?? null)
       }
     }
 
@@ -878,9 +879,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         const protectedResult = branch ? await this.serializeAndProtect(branch, update.value) : { value: update.value as string }
         setClauses.push(`${alias} = ?`)
         setBindings.push(protectedResult.value)
-        if (branch && hasBlindIndex(branch) && protectedResult.bidx !== undefined) {
+        if (branch && hasBlindIndex(branch)) {
           setClauses.push(`${alias}_bidx = ?`)
-          setBindings.push(protectedResult.bidx)
+          setBindings.push(protectedResult.bidx ?? null)
         }
       } else {
         stmts.push(...this.getBulkArrayUpdateStmts(seed, tableName, id, alias, update))
@@ -1626,6 +1627,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         if (touchedSet.has(branch.alias) || draftRow[branch.alias] !== null) {
           updateClauses.push(`${branch.alias} = ?`)
           queryBindings.push(draftRow[branch.alias])
+          // The draft already holds the stored form, so the columns are copied as they are:
+          // the value and its blind index together.
+          if (hasBlindIndex(branch)) {
+            updateClauses.push(`${branch.alias}_bidx = ?`)
+            queryBindings.push(draftRow[`${branch.alias}_bidx`] ?? null)
+          }
         }
       }
 

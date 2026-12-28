@@ -107,6 +107,41 @@ describe('content slice — encrypted fields (real D1)', () => {
     })
   })
 
+  describe('the blind index', () => {
+    let id: string
+
+    beforeEach(async () => {
+      id = await createContact({ title: 'Ada', email: 'old@example.com' })
+    })
+
+    it('follows a published draft: filters match the new value and no longer the old one', async () => {
+      expect((await admin.put(`/api/content/sealed_contacts/${id}/draft`, { email: 'new@example.com' })).status).toBe(200) // precondition
+
+      const response = await admin.post(`/api/content/sealed_contacts/${id}/draft/publish`)
+
+      expect(response.status).toBe(200)
+      expect(await idsMatching('email', 'text', 'eq', 'new@example.com')).toEqual([id])
+      expect(await idsMatching('email', 'text', 'eq', 'old@example.com')).toEqual([])
+    })
+
+    it('is removed when a publish clears the value', async () => {
+      expect((await admin.put(`/api/content/sealed_contacts/${id}/draft`, { email: null })).status).toBe(200) // precondition
+
+      const response = await admin.post(`/api/content/sealed_contacts/${id}/draft/publish`)
+
+      expect(response.status).toBe(200)
+      expect(await storedRow(id)).toEqual({ email: null, email_bidx: null })
+    })
+
+    it('is removed when an update clears the value, which another entry can then take', async () => {
+      const response = await admin.put(`/api/content/sealed_contacts/${id}`, { email: null })
+
+      expect(response.status).toBe(200)
+      expect(await storedRow(id)).toEqual({ email: null, email_bidx: null })
+      await createContact({ title: 'Grace', email: 'old@example.com' })
+    })
+  })
+
   describe('an entry whose column cannot be decrypted', () => {
     async function createUnreadable(): Promise<string> {
       const id = await createContact({ title: 'Lost key', email: 'ada@example.com' })
