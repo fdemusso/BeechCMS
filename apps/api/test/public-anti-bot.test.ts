@@ -2,8 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { generateTimeTrapToken, type IAntivirusProvider, type INotificationService } from '@beechcms/core'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { generateTimeTrapToken } from '@beechcms/core'
 import { createBeechApp } from '../src/factory'
 import { StaticAutomationRepository } from './mocks/static-automation.repository'
 import { StaticContentRepository } from './mocks/static-content.repository'
@@ -19,8 +19,6 @@ describe('Public Form Security & Anti-Bot Defense', () => {
   let app: ReturnType<typeof createBeechApp>
   let repo: StaticContentRepository
   let timeTrapRepo: StaticTimeTrapTokenRepository
-  let mockAntivirus: IAntivirusProvider
-  let mockNotificationService: INotificationService
   const SECRET = 'test-time-trap-secret-key-1234567890'
 
   beforeEach(() => {
@@ -28,11 +26,6 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     const idempotencyRepo = new StaticIdempotencyRepository()
     const automationRepo = new StaticAutomationRepository()
     timeTrapRepo = new StaticTimeTrapTokenRepository()
-
-    mockAntivirus = {
-      name: 'mock-av',
-      scan: vi.fn().mockResolvedValue({ status: 'clean', provider: 'mock-av' }),
-    }
 
     app = createBeechApp({
       authProviders: { clock },
@@ -346,67 +339,4 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
   })
 
-  describe('Magic Bytes Attachment Verification', () => {
-    it('rejects attachment whose binary signature does not match declared MIME', async () => {
-      const t0 = clock.nowSeconds() - 2
-      const token = await generateTimeTrapToken(SECRET, clock, t0)
-
-      // PDF header (%PDF-) declared as image/png
-      const fakePngBase64 = btoa('%PDF-1.5 fake content')
-
-      const res = await app.request('/api/v1/public/posts/add', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          data: { title: 'Spoofed File Post' },
-          _timeTrapToken: token,
-          attachments: [
-            {
-              filename: 'evil.png',
-              mimeType: 'image/png',
-              data: fakePngBase64,
-            },
-          ],
-        }),
-      }, { ...TEST_ENV, PUBLIC_TIME_TRAP_SECRET: SECRET })
-
-      expect(res.status).toBe(400)
-      const body = await res.json<{ type: string; detail: string }>()
-      expect(body.type).toContain('invalid-file-signature')
-      expect(body.detail).toContain('Signature mismatch')
-    })
-
-    it('accepts attachment with authentic PNG magic bytes', async () => {
-      const t0 = clock.nowSeconds() - 2
-      const token = await generateTimeTrapToken(SECRET, clock, t0)
-
-      // Real PNG magic bytes: 0x89 0x50 0x4E 0x47 0x0D 0x0A 0x1A 0x0A
-      const pngBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
-      let binaryStr = ''
-      for (let i = 0; i < pngBytes.length; i++) binaryStr += String.fromCharCode(pngBytes[i])
-      const validPngBase64 = btoa(binaryStr)
-
-      const res = await app.request('/api/v1/public/posts/add', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          data: { title: 'Valid Image Post' },
-          _timeTrapToken: token,
-          attachments: [
-            {
-              filename: 'valid.png',
-              mimeType: 'image/png',
-              data: validPngBase64,
-            },
-          ],
-        }),
-      }, { ...TEST_ENV, PUBLIC_TIME_TRAP_SECRET: SECRET })
-
-      expect(res.status).toBe(201)
-    })
-  })
 })

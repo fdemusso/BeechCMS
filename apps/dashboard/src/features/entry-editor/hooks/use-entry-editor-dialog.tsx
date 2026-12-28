@@ -10,7 +10,8 @@ import { useNavigate, useBlocker } from "react-router-dom"
 import { toast } from "sonner"
 import { isApiError } from "@/lib/http/api-error"
 import {
-  slugify,
+  deriveEntrySlug,
+  resolveLocalizedFields,
   generateDefaultLayout,
   carriesLocalizedContent,
   hasLocalizedSubFields,
@@ -51,6 +52,16 @@ import {
 } from "../lib/localized-form"
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
+import { omitUntouchedMaskedFields } from "../lib/masked-fields"
+import {
+  formFromServer,
+  isFormOpen,
+  newFormStep,
+  resolveDraft,
+  shouldLoadServerValues,
+  type LoadedForm,
+  type ServerEntry,
+} from "../lib/form-sync"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -103,16 +114,6 @@ function createInitialFormData(branches: EditorBranch[]): Record<string, unknown
     }
   }
   return initial
-}
-
-function deriveAutoSlugText(rawValue: unknown): string {
-  if (typeof rawValue === "string") {
-    return rawValue
-  }
-  if (typeof rawValue === "number" || typeof rawValue === "boolean") {
-    return String(rawValue)
-  }
-  return ""
 }
 
 export function getInitialStatus(
@@ -213,6 +214,10 @@ export function validateEntryJsonFields(
   return { isValid: true }
 }
 
+function isDraftNotFound(error: unknown): boolean {
+  return contentErrorCode(error) === CONTENT_ERROR_CODES.DRAFT_NOT_FOUND
+}
+
 export function useEntryEditorDialog({
   schemaSlug,
   entryId,
@@ -248,7 +253,13 @@ export function useEntryEditorDialog({
 
   const [showDiscardConfirm, setShowDiscardConfirm] = React.useState(false)
 
-  const { data: draftData, refetch: refetchDraft } = useDraftEntry(
+  const {
+    data: draftData,
+    error: draftError,
+    isPending: isDraftPending,
+    isFetching: isDraftFetching,
+    refetch: refetchDraft,
+  } = useDraftEntry(
     (hasPendingDraftNotice || effectiveDraftContext) ? schemaSlug : undefined,
     (hasPendingDraftNotice || effectiveDraftContext) ? entryId : undefined
   )
@@ -262,7 +273,6 @@ export function useEntryEditorDialog({
     getInitialStatus(defaultValues, isDraftContext)
   )
   const [slug, setSlug] = React.useState<string>("")
-  const [slugTouched, setSlugTouched] = React.useState(false)
   const [isDirty, setIsDirty] = React.useState(false)
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({})
   const [hasRestrictedRefs, setHasRestrictedRefs] = React.useState(false)
@@ -362,20 +372,42 @@ export function useEntryEditorDialog({
     }
   }, [effectiveDraftContext, isDraftContext, isCreate, navigate, onClose])
 
-  const reloadDraft = async () => {
-    const [live, draft] = await Promise.all([refetchEntry(), refetchDraft()])
-    if (live.isError || draft.isError || !live.data) {
+  // A dialog can be opened again while its host keeps it mounted: that is a new form, not the one left behind.
+  const [dialog, setDialog] = React.useState({ open, reopened: 0 })
+  if (dialog.open !== open) setDialog({ open, reopened: dialog.reopened + (open ? 1 : 0) })
+
+  const openingValues = isTemplateMode ? templateMode.values : defaultValues
+  const opening = {
+    reopened: dialog.reopened,
+    schemaSlug,
+    entryId,
+    draftContext: isCreate ? isDraftContext : effectiveDraftContext,
+    values: isCreate ? openingValues : undefined,
+    errors: isCreate ? initialFieldErrors : undefined,
+  }
+  const [loaded, setLoaded] = React.useState<LoadedForm | null>(null)
+
+  const loadServerValues = (entry: ServerEntry, draft: Record<string, unknown> | undefined) => {
+    const form = formFromServer(entry, draft)
+    setFormData(form.values)
+    setOpenedValues(form.values)
+    setStatus(form.status)
+    setSlug(form.slug)
+    setIsDirty(false)
+    setTouchedLocales({})
+    // They describe the values just replaced.
+    setFieldErrors({})
+    setLoaded({ opening, entry, draft })
+  }
+
+  /** Replaces the form, unsaved edits included, with what the server holds now: the save conflicts' way out. */
+  const reload = async () => {
+    const [live, draft] = await Promise.all([refetchEntry(), effectiveDraftContext ? refetchDraft() : undefined])
+    if (!live?.data || live.isError || (draft?.isError && !isDraftNotFound(draft.error))) {
       toast.error(t("content.editor.save.error"))
       return
     }
-    const reloaded = { ...live.data.data, ...draft.data }
-    setFormData(reloaded)
-    setOpenedValues(reloaded)
-    setStatus(live.data.status ?? "draft")
-    setSlug(live.data.slug ?? "")
-    setFieldErrors({})
-    setTouchedLocales({})
-    setIsDirty(false)
+    loadServerValues(live.data, draft?.isError ? undefined : draft?.data)
   }
 
   const handleDraftError = (err: unknown) => {
@@ -397,26 +429,13 @@ export function useEntryEditorDialog({
           label: t(publishConflict ? "content.editor.discardDraft.label" : "content.editor.reload"),
           onClick: () => {
             if (publishConflict) setShowDiscardConfirm(true)
-            else void reloadDraft()
+            else void reload()
           },
         },
       })
       return
     }
     toast.error(err instanceof Error ? err.message : t("content.editor.save.error"))
-  }
-
-  const handlePublishDraft = async () => {
-    if (!schemaSlug || !entryId) return
-    setFieldErrors({})
-    try {
-      await publishDraft({ slug: schemaSlug, id: entryId })
-      toast.success(t("content.editor.draftPublish.success"))
-      hasJustSavedRef.current = true
-      goBack()
-    } catch (err) {
-      handleDraftError(err)
-    }
   }
 
   const handleDiscardDraft = async () => {
@@ -433,98 +452,59 @@ export function useEntryEditorDialog({
     }
   }
 
-  // Sync live data and draft data from queries to local state
-  const [prevEntryData, setPrevEntryData] = React.useState<unknown>(undefined)
-  const [prevDraftData, setPrevDraftData] = React.useState<unknown>(undefined)
-  const [prevEffectiveDraftContext, setPrevEffectiveDraftContext] = React.useState<boolean | undefined>(undefined)
-
-  const hasNewEntryData = entryData !== prevEntryData
-  const hasNewDraftData = draftData !== prevDraftData
-  const hasNewContext = effectiveDraftContext !== prevEffectiveDraftContext
-
-  if (hasNewEntryData || hasNewDraftData || hasNewContext) {
-    if (hasNewEntryData) setPrevEntryData(entryData)
-    if (hasNewDraftData) setPrevDraftData(draftData)
-    if (hasNewContext) setPrevEffectiveDraftContext(effectiveDraftContext)
-
-    if (entryData) {
-      const liveData = entryData.data ?? {}
-      const activeDraft = effectiveDraftContext ? (draftData as Record<string, unknown> | undefined) : undefined
-      const serverValues = activeDraft ? { ...liveData, ...activeDraft } : liveData
-      setFormData(serverValues)
-      setOpenedValues(serverValues)
-      setStatus(entryData.status ?? "draft")
-      setSlug(entryData.slug ?? "")
-      setIsDirty(false)
-      setTouchedLocales({})
-    }
+  const resolvedDraft = resolveDraft({
+    draftContext: effectiveDraftContext,
+    isOpen: isFormOpen(loaded, opening),
+    data: draftData,
+    error: draftError,
+    isNotFound: isDraftNotFound(draftError),
+    isPending: isDraftPending,
+    isFetching: isDraftFetching,
+  })
+  if (
+    entryData &&
+    resolvedDraft.state === "ready" &&
+    shouldLoadServerValues(loaded, { opening, entry: entryData, draft: resolvedDraft.draft }, isDirty)
+  ) {
+    loadServerValues(entryData, resolvedDraft.draft)
   }
 
+  // A failed background refetch keeps the data already read: the error replaces the form only when there is none.
+  const draftLoadError = resolvedDraft.state === "failed" ? resolvedDraft.message : null
   const errorEntry =
-    errorEntryQuery instanceof Error ? errorEntryQuery.message : null
+    !entryData && errorEntryQuery instanceof Error ? errorEntryQuery.message : draftLoadError
+  const isLoadingForm = isLoadingEntry || (!!entryData && resolvedDraft.state === "loading")
 
-  // Initialize form for create mode
-  const [prevSeed, setPrevSeed] = React.useState<unknown>(undefined)
-  const [prevIsCreate, setPrevIsCreate] = React.useState<boolean | undefined>(undefined)
-  const [prevBranches, setPrevBranches] = React.useState<EditorBranch[] | undefined>(undefined)
-  const [prevDefaultValues, setPrevDefaultValues] = React.useState<Record<string, unknown> | undefined>(undefined)
-  const [prevInitialFieldErrors, setPrevInitialFieldErrors] = React.useState<readonly ApiFieldError[] | undefined>(
-    undefined
-  )
-  const [prevIsDraftContext, setPrevIsDraftContext] = React.useState<boolean | undefined>(undefined)
-  const openingValues = isTemplateMode ? templateMode.values : defaultValues
-  // Template values still loading: leave the markers alone so the block runs again once they arrive.
+  // A new entry or template. Template values still loading: the form starts once they arrive.
   const isAwaitingTemplateValues = isTemplateMode && openingValues === undefined
-  if (
-    !isAwaitingTemplateValues &&
-    (seed !== prevSeed ||
-      isCreate !== prevIsCreate ||
-      branches !== prevBranches ||
-      openingValues !== prevDefaultValues ||
-      initialFieldErrors !== prevInitialFieldErrors ||
-      isDraftContext !== prevIsDraftContext)
-  ) {
-    setPrevSeed(seed)
-    setPrevIsCreate(isCreate)
-    setPrevBranches(branches)
-    setPrevDefaultValues(openingValues)
-    setPrevInitialFieldErrors(initialFieldErrors)
-    setPrevIsDraftContext(isDraftContext)
-    if (seed && isCreate && isTemplateMode) {
-      const values = openingValues ?? {}
-      setFormData({ ...createInitialFormData(branches), ...values })
-      setOpenedValues({})
-      setTouchedLocales(touchedLocalesOf(seedBranches, values))
+  const createStep = isCreate && seed && !isAwaitingTemplateValues ? newFormStep(loaded, opening, branches) : "keep"
+  if (createStep === "extend") {
+    setLoaded({ opening, branches })
+    setFormData((prev) => ({ ...createInitialFormData(branches), ...prev }))
+  } else if (createStep === "start") {
+    setLoaded({ opening, branches })
+    setIsDirty(false)
+    const values = openingValues ?? {}
+    setFormData({ ...createInitialFormData(branches), ...values })
+    setOpenedValues({})
+    setTouchedLocales(touchedLocalesOf(seedBranches, values))
+    if (isTemplateMode) {
       setTemplateAliases(new Set(Object.keys(values)))
       setTemplateName(templateMode.name)
       setTemplateNameError(undefined)
       setFieldErrors({})
-    } else if (seed && isCreate) {
-      setFormData({ ...createInitialFormData(branches), ...(defaultValues ?? {}) })
-      setOpenedValues({})
+    } else {
       setStatus(getInitialStatus(defaultValues, isDraftContext))
-      setSlug("")
-      setSlugTouched(false)
-      setTouchedLocales(touchedLocalesOf(seedBranches, defaultValues ?? {}))
       setFieldErrors(foldFieldErrors(initialFieldErrors ?? [], seedBranches))
     }
   }
 
-  // Auto-slug from first text field
-  const firstTextBranch = React.useMemo(() => seedBranches.find((b) => b.type === "text"), [seedBranches])
-  const firstTextAlias = firstTextBranch?.alias
-  const rawFirstTextValue =
-    firstTextAlias && Object.hasOwn(formData, firstTextAlias) ? formData[firstTextAlias] : undefined
-  // Slugs are global, never translated (brief §5): a localized source field feeds the slug from its default locale.
-  const firstTextValue =
-    firstTextBranch && localeConfig && localizedByAlias.has(firstTextBranch.alias)
-      ? localeValue(firstTextBranch, rawFirstTextValue, localeConfig.defaultLocale, localeConfig)
-      : rawFirstTextValue
-
-  React.useEffect(() => {
-    if (!isCreate || slugTouched || firstTextAlias == null) return
-    setSlug(slugify(deriveAutoSlugText(firstTextValue)))
-  }, [isCreate, slugTouched, firstTextAlias, firstTextValue])
+  // The form has no slug field: a new entry gets its slug from the values typed so far. Slugs are global, never
+  // translated (brief §5), so a localized source feeds it from its default locale.
+  const autoSlug = React.useMemo(() => {
+    if (!seed || !isCreate) return ""
+    return deriveEntrySlug(seed, localeConfig ? resolveLocalizedFields(seed, formData, localeConfig) : formData)
+  }, [seed, isCreate, formData, localeConfig])
 
   const handleDelete = async () => {
     if (!schemaSlug || !entryId) return
@@ -538,11 +518,11 @@ export function useEntryEditorDialog({
    * Non-localized branches keep today's payload rules; localized ones send only the touched locales, and localized
    * sub-fields only the changed ones (patch semantics).
    */
-  const buildPayload = (): Record<string, unknown> => {
+  const buildFormPayload = (): Record<string, unknown> => {
     const payload = prepareSubmissionPayload({
       branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
       formData,
-      slug,
+      slug: isCreate ? autoSlug : slug,
       status,
     })
     if (!localeConfig) return payload
@@ -551,6 +531,11 @@ export function useEntryEditorDialog({
       payload[branch.alias] = buildCompositePatch(branch, payload[branch.alias], openedValues[branch.alias], localeConfig)
     }
     return { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
+  }
+
+  const buildPayload = (): Record<string, unknown> => {
+    const payload = buildFormPayload()
+    return isCreate ? payload : omitUntouchedMaskedFields(payload, seedBranches, formData, openedValues)
   }
 
   /** Toasts and returns true when a json field, or one touched json translation, holds invalid JSON. */
@@ -581,7 +566,9 @@ export function useEntryEditorDialog({
     setFieldErrors({})
     try {
       const payload = buildPayload()
-      const ifMatch = !isCreate && entryData?.updated_at != null ? String(entryData.updated_at) : undefined
+      // The version of the values in the form, not of the last refetch: a write made since then must conflict.
+      const version = loaded?.entry?.updated_at
+      const ifMatch = !isCreate && version != null ? String(version) : undefined
       const result = await saveContent({ slug: schemaSlug, id: isCreate ? undefined : entryId, data: payload, ifMatch })
       toast.success(isCreate ? t("content.editor.created.success") : t("content.editor.saved.success"))
       setIsDirty(false)
@@ -599,7 +586,7 @@ export function useEntryEditorDialog({
           toast.error(t("content.editor.updateConflict"), {
             action: {
               label: t("content.editor.reload"),
-              onClick: () => { void refetchEntry() },
+              onClick: () => { void reload() },
             },
           })
           return
@@ -619,6 +606,31 @@ export function useEntryEditorDialog({
     }
   }
 
+  /** Writes the form to the entry's draft, without the envelope a draft does not hold. */
+  const writeDraft = async (id: string) => {
+    const draftPayload = { ...buildPayload() }
+    delete draftPayload.slug
+    delete draftPayload.status
+    await saveDraft({ slug: schemaSlug, id, data: draftPayload })
+    setIsDirty(false)
+  }
+
+  const handlePublishDraft = async () => {
+    if (!schemaSlug || !entryId) return
+    // Publishing takes the stored draft: what is only in the form has to be saved to it first.
+    if (isDirty && hasInvalidJson()) return
+    setFieldErrors({})
+    try {
+      if (isDirty) await writeDraft(entryId)
+      await publishDraft({ slug: schemaSlug, id: entryId })
+      toast.success(t("content.editor.draftPublish.success"))
+      hasJustSavedRef.current = true
+      goBack()
+    } catch (err) {
+      handleDraftError(err)
+    }
+  }
+
   const handleSaveDraftOnly = async () => {
     if (!schemaSlug || !entryId || !seed) return
 
@@ -626,13 +638,8 @@ export function useEntryEditorDialog({
 
     setFieldErrors({})
     try {
-      const fullPayload = buildPayload()
-      const draftPayload = { ...fullPayload }
-      delete draftPayload.slug
-      delete draftPayload.status
-      await saveDraft({ slug: schemaSlug, id: entryId, data: draftPayload })
+      await writeDraft(entryId)
       toast.success(t("content.editor.draftSave.success"))
-      setIsDirty(false)
       hasJustSavedRef.current = true
       goBack()
     } catch (err) {
@@ -790,7 +797,7 @@ export function useEntryEditorDialog({
   )
 
   const isFormOnScreen =
-    !!seed && !isSeedLoading && !isLocaleConfigPending && !(entryId && (isLoadingEntry || errorEntry)) && !builderMode
+    !!seed && !isSeedLoading && !isLocaleConfigPending && !(entryId && (isLoadingForm || errorEntry)) && !builderMode
   const isWorking = isBusy || isDeleting || isDiscarding
   const declaration = React.useMemo(
     () =>
@@ -825,7 +832,7 @@ export function useEntryEditorDialog({
     isDraftContext,
     seed,
     isSeedLoading: isSeedLoading || isLocaleConfigPending || (isTemplateMode && templateMode.values === undefined),
-    isLoadingEntry,
+    isLoadingEntry: isLoadingForm,
     errorEntry,
     notFoundLabel,
     showDiscardConfirm,

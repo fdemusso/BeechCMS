@@ -14,6 +14,7 @@ Base Repository Error
 
 ## Extended by
 
+- [`UnreadableFieldError`](UnreadableFieldError.md)
 - [`EntryNotFoundError`](EntryNotFoundError.md)
 - [`SlugConflictError`](SlugConflictError.md)
 - [`UniqueConflictError`](UniqueConflictError.md)

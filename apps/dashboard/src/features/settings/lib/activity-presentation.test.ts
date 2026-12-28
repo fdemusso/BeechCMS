@@ -102,8 +102,14 @@ describe("describeActivity", () => {
     expect(rejected.detail).toBe("Agent action · Rejected")
   })
 
+  it("says how many entries an export held, its format and which confidential fields left unencrypted", () => {
+    const view = describeActivity(entry({ action: "export", entity_type: "content", entity_slug: "people", entity_id: "people" }, { format: "csv", filtered: true, count: 3, confidential: ["email"] }), t)
+
+    expect(view).toMatchObject({ title: "3 entries", detail: "people · CSV · Filtered · Confidential, unencrypted: email" })
+  })
+
   it("covers every action and entity the API can write, in both languages", () => {
-    const actions = ["create", "update", "delete", "upload", "bulk_update", "security_alert", "trash", "restore", "purge", "publish", "discard_draft", "import", "revoke", "accept", "authorize", "login", "login_failed", "logout"]
+    const actions = ["create", "update", "delete", "upload", "bulk_update", "security_alert", "trash", "restore", "purge", "publish", "discard_draft", "import", "export", "revoke", "accept", "authorize", "login", "login_failed", "logout"]
     const entities = ["content", "media", "seed", "user", "role", "assignment", "invitation", "settings", "session", "auth", "app", "automation", "layout", "view", "entry_template", "intent"]
     for (const action of actions) {
       const key = `settings.activity.actions.${action}`

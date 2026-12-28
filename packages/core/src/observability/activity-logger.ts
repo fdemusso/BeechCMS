@@ -20,7 +20,7 @@
  */
 export type ActivityAction =
   | 'create' | 'update' | 'delete' | 'upload' | 'bulk_update' | 'security_alert'
-  | 'trash' | 'restore' | 'purge' | 'publish' | 'discard_draft' | 'import'
+  | 'trash' | 'restore' | 'purge' | 'publish' | 'discard_draft' | 'import' | 'export'
   | 'revoke' | 'accept' | 'authorize'
   | 'login' | 'login_failed' | 'logout'
 

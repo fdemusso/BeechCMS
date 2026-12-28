@@ -92,6 +92,19 @@ describe('draft slice — list visibility (real D1)', () => {
     expect(bySeed).toMatchObject({ dl_plain: true, dl_masked: false })
   })
 
+  it('leaves out trashed entries, never published or with pending changes', async () => {
+    const created = await admin.post('/api/content/dl_plain', { title: 'Published', slug: 'dl-plain-published', status: 'published' })
+    const { id: changed } = await created.json<{ id: string }>()
+    expect((await admin.put(`/api/content/dl_plain/${changed}/draft`, { title: 'Next title' })).status).toBe(200) // precondition
+    expect((await admin.delete(`/api/content/dl_plain/${changed}`)).status).toBe(200) // precondition
+    expect((await admin.delete(`/api/content/dl_plain/${ids.dl_plain}`)).status).toBe(200) // precondition
+
+    const response = await admin.get('/api/content/drafts')
+
+    const rows = await response.json<Array<{ seedSlug: string; id: string }>>()
+    expect(rows.filter((row) => row.seedSlug === 'dl_plain')).toEqual([])
+  })
+
   it('keeps a visible plain title intact', async () => {
     const { bySeed } = await titles()
 

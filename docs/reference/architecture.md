@@ -62,7 +62,7 @@ Read them with `c.get(name)`. The type is `Variables` in `apps/api/src/types.ts`
 
 | Set by | Variables |
 |---|---|
-| Repository middleware | `repository`, `deletionLedger`, `privacyService`, `clock`, `idGenerator`, `scheduler`, `mfaService`, `passwordAttemptGuard`, `antivirusProvider`, `schemaMutator`, `roleGuard`, `mediaPurgeQueue`, `mediaCachePurger` |
+| Repository middleware | `repository`, `deletionLedger`, `privacyService`, `clock`, `idGenerator`, `scheduler`, `mfaService`, `passwordAttemptGuard`, `schemaMutator`, `roleGuard`, `mediaPurgeQueue`, `mediaCachePurger` |
 | Repository middleware: `…Repository` | `idempotency`, `media`, `mediaReference`, `mediaLibrary`, `mediaUsage`, `systemStats`, `user`, `session`, `passwordResetToken`, `activityLog`, `notification`, `widget`, `search`, `analytics`, `automation`, `siteSettings`, `demoData`, `setupChecklist`, `seedLayout`, `contentView`, `entryTemplate`, `contentRevision`, `seed`, `seedMediaPurge`, `dashboardLayout`, `timeTrapToken`, `oauthClient`, `oauthAuthorizationCode`, `oauthToken`, `oauthConsent`, `role`, `roleAssignment`, `invitation`, `agentIntent`, `backref` |
 | Seed registry middleware | `seedRegistry`, `getSeed`, `backrefMap` |
 | Storage middleware | `bucket`, `imageTransformer`, `mediaUrlSigner` |

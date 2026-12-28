@@ -29,6 +29,19 @@ const pinSeed = defineSeed({
   ],
 })
 
+// Compiling a relation field needs the id generator, so a type that has one is its own case.
+const memberSeed = defineSeed({
+  slug: 'rf_members',
+  label: 'rf_members',
+  labelPlural: 'rf_members',
+  displayNameAlias: 'name',
+  branches: [
+    { id: 'br_01', alias: 'name', label: 'Name', type: 'text', requiredOnCreate: true } as Branch,
+    { id: 'br_02', alias: 'pin', label: 'Pin', type: 'text', policies: { privacy: 'hash' } } as Branch,
+    { id: 'br_03', alias: 'sponsor', label: 'Sponsor', type: 'relation', targetSeed: 'rf_users' } as Branch,
+  ],
+})
+
 describe('rotate-field slice — keyed hash integration (real D1)', () => {
   let harness: TestHarness
   let admin: TestClient
@@ -39,7 +52,7 @@ describe('rotate-field slice — keyed hash integration (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [pinSeed],
+      seeds: [pinSeed, memberSeed],
       env: {
         MEDIA_BUCKET: (env as unknown as Record<string, unknown>).MEDIA_BUCKET,
         PRIVACY_MASTER_KEY: MASTER_KEY,
@@ -68,6 +81,22 @@ describe('rotate-field slice — keyed hash integration (real D1)', () => {
     const stored = await storedPin()
     expect(stored).toBe(await privacy.hash('5678'))
     expect(stored).not.toBe(await sha256hex('5678'))
+  })
+
+  it('rotates a value on a content type that has a relation field', async () => {
+    const created = await admin.post('/api/content/rf_members', { name: 'Grace', slug: 'rf-grace', pin: '1234', sponsor: entryId })
+    expect(created.status).toBe(201)
+    const memberId = (await created.json<{ id: string }>()).id
+
+    const response = await admin.post(`/api/content/rf_members/${memberId}/rotate-field`, {
+      fieldAlias: 'pin',
+      currentValue: '1234',
+      nextValue: '5678',
+    })
+
+    expect(response.status).toBe(200)
+    const row = await harness.db.prepare('SELECT pin, sponsor FROM content_rf_members WHERE id = ?').bind(memberId).first()
+    expect(row).toEqual({ pin: await privacy.hash('5678'), sponsor: entryId })
   })
 
   it('rejects a wrong current value with 403 and leaves the stored hash untouched', async () => {

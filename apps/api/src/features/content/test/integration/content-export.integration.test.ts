@@ -213,7 +213,7 @@ describe('content slice — export integration (real D1)', () => {
       expect(emittedIds).not.toContain(trashedId)
     })
 
-    it('a masked branch stays masked in the exported file, exactly as on the list endpoint', async () => {
+    it('a masked branch is left out of the exported file, key included', async () => {
       const maskedSeed = defineSeed({
         slug: 'masked_widgets',
         label: 'Masked Widget',
@@ -234,8 +234,10 @@ describe('content slice — export integration (real D1)', () => {
 
       const response = await maskedAdmin.get('/api/content/masked_widgets/export')
 
-      const [row] = (await response.text()).split('\n').filter(Boolean).map((line) => JSON.parse(line) as { secret: string })
-      expect(row.secret).toBe('••••••••')
+      expect(response.status).toBe(200)
+      const [row] = (await response.text()).split('\n').filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>)
+      expect(row).toHaveProperty('title', 'Widget')
+      expect(row).not.toHaveProperty('secret')
     })
 
     it('a caller without content:read on the seed receives 403', async () => {

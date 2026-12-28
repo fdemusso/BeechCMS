@@ -5,9 +5,11 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Context } from 'hono'
 import type { Seed } from '@beechcms/core'
-import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild } from '@beechcms/core'
+import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild, needsPrivacyRepair, privacyDowngradeMessages } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { findUniqueViolations, uniqueViolationProblem } from './unique-check'
+import { readSeedState } from './read-seed-state'
+import { queuePrivacyRepair } from './queue-privacy-repair'
 import type { Env, Variables } from '../../types'
 
 export type AppContext = Context<{ Bindings: Env; Variables: Variables }>
@@ -32,11 +34,12 @@ export function actorFromContext(context: AppContext) {
  *
  * @remarks
  * 1. Checks relational constraints, duplicate aliases, and format validity across all active seeds.
- * 2. Compares definition against physical database columns (`content_<slug>`).
+ * 2. Compares definition against what the database holds for the seed (see `readSeedState`).
  * 3. Plans DDL via `planCreateSeed` (new table) or `planExtendSeed` (additive columns).
  * 4. Applies DDL, definition and registry-version bump in one repository batch.
- * 5. Rebuilds the FTS5 table (destructive) when a new searchable branch was added; failure is audit-logged, not fatal.
- * 6. Dispatches an audit event to the activity logger.
+ * 5. Rebuilds the FTS5 table (destructive) when the searchable branches changed; failure is audit-logged, not fatal.
+ * 6. Queues the privacy repair when stored values have to be encrypted, hashed or indexed.
+ * 7. Dispatches an audit event to the activity logger.
  *
  * @param context - The Hono request context.
  * @param slug - The target seed slug.
@@ -62,17 +65,19 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
   }
 
   const schemaMutator = context.get('schemaMutator')
-  const tableName = `content_${slug}`
-  const existingCols = await schemaMutator.getColumns(tableName)
-  // The drafts table carries `live_snapshot_at`, a system column the branch loop in planExtendSeed
-  // cannot emit. Introspected only for draft-enabled seeds; null otherwise, which skips the check.
-  const existingDraftCols = candidate.allowDrafts
-    ? await schemaMutator.getColumns(`${tableName}_drafts`)
-    : null
+  const state = await readSeedState(schemaMutator, candidate)
+  const existingCols = state.tables.get(`content_${slug}`) ?? null
 
   const previous: Seed | undefined = activeSeeds.find((s: Seed) => s.slug === slug)
   const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, previous)
   if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
+
+  // A soft-deleted seed keeps its rows: its stored definition says how they are stored.
+  const stored = existingCols ? (previous ?? (await repo.get(slug))?.definition) : undefined
+  const downgrades = stored ? privacyDowngradeMessages(stored, candidate) : []
+  if (downgrades.length > 0) {
+    return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: downgrades.join('; ') })
+  }
 
   let ftsRebuildNeeded = false
   let applyResult
@@ -81,7 +86,7 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
     if (existingCols === null) {
       stmts = planCreateSeed(candidate)
     } else {
-      const plan = planExtendSeed(candidate, existingCols, existingDraftCols, previous)
+      const plan = planExtendSeed(candidate, state, previous)
       stmts = plan.statements
       ftsRebuildNeeded = plan.ftsRebuildNeeded
     }
@@ -110,8 +115,12 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
     }
   }
 
+  const repair = existingCols && needsPrivacyRepair(stored, candidate, existingCols)
+    ? await queuePrivacyRepair(context, slug)
+    : undefined
+
   const actor = actorFromContext(context)
-  const details = ftsRebuildError ? { ...logDetails, ftsRebuildError } : logDetails
+  const details = { ...logDetails, ...(ftsRebuildError ? { ftsRebuildError } : {}), ...(repair ? { privacyRepair: repair } : {}) }
   context.get('activityLogger').log({ action, entityType: 'seed', entityId: slug, details, actor })
 
   return null

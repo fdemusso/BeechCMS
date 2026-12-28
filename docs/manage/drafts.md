@@ -45,7 +45,7 @@ For a row with **Pending changes**, open the row menu and choose **Compare chang
 
 ## Publish a draft
 
-Open the row menu and choose **Publish**. While you are editing a draft, you can also use the arrow next to **Save draft** and choose **Publish draft**. Publishing needs permission to update the content type.
+Open the row menu and choose **Publish**. While you are editing a draft, you can also use the arrow next to **Save draft** and choose **Publish draft**. Publishing needs permission to update the content type. If you have unsaved changes, **Publish draft** saves them to the draft first. If they cannot be saved, nothing is published.
 
 If a required field is empty, the draft is not published. Open it, choose **Publish draft** again to see the fields marked, fill them in and save.
 

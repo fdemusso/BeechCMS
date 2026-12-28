@@ -95,6 +95,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> a abandonné un brouillon de <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> a exporté <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> a importé <target>{{target}}</target>"
         },
@@ -834,6 +837,7 @@
         "purge": "Supprimé définitivement",
         "publish": "Publié",
         "discard_draft": "Brouillon abandonné",
+        "export": "Exporté",
         "import": "Importé",
         "revoke": "Révoqué",
         "accept": "Accepté",
@@ -915,7 +919,9 @@
         "wasInUse": "était utilisé",
         "mediaForced_one": "{{count}} était utilisé",
         "mediaForced_other": "{{count}} étaient utilisés",
-        "mediaForced_many": "{{count}} étaient utilisés"
+        "mediaForced_many": "{{count}} étaient utilisés",
+        "confidential": "Confidentiels non chiffrés : {{fields}}",
+        "filtered": "Filtré"
       },
       "sessionsRevoked": "autres sessions déconnectées",
       "scope": {
@@ -3052,6 +3058,10 @@
       "title": "Exporter {{label}}",
       "scopeAll": "Toutes les entrées sont exportées.",
       "scopeFiltered": "Seules les entrées correspondant à la recherche et aux filtres actuels sont exportées.",
+      "confidential": {
+        "label": "Inclure les champs confidentiels",
+        "hint": "Leurs valeurs sont écrites non chiffrées, sous des noms commençant par « confidential: ». Protégez le fichier comme les données elles-mêmes."
+      },
       "safe": {
         "label": "Protéger les tableurs contre les formules",
         "hint": "Les cellules commençant comme une formule reçoivent une apostrophe. Ne réimportez pas ce fichier."
@@ -3083,7 +3093,8 @@
         "ignored": "Ignorées, ce ne sont pas des champs de ce type de contenu : {{columns}}",
         "invalidRows_one": "{{count}} ligne n’est pas un objet JSON valide.",
         "invalidRows_other": "{{count}} lignes ne sont pas des objets JSON valides.",
-        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides."
+        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides.",
+        "refused": "L’import refuse « confidential:{{field}} » : le préfixe n’est accepté que sur un champ protégé, et jamais à côté du même champ sans préfixe."
       }
     },
     "job": {

@@ -16,9 +16,12 @@ Both actions start from the **Export / Import** icon above a content type's list
    - **CSV** opens in spreadsheet programs. It is disabled when the content type has fields that do not fit one cell, such as rich text, tags, relations, groups, lists or translated fields.
    - **NDJSON** works for every content type, with one entry per line.
 4. For CSV, tick **Protect spreadsheets from formulas** if you will open the file in a spreadsheet. Do not import a protected file back.
-5. Click **Download**.
+5. Fields classified as confidential are left out of the file. To export them, tick **Include confidential fields**: their values are written unencrypted, under names that start with `confidential:`.
+6. Click **Download**.
 
 <Shot name="export-dialog" alt="The export dialog with the CSV and NDJSON formats" />
+
+Restricted, masked and hidden fields are never exported. The activity log records who exported what, including which confidential fields were in the file.
 
 An export holds up to 50,000 entries unless your administrator changed the limit. Above it, narrow your filters. Exporting needs permission to read the content type.
 
@@ -26,6 +29,7 @@ An export holds up to 50,000 entries unless your administrator changed the limit
 
 - Name the columns or keys after the field names of the content type. Other columns are ignored.
 - `slug` and `status` are optional. An entry without a status arrives as a draft.
+- Protected fields are encrypted or hashed again on the way in. A name that starts with `confidential:`, as in an export, is accepted only for a protected field.
 - An import only creates entries. It never updates existing ones.
 
 ## Import entries
@@ -50,7 +54,8 @@ The dialog shows the state (**Pending**, **Processing**, **Completed** or **Fail
 | **Upload and start import** is disabled | Your role cannot upload media. |
 | "Direct upload is not configured" | An administrator has to set up file storage keys for your site. |
 | A row is reported as a duplicate | Another entry already has that slug or unique value. |
-| The whole job fails on a protected field | Content types with encrypted or hashed fields cannot be imported. |
+| The whole job fails with `privacy_not_configured` | The content type has protected fields and the site has no encryption key. An administrator has to set `PRIVACY_MASTER_KEY`. |
+| The job fails or rows are refused over a `confidential:` name | The name points at a field that is not protected, or the file also has the same field without the prefix. |
 
 ## Related pages
 

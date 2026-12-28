@@ -28,19 +28,11 @@ Accessible name of the button that closes the draft-restored notice.
 
 ***
 
-### fileTooLarge
+### fileUploadNotSupported
 
-> **fileTooLarge**: (`maxMb`) => `string`
+> **fileUploadNotSupported**: `string`
 
-#### Parameters
-
-##### maxMb
-
-`number`
-
-#### Returns
-
-`string`
+Shown on a file field: the public API stores no uploaded file.
 
 ***
 
@@ -59,12 +51,6 @@ Accessible name of the button that closes the draft-restored notice.
 ### invalidEmail
 
 > **invalidEmail**: `string`
-
-***
-
-### invalidFileType
-
-> **invalidFileType**: `string`
 
 ***
 

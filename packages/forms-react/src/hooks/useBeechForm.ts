@@ -13,7 +13,6 @@ import { DEFAULT_HONEYPOT_NAME } from '../core/honeypot.js'
 import { fetchTimeTrapToken } from '../core/time-trap.js'
 import { clearFormDraft, loadFormDraft, purgeStaleFormDrafts, saveFormDraft } from '../core/draft-storage.js'
 import { evaluateCondition } from '../core/conditional-logic.js'
-import { fileToAttachment } from '../core/file-uploader.js'
 import { getTranslations } from '../i18n/translations.js'
 
 /** Server window of a time-trap token (public-add.ts): usable from 1.5 s to 3600 s after it was issued. */
@@ -220,7 +219,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [touched, setTouched] = useState<Record<string, boolean | undefined>>({})
-  const [attachments, setAttachments] = useState<Record<string, { filename: string; mimeType: string; data: string }>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [isDraftRestored, setIsDraftRestored] = useState(false)
@@ -356,34 +354,19 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     }
   }, [honeypotField, honeypotValue])
 
+  // The public add route stores no file and refuses one, so a chosen file is never kept or sent.
   const handleFileChange = useCallback(
     async (field: string, file: File | null) => {
-      if (!file) {
-        setFieldValue(field, null)
-        setAttachments((prev) => {
-          const next = { ...prev }
-          delete next[field]
-          return next
-        })
-        return
-      }
-
-      const branch = schema?.branches.find((b) => b.alias === field)
-      if (branch?.maxSizeMb && file.size > branch.maxSizeMb * 1024 * 1024) {
-        setFieldError(field, translations.fileTooLarge(branch.maxSizeMb))
-        return
-      }
-
-      const { attachment, error } = await fileToAttachment(file)
-      if (error) {
-        setFieldError(field, translations.invalidFileType)
-        return
-      }
-
-      setAttachments((prev) => ({ ...prev, [field]: attachment }))
-      setFieldValue(field, file.name)
+      setValues((prev) => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+      setFieldError(field, file ? translations.fileUploadNotSupported : undefined)
+      // FormField renders an error only for a touched field.
+      if (file) setFieldTouched(field, true)
     },
-    [schema, translations, setFieldValue, setFieldError]
+    [translations, setFieldError, setFieldTouched]
   )
 
   const validate = useCallback((): boolean => {
@@ -394,7 +377,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
         const val = values[branch.alias]
         if (branch.required) {
           if (val === undefined || val === null || val === '' || (Array.isArray(val) && val.length === 0)) {
-            nextErrors[branch.alias] = translations.requiredField
+            nextErrors[branch.alias] = branch.type === 'file' ? translations.fileUploadNotSupported : translations.requiredField
           }
         }
         if (branch.type === 'email' && typeof val === 'string' && val.trim() !== '') {
@@ -469,11 +452,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           requestBody._timeTrapToken = timeTrapToken
         }
 
-        const attachmentList = Object.values(attachments)
-        if (attachmentList.length > 0) {
-          requestBody.attachments = attachmentList
-        }
-
         const cleanBase = baseUrl.replace(/\/+$/, '')
         const endpoint = `${cleanBase}/api/v1/public/${encodeURIComponent(seedSlug)}/add`
 
@@ -527,7 +505,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
       values,
       isFieldVisible,
       timeTrapToken,
-      attachments,
       baseUrl,
       seedSlug,
       apiKey,
@@ -541,7 +518,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     setValues({ ...initialValues } as TValues)
     setErrors({})
     setTouched({})
-    setAttachments({})
     setServerError(null)
     setIsSuccess(false)
     setHoneypotValue('')

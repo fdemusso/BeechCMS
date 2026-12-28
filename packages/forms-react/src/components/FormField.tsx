@@ -69,7 +69,11 @@ export const FormField: FC<FormFieldProps> = ({ branch, form, className = 'beech
           type="file"
           accept={branch.accept}
           className={`beech-input beech-file ${error ? 'beech-input-error' : ''}`}
-          onChange={(e) => form.handleFileChange(alias, e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            void form.handleFileChange(alias, e.target.files?.[0] ?? null)
+            // The file is not sent, so the input must not look as if it holds one.
+            e.target.value = ''
+          }}
           onBlur={reg.onBlur}
           aria-invalid={reg['aria-invalid']}
           aria-required={reg['aria-required']}

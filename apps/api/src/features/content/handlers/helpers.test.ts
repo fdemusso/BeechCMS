@@ -1,12 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { Context } from 'hono'
-import { EntryNotFoundError, SlugConflictError, HookValidationError } from '@beechcms/core'
+import { EntryNotFoundError, SlugConflictError, HookValidationError, UnreadableFieldError } from '@beechcms/core'
 import { normalizeBody, contentValidationProblem, logContentActivity, dispatchContentAutomation, handleContentDatabaseError } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 
 // Mock dependencies
 vi.mock('../../../public/errors/problem-details', () => ({
   publicProblem: vi.fn((_ctx, details) => ({ mockProblem: true, ...details })),
+  unreadableFieldProblem: vi.fn(({ alias }) => ({ type: 'content-unreadable-field', alias })),
   fkProblemOrNull: vi.fn((_ctx, err, method) => {
     if (err instanceof Error && err.message === 'FK_ERROR') return { mockFkProblem: true }
     return null
@@ -124,6 +125,12 @@ describe('content handlers helpers', () => {
   })
 
   describe('handleContentDatabaseError', () => {
+    it('names the field of a stored value that cannot be opened', () => {
+      const result = handleContentDatabaseError({} as Context<any>, new UnreadableFieldError('posts', 'e1', 'email'))
+
+      expect(result).toMatchObject({ type: 'content-unreadable-field', alias: 'email' })
+    })
+
     it('handles EntryNotFoundError', () => {
       const ctx = {} as Context<any>
       const error = new EntryNotFoundError('Not found')

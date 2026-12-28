@@ -17,6 +17,7 @@ import { CONTENT_ERRORS } from '../constants'
 import type { AppEnv } from '../../../types'
 import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-json'
 import type { kanbanMoveBodySchema } from '../crud.schema'
+import { visibleLabels } from '../../../shared/policies/query-policies'
 
 /**
  * A refused move body: either the required strings are wrong (or the body is not JSON at all) or
@@ -92,9 +93,10 @@ export async function kanbanMoveHandler(context: Context<AppEnv, '/:slug/:id/kan
 
   // Only a move to another column edits the entry; reordering inside a column is not worth a line.
   if (body.axis) {
+    const labels = visibleLabels(seed, current)
     logActivity(context, {
       action: 'update', entityType: 'content', entityId: id, entitySlug: slug,
-      details: { title: String(current.title || current.name || id), op: 'kanban-move', field: axisBranch.alias },
+      details: { title: String(labels.title || labels.name || id), op: 'kanban-move', field: axisBranch.alias },
     })
   }
 

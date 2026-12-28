@@ -8,11 +8,13 @@ import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import { GLOBAL_SCOPE, SUPER_ADMIN_ROLE_NAME, isValidAccountEmail, timingSafeEqual } from '@beechcms/core'
 import type { AppEnv } from '../../types'
-import { sortSeedsByDependencies, planCreateSeed, planExtendSeed } from '@beechcms/core'
+import { sortSeedsByDependencies, planCreateSeed, planExtendSeed, needsPrivacyRepair, privacyDowngradeMessages, planFtsRebuild } from '@beechcms/core'
 import { publicProblem } from '../../public/errors/problem-details'
 import { DEMO_SEED_DEFINITIONS } from '../../shared/db/fixtures/demo-seeds'
 import { DEMO_DASHBOARD_LAYOUT } from './demo-dashboard-layout'
 import { validateAndApplySeedDef } from '../../shared/seeds/apply-seed-def'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
+import { queuePrivacyRepair } from '../../shared/seeds/queue-privacy-repair'
 import { getHydratedRegistry } from '../../shared/services/cache/seed-registry-cache'
 import { resolveMailTransport } from '../../shared/email'
 import { getClientIp } from '../../shared/utils/request-utils'
@@ -334,14 +336,25 @@ const setupApp = new Hono<AppEnv>()
 
         const sortedSeeds = sortSeedsByDependencies(DEMO_SEED_DEFINITIONS)
         for (const seed of sortedSeeds) {
-          const existingCols = await schemaMutator.getColumns(`content_${seed.slug}`)
-          const stmts = existingCols === null
-            ? planCreateSeed(seed)
-            : planExtendSeed(seed, existingCols).statements
-          if (stmts.length > 0) {
-            await schemaMutator.execDdl(stmts)
+          const state = await readSeedState(schemaMutator, seed)
+          const columns = state.tables.get(`content_${seed.slug}`)
+          // What the existing rows were written under: a demo seed may have been changed since.
+          const stored = columns ? (await seedRepo.get(seed.slug))?.definition : undefined
+          const downgrades = stored ? privacyDowngradeMessages(stored, seed) : []
+          if (downgrades.length > 0) {
+            return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: downgrades.join('; ') })
+          }
+          const plan = columns
+            ? planExtendSeed(seed, state, stored)
+            : { statements: planCreateSeed(seed), ftsRebuildNeeded: false }
+          if (plan.statements.length > 0) {
+            await schemaMutator.execDdl(plan.statements)
+          }
+          if (plan.ftsRebuildNeeded) {
+            await schemaMutator.execDestructive(planFtsRebuild(seed))
           }
           await seedRepo.upsert(seed.slug, seed, 'runtime')
+          if (columns && needsPrivacyRepair(stored, seed, columns)) await queuePrivacyRepair(context, seed.slug)
         }
 
         await seedRepo.bumpRegistryVersion()

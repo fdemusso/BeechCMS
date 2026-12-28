@@ -5,17 +5,20 @@ import { z } from 'zod'
 import type { Seed } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import { isLocalizedBranch, toLocalizedPatch, type LocaleConfig } from '../localization/localization.js'
+import { holdsMaskPlaceholder, isValueWithheld } from '../privacy/policies.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isPlainObject } from './primitives.js'
 import { isPartialCompositeWrite } from './schema-builders.js'
 import { mintRowIds } from './repeater-rows.js'
 import { withBranchDefaults } from './field-constraints.js'
+import { MAX_VALIDATION_ISSUES } from './limits.js'
 
 export { isEffectivelyEmpty }
 
 // Re-export the public file-branch symbol so the barrel surface stays complete.
 export { MAX_ASSET_LIST_ITEMS, resolveFileOptions } from './file-branch.js'
+export { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS, MAX_VALIDATION_ISSUES } from './limits.js'
 
 export { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 
@@ -123,9 +126,9 @@ export interface ValidateSeedPayloadResult {
    * Only contains valid fields that matched the seed branches.
    */
   data: Record<string, unknown>
-  /** Detailed information about all validation errors or unrecognized fields. */
+  /** Validation errors and unrecognized fields, at most {@link MAX_VALIDATION_ISSUES}. */
   details: ValidationDetail[]
-  /** List of field aliases that were present in the payload but are not defined in the seed. */
+  /** Field aliases present in the payload but not defined in the seed, at most {@link MAX_VALIDATION_ISSUES}. */
   unknownAliases: string[]
   /** List of fields containing potentially dangerous rich text content (e.g. XSS vectors). */
   dangerousFields: string[]
@@ -190,6 +193,8 @@ function detectMissingRequired(
       // when no locale was touched (see buildLocalizedPatch), which is equivalent to a patch that
       // does not name the default locale — leave it as stored rather than flagging it missing.
       if (isLocalizedUpdate) continue
+      // A value the read withheld cannot be sent back: leaving it out keeps the stored one.
+      if (op === 'update' && isValueWithheld(branch)) continue
       missing.push(branch.alias)
       details.push({
         field: branch.alias,
@@ -312,6 +317,7 @@ function splitUnknownAliases(
       filtered[alias] = payload[alias]
       continue
     }
+    if (unknown.length >= MAX_VALIDATION_ISSUES) continue
     unknown.push(alias)
     details.push({
       field: alias,
@@ -331,15 +337,19 @@ function splitUnknownAliases(
  * @param parentPath - Path context for nested structures.
  * @returns Flattened array of Zod issues.
  */
-function flattenZodIssues(issues: z.ZodIssue[], parentPath: (string | number)[] = []): z.ZodIssue[] {
-  const result: z.ZodIssue[] = []
+function flattenZodIssues(
+  issues: z.ZodIssue[],
+  parentPath: (string | number)[] = [],
+  // One shared list: spreading a long list into `push` overflows the call stack.
+  result: z.ZodIssue[] = [],
+): z.ZodIssue[] {
   for (const issue of issues) {
     const issuePath = issue.path as (string | number)[]
     const currentPath = [...parentPath, ...issuePath]
     if (issue.code === 'invalid_union' && 'errors' in issue) {
       const unionErrors = (issue as { errors: z.ZodIssue[][] }).errors
       for (const subIssues of unionErrors) {
-        result.push(...flattenZodIssues(subIssues, currentPath))
+        flattenZodIssues(subIssues, currentPath, result)
       }
     } else {
       result.push({
@@ -374,7 +384,7 @@ function processZodIssues(
 
   for (const issue of flatIssues) {
     if (issue.code === 'unrecognized_keys') {
-      for (const alias of issue.keys) {
+      for (const alias of issue.keys.slice(0, MAX_VALIDATION_ISSUES)) {
         unknown.push(alias)
         details.push({
           field: alias,
@@ -413,6 +423,8 @@ function processZodIssues(
     if (params?.dangerous === true) {
       dangerous.push(field)
     }
+    // Past the limit an issue is still read for `dangerous`, which decides how the write is refused.
+    if (details.length >= MAX_VALIDATION_ISSUES) continue
 
     const expected = expectedFromIssue(issue)
     const received = describeReceivedType(resolveByPath(filtered, issuePath))
@@ -441,6 +453,19 @@ function mintRepeaterRowIds(seed: Seed, data: Record<string, unknown>, idGenerat
     const rows = data[branch.alias]
     if (branch.type === 'repeater' && Array.isArray(rows)) data[branch.alias] = mintRowIds(rows, idGenerator)
   }
+}
+
+/** The `masked` fields of `sent` that echo the placeholder a read answered with. */
+function maskPlaceholderIssues(seed: Seed, sent: Record<string, unknown>): ValidationDetail[] {
+  return seed.branches
+    .filter((branch) => branch.policies?.visibility === 'masked' && Object.hasOwn(sent, branch.alias))
+    .filter((branch) => holdsMaskPlaceholder(sent[branch.alias]))
+    .map((branch) => ({
+      field: branch.alias,
+      expected: 'new-value',
+      received: 'mask-placeholder',
+      message: `Field '${branch.alias}' is masked: send a new value, or leave the field out to keep the stored one`,
+    }))
 }
 
 /**
@@ -516,11 +541,16 @@ export function validateAndSanitizeSeedPayload(
     })
   }
 
+  for (const issue of maskPlaceholderIssues(seed, sent.filtered)) {
+    delete data[issue.field]
+    accumulatedDetails.push(issue)
+  }
+
   return {
     data,
-    details: accumulatedDetails,
-    unknownAliases: [...unknownAliases],
-    dangerousFields: [...dangerousFields],
+    details: accumulatedDetails.slice(0, MAX_VALIDATION_ISSUES),
+    unknownAliases: [...unknownAliases].slice(0, MAX_VALIDATION_ISSUES),
+    dangerousFields: [...dangerousFields].slice(0, MAX_VALIDATION_ISSUES),
     requiredFieldsMissing,
     hasAnyValidField: Object.keys(data).length > 0,
   }

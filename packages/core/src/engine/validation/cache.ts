@@ -7,6 +7,7 @@ import type { IIdGenerator } from '../../common/id-generator.js'
 import type { ResolvedOptions } from './index.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { isLocalizedBranch } from '../localization/localization.js'
+import { isValueWithheld } from '../privacy/policies.js'
 import { schemaForBranch, localizedSchema } from './schema-builders.js'
 
 type CompiledSchema = z.ZodObject<Record<string, z.ZodTypeAny>>
@@ -74,6 +75,8 @@ interface BranchFingerprint {
   rc: boolean
   /** Whether the branch is required on update. */
   ru: boolean
+  /** Whether a read withholds the value, so an update may leave a required branch out. */
+  w: boolean
   /** Advanced number configuration options, or null. */
   n: NumberFieldOptions | null
   /** Advanced file configuration options, or null. */
@@ -112,6 +115,7 @@ function buildBranchFingerprint(branch: Branch): BranchFingerprint {
     sub: branch.fields?.map(buildBranchFingerprint) ?? null,
     lo: branch.localized === true,
     tx: branch.textOptions ?? null,
+    w: isValueWithheld(branch),
   }
 }
 
@@ -192,7 +196,9 @@ export function compileSeedSchema(seed: Seed, options: ResolvedOptions): z.ZodOb
     // awareness; a non-optional key here would fail the whole payload's parse and silently drop every
     // other submitted field with it.
     const isPatchExempt = branchLocaleConfig != null && options.operation === 'update'
-    const isRequired = branch[requiredFlag] && options.enforceRequiredFields && !isPatchExempt
+    // An update cannot resend a value the read withheld, so leaving it out keeps the stored one.
+    const isKeptWhenOmitted = options.operation === 'update' && isValueWithheld(branch)
+    const isRequired = branch[requiredFlag] && options.enforceRequiredFields && !isPatchExempt && !isKeptWhenOmitted
     shape[branch.alias] = isRequired ? branchSchema : branchSchema.optional()
   }
   const compiled = z.object(shape).strict()

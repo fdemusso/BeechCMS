@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { RepositoryError, SlugConflictError, UniqueConflictError } from '@beechcms/core'
+import { RepositoryError, SlugConflictError, UniqueConflictError, UnreadableFieldError } from '@beechcms/core'
 
 /**
  * Base class for D1-backed repositories.
@@ -24,6 +24,8 @@ export abstract class BaseD1Repository {
    * This centralizes error handling for all D1 repositories.
    */
   protected mapError(error: unknown, context: string): RepositoryError {
+    // Already names the entry and field: wrapping it would lose both.
+    if (error instanceof UnreadableFieldError) return error
     const message = (error as { message?: string } | null | undefined)?.message || 'Unknown database error'
     if (message.includes('UNIQUE constraint failed')) {
       // SQLite names the columns, never the index: `UNIQUE constraint failed: content_parts.sku`.

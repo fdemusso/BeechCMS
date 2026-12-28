@@ -223,6 +223,21 @@ function buildContext(options: {
 }
 
 describe('contentImportChunkJob', () => {
+  it.each([
+    ['csv', 'title,confidential:title\r\nA,B\r\n', { row: 0, code: 'confidential_prefix_not_allowed' }, 'failed'],
+    ['ndjson', '{"confidential:title":"A"}\n', { row: 1, code: 'confidential_prefix_not_allowed' }, 'completed'],
+  ])('refuses a confidential prefix the schema does not allow in a %s file', async (format, bodyText, error, state) => {
+    const { context, repository, tables } = buildContext({ bodyText })
+    await seedJobRow(repository, { [IMPORT_JOB_FIELDS.format]: format })
+
+    await contentImportChunkJob({ jobId: 'job-1' }, context)
+
+    const job = getRow(tables, IMPORT_JOBS_SLUG, 'job-1')
+    expect(job[IMPORT_JOB_FIELDS.state]).toBe(state)
+    expect(job[IMPORT_JOB_FIELDS.errorReport]).toMatchObject([error])
+    expect(getRows(tables, 'posts')).toEqual([])
+  })
+
   it('a two-record NDJSON file with IMPORT_CHUNK_ROWS 1 leaves row_offset 1, job_state processing, and re-enqueues', async () => {
     const { context, repository, tables, queue } = buildContext({
       bodyText: '{"title":"A"}\n{"title":"B"}\n',

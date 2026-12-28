@@ -5,7 +5,7 @@
 import type { RecentActivity } from "../types/dashboard.types"
 
 /** Actions after which the entry is gone from the live list, or that touch many entries at once: no single page to open. */
-const NO_DESTINATION_ACTIONS = new Set(["delete", "purge", "trash", "bulk_update"])
+const NO_DESTINATION_ACTIONS = new Set(["delete", "purge", "trash", "bulk_update", "export"])
 
 /**
  * Where an activity row's target lives, or null when there is nowhere to go: only a single, still-existing

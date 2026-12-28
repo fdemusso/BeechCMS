@@ -176,6 +176,46 @@ describe('D1ContentRepository', () => {
 
   // ─── findById ───────────────────────────────────────────────────────────────
 
+  describe('findMany on an encrypted field', () => {
+    it('hashes each filtered value in its stored form, and leaves nulls unhashed', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [{ id: 'br_01', alias: 'salary', type: 'number', policies: { classification: 'confidential' } }],
+      } as unknown as Seed
+      const hash = vi.fn(async (value: string) => `hash-of-${value}`)
+      const { db, batchMock, bindMock } = makeMockDb()
+      batchMock.mockResolvedValueOnce([{ results: [] }, { results: [{ total: 0 }] }])
+
+      await new D1ContentRepository(db, undefined, { hash, encrypt: vi.fn(), decrypt: vi.fn() }).findMany(seed, {
+        filters: [{ column: 'salary', type: 'number', conditions: [{ op: 'eq', value: '1e2' }, { op: 'in', value: [200, null] as unknown as string[] }] }],
+      })
+
+      expect(hash.mock.calls).toEqual([['100'], ['200']])
+      expect(bindMock.mock.calls[0]).toEqual(expect.arrayContaining(['hash-of-100', 'hash-of-200']))
+    })
+  })
+
+  describe('findById on an encrypted field', () => {
+    it('gives a decrypted number, date and boolean the type of an unencrypted column', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [
+          { id: 'br_01', alias: 'salary', type: 'number', policies: { classification: 'confidential' } },
+          { id: 'br_02', alias: 'born', type: 'date', format: 'date', policies: { classification: 'confidential' } },
+          { id: 'br_03', alias: 'active', type: 'boolean', policies: { classification: 'confidential' } },
+          { id: 'br_04', alias: 'code', type: 'text', policies: { classification: 'confidential' } },
+        ],
+      } as unknown as Seed
+      const row = { id: 'e1', slug: 'c', status: 'draft', salary: '4200', born: '660787200', active: '1', code: '007', created_at: 0, updated_at: 0 }
+      const { db } = makeMockDb({ firstResult: row })
+      const decrypt = vi.fn(async (value: string) => value)
+
+      const result = await new D1ContentRepository(db, undefined, { hash: vi.fn(), encrypt: vi.fn(), decrypt }).findById(seed, 'e1')
+
+      expect(result).toMatchObject({ salary: 4200, born: '1990-12-10', active: true, code: '007' })
+    })
+  })
+
   describe('findById', () => {
     it('returns the entry when found', async () => {
       const row = { id: 'e1', slug: 'p', status: 'draft', title: 'T', body: null, created_at: 0, updated_at: 0 }
@@ -367,7 +407,8 @@ describe('D1ContentRepository', () => {
       // tag swap: the second writer's main-row UPDATE matches zero rows because the first writer
       // already advanced updated_at. firstResult backs the post-failure conflict check.
       const { db, batchMock, firstMock } = makeMockDb()
-      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 1 } }])
+      // A version-checked move runs the position write first and the row write last; both refuse.
+      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 0 } }])
       firstMock.mockResolvedValueOnce({ updated_at: 2000 })
 
       const error = await new D1ContentRepository(db)
@@ -675,16 +716,17 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null }
       const { db, batchMock, firstMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
       expect(batchMock).toHaveBeenCalledTimes(1)
       const batchArgs: any[] = batchMock.mock.calls[0][0]
       expect(batchArgs).toHaveLength(2)
     })
 
-    it('throws DraftConflictError when the guarded claim matches no row', async () => {
+    it('throws DraftConflictError when the guarded live-row write matches no row', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null, live_snapshot_at: 1000 }
-      const { db, firstMock, batchMock } = makeMockDb({ runChanges: 0 })
+      const { db, firstMock, batchMock, prepareMock } = makeMockDb()
+      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 0 } }])
       firstMock
         .mockResolvedValueOnce(draftRow)
         .mockResolvedValueOnce({ updated_at: 2000 })
@@ -692,16 +734,17 @@ describe('D1ContentRepository', () => {
       const publish = new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
       await expect(publish).rejects.toBeInstanceOf(DraftConflictError)
-      // The regression guard: a zero-row claim must abort BEFORE the batch, or the draft row is
-      // deleted while the live row keeps the other writer's content.
-      expect(batchMock).not.toHaveBeenCalled()
+      // The regression guard: the draft delete carries the same version condition, or the draft row
+      // is deleted while the live row keeps the other writer's content.
+      const deleteSql = prepareMock.mock.calls.map((c: unknown[]) => c[0] as string).find((s: string) => s.includes('DELETE FROM content_posts_drafts'))
+      expect(deleteSql).toContain('EXISTS (SELECT 1 FROM content_posts WHERE id = ? AND (? IS NULL OR updated_at = ?))')
     })
 
-    it('binds the snapshot into the claim WHERE clause rather than comparing in application code', async () => {
+    it('binds the snapshot into the live-row WHERE clause rather than comparing in application code', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null, live_snapshot_at: 1000 }
       const { db, firstMock, prepareMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
@@ -715,7 +758,7 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null }
       const { db, firstMock, batchMock } = makeMockDb({ runChanges: 1 })
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
@@ -1195,6 +1238,21 @@ describe('D1ContentRepository', () => {
       expect(bindMock).toHaveBeenCalledWith('New title', 'New body', 'e1')
     })
 
+    // The bulk route refuses protected fields, so only the statement can show that the rule holds here too.
+    it('sets the blind index to NULL when it clears an encrypted field', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [{ id: 'br_01', alias: 'email', type: 'text', policies: { classification: 'confidential' } }],
+      } as unknown as Seed
+      const { db, batchMock, prepareMock } = makeMockDb()
+      batchMock.mockResolvedValue([{ meta: { changes: 1 } }])
+
+      const result = await new D1ContentRepository(db).bulkUpdate(seed, ['e1'], { email: { kind: 'set', value: null } })
+
+      expect(result.updated).toBe(1)
+      expect(prepareMock).toHaveBeenCalledWith(expect.stringContaining('email = ?, email_bidx = ?'))
+    })
+
     it('applies array_replace, array_add and array_remove junction updates', async () => {
       const { db, batchMock } = makeMockDb()
       batchMock.mockResolvedValue([{ meta: { changes: 1 } }])
@@ -1328,7 +1386,7 @@ describe('D1ContentRepository', () => {
       firstMock.mockResolvedValueOnce(draftRow)
       batchMock
         .mockResolvedValueOnce([{ results: [{ 1: 1 }] }]) // author exists
-        .mockResolvedValueOnce([{}, {}])
+        .mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1')
 
@@ -1351,7 +1409,7 @@ describe('D1ContentRepository', () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', author: null }
       const { db, firstMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
-      batchMock.mockResolvedValueOnce([{}, {}])
+      batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).publishDraft(SREL_SEED, 'e1')
 

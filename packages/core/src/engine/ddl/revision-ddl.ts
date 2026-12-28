@@ -82,9 +82,16 @@ export function generateRevisionTriggers(seed: Seed): string[] {
   return [tableName(seed), ...multiRelationTables(seed)].flatMap((table) => triggersOn(table, scope))
 }
 
+function triggerDropsOn(table: string): string[] {
+  return EVENTS.map((event) => `DROP TRIGGER IF EXISTS ${triggerName(table, event)};`)
+}
+
+/** `DROP TRIGGER` for the revision triggers of one junction table. */
+export function generateJunctionRevisionTriggerDrops(junctionTable: string): string[] {
+  return triggerDropsOn(junctionTable)
+}
+
 /** `DROP TRIGGER` for everything {@link generateRevisionTriggers} creates. */
 export function generateRevisionTriggerDrops(seed: Seed): string[] {
-  return [tableName(seed), ...multiRelationTables(seed)].flatMap((table) =>
-    EVENTS.map((event) => `DROP TRIGGER IF EXISTS ${triggerName(table, event)};`),
-  )
+  return [tableName(seed), ...multiRelationTables(seed)].flatMap(triggerDropsOn)
 }

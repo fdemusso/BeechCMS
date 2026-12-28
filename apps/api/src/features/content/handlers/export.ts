@@ -4,8 +4,10 @@
 
 import type { Context } from 'hono'
 import {
+  UnreadableFieldError,
   DEFAULT_EXPORT_MAX_ROWS,
   checkFormatCompatibility,
+  confidentialExportAliases,
   isTransferFormat,
   type ActorContext,
   type TransferFormat,
@@ -14,6 +16,7 @@ import { cleanStr, parseQueryFilters, toEngineFilters } from '../../../shared/ut
 import { findForbiddenFilters } from '../../../shared/policies/query-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { CONTENT_ERRORS } from '../constants'
+import { logActivity } from '../../../shared/services/activity-log/log-activity'
 import { fieldNotQueryableProblem } from './helpers'
 import { AppEnv } from '../../../types'
 import { createContentExportStream } from '../export-stream'
@@ -149,7 +152,22 @@ export async function exportHandler(context: Context<AppEnv, '/:slug/export', Zo
       userId: jwtPayload?.sub,
     }
 
-    const stream = createContentExportStream({ repository, seed, format, actor, filters, search: search || undefined, resolveSeed: context.get('getSeed'), neutralizeFormulas: isSafeFlag(query.safe) })
+    const includeConfidential = cleanStr(query.confidential) === 'include'
+    const stream = createContentExportStream({ repository, seed, format, actor, filters, search: search || undefined, resolveSeed: context.get('getSeed'), neutralizeFormulas: isSafeFlag(query.safe), includeConfidential })
+
+    // Names the confidential fields that left in clear, never a value nor the search that narrowed the file.
+    logActivity(context, {
+      action: 'export',
+      entityType: 'content',
+      entityId: seed.slug,
+      entitySlug: seed.slug,
+      details: {
+        format,
+        filtered: filters.length > 0 || search !== '',
+        count: total,
+        confidential: includeConfidential ? confidentialExportAliases(seed) : [],
+      },
+    })
 
     return context.body(stream, 200, {
       'Content-Type': CONTENT_TYPES[format],
@@ -158,6 +176,7 @@ export async function exportHandler(context: Context<AppEnv, '/:slug/export', Zo
       'Cache-Control': 'no-store',
     })
   } catch (error) {
+    if (error instanceof UnreadableFieldError) throw error
     console.error('Content export error:', error)
     return publicProblem(context, {
       type: 'content-database-error',

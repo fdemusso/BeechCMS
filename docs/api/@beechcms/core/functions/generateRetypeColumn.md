@@ -6,7 +6,7 @@
 
 # Function: generateRetypeColumn()
 
-> **generateRetypeColumn**(`seed`, `branch`): `string`[]
+> **generateRetypeColumn**(`seed`, `branch`, `state`): `string`[]
 
 Returns the statements that change a column's SQL type in place using CAST, bypassing SQLite rebuild limitations.
 
@@ -23,6 +23,12 @@ The seed definition.
 [`Branch`](../interfaces/Branch.md)
 
 The target branch definition (carrying the new type).
+
+### state
+
+[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md)
+
+What the database holds for the seed.
 
 ## Returns
 

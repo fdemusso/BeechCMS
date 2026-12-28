@@ -24,7 +24,7 @@ import {
   publicRateLimitMiddleware,
   schemaRevisionMiddleware,
 } from './public'
-import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler, IContentRevisionRepository, IIdGenerator } from '@beechcms/core'
+import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IScheduler, IContentRevisionRepository, IIdGenerator } from '@beechcms/core'
 import { repositoryMiddleware } from './middleware/repository.middleware'
 import { publicAuthRoutes, protectedRoutes } from './routes'
 import { seedRegistryMiddleware } from './middleware/seed-registry.middleware'
@@ -87,8 +87,6 @@ export interface BeechConfig {
    * service and nothing else. Omitted in production — `apps/api/src/index.ts` never sets it.
    */
   authProviders?: AuthProviderOverrides
-  /** Test seam: replaces the VirusTotal provider. */
-  antivirusProvider?: IAntivirusProvider
   /** Test seam: replaces the waitUntil-backed scheduler. */
   scheduler?: IScheduler
   /** Test seam: replaces the D1 reader of the revisions that key the public read cache. */
@@ -134,7 +132,6 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     automationRunner: config.automationRunner,
     hooks: config.hooks,
     roleGuard: config.roleGuard,
-    antivirusProvider: config.antivirusProvider,
     scheduler: config.scheduler,
     contentRevisionRepository: config.contentRevisionRepository,
     bucket: config.bucket,

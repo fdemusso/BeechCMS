@@ -37,7 +37,7 @@ Content type `application/problem+json`, following RFC 9457.
 }
 ```
 
-`type` is `https://beechcms.dev/problems/<code>`, and this documentation writes only the code. `errors` lists field problems where a route has them: validation, unique values, layouts, export and import. Some responses, such as per-entry results of bulk operations, carry a bare code.
+`type` is `https://beechcms.dev/problems/<code>`, and this documentation writes only the code. `errors` lists field problems where a route has them: validation, unique values, layouts, export and import. A rejected payload lists at most 100 unknown keys and invalid values. Some responses, such as per-entry results of bulk operations, carry a bare code.
 
 ## Error envelope {#error-envelope}
 
@@ -74,6 +74,7 @@ Types specific to a route are listed with the route.
 | `dangerous-content`, `content-dangerous-content` | `422` | Dangerous markup |
 | `slug-conflict`, `content-slug-conflict` | `409` | The slug is taken |
 | `content-unique-conflict` | `409` | A unique value is taken |
+| `content-unreadable-field` | `500` | A stored value cannot be decrypted. `detail` names the Seed and the entry, `errors[0].field` the Branch. The Public API answers a plain `500` |
 | `relation-target-not-found` | `422` | A related entry does not exist |
 | `relation-in-use` | `409` | Other entries block the deletion |
 | `service-overloaded` | `503` | The database is overloaded, with `Retry-After: 5` |

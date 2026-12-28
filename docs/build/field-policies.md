@@ -19,7 +19,13 @@ You need a Seed (**Content type** in the Dashboard) and, for encrypted or hashed
 | `confidential` | AES-256-GCM ciphertext | omitted | returned, decrypted | personal data |
 | `restricted` | HMAC-SHA256 digest | omitted | omitted | secrets you only compare |
 
+A single `relation` Branch cannot be `confidential` or `restricted`: its column holds the id of the related entry. The definition is refused.
+
 `confidential` values are not masked. Any caller who can read the entry receives the clear value. To show `••••••••` instead, also set `visibility: 'masked'`.
+
+A write cannot send `••••••••` back to a masked field: the API answers `400` and keeps the stored value. To keep it, leave the field out of the request. The Dashboard does this for every masked field you do not change.
+
+`requiredOnUpdate` does not change this: an update can leave out a masked, hidden or `restricted` Branch, and the stored value is kept. Sending `null` or an empty value is still refused, and a create still needs the value of a `requiredOnCreate` Branch.
 
 ## Set the policy
 
@@ -90,6 +96,23 @@ A public edit never writes `internal` or `restricted` Branches, and writes other
 A `confidential` Branch gets a second column, `<alias>_bidx`, holding an HMAC-SHA256 of the value, with an index on it. This blind index is what lets you filter without decrypting rows. Setting `filter: false` removes it.
 
 Filters on an encrypted Branch accept only `eq`, `neq`, `in`, `not_in`, `is_empty` and `is_not_empty`. The match is exact, including case and spaces. Range and substring operators fail. The query format is in the [Internal Content API](/reference/internal-content).
+
+## Change the classification of a Branch
+
+You can protect a Branch that already holds data. When you apply the change, BeechCMS queues a job that rewrites the stored values:
+
+| Change | What happens to stored values |
+| --- | --- |
+| `public` or `internal` to `confidential` | Encrypted, with a blind index if the Branch is filterable |
+| `public` or `internal` to `restricted` | Hashed |
+| `confidential` to `restricted` | Decrypted, then hashed |
+| `filter: false` to `filter: true` on a `confidential` Branch | Blind index computed |
+
+A boolean column of an existing table accepts only `0` and `1`. When the Branch becomes protected, the job first replaces the column with one that accepts a sealed value, and the new column allows empty values even if the Branch is required. Writes to the Branch fail until the job has done this.
+
+Until the job reaches an entry, that entry still holds its old value. [Read the repair](/reference/seed-builder#read-a-repair) and check that `phase` is `done` and that `report.issues` is empty or understood.
+
+Two changes are refused with `422 validation-failed`: a `restricted` Branch cannot take another classification, because hashes cannot be reversed, and a `confidential` Branch cannot become `public` or `internal`. To change such a Branch, drop it and add it again, which deletes its values.
 
 ## Change a restricted value
 

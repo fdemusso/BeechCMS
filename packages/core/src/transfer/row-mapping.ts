@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { Seed } from '../engine/types.js'
+import { exportFieldName, type ExportProjectionOptions } from './confidential.js'
 import { nonFlatBranches } from './flat-seed.js'
 import type { ImportPayload, LineParseResult, TransferRecord } from './transfer.types.js'
 
@@ -26,15 +27,19 @@ const IMPORT_REJECTED_COLUMNS: ReadonlySet<string> = new Set([
 
 /**
  * The ordered column projection for exporting `seed`: system columns, then one column per
- * scalar branch in declaration order. Non-flat branches are omitted — this projection is
- * only ever used for CSV, and `checkFormatCompatibility` has already refused a seed that
- * has any. NDJSON export emits the record whole and does not call this.
+ * scalar branch in declaration order, named as {@link exportFieldName} names it. Non-flat
+ * branches are omitted — this projection is only ever used for CSV, and
+ * `checkFormatCompatibility` has already refused a seed that has any. NDJSON export does
+ * not call this.
  */
-export function exportColumns(seed: Seed): string[] {
+export function exportColumns(seed: Seed, options: ExportProjectionOptions = {}): string[] {
   const excluded = new Set(nonFlatBranches(seed).map((branch) => branch.alias))
   return [
     ...EXPORT_SYSTEM_COLUMNS,
-    ...seed.branches.map((branch) => branch.alias).filter((alias) => !excluded.has(alias)),
+    ...seed.branches
+      .filter((branch) => !excluded.has(branch.alias))
+      .map((branch) => exportFieldName(branch, options))
+      .filter((name): name is string => name !== null),
   ]
 }
 
@@ -81,6 +86,27 @@ export function fromCsvCells(columns: string[], cells: string[]): LineParseResul
 }
 
 /**
+ * Gives the cells of a CSV record the type of their branch. A CSV cell is always text, and the
+ * validator takes a number or a boolean only as such. A cell that is neither stays as written, for
+ * the validator to refuse.
+ */
+export function typeCsvRecord(seed: Seed, record: TransferRecord): TransferRecord {
+  const types = new Map(seed.branches.map((branch) => [branch.alias, branch.type]))
+  const result: TransferRecord = Object.create(null)
+  for (const [key, value] of Object.entries(record)) {
+    const type = types.get(key)
+    if (type === 'number' && typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+      result[key] = Number(value)
+    } else if (type === 'boolean' && (value === 'true' || value === 'false')) {
+      result[key] = value === 'true'
+    } else {
+      result[key] = value
+    }
+  }
+  return result
+}
+
+/**
  * Splits a decoded record into the shape `ContentRepository.create` consumes, dropping the
  * engine-owned columns. Returns `data` WITHOUT `slug`/`status`, mirroring
  * `apps/api/src/features/content/handlers/create.ts:68-70`, so the import consumer can feed
@@ -92,6 +118,8 @@ export function toImportPayload(record: TransferRecord): ImportPayload {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
     if (IMPORT_REJECTED_COLUMNS.has(key)) continue
     if (key === 'slug' || key === 'status') continue
+    // An export writes null for an empty field: it is absent, as an empty CSV cell is.
+    if (value === null) continue
     data[key] = value
   }
 

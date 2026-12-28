@@ -9,11 +9,9 @@
 ## Interfaces
 
 - [BeechFormProps](interfaces/BeechFormProps.md)
-- [ClientMagicBytesResult](interfaces/ClientMagicBytesResult.md)
 - [ConditionalRule](interfaces/ConditionalRule.md)
 - [FormBranchSchema](interfaces/FormBranchSchema.md)
 - [FormFieldProps](interfaces/FormFieldProps.md)
-- [FormFileAttachment](interfaces/FormFileAttachment.md)
 - [FormSeedSchema](interfaces/FormSeedSchema.md)
 - [FormTranslations](interfaces/FormTranslations.md)
 - [HoneypotFieldProps](interfaces/HoneypotFieldProps.md)
@@ -47,11 +45,9 @@
 - [evaluateCondition](functions/evaluateCondition.md)
 - [evaluateSingleCondition](functions/evaluateSingleCondition.md)
 - [fetchTimeTrapToken](functions/fetchTimeTrapToken.md)
-- [fileToAttachment](functions/fileToAttachment.md)
 - [getDraftStorageKey](functions/getDraftStorageKey.md)
 - [getTranslations](functions/getTranslations.md)
 - [loadFormDraft](functions/loadFormDraft.md)
 - [purgeStaleFormDrafts](functions/purgeStaleFormDrafts.md)
 - [saveFormDraft](functions/saveFormDraft.md)
 - [useBeechForm](functions/useBeechForm.md)
-- [verifyClientMagicBytes](functions/verifyClientMagicBytes.md)

@@ -131,7 +131,13 @@ rotateFieldApp.post('/:slug/:id/rotate-field', async (context) => {
   const fieldValidationResult = validateAndSanitizeSeedPayload(
     seed, 
     { [fieldAlias]: nextValue },
-    { operation: 'update', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: false }
+    {
+      operation: 'update',
+      allowNull: false,
+      requireAtLeastOneValidField: true,
+      enforceRequiredFields: false,
+      idGenerator: context.get('idGenerator'),
+    }
   )
 
   if (fieldValidationResult.dangerousFields.length > 0) {

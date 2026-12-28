@@ -143,7 +143,7 @@ describe('createContentExportStream', () => {
     expect(ndjsonOutput).toBe('')
   })
 
-  it('a masked branch value is masked in the emitted line, exactly as applyVisibility resolves it', async () => {
+  it('a masked branch is left out of the emitted line, key included', async () => {
     const row = { id: ROW_IDS[0], slug: 'w', status: 'published', created_at: 1, updated_at: 1, title: 'Widget', secret: 'do-not-leak' }
     const repository = stubRepository([[row]])
 
@@ -151,8 +151,9 @@ describe('createContentExportStream', () => {
       repository, seed: MASKED_SEED, format: 'ndjson', actor: AUTHENTICATED_ACTOR, filters: [],
     }))
 
-    const emitted = JSON.parse(output.trim()) as { secret: string }
-    expect(emitted.secret).toBe('••••••••')
+    const emitted = JSON.parse(output.trim()) as Record<string, unknown>
+    expect(emitted).toHaveProperty('title', 'Widget')
+    expect(emitted).not.toHaveProperty('secret')
   })
 
   it('a value containing a comma, a quote and a newline round-trips into one quoted CSV field', async () => {

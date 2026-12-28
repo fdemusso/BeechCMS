@@ -7,7 +7,7 @@ import { toEntryEnvelope } from '../../../shared/policies/apply-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
-import { EntryNotFoundError, ActorContext } from '@beechcms/core'
+import { EntryNotFoundError, UnreadableFieldError, ActorContext } from '@beechcms/core'
 
 export async function getByIdHandler(context: Context<AppEnv, '/:slug/:id'>) {
   const slug = context.req.param('slug')
@@ -51,6 +51,7 @@ export async function getByIdHandler(context: Context<AppEnv, '/:slug/:id'>) {
         detail: CONTENT_ERRORS.NOT_FOUND 
       })
     }
+    if (error instanceof UnreadableFieldError) throw error
     console.error('Content detail error:', error)
     return publicProblem(context, { 
       type: 'content-database-error', 
@@ -111,6 +112,7 @@ export async function getBySlugHandler(context: Context<AppEnv>) {
         detail: CONTENT_ERRORS.NOT_FOUND 
       })
     }
+    if (error instanceof UnreadableFieldError) throw error
     console.error('Content by-slug error:', error)
     return publicProblem(context, { 
       type: 'content-database-error', 

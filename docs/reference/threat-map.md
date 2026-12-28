@@ -131,13 +131,13 @@ Operator action. The publishable key is meant to be embedded in a browser, so tr
 | Bot spam | Honeypot decoy fields (a hit is logged as `security_alert`), a signed single-use Time-Trap token (at least 1.5 s, at most 1 h old, claimed atomically), and the public write limiter. |
 | Publishing through a form | Anonymous submissions land as `draft` unless the seed sets `defaultPublicStatus`; the client's `status` is ignored without the secret key. |
 | Writing protected fields | `internal`, `restricted` and `public: false` fields are refused with `422`. |
-| Disguised files | Every attachment's leading bytes must match its declared MIME type (`verifyMagicBytes`). |
+| Linking to private entries | An anonymous `relation` id must name a published entry of a Seed with `allowPublicRead`; any other answers as an unknown id. |
+| File content | The route stores no file: `attachments` and inline files in a `file` Branch are refused with `400`. |
 | Duplicate submissions | Optional `Idempotency-Key` with a request fingerprint; a reused key with a different payload is `409`. |
 
 Open gaps:
 
 - The origin check is advisory. `ALLOWED_ORIGINS` is enforced only when the request carries `Origin` or `Referer`; a script that sends neither passes. The real defenses are the Time-Trap, the honeypot and the rate limit, and a scripted bot can fetch a Time-Trap token and wait 1.5 seconds. For forms that attract spam, put [Turnstile](https://developers.cloudflare.com/turnstile/) or a WAF rule in front.
-- Antivirus scanning is not a quarantine. When `VIRUSTOTAL_API_KEY` is set, the hash of each attachment is looked up after the entry is saved, in the background. A result that is infected or could not be verified only raises a notification; the entry stays. A file VirusTotal does not know gets no verdict. See [Malware check](/features/forms#malware-check) and [Data handling](/manage/data-handling#third-parties-that-receive-data).
 
 ### 8. Protected CMS API
 
@@ -181,7 +181,7 @@ Open gaps:
 | Worker parsing bytes | The proxied `POST /api/upload` is refused in production; the Worker only signs. |
 | Deleting a file still in use | Deletion goes through one checked path that refuses files referenced by content unless the caller acknowledges it. |
 
-Open gap. Dashboard uploads are not scanned for malware; only public form attachments go to the antivirus provider. Text formats (CSV, plain text) have no signature to check.
+Open gap. Dashboard uploads are not scanned for malware. Text formats (CSV, plain text) have no signature to check.
 
 ### 11. Inbound webhooks
 
@@ -223,7 +223,7 @@ The gaps above, in one list. None is a known exploited vulnerability; each is a 
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Copies of deleted media can stay in browsers and in CDNs other than Cloudflare for up to a year | [Media serving](#_9-media-serving) | Low | Accept as residual; keep files that must be revocable private |
 | 2 | The IP buckets for login and second factor, and the OAuth token and invitation limiters, are per isolate; only the per-account password and code windows hold everywhere | [Login](#_1-login-and-session) | Low | Configure `LOGIN_RATE_LIMITER`; accept the rest as residual |
-| 3 | Antivirus is a hash lookup that runs after save and does not quarantine; dashboard uploads are not scanned ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Scan before the entry is visible, or mark it quarantined until clean |
+| 3 | Uploaded files are not scanned for malware ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Uploads](#_10-dashboard-uploads) | High | Scan before the file is served, or mark it quarantined until clean |
 | 4 | Dashboard CSP allows inline scripts | [Dashboard](#_14-dashboard-spa) | Medium | Nonce-based CSP, explicit `connect-src` |
 | 5 | Form origin check passes requests without `Origin`/`Referer` | [Forms](#_7-public-form-submissions) | Low | Document as advisory; offer Turnstile |
 | 6 | Webhook host check is name-based | [Outbound webhooks](#_12-outbound-webhooks-and-automations) | Low | Accept as residual on Workers |

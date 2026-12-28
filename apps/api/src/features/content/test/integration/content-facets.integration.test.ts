@@ -37,6 +37,18 @@ const plain = defineSeed({
   branches: [{ id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true }],
 })
 
+const sealed = defineSeed({
+  slug: 'facet_sealed', label: 'Sealed', displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'topics', label: 'Topics', type: 'tags' },
+    { id: 'br_03', alias: 'secrets', label: 'Secrets', type: 'tags', policies: { classification: 'confidential' } },
+    { id: 'br_04', alias: 'codes', label: 'Codes', type: 'tags', policies: { classification: 'restricted' } },
+    // The alias json_each gives to the column holding each element.
+    { id: 'br_05', alias: 'value', label: 'Value', type: 'number' },
+  ],
+})
+
 interface Facets {
   statuses: string[]
   tagsByColumnId: Record<string, string[]>
@@ -50,7 +62,8 @@ describe('content slice — facets (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [items, staged, plain],
+      seeds: [items, staged, plain, sealed],
+      env: { PRIVACY_MASTER_KEY: 'integration-facets-master-key' },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
     admin = await harness.asUser('admin')
@@ -130,6 +143,21 @@ describe('content slice — facets (real D1)', () => {
     expect(response.status).toBe(200)
     const body = await response.json<Facets>()
     expect(body.tagsByColumnId).toEqual({ stage: ['open'] })
+  })
+
+  it('lists the plain tags of a content type that also protects tags and has a field named value', async () => {
+    const created = await admin.post('/api/content/facet_sealed', {
+      title: 'A', status: 'published', topics: ['news'], secrets: ['inside'], codes: ['x1'], value: 7,
+    })
+    expect(created.status).toBe(201) // precondition
+
+    const response = await admin.get('/api/content/facet_sealed/facets')
+
+    expect(response.status).toBe(200)
+    const body = await response.json<Facets>()
+    // A stored value that is encrypted or hashed has no readable elements to list. The hashed field is
+    // also concealed, so the route does not name it at all.
+    expect(body).toEqual({ statuses: ['published'], tagsByColumnId: { topics: ['news'], secrets: [] } })
   })
 
   it('answers with statuses only for a content type without tags fields', async () => {

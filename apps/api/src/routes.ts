@@ -31,6 +31,7 @@ import { widgetApp } from './features/widget/widget'
 import { rotateFieldApp } from './features/rotate-field'
 import { draftApp } from './features/draft'
 import { refuseSystemSeeds } from './middleware/system-seed.middleware'
+import { describeUnreadableFields } from './middleware/unreadable-field.middleware'
 import { settingsApp } from './features/settings/settings.handler'
 import { schemaApp } from './features/schema/schema.handler'
 import { dashboardLayoutApp } from './features/dashboard-layout'
@@ -65,6 +66,7 @@ export const publicAuthRoutes = new Hono<AppEnv>()
  * method chain yet is still mounted (and served); it just adds nothing to `AppType`.
  */
 export const protectedRoutes = new Hono<AppEnv>()
+  .use('*', describeUnreadableFields)
   .use('/content/:slug/*', refuseSystemSeeds)
   .route('/settings', settingsApp)
   .route('/schema', schemaApp)

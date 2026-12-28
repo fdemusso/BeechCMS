@@ -50,4 +50,4 @@ An image node carries its description in `attrs`:
 
 ## Safety
 
-The Worker validates and sanitizes rich text on every write and refuses dangerous markup with `422`. Links are limited to the `http`, `https`, `mailto` and `tel` protocols. This protects what is stored; your frontend still has to escape anything it adds to the page itself.
+The Worker validates and sanitizes rich text on every write and refuses dangerous markup with `422`. Links are limited to the `http`, `https`, `mailto` and `tel` protocols. The address of a link or image has to be a string. This protects what is stored; your frontend still has to escape anything it adds to the page itself.

@@ -6,7 +6,7 @@
 
 # Type Alias: ActivityAction
 
-> **ActivityAction** = `"create"` \| `"update"` \| `"delete"` \| `"upload"` \| `"bulk_update"` \| `"security_alert"` \| `"trash"` \| `"restore"` \| `"purge"` \| `"publish"` \| `"discard_draft"` \| `"import"` \| `"revoke"` \| `"accept"` \| `"authorize"` \| `"login"` \| `"login_failed"` \| `"logout"`
+> **ActivityAction** = `"create"` \| `"update"` \| `"delete"` \| `"upload"` \| `"bulk_update"` \| `"security_alert"` \| `"trash"` \| `"restore"` \| `"purge"` \| `"publish"` \| `"discard_draft"` \| `"import"` \| `"export"` \| `"revoke"` \| `"accept"` \| `"authorize"` \| `"login"` \| `"login_failed"` \| `"logout"`
 
 What happened. `trash`, `restore` and `purge` keep a recoverable removal apart from an irreversible one, and
 `publish` / `discard_draft` apart from an ordinary edit. `login`, `login_failed`, `logout` and `security_alert`

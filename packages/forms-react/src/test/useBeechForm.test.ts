@@ -656,3 +656,62 @@ describe('useBeechForm — register accessibility attributes', () => {
     expect(result.current.translations.requiredField).toBe('This field is required')
   })
 })
+
+describe('useBeechForm — file fields', () => {
+  const schema: FormSeedSchema = {
+    slug: 'applications',
+    branches: [
+      { alias: 'fullName', type: 'string', required: true },
+      { alias: 'resume', type: 'file' },
+    ],
+  }
+  const pdf = () => new File(['%PDF-1.4 sample'], 'resume.pdf', { type: 'application/pdf' })
+
+  function renderForm(options: { locale?: 'it' | 'en'; branches?: FormSeedSchema['branches'] } = {}) {
+    const seed = options.branches ? { ...schema, branches: options.branches } : schema
+    return renderHook(() =>
+      useBeechForm({ seed, baseUrl: 'https://api.example.com', locale: options.locale, disableAntiBot: true, disableDraft: true }),
+    )
+  }
+
+  beforeEach(() => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 201 })) as unknown as typeof fetch
+  })
+
+  it('warns on the field that the chosen file will not be sent', async () => {
+    const { result } = renderForm()
+
+    await act(async () => {
+      await result.current.handleFileChange('resume', pdf())
+    })
+
+    expect(result.current.errors.resume).toBe('File uploads are not available yet. The file will not be sent.')
+    expect(result.current.touched.resume).toBe(true)
+  })
+
+  it('submits neither the file nor its name', async () => {
+    const { result } = renderForm()
+    act(() => result.current.setFieldValue('fullName', 'Jane'))
+    await act(async () => {
+      await result.current.handleFileChange('resume', pdf())
+    })
+
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toEqual({ data: { fullName: 'Jane' } })
+  })
+
+  it('refuses to submit a required file field and says why, in the form language', async () => {
+    const { result } = renderForm({ locale: 'it', branches: [{ alias: 'resume', type: 'file', required: true }] })
+
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+
+    expect(result.current.errors.resume).toBe("L'invio di file non è ancora disponibile. Il file non verrà inviato.")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

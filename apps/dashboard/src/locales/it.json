@@ -94,6 +94,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> ha scartato una bozza di <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> ha esportato <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> ha importato <target>{{target}}</target>"
         },
@@ -827,6 +830,7 @@
         "purge": "Eliminato definitivamente",
         "publish": "Pubblicato",
         "discard_draft": "Bozza scartata",
+        "export": "Esportato",
         "import": "Importato",
         "revoke": "Revocato",
         "accept": "Accettato",
@@ -907,7 +911,9 @@
         "renamedFrom": "Rinominato da {{name}}",
         "wasInUse": "era in uso",
         "mediaForced_one": "{{count}} era in uso",
-        "mediaForced_other": "{{count}} erano in uso"
+        "mediaForced_other": "{{count}} erano in uso",
+        "confidential": "Riservati non cifrati: {{fields}}",
+        "filtered": "Filtrato"
       },
       "sessionsRevoked": "altre sessioni chiuse",
       "scope": {
@@ -3029,6 +3035,10 @@
       "title": "Esporta {{label}}",
       "scopeAll": "Vengono esportate tutte le voci.",
       "scopeFiltered": "Vengono esportate solo le voci che corrispondono a ricerca e filtri attivi.",
+      "confidential": {
+        "label": "Includi i campi riservati",
+        "hint": "I loro valori sono scritti non cifrati, con nomi che iniziano per “confidential:”. Proteggi il file come i dati stessi."
+      },
       "safe": {
         "label": "Proteggi i fogli di calcolo dalle formule",
         "hint": "Le celle che iniziano come una formula ricevono un apostrofo. Non reimportare questo file."
@@ -3059,7 +3069,8 @@
         "empty": "Nessuna riga trovata in questo file.",
         "ignored": "Ignorate, non sono campi di questo tipo di contenuto: {{columns}}",
         "invalidRows_one": "{{count}} riga non è un oggetto JSON valido.",
-        "invalidRows_other": "{{count}} righe non sono oggetti JSON validi."
+        "invalidRows_other": "{{count}} righe non sono oggetti JSON validi.",
+        "refused": "L'importazione rifiuta “confidential:{{field}}”: il prefisso è accettato solo su un campo protetto, e mai insieme allo stesso campo senza prefisso."
       }
     },
     "job": {

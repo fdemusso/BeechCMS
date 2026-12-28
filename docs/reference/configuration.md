@@ -68,7 +68,6 @@ Any value other than `development` requires the setup token and refuses `beech_s
 | `PUBLIC_PUBLISHED_ONLY` | Variable | on | Public reads return published entries only. Only `false` turns this off. |
 | `PUBLIC_READ_MAX_AGE` | Variable, seconds | unset | Unset, public reads send `public, max-age=0, must-revalidate`. Accepts 1 to 86400. |
 | `PUBLIC_IDEMPOTENCY_TTL_SECONDS` | Variable, seconds | `86400`, minimum `60` | How long an `Idempotency-Key` of a public submission is remembered. |
-| `VIRUSTOTAL_API_KEY` | Secret | unset | Looks up the hash of public form attachments at VirusTotal. |
 
 ## Files and media
 

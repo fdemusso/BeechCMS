@@ -27,13 +27,20 @@ export function isSortForbidden(seed: Seed, column: string): boolean {
 }
 
 /**
- * The `title` and `name` of an entry that may be quoted in a slug, a notification or the activity log: those
- * copies are read without the field's policy, so a concealed value stays out of them.
+ * Whether a field's value may be copied outside its row: stored in clear and shown by reads as it is. A copy is
+ * read without the field's policy and is not sealed, so a protected value stays out of it.
  */
+export function isQuotableBranch(branch: Branch): boolean {
+  if (isConcealedBranch(branch)) return false
+  // A relation column holds a foreign key: nothing is ever sealed in it.
+  return branch.type === 'relation' || resolveClassification(branch).storage === 'plain'
+}
+
+/** The `title` and `name` of an entry that may be quoted in a notification or the activity log. */
 export function visibleLabels(seed: Seed, data: Record<string, unknown>): { title?: unknown; name?: unknown } {
   const quotable = (alias: string): unknown => {
     const branch = seed.branches.find((candidate) => candidate.alias === alias)
-    return Object.hasOwn(data, alias) && !(branch && isConcealedBranch(branch)) ? data[alias] : undefined
+    return Object.hasOwn(data, alias) && !(branch && !isQuotableBranch(branch)) ? data[alias] : undefined
   }
   return { title: quotable('title'), name: quotable('name') }
 }
