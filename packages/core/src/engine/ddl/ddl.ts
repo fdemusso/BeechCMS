@@ -224,6 +224,31 @@ export function generateCreateTable(seed: Seed): string {
 }
 
 
+/** The columns a draft table holds for the branches: no NOT NULL and no foreign key, a draft may be incomplete. */
+function draftBranchColumns(seed: Seed): { name: string; definition: string }[] {
+  return seed.branches.flatMap(branch => {
+    if (isMultiRelation(branch)) return []
+    const check = branch.type === 'boolean' ? ` CHECK (${branch.alias} IN (0, 1))` : ''
+    const column = { name: branch.alias, definition: `${sqlTypeOf(branch)}${check}` }
+    return hasBlindIndex(branch) ? [column, { name: `${branch.alias}_bidx`, definition: 'TEXT' }] : [column]
+  })
+}
+
+
+/**
+ * `ADD COLUMN` statements for the branch columns an existing draft table does not have yet.
+ *
+ * @param seed The seed definition. Caller must have verified `seed.allowDrafts`.
+ * @param columns The columns content_{slug}_drafts has now.
+ * @returns The ALTER TABLE statements.
+ */
+export function generateAddDraftColumns(seed: Seed, columns: ReadonlySet<string>): string[] {
+  return draftBranchColumns(seed)
+    .filter(column => !columns.has(column.name))
+    .map(column => `ALTER TABLE ${draftTableName(seed)} ADD COLUMN ${column.name} ${column.definition};`)
+}
+
+
 /**
  * Generates the SQL `CREATE TABLE IF NOT EXISTS content_{slug}_drafts` statement
  * for seeds that allow drafts.
@@ -242,14 +267,8 @@ export function generateDraftTable(seed: Seed): string | null {
     `            REFERENCES ${mainTable}(id) ON DELETE CASCADE,`,
   ]
 
-  for (const branch of seed.branches) {
-    if (isMultiRelation(branch)) continue
-    let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
-    if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
-    lines.push(col + ',')
-    if (hasBlindIndex(branch)) {
-      lines.push(`  ${branch.alias}_bidx  TEXT,`)
-    }
+  for (const column of draftBranchColumns(seed)) {
+    lines.push(`  ${column.name}  ${column.definition},`)
   }
 
   lines.push(`  _touched_fields  TEXT,`)
@@ -745,11 +764,9 @@ export function generateDropTable(seed: Seed): string[] {
     stmts.push(`DROP TABLE IF EXISTS ${jt};`)
   }
 
-  if (seed.allowDrafts) {
-    stmts.push(`DROP TABLE IF EXISTS ${draftTableName(seed)};`)
-  }
-
-  // Unconditional: an index left by an earlier definition would be reused by the next seed with this slug.
+  // Unconditional: a table left by an earlier definition (drafts since turned off, a field since made private)
+  // would be reused by the next seed with this slug.
+  stmts.push(`DROP TABLE IF EXISTS ${draftTableName(seed)};`)
   stmts.push(...generateDropFts(seed))
   stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
 

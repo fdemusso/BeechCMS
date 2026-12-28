@@ -10,6 +10,7 @@ import {
   generateFtsTriggers,
   generateVectorTable,
   generateAddColumn,
+  generateAddDraftColumns,
   generateAddDraftSnapshotColumn,
   generateJunctionTable,
   generateJunctionIndexes,
@@ -171,6 +172,17 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
   }
   statements.push(...generateFreeIndexNames(seed, state))
 
+  // A draft table mirrors the fields: created when drafts are turned on, extended like the content table.
+  if (seed.allowDrafts) {
+    if (!existingDraftColumns) {
+      statements.push(generateDraftTable(seed)!)
+    } else {
+      statements.push(...generateAddDraftColumns(seed, existingDraftColumns))
+      // System column, not a branch.
+      if (!existingDraftColumns.has('live_snapshot_at')) statements.push(generateAddDraftSnapshotColumn(seed))
+    }
+  }
+
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) {
       const parentIndex = `idx_${junctionTableName(seed.slug, branch.alias)}_parent`
@@ -191,10 +203,6 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
   // System column, not a branch: the branch loop above can never emit it.
   if (!existingColumns.has('deleted_at')) {
     statements.push(...generateEnableSoftDelete(seed))
-  }
-  // Draft-table system column. ADD COLUMN is not idempotent, and there is nothing to alter without the table.
-  if (seed.allowDrafts && existingDraftColumns && !existingDraftColumns.has('live_snapshot_at')) {
-    statements.push(generateAddDraftSnapshotColumn(seed))
   }
   // Vector table is CREATE TABLE IF NOT EXISTS — safe and idempotent to emit if seed has indexable branches
   const vector = generateVectorTable(seed)

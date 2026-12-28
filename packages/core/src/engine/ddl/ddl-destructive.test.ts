@@ -58,14 +58,14 @@ describe('generateDropTable', () => {
     expect(junctionIdx).toBeLessThan(mainIdx)
   })
 
-  it('omits draft statements for a minimal seed, and still drops a leftover search index', () => {
+  it('also drops a draft table and a search index left by an earlier definition', () => {
     const minimal: Seed = {
       slug: 'logs', label: 'Logs', displayNameAlias: 'code',
       branches: [{ id: 'br_01', alias: 'code', label: 'Code', type: 'text', policies: { search: false } }],
     }
     const stmts = generateDropTable(minimal)
     expect(stmts).toContain('DROP TABLE IF EXISTS fts_logs;')
-    expect(stmts.some(s => s.includes('_drafts'))).toBe(false)
+    expect(stmts).toContain('DROP TABLE IF EXISTS content_logs_drafts;')
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS content_logs;')).toBe(true)
   })
 })

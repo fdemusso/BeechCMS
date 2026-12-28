@@ -346,4 +346,73 @@ describe('seeds slice — schema evolution (real D1)', () => {
       expect(await indexes(`content_${slug}`)).toContain(`idx_${slug}_cost`)
     })
   })
+
+  describe('draft tables', () => {
+    const notes = { alias: 'notes', label: 'Notes', type: 'text' }
+
+    async function createId(slug: string, data: Record<string, unknown>) {
+      const response = await admin.post(`/api/content/${slug}`, data)
+      expect(response.status, await response.clone().text()).toBe(201)
+      return (await response.json<{ id: string }>()).id
+    }
+
+    it('receives a field added to a seed that already has drafts', async () => {
+      const slug = uniqueSlug('draft_add')
+      await createSeed(slug, [title], { allowDrafts: true })
+      const id = await createId(slug, { title: 'first' })
+      await updateSeed(slug, definition => ({
+        ...definition,
+        branches: [...definition.branches, notes, encrypted('secret', { filter: false })],
+      }))
+
+      const response = await admin.put(`/api/content/${slug}/${id}/draft`, { title: 'first', notes: 'pending', secret: 'hidden' })
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await values(`content_${slug}_drafts`, 'notes')).toEqual(['pending'])
+    })
+
+    it('is created when drafts are turned on for an existing seed', async () => {
+      const target = uniqueSlug('draft_target')
+      const slug = uniqueSlug('draft_on')
+      await createSeed(target, [title])
+      await createSeed(slug, [title, notes, { alias: 'tags', label: 'Tags', type: 'relation', targetSeed: target, multiple: true }])
+      const id = await createId(slug, { title: 'first' })
+      await updateSeed(slug, definition => ({ ...definition, allowDrafts: true }))
+
+      const response = await admin.put(`/api/content/${slug}/${id}/draft`, { title: 'first', notes: 'pending' })
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await values(`content_${slug}_drafts`, 'notes')).toEqual(['pending'])
+    })
+
+    it('catches up on the next update when it missed a field, keeping the pending drafts', async () => {
+      const slug = uniqueSlug('draft_behind')
+      await createSeed(slug, [title, notes], { allowDrafts: true })
+      const id = await createId(slug, { title: 'first' })
+      const saved = await admin.put(`/api/content/${slug}/${id}/draft`, { title: 'pending title' })
+      expect(saved.status).toBe(200)
+      // What an earlier version left: the field reached the content table only.
+      await harness.db.prepare(`ALTER TABLE content_${slug}_drafts DROP COLUMN notes`).run()
+
+      await updateSeed(slug, definition => definition)
+
+      expect(await columns(`content_${slug}_drafts`)).toContain('notes')
+      expect(await values(`content_${slug}_drafts`, 'title')).toEqual(['pending title'])
+    })
+
+    it('does not stop a field it never got from being renamed, retyped and dropped', async () => {
+      const slug = uniqueSlug('draft_missing')
+      await createSeed(slug, [title, { alias: 'price', label: 'Price', type: 'number' }], { allowDrafts: true })
+      await harness.db.prepare(`DROP INDEX IF EXISTS idx_${slug}_price`).run()
+      await harness.db.prepare(`ALTER TABLE content_${slug}_drafts DROP COLUMN price`).run()
+
+      await renameBranch(slug, 'price', 'cost')
+      const retype = await admin.patch(`/api/seeds/${slug}/branches/${await branchId(slug, 'cost')}/retype`, { newType: 'text', confirm: `${slug}.cost` })
+      const drop = await dropBranch(slug, 'cost')
+
+      expect(retype.status, await retype.clone().text()).toBe(200)
+      expect(drop.status, await drop.clone().text()).toBe(200)
+      expect(await columns(`content_${slug}`)).not.toContain('cost')
+    })
+  })
 })
