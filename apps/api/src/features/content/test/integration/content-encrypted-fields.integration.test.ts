@@ -21,6 +21,20 @@ const vault = defineSeed({
   branches: [
     { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
     { id: 'br_02', alias: 'email', label: 'Email', type: 'text', policies: { classification: 'confidential', filter: true, unique: true } },
+    { id: 'br_03', alias: 'salary', label: 'Salary', type: 'number', policies: { classification: 'confidential', filter: true } },
+    { id: 'br_04', alias: 'born', label: 'Born', type: 'date', format: 'date', policies: { classification: 'confidential', filter: true } },
+    { id: 'br_05', alias: 'seen_at', label: 'Seen at', type: 'date', policies: { classification: 'confidential', filter: true } },
+    { id: 'br_06', alias: 'active', label: 'Active', type: 'boolean', policies: { classification: 'confidential', filter: true } },
+  ],
+})
+
+// A kanban board needs a content type without drafts.
+const payroll = defineSeed({
+  slug: 'sealed_payroll', label: 'Payroll', displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'salary', label: 'Salary', type: 'number', policies: { classification: 'confidential', filter: true } },
+    { id: 'br_03', alias: 'stage', label: 'Stage', type: 'tags', multiple: false, options: [{ value: 'open', color: '#3b82f6' }] },
   ],
 })
 
@@ -32,7 +46,7 @@ describe('content slice — encrypted fields (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [vault],
+      seeds: [vault, payroll],
       // The bucket holds the deletion ledger a purge writes to.
       env: { PRIVACY_MASTER_KEY: MASTER_KEY, MEDIA_BUCKET: (env as unknown as Record<string, unknown>).MEDIA_BUCKET },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
@@ -139,6 +153,80 @@ describe('content slice — encrypted fields (real D1)', () => {
       expect(response.status).toBe(200)
       expect(await storedRow(id)).toEqual({ email: null, email_bidx: null })
       await createContact({ title: 'Grace', email: 'old@example.com' })
+    })
+  })
+
+  describe('filters on a non-text field', () => {
+    let first: string
+    let second: string
+
+    beforeEach(async () => {
+      first = await createContact({
+        title: 'Ada', salary: 100, born: '1990-05-20', seen_at: '2026-01-02T10:30:00.000Z',
+      })
+      second = await createContact({
+        title: 'Grace', salary: 200, born: '1985-12-09', seen_at: '2026-03-04T08:00:00.000Z',
+      })
+    })
+
+    // Each value is one the field accepts on write: the filter has to hash what the write path hashed.
+    const matches: Array<[string, string, unknown]> = [
+      ['salary', 'number', 100],
+      ['salary', 'number', '100'],
+      ['born', 'date', '1990-05-20'],
+      ['seen_at', 'date', '2026-01-02T10:30:00.000Z'],
+    ]
+
+    it.each(matches)('%s (%s) eq %j matches only the entry holding that value', async (column, type, value) => {
+      const result = await idsMatching(column, type, 'eq', value)
+
+      expect(result).toEqual([first])
+    })
+
+    // An encrypted boolean column cannot be written yet (its CHECK allows only 0 and 1), so the index
+    // the write path would compute, the hash of the stored 1, is set directly.
+    it('active (boolean) eq true matches the entry indexed for the stored 1', async () => {
+      const bidx = await new PrivacyService(MASTER_KEY).hash('1')
+      await harness.db.prepare('UPDATE content_sealed_contacts SET active_bidx = ? WHERE id = ?').bind(bidx, first).run()
+
+      const result = await idsMatching('active', 'boolean', 'eq', true)
+
+      expect(result).toEqual([first])
+    })
+
+    it('a value no entry holds matches nothing', async () => {
+      const result = await idsMatching('salary', 'number', 'eq', 999999)
+
+      expect(result).toEqual([])
+    })
+  })
+
+  // These operators take the engine's own filter format, which the list route reads for a kanban column.
+  describe('set and negated filters on an encrypted number', () => {
+    let first: string
+    let second: string
+
+    beforeEach(async () => {
+      const created = await admin.post('/api/content/sealed_payroll', { title: 'Ada', salary: 100 })
+      const other = await admin.post('/api/content/sealed_payroll', { title: 'Grace', salary: 200 })
+      first = (await created.json<{ id: string }>()).id
+      second = (await other.json<{ id: string }>()).id
+    })
+
+    const operators: Array<[string, unknown, 'first' | 'second']> = [
+      ['neq', 100, 'second'],
+      ['in', [100], 'first'],
+      ['not_in', [100], 'second'],
+    ]
+
+    it.each(operators)('%s %j matches only the %s entry', async (op, value, expected) => {
+      const filters = encodeURIComponent(JSON.stringify([{ column: 'salary', type: 'number', conditions: [{ op, value }] }]))
+
+      const response = await admin.get(`/api/content/sealed_payroll?kanbanAxis=br_03&filters=${filters}`)
+
+      expect(response.status).toBe(200)
+      const { items } = await response.json<{ items: Array<{ id: string }> }>()
+      expect(items.map((item) => item.id)).toEqual([expected === 'first' ? first : second])
     })
   })
 

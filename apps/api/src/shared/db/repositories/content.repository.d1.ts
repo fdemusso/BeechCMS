@@ -51,6 +51,19 @@ import { BaseD1Repository } from './base.repository.d1'
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
+/**
+ * The blind index a write of `value` would have stored: the hash of its stored serialization
+ * (epoch seconds for a date, 0/1 for a boolean), not of the text the filter carries.
+ */
+function blindIndexOf(branch: Branch, value: unknown, privacyService: IPrivacyService): Promise<string> {
+  // A filter may carry a number as text; a stored number never does.
+  const isNumericText =
+    branch.type === 'number' && typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))
+  const typed = isNumericText ? Number(value) : value
+  // A value the field cannot serialize is hashed as written, so it matches nothing rather than everything.
+  return privacyService.hash(String(serializeForDb(branch, typed) ?? typed))
+}
+
 async function prepareBlindIndexOptions(
   seed: Seed,
   options: SelectOptions,
@@ -71,13 +84,12 @@ async function prepareBlindIndexOptions(
           const { op, value } = cond
           if (op === 'eq' || op === 'neq') {
             if (value === null || value === undefined) return cond
-            const hashed = await privacyService.hash(String(value))
-            return { ...cond, value: hashed }
+            return { ...cond, value: await blindIndexOf(branch, value, privacyService) }
           }
           if (op === 'in' || op === 'not_in') {
             if (!Array.isArray(value)) return cond
             const hashedArr = await Promise.all(
-              value.map(async (v) => (v === null || v === undefined ? null : await privacyService.hash(String(v))))
+              value.map(async (v) => (v === null || v === undefined ? null : await blindIndexOf(branch, v, privacyService)))
             )
             return { ...cond, value: hashedArr as string[] }
           }
