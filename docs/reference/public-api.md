@@ -298,7 +298,7 @@ With an `Idempotency-Key`, repeating the same request answers `201` with the `id
 
 `PUT` or `PATCH /api/v1/public/:seed/edit/:id`
 
-Needs `allowPublicEdit` and the secret key. Both methods update partially: omitted fields stay, and `null` clears. A `repeater` list is replaced as a whole, so send existing rows with their `_id`.
+Needs `allowPublicEdit` and the secret key. Both methods update partially: omitted fields stay, and `null` clears. A field with `requiredOnCreate` cannot be cleared: the edit answers `400 validation_failed`. A `repeater` list is replaced as a whole, so send existing rows with their `_id`.
 
 ```json
 { "status": "published", "data": { "title": "Updated title" } }

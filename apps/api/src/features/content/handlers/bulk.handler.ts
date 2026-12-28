@@ -5,6 +5,7 @@
 import type { Context } from 'hono'
 import type { z } from 'zod'
 import {
+  clearedRequiredColumnIssues,
   hasLocalizedSubFields,
   isEffectivelyEmpty,
   isLocalizedBranch,
@@ -174,7 +175,10 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
         received: 'empty',
         message: `Field '${b.alias}' cannot be empty for update`,
       }))
-    const details = [...validation.details, ...requiredCleared]
+    // Fields with both flags are already in `requiredCleared`.
+    const columnsCleared = clearedRequiredColumnIssues(seed, null, validation.data)
+      .filter((issue) => !requiredCleared.some((reported) => reported.field === issue.field))
+    const details = [...validation.details, ...requiredCleared, ...columnsCleared]
     if (details.length > 0) return contentValidationProblem(context, details)
 
     for (const [alias, value] of Object.entries(validation.data)) {

@@ -14,7 +14,8 @@ import {
   mergeLocalizedFields,
   resolveLocalizedFields,
   ambiguousRowIssues,
-  mergedCompositeIssues
+  mergedCompositeIssues,
+  clearedRequiredColumnIssues
 } from '@beechcms/core'
 import { applyPrivacy, PrivacyPolicyError } from '../../../shared/policies/apply-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
@@ -153,6 +154,8 @@ export async function updateHandler(context: Context<AppEnv, '/:slug/:id', ZodJs
       const patch = mergeLocalizedFields(seed, current, privacyPatch, localeConfig)
       const mergedIssues = mergedCompositeIssues(seed, current, patch, localeConfig)
       if (mergedIssues.length > 0) return contentValidationProblem(context, mergedIssues)
+      const clearedIssues = clearedRequiredColumnIssues(seed, current, patch)
+      if (clearedIssues.length > 0) return contentValidationProblem(context, clearedIssues)
       // Pass null values to patch (patch semantics: null = clear field)
       for (const [k, v] of Object.entries(patch)) {
         if (v !== undefined) mergedData[k] = v
