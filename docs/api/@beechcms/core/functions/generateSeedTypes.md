@@ -8,7 +8,7 @@
 
 > **generateSeedTypes**(`seeds`, `options?`): `string`
 
-Pure entry point. Deterministic: sorts seeds by slug for stable diffs.
+Pure entry point. Deterministic: sorts seeds by slug for stable diffs. Platform-owned seeds are left out.
 
 The embedded fingerprint is the client's half of the drift check: `@beechcms/client` compares it
 against the `X-Schema-Revision` header the API returns and raises an actionable error on a

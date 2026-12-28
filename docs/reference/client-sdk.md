@@ -214,13 +214,14 @@ Targets are matched among published entries only. See [relation subquery filters
 
 ### Relation expansion
 
-`.include(relations)` returns the related entries under `_includes`, keyed by alias. The field itself keeps the id. `_includes` is not part of the row types.
+`.include(relations)` returns the related entries under `_includes`, keyed by alias. The field itself keeps the id. With [generated types](#generated-types), `typed` accepts only public relations and types each entry of `_includes`:
 
 ```typescript
-const post = await beech.collection('articles').include(['category_id']).firstOrError()
-const category = (post.data as { _includes?: { category_id?: { name: string } } } | null)
-  ?._includes?.category_id
+const post = await typed.collection('articles').include(['category_id']).firstOrError()
+const category = post.data?._includes?.category_id
 ```
+
+On a hand-written row type you declare `_includes` yourself. `include()` then accepts only the names you declare. Without `_includes`, it accepts any name.
 
 The API answers `400` `invalid-include` for more than 3 relations, a nested path such as `category_id.author`, more than 200 distinct targets for one relation, or a relation that is not public. A relation is public when its policy is public and the target Seed has `allowPublicRead`.
 
@@ -246,10 +247,10 @@ The server client adds two methods to the builder. The API ignores the query set
 ### `.create(input, options?)`
 
 ```typescript
-create(input: Partial<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
+create(input: CreateInput<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
 ```
 
-Sends `POST /api/v1/public/:seed/add`. `data` holds the written values with `id`, `slug` and `status`, not a fresh read of the entry.
+Sends `POST /api/v1/public/:seed/add`. `data` is the stored entry under the public read rules.
 
 ```typescript
 const created = await beechAdmin.collection('articles').create({ title: 'Hello', slug: 'hello' })
@@ -259,7 +260,7 @@ if (created.error) console.error(created.error.errors ?? created.error.detail)
 ### `.update(id, input, options?)`
 
 ```typescript
-update(id: string, input: Partial<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
+update(id: string, input: UpdateInput<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
 ```
 
 Sends `PUT /api/v1/public/:seed/edit/:id`.
@@ -365,6 +366,8 @@ buildSearchParams({ filter: { views: { gte: 100 } }, limit: 10 }).toString()
 | `FieldFilter` | A value, or an object of operators |
 | `SystemField` | `'id' \| 'slug' \| 'status' \| 'created_at' \| 'updated_at'` |
 | `FilterableField`, `WhereFilter`, `WhereArgument` | Field names and argument of `where()` |
+| `CreateInput`, `UpdateInput` | What `create()` and `update()` take. `Partial` of the row for a hand-written type |
+| `IncludableRelation`, `RowField` | Names `include()` accepts, and the stored fields of a row |
 | `RelationSubquery` | `{ where, logic? }` |
 | `Listable`, `Single` | HTTP response bodies of the Public API. The client unwraps them |
 | `BrowserContentResource`, `ServerContentResource` | Deprecated and unused |
@@ -383,6 +386,14 @@ export const typed = createBeechBrowserClient<BeechDatabase>({
   schemaFingerprint: SCHEMA_FINGERPRINT,
 })
 ```
+
+The generated types describe what the Public API returns and accepts:
+
+- An empty field of a read row is `null`, not absent. An empty repeater or multiple relation is `[]`. A field hidden from the public is an optional key.
+- A `date` field is an ISO string. `created_at` and `updated_at` are numbers.
+- `create()` and `update()` take the input types of the Seed: `create()` requires the required fields without a default.
+- To clear a field with `update()`, send `null` to an optional field and `[]` to a repeater or multiple relation.
+- `include()` accepts only public relations to Seeds with `allowPublicRead`.
 
 With `schemaFingerprint` set, a response whose `X-Schema-Revision` header differs becomes a `schema_drift` error. The check does not run in a browser on another origin, because the API does not expose that header through CORS.
 

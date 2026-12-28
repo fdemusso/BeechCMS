@@ -16,13 +16,13 @@
 
 ### fields?
 
-> `optional` **fields?**: (keyof `TRow` & `string`)[]
+> `optional` **fields?**: `Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;, `TypeOnlyKey`&gt;[]
 
 ***
 
 ### filter?
 
-> `optional` **filter?**: \{ \[K in string \| number \| symbol\]?: FieldFilter \} & `Record`&lt;`string`, [`FieldFilter`](../type-aliases/FieldFilter.md)&gt;
+> `optional` **filter?**: `{ [K in string]?: FieldFilter }` & `Record`&lt;`string`, [`FieldFilter`](../type-aliases/FieldFilter.md)&gt;
 
 ***
 
@@ -80,4 +80,4 @@ Relation alias → subquery. Encoded into the `filter` parameter as a nested `in
 
 ### sort?
 
-> `optional` **sort?**: `Partial`&lt;`Record`&lt;keyof `TRow` & `string`, `"asc"` \| `"desc"`&gt;&gt;
+> `optional` **sort?**: `Partial`&lt;`Record`&lt;`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;, `TypeOnlyKey`&gt;, `"asc"` \| `"desc"`&gt;&gt;

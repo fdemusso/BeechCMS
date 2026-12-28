@@ -188,6 +188,82 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       })
     })
 
+    it('answers with the stored row, including its timestamps', async () => {
+      const testApp = createBeechApp({
+        authProviders: { clock },
+        seeds: [leadsSeed],
+        repository: new StaticContentRepository([leadsSeed]),
+        idempotencyRepository: new StaticIdempotencyRepository(),
+        automationRepository: new StaticAutomationRepository(),
+      })
+
+      const res = await testApp.request('/api/v1/public/leads/add', {
+        method: 'POST',
+        headers: { 'X-API-Key': TEST_SECRET_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Stored Lead' }),
+      }, TEST_ENV)
+
+      expect(res.status).toBe(201)
+      const body = await res.json<{ id: string; data: Record<string, unknown> }>()
+      expect(body.data).toMatchObject({
+        id: body.id,
+        status: 'draft',
+        name: 'Stored Lead',
+        created_at: expect.any(Number),
+        updated_at: expect.any(Number),
+      })
+    })
+
+    it('stores a confidential field sent with the secret key and leaves it out of the response', async () => {
+      const repository = new StaticContentRepository([leadsSeed])
+      const testApp = createBeechApp({
+        authProviders: { clock },
+        seeds: [leadsSeed],
+        repository,
+        idempotencyRepository: new StaticIdempotencyRepository(),
+        automationRepository: new StaticAutomationRepository(),
+      })
+
+      const res = await testApp.request('/api/v1/public/leads/add', {
+        method: 'POST',
+        headers: { 'X-API-Key': TEST_SECRET_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Jane Doe', email: 'jane@example.com' }),
+      }, TEST_ENV)
+
+      expect(res.status).toBe(201)
+      const body = await res.json<{ id: string; data: Record<string, unknown> }>()
+      expect(body.data).not.toHaveProperty('email')
+      // The static repository keeps what the handler wrote, before any at-rest encryption.
+      expect(await repository.findById(leadsSeed, body.id)).toMatchObject({ email: 'jane@example.com' })
+    })
+
+    it('replays with only id and slug when the entry cannot be read back, and creates nothing', async () => {
+      const repository = new StaticContentRepository([leadsSeed])
+      const testApp = createBeechApp({
+        authProviders: { clock },
+        seeds: [leadsSeed],
+        repository,
+        idempotencyRepository: new StaticIdempotencyRepository(),
+        automationRepository: new StaticAutomationRepository(),
+      })
+      const submit = () => testApp.request('/api/v1/public/leads/add', {
+        method: 'POST',
+        headers: { 'X-API-Key': TEST_SECRET_KEY, 'Content-Type': 'application/json', 'Idempotency-Key': 'gone-entry' },
+        body: JSON.stringify({ name: 'Gone Lead' }),
+      }, TEST_ENV)
+      const first = await submit()
+      expect(first.status).toBe(201)
+      const { id, slug } = await first.json<{ id: string; slug: string }>()
+      await repository.softDelete(leadsSeed, id)
+
+      const response = await submit()
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ data: Record<string, unknown> }>()
+      expect(body.data).toEqual({ id, slug })
+      expect((await repository.findMany(leadsSeed, {})).total).toBe(1)
+    })
+
     it('rejects internal and restricted fields with HTTP 422 Problem Details', async () => {
       const testApp = createBeechApp({
         authProviders: { clock },

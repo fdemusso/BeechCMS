@@ -58,7 +58,7 @@ Like `first()`, but an empty match is a 404 `not_found` problem in `error` (rais
 
 ##### relations
 
-`string`[]
+[`IncludableRelation`](../type-aliases/IncludableRelation.md)&lt;`TRow`&gt;[]
 
 #### Returns
 
@@ -186,7 +186,7 @@ Sorts on one column. The Public API honours a single sort key; a later call repl
 
 ##### field
 
-`Extract`&lt;keyof `TRow`, `string`&gt;
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;&gt;
 
 ##### direction?
 
@@ -242,7 +242,7 @@ Full-text keyword search across the seed's searchable branches.
 
 ##### fields
 
-`Extract`&lt;keyof `TRow`, `string`&gt;[]
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;, `TypeOnlyKey`&gt;[]
 
 #### Returns
 
@@ -288,7 +288,7 @@ relation that `?include=` could not traverse, and refuses an over-broad subquery
 
 ##### alias
 
-`Extract`&lt;keyof `TRow`, `string`&gt;
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;&gt;
 
 ##### subquery
 

@@ -167,6 +167,23 @@ export function isBranchVisibleToPublic(branch: Branch): boolean {
   return branch.policies?.visibility !== 'hidden'
 }
 
+/** True when `POST /:seed/add` accepts a value for the branch. */
+export function isPublicAddWritable(branch: Branch): boolean {
+  // An explicit `public` flag takes precedence over the classification. Compared strictly: seed validation does
+  // not check that it is a boolean, and a string "false" must not open an internal or restricted branch.
+  const explicit = branch.policies?.public
+  if (explicit === false) return false
+  if (explicit === true) return true
+  const { classification } = resolveClassification(branch)
+  return classification !== 'internal' && classification !== 'restricted'
+}
+
+/** True when `PUT /:seed/edit/:id` accepts a value for the branch. */
+export function isPublicEditWritable(branch: Branch): boolean {
+  const { classification } = resolveClassification(branch)
+  return classification !== 'internal' && classification !== 'restricted' && resolvePolicies(branch).publicEdit
+}
+
 /**
  * Filters entry payload fields based on the caller's {@link ActorContext} and branch classification tier.
  * 

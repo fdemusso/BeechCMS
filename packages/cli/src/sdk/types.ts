@@ -66,7 +66,7 @@ export interface BeechSdkOptions {
   clock?: SdkClock
 }
 
-type SystemKey = 'id' | 'slug' | 'status' | 'created_at' | 'updated_at'
+type SystemKey = 'id' | 'slug' | 'status' | 'created_at' | 'updated_at' | '_includes' | '_input'
 
 export interface SdkEntry<TRow> {
   id: string

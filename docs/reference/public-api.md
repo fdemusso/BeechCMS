@@ -273,14 +273,16 @@ Response `201`:
   "success": true,
   "id": "550e8400-e29b-41d4-a716-446655440000",
   "slug": "my-article",
-  "data": { "id": "550e8400-e29b-41d4-a716-446655440000", "slug": "my-article", "status": "published", "title": "My article" },
+  "data": { "id": "550e8400-e29b-41d4-a716-446655440000", "slug": "my-article", "status": "published", "title": "My article", "created_at": 1767225600, "updated_at": 1767225600 },
   "meta": { "seed": "posts" }
 }
 ```
 
+`data` is the stored entry under the public read rules: hidden fields are absent, masked fields are masked, and defaults and timestamps are included. If the entry cannot be read back, `data` holds only `id` and `slug`.
+
 A body holds at most 10 MiB and 5 attachments. Base64 adds a third, so attachments fit up to about 7.5 MB in total.
 
-With an `Idempotency-Key`, repeating the same request answers `201` with the `id` and `slug` of the first one and creates nothing. Keys last 24 hours, or `PUBLIC_IDEMPOTENCY_TTL_SECONDS`.
+With an `Idempotency-Key`, repeating the same request answers `201` and creates nothing. `data` is the entry as it is now, or only its `id` and `slug` if it is gone. Keys last 24 hours, or `PUBLIC_IDEMPOTENCY_TTL_SECONDS`.
 
 | Status | `type` | When |
 | --- | --- | --- |
