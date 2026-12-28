@@ -292,6 +292,7 @@ With an `Idempotency-Key`, repeating the same request answers `201` and creates 
 | `409` | `slug-conflict`, `idempotency-key-conflict` | Slug taken, or key reused with another body |
 | `413` | `request-body-too-large` | Over the body limit |
 | `422` | `sensitive-field-write`, `dangerous-content` | Withheld field, or dangerous markup |
+| `422` | `relation-target-not-found` | A `relation` Branch names an entry that does not exist |
 | `422` | `media-reference-not-allowed` | An anonymous submission references a stored file |
 | `422` | `honeypot-triggered`, `time-trap-missing`, `time-trap-replayed`, `time-trap-violation` | Anti-bot checks |
 | `501` | `policy-not-implemented` | A field uses an unsupported policy |
