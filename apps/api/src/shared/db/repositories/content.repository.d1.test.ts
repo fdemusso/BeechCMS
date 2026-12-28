@@ -176,6 +176,25 @@ describe('D1ContentRepository', () => {
 
   // ─── findById ───────────────────────────────────────────────────────────────
 
+  describe('findMany on an encrypted field', () => {
+    it('hashes each filtered value in its stored form, and leaves nulls unhashed', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [{ id: 'br_01', alias: 'salary', type: 'number', policies: { classification: 'confidential' } }],
+      } as unknown as Seed
+      const hash = vi.fn(async (value: string) => `hash-of-${value}`)
+      const { db, batchMock, bindMock } = makeMockDb()
+      batchMock.mockResolvedValueOnce([{ results: [] }, { results: [{ total: 0 }] }])
+
+      await new D1ContentRepository(db, undefined, { hash, encrypt: vi.fn(), decrypt: vi.fn() }).findMany(seed, {
+        filters: [{ column: 'salary', type: 'number', conditions: [{ op: 'eq', value: '1e2' }, { op: 'in', value: [200, null] as unknown as string[] }] }],
+      })
+
+      expect(hash.mock.calls).toEqual([['100'], ['200']])
+      expect(bindMock.mock.calls[0]).toEqual(expect.arrayContaining(['hash-of-100', 'hash-of-200']))
+    })
+  })
+
   describe('findById', () => {
     it('returns the entry when found', async () => {
       const row = { id: 'e1', slug: 'p', status: 'draft', title: 'T', body: null, created_at: 0, updated_at: 0 }
