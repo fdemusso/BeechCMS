@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
+import { MAX_VALIDATION_ISSUES } from './limits.js'
 import { ambiguousRowIssues, mergedCompositeIssues } from './merged-composites.js'
 import type { LocaleConfig } from '../localization/localization.js'
 import type { Branch, Seed } from '../types.js'
@@ -85,6 +86,14 @@ describe('mergedCompositeIssues', () => {
     expect(issues.map((issue) => issue.field)).toEqual(['cover.alt'])
   })
 
+  it('reports at most MAX_VALIDATION_ISSUES errors', () => {
+    const gallery = Array.from({ length: MAX_VALIDATION_ISSUES }, (_, index) => ({ _id: `row-${index}` }))
+
+    const issues = mergedCompositeIssues(SEED, null, { gallery }, CONFIG)
+
+    expect(issues).toHaveLength(MAX_VALIDATION_ISSUES)
+  })
+
   it('reports no default translation that the stored group or row already lacked', () => {
     const value = { image: IMAGE, alt: { en: 'Shoe' } }
     const stored = { cover: value, gallery: [{ _id: 'a', ...value }] }
@@ -116,6 +125,14 @@ describe('ambiguousRowIssues', () => {
     const issues = ambiguousRowIssues(SEED, stored, { gallery }, CONFIG)
 
     expect(issues).toEqual([])
+  })
+
+  it('reports at most MAX_VALIDATION_ISSUES errors', () => {
+    const gallery = Array.from({ length: MAX_VALIDATION_ISSUES + 1 }, () => ({ alt: 'x' }))
+
+    const issues = ambiguousRowIssues(SEED, translated, { gallery }, CONFIG)
+
+    expect(issues).toHaveLength(MAX_VALIDATION_ISSUES)
   })
 
   it('treats a null or empty _id as missing', () => {
