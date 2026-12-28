@@ -13,7 +13,8 @@ import {
 import { D1PrivacyRepairRepository } from '../../shared/db/repositories/privacy-repair.repository.d1'
 import { D1SchemaMutator } from '../../shared/db/migrations/schema-mutator.d1'
 import { D1SeedRepository } from '../../shared/db/repositories/seed.repository.d1'
-import { PRIVACY_REPAIR_JOB, runPrivacyRepairStep, type PrivacyRepairDependencies } from './privacy-repair'
+import { PRIVACY_REPAIR_JOB } from '../../shared/seeds/queue-privacy-repair'
+import { runPrivacyRepairStep, type PrivacyRepairDependencies } from './privacy-repair'
 
 /** Jobs advanced by one cron tick. */
 const RESUMED_PER_TICK = 3

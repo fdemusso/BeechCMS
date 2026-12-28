@@ -93,6 +93,21 @@ A `confidential` Branch gets a second column, `<alias>_bidx`, holding an HMAC-SH
 
 Filters on an encrypted Branch accept only `eq`, `neq`, `in`, `not_in`, `is_empty` and `is_not_empty`. The match is exact, including case and spaces. Range and substring operators fail. The query format is in the [Internal Content API](/reference/internal-content).
 
+## Change the classification of a Branch
+
+You can protect a Branch that already holds data. When you apply the change, BeechCMS queues a job that rewrites the stored values:
+
+| Change | What happens to stored values |
+| --- | --- |
+| `public` or `internal` to `confidential` | Encrypted, with a blind index if the Branch is filterable |
+| `public` or `internal` to `restricted` | Hashed |
+| `confidential` to `restricted` | Decrypted, then hashed |
+| `filter: false` to `filter: true` on a `confidential` Branch | Blind index computed |
+
+Until the job reaches an entry, that entry still holds its old value. [Read the repair](/reference/seed-builder#read-a-repair) and check that `phase` is `done` and that `report.issues` is empty or understood.
+
+Two changes are refused with `422 validation-failed`: a `restricted` Branch cannot take another classification, because hashes cannot be reversed, and a `confidential` Branch cannot become `public` or `internal`. To change such a Branch, drop it and add it again, which deletes its values.
+
 ## Change a restricted value
 
 A normal entry update refuses a `restricted` Branch with `422 content-sensitive-field-edit`. Use the `rotate-field` route of the [Internal Content API](/reference/internal-content), which requires the current value.

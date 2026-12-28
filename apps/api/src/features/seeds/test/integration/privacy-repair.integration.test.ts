@@ -356,6 +356,81 @@ describe('seeds slice — privacy repair (real D1)', () => {
     })
   })
 
+  describe('a change of classification', () => {
+    async function schemaVersion(): Promise<number> {
+      const planned = await admin.post(`/api/seeds/${SLUG}/mcp-plan`, { candidate: plainSeed })
+      return (await planned.json<{ expectedVersion: number }>()).expectedVersion
+    }
+
+    it('queues the repair of the rows already stored', async () => {
+      const id = await createPerson(ada)
+
+      const response = await admin.put(`/api/seeds/${SLUG}`, protectedSeed)
+
+      expect(response.status).toBe(200)
+      const job = await drain((await repository.getActiveBySlug(SLUG))!.id)
+      expect(job).toMatchObject({ phase: 'done', dryRun: false })
+      expect(await privacy.decrypt(String((await live(id)).email))).toBe(ada.email)
+    })
+
+    it('queues it for a change applied through mcp-apply', async () => {
+      await createPerson(ada)
+      const expectedVersion = await schemaVersion()
+
+      const response = await admin.post(`/api/seeds/${SLUG}/mcp-apply`, { candidate: protectedSeed, expectedVersion })
+
+      expect(response.status).toBe(200)
+      expect(await repository.getActiveBySlug(SLUG)).toMatchObject({ phase: 'ddl', slug: SLUG })
+    })
+
+    it('queues nothing for a change that leaves storage as it was', async () => {
+      await createPerson(ada)
+
+      const response = await admin.put(`/api/seeds/${SLUG}`, { ...plainSeed, label: 'Contacts' })
+
+      expect(response.status).toBe(200)
+      expect(await repository.getLatestBySlug(SLUG)).toBeNull()
+    })
+
+    it('sends a running dry run back to the start as a real run', async () => {
+      await createPerson(ada)
+      const jobId = await startRepair(true)
+      await step(jobId)
+
+      await admin.put(`/api/seeds/${SLUG}`, protectedSeed)
+
+      expect(await repository.get(jobId)).toMatchObject({ phase: 'ddl', dryRun: false, cursor: '' })
+      expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM privacy_repair_jobs').first<{ n: number }>())?.n).toBe(1)
+    })
+
+    it.each([
+      ['a hashed field made confidential', 'pin', { classification: 'confidential' }],
+      ['a hashed field made public', 'pin', { classification: 'public' }],
+      ['an encrypted field made internal', 'email', { classification: 'internal' }],
+    ] as const)('refuses %s and keeps the definition', async (_case, alias, policies) => {
+      await protectFields()
+      const downgraded = {
+        ...protectedSeed,
+        branches: protectedSeed.branches.map(b => (b.alias === alias ? { ...b, policies } : b)),
+      }
+
+      const response = await admin.put(`/api/seeds/${SLUG}`, downgraded)
+
+      expect(response.status).toBe(422)
+      const stored = await env.DB.prepare('SELECT definition FROM seeds WHERE slug = ?').bind(SLUG).first<{ definition: string }>()
+      expect((JSON.parse(stored!.definition) as Seed).branches.find(b => b.alias === alias)?.policies).toEqual(PROTECTION[alias])
+    })
+
+    it('plans a downgrade as not applicable', async () => {
+      await protectFields()
+
+      const response = await admin.post(`/api/seeds/${SLUG}/mcp-plan`, { candidate: plainSeed })
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ applicable: false, statements: [] })
+    })
+  })
+
   describe('GET /api/seeds/:slug/privacy-repair', () => {
     it('returns the latest job with its report', async () => {
       await createPerson(ada)

@@ -10,7 +10,7 @@ import { publicProblem } from '../../public/errors/problem-details'
 import { zodJson } from '../../shared/utils/zod-json'
 import type { Env, Variables } from '../../types'
 import { actorFromContext, getActiveSeed, rejectInvalidBody } from './seeds.helpers'
-import { PRIVACY_REPAIR_JOB } from './privacy-repair'
+import { PRIVACY_REPAIR_JOB } from '../../shared/seeds/queue-privacy-repair'
 
 const repairBodySchema = z.object({ dryRun: z.boolean().optional() })
 

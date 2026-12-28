@@ -83,7 +83,9 @@ Response `200`: `{ "slug": "books" }`.
 | `422` | `alias-rename-not-supported` | Use [rename](#rename-a-field) |
 | `422` | `branch-type-change-not-supported` | Use [retype](#change-a-field-type) |
 | `422` | `relation-change-not-supported` | `multiple`, `targetSeed` or `onDelete` of a relation changed. It needs a data migration |
-| `422` | `validation-failed` | Invalid definition |
+| `422` | `validation-failed` | Invalid definition, or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
+
+When a Branch becomes `confidential` or `restricted`, or an encrypted Branch becomes filterable, this route and `mcp-apply` queue a [repair](#repair-stored-values) of the entries already stored.
 
 `npx beech schema audit` checks a database for past relation changes, see [CLI workflows](/build/cli-workflows).
 

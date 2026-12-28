@@ -35,8 +35,6 @@ import {
   type Seed,
 } from '@beechcms/core'
 
-export const PRIVACY_REPAIR_JOB = 'privacy-repair'
-
 const PAGE_SIZE = 25
 /** Writes after which a step stops at the next row: a Worker invocation has a bounded number of queries. */
 const WRITE_BUDGET = 40
