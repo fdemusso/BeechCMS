@@ -12,7 +12,7 @@ import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-a
 import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem } from '../errors/problem-details.js'
 import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
-import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type IdempotentEntry } from '../validation/idempotency.js'
+import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, type IdempotentEntry } from '../validation/idempotency.js'
 import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
@@ -239,7 +239,18 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   }
   const language = negotiated?.ok ? negotiated.language : undefined
 
-  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: context.get('idGenerator') })
+  // Remembers the ids handed to repeater rows, so the request fingerprint can leave them out.
+  const ids = context.get('idGenerator')
+  const mintedIds = new Set<unknown>()
+  const rowIds = {
+    uuid: () => {
+      const id = ids.uuid()
+      mintedIds.add(id)
+      return id
+    },
+    isValid: (value: string) => ids.isValid(value),
+  }
+  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: rowIds })
   if (!sanitized.ok) {
     if (sanitized.status === 422) {
       return publicProblem(context, { type: sanitized.code, title: 'Unprocessable Entity', status: 422, detail: sanitized.message })
@@ -293,7 +304,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       seedSlug,
       statusValue,
       slug: Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : null,
-      data: sanitized.data,
+      data: withoutMintedRowIds(sanitized.data, mintedIds),
     }, context.get('privacyService')) : ''
     const idempotencyTtl = Math.max(60, Number.parseInt(context.env.PUBLIC_IDEMPOTENCY_TTL_SECONDS ?? '86400', 10) || 86400)
 
