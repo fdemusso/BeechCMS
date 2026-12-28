@@ -62,7 +62,15 @@ const FK_PROBLEM: Record<FkViolationKind, { title: string; status: 409 | 422; de
  */
 export function fkProblemOrNull(c: Context, error: unknown, method: string) {
   if (!isFkError(error)) return null
-  const kind = classifyFkError(method)
+  return fkProblem(c, classifyFkError(method))
+}
+
+/** The answer for a relation id the caller may not name, the same as for one the database does not hold. */
+export function relationTargetNotFoundProblem(c: Context) {
+  return fkProblem(c, 'relation-target-not-found')
+}
+
+function fkProblem(c: Context, kind: FkViolationKind) {
   const meta = FK_PROBLEM[kind]
   return publicProblem(c, {
     type: `https://beechcms.dev/problems/${kind}`,

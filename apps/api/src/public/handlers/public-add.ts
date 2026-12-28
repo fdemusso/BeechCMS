@@ -9,9 +9,10 @@ import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull, idempotencyInProgressProblem } from '../errors/problem-details.js'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull, idempotencyInProgressProblem, relationTargetNotFoundProblem } from '../errors/problem-details.js'
 import { slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
+import { namesOnlyPublicTargets } from '../validation/relation-targets.js'
 import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, IDEMPOTENCY_STALE_SECONDS, IDEMPOTENCY_RETRY_AFTER_SECONDS, type IdempotentEntry } from '../validation/idempotency.js'
 import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
@@ -350,6 +351,11 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   }
 
   try {
+    // Before the key and the token are held: a refused submission leaves both usable.
+    if (!isApiKeyAuthenticated && !(await namesOnlyPublicTargets(seed, sanitized.data, context.get('getSeed'), repository))) {
+      return relationTargetNotFoundProblem(context)
+    }
+
     const now = context.get('clock').nowSeconds()
     const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
