@@ -119,5 +119,16 @@ describe('public slice — add status and access (real D1)', () => {
       expect(response.status).toBe(201)
       expect(await storedStatuses('content_blog')).toEqual(['review'])
     })
+
+    it.each([['a misspelled status', 'Draft'], ['an empty string', ''], ['null', null], ['a number', 1]])(
+      'answers 400 invalid-status for %s and writes nothing, so nothing is published by mistake',
+      async (_label, status) => {
+        const response = await secretClient.post('/api/v1/public/notices/add', { data: { title: 'Meant as a draft' }, status })
+
+        expect(response.status).toBe(400)
+        expect((await response.json<{ type: string }>()).type).toBe(`${PROBLEM_BASE}invalid-status`)
+        expect(await storedStatuses('content_notices')).toEqual([])
+      },
+    )
   })
 })

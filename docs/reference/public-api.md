@@ -264,7 +264,7 @@ Idempotency-Key: request-001
 | Caller | Status of the new entry |
 | --- | --- |
 | Anonymous | `defaultPublicStatus` of the Seed, or `draft`. A `status` in the body is ignored |
-| Secret key | `status`, else `defaultPublicStatus`, else `published` |
+| Secret key | `status`, else `defaultPublicStatus`, else `published`. A `status` other than `draft`, `review` or `published` answers `400 invalid-status` |
 
 Response `201`:
 
@@ -288,7 +288,7 @@ With an `Idempotency-Key`, repeating the same request answers `201` and creates 
 
 | Status | `type` | When |
 | --- | --- | --- |
-| `400` | `invalid-json-body`, `invalid-data-object`, `validation-failed` | Invalid body or values |
+| `400` | `invalid-json-body`, `invalid-data-object`, `invalid-status`, `validation-failed` | Invalid body or values |
 | `400` | `attachments-not-supported` | The body carries a file |
 | `403` | `operation-not-allowed`, `forbidden-origin` | Not allowed, or an origin outside `ALLOWED_ORIGINS` |
 | `409` | `slug-conflict`, `idempotency-key-conflict` | Slug taken, or key reused with another body |

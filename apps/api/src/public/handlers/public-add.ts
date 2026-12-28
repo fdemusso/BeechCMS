@@ -237,6 +237,11 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     ? body.status
     : defaultStatus
 
+  // A mistyped status must not fall back to a default that may publish. Anonymous callers choose no status.
+  if (isApiKeyAuthenticated && Object.hasOwn(body, 'status') && !isValidContentStatus(body.status)) {
+    return publicProblem(context, { type: 'invalid-status', title: 'Bad Request', status: 400, detail: 'Invalid status. Allowed values are: draft, review, published' })
+  }
+
   // Reject internal and restricted fields on public add
   const disallowedAliases = Object.keys(rawData).filter((alias) => {
     const branch = seed.branches.find((b) => b.alias === alias)
