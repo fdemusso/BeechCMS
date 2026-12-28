@@ -99,7 +99,7 @@ Filters on an encrypted Branch accept only `eq`, `neq`, `in`, `not_in`, `is_empt
 
 ## Change the classification of a Branch
 
-You can protect a Branch that already holds data. When you apply the change, BeechCMS queues a job that rewrites the stored values:
+You can protect a Branch that already holds data. The Dashboard cannot make this change on a content type with entries: use the [API](/reference/seed-builder), a [schema manifest](/build/schema-manifest) or [MCP](/reference/mcp-server). When you apply it, BeechCMS queues a job that rewrites the stored values:
 
 | Change | What happens to stored values |
 | --- | --- |

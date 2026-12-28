@@ -44,7 +44,8 @@ A security release from an internal review, with performance and test groundwork
 5. Set `PRIVACY_MASTER_KEY` if your automations use webhook headers and it is missing.
 6. Turn off the automations you created with `enabled: false`: they were stored as on.
 7. Run `beech types generate`: the generated types now match what the Public API returns and accepts. `beech types check` reports the old file as stale. The new types are stricter, so your project can stop compiling: fix what the type check reports before you deploy. See **Breaking changes**.
-8. Once the new version is deployed, repair each content type that has `confidential`, `restricted` or masked fields. It covers its drafts and Trash, and needs `PRIVACY_MASTER_KEY` and an account with `manage_seeds`. Stored values that are still in clear are encrypted or hashed, blind indexes are recomputed, and activity log titles that may quote a protected field are replaced with the entry id.
+8. Once the new version is deployed, save once each content type where drafts were turned on after it was created, where a field was renamed or dropped, or where an encrypted, filterable field was added after the type was created: the update repairs its tables without deleting data, and adds the missing blind index column. If search misses entries after a field was dropped, rebuild it with `POST /api/seeds/<slug>/fts/rebuild`.
+9. Then repair each content type that has `confidential`, `restricted` or masked fields. It covers its drafts and Trash, and needs `PRIVACY_MASTER_KEY` and an account with `manage_seeds`. Stored values that are still in clear are encrypted or hashed, blind indexes are recomputed, and activity log titles that may quote a protected field are replaced with the entry id.
 
    ```
    POST /api/seeds/<slug>/privacy-repair    { "dryRun": true }
@@ -53,8 +54,7 @@ A security release from an internal review, with performance and test groundwork
    ```
 
    The first call only counts. Run the last one, read the job until `phase` is `done`, and go through `report.issues`: `slug_exposure` lists entries whose slug contains a protected value, so change those slugs, and `masked_value` lists entries where the mask was stored instead of a value, so type the value again. See [Repair stored values](/reference/seed-builder#repair-stored-values).
-9. Review the slugs of existing entries: a slug created before this version may come from a field that is not public. Stored slugs are not changed, and notifications already sent keep their text.
-10. Save once each content type where drafts were turned on after it was created, or where a field was renamed or dropped: the update repairs its tables without deleting data. If search misses entries after a field was dropped, rebuild it with `POST /api/seeds/<slug>/fts/rebuild`.
+10. Review the slugs of existing entries: a slug created before this version may come from a field that is not public. Stored slugs are not changed, and notifications already sent keep their text.
 11. Treat export files made before this version as sensitive: they can hold the values of protected fields.
 
 ### Security
@@ -67,7 +67,7 @@ A security release from an internal review, with performance and test groundwork
 - Every value written to an encrypted or hashed field is protected before it is stored, whether it comes from a request, an import, an automation or a queued job.
 - An export leaves protected fields out. `confidential` fields are included only when the caller asks for them, `restricted`, masked and hidden fields never are, and each export is recorded in the activity log.
 - The activity log and notifications never quote the value of a protected field.
-- A slug is derived only from a public field that shows its full value. Otherwise it is the entry id.
+- A slug is derived only from a public field that shows its full value. Otherwise the server generates one that holds no field value: the entry id for the admin API, another generated value for public submissions and imports.
 - An anonymous submission can name only published entries, outside the trash, of a content type with `allowPublicRead`.
 - Lists in a write are bounded before their items are validated: a repeater without `maxItems` accepts 500 items, a multiple relation 1000 ids, and a rejected payload lists at most 100 errors.
 - Rich text keeps the address of a link or image only when it is a string with an allowed protocol.
@@ -89,7 +89,7 @@ A security release from an internal review, with performance and test groundwork
 - With generated types, `create()` requires the required fields and `include()` accepts only public relations. A hand-written row type that declares `_includes` accepts only the declared names (#1016).
 - `POST /api/v1/public/:seed/add` returns the stored entry under the public read rules, on create and on replay. Fields that are not public are no longer echoed.
 - Public forms take no files. `POST /api/v1/public/:seed/add` answers `400 attachments-not-supported` when the body carries `attachments` or a file written inline, and stores nothing. A `file` field still accepts the URL of a file hosted elsewhere. Uploads are tracked in #628.
-- `@beechcms/forms-react` does not send a chosen file and says so on the field, so a required `file` field needs a URL set with `setFieldValue`. `fileToAttachment`, `verifyClientMagicBytes`, `FormFileAttachment` and `maxSizeMb` are removed.
+- `@beechcms/forms-react` does not send a chosen file and says so on the field, so a required `file` field needs a URL set with `setFieldValue`. `fileToAttachment`, `verifyClientMagicBytes`, `FormFileAttachment` and `maxSizeMb` are removed, and so are the translation keys `invalidFileType` and `fileTooLarge`.
 - The VirusTotal lookup is removed, because it only covered those attachments. `VIRUSTOTAL_API_KEY` is ignored, and `@beechcms/core` no longer exports the antivirus interface and providers, nor does `createBeechApp` accept `antivirusProvider`.
 - An export no longer has `confidential` fields unless you send `confidential=include` (in the Dashboard, **Include confidential fields**), and they are named `confidential:<alias>`. `restricted`, masked and hidden fields are not exported at all.
 - A group with only unknown keys answers `400 content-validation-failed`. It was accepted as empty.
@@ -117,7 +117,7 @@ A security release from an internal review, with performance and test groundwork
 - **Delayed jobs** (#696): `enqueue` accepts `{ delaySeconds }`. See [Business rules](/build/business-rules).
 - **Test seams** (#869, #1094): `createBeechApp` accepts an `idGenerator`, and the test harness client can run requests with an execution context, so tests reach the edge cache and background work. See [Testing](/testing).
 - **MFA load test** (#1083): `pnpm beech test:perf mfa` measures sign-in with two-factor authentication, and the rate-limit scenario covers the code step.
-- **Privacy repair**: `POST` and `GET /api/seeds/:slug/privacy-repair` start a job that brings stored values in line with the classification of their fields, and report on it. See [Repair stored values](/reference/seed-builder#repair-stored-values).
+- **Privacy repair**: `POST` and `GET /api/seeds/:slug/privacy-repair` start a job that brings stored values in line with the classification of their fields, and report on it. Agents and the CLI script SDK reach them as `seeds.privacyRepair`, which needs human approval, and `seeds.privacyRepairStatus`. See [Repair stored values](/reference/seed-builder#repair-stored-values).
 - **Confidential export**: a checkbox in the export dialog, `confidential=include` in the API and `confidential: 'include'` in the CLI script SDK. An import accepts the `confidential:` columns back.
 
 ### Fixed

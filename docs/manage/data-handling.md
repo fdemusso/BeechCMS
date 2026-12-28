@@ -35,7 +35,7 @@ Protect what you store: set [field policies](/build/field-policies) to `encrypt`
 ## Export a person's data
 
 1. Open each content type that can hold the person. Search or filter the list for them.
-2. Open **Export / Import** and choose **Export…**. The export follows the current search and filters. Click **Download**.
+2. Open **Export / Import** and choose **Export…**. The export follows the current search and filters. If the dialog shows **Include confidential fields**, check it: without it, those fields are left out. Click **Download**. Restricted, masked and hidden fields are never exported.
 3. Open the entries and note the files they use. Download those files.
 4. For a staff member, also read their account and log:
 

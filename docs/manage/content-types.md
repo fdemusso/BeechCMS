@@ -49,7 +49,7 @@ Select a field to set it up:
 - **Localized**: editors fill it once per [content language](/manage/site-settings#add-content-languages).
 - **Data classification**: **Public**, **Internal**, **Confidential** (stored encrypted) or **Restricted** (stored as a one-way hash, never readable again). The last two can be chosen only while the type has no entries.
 
-Entries of a type with **Confidential** or **Restricted** fields cannot be [imported](/manage/import-and-export).
+You can [import](/manage/import-and-export) entries into a type with **Confidential** or **Restricted** fields: their values are encrypted or hashed as they are stored.
 
 <Shot name="content-type-fields" alt="The Fields step with a field selected" />
 

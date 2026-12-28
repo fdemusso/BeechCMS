@@ -89,7 +89,7 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | :--- | :--- | :--- | :--- |
 | `text` | `TEXT` | Titles, slugs, summaries, single-line text, emails | `textOptions: { pattern, minLength, maxLength }` |
 | `number` | `REAL` | Prices, ratings, inventory, metrics | `numberOptions: { format: 'currency' \| 'decimal' \| 'percentage' \| 'compact', currency: 'EUR', min: 0, max: 100, step: 1, decimals: 2, grouping: true, control: 'input' \| 'slider' \| 'rating' \| 'stepper', prefix: '€', suffix: '/mo' }` |
-| `boolean` | `INTEGER (0/1)` with CHECK constraint | Featured toggles, active statuses | `policies: { filter: true }` |
+| `boolean` | `INTEGER (0/1)` with CHECK constraint, none when the Branch is `confidential` or `restricted` | Featured toggles, active statuses | `policies: { filter: true }` |
 | `date` | `INTEGER (Unix timestamp in seconds)` | Event dates, deadlines, publication times (API accepts & returns ISO strings) | `format: 'date'` (YYYY-MM-DD) or `format: 'datetime'` (ISO 8601 string) |
 | `file` | `TEXT (URL or JSON Array)` | Images, PDF documents, avatar photos | `fileOptions: { accept: 'image' \| 'document' \| 'any', maxSize: 5242880 }`, plus branch options `multiple: true`, `format: 'asset-list'` |
 | `relation` | `TEXT (FK)` or Junction Table (`multiple: true`) | Author links, category references, many-to-many links | `targetSeed: 'authors'`, `onDelete: 'SET NULL' \| 'CASCADE' \| 'RESTRICT'` (`SET NULL` disallowed on `multiple: true`; defaults to `'SET NULL'` on single, `'CASCADE'` on multi). Junction table is named `rel_{seed}_{alias}` and must stay under 256 chars and unique across the whole registry. |

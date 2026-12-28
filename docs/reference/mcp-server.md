@@ -399,7 +399,7 @@ Computes a dry-run migration plan on the server against the physical D1 table st
 
 #### `beech_schema_apply`
 
-Executes an atomic, OCC-guarded migration using a previously planned `planId`.
+Executes an atomic, OCC-guarded migration using a previously planned `planId`. When a Branch becomes `confidential` or `restricted`, or an encrypted Branch becomes filterable, it also queues a [repair](/reference/seed-builder#repair-stored-values) of the entries already stored. If the repair cannot be queued, the response carries a `warning`.
 
 - Parameters:
   - `planId` (string, required): The UUID returned by `beech_schema_plan`.
@@ -416,6 +416,7 @@ Executes an atomic, OCC-guarded migration using a previously planned `planId`.
   - `unknown` / `expired` plan ID (TTL of 10 minutes exceeded).
   - `already used` plan ID (single-use enforcement).
   - `destructive` classification: Refused immediately with `422`.
+  - A classification change that would leave stored values unreadable: `422 validation-failed`. See [Change the classification of a Branch](/build/field-policies#change-the-classification-of-a-branch). The plan reports it too, with `applicable: false`.
   - `409 Conflict`: Registry version drift. The response instructs the agent to re-run `beech_schema_plan`.
   - `403 insufficient_scope`: the grant lacks `schema:write`.
 
@@ -563,7 +564,7 @@ These dedicated endpoints are catalog operations with risk `destructive` (`seeds
 
 ## FTS5 rebuild
 
-SQLite virtual tables (`fts5`) cannot be modified using standard `ALTER TABLE ADD COLUMN` statements. When a new branch with search indexing (`policies: { search: true }`) is added to an existing table:
+SQLite virtual tables (`fts5`) cannot be modified using standard `ALTER TABLE ADD COLUMN` statements. The index of an existing table is rebuilt when its columns no longer match the searchable Branches: a searchable Branch was added, or a Branch was made private or had search turned off.
 
 1. `beech_schema_plan` flags `ftsRebuildNeeded: true`.
 2. The additive DDL and seed upsert commit in the primary atomic batch.

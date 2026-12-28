@@ -18,8 +18,8 @@ export default createBeechWorker({ seeds: [] })
 | Handler | What it does | Needs in `wrangler.jsonc` |
 | :--- | :--- | :--- |
 | `fetch` | The HTTP APIs and the Dashboard | |
-| `queue` | Imports, permanent removal of content types, search indexing, your own [jobs](#jobs) | The `QUEUE` producer and a consumer for the same queue |
-| `scheduled` | Scheduled automations, Trash retention, periodic clean-up | The cron trigger `* * * * *` |
+| `queue` | Imports, permanent removal of content types, search indexing, [privacy repairs](/reference/seed-builder#repair-stored-values), your own [jobs](#jobs) | The `QUEUE` producer and a consumer for the same queue |
+| `scheduled` | Scheduled automations, Trash retention, resuming privacy repairs, periodic clean-up | The cron trigger `* * * * *` |
 
 `createBeechApp(config)` takes the same object and returns only the HTTP part, as a [Hono](https://hono.dev/) app. Use it to mount the API in a Worker of your own. Imports and scheduled automations do not run there.
 

@@ -263,14 +263,14 @@ Response `200`:
 
 `POST /api/seeds/:slug/mcp-apply`
 
-Additive changes only. Body: `candidate`, `expectedVersion` and optionally `planId`. Response `200`: `{ "slug": "books", "newVersion": 5, "ftsRebuilt": false }`, plus `warning` if the search rebuild failed.
+Additive changes only. Body: `candidate`, `expectedVersion` and optionally `planId`. Response `200`: `{ "slug": "books", "newVersion": 5, "ftsRebuilt": false }`, plus `warning` if the search rebuild failed or the [repair](#repair-stored-values) could not be queued.
 
 | Status | `type` | When |
 | --- | --- | --- |
 | `400` | `invalid-json` | Bad body or non-integer `expectedVersion` |
 | `409` | `conflict` | The schema changed since the plan |
 | `422` | `destructive-change-not-supported` | Use the destructive routes |
-| `422` | `validation-failed` | Invalid definition |
+| `422` | `validation-failed` | Invalid definition, or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
 
 ## Form layout
 
