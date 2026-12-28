@@ -8,6 +8,7 @@ import {
   encodeNdjsonLine,
   exportColumns,
   toCsvCells,
+  toExportRecord,
   type ActorContext,
   type ContentRepository,
   type FilterGroup,
@@ -35,6 +36,8 @@ export interface ExportStreamOptions {
   resolveSeed?: SelectOptions['resolveSeed']
   /** CSV only: neutralize formula-like cells (CWE-1236). Default off keeps the import round-trip. */
   neutralizeFormulas?: boolean
+  /** Carry the confidential fields in clear, under prefixed names. Default off. */
+  includeConfidential?: boolean
   /** Rows per repository round-trip. Defaults to DEFAULT_EXPORT_PAGE_SIZE. */
   pageSize?: number
 }
@@ -54,9 +57,9 @@ export interface ExportStreamOptions {
  * written the status is committed, and a failure past that point can only truncate the file.
  */
 export function createContentExportStream(options: ExportStreamOptions): ReadableStream<Uint8Array> {
-  const { repository, seed, format, actor, filters, search, resolveSeed, neutralizeFormulas } = options
+  const { repository, seed, format, actor, filters, search, resolveSeed, neutralizeFormulas, includeConfidential } = options
   const pageSize = options.pageSize ?? DEFAULT_EXPORT_PAGE_SIZE
-  const columns = exportColumns(seed)
+  const columns = exportColumns(seed, { includeConfidential })
   const encoder = new TextEncoder()
 
   let cursor: string | null = null
@@ -101,7 +104,7 @@ export function createContentExportStream(options: ExportStreamOptions): Readabl
 
       let chunk = ''
       for (const item of items) {
-        chunk += encodeRow(applyVisibility(item, seed, actor))
+        chunk += encodeRow(toExportRecord(seed, applyVisibility(item, seed, actor), { includeConfidential }))
       }
       controller.enqueue(encoder.encode(chunk))
 

@@ -4,7 +4,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { createBeechApp, type BeechConfig } from './factory'
-import { createTolerantSeedRegistry, PrivacyService, SystemClock, SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
+import { createTolerantSeedRegistry, SystemClock, SystemIdGenerator } from '@beechcms/core'
 import type { BeechHooks, JobHandler, JobRegistry, QueueMessage } from '@beechcms/core'
 import { isWebhookHeaderSealTick } from './features/automations/engine/cron-runner.utils'
 import { runCronAutomations } from './features/automations/engine/cron-runner'
@@ -15,6 +15,7 @@ import { warnQuarantinedSeeds } from './shared/services/cache/seed-registry-cach
 import { D1MediaUsageRepository } from './shared/db/repositories/d1-media-usage.repository'
 import { D1SeedMediaPurgeRepository } from './shared/db/repositories/seed-media-purge.repository.d1'
 import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
+import { privacyServiceFor } from './shared/services/privacy/privacy-service-for'
 import { createBucketProvider } from './shared/storage/factory'
 import { CloudflareQueueService } from './shared/services/queue/cloudflare-queue-service'
 import { runSeedMediaPurgeStep, SEED_MEDIA_PURGE_JOB } from './features/seeds/seed-media-purge'
@@ -36,10 +37,6 @@ import { R2DeletionLedger } from './shared/storage/deletion-ledger'
 import { semanticSearchHooks, semanticSearchJobs, drainSearchIndex } from './features/search'
 import { contentImportJobs } from './features/content/jobs/import-chunk.worker'
 import type { Env } from './types'
-
-// Same resolution as repositoryMiddleware: a configured master key, else a service that fails on sealed values.
-const privacyServiceFor = (env: Env) =>
-  env.PRIVACY_MASTER_KEY ? new PrivacyService(env.PRIVACY_MASTER_KEY) : new UnconfiguredPrivacyService()
 
 /** Adds the search indexing hooks to the project's own. Indexing goes first: an error in a project hook must not skip it. */
 function withSearchIndexing(hooks: BeechHooks = {}): BeechHooks {
@@ -129,7 +126,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         ? new CloudflareQueueService(env.QUEUE as Queue<QueueMessage>)
         : null
       // With the hooks: an entry an automation writes is validated and indexed like any other.
-      const contentRepository = new D1ContentRepository(env.DB, hooks, undefined, purgeQueue ?? undefined)
+      const contentRepository = new D1ContentRepository(env.DB, hooks, privacyServiceFor(env), purgeQueue ?? undefined)
       for (const jobId of pendingPurges) {
         ctx.waitUntil((async () => {
           try {
@@ -152,7 +149,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
             // Built with the ledger: purge without it would erase with nothing recorded.
             await runRetentionSweep(
               {
-                repository: new D1ContentRepository(env.DB, undefined, undefined, undefined, new R2DeletionLedger(bucket), SystemClock),
+                repository: new D1ContentRepository(env.DB, undefined, privacyServiceFor(env), undefined, new R2DeletionLedger(bucket), SystemClock),
                 siteSettingsRepository: new D1SiteSettingsRepository(env.DB),
                 seeds: registry.all(),
                 media: {

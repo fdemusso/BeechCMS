@@ -18,7 +18,7 @@ describe("activityHref", () => {
     expect(activityHref(row)).toBe("/content/posts/0b8e7c1e-4f55-4c36-9f7a-5d3f7c1a2b10")
   })
 
-  it.each(["delete", "purge", "trash", "bulk_update"] as const)("has no page after %s", (action) => {
+  it.each(["delete", "purge", "trash", "bulk_update", "export"] as const)("has no page after %s", (action) => {
     const row = activity({ action })
 
     expect(activityHref(row)).toBeNull()

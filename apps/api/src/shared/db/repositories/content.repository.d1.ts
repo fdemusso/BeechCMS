@@ -44,12 +44,22 @@ import {
   activeClause,
   activeCondition,
   SystemClock,
+  UnconfiguredPrivacyService,
   toTrashedSlug,
   fromTrashedSlug,
 } from '@beechcms/core'
 import { BaseD1Repository } from './base.repository.d1'
 
 // ── Private helpers ───────────────────────────────────────────────────────────
+
+/**
+ * A decrypted value in the type its column would have held unencrypted. A ciphertext only holds text,
+ * while a number, a date (epoch seconds) and a boolean (0/1) are stored as numbers.
+ */
+function storedType(branch: Branch, plaintext: string): string | number {
+  const isNumeric = branch.type === 'number' || branch.type === 'date' || branch.type === 'boolean'
+  return isNumeric && plaintext !== '' && Number.isFinite(Number(plaintext)) ? Number(plaintext) : plaintext
+}
 
 /**
  * The blind index a write of `value` would have stored: the hash of its stored serialization
@@ -167,7 +177,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   constructor(
     database: D1Database,
     private readonly hooks?: BeechHooks,
-    private readonly privacyService?: IPrivacyService,
+    private readonly privacyService: IPrivacyService = new UnconfiguredPrivacyService(),
     queue?: IQueueService,
     private readonly deletionLedger?: IDeletionLedger,
     private readonly clock: IClock = SystemClock,
@@ -194,7 +204,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     value: unknown
   ): Promise<{ value: string | number | null; bidx?: string }> {
     const serialized = serializeForDb(branch, value)
-    if (serialized === null || serialized === undefined || !this.privacyService) {
+    if (serialized === null || serialized === undefined) {
       return { value: serialized }
     }
 
@@ -226,12 +236,11 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /** Decrypts a stored column value when its branch is encrypted, then deserializes it. */
   private async readColumn(branch: Branch, stored: unknown): Promise<unknown> {
     if (
-      this.privacyService &&
       typeof stored === 'string' &&
       stored !== '' &&
       resolveClassification(branch).storage === 'encrypt'
     ) {
-      return deserializeFromDb(branch, await this.privacyService.decrypt(stored))
+      return deserializeFromDb(branch, storedType(branch, await this.privacyService.decrypt(stored)))
     }
     return deserializeFromDb(branch, stored)
   }
@@ -387,9 +396,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     options: SelectOptions
   ): Promise<{ items: Record<string, any>[]; total: number }> {
     try {
-      const processedOptions = this.privacyService
-        ? await prepareBlindIndexOptions(seed, options, this.privacyService)
-        : options
+      const processedOptions = await prepareBlindIndexOptions(seed, options, this.privacyService)
       const { sql, bindings } = buildSelectQuery(seed, processedOptions)
       const { sql: countSql, bindings: countBindings } = buildSelectQuery(seed, {
         ...processedOptions,

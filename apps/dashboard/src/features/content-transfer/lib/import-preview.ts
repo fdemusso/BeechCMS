@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { CsvRowReader, LineReader, parseNdjsonLine } from "@beechcms/core"
+import { CONFIDENTIAL_COLUMN_PREFIX, CsvRowReader, LineReader, findConfidentialKeyProblem, parseNdjsonLine } from "@beechcms/core"
 import type { Seed, TransferFormat } from "@beechcms/core"
 
 const PREVIEW_ROWS = 5
@@ -15,6 +15,8 @@ export interface ImportPreviewData {
   rows: string[][]
   /** Columns the import drops: not a field of the seed, nor `slug`/`status`. */
   ignored: string[]
+  /** Field named by a `confidential:` column the import will refuse, or null. */
+  refused: string | null
   /** NDJSON lines among the previewed ones that are not a JSON object. */
   invalidRows: number
 }
@@ -27,12 +29,15 @@ export function previewImport(text: string, format: TransferFormat, seed: Seed, 
   let columns: string[] = []
   let rows: string[][] = []
   let invalidRows = 0
+  // The import judges the prefix on the CSV header, and on each NDJSON line on its own.
+  let keySets: string[][] = []
 
   if (format === "csv") {
     const reader = new CsvRowReader()
     const [header = [], ...body] = [...reader.push(text), ...(isWhole ? reader.end() : [])]
     columns = header
     rows = body.slice(0, PREVIEW_ROWS)
+    keySets = [header]
   } else {
     const reader = new LineReader()
     const lines = [...reader.push(text), ...(isWhole ? reader.end() : [])].slice(0, PREVIEW_ROWS)
@@ -42,7 +47,8 @@ export function previewImport(text: string, format: TransferFormat, seed: Seed, 
       if (parsed.ok) records.push(parsed.record)
       else invalidRows++
     }
-    columns = [...new Set(records.flatMap((record) => Object.keys(record)))]
+    keySets = records.map((record) => Object.keys(record))
+    columns = [...new Set(keySets.flat())]
     rows = records.map((record) =>
       columns.map((column) => {
         const value = record[column]
@@ -53,5 +59,7 @@ export function previewImport(text: string, format: TransferFormat, seed: Seed, 
   }
 
   const known = new Set(["slug", "status", ...seed.branches.map((branch) => branch.alias)])
-  return { columns, rows, ignored: columns.filter((column) => !known.has(column)), invalidRows }
+  const ignored = columns.filter((column) => !known.has(column) && !column.startsWith(CONFIDENTIAL_COLUMN_PREFIX))
+  const refused = keySets.map((keys) => findConfidentialKeyProblem(seed, keys)).find((problem) => problem !== null)
+  return { columns, rows, ignored, refused: refused?.field ?? null, invalidRows }
 }

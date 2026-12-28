@@ -195,6 +195,27 @@ describe('D1ContentRepository', () => {
     })
   })
 
+  describe('findById on an encrypted field', () => {
+    it('gives a decrypted number, date and boolean the type of an unencrypted column', async () => {
+      const seed = {
+        slug: 'contacts',
+        branches: [
+          { id: 'br_01', alias: 'salary', type: 'number', policies: { classification: 'confidential' } },
+          { id: 'br_02', alias: 'born', type: 'date', format: 'date', policies: { classification: 'confidential' } },
+          { id: 'br_03', alias: 'active', type: 'boolean', policies: { classification: 'confidential' } },
+          { id: 'br_04', alias: 'code', type: 'text', policies: { classification: 'confidential' } },
+        ],
+      } as unknown as Seed
+      const row = { id: 'e1', slug: 'c', status: 'draft', salary: '4200', born: '660787200', active: '1', code: '007', created_at: 0, updated_at: 0 }
+      const { db } = makeMockDb({ firstResult: row })
+      const decrypt = vi.fn(async (value: string) => value)
+
+      const result = await new D1ContentRepository(db, undefined, { hash: vi.fn(), encrypt: vi.fn(), decrypt }).findById(seed, 'e1')
+
+      expect(result).toMatchObject({ salary: 4200, born: '1990-12-10', active: true, code: '007' })
+    })
+  })
+
   describe('findById', () => {
     it('returns the entry when found', async () => {
       const row = { id: 'e1', slug: 'p', status: 'draft', title: 'T', body: null, created_at: 0, updated_at: 0 }

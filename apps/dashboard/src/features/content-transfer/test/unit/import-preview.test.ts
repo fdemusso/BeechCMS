@@ -24,6 +24,24 @@ describe("previewImport", () => {
     expect(preview.rows).toEqual([["Multi\nLine", "multi", "3"]])
   })
 
+  it("takes a prefixed confidential column as known and names the one the import refuses", () => {
+    const peopleSeed = defineSeed({
+      slug: "people",
+      label: "People",
+      displayNameAlias: "title",
+      branches: [
+        { id: "br_01", alias: "title", label: "Title", type: "text" },
+        { id: "br_02", alias: "email", label: "Email", type: "text", policies: { classification: "confidential" } },
+      ],
+    })
+
+    const accepted = previewImport("title,confidential:email\r\nAda,ada@example.com\r\n", "csv", peopleSeed, true)
+    const refused = previewImport('{"confidential:title":"Ada"}\n', "ndjson", peopleSeed, true)
+
+    expect(accepted).toMatchObject({ ignored: [], refused: null })
+    expect(refused).toMatchObject({ ignored: [], refused: "title" })
+  })
+
   it("leaves out the record a truncated head cuts in half", () => {
     const text = "title\r\nWhole\r\nHal"
 

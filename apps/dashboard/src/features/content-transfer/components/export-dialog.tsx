@@ -4,7 +4,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { isFlatSeed, nonFlatBranches } from "@beechcms/core"
+import { confidentialExportAliases, isFlatSeed, nonFlatBranches } from "@beechcms/core"
 import type { Seed, TransferFormat } from "@beechcms/core"
 
 import { Button } from "@/components/ui/button"
@@ -35,13 +35,19 @@ export function ExportDialog({ open, onOpenChange, seed, search, filters }: Expo
 
   const [format, setFormat] = React.useState<TransferFormat>(isFlat ? "csv" : "ndjson")
   const [safe, setSafe] = React.useState(false)
+  const [includeConfidential, setIncludeConfidential] = React.useState(false)
   const [isPending, setIsPending] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
+  const hasConfidential = confidentialExportAliases(seed).length > 0
   const isNarrowed = Boolean(search) || Object.keys(filters ?? {}).length > 0
 
   const handleOpenChange = (next: boolean) => {
-    if (!next) setError(null)
+    if (!next) {
+      setError(null)
+      // Sending values in clear is chosen for each export, never remembered.
+      setIncludeConfidential(false)
+    }
     onOpenChange(next)
   }
 
@@ -49,7 +55,7 @@ export function ExportDialog({ open, onOpenChange, seed, search, filters }: Expo
     setIsPending(true)
     setError(null)
     try {
-      await downloadExport(seed.slug, format, { search, filters, safe: format === "csv" && safe })
+      await downloadExport(seed.slug, format, { search, filters, safe: format === "csv" && safe, includeConfidential })
       handleOpenChange(false)
     } catch (caught) {
       const problem = readProblem(caught)
@@ -100,6 +106,20 @@ export function ExportDialog({ open, onOpenChange, seed, search, filters }: Expo
               </div>
             </RadioGroup>
           </div>
+
+          {hasConfidential && (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="export-confidential"
+                checked={includeConfidential}
+                onCheckedChange={(checked) => setIncludeConfidential(checked === true)}
+              />
+              <div className="space-y-1">
+                <Label htmlFor="export-confidential">{t("transfer.export.confidential.label")}</Label>
+                <p className="text-xs text-muted-foreground">{t("transfer.export.confidential.hint")}</p>
+              </div>
+            </div>
+          )}
 
           {format === "csv" && (
             <div className="flex items-start gap-2">

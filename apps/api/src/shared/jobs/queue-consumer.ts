@@ -8,6 +8,7 @@ import type { JobRegistry, JobContext, QueueMessage } from '@beechcms/core'
 import { D1ContentRepository } from '../db/repositories/content.repository.d1'
 import { createBucketProvider } from '../storage/factory'
 import { CloudflareQueueService } from '../services/queue/cloudflare-queue-service'
+import { privacyServiceFor } from '../services/privacy/privacy-service-for'
 import type { Env } from '../../types'
 
 /**
@@ -23,7 +24,7 @@ export async function dispatchQueueBatch(
   jobs: JobRegistry,
 ): Promise<void> {
   const context: JobContext = {
-    repository: new D1ContentRepository(env.DB),
+    repository: new D1ContentRepository(env.DB, undefined, privacyServiceFor(env)),
     bucket: createBucketProvider(env, env.MEDIA_BASE_URL ?? ''),
     clock: SystemClock,
     idGenerator: SystemIdGenerator,

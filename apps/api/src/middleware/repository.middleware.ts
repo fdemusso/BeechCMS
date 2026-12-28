@@ -26,7 +26,8 @@ import { D1MediaLibraryRepository } from '../shared/db/repositories/media-librar
 import { D1ContentViewRepository } from '../shared/db/repositories/content-view.repository.d1'
 import { D1EntryTemplateRepository } from '../shared/db/repositories/entry-template.repository.d1'
 import { contentRevisionRepositoryFor } from '../shared/db/repositories/content-revision.repository.d1'
-import { D1MediaReferenceRepository } from '../shared/db/repositories/media-reference.repository.d1'
+import { privacyServiceFor } from '../shared/services/privacy/privacy-service-for'
+import { D1MediaReferenceRepository }from '../shared/db/repositories/media-reference.repository.d1'
 import { D1DashboardLayoutRepository } from '../shared/db/repositories/dashboard-layout.repository.d1'
 import { D1SeedRepository } from '../shared/db/repositories/seed.repository.d1'
 import { D1MediaPurgeQueue } from '../shared/db/repositories/media-purge-queue.repository.d1'
@@ -45,7 +46,7 @@ import { D1InvitationRepository } from '../shared/db/repositories/d1-invitation.
 import { D1AgentIntentRepository } from '../shared/db/repositories/d1-agent-intent.repository'
 import { D1MfaEnrolmentRepository } from '../shared/db/repositories/d1-mfa-enrolment.repository'
 import { D1PasswordAttemptRepository } from '../shared/db/repositories/d1-password-attempt.repository'
-import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PrivacyService, UnconfiguredPrivacyService, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER, PasswordAttemptGuard } from '@beechcms/core'
+import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER, PasswordAttemptGuard } from '@beechcms/core'
 import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket, IMediaReferenceRepository, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import { NoOpScheduler } from '@beechcms/core'
 import { createDeliveryMediaGrantor, mediaOriginsOf } from '../shared/services/media/delivery-media-grants'
@@ -141,7 +142,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     const resolvedIdGenerator = overrides?.idGenerator ?? SystemIdGenerator
     const database = context.env.DB
 
-    const privacyService = overrides?.privacyService ?? (context.env.PRIVACY_MASTER_KEY ? new PrivacyService(context.env.PRIVACY_MASTER_KEY) : new UnconfiguredPrivacyService())
+    const privacyService = overrides?.privacyService ?? privacyServiceFor(context.env)
     context.set('privacyService', privacyService)
 
     // Built here rather than read from context.get('bucket'): storageMiddleware runs AFTER
