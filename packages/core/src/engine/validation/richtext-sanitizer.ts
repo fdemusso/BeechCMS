@@ -133,13 +133,15 @@ function walkRichtextNode(node: unknown, state: SanitizeState, insideAttrs = fal
       state.dangerous = true
       continue // drop event-handler attr
     }
-    if (
-      URL_LIKE_RICHTEXT_KEYS.has(lower) &&
-      typeof entry === 'string' &&
-      !isProtocolAllowed(entry)
-    ) {
-      state.dangerous = true
-      continue // drop disallowed URL
+    if (URL_LIKE_RICHTEXT_KEYS.has(lower)) {
+      // An attribute that was never set: nothing to keep and nothing to report.
+      if (entry === null || entry === undefined) continue
+      // A URL is a string. Any other value escapes the protocol check while a renderer can still
+      // turn it into one.
+      if (typeof entry !== 'string' || !isProtocolAllowed(entry)) {
+        state.dangerous = true
+        continue // drop disallowed URL
+      }
     }
     const walked = walkRichtextNode(entry, state, insideAttrs || key === 'attrs')
     if (walked !== undefined) result[key] = walked

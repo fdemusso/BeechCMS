@@ -145,7 +145,7 @@ Response `201`: `{ "id": "550e8400-e29b-41d4-a716-446655440000" }`. The `create`
 | --- | --- | --- |
 | `400` | `content-invalid-json` | The body is not JSON |
 | `400` | `content-invalid-status` | Unknown `status` |
-| `400` | `content-validation-failed` | Unknown alias, wrong type, missing required field, or a repeated or malformed row `_id`. `errors[]` names the fields |
+| `400` | `content-validation-failed` | Unknown alias, wrong type, missing required field, a group holding only unknown keys, or a repeated or malformed row `_id`. `errors[]` names the fields |
 | `409` | `content-slug-conflict` | The slug is taken |
 | `409` | `content-unique-conflict` | A unique field already holds this value |
 | `422` | `content-dangerous-content` | Dangerous markup in a text or rich text field |

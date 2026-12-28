@@ -238,6 +238,7 @@ export interface Branch {
   /**
    * Maximum number of items a `repeater` value may contain. Repeater-only — ignored
    * for every other branch type. `maxItems: 1` models a single "object" column.
+   * When omitted, a value holds at most `DEFAULT_MAX_REPEATER_ITEMS` items.
    * Must be a non-negative integer and `>= minItems` when both are set.
    */
   maxItems?: number
