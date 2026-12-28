@@ -52,6 +52,7 @@ import {
 } from "../lib/localized-form"
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
+import { omitUntouchedMaskedFields } from "../lib/masked-fields"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -518,7 +519,7 @@ export function useEntryEditorDialog({
    * Non-localized branches keep today's payload rules; localized ones send only the touched locales, and localized
    * sub-fields only the changed ones (patch semantics).
    */
-  const buildPayload = (): Record<string, unknown> => {
+  const buildFormPayload = (): Record<string, unknown> => {
     const payload = prepareSubmissionPayload({
       branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
       formData,
@@ -531,6 +532,11 @@ export function useEntryEditorDialog({
       payload[branch.alias] = buildCompositePatch(branch, payload[branch.alias], openedValues[branch.alias], localeConfig)
     }
     return { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
+  }
+
+  const buildPayload = (): Record<string, unknown> => {
+    const payload = buildFormPayload()
+    return isCreate ? payload : omitUntouchedMaskedFields(payload, seedBranches, formData, openedValues)
   }
 
   /** Toasts and returns true when a json field, or one touched json translation, holds invalid JSON. */

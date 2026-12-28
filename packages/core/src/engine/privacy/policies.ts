@@ -136,19 +136,37 @@ export function resolvePolicies(branch: Branch): Required<Omit<NonNullable<Branc
   }
 }
 
-const MASK = '••••••••'
+/** What a read returns in place of a `masked` text value. */
+export const MASK_PLACEHOLDER = '••••••••'
+
+/**
+ * True when `value` carries {@link MASK_PLACEHOLDER} anywhere: in a string, a localized dictionary or a
+ * document. Storing it would replace the value of a `masked` field with the mask.
+ */
+export function holdsMaskPlaceholder(value: unknown): boolean {
+  const pending: unknown[] = [value]
+  while (pending.length > 0) {
+    const current = pending.pop()
+    if (typeof current === 'string') {
+      if (current.includes(MASK_PLACEHOLDER)) return true
+    } else if (typeof current === 'object' && current !== null) {
+      for (const child of Object.values(current)) pending.push(child)
+    }
+  }
+  return false
+}
 
 /**
  * The masked form of a value. A localized dictionary (a `?lang=all` read) masks each translation, exactly as
  * a single-language read masks the one translation it resolves to; before this, any object became `null`.
  */
 function maskValue(branch: Branch, value: unknown): unknown {
-  if (typeof value === 'string') return value.length > 0 ? MASK : null
+  if (typeof value === 'string') return value.length > 0 ? MASK_PLACEHOLDER : null
   if (isLocalizedBranch(branch) && isLocaleDictionary(value)) {
     return Object.fromEntries(
       Object.entries(value).map(([locale, translation]) => [
         locale,
-        typeof translation === 'string' && translation.length > 0 ? MASK : null,
+        typeof translation === 'string' && translation.length > 0 ? MASK_PLACEHOLDER : null,
       ]),
     )
   }

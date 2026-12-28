@@ -37,6 +37,7 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryRouter, RouterProvider } from "react-router-dom"
 import type { PropsWithChildren, SyntheticEvent } from "react"
+import { MASK_PLACEHOLDER } from "@beechcms/core"
 import { CANONICAL_SEEDS, CANONICAL_ENTRIES } from "@beechcms/testing"
 import { ApiError } from "@/lib/http/api-error"
 import { toast } from "sonner"
@@ -297,6 +298,42 @@ describe("useEntryEditorDialog", () => {
         expect(sent.json.slug).toBeNull()
       },
     )
+  })
+
+  describe("saving an entry with masked fields", () => {
+    const masked = { policies: { visibility: "masked" } }
+
+    beforeEach(() => {
+      mocked.schema.mockResolvedValue({ json: async () => postsSeedWith({ internal_note: masked, view_count: masked }) })
+      // What the detail API answers: a placeholder for a text value, null for any other type.
+      const data = { title: "Live", internal_note: MASK_PLACEHOLDER, view_count: null }
+      mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data, status: "published", updated_at: 1 }) })
+      mocked.update.mockResolvedValue({ json: async () => ({ success: true }) })
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+    })
+
+    async function editAndSubmit(changes: Record<string, unknown>, isDraftContext = false) {
+      const { result } = renderEditor({ entryId, isDraftContext })
+      await waitFor(() => expect(result.current.formData.title).toBe(isDraftContext ? "Draft" : "Live"))
+      for (const [alias, value] of Object.entries(changes)) act(() => result.current.handleInputChange(alias, value))
+      await act(async () => result.current.handleSubmit(submitEvent))
+      const write = isDraftContext ? mocked.draftPut : mocked.update
+      return (write.mock.calls[0][0] as { json: Record<string, unknown> }).json
+    }
+
+    it.each([false, true])("leaves untouched masked fields out of the write (draft: %s)", async (isDraftContext) => {
+      const sent = await editAndSubmit({ title: "New" }, isDraftContext)
+
+      expect(sent.title).toBe("New")
+      expect(sent).not.toHaveProperty("internal_note")
+      expect(sent).not.toHaveProperty("view_count")
+    })
+
+    it("sends a masked field the user replaced", async () => {
+      const sent = await editAndSubmit({ internal_note: "Rewritten" })
+
+      expect(sent.internal_note).toBe("Rewritten")
+    })
   })
 
   describe("with a localized alt on the cover group", () => {
