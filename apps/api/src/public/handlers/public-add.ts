@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { isPublicAddWritable, deriveEntrySlug, MAX_SLUG_LENGTH, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
-import type { IContentRepository, IIdGenerator, Seed } from '@beechcms/core'
+import type { ContentRepository, IIdGenerator, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
@@ -38,7 +38,7 @@ function withSuffix(slug: string, suffix: string): string {
  * slug the caller chose is a conflict, and `SlugConflictError` is thrown.
  */
 async function insertEntry(
-  repository: IContentRepository,
+  repository: ContentRepository,
   ids: IIdGenerator,
   entry: { seed: Seed; id: string; slug: string; status: string; data: Record<string, unknown> },
   chosenByCaller: boolean,
@@ -284,7 +284,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       mintedIds.add(id)
       return id
     },
-    isValid: (value: string) => ids.isValid(value),
+    isValid: (value: unknown): value is string => ids.isValid(value),
   }
   const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: rowIds })
   if (!sanitized.ok) {
