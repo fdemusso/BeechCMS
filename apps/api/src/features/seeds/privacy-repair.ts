@@ -35,6 +35,7 @@ import {
   type PrivacyRepairReport,
   type Seed,
 } from '@beechcms/core'
+import { isQuotableBranch } from '../../shared/policies/query-policies'
 
 const PAGE_SIZE = 25
 /** Writes after which a step stops at the next row: a Worker invocation has a bounded number of queries. */
@@ -336,6 +337,12 @@ async function prepareTables(job: PrivacyRepairJob, seed: Seed, deps: PrivacyRep
   return { ...counts, phase: hasDrafts ? 'drafts' : 'live' }
 }
 
+/** Whether a field the activity log takes its titles from is protected: titles already stored may hold its value. */
+function logMayQuoteProtectedValue(seed: Seed): boolean {
+  const sources = ['title', 'name', seed.displayNameAlias]
+  return seed.branches.some(branch => sources.includes(branch.alias) && !isQuotableBranch(branch))
+}
+
 async function advance(job: PrivacyRepairJob, deps: PrivacyRepairDependencies): Promise<PrivacyRepairProgress> {
   const { report, scannedCount, updatedCount } = job
   const stop = (error: PrivacyRepairProgress['error']): PrivacyRepairProgress =>
@@ -354,6 +361,11 @@ async function advance(job: PrivacyRepairJob, deps: PrivacyRepairDependencies): 
   if (!job.dryRun) {
     const statements = planFtsRebuild(seed)
     if (statements.length > 0) await deps.schemaMutator.execDestructive(statements)
+  }
+  // Last, so a retried step does not count an already redacted log as empty.
+  if (logMayQuoteProtectedValue(seed)) {
+    const redacted = await deps.repository.redactLogTitles({ slug: seed.slug, table: tableName(seed), dryRun: job.dryRun })
+    report.redactedLogTitles = (report.redactedLogTitles ?? 0) + redacted
   }
   return { phase: 'done', cursor: '', scannedCount, updatedCount, report }
 }

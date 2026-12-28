@@ -54,6 +54,8 @@ export interface PrivacyRepairReport {
   issues: Partial<Record<PrivacyRepairIssueKind, { count: number; entries: PrivacyRepairRef[] }>>
   /** `table.column` of every value `CHECK` that had to be removed. */
   rebuiltColumns: string[]
+  /** Activity log titles replaced with the entry id, or that a dry run would replace. */
+  redactedLogTitles?: number
 }
 
 export interface PrivacyRepairJob {
@@ -135,6 +137,11 @@ export interface IPrivacyRepairRepository {
     expected: Record<string, unknown>
     next: Record<string, unknown>
   }): Promise<'updated' | 'stale'>
+  /**
+   * Replaces the title of the activity log rows about the entries of a seed with the entry id, and returns how
+   * many it replaced. `table` is the content table of the seed. No row is deleted. A dry run only counts.
+   */
+  redactLogTitles(input: { slug: string; table: string; dryRun: boolean }): Promise<number>
   /** Whether the column carries the `CHECK (… IN (0, 1))` of a boolean stored in clear. */
   hasBooleanCheck(table: string, column: string): Promise<boolean>
   /** Replaces the column with one without constraints, keeping its values, indexes and triggers. */

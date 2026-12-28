@@ -84,7 +84,8 @@ describe('seeds slice — privacy repair (real D1)', () => {
     harness = await createTestHarness({
       db: env.DB,
       seeds: [plainSeed],
-      env: { PRIVACY_MASTER_KEY: MASTER_KEY },
+      // The bucket holds the deletion ledger a purge writes to.
+      env: { PRIVACY_MASTER_KEY: MASTER_KEY, MEDIA_BUCKET: (env as unknown as Record<string, unknown>).MEDIA_BUCKET },
       createApp: authProviders => createBeechApp({ seeds: [], authProviders }),
     })
     // The harness provisions definitions as manifest-owned; the schema routes change runtime ones.
@@ -501,6 +502,70 @@ describe('seeds slice — privacy repair (real D1)', () => {
 
       expect(response.status).toBe(200)
       expect(await response.json()).toMatchObject({ applicable: false, statements: [] })
+    })
+  })
+
+  describe('activity log titles', () => {
+    const titleProtected: Seed = {
+      ...plainSeed,
+      branches: plainBranches.map(branch => (branch.alias === 'title' ? { ...branch, policies: { classification: 'confidential' } } : branch)),
+    }
+
+    async function logs(): Promise<Array<{ entity_id: string; action: string; details: string }>> {
+      const rows = await env.DB
+        .prepare(`SELECT entity_id, action, details FROM activity_logs WHERE entity_type = 'content' ORDER BY rowid`)
+        .all<{ entity_id: string; action: string; details: string }>()
+      return rows.results
+    }
+
+    // The log outlives the tables each test drops.
+    beforeEach(async () => {
+      await env.DB.prepare('DELETE FROM activity_logs').run()
+    })
+
+    /** One entry that stays and one purged, whose log rows are all that is left of it. */
+    async function writeHistory(): Promise<string> {
+      const id = await createPerson(ada)
+      const purged = await createPerson({ ...ada, title: 'Grace', code: 'G-1' })
+      expect((await admin.put(`/api/content/${SLUG}/${id}/draft`, { title: 'Ada L' })).status).toBe(200)
+      expect((await admin.delete(`/api/content/${SLUG}/${purged}`)).status).toBe(200)
+      expect((await admin.delete(`/api/content/${SLUG}/${purged}?purge=true`)).status).toBe(200)
+      return id
+    }
+
+    it('replaces the stored titles with the entry id once the title is protected, and keeps every row', async () => {
+      await writeHistory()
+      const before = await logs()
+      await protectFields(titleProtected)
+
+      const job = await repair()
+
+      expect(job.report.redactedLogTitles).toBe(before.length)
+      const after = await logs()
+      expect(after.map(row => JSON.parse(row.details))).toEqual(
+        before.map(row => ({ ...JSON.parse(row.details), title: row.entity_id })),
+      )
+    })
+
+    it('counts them on a dry run and changes nothing', async () => {
+      await writeHistory()
+      const before = await logs()
+      await protectFields(titleProtected)
+
+      const job = await repair(true)
+
+      expect(job.report.redactedLogTitles).toBe(before.length)
+      expect(await logs()).toEqual(before)
+    })
+
+    it('keeps the titles of a content type whose title is not protected', async () => {
+      await writeHistory()
+      const before = await logs()
+      await protectFields()
+
+      await repair()
+
+      expect(await logs()).toEqual(before)
     })
   })
 

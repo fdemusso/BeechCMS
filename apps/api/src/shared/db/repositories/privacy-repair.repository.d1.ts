@@ -220,6 +220,27 @@ export class D1PrivacyRepairRepository extends BaseD1Repository implements IPriv
     }
   }
 
+  async redactLogTitles({ slug, table, dryRun }: { slug: string; table: string; dryRun: boolean }): Promise<number> {
+    // The log files a row under the seed, which outlives a purge, or (public submissions) under the entry's own
+    // slug: those are matched by the id of an entry that still exists.
+    const rows = `entity_type = 'content'
+      AND (entity_id IN (SELECT id FROM ${identifier(table)})
+        OR entity_id IN (SELECT entity_id FROM activity_logs
+          WHERE entity_type = 'content' AND entity_slug = ? AND user_id IS NOT 'public'))
+      AND CASE WHEN json_valid(details)
+        THEN json_type(details, '$.title') IS NOT NULL AND json_extract(details, '$.title') IS NOT entity_id
+        ELSE 0 END`
+    if (dryRun) {
+      const found = await this.database.prepare(`SELECT COUNT(*) AS n FROM activity_logs WHERE ${rows}`).bind(slug).first<{ n: number }>()
+      return found?.n ?? 0
+    }
+    const result = await this.database
+      .prepare(`UPDATE activity_logs SET details = json_set(details, '$.title', entity_id) WHERE ${rows}`)
+      .bind(slug)
+      .run()
+    return result.meta.changes ?? 0
+  }
+
   async hasBooleanCheck(table: string, column: string): Promise<boolean> {
     const row = await this.database
       .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`)

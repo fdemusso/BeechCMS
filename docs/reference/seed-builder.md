@@ -124,6 +124,8 @@ Body: `{}`, or `{ "dryRun": true }` to count what would change and write nothing
 | Any other value in a hashed Branch | Hashes it |
 | Any value of an encrypted Branch with `filter: false` | Removes the blind index |
 
+The activity log quotes an entry by its `title`, `name` or `displayNameAlias` Branch. If one of them is encrypted, hashed, masked or hidden, the job replaces every title stored for the entries of the Seed with the entry id, and deletes no log row. A log row of a public submission is matched only while its entry exists.
+
 If the Seed holds ciphertext and the key opens none of it, the job fails with `wrong_key` before it writes anything. A dry run does not detect collisions of `unique` values.
 
 ### Read a repair
@@ -140,6 +142,7 @@ Returns the latest job of the Seed, or `404 privacy-repair-not-found`.
 | `error` | `null`, or `wrong_key`, `not_configured`, `seed_not_found` or `step_failed` |
 | `report.fields` | Per Branch: `encrypted`, `hashed`, `indexed`, `unindexed` |
 | `report.rebuiltColumns` | `table.alias` of each protected boolean column the job replaced, or would replace |
+| `report.redactedLogTitles` | Activity log titles replaced, or that would be replaced. Absent when no title source is protected |
 | `report.issues` | Findings by kind, each with `count` and up to 200 `entries` of `{ "id", "alias", "table" }` |
 
 The report holds entry ids and aliases, never values.
