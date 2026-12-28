@@ -38,7 +38,7 @@ const docBaseUrl = computed(() => {
     return `${window.location.origin}${cleanBase}`
   }
 
-  return 'https://beechcms.dev/'
+  return 'https://docs.beechcms.com/'
 })
 
 const defaultPrompt = computed(() => {

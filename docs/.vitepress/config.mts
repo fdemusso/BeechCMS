@@ -2,11 +2,11 @@ import { defineConfig } from 'vitepress'
 
 /**
  * Public documentation base URL for AI prompts and external references.
- * Set your production domain here when going live (e.g. 'https://beechcms.dev/' or 'https://docs.beechcms.dev/').
- * Can also be overridden dynamically via the DOCS_BASE_URL environment variable.
+ * The docs are served from the root of docs.beechcms.com (GitHub Pages custom domain).
+ * DOCS_BASE_URL and DOCS_BASE_PATH override the two values at build time.
  */
-export const DOCS_BASE_URL = process.env.DOCS_BASE_URL || 'https://beechcms.dev/'
-export const DOCS_BASE_PATH = process.env.DOCS_BASE_PATH || '/BeechCMS/'
+export const DOCS_BASE_URL = process.env.DOCS_BASE_URL || 'https://docs.beechcms.com/'
+export const DOCS_BASE_PATH = process.env.DOCS_BASE_PATH || '/'
 
 export default defineConfig({
   title: "BeechCMS",
