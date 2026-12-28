@@ -131,15 +131,18 @@ describe('D1ContentRepository — facets, slugs, drafts, relations', () => {
   })
 
   it('publishDraft promotes draft fields and multi-relation junctions to live tables', async () => {
-    const { db, firstMock, batchMock } = makeMockDb()
+    const { db, firstMock, batchMock, prepareMock } = makeMockDb()
     firstMock.mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
     batchMock.mockResolvedValueOnce([{ results: [{ target_id: 'tagA', found: 1 }, { target_id: 'tagB', found: 1 }] }])
+    // D1 answers a batch with one result per statement; publishDraft reads the live UPDATE's, which is last.
+    batchMock.mockImplementationOnce(async (statements: unknown[]) => statements.map(() => ({ meta: { changes: 1 } })))
 
     const repo = new D1ContentRepository(db)
     await repo.publishDraft(ARTICLE_SEED, 'entry-1')
 
     // The first batch checks the targets, the second one publishes.
     expect(batchMock).toHaveBeenCalledTimes(2)
+    expect(prepareMock.mock.calls.map(([sql]) => sql as string)).toContainEqual(expect.stringMatching(/^UPDATE content_articles SET title = \?/))
   })
 
   it('publishDraft is a no-op when the seed does not allow drafts', async () => {
