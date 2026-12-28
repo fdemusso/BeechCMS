@@ -33,6 +33,7 @@ import { D1SeedRepository } from '../shared/db/repositories/seed.repository.d1'
 import { D1MediaPurgeQueue } from '../shared/db/repositories/media-purge-queue.repository.d1'
 import { createMediaCachePurger } from '../shared/services/media/cloudflare-media-cache-purger'
 import { D1SeedMediaPurgeRepository } from '../shared/db/repositories/seed-media-purge.repository.d1'
+import { D1PrivacyRepairRepository } from '../shared/db/repositories/privacy-repair.repository.d1'
 import { D1SchemaMutator } from '../shared/db/migrations/schema-mutator.d1'
 import { D1TimeTrapTokenRepository } from '../shared/db/repositories/time-trap-token.repository.d1'
 import { D1OAuthClientRepository } from '../shared/db/repositories/d1-oauth-client.repository'
@@ -47,7 +48,7 @@ import { D1AgentIntentRepository } from '../shared/db/repositories/d1-agent-inte
 import { D1MfaEnrolmentRepository } from '../shared/db/repositories/d1-mfa-enrolment.repository'
 import { D1PasswordAttemptRepository } from '../shared/db/repositories/d1-password-attempt.repository'
 import { SystemClock, SystemIdGenerator, VirusTotalAntivirusProvider, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER, PasswordAttemptGuard } from '@beechcms/core'
-import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket, IMediaReferenceRepository, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
+import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, IPrivacyRepairRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, IAntivirusProvider, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket, IMediaReferenceRepository, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import { NoOpScheduler } from '@beechcms/core'
 import { createDeliveryMediaGrantor, mediaOriginsOf } from '../shared/services/media/delivery-media-grants'
 import { AutomationRunner } from '../features/automations/engine/automation-runner'
@@ -88,6 +89,7 @@ interface RepositoryOverrides {
   mediaCachePurger?: IMediaCachePurger
   seedRepository?: ISeedRepository
   seedMediaPurgeRepository?: ISeedMediaPurgeRepository
+  privacyRepairRepository?: IPrivacyRepairRepository
   schemaMutator?: ISchemaMutator
   dashboardLayoutRepository?: IDashboardLayoutRepository
   antivirusProvider?: IAntivirusProvider
@@ -230,6 +232,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('mediaCachePurger', overrides?.mediaCachePurger ?? createMediaCachePurger(context.env))
     context.set('seedRepository', seedRepository)
     context.set('seedMediaPurgeRepository', overrides?.seedMediaPurgeRepository ?? new D1SeedMediaPurgeRepository(database))
+    context.set('privacyRepairRepository', overrides?.privacyRepairRepository ?? new D1PrivacyRepairRepository(context.env.DB))
     context.set('schemaMutator', overrides?.schemaMutator ?? new D1SchemaMutator(database))
     context.set('dashboardLayoutRepository', overrides?.dashboardLayoutRepository ?? new D1DashboardLayoutRepository(database, resolvedClock))
     context.set('antivirusProvider', overrides?.antivirusProvider ?? new VirusTotalAntivirusProvider(context.env.VIRUSTOTAL_API_KEY))

@@ -5,10 +5,11 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { Context } from 'hono'
 import type { Seed } from '@beechcms/core'
-import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild } from '@beechcms/core'
+import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild, needsPrivacyRepair, privacyDowngradeMessages } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { findUniqueViolations, uniqueViolationProblem } from './unique-check'
 import { readSeedState } from './read-seed-state'
+import { queuePrivacyRepair } from './queue-privacy-repair'
 import type { Env, Variables } from '../../types'
 
 export type AppContext = Context<{ Bindings: Env; Variables: Variables }>
@@ -37,7 +38,8 @@ export function actorFromContext(context: AppContext) {
  * 3. Plans DDL via `planCreateSeed` (new table) or `planExtendSeed` (additive columns).
  * 4. Applies DDL, definition and registry-version bump in one repository batch.
  * 5. Rebuilds the FTS5 table (destructive) when the searchable branches changed; failure is audit-logged, not fatal.
- * 6. Dispatches an audit event to the activity logger.
+ * 6. Queues the privacy repair when stored values have to be encrypted, hashed or indexed.
+ * 7. Dispatches an audit event to the activity logger.
  *
  * @param context - The Hono request context.
  * @param slug - The target seed slug.
@@ -69,6 +71,13 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
   const previous: Seed | undefined = activeSeeds.find((s: Seed) => s.slug === slug)
   const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, previous)
   if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
+
+  // A soft-deleted seed keeps its rows: its stored definition says how they are stored.
+  const stored = existingCols ? (previous ?? (await repo.get(slug))?.definition) : undefined
+  const downgrades = stored ? privacyDowngradeMessages(stored, candidate) : []
+  if (downgrades.length > 0) {
+    return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: downgrades.join('; ') })
+  }
 
   let ftsRebuildNeeded = false
   let applyResult
@@ -106,8 +115,12 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
     }
   }
 
+  const repair = existingCols && needsPrivacyRepair(stored, candidate, existingCols)
+    ? await queuePrivacyRepair(context, slug)
+    : undefined
+
   const actor = actorFromContext(context)
-  const details = ftsRebuildError ? { ...logDetails, ftsRebuildError } : logDetails
+  const details = { ...logDetails, ...(ftsRebuildError ? { ftsRebuildError } : {}), ...(repair ? { privacyRepair: repair } : {}) }
   context.get('activityLogger').log({ action, entityType: 'seed', entityId: slug, details, actor })
 
   return null

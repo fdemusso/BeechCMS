@@ -176,6 +176,17 @@ export function timeTrapNotConfiguredProblem(c: Context): Response {
  * 409 body for a `policies.unique` violation. It names the field and never the value: anonymous callers get
  * this answer too.
  */
+export function unreadableFieldProblem({ seed, entryId, alias }: { seed: string; entryId: string; alias: string }) {
+  const message = `Field '${alias}' of entry '${entryId}' in '${seed}' cannot be read: its stored value cannot be decrypted.`
+  return {
+    type: 'content-unreadable-field',
+    title: 'Internal Server Error',
+    status: 500 as const,
+    detail: message,
+    errors: [{ field: alias, expected: 'readable', received: 'unreadable', message }],
+  }
+}
+
 export function uniqueConflictProblem(field: string) {
   const message = `Another entry already has this value for '${field}'.`
   return {

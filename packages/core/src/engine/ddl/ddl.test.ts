@@ -46,6 +46,17 @@ describe('DDL', () => {
       expect(sql).toContain('price  REAL')
     })
 
+    it('puts no value check on a boolean stored sealed, in either table', () => {
+      const sealed: Seed = {
+        ...mockSeed,
+        branches: [{ id: 'br_published', alias: 'published', type: 'boolean', label: 'Published', policies: { classification: 'confidential' } }],
+      }
+
+      const statements = `${generateCreateTable(sealed)}\n${generateDraftTable(sealed)}`
+
+      expect(statements).not.toContain('published IN (0, 1)')
+    })
+
     it('generates a valid CREATE TABLE statement for drafts', () => {
       const sql = generateDraftTable(mockSeed)
       expect(sql).toContain('CREATE TABLE IF NOT EXISTS content_articles_drafts')

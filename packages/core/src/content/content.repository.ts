@@ -34,6 +34,17 @@ export class RepositoryError extends Error {
 }
 
 /**
+ * Thrown when a stored column cannot be opened: returning the entry without it would pass off a lost value as an
+ * empty one.
+ */
+export class UnreadableFieldError extends RepositoryError {
+  constructor(readonly seed: string, readonly entryId: string, readonly alias: string, cause?: unknown) {
+    super(`Unreadable column ${seed}.${alias} on entry ${entryId}`, cause)
+    this.name = 'UnreadableFieldError'
+  }
+}
+
+/**
  * Thrown when an entry is not found by ID or Slug
  */
 export class EntryNotFoundError extends RepositoryError {

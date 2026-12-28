@@ -4,6 +4,7 @@
 
 import type { Context } from 'hono'
 import {
+  UnreadableFieldError,
   DEFAULT_EXPORT_MAX_ROWS,
   checkFormatCompatibility,
   confidentialExportAliases,
@@ -175,6 +176,7 @@ export async function exportHandler(context: Context<AppEnv, '/:slug/export', Zo
       'Cache-Control': 'no-store',
     })
   } catch (error) {
+    if (error instanceof UnreadableFieldError) throw error
     console.error('Content export error:', error)
     return publicProblem(context, {
       type: 'content-database-error',

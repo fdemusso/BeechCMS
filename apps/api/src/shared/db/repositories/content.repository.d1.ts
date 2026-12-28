@@ -7,6 +7,8 @@ import {
   ContentRepository,
   EntryNotFoundError,
   RepositoryError,
+  UnreadableFieldError,
+  PrivacyNotConfiguredError,
   SlugConflictError,
   UniqueConflictError,
   RelationTargetNotFoundError,
@@ -245,6 +247,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return deserializeFromDb(branch, stored)
   }
 
+  /** {@link readColumn} for one field of an entry, naming both when its stored value cannot be opened. */
+  private async readField(seed: Seed, entryId: string, branch: Branch, stored: unknown): Promise<unknown> {
+    try {
+      return await this.readColumn(branch, stored)
+    } catch (error) {
+      // A missing key is a setup fault, not a fault of this value.
+      if (error instanceof PrivacyNotConfiguredError) throw error
+      throw new UnreadableFieldError(seed.slug, entryId, branch.alias, error)
+    }
+  }
+
   /**
    * Deserializes a DB row using the Seed's branch definitions.
    * Skips multi-relation branches — their values come from junction tables.
@@ -274,7 +287,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const branchEntries = await Promise.all(
       seed.branches.map(async (branch) => {
         if (isMultiRelation(branch) || !Object.hasOwn(row, branch.alias)) return null
-        const read = this.readColumn(branch, row[branch.alias])
+        const read = this.readField(seed, row.id, branch, row[branch.alias])
         if (!options?.tolerateUnreadable) return { alias: branch.alias, val: await read }
         return {
           alias: branch.alias,
@@ -1554,7 +1567,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
         const stored = draftRow[branch.alias]
         if (stored === null) return touchedSet.has(branch.alias) ? { alias: branch.alias, val: null } : null
-        return { alias: branch.alias, val: await this.readColumn(branch, stored) }
+        return { alias: branch.alias, val: await this.readField(seed, entryId, branch, stored) }
       })
     )
 

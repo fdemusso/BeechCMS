@@ -1111,4 +1111,22 @@ describe('values the DDL writes as they are', () => {
     expect(issues.some(i => i.fatal && i.slug === 'posts')).toBe(true)
     expect(() => planCreateSeed(seed)).toThrow()
   })
+
+  it.each(['confidential', 'restricted'] as const)('rejects a single relation classified %s: its column holds an id', classification => {
+    const seed = withRelation({ policies: { classification } })
+
+    const issues = validateSeedDefinitions([target, seed])
+
+    expect(issues.filter(i => i.fatal && i.slug === 'posts').flatMap(i => i.messages)).toEqual([
+      expect.stringContaining(`branch 'author': a relation cannot be '${classification}'`),
+    ])
+  })
+
+  it('accepts a classification that leaves the id of a relation in clear', () => {
+    const seeds = [target, withRelation({ policies: { classification: 'internal' } })]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal)).toEqual([])
+  })
 })
