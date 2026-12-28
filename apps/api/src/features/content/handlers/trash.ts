@@ -18,6 +18,7 @@ import { logContentActivity, dispatchContentAutomation, handleContentDatabaseErr
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
 import type { bulkIdsSchema, trashListQuerySchema } from '../trash.schema'
+import { visibleLabels } from '../../../shared/policies/query-policies'
 
 type BulkIdsContext<P extends string> = Context<AppEnv, P, ZodJsonInput<typeof bulkIdsSchema>>
 
@@ -104,7 +105,8 @@ export async function restoreHandler(context: Context<AppEnv, '/:slug/:id/restor
     const repository = context.get('repository')
     const { row } = await repository.restore(seed, entryId, { actor: actorFrom(context) })
 
-    logContentActivity(context, 'restore', entryId, schemaSlug, String(row.title || row.name || entryId))
+    const labels = visibleLabels(seed, row)
+    logContentActivity(context, 'restore', entryId, schemaSlug, String(labels.title || labels.name || entryId))
     dispatchContentAutomation(context, schemaSlug, 'update', { ...row, id: entryId })
 
     return context.json({ success: true, slug: row.slug }, 200)

@@ -37,6 +37,7 @@ import { loadLocaleConfig } from '../../shared/localization/locale-config'
 import { loadDisplayLocaleConfig, resolveDisplayName } from '../../shared/localization/display-name'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { filterSeedsByPermission } from '../../shared/rbac/scoped-projection'
+import { isQuotableBranch } from '../../shared/policies/query-policies'
 
 
 // Title column is raw SQL: re-apply the detail-read visibility pipeline.
@@ -109,6 +110,13 @@ function logDraftActivity(
   })
 }
 
+/** The display value as the activity log may quote it, the entry id when the field is protected or empty. */
+function loggableTitle(seed: Seed, data: Record<string, unknown>, id: string): string {
+  const branch = seed.branches.find((b) => b.alias === seed.displayNameAlias)
+  if (branch && !isQuotableBranch(branch)) return id
+  return cleanStr(data[seed.displayNameAlias]) ?? id
+}
+
 async function liveDisplayTitle(
   context: Context<AppEnv>,
   seed: Seed,
@@ -117,7 +125,7 @@ async function liveDisplayTitle(
 ): Promise<string> {
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
   const displayData = resolveLocalizedFields(seed, row, localeConfig)
-  return cleanStr(displayData[seed.displayNameAlias]) ?? id
+  return loggableTitle(seed, displayData, id)
 }
 
 const draftApp = new Hono<AppEnv>()
@@ -252,8 +260,7 @@ const draftApp = new Hono<AppEnv>()
     }
 
     const displayData = resolveLocalizedFields(seed, draftData, localeConfig)
-    const displayTitle = cleanStr(displayData[seed.displayNameAlias]) ?? id
-    logDraftActivity(context, id, slug, displayTitle, 'draft saved')
+    logDraftActivity(context, id, slug, loggableTitle(seed, displayData, id), 'draft saved')
 
     return context.json({ success: true }, 200)
   })

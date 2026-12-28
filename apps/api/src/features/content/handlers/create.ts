@@ -27,6 +27,7 @@ import { CONTENT_ERRORS } from '../constants'
 import { cleanStr } from '../../../shared/utils/query-utils'
 import { loadLocaleConfig } from '../../../shared/localization/locale-config'
 import { AppEnv } from '../../../types'
+import { visibleLabels } from '../../../shared/policies/query-policies'
 
 
 
@@ -119,7 +120,8 @@ export async function createEntry(context: Context<AppEnv>, seed: Seed, body: Re
     const actor = { id: jwtPayload.sub, email: jwtPayload.email }
     await repository.create(seed, id, finalSlug, status, privacyData, { actor })
 
-    const title = displayData.title || displayData.name || finalSlug
+    const labels = visibleLabels(seed, displayData)
+    const title = labels.title || labels.name || finalSlug
 
     logContentActivity(context, 'create', id, seed.slug, String(title))
     dispatchContentAutomation(context, seed.slug, 'create', { id, slug: finalSlug, status, ...privacyData })
