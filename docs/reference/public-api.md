@@ -250,7 +250,7 @@ The single-use token protects anonymous forms. Without the `PUBLIC_TIME_TRAP_SEC
 There are two ways to call it:
 
 - With the secret key, from a server.
-- Anonymously, with `_timeTrapToken` in the body or the `x-time-trap` header. The honeypot fields `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` must be empty.
+- Anonymously, with `_timeTrapToken` in the body or the `x-time-trap` header. The honeypot fields `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` must be empty. A name the Seed declares as a Branch is that Branch, not a honeypot.
 
 ```http
 POST /api/v1/public/posts/add

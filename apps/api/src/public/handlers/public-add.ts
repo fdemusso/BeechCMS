@@ -135,6 +135,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     return publicProblem(context, { type: 'invalid-json-body', title: 'Bad Request', status: 400, detail: 'Invalid JSON body' })
   }
 
+  // A honeypot name that the content type declares as a field is that field.
+  const decoys = DECOY_FIELDS.filter((name) => !seed.branches.some((branch) => branch.alias === name))
+
   let rawData = asRecord(body.data)
   if (!rawData && isApiKeyAuthenticated) {
     const nonDataKeys = new Set([
@@ -142,7 +145,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       'status',
       '_timeTrapToken',
       'attachments',
-      ...DECOY_FIELDS,
+      ...decoys,
     ])
     const candidateData: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(body)) {
@@ -156,7 +159,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   }
 
   // Camouflage Honeypot check
-  for (const decoy of DECOY_FIELDS) {
+  for (const decoy of decoys) {
     const inBody = body[decoy]
     const inRaw = rawData && rawData[decoy]
     const val = inBody !== undefined ? inBody : inRaw

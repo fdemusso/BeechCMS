@@ -217,7 +217,7 @@ clearFormDraft('contacts')
 | `getTranslations` | `(locale?, custom?) => FormTranslations` | Default locale `en` |
 | `translationsEN`, `translationsIT` | `FormTranslations` | Built-in texts |
 | `DEFAULT_HONEYPOT_NAME` | `'fax_number'` | |
-| `HONEYPOT_DECOYS` | `readonly string[]` | Names the API treats as honeypots |
+| `HONEYPOT_DECOYS` | `readonly string[]` | Names the API treats as honeypots, unless the Seed declares them |
 | `HONEYPOT_CONTAINER_STYLE` | `CSSProperties` | Off-screen style |
 
 ```typescript
