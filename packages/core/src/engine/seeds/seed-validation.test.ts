@@ -3,6 +3,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { validateSeedDefinitions, isSeedSetValid } from './seed-validation.js'
+import { planCreateSeed } from '../ddl/seed-ddl.js'
 import type { Seed } from '../types.js'
 
 function makeSeed(overrides: Partial<Seed> & { slug: string }): Seed {
@@ -1076,5 +1077,38 @@ describe('validateSeedDefinitions dashboard.icon', () => {
     const issues = validateSeedDefinitions(seeds)
 
     expect(issues.map(issue => issue.slug)).toEqual(['odd'])
+  })
+})
+
+describe('values the DDL writes as they are', () => {
+  const target: Seed = {
+    slug: 'authors',
+    label: 'Authors',
+    displayNameAlias: 'name',
+    branches: [{ id: 'br_01', alias: 'name', label: 'Name', type: 'text' }],
+  }
+
+  const withRelation = (overrides: Record<string, unknown>): Seed => ({
+    slug: 'posts',
+    label: 'Posts',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_02', alias: 'author', label: 'Author', type: 'relation', targetSeed: 'authors', ...overrides },
+    ],
+  })
+
+  it.each([
+    ['an unknown onDelete', { onDelete: 'SET DEFAULT' }],
+    ['an unknown onDelete on a multi-relation', { multiple: true, onDelete: 'SET DEFAULT' }],
+    ['an unknown field type', { type: 'varchar' }],
+    ['a targetSeed that is not a slug', { targetSeed: 'Not A Slug' }],
+  ])('rejects %s as fatal, and the generators refuse it too', (_name, overrides) => {
+    const seed = withRelation(overrides)
+
+    const issues = validateSeedDefinitions([target, seed])
+
+    expect(issues.some(i => i.fatal && i.slug === 'posts')).toBe(true)
+    expect(() => planCreateSeed(seed)).toThrow()
   })
 })

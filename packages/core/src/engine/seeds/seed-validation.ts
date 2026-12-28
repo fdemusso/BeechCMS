@@ -4,7 +4,8 @@
 import type { Seed } from '../types.js'
 import { isValidRetentionDays, MAX_RETENTION_DAYS } from '../../content/retention.js'
 import { AUTOMATION_RESERVED_WORDS } from '../../automations/automations-grammar-words.js'
-import { isMultiRelation, SYSTEM_COLUMNS } from '../ddl/ddl.js'
+import { isBranchType, isMultiRelation, ON_DELETE_RULES, SYSTEM_COLUMNS } from '../ddl/ddl.js'
+import { SEED_SLUG_RE } from './seed-slug.js'
 import { LOCALIZABLE_BRANCH_TYPES } from '../localization/localization.js'
 import { resolveClassification } from '../privacy/policies.js'
 import { sortSeedsByDependencies } from './seed-registry.js'
@@ -46,12 +47,8 @@ export function reservedBranchAliasReason(alias: string): string | null {
   return null
 }
 
-/**
- * Allowed charset for a seed slug identifier.
- * Must consist solely of lowercase ASCII letters, digits, and underscores.
- * Exported so route handlers and validation functions reuse the exact same guard.
- */
-export const SEED_SLUG_RE = /^[a-z0-9_]+$/
+/** Re-exported so route handlers and validation functions reuse the exact same guard. */
+export { SEED_SLUG_RE }
 export const SLUG_RE = SEED_SLUG_RE
 
 
@@ -102,6 +99,23 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
         messages.push(
           `branch '${branch.alias}' avatarSource '${branch.avatarSource}' must be a single image file branch of seed '${target.slug}'`,
         )
+      }
+    }
+    if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
+  }
+
+  // ── Fatal 1c: values the DDL writes as they are ──────────────────────────
+  for (const seed of seeds) {
+    const messages: string[] = []
+    for (const branch of seed.branches) {
+      if (!isBranchType(branch.type)) {
+        messages.push(`branch '${branch.alias}' has unknown type '${branch.type}'`)
+      }
+      if (branch.onDelete != null && !ON_DELETE_RULES.has(branch.onDelete)) {
+        messages.push(`branch '${branch.alias}': onDelete must be one of ${[...ON_DELETE_RULES].join(', ')}.`)
+      }
+      if (branch.type === 'relation' && branch.targetSeed && !SEED_SLUG_RE.test(branch.targetSeed)) {
+        messages.push(`branch '${branch.alias}': targetSeed '${branch.targetSeed}' is not a valid seed slug`)
       }
     }
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })

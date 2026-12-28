@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2024–2026 Flavio De Musso
+
+/** Test support, left out of the build: reads the physical state of a seed from an in-memory SQLite database. */
+
+import { DatabaseSync } from 'node:sqlite'
+import type { Seed } from '../../types.js'
+import { seedTableNames, type SeedPhysicalState } from '../physical-state.js'
+import { planCreateSeed } from '../seed-ddl.js'
+
+export function readSqliteState(db: DatabaseSync, seed: Seed): SeedPhysicalState {
+  const tables = new Map<string, Set<string>>()
+  const indexes: SeedPhysicalState['indexes'][number][] = []
+  for (const table of seedTableNames(seed)) {
+    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]
+    if (columns.length === 0) continue
+    tables.set(table, new Set(columns.map(column => column.name)))
+    const list = db.prepare(`PRAGMA index_list(${table})`).all() as { name: string; origin: string }[]
+    for (const { name } of list.filter(index => index.origin === 'c')) {
+      const info = db.prepare(`PRAGMA index_info("${name}")`).all() as { name: string }[]
+      indexes.push({ name, table, columns: info.map(column => column.name) })
+    }
+  }
+  return { tables, indexes }
+}
+
+/** The state of a database that holds exactly what {@link planCreateSeed} makes of `seed`. */
+export function createdState(seed: Seed): SeedPhysicalState {
+  const db = new DatabaseSync(':memory:')
+  for (const statement of planCreateSeed(seed)) db.exec(statement)
+  return readSqliteState(db, seed)
+}

@@ -10,6 +10,8 @@ import type {
   ParameterizedQuery,
 } from '../types.js';
 import { resolvePolicies, resolveClassification } from '../privacy/policies.js'
+import { SEED_SLUG_RE } from '../seeds/seed-slug.js'
+import type { PhysicalIndex, SeedPhysicalState } from './physical-state.js'
 
 
 /**
@@ -52,6 +54,40 @@ const BRANCH_TYPE_SQL: Record<BranchType, BranchSqlDef> = {
   relation: { sqlType: 'TEXT'    },  // Foreign Key reference stored as TEXT (id of the target row)
   repeater: { sqlType: 'TEXT'    },  // Serialized JSON array of records
   group:    { sqlType: 'TEXT'    },  // Serialized JSON object of named sub-fields
+}
+
+
+/** The only referential actions a relation may declare. */
+export const ON_DELETE_RULES: ReadonlySet<string> = new Set<NonNullable<Branch['onDelete']>>(['CASCADE', 'SET NULL', 'RESTRICT'])
+
+
+/** Whether `type` is a branch type the engine knows how to store. */
+export function isBranchType(type: unknown): type is BranchType {
+  return typeof type === 'string' && Object.hasOwn(BRANCH_TYPE_SQL, type)
+}
+
+
+// DDL cannot bind parameters: the type, the target and the delete rule are written into the statement as they are.
+// The generators check them again, so a definition that never went through seed validation cannot reach SQL.
+function sqlTypeOf(branch: Branch): BranchSqlDef['sqlType'] {
+  if (!isBranchType(branch.type)) throw new Error(`Branch "${branch.alias}" has an unknown type`)
+  return BRANCH_TYPE_SQL[branch.type].sqlType
+}
+
+
+/** `REFERENCES content_{target}(id) ON DELETE …` for a relation branch. */
+function referenceClause(branch: Branch, defaultRule: NonNullable<Branch['onDelete']>): string {
+  if (!branch.targetSeed) {
+    throw new Error(`Branch "${branch.alias}" is of type 'relation' but has no targetSeed`)
+  }
+  if (!SEED_SLUG_RE.test(branch.targetSeed)) {
+    throw new Error(`Branch "${branch.alias}" has an invalid targetSeed`)
+  }
+  const rule = branch.onDelete ?? defaultRule
+  if (!ON_DELETE_RULES.has(rule)) {
+    throw new Error(`Branch "${branch.alias}" has an unknown onDelete rule`)
+  }
+  return `REFERENCES content_${branch.targetSeed}(id) ON DELETE ${rule}`
 }
 
 
@@ -134,12 +170,6 @@ export function indexableSearchBranches(seed: Seed): Branch[] {
 
 
 /**
- * The default ON DELETE referential integrity rule for single-value relations.
- */
-const DEFAULT_ON_DELETE_RULE: NonNullable<Branch['onDelete']> = 'SET NULL'
-
-
-/**
  * Builds the SQL foreign key clause for a single-value relation branch.
  * 
  * Multi-relation branches (multiple: true) produce NO column on the parent table;
@@ -151,13 +181,7 @@ const DEFAULT_ON_DELETE_RULE: NonNullable<Branch['onDelete']> = 'SET NULL'
  */
 function buildForeignKeyClause(branch: Branch): string {
   if (branch.type !== 'relation' || isMultiRelation(branch)) return ''
-  if (!branch.targetSeed) {
-    throw new Error(
-      `Branch "${branch.alias}" is of type 'relation' but has no targetSeed`,
-    )
-  }
-  const onDeleteRule = branch.onDelete ?? DEFAULT_ON_DELETE_RULE
-  return ` REFERENCES content_${branch.targetSeed}(id) ON DELETE ${onDeleteRule}`
+  return ` ${referenceClause(branch, 'SET NULL')}`
 }
 
 
@@ -181,8 +205,7 @@ export function generateCreateTable(seed: Seed): string {
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) continue
-    const { sqlType } = BRANCH_TYPE_SQL[branch.type]
-    let col = `  ${branch.alias}  ${sqlType}`
+    let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
     if (branch.requiredOnCreate) col += ' NOT NULL'
     if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
     col += buildForeignKeyClause(branch)
@@ -198,6 +221,31 @@ export function generateCreateTable(seed: Seed): string {
   lines.push(`);`)
 
   return lines.join('\n')
+}
+
+
+/** The columns a draft table holds for the branches: no NOT NULL and no foreign key, a draft may be incomplete. */
+function draftBranchColumns(seed: Seed): { name: string; definition: string }[] {
+  return seed.branches.flatMap(branch => {
+    if (isMultiRelation(branch)) return []
+    const check = branch.type === 'boolean' ? ` CHECK (${branch.alias} IN (0, 1))` : ''
+    const column = { name: branch.alias, definition: `${sqlTypeOf(branch)}${check}` }
+    return hasBlindIndex(branch) ? [column, { name: `${branch.alias}_bidx`, definition: 'TEXT' }] : [column]
+  })
+}
+
+
+/**
+ * `ADD COLUMN` statements for the branch columns an existing draft table does not have yet.
+ *
+ * @param seed The seed definition. Caller must have verified `seed.allowDrafts`.
+ * @param columns The columns content_{slug}_drafts has now.
+ * @returns The ALTER TABLE statements.
+ */
+export function generateAddDraftColumns(seed: Seed, columns: ReadonlySet<string>): string[] {
+  return draftBranchColumns(seed)
+    .filter(column => !columns.has(column.name))
+    .map(column => `ALTER TABLE ${draftTableName(seed)} ADD COLUMN ${column.name} ${column.definition};`)
 }
 
 
@@ -219,15 +267,8 @@ export function generateDraftTable(seed: Seed): string | null {
     `            REFERENCES ${mainTable}(id) ON DELETE CASCADE,`,
   ]
 
-  for (const branch of seed.branches) {
-    if (isMultiRelation(branch)) continue
-    const { sqlType } = BRANCH_TYPE_SQL[branch.type]
-    let col = `  ${branch.alias}  ${sqlType}`
-    if (branch.type === 'boolean') col += ` CHECK (${branch.alias} IN (0, 1))`
-    lines.push(col + ',')
-    if (hasBlindIndex(branch)) {
-      lines.push(`  ${branch.alias}_bidx  TEXT,`)
-    }
+  for (const column of draftBranchColumns(seed)) {
+    lines.push(`  ${column.name}  ${column.definition},`)
   }
 
   lines.push(`  _touched_fields  TEXT,`)
@@ -250,7 +291,7 @@ export function generateDraftTable(seed: Seed): string | null {
  * @returns The ALTER TABLE SQL statement.
  */
 export function generateAddColumn(seed: Seed, branch: Branch): string {
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   return `ALTER TABLE ${tableName(seed)} ADD COLUMN ${branch.alias} ${sqlType}${buildForeignKeyClause(branch)};`
 }
 
@@ -355,7 +396,7 @@ export function generateUniqueDuplicateCount(seed: Seed, branch: Branch): string
 
 
 /** Drops the full-text search triggers and table of a seed. */
-function generateDropFts(seed: Seed): string[] {
+export function generateDropFts(seed: Seed): string[] {
   return [
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_insert;`,
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_update;`,
@@ -365,19 +406,92 @@ function generateDropFts(seed: Seed): string[] {
 }
 
 
+/** `DROP INDEX` for a name read from the database, quoted when it is not a plain identifier. */
+export function generateDropIndex(name: string): string {
+  const identifier = /^[A-Za-z0-9_]+$/.test(name) ? name : `"${name.replaceAll('"', '""')}"`
+  return `DROP INDEX IF EXISTS ${identifier};`
+}
+
+
+/** The columns a field owns on a content table: its own and, unless another field has that alias, its blind index. */
+export function fieldColumns(seed: Seed, alias: string): string[] {
+  const blindIndex = `${alias}_bidx`
+  return seed.branches.some(b => b.alias === blindIndex) ? [alias] : [alias, blindIndex]
+}
+
+
+/** The content and draft tables of the seed that hold `column`. */
+function tablesWithColumn(seed: Seed, column: string, state: SeedPhysicalState): string[] {
+  return [tableName(seed), draftTableName(seed)].filter(table => state.tables.get(table)?.has(column))
+}
+
+
 /**
- * Statements that detach a column from everything SQLite refuses to drop it from:
- * its indexes and, for searchable branches, the FTS table + triggers (rebuilt by `planFtsRebuild`).
+ * Drops the engine's indexes on any of `columns` of the content table, under whatever alias they were named.
+ * An index added by hand is not the engine's to remove: a rename carries it over and SQLite refuses a drop.
  */
-function generateColumnTeardown(seed: Seed, branch: Branch): string[] {
-  const stmts = [
-    ...generateDropCiphertextIndexes({ ...seed, branches: [branch] }),
-    ...branchIndexes(seed, branch).map(i => `DROP INDEX IF EXISTS ${i.name};`),
-  ]
-  if (isUniqueBranch(branch)) stmts.push(generateDropUniqueIndex(seed, branch.alias))
-  if (indexableSearchBranches(seed).some(b => b.alias === branch.alias)) {
-    stmts.push(...generateDropFts(seed))
-  }
+export function generateDropIndexesOn(seed: Seed, columns: string[], state: SeedPhysicalState): string[] {
+  const table = tableName(seed)
+  // The engine only makes single-column indexes, under these two prefixes.
+  const isEngineIndex = (index: PhysicalIndex) =>
+    index.columns.length === 1 && (index.name.startsWith(`idx_${seed.slug}_`) || index.name.startsWith(`uq_${seed.slug}:`))
+  return state.indexes
+    .filter(index => index.table === table && isEngineIndex(index) && columns.includes(index.columns[0]!))
+    .map(index => generateDropIndex(index.name))
+}
+
+
+/**
+ * Statements that detach columns from everything SQLite refuses to drop them from: the indexes covering them
+ * and, when the full-text table holds one, that table and its triggers (rebuilt by `planFtsRebuild`).
+ * What is there is read from the database, never from the field's current policies, which may have changed since.
+ */
+function generateColumnTeardown(seed: Seed, columns: string[], state: SeedPhysicalState): string[] {
+  const indexed = state.tables.get(ftsTableName(seed))
+  const stmts = generateDropIndexesOn(seed, columns, state)
+  if (columns.some(column => indexed?.has(column))) stmts.push(...generateDropFts(seed))
+  return stmts
+}
+
+
+/** Every index the definition asks for on a branch column or a junction table. */
+function branchIndexDefinitions(seed: Seed): PhysicalIndex[] {
+  const table = tableName(seed)
+  return seed.branches.flatMap(branch => {
+    if (isMultiRelation(branch)) {
+      const junction = junctionTableName(seed.slug, branch.alias)
+      return [
+        { name: `idx_${junction}_parent`, table: junction, columns: ['parent_id'] },
+        { name: `idx_${junction}_target`, table: junction, columns: ['target_id'] },
+      ]
+    }
+    const indexes = branchIndexes(seed, branch).map(i => ({ name: i.name, table, columns: [i.column] }))
+    if (isUniqueBranch(branch)) indexes.push({ name: `uq_${seed.slug}:${branch.alias}`, table, columns: [uniqueColumn(branch)] })
+    return indexes
+  })
+}
+
+
+/**
+ * `CREATE INDEX IF NOT EXISTS` is silently skipped when the name is taken, so a name the database holds on
+ * another column (left by a rename, or by a field that became encrypted) is freed first.
+ */
+export function generateFreeIndexNames(seed: Seed, state: SeedPhysicalState): string[] {
+  return branchIndexDefinitions(seed).flatMap(expected => {
+    const held = state.indexes.find(index => index.name === expected.name)
+    if (!held || (held.table === expected.table && held.columns.join() === expected.columns.join())) return []
+    // The indexes on system columns are named like field indexes and must stay.
+    return held.columns.some(column => SYSTEM_COLUMNS.has(column)) ? [] : [generateDropIndex(held.name)]
+  })
+}
+
+
+/** The indexes of one branch whose column the content table has once `columns` are its columns. */
+function generateBranchIndexes(seed: Seed, branch: Branch, columns: ReadonlySet<string>): string[] {
+  const stmts = branchIndexes(seed, branch)
+    .filter(i => columns.has(i.column))
+    .map(i => `CREATE INDEX IF NOT EXISTS ${i.name} ON ${tableName(seed)}(${i.column});`)
+  if (isUniqueBranch(branch) && columns.has(uniqueColumn(branch))) stmts.push(generateUniqueIndex(seed, branch))
   return stmts
 }
 
@@ -528,7 +642,7 @@ export function getExpectedColumns(seed: Seed): SchemaColumn[] {
     if (isMultiRelation(b)) continue
     branchCols.push({
       name:    b.alias,
-      sqlType: BRANCH_TYPE_SQL[b.type].sqlType,
+      sqlType: sqlTypeOf(b),
       notNull: b.requiredOnCreate ?? false,
       isPk:    false,
     })
@@ -579,15 +693,12 @@ export function generateJunctionTable(seed: Seed, branch: Branch): string {
   if (!isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is not a multi-relation`)
   }
-  if (!branch.targetSeed) {
-    throw new Error(`Branch "${branch.alias}" has no targetSeed`)
-  }
-  const onDeleteRule = branch.onDelete ?? 'CASCADE'
+  const targetReference = referenceClause(branch, 'CASCADE')
   const table = junctionTableName(seed.slug, branch.alias)
   return [
     `CREATE TABLE IF NOT EXISTS ${table} (`,
     `  parent_id  TEXT NOT NULL REFERENCES content_${seed.slug}(id)    ON DELETE CASCADE,`,
-    `  target_id  TEXT NOT NULL REFERENCES content_${branch.targetSeed}(id) ON DELETE ${onDeleteRule},`,
+    `  target_id  TEXT NOT NULL ${targetReference},`,
     `  position   INTEGER NOT NULL DEFAULT 0,`,
     `  created_at INTEGER NOT NULL DEFAULT (unixepoch()),`,
     `  PRIMARY KEY (parent_id, target_id)`,
@@ -653,14 +764,11 @@ export function generateDropTable(seed: Seed): string[] {
     stmts.push(`DROP TABLE IF EXISTS ${jt};`)
   }
 
-  if (seed.allowDrafts) {
-    stmts.push(`DROP TABLE IF EXISTS ${draftTableName(seed)};`)
-  }
-
-  if (indexableSearchBranches(seed).length > 0) {
-    stmts.push(...generateDropFts(seed))
-    stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
-  }
+  // Unconditional: a table left by an earlier definition (drafts since turned off, a field since made private)
+  // would be reused by the next seed with this slug.
+  stmts.push(`DROP TABLE IF EXISTS ${draftTableName(seed)};`)
+  stmts.push(...generateDropFts(seed))
+  stmts.push(`DROP TABLE IF EXISTS ${vectorTableName(seed)};`)
 
   stmts.push(`DROP TABLE IF EXISTS ${tableName(seed)};`)
   return stmts
@@ -669,13 +777,14 @@ export function generateDropTable(seed: Seed): string[] {
 
 /**
  * Returns the `DROP COLUMN` SQL statements for removing a single field.
- * Drops the junction table for multi-relations, or alters the tables to drop the column.
+ * Drops the junction table for multi-relations, or alters the tables to drop the column (and its blind index).
  * 
  * @param seed The seed definition.
  * @param alias The alias of the branch to drop.
+ * @param state What the database holds for the seed.
  * @returns An array of SQL statements.
  */
-export function generateDropColumn(seed: Seed, alias: string): string[] {
+export function generateDropColumn(seed: Seed, alias: string, state: SeedPhysicalState): string[] {
   const branch = seed.branches.find(b => b.alias === alias)
 
   if (branch && isMultiRelation(branch)) {
@@ -686,67 +795,80 @@ export function generateDropColumn(seed: Seed, alias: string): string[] {
     ]
   }
 
-  const stmts: string[] = branch ? generateColumnTeardown(seed, branch) : []
-  stmts.push(`ALTER TABLE ${tableName(seed)} DROP COLUMN ${alias};`)
-  if (branch && seed.allowDrafts) {
-    stmts.push(`ALTER TABLE ${draftTableName(seed)} DROP COLUMN ${alias};`)
+  const columns = fieldColumns(seed, alias)
+  const stmts = generateColumnTeardown(seed, columns, state)
+  for (const column of columns) {
+    stmts.push(...tablesWithColumn(seed, column, state).map(table => `ALTER TABLE ${table} DROP COLUMN ${column};`))
   }
   return stmts
 }
 
 /**
  * Returns the SQL statements that drop an orphan column: one left in the physical table after its
- * branch was removed from the definition. Removes the conventional filter indexes first, since
- * SQLite refuses to drop an indexed column.
+ * branch was removed from the definition. Removes whatever covers it first, since SQLite refuses to
+ * drop an indexed column.
  *
  * @param seed The seed definition (the column must not belong to it).
  * @param column The orphan column name.
- * @param inDraftTable Whether the draft table also holds the column.
+ * @param state What the database holds for the seed.
  * @returns An array of SQL statements.
  */
-export function generateDropOrphanColumn(seed: Seed, column: string, inDraftTable: boolean): string[] {
-  const stmts = [
-    `DROP INDEX IF EXISTS idx_${seed.slug}_${column};`,
-    `DROP INDEX IF EXISTS idx_${seed.slug}_${column}_bidx;`,
-    generateDropUniqueIndex(seed, column),
-    `ALTER TABLE ${tableName(seed)} DROP COLUMN ${column};`,
+export function generateDropOrphanColumn(seed: Seed, column: string, state: SeedPhysicalState): string[] {
+  return [
+    ...generateColumnTeardown(seed, [column], state),
+    ...tablesWithColumn(seed, column, state).map(table => `ALTER TABLE ${table} DROP COLUMN ${column};`),
   ]
-  if (inDraftTable) stmts.push(`ALTER TABLE ${draftTableName(seed)} DROP COLUMN ${column};`)
-  return stmts
 }
 
 
 /**
  * Returns the `RENAME COLUMN` SQL statements for renaming a field's alias.
  * For a multi-relation branch, renames the junction table (+ drafts junction table) instead.
+ * The blind index column and every index follow the new alias: they are named after it, so left under the
+ * old one a later change could not find them, and a new field with that alias could not create its own.
  * 
  * @param seed The seed definition.
  * @param from The old alias.
  * @param to The new alias.
+ * @param state What the database holds for the seed.
  * @returns An array of SQL statements.
  */
-export function generateRenameColumn(seed: Seed, from: string, to: string): string[] {
+export function generateRenameColumn(seed: Seed, from: string, to: string, state: SeedPhysicalState): string[] {
   const branch = seed.branches.find(b => b.alias === from)
 
   if (branch && isMultiRelation(branch)) {
     const oldJt = junctionTableName(seed.slug, from)
     const newJt = junctionTableName(seed.slug, to)
     const stmts = [`ALTER TABLE ${oldJt} RENAME TO ${newJt};`]
-    if (seed.allowDrafts) {
+    if (state.tables.has(`${oldJt}_drafts`)) {
       stmts.push(`ALTER TABLE ${oldJt}_drafts RENAME TO ${newJt}_drafts;`)
     }
+    const renamed = { ...branch, alias: to }
+    const stale = state.indexes.filter(index => index.table === oldJt && /^idx_rel_.+_(parent|target)$/.test(index.name))
+    stmts.push(
+      ...stale.map(index => generateDropIndex(index.name)),
+      // The new names may still sit on a table renamed away from this alias.
+      ...[`idx_${newJt}_parent`, `idx_${newJt}_target`].map(generateDropIndex),
+      ...generateJunctionIndexes(seed, renamed),
+    )
     return stmts
   }
 
-  const stmts: string[] = [`ALTER TABLE ${tableName(seed)} RENAME COLUMN ${from} TO ${to};`]
-  if (branch && seed.allowDrafts) {
-    stmts.push(`ALTER TABLE ${draftTableName(seed)} RENAME COLUMN ${from} TO ${to};`)
+  const renamedSeed: Seed = { ...seed, branches: seed.branches.map(b => (b.alias === from ? { ...b, alias: to } : b)) }
+  const newColumns = fieldColumns(renamedSeed, to)
+  const renames = fieldColumns(seed, from).map((column, i): [string, string] => [column, newColumns[i] ?? column])
+
+  const stmts = generateDropIndexesOn(seed, renames.map(([column]) => column), state)
+  const columns = new Set(state.tables.get(tableName(seed)))
+  for (const [column, target] of renames) {
+    stmts.push(...tablesWithColumn(seed, column, state).map(table => `ALTER TABLE ${table} RENAME COLUMN ${column} TO ${target};`))
+    if (columns.delete(column)) columns.add(target)
   }
-  // The index is named after the alias: left under the old name, a later change could not find it.
-  if (branch && isUniqueBranch(branch)) {
-    // `_bidx` keeps its old name on rename, so the index stays on the column that exists.
-    const column = hasBlindIndex(branch) ? `${from}_bidx` : to
-    stmts.push(generateDropUniqueIndex(seed, from), generateUniqueIndex(seed, { ...branch, alias: to }, column))
+  if (branch) {
+    stmts.push(
+      ...generateFreeIndexNames(renamedSeed, state),
+      ...generateBranchIndexes(seed, { ...branch, alias: to }, columns),
+    )
   }
   return stmts
 }
@@ -757,14 +879,15 @@ export function generateRenameColumn(seed: Seed, from: string, to: string): stri
  * 
  * @param seed The seed definition.
  * @param branch The target branch definition (carrying the new type).
+ * @param state What the database holds for the seed.
  * @throws {Error} If called on a multi-relation branch.
  * @returns An array of SQL statements.
  */
-export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
+export function generateRetypeColumn(seed: Seed, branch: Branch, state: SeedPhysicalState): string[] {
   if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   const alias = branch.alias
   const tmp = `__retype_${alias}`
 
@@ -775,14 +898,9 @@ export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
     `ALTER TABLE ${table} RENAME COLUMN ${tmp} TO ${alias};`,
   ]
 
-  const current = seed.branches.find(b => b.alias === alias)
-  const stmts = current ? generateColumnTeardown(seed, current) : []
-  stmts.push(...rebuild(tableName(seed)))
-  if (seed.allowDrafts) stmts.push(...rebuild(draftTableName(seed)))
-  for (const { name, column } of branchIndexes(seed, branch)) {
-    stmts.push(`CREATE INDEX IF NOT EXISTS ${name} ON ${tableName(seed)}(${column});`)
-  }
-  if (isUniqueBranch(branch)) stmts.push(generateUniqueIndex(seed, branch))
+  const stmts = generateColumnTeardown(seed, fieldColumns(seed, alias), state)
+  stmts.push(...tablesWithColumn(seed, alias, state).flatMap(rebuild))
+  stmts.push(...generateBranchIndexes(seed, branch, new Set(state.tables.get(tableName(seed)))))
   return stmts
 }
 
@@ -796,14 +914,15 @@ export function generateRetypeColumn(seed: Seed, branch: Branch): string[] {
  *
  * @param seed The seed definition.
  * @param branch The target branch definition (carrying the new type).
+ * @param state What the database holds for the seed.
  * @throws {Error} If called on a multi-relation branch.
  * @returns An array of SQL statements, each yielding a single `count` column.
  */
-export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch): string[] {
+export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch, state: SeedPhysicalState): string[] {
   if (isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
   }
-  const { sqlType } = BRANCH_TYPE_SQL[branch.type]
+  const sqlType = sqlTypeOf(branch)
   if (sqlType === 'TEXT') return []
 
   const col = branch.alias
@@ -816,9 +935,7 @@ export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch): str
   const count = (table: string): string =>
     `SELECT COUNT(*) AS count FROM ${table} WHERE ${col} IS NOT NULL AND NOT (${convertible});`
 
-  const stmts = [count(tableName(seed))]
-  if (seed.allowDrafts) stmts.push(count(draftTableName(seed)))
-  return stmts
+  return tablesWithColumn(seed, col, state).map(count)
 }
 
 

@@ -49,6 +49,7 @@ function makeRepo(overrides: Partial<ISeedRepository> = {}): ISeedRepository {
 function makeMutator(overrides: Partial<ISchemaMutator> = {}): ISchemaMutator {
   return {
     getColumns: vi.fn().mockResolvedValue(null),
+    getIndexes: vi.fn().mockResolvedValue([]),
     fetchRows: vi.fn().mockResolvedValue([]),
     execDdl: vi.fn().mockResolvedValue(undefined),
     dropTable: vi.fn().mockResolvedValue(undefined),
@@ -586,7 +587,8 @@ describe('DELETE /:slug/branches/:branchId', () => {
 
   it('drops branch: DDL and definition submitted atomically', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const mutator = makeMutator()
+    // The DDL follows the physical table, so it has to hold the column being changed.
+    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/branches/br_02', {
@@ -686,7 +688,8 @@ describe('PATCH /:slug/branches/:branchId/rename', () => {
 
   it('renames alias: execDestructive called with RENAME, definition updated, automation warnings returned', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const mutator = makeMutator()
+    // The DDL follows the physical table, so it has to hold the column being changed.
+    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
     const automationRepository = { list: vi.fn().mockResolvedValue([{ id: 'auto_1', conditions: 'title' }]) }
     const { app } = buildApp({ authenticated: true, repo, mutator, automationRepository })
 
