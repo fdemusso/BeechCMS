@@ -133,6 +133,16 @@ function parseTouchedFields(draftRow: Record<string, unknown>): Set<string> {
   return new Set(touchedFields)
 }
 
+/**
+ * The condition each statement of a version-checked batch carries besides the row write itself. A D1
+ * batch does not abort when a statement changes no row, so without it a refused write would still
+ * replace relations or move cards. It reads `updated_at`: the write that moves it runs last.
+ */
+interface WriteGuard {
+  sql: string
+  bindings: unknown[]
+}
+
 /** A caller-supplied timestamp (epoch seconds or date string) as epoch seconds, `fallback` when absent. */
 function toEpochSeconds(value: unknown, fallback: number): number {
   if (value === undefined || value === null) return fallback
@@ -720,12 +730,19 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   }
 
   /** Builds one `INSERT` per target id into a live multi-relation junction table, preserving array order via `position`. */
-  private buildJunctionInserts(seedSlug: string, parentId: string, branchAlias: string, targetIds: string[]): D1PreparedStatement[] {
+  private buildJunctionInserts(
+    seedSlug: string,
+    parentId: string,
+    branchAlias: string,
+    targetIds: string[],
+    guard?: WriteGuard,
+  ): D1PreparedStatement[] {
     const jt = junctionTableName(seedSlug, branchAlias)
+    const source = guard ? `SELECT ?, ?, ? WHERE ${guard.sql}` : 'VALUES (?, ?, ?)'
     return targetIds.map((targetId, i) =>
       this.database
-        .prepare(`INSERT INTO ${jt} (parent_id, target_id, position) VALUES (?, ?, ?)`)
-        .bind(parentId, targetId, i),
+        .prepare(`INSERT INTO ${jt} (parent_id, target_id, position) ${source}`)
+        .bind(parentId, targetId, i, ...(guard?.bindings ?? [])),
     )
   }
 
@@ -735,23 +752,44 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     parentId: string,
     branches: Branch[],
     data: Record<string, unknown>,
+    guard?: WriteGuard,
   ): D1PreparedStatement[] {
     return branches.flatMap(branch => [
       this.database
-        .prepare(`DELETE FROM ${junctionTableName(seedSlug, branch.alias)} WHERE parent_id = ?`)
-        .bind(parentId),
-      ...this.buildJunctionInserts(seedSlug, parentId, branch.alias, (data[branch.alias] ?? []) as string[]),
+        .prepare(`DELETE FROM ${junctionTableName(seedSlug, branch.alias)} WHERE parent_id = ?${guard ? ` AND ${guard.sql}` : ''}`)
+        .bind(parentId, ...(guard?.bindings ?? [])),
+      ...this.buildJunctionInserts(seedSlug, parentId, branch.alias, (data[branch.alias] ?? []) as string[], guard),
     ])
   }
 
   /** Builds one `INSERT` per target id into a draft multi-relation junction table, preserving array order via `position`. */
-  private buildDraftJunctionInserts(seedSlug: string, entryId: string, branchAlias: string, targetIds: string[]): D1PreparedStatement[] {
+  private buildDraftJunctionReplacement(
+    seedSlug: string,
+    entryId: string,
+    branchAlias: string,
+    targetIds: string[],
+    guard?: WriteGuard,
+  ): D1PreparedStatement[] {
     const jdt = jDraftTable(seedSlug, branchAlias)
-    return targetIds.map((targetId, i) =>
+    const source = guard ? `SELECT ?, ?, ? WHERE ${guard.sql}` : 'VALUES (?, ?, ?)'
+    return [
       this.database
-        .prepare(`INSERT INTO ${jdt} (entry_id, target_id, position) VALUES (?, ?, ?)`)
-        .bind(entryId, targetId, i),
-    )
+        .prepare(`DELETE FROM ${jdt} WHERE entry_id = ?${guard ? ` AND ${guard.sql}` : ''}`)
+        .bind(entryId, ...(guard?.bindings ?? [])),
+      ...targetIds.map((targetId, i) =>
+        this.database
+          .prepare(`INSERT INTO ${jdt} (entry_id, target_id, position) ${source}`)
+          .bind(entryId, targetId, i, ...(guard?.bindings ?? [])),
+      ),
+    ]
+  }
+
+  /** Holds only while the live row is still at `updatedAt`. */
+  private liveVersionGuard(seed: Seed, id: string, updatedAt: number): WriteGuard {
+    return {
+      sql: `EXISTS (SELECT 1 FROM ${this.getTableName(seed.slug)} WHERE id = ? AND updated_at = ?)`,
+      bindings: [id, updatedAt],
+    }
   }
 
   /**
@@ -1004,19 +1042,20 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       if (!stmt && junctionUpdates.length === 0) return
 
-      const batchStmts: D1PreparedStatement[] = []
-      if (stmt) batchStmts.push(stmt)
+      // Past the early return there is always a main statement: a relation change also stamps `updated_at`.
+      const mainStmt = stmt!
+      const guard = options?.ifMatch !== undefined ? this.liveVersionGuard(seed, id, options.ifMatch) : undefined
+      const junctionStmts = this.buildJunctionReplacements(seed.slug, id, junctionUpdates, payload, guard)
 
-      batchStmts.push(...this.buildJunctionReplacements(seed.slug, id, junctionUpdates, payload))
-
-      if (batchStmts.length === 1) {
-        const updateResult = await batchStmts[0].run()
+      if (junctionStmts.length === 0) {
+        const updateResult = await mainStmt.run()
         if (updateResult.meta.changes === 0) {
           throw await this.notFoundOrConflict(seed, id, options?.ifMatch)
         }
-      } else if (batchStmts.length > 1) {
-        const results = await this.database.batch(batchStmts)
-        if (stmt && (results[0].meta?.changes ?? 0) === 0) {
+      } else {
+        const results = await this.database.batch(guard ? [...junctionStmts, mainStmt] : [mainStmt, ...junctionStmts])
+        const mainResult = results[guard ? results.length - 1 : 0]
+        if ((mainResult.meta?.changes ?? 0) === 0) {
           throw await this.notFoundOrConflict(seed, id, options?.ifMatch)
         }
       }
@@ -1425,21 +1464,26 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         return
       }
 
-      const batchStmts: D1PreparedStatement[] = [
-        this.database.prepare(sql).bind(...bindings),
-      ]
+      // The same condition as the upsert's: no pending draft, or the version the caller read.
+      const guard: WriteGuard | undefined = ifMatch !== undefined
+        ? {
+            sql: `NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ? AND updated_at != ?)`,
+            bindings: [entryId, ifMatch],
+          }
+        : undefined
+      const junctionStmts = junctionUpdates.flatMap(branch =>
+        this.buildDraftJunctionReplacement(seed.slug, entryId, branch.alias, (data[branch.alias] ?? []) as string[], guard),
+      )
+      const upsert = this.database.prepare(sql).bind(...bindings)
 
-      for (const branch of junctionUpdates) {
-        const jdt = jDraftTable(seed.slug, branch.alias)
-        const value = (data[branch.alias] ?? []) as string[]
-        batchStmts.push(
-          this.database.prepare(`DELETE FROM ${jdt} WHERE entry_id = ?`).bind(entryId),
-          ...this.buildDraftJunctionInserts(seed.slug, entryId, branch.alias, value),
-        )
-      }
-
-      const results = await this.database.batch(batchStmts)
-      if (ifMatch !== undefined && (results[0].meta?.changes ?? 0) === 0) {
+      // A checked write runs the upsert last. On a first save the draft row does not exist until then,
+      // so the foreign key from the drafted relations is checked at commit.
+      const results = await this.database.batch(
+        guard
+          ? [this.database.prepare('PRAGMA defer_foreign_keys = on'), ...junctionStmts, upsert]
+          : [upsert, ...junctionStmts],
+      )
+      if (ifMatch !== undefined && (results[results.length - 1].meta?.changes ?? 0) === 0) {
         throw await this.draftSaveConflict(seed, entryId, ifMatch)
       }
     } catch (error) {
@@ -1858,31 +1902,29 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     ctx: { actor: string; ifMatch?: number },
   ): Promise<{ success: boolean }> {
     try {
-      const stmts: D1PreparedStatement[] = []
-      let mainStmtIndex = -1
+      const update = patch ? await this.buildUpdateMainStmt(seed, id, patch, undefined, ctx.ifMatch) : null
+      const mainStmt = update?.stmt ?? null
+      // Without an entry write there is no version to check: the move only reorders the card.
+      const guard = mainStmt && ctx.ifMatch !== undefined ? this.liveVersionGuard(seed, id, ctx.ifMatch) : undefined
 
-      if (patch) {
-        const { stmt, junctionUpdates } = await this.buildUpdateMainStmt(seed, id, patch, undefined, ctx.ifMatch)
-        if (stmt) {
-          mainStmtIndex = stmts.length
-          stmts.push(stmt)
-        }
-        stmts.push(...this.buildJunctionReplacements(seed.slug, id, junctionUpdates, patch))
-      }
-
-      stmts.push(
+      const relatedStmts = [
+        ...(update ? this.buildJunctionReplacements(seed.slug, id, update.junctionUpdates, patch!, guard) : []),
         this.database.prepare(`
           INSERT INTO kanban_positions (seed_slug, entry_id, axis_branch_id, position, updated_at)
-          VALUES (?, ?, ?, ?, unixepoch())
+          ${guard ? `SELECT ?, ?, ?, ?, unixepoch() WHERE ${guard.sql}` : 'VALUES (?, ?, ?, ?, unixepoch())'}
           ON CONFLICT(seed_slug, entry_id, axis_branch_id)
             DO UPDATE SET position = excluded.position, updated_at = excluded.updated_at
-        `).bind(seed.slug, id, axisBranchId, position),
-      )
+        `).bind(seed.slug, id, axisBranchId, position, ...(guard?.bindings ?? [])),
+      ]
 
-      const results = await this.database.batch(stmts)
-
-      if (mainStmtIndex !== -1 && (results[mainStmtIndex].meta?.changes ?? 0) === 0) {
-        throw await this.notFoundOrConflict(seed, id, ctx.ifMatch)
+      if (!mainStmt) {
+        await this.database.batch(relatedStmts)
+      } else {
+        const results = await this.database.batch(guard ? [...relatedStmts, mainStmt] : [mainStmt, ...relatedStmts])
+        const mainResult = results[guard ? results.length - 1 : 0]
+        if ((mainResult.meta?.changes ?? 0) === 0) {
+          throw await this.notFoundOrConflict(seed, id, ctx.ifMatch)
+        }
       }
 
       return { success: true }

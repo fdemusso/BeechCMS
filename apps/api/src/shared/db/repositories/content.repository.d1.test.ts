@@ -367,7 +367,8 @@ describe('D1ContentRepository', () => {
       // tag swap: the second writer's main-row UPDATE matches zero rows because the first writer
       // already advanced updated_at. firstResult backs the post-failure conflict check.
       const { db, batchMock, firstMock } = makeMockDb()
-      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 1 } }])
+      // A version-checked move runs the position write first and the row write last; both refuse.
+      batchMock.mockResolvedValueOnce([{ meta: { changes: 0 } }, { meta: { changes: 0 } }])
       firstMock.mockResolvedValueOnce({ updated_at: 2000 })
 
       const error = await new D1ContentRepository(db)
