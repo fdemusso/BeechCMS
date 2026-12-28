@@ -12,7 +12,7 @@ import { fieldNotQueryableProblem } from './helpers'
 import { AppEnv } from '../../../types'
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
 import type { contentListQuerySchema } from '../crud.schema'
-import { resolveKanbanConfig, resolveRelationAvatar, type FilterGroup, type ActorContext, type LocaleConfig, type Seed } from '@beechcms/core'
+import { resolveKanbanConfig, resolveRelationAvatar, UnreadableFieldError, type FilterGroup, type ActorContext, type LocaleConfig, type Seed } from '@beechcms/core'
 import { loadLocaleConfig } from '../../../shared/localization/locale-config'
 import { loadDisplayLocaleConfig, resolveDisplayName } from '../../../shared/localization/display-name'
 
@@ -231,6 +231,7 @@ export async function listHandler(context: Context<AppEnv, '/:slug', ZodQueryInp
 
     return context.json({ items: entries, total, page, limit, relations, relationAvatars: avatars }, 200)
   } catch (error) {
+    if (error instanceof UnreadableFieldError) throw error
     console.error('Content list error:', error)
     return publicProblem(context, {
       type: 'content-database-error',

@@ -74,6 +74,7 @@ Types specific to a route are listed with the route.
 | `dangerous-content`, `content-dangerous-content` | `422` | Dangerous markup |
 | `slug-conflict`, `content-slug-conflict` | `409` | The slug is taken |
 | `content-unique-conflict` | `409` | A unique value is taken |
+| `content-unreadable-field` | `500` | A stored value cannot be decrypted. `detail` names the Seed and the entry, `errors[0].field` the Branch. The Public API answers a plain `500` |
 | `relation-target-not-found` | `422` | A related entry does not exist |
 | `relation-in-use` | `409` | Other entries block the deletion |
 | `service-overloaded` | `503` | The database is overloaded, with `Retry-After: 5` |
