@@ -14,8 +14,8 @@ import { isPubliclyExposed } from '../validation/access-policy'
 import { publicSearchRouter } from '../../features/search'
 
 /**
- * Largest body of a public write. The JSON text, its base64 attachments and their decoded copies are all in
- * memory at once, and an isolate that serves other requests too has 128 MB.
+ * Largest body of a public write. The JSON text and its parsed copy are both in memory at once, and an isolate
+ * that serves other requests too has 128 MB.
  */
 const MAX_PUBLIC_BODY_BYTES = 10 * 1024 * 1024
 

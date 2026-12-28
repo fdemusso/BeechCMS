@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Seed } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import { isLocalizedBranch, toLocalizedPatch, type LocaleConfig } from '../localization/localization.js'
+import { holdsMaskPlaceholder } from '../privacy/policies.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isPlainObject } from './primitives.js'
@@ -452,6 +453,19 @@ function mintRepeaterRowIds(seed: Seed, data: Record<string, unknown>, idGenerat
   }
 }
 
+/** The `masked` fields of `sent` that echo the placeholder a read answered with. */
+function maskPlaceholderIssues(seed: Seed, sent: Record<string, unknown>): ValidationDetail[] {
+  return seed.branches
+    .filter((branch) => branch.policies?.visibility === 'masked' && Object.hasOwn(sent, branch.alias))
+    .filter((branch) => holdsMaskPlaceholder(sent[branch.alias]))
+    .map((branch) => ({
+      field: branch.alias,
+      expected: 'new-value',
+      received: 'mask-placeholder',
+      message: `Field '${branch.alias}' is masked: send a new value, or leave the field out to keep the stored one`,
+    }))
+}
+
 /**
  * Validates and sanitizes a seed payload against its schema definition.
  *
@@ -523,6 +537,11 @@ export function validateAndSanitizeSeedPayload(
       received: 'empty',
       message: 'Payload contains no valid fields after validation; check field types and values',
     })
+  }
+
+  for (const issue of maskPlaceholderIssues(seed, sent.filtered)) {
+    delete data[issue.field]
+    accumulatedDetails.push(issue)
   }
 
   return {

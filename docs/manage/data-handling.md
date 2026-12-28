@@ -165,10 +165,8 @@ Files with a row but of a type that uploads now refuse are not touched. List the
 | Cloudflare | Always | Everything |
 | Resend | `RESEND_API_KEY` | Recipient, reset and invitation links, message content |
 | Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
-| VirusTotal | `VIRUSTOTAL_API_KEY` | The SHA-256 hash of each public form attachment |
+| VirusTotal | `VIRUSTOTAL_API_KEY` | Nothing: public forms accept no files |
 | Your webhook receivers | Automations | What the body template sends |
 
 > [!WARNING]
 > Releases up to 0.12.1 uploaded the whole file, with its name, when VirusTotal did not know it. Those files stay at VirusTotal, where partners and paying users can download them, and upgrading does not remove them. If you had `VIRUSTOTAL_API_KEY` set on forms that received personal files, treat it as a disclosure and ask VirusTotal to delete them.
-
-The antivirus check is only a lookup made after saving. Treat every attachment as untrusted.

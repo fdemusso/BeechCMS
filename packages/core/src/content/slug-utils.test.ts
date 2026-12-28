@@ -2,7 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
-import { slugify, generateEntrySlug, toTrashedSlug, fromTrashedSlug, MAX_SLUG_LENGTH, TRASHED_SLUG_INFIX } from './slug-utils.js'
+import { slugify, generateEntrySlug, deriveEntrySlug, toTrashedSlug, fromTrashedSlug, MAX_SLUG_LENGTH, TRASHED_SLUG_INFIX } from './slug-utils.js'
+import type { Branch } from '../engine/types.js'
 
 describe('Slug Utilities', () => {
   describe('toTrashedSlug', () => {
@@ -91,5 +92,54 @@ describe('Slug Utilities', () => {
       expect(slug).toMatch(/^[a-z0-9]+$/)
       expect(slug.length).toBeLessThanOrEqual(MAX_SLUG_LENGTH)
     })
+  })
+})
+
+describe('deriveEntrySlug', () => {
+  const seed = (policies?: Branch['policies']) => ({
+    displayNameAlias: 'full_name',
+    branches: [
+      { id: 'br_01', alias: 'full_name', label: 'Full name', type: 'text', policies },
+      { id: 'br_02', alias: 'title', label: 'Title', type: 'text' },
+    ] as Branch[],
+  })
+
+  it('names the slug after the display name when that branch is public and fully visible', () => {
+    const slug = deriveEntrySlug(seed(), { full_name: 'Mario Rossi', title: 'Doctor' })
+
+    expect(slug).toBe('mario-rossi')
+  })
+
+  it('never takes the value of a branch that is not public and fully visible', () => {
+    const policies: NonNullable<Branch['policies']>[] = [
+      { classification: 'confidential' },
+      { classification: 'restricted' },
+      { classification: 'internal' },
+      { privacy: 'hash' },
+      { privacy: 'encrypt' },
+      { visibility: 'masked' },
+      { visibility: 'hidden' },
+      { public: false },
+      // Seed validation does not check the flag is a boolean: a string "false" must not count as public.
+      { public: 'false' as unknown as boolean },
+      { classification: 'confidential', visibility: 'full', public: true },
+    ]
+
+    const slugs = policies.map((policy) => deriveEntrySlug(seed(policy), { full_name: 'Mario Rossi' }))
+
+    expect(slugs).toEqual(policies.map(() => ''))
+  })
+
+  it('falls back to the next public source when the display name is protected or blank', () => {
+    const protectedName = deriveEntrySlug(seed({ classification: 'restricted' }), { full_name: 'Mario', title: 'Doctor' })
+    const blankName = deriveEntrySlug(seed(), { full_name: '!!!', title: 'Doctor' })
+
+    expect([protectedName, blankName]).toEqual(['doctor', 'doctor'])
+  })
+
+  it('returns an empty string for a value that is not text, a number or a boolean', () => {
+    const slug = deriveEntrySlug(seed(), { full_name: { type: 'doc' } })
+
+    expect(slug).toBe('')
   })
 })

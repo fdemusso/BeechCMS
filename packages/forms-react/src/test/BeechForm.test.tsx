@@ -145,6 +145,20 @@ describe('BeechForm — loading state and accessibility', () => {
     expect(screen.queryByText(/Caricamento/)).toBeNull()
   })
 
+  it('a file input is emptied and the user is told the file will not be sent', async () => {
+    const schema: FormSeedSchema = { slug: 'with-file', branches: [{ alias: 'cv', label: 'CV', type: 'file' }] }
+    render(<BeechForm seed={schema} locale="en" disableAntiBot />)
+    const input = screen.getByLabelText('CV') as HTMLInputElement
+    // jsdom never fills a file input's value, so stand in for the browser that does.
+    let value = 'C:\\fakepath\\cv.pdf'
+    Object.defineProperty(input, 'value', { configurable: true, get: () => value, set: (next: string) => { value = next } })
+
+    fireEvent.change(input, { target: { files: [new File(['%PDF-1.7'], 'cv.pdf', { type: 'application/pdf' })] } })
+
+    expect(input.value).toBe('')
+    expect((await screen.findByRole('alert')).textContent).toBe('File uploads are not available yet. The file will not be sent.')
+  })
+
   it('the draft-restored dismiss button has an accessible name', () => {
     saveFormDraft('draft-test', { name: 'Jane' })
     const schema: FormSeedSchema = { slug: 'draft-test', branches: [{ alias: 'name', type: 'string' }] }

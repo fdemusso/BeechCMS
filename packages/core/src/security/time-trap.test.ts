@@ -85,4 +85,33 @@ describe('Time Trap Security Tokens', () => {
       expect(result.valid).toBe(false)
     }
   })
+
+  it('accepts a signature only in the lowercase hex form it was issued in', async () => {
+    // A pair with a leading zero has the most alternative spellings, so the token is picked to carry one.
+    let t0 = NOW - 5
+    let pairs: string[] = []
+    let zeroLed = -1
+    let payload = ''
+    while (zeroLed === -1) {
+      const [head, sig] = (await generateTimeTrapToken(SECRET, clock, --t0)).split('.')
+      payload = head
+      pairs = sig.match(/.{2}/g) ?? []
+      zeroLed = pairs.findIndex((pair) => /^0[1-9a-f]$/.test(pair))
+    }
+    const digit = pairs[zeroLed][1]
+    const withPair = (replacement: string) => pairs.map((pair, i) => (i === zeroLed ? replacement : pair)).join('')
+    const signature = pairs.join('')
+    const otherForms = [
+      signature.toUpperCase(),
+      withPair(`${digit}g`),
+      withPair(`+${digit}`),
+      withPair(` ${digit}`),
+      `${signature.slice(0, 2)}\n${signature.slice(2)}`,
+    ]
+
+    const results = await Promise.all(otherForms.map((form) => verifyTimeTrapToken(`${payload}.${form}`, SECRET, clock)))
+
+    expect(results.map((result) => result.valid)).toEqual(otherForms.map(() => false))
+    expect((await verifyTimeTrapToken(`${payload}.${signature}`, SECRET, clock)).valid).toBe(true)
+  })
 })

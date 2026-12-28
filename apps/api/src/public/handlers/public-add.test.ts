@@ -2,10 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { defineSeed, generateTimeTrapToken, type IAntivirusProvider, type INotificationService, type BeechBucket } from '@beechcms/core'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { defineSeed, generateTimeTrapToken } from '@beechcms/core'
 import { createBeechApp } from '../../factory'
-import { BackgroundNotificationService } from '../../shared/services/notification/background-notification-service'
 import { __resetSeedRegistryCache } from '../../shared/services/cache/seed-registry-cache'
 import { StaticContentRepository } from '../../../test/mocks/static-content.repository'
 import { StaticIdempotencyRepository } from '../../../test/mocks/static-idempotency.repository'
@@ -18,86 +17,16 @@ const clock = new FixedClock(Date.UTC(2026, 0, 1))
 
 describe('publicAddHandler Quarantine & Security Integration', () => {
   let app: ReturnType<typeof createBeechApp>
-  let mockAntivirus: IAntivirusProvider
-  let mockNotification: Partial<INotificationService>
-  let mockBucket: Partial<BeechBucket>
 
   beforeEach(() => {
     __resetSeedRegistryCache()
-    const repo = new StaticContentRepository(TEST_SEEDS)
-    const idempotencyRepo = new StaticIdempotencyRepository()
-    const automationRepo = new StaticAutomationRepository()
-
-    mockAntivirus = {
-      name: 'mock-av',
-      scan: vi.fn(),
-    }
-
-    mockNotification = {
-      notify: vi.fn(),
-    }
-
-    mockBucket = {
-      delete: vi.fn().mockResolvedValue(undefined),
-    }
-
     app = createBeechApp({
-      authProviders: { clock },
-      seeds: TEST_SEEDS,
-      repository: repo,
-      idempotencyRepository: idempotencyRepo,
-      automationRepository: automationRepo,
-    })
-  })
-
-  it('never deletes a caller-supplied bucket key when an attachment is infected', async () => {
-    const pngBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00])
-    let binaryStr = ''
-    for (let i = 0; i < pngBytes.length; i++) binaryStr += String.fromCharCode(pngBytes[i])
-    const validPngBase64 = btoa(binaryStr)
-
-    const pending: Promise<unknown>[] = []
-    const scan = vi.fn().mockResolvedValue({ status: 'infected', threatName: 'EICAR' })
-    const del = vi.fn().mockResolvedValue(undefined)
-
-    const customApp = createBeechApp({
       authProviders: { clock },
       seeds: TEST_SEEDS,
       repository: new StaticContentRepository(TEST_SEEDS),
       idempotencyRepository: new StaticIdempotencyRepository(),
       automationRepository: new StaticAutomationRepository(),
-      bucket: { delete: del } as unknown as BeechBucket,
-      antivirusProvider: { name: 'mock-av', scan },
-      scheduler: { waitUntil: (p: Promise<unknown>) => { pending.push(p) } },
     })
-
-    const t0 = clock.nowSeconds() - 2
-    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, clock, t0)
-
-    const res = await customApp.request('/api/v1/public/posts/add', {
-      method: 'POST',
-      headers: {
-        'X-API-Key': TEST_SECRET_KEY,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        data: { title: 'Infected Post' },
-        _timeTrapToken: token,
-        attachments: [
-          {
-            filename: 'malware.png',
-            mimeType: 'image/png',
-            data: validPngBase64,
-            fileKey: 'unrelated/victim.txt',
-          },
-        ],
-      }),
-    }, TEST_ENV)
-    await Promise.all(pending)
-
-    expect(res.status).toBe(201)
-    expect(scan).toHaveBeenCalledTimes(1)
-    expect(del).not.toHaveBeenCalled()
   })
 
   it('a seed with no public flag answers the same 404 seed-not-found as an unknown seed and stores nothing', async () => {
@@ -411,84 +340,6 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
       expect(body.type).toBe('https://beechcms.dev/problems/public-api-secret-key-required')
       const stored = await repository.findMany(leadsSeed, {})
       expect(stored.total).toBe(0)
-    })
-  })
-
-  describe('Antivirus verdicts on attachments', () => {
-    const PDF_BASE64 = btoa('%PDF-1.4 sample')
-
-    afterEach(() => {
-      vi.restoreAllMocks()
-      vi.unstubAllGlobals()
-    })
-
-    async function submitAttachment(antivirusProvider?: IAntivirusProvider, env: typeof TEST_ENV & { VIRUSTOTAL_API_KEY?: string } = TEST_ENV) {
-      const pending: Promise<unknown>[] = []
-      const notify = vi.spyOn(BackgroundNotificationService.prototype, 'notify').mockResolvedValue(undefined)
-      const testApp = createBeechApp({
-        authProviders: { clock },
-        seeds: TEST_SEEDS,
-        repository: new StaticContentRepository(TEST_SEEDS),
-        idempotencyRepository: new StaticIdempotencyRepository(),
-        automationRepository: new StaticAutomationRepository(),
-        antivirusProvider,
-        scheduler: { waitUntil: (p: Promise<unknown>) => { pending.push(p) } },
-      })
-
-      const response = await testApp.request('/api/v1/public/posts/add', {
-        method: 'POST',
-        headers: { 'X-API-Key': TEST_SECRET_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          data: { title: 'Application' },
-          attachments: [{ filename: 'jane-doe-cv.pdf', mimeType: 'application/pdf', data: PDF_BASE64 }],
-        }),
-      }, env)
-      await Promise.all(pending)
-
-      const alerts = notify.mock.calls.map(([alert]) => alert).filter((alert) => alert.type !== 'success')
-      return { response, alerts }
-    }
-
-    it.each(['unknown', 'error'] as const)('warns that the attachment is not verified on a %s verdict, without its filename', async (status) => {
-      const scan = vi.fn().mockResolvedValue({ status, provider: 'mock-av' })
-
-      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
-
-      expect(response.status).toBe(201)
-      expect(alerts).toEqual([expect.objectContaining({ type: 'warning', title: 'Attachment not verified' })])
-      // Notifications can leave the account through QStash.
-      expect(alerts[0].message).not.toContain('jane-doe')
-    })
-
-    it('warns that the attachment is not verified when the provider throws', async () => {
-      vi.spyOn(console, 'error').mockImplementation(() => {})
-      const scan = vi.fn().mockRejectedValue(new Error('provider down'))
-
-      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
-
-      expect(response.status).toBe(201)
-      expect(alerts).toEqual([expect.objectContaining({ type: 'warning', title: 'Attachment not verified' })])
-    })
-
-    it.each(['clean', 'skipped'] as const)('raises no alert on a %s verdict', async (status) => {
-      const scan = vi.fn().mockResolvedValue({ status, provider: 'mock-av' })
-
-      const { response, alerts } = await submitAttachment({ name: 'mock-av', scan })
-
-      expect(response.status).toBe(201)
-      expect(alerts).toEqual([])
-    })
-
-    it('the default provider only looks up the attachment hash', async () => {
-      const fetchSpy = vi.fn().mockResolvedValue(new Response(null, { status: 404 }))
-      vi.stubGlobal('fetch', fetchSpy)
-
-      const { response } = await submitAttachment(undefined, { ...TEST_ENV, VIRUSTOTAL_API_KEY: 'test-api-key' })
-
-      expect(response.status).toBe(201)
-      expect(fetchSpy.mock.calls).toEqual([
-        [expect.stringMatching(/^https:\/\/www\.virustotal\.com\/api\/v3\/files\/[0-9a-f]{64}$/), { headers: { 'x-apikey': 'test-api-key' } }],
-      ])
     })
   })
 

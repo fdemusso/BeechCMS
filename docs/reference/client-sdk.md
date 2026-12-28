@@ -276,7 +276,7 @@ const updated = await beechAdmin
 Both methods send `input` as `{ data, slug?, status? }`: `slug` and `status` are lifted out, the other keys go under `data`. An `input` that already has an object under the key `data` is sent unchanged.
 
 - Requests with the secret key need no Time-Trap token.
-- The API treats `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` as bot decoys and refuses a non-empty value with `422` `honeypot-triggered`, also with the secret key.
+- The API treats `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` as bot decoys and refuses a non-empty value with `422` `honeypot-triggered`, also with the secret key. A name the Seed declares as a Branch is not a decoy.
 - A localized field takes a plain value (the default language) or a `{ locale: value }` object. Locales you leave out are kept; `{ fr: null }` clears one. `update()` chooses the language of the returned `data` from `Accept-Language`.
 - Send back the `_id` of each `repeater` row on update to keep its identity.
 

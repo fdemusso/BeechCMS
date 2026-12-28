@@ -80,6 +80,8 @@ export interface FormTranslations {
   invalidNumber: string
   invalidFileType: string
   fileTooLarge: (maxMb: number) => string
+  /** Shown on a file field: the public API stores no uploaded file. */
+  fileUploadNotSupported: string
   draftRestored: string
   /** Accessible name of the button that closes the draft-restored notice. */
   dismissDraft: string

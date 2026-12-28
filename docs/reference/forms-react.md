@@ -16,7 +16,7 @@ type: reference
 - The Worker has the `PUBLIC_TIME_TRAP_SECRET` secret ([Configuration](/reference/configuration)).
 - Pass `baseUrl`. Without it the component loads no schema and fetches no Time-Trap token.
 - For a page on another origin, list that origin in `CORS_ORIGINS`.
-- Files are not stored. The API checks each attachment and then discards it; the file field keeps the filename.
+- Files are not uploaded. A chosen file is not sent and its field shows the `fileUploadNotSupported` text. A required `file` Branch blocks the submit unless you set its value to a URL with `setFieldValue`.
 - There is no input for `group` or `repeater` Branches. Leave them out with `excludeFields`.
 
 ## Stylesheet
@@ -128,7 +128,7 @@ export function NameForm() {
 | `setFieldValue(field, value)` | | Sets a value and clears its error |
 | `setFieldTouched(field, isTouched?)`, `setFieldError(field, error?)` | | Sets field state |
 | `isFieldVisible(field)` | `boolean` | Result of the field's `dependsOn` |
-| `handleFileChange(field, file)` | `Promise<void>` | Checks the file signature and encodes the file |
+| `handleFileChange(field, file)` | `Promise<void>` | Clears the field's value and, for a file, sets the `fileUploadNotSupported` error. The file is not kept |
 | `handleSubmit(event?)` | `Promise<boolean>` | Validates and submits |
 | `reset()` | | Clears values, errors and the draft |
 | `clearDraft()` | | Deletes the stored draft |
@@ -141,7 +141,7 @@ A Time-Trap token is valid from 1.5 seconds to 1 hour after it is issued, and on
 
 When the API answers with an `errors[]` array, each message goes to `errors[field]`. `serverError` holds the messages for fields the schema does not contain, or the problem `detail` when there is no array.
 
-A request holds at most 5 attachments and 10 MiB, base64 included.
+A request holds at most 10 MiB.
 
 ### Loaded schema
 
@@ -217,7 +217,7 @@ clearFormDraft('contacts')
 | `getTranslations` | `(locale?, custom?) => FormTranslations` | Default locale `en` |
 | `translationsEN`, `translationsIT` | `FormTranslations` | Built-in texts |
 | `DEFAULT_HONEYPOT_NAME` | `'fax_number'` | |
-| `HONEYPOT_DECOYS` | `readonly string[]` | Names the API treats as honeypots |
+| `HONEYPOT_DECOYS` | `readonly string[]` | Names the API treats as honeypots, unless the Seed declares them |
 | `HONEYPOT_CONTAINER_STYLE` | `CSSProperties` | Off-screen style |
 
 ```typescript

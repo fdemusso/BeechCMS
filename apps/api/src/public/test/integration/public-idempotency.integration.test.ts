@@ -26,6 +26,17 @@ const publicJsonSeed = defineSeed({
   ],
 })
 
+const repeaterSeed = defineSeed({
+  slug: 'public_orders',
+  label: 'Public Order',
+  displayNameAlias: 'title',
+  allowPublicPost: true,
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true, policies: { public: true } },
+    { id: 'br_02', alias: 'lines', label: 'Lines', type: 'repeater', fields: [{ id: 'br_03', alias: 'item', label: 'Item', type: 'text' }], policies: { public: true } },
+  ],
+})
+
 const PRIVACY_MASTER_KEY = 'test-master-key-32-chars-long!!'
 const FISCAL_CODE = 'RSSMRA80A01H501U'
 
@@ -52,7 +63,7 @@ describe('public slice — idempotent add (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [publicJsonSeed, protectedSeed],
+      seeds: [publicJsonSeed, protectedSeed, repeaterSeed],
       env: { PUBLIC_TIME_TRAP_SECRET: TIME_TRAP_SECRET, PRIVACY_MASTER_KEY },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
@@ -61,6 +72,33 @@ describe('public slice — idempotent add (real D1)', () => {
   })
 
   describe('POST /api/v1/public/:seed/add', () => {
+    it('replays the cached 201 when a retry resends repeater rows that carry no _id', async () => {
+      const headers = { 'Idempotency-Key': 'repeater-retry' }
+      const payload = { title: 'Order', lines: [{ item: 'tyre' }, { item: 'rim' }] }
+      const first = await publicClient.post('/api/v1/public/public_orders/add', payload, { headers })
+      expect(first.status).toBe(201) // precondition
+      const { id } = await first.json<{ id: string }>()
+
+      const response = await publicClient.post('/api/v1/public/public_orders/add', payload, { headers })
+
+      expect(response.status).toBe(201)
+      expect((await response.json<{ id: string }>()).id).toBe(id)
+      const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM content_public_orders').first<{ n: number }>()
+      expect(row?.n).toBe(1)
+    })
+
+    it('answers 409 idempotency-key-conflict when a retry changes a row _id the caller sent', async () => {
+      const headers = { 'Idempotency-Key': 'repeater-own-ids' }
+      const first = await publicClient.post('/api/v1/public/public_orders/add', { title: 'Order', lines: [{ _id: 'line-a', item: 'tyre' }] }, { headers })
+      expect(first.status).toBe(201) // precondition
+
+      const response = await publicClient.post('/api/v1/public/public_orders/add', { title: 'Order', lines: [{ _id: 'line-b', item: 'tyre' }] }, { headers })
+
+      expect(response.status).toBe(409)
+      const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM content_public_orders').first<{ n: number }>()
+      expect(row?.n).toBe(1)
+    })
+
     it('replays the cached 201 when a retry reorders the members of a JSON object', async () => {
       const headers = { 'Idempotency-Key': 'reordered-json-retry' }
       const first = await publicClient.post('/api/v1/public/public_json/add', { title: 'Prefs', settings: { a: 1, nested: { x: true, y: [1, 2] } } }, { headers })

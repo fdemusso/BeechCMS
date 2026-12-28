@@ -21,6 +21,8 @@ You need a Seed (**Content type** in the Dashboard) and, for encrypted or hashed
 
 `confidential` values are not masked. Any caller who can read the entry receives the clear value. To show `••••••••` instead, also set `visibility: 'masked'`.
 
+A write cannot send `••••••••` back to a masked field: the API answers `400` and keeps the stored value. To keep it, leave the field out of the request. The Dashboard does this for every masked field you do not change.
+
 ## Set the policy
 
 In the Dashboard, open the Branch in the content type editor and choose **Data classification**. The Dashboard offers **Confidential** and **Restricted** only while the content type has no entries.

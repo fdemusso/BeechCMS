@@ -49,7 +49,7 @@ You only see what your [role](/manage/roles-permissions) allows. **Analytics** a
 
 A new entry is published as soon as you create it. To keep it unpublished, [create it as a draft](/manage/drafts#create-a-draft).
 
-The slug is the entry's name in web addresses. It fills in from the first text field until you type your own.
+The slug is the entry's name in web addresses. When you create an entry, it comes from the field that names the entry, such as the title. Only a public field that shows its full value is used; without one, the slug is the entry's ID.
 
 To start from a prepared entry, click the arrow next to **New**. See [Entry templates](/manage/use-templates).
 
@@ -83,7 +83,7 @@ If another entry depends on this one and blocks deletion, the delete button is d
 | Message or problem | What to do |
 | --- | --- |
 | **This entry was changed elsewhere — reload to see the latest version** | Someone saved it after you opened it. Copy your changes, click **Reload** and apply them again. |
-| **Slug already exists for this schema** | Type a different slug. |
+| **Slug already exists for this schema** | Change the value the slug comes from, such as the title, and create the entry again. |
 | A count of fields with validation errors | Correct the highlighted fields and save again. |
 | You cannot find an entry | Clear the [filters](/manage/views-and-filters#filter-entries), then check **Drafts** and the [Trash](/manage/trash). |
 | The website still shows the old text | Your site may keep a cached page. Ask whoever runs it to rebuild or refresh it. |

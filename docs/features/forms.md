@@ -25,15 +25,11 @@ They stop simple bots without asking visitors to solve a puzzle. They do not sto
 
 A request made with the secret key is trusted: it skips the time trap and does not need `allowPublicPost`.
 
-## Attachments
+## Files
 
-A submission carries at most 5 attachments and 10 MiB of body. Base64 encoding counts, so that is about 7.5 MB of files. The Worker checks each file's signature bytes against the type it declares.
+A public form cannot upload files. The Worker answers `400 attachments-not-supported`, and stores nothing, when a submission carries `attachments` or a file written inline in a `file` Branch. A `file` Branch still accepts the URL of a file hosted elsewhere.
 
-## Malware check
-
-With `VIRUSTOTAL_API_KEY` set, the Worker looks up the SHA-256 of each attachment on VirusTotal after the entry is saved. The file itself is not sent. A flagged file raises an error notification. A file that VirusTotal does not know, or a failed lookup, raises **Attachment not verified**.
-
-Nothing is blocked or quarantined, and a new or targeted file is unknown to a hash lookup. Treat unverified attachments as untrusted.
+`@beechcms/forms-react` does not send a chosen file, and says so on the field. Uploads from public forms are tracked in [#628](https://github.com/fdemusso/BeechCMS/issues/628).
 
 ## What stays in the browser
 
