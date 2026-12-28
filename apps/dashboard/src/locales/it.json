@@ -1212,6 +1212,7 @@
       "purgeMultiple": "Eliminare definitivamente {{count}} entry di tipo \"{{type}}\"?",
       "purgeWarning": "L'operazione è irreversibile. I media allegati vengono eliminati e la cancellazione viene registrata in modo permanente: la voce resta eliminata anche dopo un ripristino del database.",
       "purgeConfirm": "Elimina definitivamente",
+      "relationInUse": "Altre entry puntano ancora qui: {{references}}. Collegale a un altro elemento o eliminale definitivamente (contano anche quelle nel Cestino), poi riprova.",
       "bulkTrashed_one": "{{count}} entry spostata nel cestino",
       "bulkTrashed_other": "{{count}} entry spostate nel cestino",
       "bulkPartialFailure": "{{count}} di {{total}} entry non sono state spostate nel cestino. Conferma per riprovare."

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { Context } from 'hono'
-import { EntryNotFoundError, SlugConflictError, HookValidationError, UnreadableFieldError } from '@beechcms/core'
+import { EntryNotFoundError, SlugConflictError, HookValidationError, UnreadableFieldError, EntryReferencedError } from '@beechcms/core'
 import { normalizeBody, contentValidationProblem, logContentActivity, dispatchContentAutomation, handleContentDatabaseError } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 
@@ -212,6 +212,20 @@ describe('content handlers helpers', () => {
       })
       expect(consoleSpy).toHaveBeenCalledWith('Content database error:', error)
       consoleSpy.mockRestore()
+    })
+  })
+
+  describe('handleContentDatabaseError with a referenced entry', () => {
+    it('answers 409 relation-in-use with one error per relation', () => {
+      const error = new EntryReferencedError('held', [{ field: 'ticket.customer', total: 2 }])
+
+      const result = handleContentDatabaseError({} as Context, error)
+
+      expect(result).toMatchObject({
+        type: 'relation-in-use',
+        status: 409,
+        errors: [{ field: 'ticket.customer', received: '2 referencing entries' }],
+      })
     })
   })
 })

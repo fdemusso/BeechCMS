@@ -122,6 +122,7 @@ A security release from an internal review, with performance and test groundwork
 
 ### Fixed
 
+- **Deleting a referenced entry forever** (#1233): when another entry still points at it through a relation the database will not clear, the API answers `409 relation-in-use` and names the relation, instead of `500`. Nothing is written to the deletion log. The automatic purge leaves such entries in the Trash, and reconcile lists them in `blocked`.
 - **Forms for React** (#1183): `@beechcms/forms-react/styles.css` is published. An `includeFields` or `excludeFields` array written inline no longer loads the schema without end, and the empty option of a select follows `locale`.
 - **Email key** (#1182): password reset and invitations also read `EMAIL_API_KEY`, as automations already did. The invitation routes answer `emailQueued`, and the Dashboard asks you to copy the link when no email was sent.
 - **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive.

@@ -1226,6 +1226,7 @@
       "purgeMultiple": "¿Eliminar {{count}} entradas de \"{{type}}\" para siempre?",
       "purgeWarning": "Esto no se puede deshacer. Los medios adjuntos se eliminan y el borrado queda registrado de forma permanente, de modo que la entrada sigue eliminada incluso tras restaurar la base de datos.",
       "purgeConfirm": "Eliminar para siempre",
+      "relationInUse": "Otras entradas siguen apuntando aquí: {{references}}. Vincúlalas a otro registro o elimínalas para siempre (las de la Papelera también cuentan) y vuelve a intentarlo.",
       "bulkTrashed_one": "{{count}} entrada movida a la Papelera",
       "bulkTrashed_many": "{{count}} de entradas movidas a la Papelera",
       "bulkTrashed_other": "{{count}} entradas movidas a la Papelera",

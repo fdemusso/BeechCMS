@@ -104,7 +104,7 @@ curl -X POST "https://<your-address>/api/content/<seed-slug>/trash/reconcile?lim
 
 Use the `token` of the first response. An account with two-factor gets a challenge instead: see [Authentication endpoints](/reference/auth-endpoints). While the second response has a `nextCursor`, repeat the call with `&cursor=<nextCursor>`. See [Reconcile purges](/reference/drafts-and-trash-api#reconcile-purges).
 
-The ledger covers erased entries only, and reconcile does not delete files.
+The ledger covers erased entries only, and reconcile does not delete files. Entries listed in `blocked` were not erased again, because other entries still point at them. Free them and repeat the call.
 
 ### Check accounts and files
 

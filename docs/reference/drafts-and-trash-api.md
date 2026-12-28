@@ -131,7 +131,13 @@ The newest deletion comes first. Search, sort and filters are not available.
 
 `retentionDays` is the Seed's retention, or else the site setting. `0` means entries are never purged automatically.
 
-The automatic purge runs from the Worker's `scheduled` handler. It needs [`createBeechWorker` and a cron trigger](/reference/app-config).
+The automatic purge runs from the Worker's `scheduled` handler. It needs [`createBeechWorker` and a cron trigger](/reference/app-config). It skips entries that other entries [still hold](#referenced-entries), so they stay in the Trash after their retention ends.
+
+### Referenced entries
+
+The database does not erase an entry while another one points at it through a `RESTRICT` relation, or through a required single relation whose rule is `SET NULL`. Entries in the Trash count too. The same applies when a `CASCADE` relation would remove an entry that is held in this way.
+
+[`?purge=true`](/reference/internal-content#delete-entry) then answers `409 relation-in-use`, with one item in `errors` for each relation. Point the referencing entries to another record, or delete them permanently, and purge again.
 
 ### Restore an entry
 
@@ -170,7 +176,7 @@ Both take `{ "ids": [...] }` with up to 500 ids. A purge is irreversible and rem
 }
 ```
 
-A failed id does not fail the request. Its `problem.type` is `content-not-found`, `bulk-restore-error`, `bulk-purge-error` or, on restore, `content-unique-conflict`.
+A failed id does not fail the request. Its `problem.type` is `content-not-found`, `bulk-restore-error`, `bulk-purge-error`, on restore `content-unique-conflict` or, on purge, `relation-in-use` for a [referenced entry](#referenced-entries).
 
 | Status | `type` | When |
 | --- | --- | --- |
@@ -190,7 +196,14 @@ Permission: `content:delete`. Purges again any entry that the deletion log recor
 | `cursor` | | `nextCursor` of the previous response |
 
 ```json
-{ "scanned": 100, "repurged": ["550e8400-e29b-41d4-a716-446655440000"], "nextCursor": "..." }
+{
+  "scanned": 100,
+  "repurged": ["550e8400-e29b-41d4-a716-446655440000"],
+  "blocked": [
+    { "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8", "references": [{ "field": "tickets.customer", "total": 2 }] }
+  ],
+  "nextCursor": "..."
+}
 ```
 
-`nextCursor` is absent on the last page.
+`blocked` lists the recorded entries that are still [referenced](#referenced-entries). They stay in the database: free them and call reconcile again. `nextCursor` is absent on the last page.

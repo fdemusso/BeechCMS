@@ -26,7 +26,7 @@ When the Worker loads the Seeds, it builds a reverse map from each target Seed t
 
 A multiple relation cannot use `SET NULL`.
 
-Moving an entry to the Trash only updates a column, so the database constraint does not fire. The API therefore applies the `RESTRICT` rule itself and answers `409` with the type `relation-in-use` while an active entry still points at the target. Entries already in the Trash do not block the move, but their foreign key still blocks the purge.
+Moving an entry to the Trash only updates a column, so the database constraint does not fire. The API therefore applies the `RESTRICT` rule itself and answers `409` with the type `relation-in-use` while an active entry still points at the target. Entries already in the Trash do not block the move, but they can still [block the purge](/reference/drafts-and-trash-api#referenced-entries).
 
 ## Where you see them
 

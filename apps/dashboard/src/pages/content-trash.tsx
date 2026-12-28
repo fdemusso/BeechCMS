@@ -13,6 +13,7 @@ import { AppShell, PageBody, PageHeader, PageShellLoading } from "@/features/nav
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
 import { useActiveSeed } from "@/features/schema"
 import { ContentDeleteDialog } from "@/features/content-delete-dialog"
+import { relationInUseMessage, type ReferenceProblem } from "@/features/content-delete-dialog/relation-in-use"
 import {
   ContentTrashView,
   useContentTrash,
@@ -57,10 +58,13 @@ export function ContentTrashPage() {
   )
 
   const reportBulkResult = React.useCallback(
-    (successMessageKey: string, result: { succeeded: string[]; failed: { id: string }[] }) => {
+    (successMessageKey: string, result: { succeeded: string[]; failed: { id: string; problem?: ReferenceProblem }[] }) => {
       setRowSelection({})
       if (result.failed.length > 0) {
-        toast.error(t("content.trash.partialFailure", { count: result.failed.length }))
+        const blocked = relationInUseMessage(t, result.failed.map((failure) => failure.problem ?? null))
+        toast.error(t("content.trash.partialFailure", { count: result.failed.length }), {
+          description: blocked ?? undefined,
+        })
       } else {
         toast.success(t(successMessageKey))
       }

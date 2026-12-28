@@ -1226,6 +1226,7 @@
       "purgeMultiple": "Supprimer définitivement {{count}} entrées « {{type}} » ?",
       "purgeWarning": "Cette action est irréversible. Les médias joints sont supprimés et la suppression est enregistrée de façon permanente : l’entrée reste supprimée même après une restauration de la base de données.",
       "purgeConfirm": "Supprimer définitivement",
+      "relationInUse": "D’autres entrées pointent encore ici : {{references}}. Rattachez-les à un autre élément ou supprimez-les définitivement (celles de la Corbeille comptent aussi), puis réessayez.",
       "bulkTrashed_one": "{{count}} entrée déplacée dans la Corbeille",
       "bulkTrashed_many": "{{count}} d’entrées déplacées dans la Corbeille",
       "bulkTrashed_other": "{{count}} entrées déplacées dans la Corbeille",
