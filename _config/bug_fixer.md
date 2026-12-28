@@ -113,7 +113,7 @@ Do this before designing anything. Most fixes here have prior art.
    - `@beechcms/testing`: `createTestHarness`, `CANONICAL_SEEDS`, `provisionSeeds`, `seedUsers`, `seedCanonicalEntries`, `FixedClock`, `FakeTokenService`, `TEST_ENV`, `UUID_V4_PATTERN`.
    - `apps/api/test/mocks/*` (static repositories for the unit tier), `apps/api/test/helpers/*` (Mailpit, MinIO, webhook-tester clients for the flow tier).
    - Existing `src/features/*/test/integration/*.integration.test.ts` as templates for new integration suites.
-7. **Harness gap** (the helper you need does not exist, e.g. vector tables, an R2 binding, a reset): do the minimum inside your own test file or the package's vitest config so the regression test can run, state it in the PR, and search `gh issue list --state open --search "<gap>"`. If no issue covers it, file one (`dx-improvement`, `severity:low`) proposing the shared fix. Do NOT grow `@beechcms/testing` inside a bug-fix PR: shared harness changes need their own plan.
+7. **Harness gap** (the helper you need does not exist, e.g. vector tables, an R2 binding, a reset): do the minimum inside your own test file or the package's vitest config so the regression test can run, state it in the PR, and search `gh issue list --state open --search "<gap>"`. If no issue covers it, file one (type `Task`, `dx-improvement`, `severity:low`, fields per Woodpecker rule 1b) proposing the shared fix. Do NOT grow `@beechcms/testing` inside a bug-fix PR: shared harness changes need their own plan.
 8. **Version reality**: `pnpm list <pkg>` before reasoning about library behaviour (Zod 4, Hono 4, React 19, Vitest 4).
 
 ### PHASE 3: ROOT CAUSE + PLAN
@@ -166,9 +166,9 @@ Do this before designing anything. Most fixes here have prior art.
    If it still passes with the fix removed, the test does not prove the fix. Rewrite it.
 4. **Out of scope** findings (a different root cause, refactors): do not fix them. Search for duplicates first, then file:
    ```bash
-   gh issue create --title "<short>" --label "bug" --label "severity:<x>" --body "Discovered while fixing #<id>: <file:line, failure scenario>"
+   gh issue create --type Bug --title "<short>" --label "severity:<x>" --body "Discovered while fixing #<id>: <file:line, failure scenario>"
    ```
-   Use only existing labels (`gh label list`), same mapping as Woodpecker. Bodies in English.
+   Use only existing labels (`gh label list`), same type, `Priority`, `Effort` and label mapping as Woodpecker (REPORTING RULES 1 and 1b). Bodies in English.
 
 ### PHASE 6: LOCAL VERIFICATION (scoped, cheap, in this order)
 Stop at the first failure, fix it, and re-run from step 1.
