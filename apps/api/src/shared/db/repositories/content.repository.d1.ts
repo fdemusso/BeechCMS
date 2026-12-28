@@ -53,6 +53,15 @@ import { BaseD1Repository } from './base.repository.d1'
 // ── Private helpers ───────────────────────────────────────────────────────────
 
 /**
+ * A decrypted value in the type its column would have held unencrypted. A ciphertext only holds text,
+ * while a number, a date (epoch seconds) and a boolean (0/1) are stored as numbers.
+ */
+function storedType(branch: Branch, plaintext: string): string | number {
+  const isNumeric = branch.type === 'number' || branch.type === 'date' || branch.type === 'boolean'
+  return isNumeric && plaintext !== '' && Number.isFinite(Number(plaintext)) ? Number(plaintext) : plaintext
+}
+
+/**
  * The blind index a write of `value` would have stored: the hash of its stored serialization
  * (epoch seconds for a date, 0/1 for a boolean), not of the text the filter carries.
  */
@@ -231,7 +240,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       stored !== '' &&
       resolveClassification(branch).storage === 'encrypt'
     ) {
-      return deserializeFromDb(branch, await this.privacyService.decrypt(stored))
+      return deserializeFromDb(branch, storedType(branch, await this.privacyService.decrypt(stored)))
     }
     return deserializeFromDb(branch, stored)
   }

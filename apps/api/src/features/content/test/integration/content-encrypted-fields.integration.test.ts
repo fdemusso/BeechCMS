@@ -80,6 +80,21 @@ describe('content slice — encrypted fields (real D1)', () => {
       .first<{ email: string | null; email_bidx: string | null }>()
   }
 
+  describe('stored values', () => {
+    // The ciphertext holds text; the field must still read back as its own type, or a date reads as
+    // empty and a `false` cannot be told from a missing value.
+    it('a number and a date read back with the type they were written', async () => {
+      const id = await createContact({ title: 'Ada', salary: 4200, born: '1990-12-10', seen_at: '2026-05-14T09:00:00.000Z' })
+
+      const response = await admin.get(`/api/content/sealed_contacts/${id}`)
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({
+        data: { salary: 4200, born: '1990-12-10', seen_at: '2026-05-14T09:00:00.000Z' },
+      })
+    })
+  })
+
   describe('caller input', () => {
     // A value that already has the stored format is still input: it must be encrypted like any
     // other, or it would be read back as something else than what was sent.
