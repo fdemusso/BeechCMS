@@ -10,7 +10,7 @@
  */
 
 /// <reference types="@cloudflare/workers-types" />
-import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, IPasswordAttemptGuard, ActorContext, IAntivirusProvider, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, IMediaReferenceRepository, IMediaUrlSigner, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
+import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, MediaRepository, SystemStatsRepository, IHashProvider, ITokenService, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogger, IActivityLogRepository, INotificationRepository, INotificationService, IWidgetRepository, ISearchRepository, IAnalyticsRepository, ISeedRegistry, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, BackrefMap, ISiteSettingsRepository, IDemoDataRepository, JwtClaims, ISeedLayoutRepository, ISeedMediaPurgeRepository, IPrivacyRepairRepository, ISeedRepository, ISchemaMutator, IDashboardLayoutRepository, IQueueService, IPrivacyService, IMfaService, IPasswordAttemptGuard, ActorContext, ITimeTrapTokenRepository, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, OAuthScope, IRoleRepository, IRoleAssignmentRepository, EffectivePermissions, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IImageTransformer, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, IMediaReferenceRepository, IMediaUrlSigner, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import type { IRateLimiterRegistry } from './middleware/rate-limit.middleware'
 import type { IntentDispatcher } from './shared/agent-intents/replay'
 import type { ISetupChecklistRepository } from './shared/db/repositories/d1-setup-checklist.repository'
@@ -115,7 +115,7 @@ export interface Env {
   IMPORT_CHUNK_ROWS?: string
   /** API key for the Resend transactional email provider. */
   RESEND_API_KEY?: string
-  /** Generic email provider API key, used when `EMAIL_PROVIDER` is not Resend/SMTP-specific. */
+  /** Same as `RESEND_API_KEY`, and wins over it when both are set. */
   EMAIL_API_KEY?: string
   /** Public base URL of the dashboard app, used in outbound email links. */
   APP_URL?: string
@@ -159,8 +159,6 @@ export interface Env {
   PRIVACY_MASTER_KEY?: string
   /** 64 hex chars (32 random bytes). Encrypts stored TOTP secrets; never stored in D1. Changing it makes every MFA enrolment unreadable. */
   MFA_ENCRYPTION_KEY?: string
-  /** API key for VirusTotal file/hash scanning. */
-  VIRUSTOTAL_API_KEY?: string
   /** Secret used to sign and verify public form time-trap tokens. */
   PUBLIC_TIME_TRAP_SECRET?: string
   /** Comma-separated list of allowed origins for public submissions. */
@@ -292,12 +290,12 @@ export interface Variables {
   /** Repository for Seed (content type) definitions themselves. */
   seedRepository: ISeedRepository
   seedMediaPurgeRepository: ISeedMediaPurgeRepository
+  /** State of the jobs that protect rows stored before their field was. */
+  privacyRepairRepository: IPrivacyRepairRepository
   /** Applies schema mutations (create/alter/drop) to the database. */
   schemaMutator: ISchemaMutator
   /** Repository for dashboard layout configuration. */
   dashboardLayoutRepository: IDashboardLayoutRepository
-  /** Antivirus scanning provider. */
-  antivirusProvider: IAntivirusProvider
   /** Repository for single-use time-trap token deduplication. */
   timeTrapTokenRepository: ITimeTrapTokenRepository
   /** Registry of OAuth clients authorized to use the authorization-code flow. */

@@ -131,4 +131,15 @@ describe('automations slice — webhook headers (real D1)', () => {
     expect(await storedActions()).not.toContain('s3cret-token')
     expect(await runnableHeaders()).toEqual({ Authorization: SECRET })
   })
+
+  it('seals a clear value the first time the automation is read', async () => {
+    await createAutomation()
+    await env.DB.prepare('UPDATE automations SET actions = ?')
+      .bind(JSON.stringify(automationWith({ Authorization: SECRET }).actions))
+      .run()
+
+    expect(await runnableHeaders()).toEqual({ Authorization: SECRET })
+
+    expect(await storedActions()).not.toContain('s3cret-token')
+  })
 })

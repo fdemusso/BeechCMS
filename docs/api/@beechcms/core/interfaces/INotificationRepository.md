@@ -49,7 +49,7 @@ Resolve `false` when no notification has this id, so the caller can answer 404.
 
 ### list()
 
-> **list**(`limit`): `Promise`&lt;[`NotificationRecord`](NotificationRecord.md)[]&gt;
+> **list**(`limit`, `scope`): `Promise`&lt;[`NotificationRecord`](NotificationRecord.md)[]&gt;
 
 Return the most recent notifications, newest first.
 
@@ -61,6 +61,10 @@ could grow large over time and clients only ever render a window.
 ##### limit
 
 `number`
+
+##### scope
+
+[`NotificationScope`](../type-aliases/NotificationScope.md)
 
 #### Returns
 
@@ -80,15 +84,19 @@ could grow large over time and clients only ever render a window.
 
 ### markRead()
 
-> **markRead**(`notificationId`): `Promise`&lt;`boolean`&gt;
+> **markRead**(`notificationId`, `scope`): `Promise`&lt;`boolean`&gt;
 
-Resolve `false` when no notification has this id, so the caller can answer 404.
+Resolve `false` when no notification in the scope has this id, so the caller can answer 404.
 
 #### Parameters
 
 ##### notificationId
 
 `string`
+
+##### scope
+
+[`NotificationScope`](../type-aliases/NotificationScope.md)
 
 #### Returns
 
@@ -98,15 +106,19 @@ Resolve `false` when no notification has this id, so the caller can answer 404.
 
 ### markUnread()
 
-> **markUnread**(`notificationId`): `Promise`&lt;`boolean`&gt;
+> **markUnread**(`notificationId`, `scope`): `Promise`&lt;`boolean`&gt;
 
-Resolve `false` when no notification has this id, so the caller can answer 404.
+Resolve `false` when no notification in the scope has this id, so the caller can answer 404.
 
 #### Parameters
 
 ##### notificationId
 
 `string`
+
+##### scope
+
+[`NotificationScope`](../type-aliases/NotificationScope.md)
 
 #### Returns
 

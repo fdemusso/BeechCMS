@@ -27,6 +27,7 @@ export {
   computeVectorJob,
   deleteVectorJob,
   updateR2ManifestJob,
+  drainSearchIndex,
   manifestKey,
   vectorsKey,
   type ComputeVectorPayload,
@@ -36,5 +37,4 @@ export type {
   SearchResultItem,
   SearchResponse,
   FtsQueryParams,
-  EmbedResponse,
 } from './types'

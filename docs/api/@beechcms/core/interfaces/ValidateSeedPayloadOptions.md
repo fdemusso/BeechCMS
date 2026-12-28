@@ -24,6 +24,21 @@ false
 
 ***
 
+### applyDefaults?
+
+> `optional` **applyDefaults?**: `boolean`
+
+Fills absent fields with their `Branch.default`. Set it only where an entry is being created:
+checking a partial set of values must not invent the others.
+
+#### Default
+
+```ts
+false
+```
+
+***
+
 ### enforceRequiredFields?
 
 > `optional` **enforceRequiredFields?**: `boolean`

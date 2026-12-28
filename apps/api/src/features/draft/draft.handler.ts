@@ -10,12 +10,15 @@ import {
   EntryNotFoundError,
   RelationTargetNotFoundError,
   DraftConflictError,
+  DraftIncompleteError,
   DraftSaveConflictError,
   ActorContext,
   localizedAliasesIn,
   mergeLocalizedFields,
   resolveLocalizedFields,
   ambiguousRowIssues,
+  publishRequirementIssues,
+  hasPermission,
   resolveClassification,
   type Seed,
   UniqueConflictError,
@@ -27,13 +30,14 @@ import { AppEnv } from '../../types'
 import { CONTENT_ERRORS } from '../../shared/content/constants'
 import { resolveIfMatch } from '../../shared/utils/occ'
 import { zodJson } from '../../shared/utils/zod-json'
-import { dispatchContentAutomation } from '../content/handlers/helpers'
+import { contentValidationProblem, dispatchContentAutomation, handleContentDatabaseError, logContentActivity, restrictedByBackrefsProblem } from '../content/handlers/helpers'
 import { draftGuard } from './draft.middleware'
 import { draftBodySchema } from './draft.schema'
 import { loadLocaleConfig } from '../../shared/localization/locale-config'
 import { loadDisplayLocaleConfig, resolveDisplayName } from '../../shared/localization/display-name'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { filterSeedsByPermission } from '../../shared/rbac/scoped-projection'
+import { isQuotableBranch } from '../../shared/policies/query-policies'
 
 
 // Title column is raw SQL: re-apply the detail-read visibility pipeline.
@@ -44,6 +48,34 @@ function concealedTitle(seed: Seed, title: string, id: string, actor: ActorConte
   if (resolveClassification(branch).storage === 'encrypt') return id
   const visible = applyVisibility({ [alias]: title }, seed, actor)
   return Object.hasOwn(visible, alias) ? String(visible[alias]) : id
+}
+
+/** Moves a never-published entry to the Trash, under the same permission and checks as its deletion. */
+async function trashUnpublishedEntry(context: Context<AppEnv>, seed: Seed, id: string) {
+  const repository = context.get('repository')
+  const live = await repository.findById(seed, id)
+  if (live.status !== 'draft') return context.json({ success: true }, 200)
+
+  if (!hasPermission(await resolveEffectivePermissions(context), 'content:delete', seed.slug)) {
+    return publicProblem(context, {
+      type: 'forbidden',
+      title: 'Forbidden',
+      status: 403,
+      detail: `Discarding an entry that was never published needs 'content:delete' on '${seed.slug}'.`,
+    })
+  }
+  const restricted = await restrictedByBackrefsProblem(context, seed, id)
+  if (restricted) return restricted
+
+  try {
+    const jwtPayload = context.get('jwtPayload')
+    const { row } = await repository.softDelete(seed, id, { actor: { id: jwtPayload.sub, email: jwtPayload.email } })
+    logContentActivity(context, 'trash', id, seed.slug, await liveDisplayTitle(context, seed, id, live))
+    dispatchContentAutomation(context, seed.slug, 'delete', { ...row, id })
+    return context.json({ success: true }, 200)
+  } catch (error) {
+    return handleContentDatabaseError(context, error)
+  }
 }
 
 /** A body that is not JSON at all is the only refusal that happens before the handler runs. */
@@ -78,6 +110,13 @@ function logDraftActivity(
   })
 }
 
+/** The display value as the activity log may quote it, the entry id when the field is protected or empty. */
+function loggableTitle(seed: Seed, data: Record<string, unknown>, id: string): string {
+  const branch = seed.branches.find((b) => b.alias === seed.displayNameAlias)
+  if (branch && !isQuotableBranch(branch)) return id
+  return cleanStr(data[seed.displayNameAlias]) ?? id
+}
+
 async function liveDisplayTitle(
   context: Context<AppEnv>,
   seed: Seed,
@@ -86,7 +125,7 @@ async function liveDisplayTitle(
 ): Promise<string> {
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
   const displayData = resolveLocalizedFields(seed, row, localeConfig)
-  return cleanStr(displayData[seed.displayNameAlias]) ?? id
+  return loggableTitle(seed, displayData, id)
 }
 
 const draftApp = new Hono<AppEnv>()
@@ -221,8 +260,7 @@ const draftApp = new Hono<AppEnv>()
     }
 
     const displayData = resolveLocalizedFields(seed, draftData, localeConfig)
-    const displayTitle = cleanStr(displayData[seed.displayNameAlias]) ?? id
-    logDraftActivity(context, id, slug, displayTitle, 'draft saved')
+    logDraftActivity(context, id, slug, loggableTitle(seed, displayData, id), 'draft saved')
 
     return context.json({ success: true }, 200)
   })
@@ -262,9 +300,17 @@ const draftApp = new Hono<AppEnv>()
 
     const repository = context.get('repository')
 
+    const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
+    const check = async (draft: Record<string, unknown> | null) => {
+      const live = await repository.findById(seed, id)
+      const issues = publishRequirementIssues(seed, { live, draft, isPublished: live.status === 'published' }, localeConfig)
+      if (issues.length > 0) throw new DraftIncompleteError(issues)
+    }
+
     try {
-      await repository.publishDraft(seed, id)
+      await repository.publishDraft(seed, id, { check })
     } catch (err) {
+      if (err instanceof DraftIncompleteError) return contentValidationProblem(context, [...err.issues])
       if (err instanceof DraftConflictError) {
         return publicProblem(context, {
           type: 'draft-publish-conflict',
@@ -312,7 +358,9 @@ const draftApp = new Hono<AppEnv>()
     const seed = context.get('getSeed')(slug)!
 
     const repository = context.get('repository')
-    await repository.deleteDraft(seed, id)
+    const discarded = await repository.deleteDraft(seed, id)
+    // Without a pending draft, discarding an entry that was never published removes the entry itself.
+    if (!discarded) return trashUnpublishedEntry(context, seed, id)
 
     const live = await repository.findById(seed, id)
     logDraftActivity(context, id, slug, await liveDisplayTitle(context, seed, id, live), 'draft discarded')

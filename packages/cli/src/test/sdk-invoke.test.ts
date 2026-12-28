@@ -134,6 +134,15 @@ describe('SDK invocation', () => {
     expect(result).toBe(csv)
   })
 
+  it('export asks for confidential values only when the caller does', async () => {
+    const { requests, transport } = recordingTransport(new Response('title\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }))
+    const { sdk } = createBeechSdk({ transport })
+
+    await sdk.content.export('posts', { format: 'csv', confidential: 'include' })
+
+    expect(requests[0]?.path).toBe('/api/content/posts/export?format=csv&confidential=include')
+  })
+
   it('dry-run records a write with its body and sends nothing', async () => {
     const { requests, transport } = recordingTransport()
     const { sdk, journal } = createBeechSdk({ transport, dryRun: true })

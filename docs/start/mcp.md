@@ -1,52 +1,32 @@
 ---
-title: AI & MCP Setup
-description: "Connect an AI agent to BeechCMS: run scripts with your own permissions, get human approval for risky actions, and evolve schemas safely through the MCP server."
+title: Connect an AI assistant
+description: Connect an MCP client such as Claude Code to your BeechCMS project.
+type: how-to
 ---
 
-# AI & MCP Setup
+# Connect an AI assistant
 
-BeechCMS ships an **AI Control Plane**: an MCP server (`@beechcms/mcp`) plus a script runner (`beech run`). Agents such as **Claude Code**, **Claude Desktop** and **Cursor** can inspect your content models, run scripts against the CMS, and plan additive schema changes, all through the **Botanical Engine**.
+Let an assistant inspect your Seeds, plan additive schema changes and run scripts with your permissions, through the `@beechcms/mcp` server.
 
-## Why an AI Control Plane?
+You need:
 
-- **Zero Database Exposure**: The MCP server never connects to Cloudflare D1 or SQLite. Every operation passes through API authentication and the Botanical Engine.
-- **Scripts With Your Permissions**: Bulk work runs as TypeScript scripts (`beech run`) under the OAuth grant you consented to, intersected with your own RBAC.
-- **Human Approval for Risky Actions**: Destructive operations (and publishing in production) do not run. They wait as intents until you approve them in one dialog or in the dashboard.
-- **Additive Schema with OCC**: Schema plans are computed against the physical tables and guarded by a registry version, so concurrent edits are detected atomically.
+- a [scaffolded project](/start/first-project) with `npm run dev` running and an account created
+- Node.js 22.19 or later
+- an MCP client, such as Claude Code, Claude Desktop or Cursor
 
----
+The schema tools need the `manage_seeds` permission. The first account you create has it.
 
-## 1. Prerequisites
+## Add the server to your client
 
-1. **Dependencies Installed**: Install workspace dependencies from the root of your project:
-   <PackageManagerTabs
-     npm="npm install"
-     pnpm="pnpm install"
-     yarn="yarn install"
-     bun="bun install"
-   />
-2. **Local Stack Running**:
-   ```bash
-   pnpm beech dev
-   # API running at http://localhost:8789, dashboard at http://localhost:5173
-   ```
-3. **Account**: Any account works for scripts and the session tools. The schema tools (`beech_schema_plan`, `beech_schema_apply`, `beech_get_seed`, `beech_list_seeds`) additionally need `manage_seeds` at `*`, which the first account (`SuperAdmin`) holds.
-
----
-
-## 2. Connect Your Agent
-
-### Claude Code in a site project
+For Claude Code, run this in the project folder:
 
 ```bash
 npx beech agent setup
 ```
 
-This writes the `.mcp.json` entry, the agent skill and the `.beech/scripts/` folder. Install the new dev dependency and restart Claude Code. See [Working with an Agent Locally](/build/local-agent#setup).
+It writes the `beechcms` entry in `.mcp.json`, an agent skill in `.claude/skills/beechcms-scripts/SKILL.md` and an example script in `.beech/scripts/`. Files you have changed are left as they are unless you pass `--force`. Restart Claude Code.
 
-### Other clients (Claude Desktop, Cursor)
-
-Add the server to `claude_desktop_config.json` (or `.cursor/mcp.json`):
+For other clients, add the server to their MCP configuration file:
 
 ```json
 {
@@ -62,50 +42,33 @@ Add the server to `claude_desktop_config.json` (or `.cursor/mcp.json`):
 }
 ```
 
-On first use the server opens your browser for an OAuth consent. Clients without form elicitation cannot show the approval dialog: `beech_confirm` then falls back to **Settings → Connected apps → Pending agent actions** in the dashboard.
+## Allow access
 
-### Monorepo contributors
+Ask the assistant:
 
-```bash
-pnpm --filter @beechcms/mcp build
+```text
+List the seeds and tell me who I am.
 ```
 
-This produces `packages/mcp/dist/index.js`. Point your client at it with `"command": "node"` and `"args": ["/ABSOLUTE/PATH/TO/packages/mcp/dist/index.js"]`, and set `BEECH_AUTH_URL=http://localhost:5173`: in local dev the dashboard (Vite) serves the consent screen, not the Worker. The build uses `--packages=external`, so `node_modules` must stay installed.
+On the first tool call your browser opens. Sign in if asked, review the permissions and select **Allow access**. The assistant then lists your Seeds and your permissions.
 
-All environment variables are listed in the [MCP Server reference](/reference/mcp-server#environment-variables).
+`beech run` uses a separate client and asks for its own consent the first time.
 
----
+## Approve risky actions
 
-## 3. Try It
+A destructive action does not run when the assistant asks for it. It waits until you approve it, either in the dialog your client shows or in **Settings**, **Connected apps**, **Pending agent actions**. A pending request expires after 10 minutes. In production, publishing also needs approval.
 
-Start a conversation with your agent:
+## Connect to a deployed project
 
-> "List the seeds and tell me who I am."
+Set `BEECH_API_URL` to your Worker address. `APP_URL` on the deployed Worker must be that same address, or the consent page opens somewhere else.
 
-The agent calls `beech_list_seeds` for the seeds and `beech_whoami` for your user, permissions, scopes and approval policy. If it opens your browser, approve the consent once.
+## Fix common problems
 
----
-
-## 4. The Agent Skill
-
-`beech agent setup` writes the skill to `.claude/skills/beechcms-scripts/SKILL.md`; your agent loads it on its own. It teaches the script workflow, the dry-run habit, the rule that only `beech_confirm` or the dashboard approves an intent, and when to reach for **hooks** vs **automations** vs **scripts** for business logic. `packages/mcp/SKILL.md` is the MCP-side version of the same rules, shipped with the server.
-
-For custom validation rules, atomic stock/counter mutations (`mutateField`), multi-seed batches (`runBatch`), and event automations, see [Business Rules, Hooks & Automations](/build/business-rules) and [Programmatic Lifecycle Hooks](/reference/architecture#programmatic-lifecycle-hooks).
-
----
-
-## Troubleshooting
-
-| Symptom | Cause |
+| Symptom | Fix |
 |---|---|
-| `400 invalid_client` | OAuth client seed (`beech-mcp`) not present in D1 — run `pnpm beech db:migrate` to apply the base migration. |
-| `403 insufficient_scope` | The grant is narrower than the tool needs — revoke it under Settings → Connected apps and re-authorize. |
-| Authorization timed out | Browser consent was not completed within `BEECH_OAUTH_TIMEOUT_MS` — re-run the tool. |
-| `ECONNREFUSED` | The API is not running — run `pnpm beech dev`. |
+| The browser opens on port 5173 and the page does not load | `APP_URL` has that address. Add `APP_URL=http://localhost:8789` to `.dev.vars`, then restart `npm run dev` |
+| `ECONNREFUSED` | Start the project with `npm run dev` |
+| `invalid_client` | Apply the migrations: `npm run db:migrate:local` |
+| `insufficient_scope` | Revoke the app under **Settings**, **Connected apps**, and allow access again |
 
----
-
-## Next Steps
-
-- [Working with an Agent Locally](/build/local-agent): scripts, approvals and security model.
-- [MCP Server Reference](/reference/mcp-server): tool schemas, statuses and architecture.
+For the tools, permissions and environment variables, see the [MCP server reference](/reference/mcp-server). For scripts and the approval workflow, see [Work with a local agent](/build/local-agent).

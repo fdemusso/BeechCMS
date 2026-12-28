@@ -60,12 +60,6 @@ Anything other than `public` is kept out of the local draft.
 
 ***
 
-### maxSizeMb?
-
-> `optional` **maxSizeMb?**: `number`
-
-***
-
 ### options?
 
 > `optional` **options?**: `object`[]

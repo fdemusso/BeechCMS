@@ -1,161 +1,171 @@
 ---
-title: Data Handling
-description: What personal data a BeechCMS deployment keeps, where it lives, how long it stays, how to delete it, and what the operator is responsible for.
+title: Handle personal data
+description: Answer export and erasure requests, set retention and clean up stored files on a BeechCMS site you run.
+type: how-to
 ---
 
-# Data Handling
+# Handle personal data
 
-This page is for whoever runs a BeechCMS deployment for a business: an agency building a site for a client, or a company running its own. It lists what the software stores, where, for how long, and how each item is deleted, so that the operator can write their own data rules and privacy notice. Every statement here was checked against `apps/api/migrations` and `apps/api/src`.
+This guide is for the owner of a site that runs on BeechCMS. The software runs in your Cloudflare account and sends data only to the providers you configure. The BeechCMS project receives none of it, so requests from the people in your data are yours to answer.
 
-> [!IMPORTANT]
-> This is technical documentation, not legal advice. Which law applies, what the privacy notice must say and which contracts you need (a data processing agreement with Cloudflare and with each provider below) are questions for a lawyer in the countries where your users live.
+Which law applies, what your privacy notice must say and which contracts you need with Cloudflare and other providers are questions for a lawyer. This page is not legal advice.
 
----
+You need an administrator account. The steps that run `wrangler` also need access to the Cloudflare account and the project folder.
 
-## Who Is Responsible
+## Know where the data is
 
-BeechCMS is self-hosted. The software runs in **your** Cloudflare account, writes to **your** D1 database and R2 bucket, and sends email through **your** provider. The BeechCMS project receives none of it.
-
-In GDPR terms the operator, or their client, is the **controller**; Cloudflare and the other providers you configure are **processors**. BeechCMS is the tool. That makes the operator responsible for:
-
-- deciding which content types (Seeds) hold personal data, and modelling only the fields the service needs;
-- the privacy notice shown on forms and sites that feed BeechCMS;
-- answering access and erasure requests with the procedures below;
-- the retention periods, including the ones BeechCMS does not enforce yet (see [Known Gaps](#known-gaps)).
-
----
-
-## Where the Data Lives
-
-| Store | What it holds | Where it is decided |
+| Where | What | Kept |
 | :--- | :--- | :--- |
-| **D1** (`DB`) | Every table below: content, accounts, sessions, logs | Location hint or jurisdiction chosen when the database is created in Cloudflare |
-| **R2** (`MEDIA_BUCKET`) | Uploaded files, import files, the [deletion ledger](/features/trash#the-deletion-ledger) | Bucket jurisdiction chosen when the bucket is created |
-| **R2** (`SEARCH_R2`) | Compiled search vectors and manifests, when semantic search is on | Same as above |
-| **Edge and CDN caches** | Copies of public API responses and media files | Cloudflare cache, and the CDN behind `MEDIA_CDN_URL` if set |
+| D1 `content_<slug>` | Entries: whatever your content types define, including form submissions | Until deleted |
+| R2 and `media_objects` | Files, their names and uploader | Until deleted |
+| R2 `_deletion-ledger/` | Id and slug of erased entries, who erased them | Always |
+| `users`, `user_role_assignments` | Staff email, name, avatar, password hash, roles | Accounts are never deleted |
+| `refresh_tokens`, `password_reset_tokens` | Token hashes of sessions (7 days) and resets (30 minutes) | Rows stay after expiry |
+| `invitations`, `user_mfa`, `oauth_*`, `agent_intents` | Invited addresses, two-factor secrets, connected apps, pending agent actions | Until revoked, turned off or deleted |
+| `activity_logs` | Staff actions, with IP address, country, city and browser on sign-in and account events | Always |
+| `content_event_log` | Changes to entries, with user id | Always |
+| `notifications` | In-app notifications, which can name the title of a form submission | See [retention](#set-retention) |
+| `public_idempotency_keys`, `public_time_trap_tokens` | Digests of form submissions, id and slug of the entry created | See [retention](#set-retention) |
+| Caches | Copies of public API responses and public files | Files up to a year |
 
-If your users are in the EU, create the D1 database and the R2 buckets with an EU jurisdiction **before** the first deploy: an existing database or bucket cannot be moved. Check Cloudflare's current documentation for the jurisdictions available to your plan.
+D1 also keeps [history](/build/backup-and-restore#time-travel) of the whole database for 7 or 30 days. If your users must stay in a region such as the EU, choose it when you create the database and the bucket, before the first deploy.
 
----
+Protect what you store: set [field policies](/build/field-policies) to `encrypt` or `hash` for data such as tax ids or phone numbers, and keep `PRIVACY_MASTER_KEY` [outside Cloudflare](/build/backup-and-restore#keys-to-keep). BeechCMS has no payment feature: never make a field for a card number or bank credential.
 
-## What BeechCMS Stores
+## Export a person's data
 
-### Content you model
+1. Open each content type that can hold the person. Search or filter the list for them.
+2. Open **Export / Import** and choose **Export…**. The export follows the current search and filters. If the dialog shows **Include confidential fields**, check it: without it, those fields are left out. Click **Download**. Restricted, masked and hidden fields are never exported.
+3. Open the entries and note the files they use. Download those files.
+4. For a staff member, also read their account and log:
 
-| Data | Table | Personal data | Kept | Deleted by |
-| :--- | :--- | :--- | :--- | :--- |
-| Entries of each Seed | `content_{slug}` | Whatever the Seed defines: names, emails, messages from forms | Until deleted | Trash, then *Delete forever* or the retention sweep |
-| Uploaded files | R2 + `media_objects` | Whatever the file contains; filename; uploader id | Until deleted | Media library delete; purge of the entry or Seed that owns them |
-| Erasure records | R2 `_deletion-ledger/` | Entry id and slug, actor id | Forever, by design | Not deletable: evidence of erasure, holds no content |
-| Search index | `SEARCH_R2` | Embeddings and text of searchable fields | Until rebuilt | Rebuilt from content |
+   ```bash
+   npx wrangler d1 execute DB --remote --json --command "SELECT email, name, surname, avatar_url, created_at FROM users WHERE email = '<email>'"
+   npx wrangler d1 execute DB --remote --json --command "SELECT action, entity_type, entity_slug, details, created_at FROM activity_logs WHERE user_email = '<email>'"
+   ```
 
-Deleted entries go to the Trash first. They are purged after the Seed's `retentionDays`, or else after the global `trashRetentionDays` setting (default **14 days**; `0` means never). See [Trash, Soft Delete & GDPR Purge](/features/trash#retention-windows).
+## Erase a person's data
 
-### Staff accounts
+1. In each content type, delete their entries. Then open **Trash** and use **Delete forever**. Deleting alone leaves the entry in the Trash. See [Restore or erase deleted entries](/manage/trash).
+2. Check the files those entries used. Deleting forever removes the files nothing else uses. Delete any other file of theirs in **Media library**, then check that its address answers `404`.
+3. Purge caches. With `CF_ZONE_ID` and `CF_API_TOKEN` set, Cloudflare's cache is purged for you. Otherwise, and for any other CDN, purge it yourself.
+4. Remove copies of their name in notifications and logs:
 
-| Data | Table | Kept | Deleted by |
-| :--- | :--- | :--- | :--- |
-| Email, name, surname, avatar URL, UI preferences, bcrypt password hash | `users` | Forever | **No deletion path**: accounts are deactivated, not removed |
-| Role assignments | `user_role_assignments` | While the account exists | Unassigning |
-| Sessions (SHA-256 of the refresh token) | `refresh_tokens` | Valid 7 days; rows stay after expiry | Not pruned |
-| Password reset tokens (SHA-256) | `password_reset_tokens` | Valid 30 minutes; rows stay | Not pruned |
-| Invitations: invitee email, role, scope | `invitations` | Until used or revoked | Revoking; a new invitation to the same address replaces the unused one |
-| Second-factor secret (AES-GCM with `MFA_ENCRYPTION_KEY`) | `user_mfa` | While enrolled | Disabling the second factor |
-| OAuth clients, consents and tokens (hashed) | `oauth_*` | Refresh tokens valid 30 days | Revoking under **Settings → Connected apps** |
-| Agent intents: the stored request body (up to 256 KiB) | `agent_intents` | Expire after 10 minutes; rows stay | Deleted with the account (`ON DELETE CASCADE`) |
+   ```bash
+   npx wrangler d1 execute DB --remote --command "DELETE FROM notifications WHERE title LIKE '%<name>%' OR message LIKE '%<name>%'"
+   npx wrangler d1 execute DB --remote --command "DELETE FROM activity_logs WHERE entity_id = '<entry-id>'"
+   npx wrangler d1 execute DB --remote --command "DELETE FROM content_event_log WHERE entry_id = '<entry-id>'"
+   ```
 
-### Logs and system tables
+5. Note the request. A database restore can bring entries back: the [deletion ledger](/build/backup-and-restore#erase-again-what-was-erased) lets you erase them again.
 
-| Data | Table | Personal data | Kept |
-| :--- | :--- | :--- | :--- |
-| Activity log: who did what, with **IP address, country, city and user agent** on sign-ins, sign-outs, password reset requests, setup and invitation redeem | `activity_logs` | Yes: staff email and name, request origin | **Forever**: no retention, no purge |
-| Content event log | `content_event_log` | User id | Forever |
-| In-app notifications, including the title of each public form submission | `notifications` | Possibly: the submitted title or name | Read: 90 days after creation. Unread: until a user deletes them |
-| Idempotency records of public form submissions: a digest of the request, and the id and slug of the entry it created | `public_idempotency_keys` | No: the submitted fields are not stored. The slug can contain the submitted title | `expires_at` (default 24 h), then pruned hourly |
-| Time-Trap tokens (hashes) | `public_time_trap_tokens` | No | `expires_at`, then pruned hourly |
-| Request counters per day and Seed | `analytics` | No | Forever |
+Also delete the copies you made: exports, backups and the mailbox of your forms.
 
-Passwords are never stored or logged in plaintext. Changes to confidential and hashed fields are written to the activity log as `[REDACTED]`.
+## Remove a staff member
 
----
+In **Settings** → **Users & roles**, turn off the account's **Account active** switch. This ends all their sessions. The last global administrator cannot be deactivated.
 
-## How It Is Protected
+No screen or endpoint deletes an account. To erase a staff member, you have to edit the `users` and `activity_logs` rows in D1 yourself.
 
-| Layer | Protection |
-| :--- | :--- |
-| In transit | HTTPS to the Worker, enforced by Cloudflare. The refresh cookie is `Secure` on HTTPS. |
-| At rest, whole store | D1 and R2 are encrypted at rest by Cloudflare. That protects the disks, not against anyone with access to your Cloudflare account. |
-| At rest, per field | Field [privacy policies](/features/confidential-data#privacy-policy-modes): `hash` (HMAC-SHA256, never readable again) and `encrypt` (readable only by authorised roles), keyed by `PRIVACY_MASTER_KEY`. Plain fields are readable by anyone who can query the database. |
-| Who can read | [Roles & Permissions](/manage/roles-permissions): fail-closed, per Seed, checked on every request. The Public API never returns `internal`, `restricted`, hashed or encrypted fields. |
-| Media | A file is public only while a public field of a published entry references it. Every other file needs a short-lived signed link. See [Who can read a file](/features/media-engine#who-can-read-a-file). |
+## Set retention
 
-Use `encrypt` for anything that identifies a person beyond a name and an email (tax ids, phone numbers, addresses, dates of birth), and `hash` for values you only need to compare. Back up `PRIVACY_MASTER_KEY` outside Cloudflare: without it, encrypted fields cannot be read again.
+**Settings** → **Site** → **Trash** sets how long deleted entries are kept, and a content type can set its own `retentionDays`.
 
-### Payments
+The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, and expired form submission records and sign-in attempt counts.
 
-BeechCMS has no payment feature and never needs card data. **Never model a card number, CVC or bank credential as a field.** Keep payments with the payment provider and store only its customer or transaction id.
+Nothing prunes the activity log, sessions and password reset tokens. Run the statements you need on a schedule of your own:
 
----
+```sql
+DELETE FROM refresh_tokens WHERE expires_at < unixepoch();
+DELETE FROM password_reset_tokens WHERE expires_at < unixepoch();
+DELETE FROM activity_logs WHERE created_at < unixepoch() - 365 * 86400;
+```
 
-## Third Parties That Receive Data
+Save them as `retention.sql`, change the periods to yours, then run:
 
-Data leaves your Cloudflare account only towards the providers you configure:
+```bash
+npx wrangler d1 execute DB --remote --file=retention.sql
+```
 
-| Provider | Configured by | What it receives |
-| :--- | :--- | :--- |
-| Cloudflare (Workers, D1, R2, Images, Workers AI, Queues) | Always | Everything; Workers AI receives the text of searchable fields when semantic search is on |
-| Resend, or your SMTP server | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `SMTP_HOST` | Recipient email, reset and invitation links, email content |
-| Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
-| **VirusTotal** | `VIRUSTOTAL_API_KEY` | The SHA-256 hash of every public form attachment. Never the file or its filename |
-| Your webhook receivers | Automation `webhook` actions | Whatever the automation's body template sends |
+## Delete files with no record
+
+`media_objects` is the list of files BeechCMS serves. A bucket object with no row there answers `404` and does not appear in **Media library**, but it is still stored. Such objects come from uploads that were never confirmed. Nothing deletes them, so run these steps whenever you want the space back.
+
+You need the [AWS CLI](https://developers.cloudflare.com/r2/examples/aws/aws-cli/), `jq` and an R2 API token with **Object Read & Write** on the media bucket. Run every step in one Bash shell, from the folder of your `wrangler.jsonc`.
 
 > [!WARNING]
-> Releases up to 0.12.1 uploaded the **whole file**, with its filename, when VirusTotal had not seen it before. Files uploaded that way stay at VirusTotal, where they are shared with its security partners and can be downloaded by its paying users; upgrading does not remove them. If you had `VIRUSTOTAL_API_KEY` set on forms that received personal files, assess it as a disclosure to a third party and ask VirusTotal to delete them.
+> R2 keeps no previous versions: a deleted object is gone. Use the bucket and the database of the same environment. Do not run this on a bucket that other applications or environments write to, because their files have no row here.
 
----
+1. Set up:
 
-## Answering Requests
+   ```bash
+   export AWS_ACCESS_KEY_ID="<r2-access-key-id>" AWS_SECRET_ACCESS_KEY="<r2-secret-access-key>" AWS_DEFAULT_REGION=auto
+   ENDPOINT="https://<account-id>.r2.cloudflarestorage.com"
+   BUCKET="<project-name>-media"
+   SWEEP="$HOME/beech-media-sweep" && mkdir -p "$SWEEP/backup"
+   d1() { npx wrangler d1 execute DB --remote --json --command "$1"; }   # add --env <name> for another environment
+   ```
 
-### A person asks for their data
+2. List the bucket, then the registered files. Keep this order, so that a file confirmed in between is not taken for a leftover. The first command skips objects of the last 7 days and the `_deletion-ledger/` prefix, which must never be deleted. The second keeps the files of unfinished imports.
 
-1. Search every Seed that can hold them (search, or a filtered list on the email field) and export the entries.
-2. List the media files those entries reference.
-3. If they are a staff member, add their `users` row and their `activity_logs` entries (filter by `user_id`).
+   ```bash
+   aws s3api list-objects-v2 --endpoint-url "$ENDPOINT" --bucket "$BUCKET" --output json \
+     | jq -r '(now - 7 * 86400) as $cutoff | .Contents[]?
+         | select((.LastModified[0:19] + "Z" | fromdateiso8601) < $cutoff)
+         | .Key | select(startswith("_deletion-ledger/") | not)' \
+     | LC_ALL=C sort > "$SWEEP/bucket.txt"
 
-### A person asks to be erased
+   d1 "SELECT key FROM media_objects UNION SELECT object_key FROM content_import_jobs WHERE finished_at IS NULL" \
+     | jq -r '.[0].results[].key' | LC_ALL=C sort > "$SWEEP/registered.txt"
 
-For someone stored in your content:
+   LC_ALL=C comm -23 "$SWEEP/bucket.txt" "$SWEEP/registered.txt" > "$SWEEP/orphans.txt"
+   wc -l "$SWEEP"/*.txt
+   ```
 
-1. Find their entries in every Seed and delete them, then **Delete forever** from the Trash. Waiting for the sweep also works, within the retention window.
-2. Check the media those entries used: delete the files no other entry needs, and check that their URLs answer `404`. With `CF_ZONE_ID` and `CF_API_TOKEN` set the Cloudflare cache is purged automatically; without them, or with another CDN, **purge it by hand**, since public media is cached for up to a year.
-3. Remove notifications that name them.
-4. Remember backups: D1 Time Travel keeps up to 30 days of history (7 on the free plan). A restore is reconciled against the [deletion ledger](/features/trash#reconciliation-after-a-restore), so purged entries stay erased.
+   Stop if `registered.txt` is empty or much shorter than your Media library: the query failed or read another database, and `orphans.txt` would list files in use.
 
-For a staff member: deactivate the account (this revokes every session at once). Removing the `users` row and anonymising their `activity_logs` entries has no endpoint yet and must be done in D1 directly.
+3. Look for leftovers that content still names. Their links have been broken since the file stopped being served.
 
----
+   ```bash
+   d1 "SELECT name FROM sqlite_master WHERE type = 'table' AND (name LIKE 'content\_%' ESCAPE '\' OR name = 'entry_templates') AND name <> 'content_import_jobs'" \
+     | jq -r '.[0].results[].name' \
+     | while read -r table; do d1 "SELECT * FROM \"$table\"" < /dev/null; done > "$SWEEP/content.json"
+   d1 "SELECT avatar_url FROM users WHERE avatar_url IS NOT NULL" >> "$SWEEP/content.json"
 
-## Known Gaps
+   grep -oFf "$SWEEP/orphans.txt" "$SWEEP/content.json" | sort -u
+   ```
 
-Things BeechCMS does not do yet. Until they are fixed, your data rules must cover them by hand.
+   For each key printed, download the file from the bucket, check it, upload it again from the entry and save. `content.json` holds your content in clear: delete it when you finish.
 
-| Gap | Effect | Manual workaround |
+4. Review `orphans.txt` and remove any line you want to keep. Then back up and delete. An object is deleted only after its copy has been downloaded.
+
+   ```bash
+   while IFS= read -r key; do
+     aws s3 cp --endpoint-url "$ENDPOINT" "s3://$BUCKET/$key" "$SWEEP/backup/$key" < /dev/null \
+       && aws s3 rm --endpoint-url "$ENDPOINT" "s3://$BUCKET/$key" < /dev/null
+   done < "$SWEEP/orphans.txt"
+   ```
+
+5. Purge the CDN once. The automatic purge covers only files that BeechCMS deletes itself, so copies of these files can stay in cache for up to a year. In the Cloudflare dashboard use **Caching** > **Configuration** > **Purge Everything**, or:
+
+   ```bash
+   curl -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+     -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" \
+     --data '{"purge_everything":true}'
+   ```
+
+6. Repeat step 2: `orphans.txt` must hold only the lines you chose to keep. Check that pages with images still load, then delete `$SWEEP`.
+
+Files with a row but of a type that uploads now refuse are not touched. List the types with `d1 "SELECT mime_type, COUNT(*) AS files FROM media_objects GROUP BY mime_type"` and delete the files you do not want in **Media library**.
+
+## Third parties that receive data
+
+| Provider | Configured by | Receives |
 | :--- | :--- | :--- |
-| No retention on `activity_logs` | IP addresses, locations and user agents are kept forever | Delete old rows on a schedule you choose, for example 12 months |
-| Expired `refresh_tokens` and `password_reset_tokens` are never pruned | Tables grow | Run `DELETE ... WHERE expires_at < unixepoch()` on a schedule |
-| No staff account deletion | Erasure requests from staff need direct database work | Deactivate, then delete in D1 |
-| Bucket objects with no record are never deleted | Files refused or never confirmed stay in storage, invisible in the Media library | Run the [sweep](/features/media-engine#sweeping-files-with-no-record) |
-| The antivirus check is a hash lookup after saving | New or personal files get no verdict, and nothing is quarantined | Treat every attachment as untrusted and scan downloads on the machine that opens them |
+| Cloudflare | Always | Everything |
+| Resend | `RESEND_API_KEY` | Recipient, reset and invitation links, message content |
+| Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
+| Your webhook receivers | Automations | What the body template sends |
 
----
-
-## Checklist for the Operator
-
-- [ ] Every Seed that holds personal data listed, with a reason for each field
-- [ ] Sensitive fields set to `encrypt` or `hash`; `PRIVACY_MASTER_KEY` backed up outside Cloudflare
-- [ ] D1 and R2 created in the jurisdiction your users need
-- [ ] Trash retention set (`trashRetentionDays` or per-Seed `retentionDays`)
-- [ ] A written retention period for activity logs and a job or routine that enforces it
-- [ ] Processing agreements in place with Cloudflare and every provider in [Third Parties](#third-parties-that-receive-data)
-- [ ] Privacy notice on every public form that writes to BeechCMS
-- [ ] The erasure procedure above tried once on a test entry, including the cache purge
+> [!WARNING]
+> Releases up to 0.12.1 uploaded the whole file, with its name, when VirusTotal did not know it. Those files stay at VirusTotal, where partners and paying users can download them, and upgrading does not remove them. If you had `VIRUSTOTAL_API_KEY` set on forms that received personal files, treat it as a disclosure and ask VirusTotal to delete them.

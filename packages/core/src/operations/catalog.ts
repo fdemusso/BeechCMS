@@ -164,6 +164,8 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   agent('seeds.plan', 'POST', '/api/seeds/:slug/mcp-plan', 'schema:read', 'read', 'Compute the migration plan for a seed change without applying it', DOCS_SEEDS),
   agent('seeds.apply', 'POST', '/api/seeds/:slug/mcp-apply', 'schema:write', 'write', 'Apply a planned seed change', DOCS_SEEDS),
   agent('seeds.ftsRebuild', 'POST', '/api/seeds/:slug/fts/rebuild', 'schema:write', 'write', 'Rebuild the full-text search index of a seed', DOCS_SEEDS),
+  agent('seeds.privacyRepair', 'POST', '/api/seeds/:slug/privacy-repair', 'schema:write', 'destructive', 'Encrypt, hash or re-index the stored values of a seed, or report what that would change', DOCS_SEEDS),
+  agent('seeds.privacyRepairStatus', 'GET', '/api/seeds/:slug/privacy-repair', 'schema:read', 'read', 'Read the latest privacy repair of a seed and its report', DOCS_SEEDS),
   agent('seeds.orphansList', 'GET', '/api/seeds/:slug/orphans', 'schema:read', 'read', 'List orphaned columns of a seed', DOCS_SEEDS),
   agent('seeds.purgeStatus', 'GET', '/api/seeds/purges/:id', 'schema:read', 'read', 'Read the status of a seed purge job', DOCS_SEEDS),
   agent('seeds.delete', 'DELETE', '/api/seeds/:slug', 'schema:write', 'destructive', 'Delete a seed', DOCS_SEEDS),

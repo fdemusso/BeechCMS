@@ -20,7 +20,7 @@ export interface ActivityView {
 
 /** Irreversible or security-relevant events stand out; routine ones do not. */
 const TONES: Record<string, ActivityTone> = {
-  create: "default", login: "default", accept: "default", authorize: "default", publish: "default", restore: "default", import: "default",
+  create: "default", login: "default", accept: "default", authorize: "default", publish: "default", restore: "default", import: "default", export: "default",
   update: "secondary", bulk_update: "secondary",
   delete: "destructive", purge: "destructive", revoke: "destructive", login_failed: "destructive", security_alert: "destructive",
   upload: "outline", trash: "outline", discard_draft: "outline", logout: "outline",
@@ -107,6 +107,18 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
 
   switch (entityType) {
     case "content": {
+      if (action === "export" && count !== null) {
+        const inClear = Array.isArray(details.confidential) ? details.confidential.filter((f): f is string => typeof f === "string") : []
+        return {
+          label, tone, title: t("settings.activity.entries", { count }),
+          detail: join([
+            entry.entity_slug,
+            text(details.format)?.toUpperCase(),
+            details.filtered === true ? t("settings.activity.detail.filtered") : null,
+            inClear.length ? t("settings.activity.detail.confidential", { fields: inClear.join(", ") }) : null,
+          ]),
+        }
+      }
       if (op === "bulk" && count !== null) {
         return { label, tone, title: t("settings.activity.entries", { count }), detail: entry.entity_slug }
       }

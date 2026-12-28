@@ -60,7 +60,7 @@ Schema with `.catch()`/`.optional()` so partial configs always parse.
 
 > `optional` **icon?**: `string`
 
-Dashboard icon name for the picker (a reicon-react icon name, not a Lucide one); unknown names render a folder.
+Icon name for the picker, from `WIDGET_ICON_NAMES` in `@beechcms/core`; unknown names render a folder.
 
 ***
 

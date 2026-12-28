@@ -24,7 +24,7 @@ import {
   publicRateLimitMiddleware,
   schemaRevisionMiddleware,
 } from './public'
-import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IAntivirusProvider, IScheduler, IContentRevisionRepository } from '@beechcms/core'
+import type { ISeedRepository, IAutomationRepository, IAutomationRunner, ITimeTrapTokenRepository, IRoleGuard, IScheduler, IContentRevisionRepository, IIdGenerator } from '@beechcms/core'
 import { repositoryMiddleware } from './middleware/repository.middleware'
 import { publicAuthRoutes, protectedRoutes } from './routes'
 import { seedRegistryMiddleware } from './middleware/seed-registry.middleware'
@@ -87,12 +87,15 @@ export interface BeechConfig {
    * service and nothing else. Omitted in production — `apps/api/src/index.ts` never sets it.
    */
   authProviders?: AuthProviderOverrides
-  /** Test seam: replaces the VirusTotal provider. */
-  antivirusProvider?: IAntivirusProvider
   /** Test seam: replaces the waitUntil-backed scheduler. */
   scheduler?: IScheduler
   /** Test seam: replaces the D1 reader of the revisions that key the public read cache. */
   contentRevisionRepository?: IContentRevisionRepository
+  /**
+   * Test seam: replaces the system id generator for every id a request mints. It must still produce the
+   * system id format (see `RecordingIdGenerator` in `@beechcms/testing`).
+   */
+  idGenerator?: IIdGenerator
 }
 
 // --- Costanti e helper ---
@@ -129,11 +132,11 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     automationRunner: config.automationRunner,
     hooks: config.hooks,
     roleGuard: config.roleGuard,
-    antivirusProvider: config.antivirusProvider,
     scheduler: config.scheduler,
     contentRevisionRepository: config.contentRevisionRepository,
     bucket: config.bucket,
     clock: config.authProviders?.clock,
+    idGenerator: config.idGenerator,
   }))
 
   // Seed Registry Hydration (D1-backed, version-token-cached per isolate)
@@ -188,7 +191,11 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
         return null
       },
       allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key', 'X-Setup-Token'],
+      // Every non-safelisted header the client packages and the Dashboard send: a browser drops the request otherwise.
+      allowHeaders: [
+        'Content-Type', 'Authorization', 'X-API-Key', 'Idempotency-Key', 'X-Setup-Token',
+        'X-Time-Trap', 'If-Match', 'If-None-Match',
+      ],
       credentials: true,
     })(context, next)
   })
@@ -200,7 +207,10 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     context.header('X-Content-Type-Options', 'nosniff')
     context.header('Referrer-Policy', 'strict-origin-when-cross-origin')
     context.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
-    context.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
+    // The media routes set a stricter policy of their own: keep it.
+    if (!context.res.headers.has('Content-Security-Policy')) {
+      context.header('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'")
+    }
   })
 
   // Analytics Middleware

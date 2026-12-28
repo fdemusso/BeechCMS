@@ -36,7 +36,7 @@ export const FormField: FC<FormFieldProps> = ({ branch, form, className = 'beech
           className={`beech-input beech-select ${error ? 'beech-input-error' : ''}`}
           {...reg}
         >
-          <option value="">{placeholder || '-- Seleziona --'}</option>
+          <option value="">{placeholder || form.translations.selectPlaceholder}</option>
           {options?.map((opt, idx) => {
             const optVal = typeof opt === 'string' ? opt : opt.value
             const optLabel = typeof opt === 'string' ? opt : opt.label
@@ -69,7 +69,11 @@ export const FormField: FC<FormFieldProps> = ({ branch, form, className = 'beech
           type="file"
           accept={branch.accept}
           className={`beech-input beech-file ${error ? 'beech-input-error' : ''}`}
-          onChange={(e) => form.handleFileChange(alias, e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            void form.handleFileChange(alias, e.target.files?.[0] ?? null)
+            // The file is not sent, so the input must not look as if it holds one.
+            e.target.value = ''
+          }}
           onBlur={reg.onBlur}
           aria-invalid={reg['aria-invalid']}
           aria-required={reg['aria-required']}

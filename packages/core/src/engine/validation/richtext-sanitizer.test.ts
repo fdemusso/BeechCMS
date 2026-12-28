@@ -496,3 +496,30 @@ describe('#184 — gatherRichtextText depth guard (#8)', () => {
     }).not.toThrow()
   })
 })
+describe('sanitizeRichtext — href and src', () => {
+  const docWith = (key: 'href' | 'src', value: unknown) => ({
+    type: 'doc',
+    content: [{ type: 'image', attrs: { [key]: value, alt: 'a' } }],
+  })
+  const attrsOf = (value: unknown) => (value as { content: { attrs: Record<string, unknown> }[] }).content[0].attrs
+
+  it.each([
+    ['href', ['https://x.test/a']],
+    ['href', { url: 'https://x.test/a' }],
+    ['src', ['https://x.test/a.png']],
+    ['src', 7],
+  ] as const)('a non-string %s (%j) is dropped and flagged', (key, value) => {
+    const result = sanitizeRichtext(docWith(key, value), 10_000)
+
+    expect(attrsOf(result.value)).not.toHaveProperty(key)
+    expect(result.dangerous).toBe(true)
+  })
+
+  // Editors write `null` for an attribute that was never set.
+  it.each(['href', 'src'] as const)('a null %s is dropped without flagging the document', (key) => {
+    const result = sanitizeRichtext(docWith(key, null), 10_000)
+
+    expect(attrsOf(result.value)).not.toHaveProperty(key)
+    expect(result.dangerous).toBe(false)
+  })
+})

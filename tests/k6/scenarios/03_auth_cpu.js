@@ -6,7 +6,7 @@
 //
 // What this does NOT measure: Cloudflare's 10 ms CPU cap on the free plan. workerd does not
 // enforce it, so a local run reports wall-clock latency only (a pass here is necessary, not
-// sufficient). To see error 1101, run this scenario against a deployed Worker with PROFILE=smoke.
+// sufficient). To see error 1102, run this scenario against a deployed Worker with PROFILE=smoke.
 
 import { check, sleep } from 'k6'
 import http from 'k6/http'

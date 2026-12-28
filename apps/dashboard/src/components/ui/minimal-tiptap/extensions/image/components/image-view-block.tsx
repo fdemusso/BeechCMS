@@ -12,6 +12,7 @@ import { ImageLightbox } from "./image-lightbox"
 import { ActionButton, ActionWrapper, ImageActions } from "./image-actions"
 import { useImageActions } from "../hooks/use-image-actions"
 import { InfoCircle as InfoCircledIcon, Trash as TrashIcon } from '@/components/icons'
+import { AltTextDialog } from "./alt-text-dialog"
 import { ImageOverlay } from "./image-overlay"
 import { Spinner } from "../../../components/spinner"
 import { useBlobImageUpload, type ImageState } from "../hooks/use-blob-image-upload"
@@ -84,6 +85,7 @@ interface ImageToolbarProps {
   isResizing: boolean
   shouldMerge: boolean
   isLink: boolean
+  onEditAlt?: () => void
   onView: () => void
   onDownload: () => void
   onCopy: () => void
@@ -97,6 +99,7 @@ const ImageToolbar: React.FC<ImageToolbarProps> = ({
   isResizing,
   shouldMerge,
   isLink,
+  onEditAlt,
   onView,
   onDownload,
   onCopy,
@@ -118,6 +121,7 @@ const ImageToolbar: React.FC<ImageToolbarProps> = ({
       <ImageActions
         shouldMerge={shouldMerge}
         isLink={isLink}
+        onEditAlt={onEditAlt}
         onView={onView}
         onDownload={onDownload}
         onCopy={onCopy}
@@ -158,6 +162,8 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
     error: false,
     naturalSize: { width: initialWidth, height: initialHeight },
   })
+
+  const [isEditingAlt, setIsEditingAlt] = React.useState(false)
 
   const containerRef = React.useRef<HTMLDivElement>(null)
   const [activeResizeHandle, setActiveResizeHandle] = React.useState<
@@ -220,8 +226,6 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
       updateAttributes({
         width: img.width || newNaturalSize.width,
         height: img.height || newNaturalSize.height,
-        alt: img.alt,
-        title: img.title,
       })
 
       if (!initialWidth) {
@@ -339,12 +343,21 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
             isResizing={isResizing}
             shouldMerge={shouldMerge}
             isLink={isLink}
+            onEditAlt={editor.isEditable ? () => setIsEditingAlt(true) : undefined}
             onView={onView}
             onDownload={onDownload}
             onCopy={onCopy}
             onCopyLink={onCopyLink}
             onRemoveImg={onRemoveImg}
           />
+
+          {isEditingAlt && (
+            <AltTextDialog
+              initialValue={{ alt: node.attrs.alt ?? "", decorative: node.attrs.decorative === true }}
+              onClose={() => setIsEditingAlt(false)}
+              onSave={updateAttributes}
+            />
+          )}
         </div>
       </div>
     </NodeViewWrapper>

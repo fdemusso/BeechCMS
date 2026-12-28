@@ -2,28 +2,24 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, SystemClock, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
-import type { AntivirusScanResult, Seed } from '@beechcms/core'
+import { isPublicAddWritable, deriveEntrySlug, MAX_SLUG_LENGTH, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, fromTrashedSlug, IDEMPOTENCY_IN_PROGRESS_STATUS, EntryNotFoundError } from '@beechcms/core'
+import type { ContentRepository, IIdGenerator, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem } from '../errors/problem-details.js'
-import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull, idempotencyInProgressProblem, relationTargetNotFoundProblem } from '../errors/problem-details.js'
+import { slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
-import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type IdempotentEntry } from '../validation/idempotency.js'
+import { namesOnlyPublicTargets } from '../validation/relation-targets.js'
+import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, IDEMPOTENCY_STALE_SECONDS, IDEMPOTENCY_RETRY_AFTER_SECONDS, type IdempotentEntry } from '../validation/idempotency.js'
 import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
-import { negotiatePublicLanguage, localizePublicEntry } from '../localization/public-language.js'
+import { negotiatePublicLanguage } from '../localization/public-language.js'
+import { toFlatPublicEntry } from '../query/entry-projection.js'
 import type { AppEnv } from '../../types.js'
-
-interface ParsedAttachment {
-  filename: string
-  declaredMime: string
-  buffer: Uint8Array
-}
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -31,92 +27,70 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-function pickSlug(body: Record<string, unknown>, sanitizedData: Record<string, unknown>): string {
-  const explicit = Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : ''
-  if (explicit) return slugify(explicit)
-  return generateEntrySlug({
-    title: Object.hasOwn(sanitizedData, 'title') ? sanitizedData.title : undefined,
-    name: Object.hasOwn(sanitizedData, 'name') ? sanitizedData.name : undefined,
-  })
+/** Tries at a slug the server chose, before the conflict is reported. */
+const MAX_SLUG_ATTEMPTS = 3
+
+function withSuffix(slug: string, suffix: string): string {
+  return `${slug.slice(0, MAX_SLUG_LENGTH - suffix.length - 1).replace(/-+$/, '')}-${suffix}`
 }
 
-function parseBase64Data(raw: string): { mime?: string; bytes: Uint8Array } | null {
-  try {
-    let base64Part = raw
-    let detectedMime: string | undefined
-    if (raw.startsWith('data:')) {
-      const commaIdx = raw.indexOf(',')
-      if (commaIdx !== -1) {
-        const meta = raw.slice(5, commaIdx)
-        detectedMime = meta.split(';')[0]
-        base64Part = raw.slice(commaIdx + 1)
-      }
+/**
+ * Inserts the entry and returns the slug it got. A taken slug the server chose gets a random suffix; a taken
+ * slug the caller chose is a conflict, and `SlugConflictError` is thrown.
+ */
+async function insertEntry(
+  repository: ContentRepository,
+  ids: IIdGenerator,
+  entry: { seed: Seed; id: string; slug: string; status: string; data: Record<string, unknown> },
+  chosenByCaller: boolean,
+): Promise<string> {
+  for (let attempt = 1, slug = entry.slug; ; attempt++) {
+    try {
+      await repository.create(entry.seed, entry.id, slug, entry.status, entry.data)
+      return slug
+    } catch (error) {
+      if (!(error instanceof SlugConflictError) || chosenByCaller || attempt === MAX_SLUG_ATTEMPTS) throw error
+      slug = withSuffix(entry.slug, ids.uuid().slice(0, 8))
     }
-    const binary = atob(base64Part.trim())
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    return { mime: detectedMime, bytes }
-  } catch {
-    return null
   }
 }
 
-/** Decodes one `{ data, filename, mimeType }`-shaped item; `null` when it carries no readable base64 content. */
-function parseAttachmentObject(obj: Record<string, unknown>, fallbackName: string): ParsedAttachment | null {
-  const rawContent = obj.data || obj.content || obj.base64
-  if (typeof rawContent !== 'string') return null
-  const parsed = parseBase64Data(rawContent)
-  if (!parsed) return null
-  return {
-    filename: String(obj.filename || obj.name || fallbackName),
-    declaredMime: String(obj.mimeType || obj.type || obj.contentType || parsed.mime || 'application/octet-stream'),
-    buffer: parsed.bytes,
-  }
+function isInlineFile(item: unknown): boolean {
+  if (typeof item === 'string') return item.startsWith('data:')
+  const record = asRecord(item)
+  return record !== null && [record.data, record.content, record.base64].some((value) => typeof value === 'string')
 }
 
-/** Upper bound of what `extractAttachments` can decode: every `attachments` item and every inline value of a file field. */
-function countAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): number {
-  const listed = Array.isArray(body.attachments) ? body.attachments.length : 0
-  const inline = seed.branches
+/**
+ * Whether the submission carries file content: an `attachments` value, or a data URL or base64 object in a file
+ * field. This route stores no file (#628), so it refuses the submission instead of accepting it and dropping it.
+ */
+function carriesFileContent(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): boolean {
+  const listed = body.attachments
+  if (listed !== undefined && listed !== null && !(Array.isArray(listed) && listed.length === 0)) return true
+  return seed.branches
     .filter((branch) => branch.type === 'file' && Object.hasOwn(rawData, branch.alias))
     .flatMap((branch) => rawData[branch.alias])
-    .filter((item) => (typeof item === 'string' ? item.startsWith('data:') : item !== null && typeof item === 'object'))
-  return listed + inline.length
+    .some(isInlineFile)
 }
 
-function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): ParsedAttachment[] {
-  const attachments: ParsedAttachment[] = []
-
-  if (Array.isArray(body.attachments)) {
-    for (const item of body.attachments) {
-      if (!item || typeof item !== 'object') continue
-      const attachment = parseAttachmentObject(item as Record<string, unknown>, 'attachment')
-      if (attachment) attachments.push(attachment)
-    }
+/** A step the answer does not depend on: a failure is logged, and neither changes the answer nor skips the next step. */
+async function bestEffort(step: string, run: () => unknown): Promise<void> {
+  try {
+    await run()
+  } catch (error) {
+    console.error(`Public add: ${step} failed:`, error)
   }
-
-  for (const branch of seed.branches) {
-    if (branch.type !== 'file' || !Object.hasOwn(rawData, branch.alias)) continue
-    const value = rawData[branch.alias]
-    const fallbackName = `${branch.alias}-attachment`
-    for (const item of Array.isArray(value) ? value : [value]) {
-      let attachment: ParsedAttachment | null = null
-      if (typeof item === 'string') {
-        if (item.startsWith('data:')) attachment = parseAttachmentObject({ data: item }, fallbackName)
-      } else if (item && typeof item === 'object') {
-        attachment = parseAttachmentObject(item as Record<string, unknown>, fallbackName)
-      }
-      if (attachment) attachments.push(attachment)
-    }
-  }
-
-  return attachments
 }
 
-/** Attachments of one public submission. The body limit of the route bounds their total size. */
-const MAX_PUBLIC_ATTACHMENTS = 5
+function timeTrapReplayedProblem(context: Context<AppEnv>) {
+  return publicProblem(context, {
+    type: 'time-trap-replayed',
+    title: 'Unprocessable Entity',
+    status: 422,
+    detail: 'Time-Trap token has already been used',
+  })
+}
 
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
 
@@ -171,6 +145,9 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     return publicProblem(context, { type: 'invalid-json-body', title: 'Bad Request', status: 400, detail: 'Invalid JSON body' })
   }
 
+  // A honeypot name that the content type declares as a field is that field.
+  const decoys = DECOY_FIELDS.filter((name) => !seed.branches.some((branch) => branch.alias === name))
+
   let rawData = asRecord(body.data)
   if (!rawData && isApiKeyAuthenticated) {
     const nonDataKeys = new Set([
@@ -178,7 +155,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       'status',
       '_timeTrapToken',
       'attachments',
-      ...DECOY_FIELDS,
+      ...decoys,
     ])
     const candidateData: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(body)) {
@@ -192,7 +169,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   }
 
   // Camouflage Honeypot check
-  for (const decoy of DECOY_FIELDS) {
+  for (const decoy of decoys) {
     const inBody = body[decoy]
     const inRaw = rawData && rawData[decoy]
     const val = inBody !== undefined ? inBody : inRaw
@@ -227,27 +204,20 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const idempotencyKey = parseIdempotencyKey(context.req.header('Idempotency-Key'))
   const timeTrapTokenRepo = context.get('timeTrapTokenRepository')
   let tokenHash: string | null = null
-  // A consumed token is only acceptable on an idempotent retry; the stored response decides below.
+  // A consumed token is only acceptable on an idempotent retry; the record held under the key decides below.
   let tokenConsumed = false
   if (timeTrapToken) {
     tokenHash = await sha256hex(timeTrapToken)
     if (timeTrapTokenRepo) {
       tokenConsumed = await timeTrapTokenRepo.isTokenUsed(tokenHash)
-      if (tokenConsumed && !idempotencyKey) {
-        return publicProblem(context, {
-          type: 'time-trap-replayed',
-          title: 'Unprocessable Entity',
-          status: 422,
-          detail: 'Time-Trap token has already been used',
-        })
-      }
+      if (tokenConsumed && !idempotencyKey) return timeTrapReplayedProblem(context)
     }
 
     // A consumed token passed this verification when it was claimed, and its 1h window may have lapsed since.
     if (!tokenConsumed) {
       const secret = context.env.PUBLIC_TIME_TRAP_SECRET
       if (!secret) return timeTrapNotConfiguredProblem(context)
-      const verification = await verifyTimeTrapToken(timeTrapToken, secret, 1.5, 3600)
+      const verification = await verifyTimeTrapToken(timeTrapToken, secret, context.get('clock'), 1.5, 3600)
       if (!verification.valid) {
         return publicProblem(context, {
           type: 'time-trap-violation',
@@ -270,17 +240,15 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     ? body.status
     : defaultStatus
 
+  // A mistyped status must not fall back to a default that may publish. Anonymous callers choose no status.
+  if (isApiKeyAuthenticated && Object.hasOwn(body, 'status') && !isValidContentStatus(body.status)) {
+    return publicProblem(context, { type: 'invalid-status', title: 'Bad Request', status: 400, detail: 'Invalid status. Allowed values are: draft, review, published' })
+  }
+
   // Reject internal and restricted fields on public add
   const disallowedAliases = Object.keys(rawData).filter((alias) => {
     const branch = seed.branches.find((b) => b.alias === alias)
-    if (!branch) return false
-    // Explicit public: false takes absolute precedence
-    if (branch.policies?.public === false) return true
-    // If explicitly marked public: true, allow write
-    if (branch.policies?.public === true) return false
-    // internal and restricted fields can never be written publicly
-    const classification = resolveClassification(branch).classification
-    return classification === 'internal' || classification === 'restricted'
+    return branch ? !isPublicAddWritable(branch) : false
   })
   if (disallowedAliases.length > 0) {
     return publicProblem(context, {
@@ -291,28 +259,13 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     })
   }
 
-  // Counted before decoding, so a refused submission costs no decoding work.
-  if (countAttachments(body, rawData, seed) > MAX_PUBLIC_ATTACHMENTS) {
+  if (carriesFileContent(body, rawData, seed)) {
     return publicProblem(context, {
-      type: 'too-many-attachments',
-      title: 'Payload Too Large',
-      status: 413,
-      detail: `A submission can carry at most ${MAX_PUBLIC_ATTACHMENTS} attachments.`,
+      type: 'attachments-not-supported',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'File uploads are not supported. Send the submission without attachments and without inline file content.',
     })
-  }
-
-  // Magic Bytes file attachment verification
-  const attachments = extractAttachments(body, rawData, seed)
-  for (const att of attachments) {
-    const result = verifyMagicBytes(att.buffer, att.declaredMime)
-    if (!result.valid) {
-      return publicProblem(context, {
-        type: 'invalid-file-signature',
-        title: 'Bad Request',
-        status: 400,
-        detail: result.error || `Invalid file signature for '${att.filename}'.`,
-      })
-    }
   }
 
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
@@ -325,7 +278,18 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   }
   const language = negotiated?.ok ? negotiated.language : undefined
 
-  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: context.get('idGenerator') })
+  // Remembers the ids handed to repeater rows, so the request fingerprint can leave them out.
+  const ids = context.get('idGenerator')
+  const mintedIds = new Set<unknown>()
+  const rowIds = {
+    uuid: () => {
+      const id = ids.uuid()
+      mintedIds.add(id)
+      return id
+    },
+    isValid: (value: unknown): value is string => ids.isValid(value),
+  }
+  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: rowIds })
   if (!sanitized.ok) {
     if (sanitized.status === 422) {
       return publicProblem(context, { type: sanitized.code, title: 'Unprocessable Entity', status: 422, detail: sanitized.message })
@@ -357,54 +321,92 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
   const labels = visibleLabels(seed, displayData)
-  const finalSlug = pickSlug(body, labels) || context.get('idGenerator').uuid().slice(0, 8)
-  // Localized fields echo their stored (merged, compacted) value, not the raw write.
-  const buildResponse = (entry: IdempotentEntry) => {
-    const echoed: Record<string, unknown> = { ...entry, status: statusValue, ...sanitized.data }
-    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
-    return { success: true, ...entry, data: localizePublicEntry(seed, echoed, language), meta: { seed: seedSlug } }
-  }
-
+  const requestedSlug = slugify(cleanStr(body.slug) ?? '')
+  let finalSlug = requestedSlug || deriveEntrySlug(seed, displayData) || ids.uuid().slice(0, 8)
   const repository = context.get('repository')
   const idempotencyRepository = context.get('idempotencyRepository')
 
+  // `data` is the stored entry under the public read rules, so it matches what a following read returns.
+  const buildResponse = async (entry: IdempotentEntry) => {
+    let data: Record<string, unknown> = { ...entry }
+    try {
+      data = toFlatPublicEntry(await repository.findById(seed, entry.id), seed, undefined, language)
+    } catch (error) {
+      // The entry was created: a 500 here would invite the caller to submit a duplicate.
+      console.error('Public add: could not read back the entry:', error)
+    }
+    return { success: true, ...entry, data, meta: { seed: seedSlug } }
+  }
+
+  // What this request still holds while nothing is saved: given back on every such way out.
+  let claimedTokenHash: string | null = null
+  let reservation: { key: string; entryId: string; reservedAt: number } | null = null
+  const abandon = async () => {
+    const token = claimedTokenHash
+    const held = reservation
+    claimedTokenHash = null
+    reservation = null
+    if (token) await bestEffort('releasing the Time-Trap token', () => timeTrapTokenRepo.releaseToken(token))
+    if (held) await bestEffort('releasing the idempotency key', () => idempotencyRepository.release(held.key, held.entryId, held.reservedAt))
+  }
+
   try {
-    const clock = context.get('clock') ?? SystemClock
-    const now = clock.nowSeconds()
+    // Before the key and the token are held: a refused submission leaves both usable.
+    if (!isApiKeyAuthenticated && !(await namesOnlyPublicTargets(seed, sanitized.data, context.get('getSeed'), repository))) {
+      return relationTargetNotFoundProblem(context)
+    }
+
+    const now = context.get('clock').nowSeconds()
     const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
       statusValue,
       slug: Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : null,
-      data: sanitized.data,
+      data: withoutMintedRowIds(sanitized.data, mintedIds),
     }, context.get('privacyService')) : ''
     const idempotencyTtl = Math.max(60, Number.parseInt(context.env.PUBLIC_IDEMPOTENCY_TTL_SECONDS ?? '86400', 10) || 86400)
+    const storeCompleted = (key: string, entry: IdempotentEntry) => bestEffort('storing the idempotency record', () =>
+      idempotencyRepository.store({ key, fingerprint, responseStatus: 201, responseBody: JSON.stringify(entry), expiresAt: now + idempotencyTtl }))
 
+    let id = ids.uuid()
+    // Set when an abandoned reservation is taken over: its request may have saved the entry before it stopped.
+    let resumed = false
+
+    // The key is held before anything is written, so simultaneous requests cannot both create the entry.
     if (idempotencyKey) {
-      const existing = await idempotencyRepository.lookup(idempotencyKey)
-      if (existing && existing.expiresAt >= now) {
-        if (existing.fingerprint !== fingerprint) {
+      const held = await idempotencyRepository.reserve({ key: idempotencyKey, fingerprint, entryId: id, now, expiresAt: now + idempotencyTtl, staleBefore: now - IDEMPOTENCY_STALE_SECONDS })
+      if (!held) {
+        const existing = await idempotencyRepository.lookup(idempotencyKey)
+        if (existing && existing.fingerprint !== fingerprint) {
           return publicProblem(context, { type: 'idempotency-key-conflict', title: 'Conflict', status: 409, detail: 'Idempotency-Key was already used with a different request payload.' })
+        }
+        // No record means its owner released it since: the retry finds the key free.
+        if (!existing || existing.responseStatus === IDEMPOTENCY_IN_PROGRESS_STATUS) {
+          return idempotencyInProgressProblem(context, IDEMPOTENCY_RETRY_AFTER_SECONDS)
         }
         const entry = parseIdempotentEntry(existing.responseBody)
         if (!entry) throw new Error('Unreadable idempotency record')
-        return context.json(buildResponse(entry), 201)
+        return context.json(await buildResponse(entry), 201)
       }
+
+      resumed = held.entryId !== id
+      id = held.entryId
+      // A taken-over reservation is kept if this read fails: releasing it would lose the id the entry may have.
+      if (resumed && await repository.exists(seed, id, { trashed: 'any' })) {
+        const entry = { id, slug: fromTrashedSlug(String((await repository.findById(seed, id, { trashed: 'any' })).slug)) }
+        await storeCompleted(idempotencyKey, entry)
+        return context.json(await buildResponse(entry), 201)
+      }
+      reservation = { key: idempotencyKey, entryId: id, reservedAt: now }
     }
 
     if (tokenConsumed) {
-      return publicProblem(context, {
-        type: 'time-trap-replayed',
-        title: 'Unprocessable Entity',
-        status: 422,
-        detail: 'Time-Trap token has already been used',
-      })
-    }
-
-    const id = context.get('idGenerator').uuid()
-
-    // Atomically claim the single-use Time-Trap token immediately before content
-    // creation, so no concurrent request can observe it as unused in between.
-    if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
+      if (!resumed) {
+        await abandon()
+        return timeTrapReplayedProblem(context)
+      }
+    } else if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
+      // Atomically claim the single-use Time-Trap token immediately before content
+      // creation, so no concurrent request can observe it as unused in between.
       let t0 = now
       const parts = timeTrapToken.split('.')
       if (parts[0]?.startsWith('t0_')) {
@@ -415,104 +417,81 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       }
       const claimed = await timeTrapTokenRepo.claimToken(tokenHash, now, t0 + 3600)
       if (!claimed) {
-        return publicProblem(context, {
-          type: 'time-trap-replayed',
-          title: 'Unprocessable Entity',
-          status: 422,
-          detail: 'Time-Trap token has already been used',
-        })
+        await abandon()
+        return timeTrapReplayedProblem(context)
       }
+      claimedTokenHash = tokenHash
     }
 
     try {
-      await repository.create(seed, id, finalSlug, statusValue, privacyData)
+      finalSlug = await insertEntry(repository, ids, { seed, id, slug: finalSlug, status: statusValue, data: privacyData }, requestedSlug !== '')
     } catch (error) {
-      if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
-        await timeTrapTokenRepo.releaseToken(tokenHash)
-      }
-      if (error instanceof UniqueConflictError) {
-        return publicProblem(context, uniqueConflictProblem(error.field))
-      }
-      if (error instanceof SlugConflictError) {
-        return publicProblem(context, { type: 'slug-conflict', title: 'Conflict', status: 409, detail: `An entry with slug '${finalSlug}' already exists for content type '${seedSlug}'.` })
-      }
-      throw error
-    }
-
-    const responseBody = buildResponse({ id, slug: finalSlug })
-    if (idempotencyKey) {
-      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
-    }
-
-    const title = String(labels.title || labels.name || finalSlug)
-    context.get('notificationService').notify({
-      title: `${seed.label}: New entry`,
-      message: `A new entry ("${title}") has been added via the public API.`,
-      type: 'success',
-      seedSlug,
-    })
-
-    context.get('activityLogger').log({
-      action: 'create',
-      entityType: 'content',
-      entityId: id,
-      entitySlug: finalSlug,
-      details: { title },
-      actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
-    })
-
-    // Background antivirus check: it only raises alerts, nothing is quarantined (#628).
-    if (attachments.length > 0) {
-      const av = context.get('antivirusProvider')
-      if (av) {
-        for (const att of attachments) {
-          context.get('scheduler').waitUntil((async () => {
-            let scanResult: AntivirusScanResult
-            try {
-              scanResult = await av.scan(att.buffer, att.filename)
-            } catch (err) {
-              console.error(`Antivirus scan failed for attachment ${att.filename}:`, err)
-              scanResult = { status: 'error', provider: av.name, details: 'The scan failed' }
-            }
-
-            switch (scanResult.status) {
-              case 'clean':
-              case 'skipped':
-                return
-              case 'infected':
-                context.get('notificationService').notify({
-                  title: 'Security Alert: Infected file detected',
-                  message: `Attachment '${att.filename}' submitted to seed '${seedSlug}' was infected (${scanResult.details || scanResult.threatName || 'malware detected'}).`,
-                  type: 'error',
-                  seedSlug,
-                })
-                return
-              case 'unknown':
-              case 'error':
-              default:
-                // No filename: notifications can leave the account through QStash.
-                context.get('notificationService').notify({
-                  title: 'Attachment not verified',
-                  message: `An attachment of entry '${finalSlug}' in seed '${seedSlug}' was not checked for malware (${scanResult.details || scanResult.status}). Treat it as untrusted.`,
-                  type: 'warning',
-                  seedSlug,
-                })
-            }
-          })())
-        }
-      }
-    }
-
-    context.get('scheduler').waitUntil(
-      context.get('automationRunner').run({
-        seedSlug,
-        event: 'create',
-        entry: { id, slug: finalSlug, status: statusValue, ...sanitized.data },
+      // `create` also runs the after-create hooks: one that throws leaves the entry saved.
+      const saved = await repository.findById(seed, id, { trashed: 'any' }).catch((readError: unknown) => {
+        // The entry may be there: the key stays held, so a later retry finds it under the same id.
+        if (!(readError instanceof EntryNotFoundError)) reservation = null
+        return null
       })
-    )
+      if (!saved) {
+        await abandon()
+        if (error instanceof UniqueConflictError) {
+          return publicProblem(context, uniqueConflictProblem(error.field))
+        }
+        if (error instanceof SlugConflictError) {
+          return publicProblem(context, { type: 'slug-conflict', title: 'Conflict', status: 409, detail: `An entry with slug '${finalSlug}' already exists for content type '${seedSlug}'.` })
+        }
+        const fkResponse = fkProblemOrNull(context, error, 'POST')
+        if (fkResponse) return fkResponse
+        throw error
+      }
+      // The stored slug may carry a suffix that `insertEntry` could not return.
+      finalSlug = fromTrashedSlug(String(saved.slug))
+      console.error('Public add: a step failed after the entry was saved:', error)
+      // The request whose reservation was taken over saved it first: it is not saved again nor announced twice.
+      if (resumed && idempotencyKey) {
+        await storeCompleted(idempotencyKey, { id, slug: finalSlug })
+        return context.json(await buildResponse({ id, slug: finalSlug }), 201)
+      }
+    }
+    claimedTokenHash = null
+    reservation = null
+
+    if (idempotencyKey) await storeCompleted(idempotencyKey, { id, slug: finalSlug })
+    const responseBody = await buildResponse({ id, slug: finalSlug })
+
+    // A title that is an object may have no string form, so the slug stands in for it.
+    const label = labels.title || labels.name
+    const title = String((typeof label !== 'object' && label) || finalSlug)
+    await bestEffort('the notification', () =>
+      context.get('notificationService').notify({
+        title: `${seed.label}: New entry`,
+        message: `A new entry ("${title}") has been added via the public API.`,
+        type: 'success',
+        seedSlug,
+      }))
+
+    await bestEffort('the activity log', () =>
+      context.get('activityLogger').log({
+        action: 'create',
+        entityType: 'content',
+        entityId: id,
+        entitySlug: finalSlug,
+        details: { title },
+        actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
+      }))
+
+    await bestEffort('the automations', () =>
+      context.get('scheduler').waitUntil(
+        context.get('automationRunner').run({
+          seedSlug,
+          event: 'create',
+          entry: { id, slug: finalSlug, status: statusValue, ...sanitized.data },
+        })
+      ))
 
     return context.json(responseBody, 201)
   } catch (error) {
+    await abandon()
     console.error('Public add error:', error)
     return publicProblem(context, { type: 'internal-server-error', title: 'Internal Server Error', status: 500, detail: internalErrorDetail(context.env, error) })
   }

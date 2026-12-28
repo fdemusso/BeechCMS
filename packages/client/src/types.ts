@@ -98,11 +98,41 @@ export type FieldFilter =
 /** Columns every seed has: filterable even when a hand-written row type omits them. */
 export type SystemField = 'id' | 'slug' | 'status' | 'created_at' | 'updated_at'
 
+/** Properties `beech types generate` adds to a row only to carry types: they are not stored fields. */
+type TypeOnlyKey = '_includes' | '_input'
+
+/** Keys of the row that are stored fields. */
+export type RowField<TRow> = Exclude<Extract<keyof TRow, string>, TypeOnlyKey>
+
+/**
+ * Relation names `.include()` accepts: those listed by a generated row type. Any name when the row is untyped
+ * or hand-written.
+ */
+export type IncludableRelation<TRow> = string extends keyof TRow
+  ? string
+  : '_includes' extends keyof TRow
+    ? Extract<keyof NonNullable<TRow['_includes' & keyof TRow]>, string>
+    : string
+
+/** What `create()` takes: the create input of a generated row type, else any part of the row. */
+export type CreateInput<TRow> = string extends keyof TRow
+  ? Partial<TRow>
+  : '_input' extends keyof TRow
+    ? NonNullable<TRow['_input' & keyof TRow]> extends { create: infer TCreate } ? TCreate : Partial<TRow>
+    : Partial<TRow>
+
+/** What `update()` takes: the update input of a generated row type, else any part of the row. */
+export type UpdateInput<TRow> = string extends keyof TRow
+  ? Partial<TRow>
+  : '_input' extends keyof TRow
+    ? NonNullable<TRow['_input' & keyof TRow]> extends { update: infer TUpdate } ? TUpdate : Partial<TRow>
+    : Partial<TRow>
+
 /**
  * Field names `.where()` accepts: the keys of the row type plus the system columns. Any name when the row is
  * `unknown`, which is what a client created without a registry type returns.
  */
-export type FilterableField<TRow> = unknown extends TRow ? string : Extract<keyof TRow, string> | SystemField
+export type FilterableField<TRow> = unknown extends TRow ? string : RowField<TRow> | SystemField
 
 /** The `.where()` argument typed by the row: one comparator for each known field. */
 export type WhereFilter<TRow> = { [K in FilterableField<TRow>]?: FieldFilter }
@@ -125,11 +155,11 @@ export interface RelationSubquery {
 }
 
 export interface ListQuery<TRow> {
-  filter?: { [K in keyof TRow]?: FieldFilter } & Record<string, FieldFilter>
+  filter?: { [K in RowField<TRow>]?: FieldFilter } & Record<string, FieldFilter>
   logic?: 'AND' | 'OR'
-  sort?: Partial<Record<keyof TRow & string, 'asc' | 'desc'>>
+  sort?: Partial<Record<RowField<TRow>, 'asc' | 'desc'>>
   search?: string
-  fields?: (keyof TRow & string)[]
+  fields?: RowField<TRow>[]
   include?: string[]
   /** Relation alias → subquery. Encoded into the `filter` parameter as a nested `in` value. */
   relationFilters?: Record<string, RelationSubquery>
@@ -171,18 +201,18 @@ export interface FluentQuery<TRow> {
   where<TFilter extends Record<string, FieldFilter>>(
     filter: WhereArgument<TRow, TFilter>,
   ): this
-  include(relations: string[]): this
-  select(fields: Extract<keyof TRow, string>[]): this
+  include(relations: IncludableRelation<TRow>[]): this
+  select(fields: RowField<TRow>[]): this
   /**
    * Filters the collection through a declared relation: keeps entries whose `alias` relation
    * points at any entry of the target seed matching `subquery`. Depth 1; the server refuses a
    * relation that `?include=` could not traverse, and refuses an over-broad subquery with 400.
    */
-  whereRelation(alias: Extract<keyof TRow, string>, subquery: RelationSubquery): this
+  whereRelation(alias: RowField<TRow>, subquery: RelationSubquery): this
   /** Combines every `where()`/`whereRelation()` condition with AND (default) or OR. */
   logic(operator: 'AND' | 'OR'): this
   /** Sorts on one column. The Public API honours a single sort key; a later call replaces the earlier one. */
-  orderBy(field: Extract<keyof TRow, string>, direction?: 'asc' | 'desc'): this
+  orderBy(field: RowField<TRow>, direction?: 'asc' | 'desc'): this
   /** Full-text keyword search across the seed's searchable branches. */
   search(term: string): this
   /** Page size. A value above 100 is capped to 100, the Public API maximum: use `listAll()` to read more. */
@@ -231,7 +261,7 @@ export interface ServerContentResource<TRow> {
 /** Server Client Interface. */
 export interface BeechServerClient<TRegistry = SeedRegistryTypes> {
   collection<K extends keyof TRegistry & string>(seed: K): FluentQuery<TRegistry[K]> & {
-    create(input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
-    update(id: string, input: Partial<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
+    create(input: CreateInput<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
+    update(id: string, input: UpdateInput<TRegistry[K]>, options?: RequestOptions): Promise<BeechResult<TRegistry[K]>>
   }
 }

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import * as p from '@clack/prompts'
 import pc from 'picocolors'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { CliError, exitWithError } from '../lib/d1-context.js'
+import { applyRemoteMigrations, listPendingRemoteMigrations } from '../lib/remote-migrations.js'
 import { issueSetupToken, readDeployEnvironment, setupTokenCommand, setupWizardUrl } from '../lib/setup-token.js'
-import { findWranglerConfig } from '../lib/wrangler.js'
+import { findWranglerConfig, readWranglerConfig } from '../lib/wrangler.js'
 
 export interface DeployOptions {
   skipCheck?: boolean
@@ -16,12 +18,7 @@ export interface DeployOptions {
 function readWorkerName(configPath: string | null): string | null {
   if (!configPath) return null
   try {
-    const raw = readFileSync(configPath, 'utf-8')
-    const stripped = raw
-      .replace(/\/\/[^\n]*/g, '')
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-    const parsed = JSON.parse(stripped)
-    return (parsed?.name as string) ?? null
+    return readWranglerConfig(configPath).name ?? null
   } catch {
     return null
   }
@@ -97,6 +94,45 @@ async function prepareFirstSetup(origin: string | null): Promise<void> {
   console.log(`  ${setupWizardUrl(origin, token)}\n`)
 }
 
+/**
+ * Brings the remote database to the schema of the code about to be deployed. Exits instead of returning when it
+ * cannot: new code on an old schema fails at the first request.
+ */
+async function migrateRemoteDatabase(): Promise<void> {
+  const environment = readDeployEnvironment()
+  let pending: string[]
+  try {
+    pending = listPendingRemoteMigrations(environment)
+  } catch (error) {
+    return exitWithError(error)
+  }
+  if (pending.length === 0) {
+    console.log(pc.green('  ✓ The remote database is up to date\n'))
+    return
+  }
+
+  console.log(pc.yellow(`  ${pending.length} pending on the remote database:`))
+  for (const name of pending) console.log(`    ${name}`)
+  console.log('')
+
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    return exitWithError(new CliError(
+      'Nothing was deployed: the remote database has pending migrations, and there is no terminal to confirm them in.',
+      `Apply them first: npx wrangler d1 migrations apply DB --remote${environment ? ` --env ${environment}` : ''}`,
+    ))
+  }
+
+  const confirmed = await p.confirm({ message: 'Apply them to the remote database, then deploy?', initialValue: false })
+  if (confirmed !== true) return exitWithError(new CliError('Nothing was applied and nothing was deployed.'))
+  if (!applyRemoteMigrations(environment)) {
+    return exitWithError(new CliError(
+      'A migration failed, so nothing was deployed.',
+      'The migrations before it stay applied. Fix the cause in the output above, then run `npx beech deploy` again.',
+    ))
+  }
+  console.log(pc.green('\n  ✓ Migrations applied\n'))
+}
+
 async function checkAdmin(url: string): Promise<{ ok: boolean; status: number | null }> {
   try {
     const res = await fetch(`${url}/admin`, {
@@ -113,9 +149,13 @@ async function checkAdmin(url: string): Promise<{ ok: boolean; status: number | 
 export async function deploy(args: DeployOptions): Promise<void> {
   console.log(pc.cyan('\n  beech deploy\n'))
 
-  // Step 1: wrangler deploy via npm run deploy.
+  // Step 1: the schema first, so that no request meets new code on old tables.
+  console.log(pc.dim('  [1/3] Checking the migrations of the remote database…\n'))
+  await migrateRemoteDatabase()
+
+  // Step 2: wrangler deploy via npm run deploy.
   // stdout captured to extract the deployed URL; stderr stays on the terminal for live progress.
-  console.log(pc.dim('  [1/2] Deploying Worker…\n'))
+  console.log(pc.dim('  [2/3] Deploying Worker…\n'))
   const deployResult = spawnSync('npm', ['run', 'deploy'], {
     stdio: ['inherit', 'pipe', 'inherit'],
     encoding: 'utf-8',
@@ -139,10 +179,10 @@ export async function deploy(args: DeployOptions): Promise<void> {
 
   await prepareFirstSetup(extractTriggerOrigin(deployStdout))
 
-  // Step 2: check /admin reachability.
+  // Step 3: check /admin reachability.
   // Use URL extracted from deploy output; fall back to worker name from wrangler.jsonc.
   if (args.skipCheck) {
-    console.log(pc.dim('\n  [2/2] Skipping admin check (--skip-check)\n'))
+    console.log(pc.dim('\n  [3/3] Skipping admin check (--skip-check)\n'))
     return
   }
 
@@ -154,12 +194,12 @@ export async function deploy(args: DeployOptions): Promise<void> {
   })()
 
   if (!adminBase) {
-    console.log(pc.dim('\n  [2/2] Could not determine worker URL — skipping admin check\n'))
+    console.log(pc.dim('\n  [3/3] Could not determine worker URL — skipping admin check\n'))
     console.log(pc.dim('  The deployed URL is printed by wrangler above. Open <url>/admin to verify.\n'))
     return
   }
 
-  console.log(pc.dim(`\n  [2/2] Checking ${adminBase}/admin…\n`))
+  console.log(pc.dim(`\n  [3/3] Checking ${adminBase}/admin…\n`))
   const { ok, status } = await checkAdmin(adminBase)
 
   if (ok) {
@@ -167,7 +207,7 @@ export async function deploy(args: DeployOptions): Promise<void> {
   } else {
     const statusStr = status != null ? ` (HTTP ${status})` : ''
     console.log(pc.yellow(`  ⚠ Admin returned an error${statusStr} at: ${adminBase}/admin\n`))
-    console.log(pc.dim('  The database may not be fully initialized.'))
-    console.log(pc.cyan('  → Run: npx wrangler d1 migrations apply <your-db> --remote\n'))
+    console.log(pc.dim('  The Worker is deployed but does not answer as expected.'))
+    console.log(pc.cyan('  → Run: npx wrangler tail   # then open the address again\n'))
   }
 }

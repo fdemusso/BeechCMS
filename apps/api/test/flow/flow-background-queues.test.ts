@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createBeechApp } from '../../src/factory'
 import { dispatchQueueBatch } from '../../src/shared/jobs/queue-consumer'
 import type { JobHandler, JobRegistry, QueueMessage } from '@beechcms/core'
+import { CollectingExecutionContext } from '@beechcms/testing'
 import { StaticContentRepository } from '../mocks/static-content.repository'
 import { StaticIdempotencyRepository } from '../mocks/static-idempotency.repository'
 import { D1TestDatabase } from '../helpers/d1-test-database'
@@ -30,10 +31,6 @@ function makeMessage(body: QueueMessage, overrides: Partial<{ ack: () => void; r
 
 function makeBatch(messages: ReturnType<typeof makeMessage>[]): MessageBatch<QueueMessage> {
   return { queue: 'beech-jobs', messages } as unknown as MessageBatch<QueueMessage>
-}
-
-function makeExecutionContext(): ExecutionContext {
-  return { waitUntil: vi.fn(), passThroughOnException: vi.fn() } as unknown as ExecutionContext
 }
 
 // ---------------------------------------------------------------------------
@@ -96,7 +93,8 @@ describe('Flow: Background Queues — enqueue from custom route', () => {
 
 describe('Flow: Background Queues — dispatchQueueBatch', () => {
   const baseEnv = { ...TEST_ENV, DB: undefined as any }
-  const ctx = makeExecutionContext()
+  // The consumer never touches it; the cast covers the runtime-only members of the Workers type.
+  const ctx = new CollectingExecutionContext() as unknown as ExecutionContext
 
   it('acks message and calls handler on success', async () => {
     const handler = vi.fn().mockResolvedValue(undefined)

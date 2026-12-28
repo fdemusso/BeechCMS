@@ -10,4 +10,4 @@
 
 Allowed charset for a seed slug identifier.
 Must consist solely of lowercase ASCII letters, digits, and underscores.
-Exported so route handlers and validation functions reuse the exact same guard.
+Shared by seed validation and by the DDL generators, which write slugs into SQL as they are.

@@ -14,6 +14,14 @@
 
 ***
 
+### concealed\_access
+
+> **concealed\_access**: `boolean`
+
+Whoever saved it last could manage content types, so it may read hidden and masked fields.
+
+***
+
 ### created\_at
 
 > **created\_at**: `number`

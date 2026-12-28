@@ -16,9 +16,11 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync } from 'node:fs'
+import { createHmac } from 'node:crypto'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TOTP_PERIOD_SECONDS, totpCode, totpStepAt } from './lib/totp-code.js'
 
 const K6_DIR = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(K6_DIR, '../..')
@@ -30,11 +32,19 @@ let PORT = DEFAULT_PORT
 const ADMIN = { email: 'perf-admin@beech.local', password: 'Perf-Admin-Passw0rd!' }
 const SECRET_KEY = 'beech_sk_dev'
 const PUBLISHABLE_KEY = 'beech_pk_dev'
+/** Throwaway key that encrypts the TOTP secrets of the perf accounts. */
+const MFA_KEY = '0123456789abcdef'.repeat(4)
 const AUTHORS = 50
 const ROWS_BY_PROFILE = { smoke: 100, load: 1000, stress: 5000 }
+const MFA_PASSWORD = 'Perf-Mfa-Passw0rd!'
+/** Accounts with TOTP for `08_mfa_login.js`: it gives each VU 30, so a VU never outruns the 30 s code step. */
+const MFA_USERS_BY_PROFILE = { smoke: 30, load: 180, stress: 360 }
+/** Read by the scenarios (tests/k6/lib/mfa-users.js); holds the TOTP secrets, wiped with the database. */
+const MFA_USERS_FILE = join(PERSIST_DIR, 'mfa-users.json')
 
 /**
  * `needsLimiters`: the scenario asserts on 429s, so the Worker must start with the limiters on.
+ * `mfaUsers`: how many accounts with TOTP enabled the scenario needs, by profile.
  * `last`: leaves the Worker busy (queued writes), which inflates whatever runs next in the same session.
  */
 const SCENARIOS = [
@@ -42,10 +52,11 @@ const SCENARIOS = [
   { file: '02_public_read.js', aliases: ['read', 'public-read', '02'] },
   { file: '03_auth_cpu.js', aliases: ['auth', 'auth-cpu', '03'] },
   { file: '04_write_contention.js', aliases: ['write', 'writes', 'write-contention', '04'], last: true },
-  { file: '05_rate_limit.js', aliases: ['rate', 'rate-limit', '05'], needsLimiters: true },
+  { file: '05_rate_limit.js', aliases: ['rate', 'rate-limit', '05'], needsLimiters: true, mfaUsers: () => 1 },
   { file: '06_spa_assets.js', aliases: ['spa', 'assets', '06'] },
   // Breakpoint run: minutes long and heavy on requests, so `all` leaves it out.
   { file: '07_read_capacity.js', aliases: ['capacity', 'breakpoint', '07'], optIn: true },
+  { file: '08_mfa_login.js', aliases: ['mfa', 'mfa-login', '08'], mfaUsers: (profile) => MFA_USERS_BY_PROFILE[profile] },
 ]
 
 function parseArgs(argv) {
@@ -114,6 +125,7 @@ function startWorker({ limiters }) {
     APP_URL: `http://localhost:${PORT}`,
     MEDIA_BASE_URL: `http://localhost:${PORT}`,
     DISABLE_RATE_LIMITS: limiters ? 'false' : 'true',
+    MFA_ENCRYPTION_KEY: MFA_KEY,
   }
   const varArgs = Object.entries(vars).flatMap(([key, value]) => ['--var', `${key}:${value}`])
   const args = ['--filter', '@beechcms/api', 'exec', 'wrangler', 'dev', '--port', String(PORT), '--ip', '0.0.0.0', '--persist-to', PERSIST_DIR, ...varArgs]
@@ -229,7 +241,7 @@ async function provision(base, rows) {
     const res = await fetch(`${base}/api/v1/public/perfauthors?limit=100&fields=id`, { headers: { 'X-API-Key': PUBLISHABLE_KEY } })
     const authorIds = (await res.json()).data.map((a) => a.id)
     await addPosts(base, existing, rows, authorIds)
-    return
+    return existing
   }
 
   console.log(`[perf] provisioning admin, 2 seeds, ${AUTHORS} authors and ${rows} published rows`)
@@ -255,6 +267,7 @@ async function provision(base, rows) {
   })
 
   await addPosts(base, token, rows, authorIds)
+  return token
 }
 
 async function addPosts(base, token, rows, authorIds) {
@@ -272,6 +285,48 @@ async function addPosts(base, token, rows, authorIds) {
       },
     })
   })
+}
+
+const hmacSha1Hex = (key, data) => createHmac('sha1', Buffer.from(key)).update(Buffer.from(data)).digest('hex')
+
+/**
+ * The code of the previous step, which the API still accepts: enrolment records the step it was confirmed
+ * with and refuses it from then on, so this leaves the current one free for the scenario's first login.
+ */
+async function enrolmentCode(secret) {
+  const secondsLeft = TOTP_PERIOD_SECONDS - ((Date.now() / 1000) % TOTP_PERIOD_SECONDS)
+  // Too close to the boundary the API could receive it one step later, where it is out of the drift window.
+  if (secondsLeft < 5) await new Promise((r) => setTimeout(r, secondsLeft * 1000 + 100))
+  return totpCode(hmacSha1Hex, secret, totpStepAt(Date.now() / 1000) - 1)
+}
+
+/** Creates `count` accounts and enrols each in TOTP the way a user does: sign in, confirm the password, confirm a code. */
+async function provisionMfaUsers(base, adminToken, count) {
+  console.log(`[perf] enrolling ${count} accounts in TOTP`)
+  const batch = Date.now().toString(36)
+  const users = new Array(count)
+  await pool(count, 8, async (i) => {
+    const credentials = { email: `perf-mfa-${batch}-${i}@beech.local`, password: MFA_PASSWORD }
+    await call(base, 'POST', '/api/rbac/users', { token: adminToken, body: credentials })
+    const { token } = await call(base, 'POST', '/auth/login', { body: credentials })
+    await call(base, 'POST', '/api/settings/reauth', { token, body: { password: MFA_PASSWORD } })
+    const { secret } = await call(base, 'POST', '/api/settings/mfa/enrolment', { token })
+    await call(base, 'POST', '/api/settings/mfa/enrolment/confirm', { token, body: { code: await enrolmentCode(secret) } })
+    users[i] = { ...credentials, secret }
+  })
+  mkdirSync(PERSIST_DIR, { recursive: true })
+  writeFileSync(MFA_USERS_FILE, JSON.stringify(users))
+}
+
+/** The accounts the largest scenario of the list needs; 0 when none of them signs in with TOTP. */
+function mfaUsersNeeded(list, profile) {
+  return Math.max(0, ...list.map((s) => s.mfaUsers?.(profile) ?? 0))
+}
+
+async function provisionFor(base, list, rows, profile) {
+  const adminToken = await provision(base, rows)
+  const count = mfaUsersNeeded(list, profile)
+  if (count > 0) await provisionMfaUsers(base, adminToken, count)
 }
 
 // ── k6 ──────────────────────────────────────────────────────────────────────────────────────
@@ -319,7 +374,10 @@ PORT = opts.port
 
 if (opts.target) {
   // A fresh deployed Worker (tests/k6/cloud.mjs up) has an empty database; seed it over HTTP like the local run does.
-  if (opts.provision) await provision(opts.target.replace(/\/$/, ''), opts.rows)
+  if (opts.provision) await provisionFor(opts.target.replace(/\/$/, ''), scenarios, opts.rows, opts.profile)
+  else if (mfaUsersNeeded(scenarios, opts.profile) > 0 && !existsSync(MFA_USERS_FILE)) {
+    fail('this scenario signs in with TOTP and no enrolled accounts are on disk: add --provision')
+  }
   let exitCode = 0
   for (const scenario of scenarios) exitCode ||= runK6(scenario, opts.target, opts.profile)
   process.exit(exitCode)
@@ -345,7 +403,7 @@ try {
     console.log(`[perf] starting Worker on :${PORT} (rate limiters ${session.limiters ? 'ON' : 'OFF'})`)
     worker = startWorker({ limiters: session.limiters })
     await waitForWorker(base, worker)
-    await provision(base, session.limiters ? Math.min(opts.rows, 100) : opts.rows)
+    await provisionFor(base, session.list, session.limiters ? Math.min(opts.rows, 100) : opts.rows, opts.profile)
 
     for (const scenario of session.list) {
       console.log(`\n[perf] ${scenario.file} — profile ${opts.profile}\n`)

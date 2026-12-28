@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
@@ -44,7 +44,9 @@ test('matchWorkspace routes packages/search-client, packages/api-client, evals, 
   assert.equal(tiers.matchWorkspace('packages/api-client/src/client.ts')?.name, 'packages/api-client')
   assert.equal(tiers.matchWorkspace('evals/src/tasks.ts')?.name, 'evals')
   assert.equal(tiers.matchWorkspace('scripts/dev-cli/commands/test.ts')?.name, 'scripts/dev-cli')
-  assert.equal(tiers.matchWorkspace('packages/testing/src/harness.ts'), null)
+  assert.equal(tiers.matchWorkspace('packages/testing/src/harness.ts')?.name, 'packages/testing')
+  const names = WORKSPACES.map((ws) => ws.name)
+  assert.ok(names.indexOf('packages/testing') > names.indexOf('apps/api'))
   assert.equal(tiers.isSharedHarnessFile('packages/testing/src/harness.ts'), true)
   assert.equal(tiers.isNodeTestScriptFile('scripts/lib/test-tiers.mjs'), true)
   assert.equal(tiers.isNodeTestScriptFile('scripts/test-coverage-diff.mjs'), true)
@@ -91,16 +93,9 @@ test('test-coverage-diff exits non-zero when a changed source file falls outside
       'scripts/lib/test-resources.mjs',
       'scripts/lib/cpu-slot.mjs',
       'scripts/lib/changed-line-coverage.mjs',
+      'scripts/lib/diff-gate.mjs',
     ]) {
-      const content = execFileSync('git', ['show', `HEAD:${file}`], { cwd: ROOT, encoding: 'utf8' })
-      writeFileSync(join(sandbox, file), content)
-    }
-
-    // Overwrite sandbox scripts with the working-tree scripts under test when present.
-    for (const file of ['scripts/test-coverage-diff.mjs', 'scripts/lib/test-tiers.mjs']) {
-      if (existsSync(join(ROOT, file))) {
-        writeFileSync(join(sandbox, file), readFileSync(join(ROOT, file), 'utf8'))
-      }
+      writeFileSync(join(sandbox, file), readFileSync(join(ROOT, file), 'utf8'))
     }
 
     execFileSync('git', ['init', '-b', 'devs'], { cwd: sandbox, stdio: 'ignore' })

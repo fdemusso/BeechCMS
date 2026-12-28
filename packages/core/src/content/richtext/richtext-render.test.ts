@@ -36,6 +36,20 @@ describe('Richtext Render', () => {
       expect(renderRichText(null)).toBe('')
     })
 
+    it.each([
+      ['decorative', { alt: '', decorative: true }, ' alt=""'],
+      ['decorative with a leftover text', { alt: 'Old', decorative: true }, ' alt=""'],
+      ['described', { alt: 'A tree', decorative: false }, ' alt="A tree"'],
+      ['saved with an empty text nobody chose', { alt: '' }, ''],
+      ['without a text', { alt: null }, ''],
+    ])('an image %s renders its alt accordingly', (_case, attrs, alt) => {
+      const doc = { type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.com/a.png', ...attrs } }] }
+
+      const html = renderRichText(doc)
+
+      expect(html).toBe(`<img src="https://example.com/a.png"${alt}>`)
+    })
+
     it('drops legacy HTML strings to empty', () => {
       expect(renderRichText('<div>Legacy</div>')).toBe('')
     })

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { SystemClock, type IClock } from '../common/clock.js'
+import type { IClock } from '../common/clock.js'
+
+/** The one written form of a signature. A token is marked used by its text, so no other spelling may verify. */
+const SIGNATURE_PATTERN = /^[0-9a-f]{64}$/
 
 async function getHmacKey(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey(
@@ -15,8 +18,8 @@ async function getHmacKey(secret: string): Promise<CryptoKey> {
 
 export async function generateTimeTrapToken(
   secret: string,
-  timestampSeconds?: number,
-  clock: IClock = SystemClock
+  clock: IClock,
+  timestampSeconds?: number
 ): Promise<string> {
   const t0 = timestampSeconds ?? clock.nowSeconds()
   const payload = `t0_${t0}`
@@ -29,9 +32,9 @@ export async function generateTimeTrapToken(
 export async function verifyTimeTrapToken(
   token: string,
   secret: string,
+  clock: IClock,
   minDeltaSeconds: number = 1.5,
-  maxAgeSeconds: number = 3600,
-  clock: IClock = SystemClock
+  maxAgeSeconds: number = 3600
 ): Promise<{ valid: boolean; reason?: string; elapsedSeconds?: number }> {
   if (!token || typeof token !== 'string') {
     return { valid: false, reason: 'Missing or invalid token format' }
@@ -50,13 +53,12 @@ export async function verifyTimeTrapToken(
     return { valid: false, reason: 'Invalid timestamp value' }
   }
 
-  const hexMatches = sigHex.match(/.{1,2}/g)
-  if (!hexMatches || hexMatches.length !== 32) {
+  if (!SIGNATURE_PATTERN.test(sigHex)) {
     return { valid: false, reason: 'Invalid signature encoding' }
   }
 
   const key = await getHmacKey(secret)
-  const sigBytes = new Uint8Array(hexMatches.map(byte => parseInt(byte, 16)))
+  const sigBytes = Uint8Array.from({ length: 32 }, (_, i) => Number.parseInt(sigHex.slice(i * 2, i * 2 + 2), 16))
   const isValidSig = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(payload))
   if (!isValidSig) {
     return { valid: false, reason: 'Cryptographic signature mismatch' }

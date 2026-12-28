@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
-import { resolvePolicies, resolveClassification, normalizeClassification, verifyHashField, filterEntryForActor } from './policies.js'
+import { resolvePolicies, resolveClassification, normalizeClassification, verifyHashField, filterEntryForActor, holdsMaskPlaceholder, MASK_PLACEHOLDER } from './policies.js'
 import type { Branch, Seed } from '../types.js'
 
 
@@ -363,5 +363,25 @@ describe('filterEntryForActor', () => {
 
     expect(filterEntryForActor(data, seed, { type: 'public' })).not.toHaveProperty('bio')
     expect(filterEntryForActor(data, seed, { type: 'authenticated' }).bio).toBe('private')
+  })
+})
+
+describe('holdsMaskPlaceholder', () => {
+  it('finds the placeholder in a string, a locale dictionary and a document', () => {
+    const values = [
+      `abc${MASK_PLACEHOLDER}`,
+      { it: 'testo', en: MASK_PLACEHOLDER },
+      { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: MASK_PLACEHOLDER }] }] },
+    ]
+
+    const found = values.map(holdsMaskPlaceholder)
+
+    expect(found).toEqual([true, true, true])
+  })
+
+  it('lets other values through, a few bullets included', () => {
+    const found = [null, 0, '• item', { en: 'text' }, []].map(holdsMaskPlaceholder)
+
+    expect(found).toEqual([false, false, false, false, false])
   })
 })

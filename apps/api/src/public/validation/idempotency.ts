@@ -5,6 +5,12 @@
 import { canonicalStringify, resolveClassification, sha256hex } from '@beechcms/core'
 import type { IPrivacyService, Seed } from '@beechcms/core'
 
+/** Age after which an unfinished reservation counts as abandoned and the same request may take it over. */
+export const IDEMPOTENCY_STALE_SECONDS = 60
+
+/** `Retry-After` of a request that finds the first one still unfinished. */
+export const IDEMPOTENCY_RETRY_AFTER_SECONDS = 1
+
 export function parseIdempotencyKey(rawValue: string | undefined): string | null {
   if (!rawValue) return null
   const key = rawValue.trim()
@@ -17,6 +23,16 @@ type FingerprintInput = {
   statusValue: unknown
   slug: string | null
   data: Record<string, unknown>
+}
+
+/** `data` without the repeater row ids minted for this attempt, which a retry of the same request cannot repeat. */
+export function withoutMintedRowIds(data: Record<string, unknown>, minted: ReadonlySet<unknown>): Record<string, unknown> {
+  const strip = (row: unknown): unknown => {
+    if (row === null || typeof row !== 'object' || !minted.has((row as Record<string, unknown>)._id)) return row
+    const { _id, ...fields } = row as Record<string, unknown>
+    return fields
+  }
+  return Object.fromEntries(Object.entries(data).map(([alias, value]) => [alias, Array.isArray(value) ? value.map(strip) : value]))
 }
 
 // Keys are sorted at every depth: JSON branches keep the client's member order through sanitizing,

@@ -19,7 +19,7 @@ a resolved promise means success.
 
 ### enqueue()
 
-> **enqueue**&lt;`T`&gt;(`name`, `payload`): `Promise`&lt;`boolean`&gt;
+> **enqueue**&lt;`T`&gt;(`name`, `payload`, `options?`): `Promise`&lt;`boolean`&gt;
 
 #### Type Parameters
 
@@ -36,6 +36,10 @@ a resolved promise means success.
 ##### payload
 
 `T`
+
+##### options?
+
+[`EnqueueOptions`](EnqueueOptions.md)
 
 #### Returns
 

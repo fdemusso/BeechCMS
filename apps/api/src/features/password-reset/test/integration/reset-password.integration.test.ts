@@ -12,9 +12,9 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import bcrypt from 'bcryptjs'
-import { createExecutionContext, env } from 'cloudflare:test'
+import { env } from 'cloudflare:test'
 import { PASSWORD_ATTEMPT_LIMIT, sha256hex } from '@beechcms/core'
-import { CANONICAL_USERS, createTestHarness, seedActiveMfaEnrolment, testTotpCode, type TestHarness } from '@beechcms/testing'
+import { CANONICAL_USERS, CollectingExecutionContext, createTestHarness, seedActiveMfaEnrolment, testTotpCode, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 
@@ -29,7 +29,9 @@ describe('password-reset slice — integration (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      env: { RESEND_API_KEY: 'test-key' },
+      // The mail provider is pointed at a closed local port: the send runs inside waitUntil and
+      // its failure is swallowed by the handler, so no suite ever reaches a real mail service.
+      env: { EMAIL_PROVIDER: 'smtp', SMTP_HOST: '127.0.0.1', SMTP_PORT: '1' },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
     // seedUsers is INSERT OR IGNORE, so an account deactivated by an earlier test stays inactive.
@@ -46,15 +48,16 @@ describe('password-reset slice — integration (real D1)', () => {
       .run()
   }
 
-  // The handler reads `executionCtx` eagerly and Hono throws when none is supplied; the harness
-  // client passes none, so this route is driven through the app with a real ExecutionContext.
+  // The handler reads `executionCtx` eagerly and Hono throws when the client carries none.
+  // Settling keeps the activity-log writes of one request out of the assertions on the next.
   async function postResetPassword(rawBody: string): Promise<Response> {
-    return harness.app.request(
-      '/auth/reset-password',
-      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: rawBody },
-      harness.env,
-      createExecutionContext(),
-    )
+    const executionCtx = new CollectingExecutionContext()
+    const response = await harness
+      .anonymous()
+      .withExecutionContext(executionCtx)
+      .request('/auth/reset-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: rawBody })
+    await executionCtx.settle()
+    return response
   }
 
   async function reset(password: string): Promise<Response> {

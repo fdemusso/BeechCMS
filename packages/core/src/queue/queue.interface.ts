@@ -46,6 +46,12 @@ export type JobHandler<T = unknown> = (
 /** Name -> handler map, supplied via BeechConfig.jobs. */
 export type JobRegistry = Record<string, JobHandler<any>>
 
+/** Delivery options of {@link IQueueService.enqueue}. */
+export interface EnqueueOptions {
+  /** Seconds to hold the message before delivery. A transport without scheduling may ignore it. */
+  delaySeconds?: number
+}
+
 /**
  * Producer port. `enqueue` schedules deferred work and returns once the message
  * is accepted by the transport. Like INotificationService, implementations MUST
@@ -57,5 +63,5 @@ export type JobRegistry = Record<string, JobHandler<any>>
  * a resolved promise means success.
  */
 export interface IQueueService {
-  enqueue<T>(name: string, payload: T): Promise<boolean>
+  enqueue<T>(name: string, payload: T, options?: EnqueueOptions): Promise<boolean>
 }

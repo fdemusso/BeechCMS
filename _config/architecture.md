@@ -43,4 +43,11 @@ You are assisting with the Beech CMS codebase. You MUST strictly adhere to the f
 ## 7. RichText Architecture & Schema Invariants
 - **TipTap Schema Parity**: All TipTap marks and nodes supported in `@beechcms/dashboard` (e.g., `textStyle`, `color`, `taskList`, `taskItem`, `underline`, `horizontalRule`, math) MUST be registered in `@beechcms/core` (`createRichTextHtmlExtensions`), allowlisted in `@beechcms/core` validation (`ALLOWED_RICHTEXT_MARK_TYPES`, `ALLOWED_RICHTEXT_NODE_TYPES`), and handled in `@beechcms/client` (`render.ts`).
 - **Fault-Tolerant Rendering**: `renderRichText()` in `@beechcms/core` and dashboard display components (e.g. `RichtextDisplay`) MUST defensively catch schema deserialization errors (returning empty string / fallback text) so that malformed or legacy marks never crash table, gallery, or public pages.
+## 8. Dashboard Code Placement (`.ts` vs `.tsx`)
+- **CONSTRAINT**: A `.tsx` file only renders UI. It may hold local UI state (open, hover, focus, active tab) and call hooks, never data loading, state decisions or payload building.
+- **CONSTRAINT**: That logic lives in `.ts` files: hooks in `hooks/`, and decisions that do not need React in pure functions under `lib/`, tested without rendering.
+- **CONSTRAINT**: A hook never returns or builds JSX. It returns data and handlers; the component picks the elements. Context providers are the one exception: they need JSX and stay thin.
+- **Check**: `pnpm lint:tsx` (pre-commit and CI) fails on new violations. It cannot see a decision written inline in a component. A deliberate exception takes `// tsx-logic-ok: <reason>`.
+- **Existing violations** (tracked in #1229, listed in `scripts/tsx-logic-baseline.json`) are not a pattern to copy. New logic never goes into them: put it in a `.ts` file they import.
+
 </architecture_rules>

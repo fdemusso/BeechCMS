@@ -1,327 +1,201 @@
-# Auth Endpoints
+---
+title: Auth endpoints
+description: Routes for first setup, sign-in, two-factor authentication, sessions, password reset and re-authentication.
+type: reference
+---
 
-## `POST /auth/setup`
+# Auth endpoints
 
-Creates the first administrator. It works once: with any account in the database it answers `403 setup-already-done`.
+These routes create the first account, sign users in and protect sensitive account changes.
 
-Outside `ENV=development` the request must carry the deployment's `SETUP_TOKEN` secret in the `X-Setup-Token` header. The setup wizard sends it.
+The `/auth` routes need no access token. Their errors are `{ "error": "..." }`, except setup, which answers with [problem details](/reference/error-model). Invitation routes are in the [RBAC API](/reference/rbac-api#accept-an-invitation), and OAuth in the [OAuth API](/reference/oauth-api).
 
-| Status | `type` | Meaning |
-| :--- | :--- | :--- |
-| `201` | | Account created |
-| `403` | `setup-already-done` | An account already exists |
-| `403` | `setup-token-invalid` | `X-Setup-Token` is missing or wrong |
-| `503` | `setup-token-not-configured` | The `SETUP_TOKEN` secret is not set, so setup is closed |
-| `422` | `validation-error` | A field of the payload was rejected |
+## `GET /auth/setup` {#get-auth-setup}
+
+Answers `{ "needsSetup": false }` once an account exists. Before that it also describes the environment:
+
+```json
+{
+  "needsSetup": true,
+  "environment": { "isDeveloper": false, "setupToken": "required", "services": { "mail": false, "qstash": false } }
+}
+```
+
+`setupToken` is `not-required`, `required` or `not-configured`.
+
+## `POST /auth/setup` {#post-auth-setup}
+
+Creates the first administrator, with the `SuperAdmin` role on `*`. Outside `ENV=development` the request needs the `SETUP_TOKEN` secret in the `X-Setup-Token` header.
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "a-long-password",
+  "name": "Ada",
+  "surname": "Lovelace",
+  "settings": { "language": "en", "timezone": "Europe/Rome", "currency": "EUR" },
+  "track": "normal",
+  "company": { "name": "Example", "website": "https://example.com", "abbreviation": "EX" }
+}
+```
+
+| Field | Rule |
+| --- | --- |
+| `email` | Required, a valid address |
+| `password` | 8 to 128 characters, at most 72 bytes in UTF-8 |
+| `name`, `surname` | Optional |
+| `settings` | Required. `language` is `en` or `it`, `timezone` and `currency` are non-empty |
+| `track` | `developer` or `normal` |
+| `company` | Required when `track` is `normal`: `name` and a `website` URL, `abbreviation` optional |
+| `loadDemoData` | `true` with `track: "developer"` creates the demo Seeds and entries |
+
+Response `201`: `{ "success": true }`.
+
+| Status | `type` | When |
+| --- | --- | --- |
+| `400` | `bad-request` | The body is not JSON |
+| `403` | `setup-already-done` | An account exists |
+| `403` | `setup-token-invalid` | Missing or wrong `X-Setup-Token` |
+| `422` | `validation-error` | A field is invalid |
 | `429` | `too-many-requests` | Rate limited |
+| `500` | `rbac-not-provisioned` | The system roles are missing |
+| `503` | `setup-token-not-configured` | The `SETUP_TOKEN` secret is not set |
 
-`GET /auth/setup` answers `{ needsSetup }`. While setup is pending, `environment.setupToken` says whether the token is `not-required`, `required` or `not-configured`.
+## `POST /auth/login` {#post-auth-login}
 
----
-
-## `POST /auth/login`
-
-Authenticates a user and issues an access token + refresh token.
-
-**Request**
-
-```http
-POST /auth/login
-Content-Type: application/json
-
-{
-  "email": "admin@beech.local",
-  "password": "password123"
-}
+```json
+{ "email": "admin@example.com", "password": "a-long-password" }
 ```
 
-**Validation rules:**
-- Email must match `/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/` and be at most 254 characters.
-- Password must be between 8 and 128 characters, and must not exceed 72 bytes when UTF-8 encoded (bcrypt constraint).
-
-**Responses**
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Login successful | `{ "token": "eyJ...", "expiresIn": "15m" }` |
-| `200` | Password correct and the account has an active second factor | `{ "mfaRequired": true, "challenge": "eyJ...", "expiresIn": "5m" }` |
-| `400` | Malformed body / missing fields / validation failure | `{ "error": "Invalid request" }` |
-| `401` | Wrong credentials or user not found | `{ "error": "Invalid credentials" }` |
-| `429` | Rate limit or password attempt window exceeded, even with the right password | `{ "error": "Too many requests" }` (includes `Retry-After` header) |
-| `500` | Internal error | `{ "error": "An error occurred" }` |
-
-**Headers on a session 200:** `Set-Cookie: refresh_token=<uuid>; HttpOnly; SameSite=Strict; Max-Age=604800; Path=/auth; Secure`
-
-**Challenge 200:** no cookie is set and no session exists. The challenge grants nothing by itself: it must be sent to [`POST /auth/mfa/verify`](#post-authmfaverify) with a fresh code within 5 minutes.
-
-**Rate limiting:** a durable [password attempt window](/reference/security-stack#password-attempt-window) of 10 checks per normalized email per 15 minutes, shared by every Worker instance and by password re-checks in `/api/settings`. It counts unknown addresses too, and a correct password clears it. In front of it, per-isolate token buckets: an IP limiter (capacity 10, refill 0.2/s) and an account limiter by normalized email (capacity 5, refill 0.1/s).
-
----
-
-## `POST /auth/mfa/verify`
-
-Completes a sign-in for an account with an active second factor. **No authentication required.**
-
-**Request**
-
-```http
-POST /auth/mfa/verify
-Content-Type: application/json
-
-{
-  "challenge": "<challenge from POST /auth/login>",
-  "code": "123456"
-}
-```
-
-`code` is exactly 6 digits. `challenge` is a non-empty string of at most 1024 characters.
-
-**Responses**
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Challenge and code valid | `{ "token": "eyJ...", "expiresIn": "15m" }` (same as a login session, with the `refresh_token` cookie) |
-| `400` | Malformed body / code not 6 digits | `{ "error": "Invalid request" }` |
-| `401` | Bad, tampered or expired challenge, inactive user, wrong code, or replayed code | `{ "error": "Invalid credentials" }` (never names the failing element) |
-| `429` | Rate limit or attempt window exceeded | `{ "error": "Too many requests" }` (includes `Retry-After`). Restart from the password step. |
-| `503` | `MFA_ENCRYPTION_KEY` missing or invalid | `{ "error": "Two-factor authentication is not available", "code": "mfa_unavailable" }` |
-
-**Rate limiting:** an IP limiter (capacity 5, refill 0.05/s) and an account limiter by user id (capacity 5, refill 1/60 per second), both stricter than login. A durable window stored on the enrolment allows at most 5 code checks per account per 15 minutes across all Worker instances. A successful verification clears it. The challenge lives 5 minutes, so a `429` from the window means going back to the password step.
-
----
-
-## `POST /auth/refresh`
-
-Exchanges a valid refresh token cookie for a new access token and rotates the refresh token.
-
-**Request:** No body required. The `refresh_token` cookie is sent automatically by the browser.
-
-**Responses**
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Refresh successful | `{ "token": "eyJ...", "expiresIn": "15m" }` |
-| `401` | Cookie missing | `{ "error": "Refresh token missing" }` |
-| `401` | Token expired, revoked, or replay detected | `{ "error": "Invalid refresh token" }` |
-| `401` | User account not found | `{ "error": "User not found" }` |
-| `429` | Rate limit exceeded | `{ "error": "Too many requests" }` |
-
-**Rate limiting:** Token Bucket with capacity 20, refill 0.5/s.
-
----
-
-## `POST /auth/logout`
-
-Revokes the refresh token in D1 and clears the cookie.
-
-**Request:** No body. Sends cookie automatically.
-
-**Responses**
+The password has 8 to 128 characters and at most 72 bytes in UTF-8.
 
 | Status | Body |
-|---|---|
-| `200` | `{ "message": "Logged out" }` |
+| --- | --- |
+| `200` | `{ "token": "...", "expiresIn": "15m" }` |
+| `200` | With two-factor active: `{ "mfaRequired": true, "challenge": "...", "expiresIn": "5m" }` |
+| `400` | `{ "error": "Invalid request" }` |
+| `401` | `{ "error": "Invalid credentials" }`, also for unknown and deactivated accounts |
+| `429` | `{ "error": "Too many requests" }`, with `Retry-After` |
+| `500` | `{ "error": "An error occurred" }` |
 
----
+A session response sets the `refresh_token` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/auth`, 7 days, and `Secure` over HTTPS. A challenge sets no cookie: send it to [`POST /auth/mfa/verify`](#post-auth-mfa-verify).
 
-## `GET /auth/features`
+Besides per-IP and per-account rate limits, a [password attempt window](/reference/security-stack#password-attempt-window) allows 10 checks per email in 15 minutes across all Worker instances.
 
-Returns feature flags for the dashboard. Used to conditionally show UI elements such as the "forgot password" link. **No authentication required.**
+## `POST /auth/mfa/verify` {#post-auth-mfa-verify}
 
-**Response `200`**
+```json
+{ "challenge": "<challenge from login>", "code": "123456" }
+```
+
+`code` has 6 digits.
+
+| Status | Body |
+| --- | --- |
+| `200` | As a login session, with the cookie |
+| `400` | `{ "error": "Invalid request" }` |
+| `401` | `{ "error": "Invalid credentials" }` for a bad or expired challenge, a wrong or reused code, or an inactive user |
+| `429` | `{ "error": "Too many requests" }`, with `Retry-After`. Start again from the password |
+| `503` | `{ "error": "Two-factor authentication is not available", "code": "mfa_unavailable" }` |
+
+At most 5 code checks per account in 15 minutes are accepted.
+
+## `POST /auth/refresh` {#post-auth-refresh}
+
+Takes no body. Reads the `refresh_token` cookie, replaces it and returns `200 { "token": "...", "expiresIn": "15m" }`.
+
+| Status | `error` |
+| --- | --- |
+| `401` | `Refresh token missing` |
+| `401` | `Invalid refresh token`: expired, revoked, reused or inactive account |
+| `401` | `User not found` |
+| `429` | `Too many requests` |
+
+## `POST /auth/logout` {#post-auth-logout}
+
+Revokes the session of the cookie, clears it and answers `200 { "message": "Logged out" }`.
+
+## `GET /auth/features` {#get-auth-features}
 
 ```json
 { "passwordReset": true }
 ```
 
-`passwordReset` is `true` when `EMAIL_PROVIDER` is set to `smtp` (local dev via Mailpit) or the `RESEND_API_KEY` secret is configured on the Worker. When `false`, password reset is disabled — the dashboard hides the link and both password-reset endpoints return `503`.
+`passwordReset` is `true` when `EMAIL_PROVIDER` is `smtp` with an `SMTP_HOST`, or when `EMAIL_API_KEY` or `RESEND_API_KEY` is set. Otherwise both password reset routes answer `503`. See [Configuration](/reference/configuration).
 
----
+## `POST /auth/forgot-password` {#post-auth-forgot-password}
 
-## `POST /auth/forgot-password`
-
-Triggers a password reset email. **No authentication required.**
-
-**Request**
-
-```http
-POST /auth/forgot-password
-Content-Type: application/json
-
-{ "email": "user@example.com", "locale": "it" }
+```json
+{ "email": "user@example.com", "locale": "en" }
 ```
 
-**Behaviour:**
-- If the email does not match any user, or matches a deactivated account, the response is still `200` and no token or email is issued — user existence and account status are never revealed.
-- Any existing pending reset tokens for the same user are invalidated before issuing a new one.
-- The reset token has a **30-minute TTL** and is stored as a SHA-256 hash in D1 (`password_reset_tokens`).
-- Email delivery is sent via Resend (production) or Mailpit (local dev) using `sendPasswordResetEmail`. Token issuance and email delivery both run in a non-blocking `waitUntil` task, so a known and an unknown email answer with the same latency.
-- The reset link is `${APP_URL}/admin/reset-password?token=<plaintext_token>`.
-- The `locale` field selects the email language: `'en'` (default) or `'it'`. A regional tag such as `'it-IT'` is reduced to its base language, and any language without an email template (`es`, `de`, `fr`, …) falls back to `'en'`. See [Email module](/features/email-module#multilingual-support).
-- Rate limited via Dual-Key Token Bucket: IP capacity 5 (refill 0.05/s) and Account capacity 3 (refill 0.02/s).
+Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minutes and cancels earlier ones. `locale` is `en` or `it`, and other values fall back to `en`.
 
-**Required environment variables:**
+| Status | Body |
+| --- | --- |
+| `200` | `{ "success": true }`, also when no active account has this email |
+| `400` | `{ "error": "Invalid request" }` or `"Invalid request body"` |
+| `429` | `{ "error": "Too many requests" }` |
+| `503` | `{ "error": "Service not available" }` |
 
-| Variable | Description |
-|---|---|
-| `EMAIL_PROVIDER` | `smtp` (dev/test via Mailpit) or `resend` (production). Defaults to `resend` if absent. |
-| `RESEND_API_KEY` | Resend API key. Required when `EMAIL_PROVIDER=resend`. If absent (and not using SMTP), returns `503`. |
-| `APP_URL` | Base URL of the dashboard / API. Used to construct the reset link. |
-| `EMAIL_FROM` | *(Optional)* Sender address. Defaults to `Beech CMS <onboarding@resend.dev>`. |
+## `POST /auth/reset-password` {#post-auth-reset-password}
 
-**Responses**
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Always (email sent or email not found) | `{ "success": true }` |
-| `400` | Body is not a JSON object, or `email` is missing, empty, or longer than 254 characters | `{ "error": "Invalid request" }` (or `"Invalid request body"`) |
-| `429` | Rate limit exceeded | `{ "error": "Too many requests" }` |
-| `503` | Neither SMTP nor Resend configured | `{ "error": "Service not available" }` |
-
----
-
-## `POST /auth/reset-password`
-
-Consumes a reset token and updates the user's password. **No authentication required.**
-
-**Request**
-
-```http
-POST /auth/reset-password
-Content-Type: application/json
-
-{
-  "token": "<plaintext_token_from_email_link>",
-  "password": "new-secure-password",
-  "mfaCode": "123456",
-  "locale": "it"
-}
+```json
+{ "token": "<token from the link>", "password": "a-new-password", "mfaCode": "123456", "locale": "en" }
 ```
 
-`mfaCode` is required only when the account has an active second factor; it is ignored otherwise.
+`mfaCode` is needed only with two-factor active. Success changes the password, signs out every session, clears the password attempt window and emails a notice.
 
-**Behaviour:**
-- Looks up the SHA-256 digest of `token` in `password_reset_tokens`. Token must be unused (`used_at IS NULL`), not expired, and belong to an active account (`users.is_active = 1`).
-- On success, performs three sequential operations:
-  1. Marks the reset token as used (`passwordResetTokenRepository.markUsed`).
-  2. Updates `users.password_hash` with a fresh bcrypt hash.
-  3. Revokes all active refresh tokens for the user (`sessionRepository.revokeAllForUser`), terminating all active sessions.
-- Clears the account's [password attempt window](/reference/security-stack#password-attempt-window), so a user locked out by someone else's wrong passwords can sign in at once with the new one.
-- Dispatches a "password changed" security notification email via `waitUntil`.
-- Password length must be 8–128 characters, and must not exceed 72 bytes UTF-8 encoded.
-- Rate limited via Token Bucket: capacity 5, refill 0.1/s.
+| Status | Body |
+| --- | --- |
+| `200` | `{ "success": true }` |
+| `400` | `{ "error": "..." }` for a bad, expired or used token, or an invalid password |
+| `400` | `code: "mfa_required"` or `"mfa_invalid"`. The token stays usable |
+| `429` | `{ "error": "Too many requests" }`, with `Retry-After` |
+| `503` | `{ "error": "Service not available" }`, or `code: "mfa_unavailable"` |
 
-**Responses**
+## Account security (`/api/settings`) {#account-security-api-settings}
 
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Password updated successfully | `{ "success": true }` |
-| `400` | Body is not a JSON object, invalid/expired/used token (or token of a deactivated account), or password out of range / > 72 bytes | `{ "error": "..." }` |
-| `400` | Active second factor and `mfaCode` missing (token not consumed) | `{ "error": "Two-factor code required", "code": "mfa_required" }` |
-| `400` | Active second factor and `mfaCode` wrong (token not consumed) | `{ "error": "Invalid two-factor code", "code": "mfa_invalid" }` |
-| `429` | Rate limit or second-factor attempt window exceeded | `{ "error": "Too many requests" }` (includes `Retry-After`) |
-| `503` | Neither SMTP nor Resend configured | `{ "error": "Service not available" }` |
-| `503` | Active second factor and `MFA_ENCRYPTION_KEY` missing or invalid | `{ "error": "Two-factor authentication is not available", "code": "mfa_unavailable" }` |
+These routes need a Dashboard access token, which identifies its session. OAuth tokens get `403 session-required` where a session is needed. The other account routes are in the [Account and settings API](/reference/account-api).
 
-**D1 table — `password_reset_tokens`:**
+`POST /api/settings/reauth` opens a confirmation window of 5 minutes on the current session. The window is not extended by use, ends at sign-out and survives a token refresh. Confirming a two-factor enrolment and changing the password accept it. Disabling two-factor does not.
 
-```sql
--- apps/api/migrations/0000_v040_base.sql
-CREATE TABLE IF NOT EXISTS password_reset_tokens (
-    id          TEXT    NOT NULL PRIMARY KEY,
-    user_id     TEXT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token_hash  TEXT    NOT NULL,
-    expires_at  INTEGER NOT NULL,
-    created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
-    used_at     INTEGER DEFAULT NULL
-);
-
-CREATE INDEX IF NOT EXISTS idx_prt_hash ON password_reset_tokens(token_hash);
-CREATE INDEX IF NOT EXISTS idx_prt_user ON password_reset_tokens(user_id);
-```
-
-## Account security (`/api/settings`)
-
-These routes belong to the signed-in dashboard user and need a dashboard session: the access token carries a `sid` claim (the `refresh_tokens.id` of the session that minted it). Tokens without `sid` (OAuth, agent intents, tokens issued before the claim existed) get `403 session-required` where a session is needed.
-
-**The confirmation window.** `POST /api/settings/reauth` opens a window of exactly 5 minutes (300 s) on the caller's session. It is fixed: using it never extends it, and only a new `reauth` moves it. It belongs to that session alone (another session of the same user never inherits it), it is closed by sign-out or revocation of that session, and it survives a token refresh. Confirming an enrolment and changing the password accept the window; disabling two-factor never does.
-
-Every refused strong re-authentication answers `403`, `429` or `503`, never `401`: the dashboard replays a `401` after a refresh, which would verify a wrong code twice. Problem bodies are `{ type, title, status, detail }`.
+A failed re-authentication answers `403`, `429` or `503`, never `401`. Bodies are `{ type, title, status, detail }`:
 
 | `type` | Status | Meaning |
-|---|---|---|
-| `invalid-credentials` | `403` | Wrong password or wrong two-factor code |
-| `mfa-code-required` | `403` | The enrolment is active and `code` is missing |
-| `reauth-required` | `403` | No open confirmation window |
-| `session-required` | `403` | The token carries no active session |
-| `rate-limited` | `429` | Too many attempts, including a full [password attempt window](/reference/security-stack#password-attempt-window), which sign-in shares (includes `Retry-After`) |
-| `mfa-unavailable` | `503` | `MFA_ENCRYPTION_KEY` is missing or the stored secret cannot be read |
-| `mfa-not-configured` | `503` | `MFA_ENCRYPTION_KEY` is missing (enrolment cannot start) |
-| `mfa-already-active` | `409` | An active enrolment exists |
-| `mfa-no-pending-enrolment` | `409` | There is nothing to confirm |
-| `mfa-not-enrolled` | `404` | There is no enrolment to remove |
-| `mfa-invalid-code` | `400` | The confirming code is wrong |
+| --- | --- | --- |
+| `invalid-credentials` | `403` | Wrong password or code |
+| `mfa-code-required` | `403` | Two-factor is active and `code` is missing |
+| `reauth-required` | `403` | No open window |
+| `session-required` | `403` | No active session |
+| `rate-limited` | `429` | Too many attempts, with `Retry-After` |
+| `mfa-unavailable` | `503` | The stored secret cannot be read, or `MFA_ENCRYPTION_KEY` is missing |
+| `mfa-not-configured` | `503` | `MFA_ENCRYPTION_KEY` is missing |
+| `mfa-already-active` | `409` | Already enrolled |
+| `mfa-no-pending-enrolment` | `409` | Nothing to confirm |
+| `mfa-not-enrolled` | `404` | Nothing to remove |
+| `mfa-invalid-code` | `400` | Wrong confirmation code |
 
-### `POST /api/settings/reauth`
+### `POST /api/settings/reauth` {#post-api-settings-reauth}
 
-Strong re-authentication: the password, plus a fresh TOTP `code` when the account's second factor is active.
+Body: `{ "password": "...", "code": "123456" }`. `code` is needed with two-factor active. Response `200`: `{ "expiresIn": 300 }`. Errors: `session-required`, `invalid-credentials`, `mfa-code-required`, `rate-limited`, `mfa-unavailable`.
 
-**Request body:** `{ "password": "...", "code": "123456" }`. `code` is optional and six digits.
+### `GET /api/settings/mfa` {#get-api-settings-mfa}
 
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Window opened | `{ "expiresIn": 300 }` |
-| `403` | `session-required`, `invalid-credentials`, `mfa-code-required` | problem |
-| `429` | `rate-limited` | problem |
-| `503` | `mfa-unavailable` | problem |
+Response `200`: `{ "status": "none" | "pending" | "active" }`.
 
-### `GET /api/settings/mfa`
+### `POST /api/settings/mfa/enrolment` {#post-api-settings-mfa-enrolment}
 
-Answers `200 { "status": "none" | "pending" | "active" }`. Never returns secret material.
+Starts or restarts an enrolment. Response `200`, with `Cache-Control: no-store`: `{ "secret": "...", "otpauthUri": "otpauth://totp/..." }`. The secret is shown only here. Errors: `mfa-already-active`, `mfa-not-configured`.
 
-### `POST /api/settings/mfa/enrolment`
+### `POST /api/settings/mfa/enrolment/confirm` {#post-api-settings-mfa-enrolment-confirm}
 
-Starts, or restarts, a pending enrolment. Not gated by the window: a pending secret grants nothing. The secret appears only in this response, with `Cache-Control: no-store`.
+Needs an open window. Body: `{ "code": "123456" }`. Response `200`: `{ "status": "active" }`, and every other session is signed out. Errors: `reauth-required`, `mfa-invalid-code`, `mfa-no-pending-enrolment`, `mfa-not-configured`, `mfa-unavailable`.
 
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Enrolment started | `{ "secret": "...", "otpauthUri": "otpauth://totp/..." }` |
-| `409` | `mfa-already-active` | problem |
-| `503` | `mfa-not-configured` | problem |
+### `POST /api/settings/mfa/disable` {#post-api-settings-mfa-disable}
 
-### `POST /api/settings/mfa/enrolment/confirm`
+Body: `{ "password": "...", "code": "123456" }`. Response `200`: `{ "status": "none" }`. Removing an active enrolment signs out every other session. Errors: `invalid-credentials`, `mfa-code-required`, `mfa-not-enrolled`, `rate-limited`, `mfa-unavailable`.
 
-Activates the pending enrolment with its first code. **Requires an open confirmation window.** Activation revokes every other session of the user and keeps the current one.
+### `PUT /api/settings/password` {#put-api-settings-password}
 
-**Request body:** `{ "code": "123456" }`.
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Activated | `{ "status": "active" }` |
-| `400` | `mfa-invalid-code` | problem |
-| `403` | `reauth-required` | problem |
-| `409` | `mfa-no-pending-enrolment` | problem |
-| `503` | `mfa-not-configured`, `mfa-unavailable` | problem |
-
-### `POST /api/settings/mfa/disable`
-
-Removes a pending or active enrolment. **Never accepts the window:** it always needs the password, plus `code` when the enrolment is active. Disabling an active enrolment revokes every other session of the user and keeps the current one.
-
-**Request body:** `{ "password": "...", "code": "123456" }`.
-
-| Status | Condition | Body |
-|---|---|---|
-| `200` | Removed | `{ "status": "none" }` |
-| `403` | `invalid-credentials`, `mfa-code-required` | problem |
-| `404` | `mfa-not-enrolled` | problem |
-| `429` | `rate-limited` | problem |
-| `503` | `mfa-unavailable` | problem |
-
-### `PUT /api/settings/password`
-
-Inside an open confirmation window the body is `{ "newPassword": "..." }` and `currentPassword` is ignored. Without one, the caller re-authenticates inline: `{ "currentPassword": "...", "mfaCode": "123456", "newPassword": "..." }`, where `mfaCode` is required only for an active enrolment.
-
-- A missing `currentPassword` answers `400 { "error": "Both currentPassword and newPassword are required" }`.
-- **Changed contract:** a wrong current password answers `403` with `type: "invalid-credentials"`. It was `401`.
-- A missing code answers `403 mfa-code-required`; a wrong code `403 invalid-credentials`.
-- The change revokes every other session of the user and **keeps the current one**. A token without `sid` keeps none.
+See [Password](/reference/account-api#password).

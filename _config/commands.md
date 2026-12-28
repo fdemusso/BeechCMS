@@ -20,12 +20,14 @@ All commands are unified under the `pnpm beech` CLI.
 - `pnpm beech schema:audit`    : Read-only audit of relation FK/junction storage and legacy tag definitions (exit 1 on mismatch)
 - `pnpm beech schema:migrate`  : Migrates pre-0.9 tag/choice seeds to the tags contract (dry run; `--apply` writes; `--remote` for production)
 - `pnpm beech test`            : Runs workspace tests (accepts `--diff` or `--coverage`)
-  - Exit codes of `node scripts/test-coverage-diff.mjs` / `pnpm beech test --diff`: `0` = all related tests passed and changed-line coverage met the threshold; `1` = test failure, syntax/import error, a related run that executed zero tests, or fatal tooling error; `2` = all tests passed but changed-line coverage fell below threshold; `75` = no CPU slot, nothing ran.
+  - Exit codes of `node scripts/test-coverage-diff.mjs` / `pnpm beech test --diff`: `0` = all related tests passed and changed-line coverage met the threshold; `1` = test failure, syntax/import error, changed code or tests that nothing ran, or fatal tooling error; `2` = all tests passed but changed-line coverage fell below threshold; `75` = no CPU slot, nothing ran.
+  - A tier with nothing to select is reported `SKIPPED` with its reason, never silently; the rules are in `docs/testing.md`, "What `--diff` runs".
   - Test selection ignores `coverage.exclude`: every changed source and test file runs its related tests; `coverage.exclude` only removes files from the changed-line coverage verdict.
 - `pnpm beech test:perf [scenario] [--profile smoke|load|stress] [--rows N] [--target URL [--provision]]` : k6 load suite (`tests/k6/`) against a throwaway local Worker on port 8798, via local `k6` or the `grafana/k6` image. Not a test tier and never part of `pnpm beech test`. Scenarios: `smoke` (default), `read`, `auth`, `write`, `rate`, `spa`, `capacity` (breakpoint of public reads, not in `all`), `all`. `node tests/k6/cloud.mjs up|down` creates and removes a throwaway `beech-perf` Worker + D1 for `--target`. See `docs/testing.md`.
 - `pnpm beech lint`            : Runs lint checks across the monorepo
 - `pnpm beech deploy`          : Compiles and deploys Worker and assets to Cloudflare production
 - `pnpm beech doctor`          : Executes dashboard diagnostics checks
+- `pnpm lint:tsx`              : Fails when a dashboard `.tsx` gains logic (`_config/architecture.md` §8); `--all` lists every violation, `--update-baseline` drops the fixed ones
 - `pnpm knip`                  : Dead-code scan (unused files, dependencies, exports, types); config in `knip.json`
 - `pnpm knip:ci`               : Same scan limited to files and dependencies; exits 1 on any finding (runs in CI)
 - `pnpm knip:production`       : Scan limited to code reachable from production entry points

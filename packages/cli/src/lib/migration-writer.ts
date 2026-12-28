@@ -7,6 +7,7 @@ import {
   generateAddColumn,
   generateIndexes,
   generateEnableSoftDelete,
+  hasBlindIndex,
   planCreateSeed,
   type Seed,
 } from '@beechcms/core'
@@ -41,6 +42,7 @@ export function nextMigrationIndex(migrationsDir: string): string {
  * Build an ADDITIVE migration from already-computed diffs.
  * - tableExists === false        → full planCreateSeed(seed)
  * - status 'missing'             → generateAddColumn(seed, branch)
+ * - missing `<alias>_bidx`       → ADD COLUMN for the blind index, before the indexes that read it
  * - status 'index_missing'       → matching CREATE INDEX IF NOT EXISTS line
  * - destructive statuses         → emitted as a commented -- ⚠ block, never executable
  * `seeds` MUST be dependency-sorted by the caller (sortSeedsByDependencies).
@@ -70,6 +72,8 @@ export function buildMigrationSql(
 
     if (missing.length || idxMissing.length) {
       lines.push(`-- ${diff.slug}: additive changes`)
+      const missingNames = new Set(missing.map(c => c.name))
+      let addedBlindIndex = false
       for (const col of missing) {
         // System column, not a branch: seed.branches.find would never match it.
         if (col.name === 'deleted_at') {
@@ -77,10 +81,20 @@ export function buildMigrationSql(
           continue
         }
         const branch = seed.branches.find(b => b.alias === col.name)
-        if (branch) { lines.push(generateAddColumn(seed, branch)); additiveCount++ }
+        if (branch) { lines.push(generateAddColumn(seed, branch)); additiveCount++; continue }
+
+        const sealed = seed.branches.find(b => `${b.alias}_bidx` === col.name && hasBlindIndex(b))
+        if (!sealed) continue
+        // The column is empty: the rows already there get their value from the Worker, which holds the key.
+        if (!missingNames.has(sealed.alias)) {
+          lines.push(`-- Rows already stored have no blind index: run POST /api/seeds/${seed.slug}/privacy-repair.`)
+        }
+        lines.push(`ALTER TABLE content_${seed.slug} ADD COLUMN ${col.name} TEXT;`)
+        additiveCount++
+        addedBlindIndex = true
       }
       // generateIndexes is idempotent (CREATE INDEX IF NOT EXISTS) — re-emitting is safe.
-      if (idxMissing.length) {
+      if (idxMissing.length || addedBlindIndex) {
         for (const stmt of generateIndexes(seed)) { lines.push(stmt); additiveCount++ }
       }
       lines.push('')

@@ -98,7 +98,7 @@ function help() {
   ${pc.bold('4. Forms & Frontend Generation')}
     ${pc.cyan('forms / form')}    Interactive wizard to generate React, Vue, Svelte, or Web Component forms
       --framework <f> Framework: react, vue, svelte, vanilla
-      --seed <slug>   Seed slug to bind to (e.g. clienti)
+      --seed <slug>   Seed slug to bind to (required with --yes or --json)
       --mode <mode>   styled (Tailwind) or headless
       --yes, -y       Skip interactive prompts
 
@@ -107,7 +107,7 @@ function help() {
       Interactive 1-step Cloudflare provisioning (D1, R2, Presigned S3 secrets)
       --name <n>      Project name override
       --yes, -y       Non-interactive mode
-    ${pc.cyan('deploy')}          Compile, test, deploy to Cloudflare environment
+    ${pc.cyan('deploy')}          Apply the pending remote migrations (asks first), then deploy
       --skip-check    Skip /admin reachability check
 
   ${pc.bold('6. Agent Scripts')}

@@ -1,822 +1,545 @@
 ---
 title: Client SDK
-group: Official SDKs
-category: Client SDK
+description: Exports of @beechcms/client, the TypeScript client for the Public API.
+type: reference
 ---
 
 # Client SDK
 
-`@beechcms/client` is the official TypeScript SDK for fetching, querying, and managing BeechCMS content across any JavaScript runtime (Next.js Server Components, Astro, Remix, Nuxt, Node.js, Cloudflare Workers, and mobile apps).
+`@beechcms/client` reads and writes entries through the [Public API](/reference/public-api), verifies webhook signatures, renders rich text and builds media URLs.
 
-To ensure zero bundle bloat and eliminate frontend credential leakage, the SDK implements **architectural submodule segregation** into dedicated, purpose-built subpaths:
+<PackageManagerTabs command="@beechcms/client" />
 
-Every read goes through one entry point — `client.collection(seed)` — which returns a **typed fluent query builder** that compiles to the documented [Public REST API](/reference/public-api) query string. There is no second query language: `.where()`, `.orderBy()`, `.include()` and friends serialize into the same `filter`, `orderBy`, `include` parameters you could type by hand.
+| Entrypoint | Exports |
+|---|---|
+| `@beechcms/client/browser` | [`createBeechBrowserClient`](#createbeechbrowserclient-config), read only |
+| `@beechcms/client/server` | [`createBeechServerClient`](#createbeechserverclient-config), read and write |
+| `@beechcms/client/webhooks` | [Webhook signature verification](#webhooks) |
+| `@beechcms/client/richtext` | [Rich text rendering](#rich-text) |
+| `@beechcms/client` | [Types](#types), [`buildSearchParams`](#buildsearchparams-query), [media helpers](#media-helpers), and the webhook exports |
 
-- **`@beechcms/client/browser`**: Safe read-only client for client-side and browser environments. Mutation methods (`create`, `update`) are physically omitted from both types and bundle runtime.
-- **`@beechcms/client/server`**: Read and write client with mutation operations (`create`, `update`) merged onto the same fluent builder, secret-key authentication, and advanced fetch options (`next` cache tags, revalidation, AbortSignal). Deletion is intentionally omitted from public client scopes.
-- **`@beechcms/client/webhooks`**: Dedicated, zero-dependency submodule for HMAC-SHA256 signature verification (`verifyBeechWebhookSignature`), error handling (`WebhookVerificationError`), and strongly typed event deserialization (`constructWebhookEvent<T>`).
-- **`@beechcms/client/richtext`**: Isomorphic, zero-dependency TipTap AST HTML renderer (`renderRichText` / `renderRichTextHtml`), plain-text extractor (`richTextToPlainText` / `extractPlainText`), and AST normalizer/sanitizer utilities (`normalizeRichtextDocument`, `escapeHtml`, `isSafeUrl`).
-- **`@beechcms/client`**: Root entrypoint exporting shared contracts, TypeScript types (`BeechResult`, `BeechListResult`, `BeechProblem`, `ListQuery`, `ListMeta`, `RequestOptions`, `ListOptions`, `BeechClientBaseConfig`, `BeechBrowserClientConfig`, `BeechServerClientConfig`), query serializer (`buildSearchParams`), canonical media URL builders (`media`, `mediaSrcSet`), and re-exporting webhook signature utilities.
+The package root exports no client.
 
----
+## Clients
 
-## Installation
+### Keys
 
-```bash
-pnpm add @beechcms/client
-# or
-npm install @beechcms/client
-```
+| Key | Client option | Allows | Local value |
+|---|---|---|---|
+| Publishable (`BEECH_PUBLISHABLE_KEY`) | `publishableKey` | Reads | `beech_pk_dev` |
+| Secret (`BEECH_SECRET_KEY`) | `secretKey` | Reads and writes | `beech_sk_dev` |
 
----
+See [Configuration](/reference/configuration) for where to set the keys. The API refuses `beech_sk_dev` outside `ENV=development` with `403` `public-api-dev-secret-key`.
 
-## Architecture & Submodule Overview
-
-| Entrypoint | Primary Purpose | Environment | Exposed Operations / Utilities |
-| :--- | :--- | :--- | :--- |
-| **`@beechcms/client/browser`** | Read-Only Client | Browsers, SPAs, Client Components, Mobile | `createBeechBrowserClient()`, `collection()` → `.list()` / `.listAll()` / `.first()` / `.firstOrError()` *(no mutation methods)* |
-| **`@beechcms/client/server`** | Read & Write Client | Node.js, Next.js Server Components, Workers | `createBeechServerClient()`, `collection()` → `.list()` / `.listAll()` / `.first()` / `.firstOrError()` / `.create()` / `.update()` |
-| **`@beechcms/client/webhooks`** | Webhook Verification | Node.js, Edge Runtimes, Serverless | `verifyBeechWebhookSignature()`, `constructWebhookEvent<T>()`, `WebhookVerificationError`, `BEECH_SIGNATURE_HEADER` |
-| **`@beechcms/client/richtext`** | TipTap AST Rendering | Universal (Node, Edge, Browser) | `renderRichText()`, `renderRichTextHtml()`, `richTextToPlainText()`, `extractPlainText()`, `normalizeRichtextDocument()`, `escapeHtml()`, `isSafeUrl()` |
-| **`@beechcms/client`** | Core Types & Contracts | Universal | `buildSearchParams()`, `media()`, `mediaSrcSet()`, `BeechResult<T>`, `BeechListResult<T>`, `BeechProblem`, `RequestOptions`, `ListQuery`, `ListMeta`, Webhook utilities |
-
-::: tip Which entrypoint?
-The package root exports no client on purpose: the read-only and the read-and-write clients live in separate entrypoints so a secret key never ends up in a browser bundle. Import `createBeechBrowserClient` from `@beechcms/client/browser` or `createBeechServerClient` from `@beechcms/client/server`. The generic `createBeechClient` alias exists in both and is deprecated, because it means a different client in each.
-:::
-
----
-
-## Keys and roles
-
-| Key | Client option | Allows | Configured in | Local value | Use from |
-| --- | --- | --- | --- | --- | --- |
-| Publishable | `publishableKey` | `GET` / `HEAD` / `OPTIONS` reads | `wrangler.jsonc` `vars` (committed) as `BEECH_PUBLISHABLE_KEY` | `beech_pk_dev` | Browser and server |
-| Secret | `secretKey` | Reads and writes | `.dev.vars` locally as `BEECH_SECRET_KEY`; `npx wrangler secret put BEECH_SECRET_KEY` in production with a generated `beech_sk_live_…` value | `beech_sk_dev` | Server only |
-
-The key authenticates and the seed authorizes: `allowPublicRead` / `allowPublicEdit` still apply to both keys. `allowPublicPost` gates anonymous form submissions only: the secret key creates entries without it. See the [permission model](/reference/public-api#permission-model).
-
-A new project serves `beech_pk_dev` in production too, unless you change `BEECH_PUBLISHABLE_KEY`. This is safe because the key is read-only.
-
-Server code that only reads can use the browser client with the publishable key.
+A key does not override the Seed flags: `allowPublicRead` and `allowPublicEdit` apply to both keys. `allowPublicPost` applies to submissions without the secret key only. See the [permission model](/reference/public-api#permission-model).
 
 > [!WARNING]
-> Never pass the secret key to browser code or to a `NEXT_PUBLIC_` / `VITE_` / `PUBLIC_` variable. `createBeechBrowserClient` throws when `publishableKey` starts with `beech_sk_`, and the browser client has no `create` / `update` (a compile-time error). The API refuses `beech_sk_dev` outside `ENV=development` (403 `public-api-dev-secret-key`).
+> Never put the secret key in browser code or in a `NEXT_PUBLIC_`, `VITE_` or `PUBLIC_` variable.
 
-### Migrating from `apiKey`
-
-`apiKey` was removed. Passing it throws `apiKey was removed: pass publishableKey to createBeechBrowserClient` (or `secretKey` / `createBeechServerClient`). For the Worker side, see [moving a 0.10.x project to publishable and secret keys](/build/cli-workflows#moving-a-0-10-x-project-to-publishable-and-secret-keys).
-
----
-
-## Result Shape
-
-Every call resolves to `{ data, error }`, the same envelope as Supabase. `data` holds the thing you asked for, not a wrapper around it, so there is no `result.data.data`.
-
-| Call | `data` on success | `meta` on success | Nothing matched |
-| :--- | :--- | :--- | :--- |
-| `.list()` | `Row[]` | `ListMeta` (`total`, `page`, `limit`, `returned`, `seed`) | `data: []`, `error: null` |
-| `.first()` | `Row \| null` | none | `data: null`, `error: null` |
-| `.firstOrError()` | `Row` | none | `data: null`, `error:` a `404` `not_found` problem |
-| `.create()` / `.update()` | the stored `Row` | none | n/a |
-
-On failure `data` is `null` (and `meta` is `null` for `.list()`) and `error` is a [`BeechProblem`](#result-handling-rfc-9457-problem-details). Exactly one of `data` and `error` is set, except for `.first()` with no match, where both are `null`.
+### `createBeechBrowserClient(config)`
 
 ```typescript
-const { data: posts, meta, error } = await beech.collection('articles').list()
-
-if (error) {
-  console.error(error.status, error.detail)
-} else {
-  console.log(`${posts.length} of ${meta.total} articles`) // posts: Article[], meta: ListMeta
-}
+createBeechBrowserClient<TRegistry = Record<string, unknown>>(
+  config: BeechBrowserClientConfig,
+): BeechBrowserClient<TRegistry>
 ```
 
-`.first()` treats "no match" as a normal answer, as Prisma's `findFirst` and Supabase's `maybeSingle()` do. Use `.firstOrError()` when a missing entry is a failure, for example a page that must render a 404:
+Returns a client with `collection(seed)`. It has no `create` or `update`.
 
-```typescript
-const { data: article, error } = await beech.collection('articles').where({ slug }).firstOrError()
-
-if (error?.status === 404) notFound()      // no entry with that slug
-if (error) throw new Error(error.detail)   // transport, authorization, schema drift
-article.title                              // Article, never null here
-```
-
-> [!NOTE]
-> The `404` from `.firstOrError()` is raised by the client when the list comes back empty. The server answered `200`. A `404` from the server itself, for example an unknown seed, also arrives in `error` with `status: 404`; the client-raised one carries `detail: 'No result'`.
-
-### Migrating from 0.11
-
-Results were `{ data: { data, meta }, error }`. They are now `{ data, meta, error }` for lists and `{ data, error }` for everything else.
-
-| Before (0.11) | Now |
-| :--- | :--- |
-| `result.data.data` after `.list()` | `result.data` |
-| `result.data.meta` after `.list()` | `result.meta` |
-| `result.data.data` after `.first()`, `.create()` or `.update()` | `result.data` |
-| `result.data.meta.seed` after a single read or a write | removed: you passed the seed to `collection()` |
-| `.first()` with no match: `error` is a `404` `not_found` problem | `data: null`, `error: null`. Use `.firstOrError()` to keep the `404` |
-| `BeechResult<Listable<T>>` | `BeechListResult<T>` |
-| `BeechResult<Single<T>>` | `BeechResult<T>` (or `BeechResult<T \| null>` for `.first()`) |
-
-`Listable<T>` and `Single<T>` still exist, but they describe the HTTP body of the [Public API](/reference/public-api), not what the client returns. The HTTP API itself did not change.
-
----
-
-## Browser Client (`@beechcms/client/browser`)
-
-The browser entrypoint is strictly read-only. It is designed for client-side web applications where the publishable key is safe to expose, but mutation endpoints and write credentials must **never** be bundled.
-
-### Quick Start
+`TRegistry` maps each Seed slug to a row type. The examples on this page use this client:
 
 ```typescript
 import { createBeechBrowserClient } from '@beechcms/client/browser'
 
-export const beech = createBeechBrowserClient({
-  baseUrl: process.env.NEXT_PUBLIC_BEECH_API_URL || 'https://api.yourdomain.com',
-  publishableKey: process.env.NEXT_PUBLIC_BEECH_PUBLISHABLE_KEY!,
+export type Registry = {
+  articles: { id: string; slug: string; title: string; body: unknown; views: number; author_id: string; created_at: number }
+}
+
+export const beech = createBeechBrowserClient<Registry>({
+  baseUrl: 'http://localhost:8789',
+  publishableKey: 'beech_pk_dev',
 })
 ```
 
-> [!NOTE]
-> `baseUrl` and `publishableKey` are required non-empty strings. Omitting one, passing `apiKey`, or passing a `beech_sk_` value throws when the client is created.
-
-### 1. List Entries with Filters & Pagination
+### `createBeechServerClient(config)`
 
 ```typescript
-// Fetch published articles in descending chronological order
-const result = await beech
-  .collection('articles')
-  .where({ status: 'published', category: 'technology' })
-  .orderBy('created_at', 'desc')
-  .limit(10)
-  .page(1)
-  .list()
-
-if (!result.error) {
-  const { data: posts, meta } = result
-  console.log(`Loaded ${posts.length} of ${meta.total} posts:`, posts)
-} else {
-  // Normalized RFC 9457 problem details
-  console.error(`Error (${result.error.status}): ${result.error.title} - ${result.error.detail}`)
-}
+createBeechServerClient<TRegistry = Record<string, unknown>>(
+  config: BeechServerClientConfig,
+): BeechServerClient<TRegistry>
 ```
 
-### 2. Fetch a Single Entry by Slug or ID
-
-`.first()` applies `limit=1` and resolves the row itself, or `null` when nothing matches:
-
-```typescript
-// Lookup by URL slug
-const slugResult = await beech.collection('articles').where({ slug: 'spring-release' }).first()
-
-// Lookup by UUID
-const idResult = await beech
-  .collection('articles')
-  .where({ id: 'c7a82e9b-4321-4f8a-92bf-304918239012' })
-  .first()
-
-if (slugResult.error) {
-  console.error(slugResult.error.detail)   // transport, authorization or validation failure
-} else if (slugResult.data === null) {
-  console.log('No article with that slug')  // not an error
-} else {
-  console.log(slugResult.data.title, slugResult.data.body)
-}
-```
-
-> [!IMPORTANT]
-> An empty result is **not** an error: `.first()` returns `data: null` with `error: null`. Use `.firstOrError()` when a missing entry should be a `404` `BeechProblem` with `type: 'not_found'`: see [Result Shape](#result-shape).
-
----
-
-## Fluent Query Builder
-
-`collection(seed)` returns a `FluentQuery<TRow>`. Every method returns the same builder (chainable, mutating — one builder is one query), and nothing is sent until `.list()`, `.listAll()`, `.first()` or `.firstOrError()` is awaited.
-
-### Method reference
-
-| Method | Compiles to | Notes |
-| :--- | :--- | :--- |
-| `.where(filter)` | `filter` (JSON `{logic, where[]}`) | Repeated calls merge per operator on each field; conflicting values for the same operator throw `Error` synchronously |
-| `.logic('AND' \| 'OR')` | `filter.logic` | Combines every condition in the chain. Default `AND` |
-| `.whereRelation(alias, subquery)` | nested `in` condition inside `filter` | Filters through a relation target — see below |
-| `.orderBy(field, 'asc' \| 'desc')` | `orderBy` + `orderDir` | Single sort key; a second call **replaces** the first. Direction defaults to `desc` |
-| `.search(term)` | `search` | Full-text search across searchable branches |
-| `.select(fields)` | `fields` | Projection; typed against `keyof TRow` |
-| `.include(relations)` | `include` | Relation expansion, depth 1, max 3 branches |
-| `.limit(n)` | `limit` | Page size. A value above `100` is capped to `100` |
-| `.page(n)` | `page` | 1-based |
-| `.latest(n)` | `latest` | The `n` most recently created entries, at most `100`. The server ignores `orderBy`, `limit` and `page` |
-| `.lang(code)` | `lang` | Response language for localized fields — a locale code or `'all'`. See [Localization](#localization-lang) |
-| `.list(options?)` | `GET /api/v1/public/:seed` | Resolves `BeechListResult<TRow>`: rows at `data`, pagination at `meta` |
-| `.listAll(options?)` | one `GET` per page of 100 | Resolves `BeechListResult<TRow>` with every matching row — see [Reading every page](#reading-every-page-listall) |
-| `.first(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow \| null>`: `null` when nothing matches |
-| `.firstOrError(options?)` | same, with `limit=1` | Resolves `BeechResult<TRow>`: a `404` `not_found` problem in `error` when nothing matches |
-| `.build()` | — | Returns the `URLSearchParams` without issuing a request. Useful for debugging and cache keys |
-
-```typescript
-// Inspect exactly what the chain sends — no request is made
-const params = beech.collection('articles').where({ views: { gte: 100 } }).orderBy('views').build()
-console.log(params.toString())
-// filter=%7B%22logic%22%3A%22AND%22%2C%22where%22%3A%5B...&orderBy=views&orderDir=desc
-```
-
-### Reading every page (`.listAll()`)
-
-One request returns at most 100 entries, also with a larger `.limit()`. `.listAll()` requests pages of 100, one after the other, until it holds every match:
-
-```typescript
-const { data, meta, error } = await beech
-  .collection('articles')
-  .where({ status: 'published' })
-  .orderBy('created_at', 'asc')
-  .listAll()
-
-if (error) throw new Error(error.detail)
-console.log(data.length, meta.total)
-```
-
-- `.limit()` and `.page()` are ignored. Filters, sort, `select`, `include` and `lang` apply to every page, and `options` to every request.
-- If a page fails, the result carries its `error`, with `data: null`: you never get a partial list.
-- `meta` holds `total`, `returned` (the rows collected) and `seed`, without `page` and `limit`.
-- Pages are offsets: an entry created or deleted while reading can be repeated or skipped. Sorting by `created_at` ascending puts new entries at the end.
-- After `.latest(n)` it makes the same single request as `.list()`.
-- There is no upper bound on the number of requests. On a large seed, use `.page()` and `.limit()`, or pass an `AbortSignal`.
-
-### Supported Filter Operators
-
-`.where()` accepts a `{ field: comparator }` map. With a typed registry, a field name must be a key of the row or a system column (`id`, `slug`, `status`, `created_at`, `updated_at`); an unknown name is a compile error. Comparators support the following operators:
-
-| Operator | Description | Example |
-| :--- | :--- | :--- |
-| `eq` / `neq` | Equal / Not equal | `{ status: { eq: 'published' } }` |
-| `gt` / `gte` | Greater than / Greater than or equal | `{ views: { gte: 100 } }` |
-| `lt` / `lte` | Less than / Less than or equal | `{ price: { lte: 50 } }` |
-| `contains` / `not_contains` | Substring match | `{ title: { contains: 'Release' } }` |
-| `starts_with` / `ends_with` | String prefix / suffix | `{ slug: { starts_with: 'guide-' } }` |
-| `in` / `not_in` | Set inclusion | `{ category: { in: ['news', 'updates'] } }` |
-| `is_empty` / `is_not_empty` | Null or empty check | `{ coverImage: { is_not_empty: true } }` |
-| `has_tag` / `has_any_tag` / `has_all_tags` | Tag containment | `{ tags: { has_any_tag: ['typescript', 'api'] } }` |
-
-> [!TIP]
-> **Scalar Equality Shorthand:** For simple equality filters, you can pass scalar values directly (e.g. `{ status: 'published' }` is automatically expanded to `{ status: { eq: 'published' } }` by the query builder).
-
-An invalid operator (`{ price: { bogus: 1 } }`) throws a `TypeError` at query serialization time — synchronously from `.build()` / `buildSearchParams()`, and as a rejected `Promise` from `.list()` / `.first()` / `.firstOrError()` — before any request leaves the process.
-
-```typescript
-// Combine several axes in one chain
-const result = await beech
-  .collection('articles')
-  .where({ views: { gte: 100 }, tags: { has_any_tag: ['typescript', 'api'] } })
-  .search('edge rendering')
-  .select(['id', 'title', 'slug', 'views'])
-  .orderBy('views', 'desc')
-  .limit(20)
-  .list()
-```
-
-### Relation Expansion (`.include()`)
-
-`.include()` asks the server to resolve related entries in the same round trip, removing the N+1 follow-up requests. Expanded targets arrive under `_includes` on each entry, keyed by relation alias — the raw foreign-key value stays untouched at the root:
-
-```typescript
-const result = await beech
-  .collection('posts')
-  .where({ slug: 'my-first-post' })
-  .include(['category_id', 'related_posts'])
-  .firstOrError()
-
-if (!result.error) {
-  const post = result.data as Post & {
-    _includes?: { category_id?: Category; related_posts?: Post[] }
-  }
-
-  post.category_id           // ' 8a01f92e-…' — the raw id, always present
-  post._includes?.category_id?.name   // 'Technology' — the expanded target
-}
-```
-
-Server-side limits (enforced, not clamped silently):
-
-- **Depth 1 only** — `include(['category_id.author'])` is refused with `400 invalid-include`.
-- **Max 3 branches** per request.
-- **Public policy gate** — a branch expands only if its resolved policy is public *and* the target seed sets `allowPublicRead: true`. Expansion never widens what an API key may read.
-- Works alongside `.select()`: omitting the foreign key from the projection still populates `_includes`.
-
-`_includes` is not yet part of the generated row types; cast or extend the row type as shown until the schema generator publishes the relation → target map.
-
-### Localization (`.lang()`)
-
-For seeds with [localized fields](/features/localization), `.lang(code)` picks the response language. Localized fields then come back as **plain values** in that language, and `.where()` / `.orderBy()` on them compare in it:
-
-```typescript
-const result = await beech
-  .collection('products')
-  .where({ slug: 'trail-shoe' })
-  .lang('en')
-  .firstOrError()
-
-if (!result.error) {
-  result.data.name // 'Trail shoe' — or the default-locale value if no English translation exists
-}
-```
-
-- **Fallback, not failure.** A missing translation falls back to the project default locale (then to any stored translation). A well-formed code the project does not register falls back the same way, so a stale `.lang('fr')` keeps rendering. A **malformed** code (`.lang('english')`) resolves to a `400 invalid-lang` problem.
-- **Without `.lang()`** the server negotiates from `Accept-Language`, then the default locale. In the browser, `fetch` sends the visitor's `Accept-Language` automatically; on the server, forward it with `RequestOptions.headers`.
-- **Which language was served?** Single-language responses carry `Content-Language`. `.list()` results expose it on `result.headers?.get('Content-Language')`.
-- **Every language.** `.lang('all')` returns each localized field as a `{ locale: value }` dictionary. Generated row types describe the single-language shape (`string` for a localized `text` field), so cast the row when you use `'all'`.
-
-```typescript
-// Server-side rendering: follow the visitor's browser language
-const list = await beechAdmin
-  .collection('products')
-  .limit(20)
-  .list({ headers: { 'Accept-Language': request.headers.get('Accept-Language') ?? '' } })
-
-// Build a language switcher from every translation
-const all = await beech.collection('products').where({ slug: 'trail-shoe' }).lang('all').first()
-const names = (all.data as unknown as { name: Record<string, string> } | null)?.name
-// { it: 'Scarpa da trail', en: 'Trail shoe' }
-```
-
-**Repeater rows.** Every row of a `repeater` field has an `_id`; send it back on `update()` to keep the row's identity. Regenerate your types to see `_id` on the row type.
-
-**Groups and repeaters.** Localized sub-fields are flattened with the rest, and `update()` merges them per language, pairing repeater rows by `_id`. Under `.lang('all')` they are dictionaries inside the group or row, so cast there too.
-
-**Writing translations.** `create()` and `update()` accept a plain value (stored as the default-locale translation) or a dictionary for each localized field. Writes merge: locales you do not name are kept, and `{ fr: null }` clears one locale. `update()` has no `.lang()`; pass `Accept-Language` in `RequestOptions.headers` to choose the language of the echoed `data`. With a generated registry, cast the dictionary input, since the row types model the single-language shape:
-
-```typescript
-const result = await beechAdmin.collection('products').update(
-  '550e8400-e29b-41d4-a716-446655440000',
-  { name: { en: 'Trail running shoe' } },
-  { headers: { 'Accept-Language': 'en' } },
-)
-
-if (result.error?.status === 409) {
-  // entry-update-conflict: a concurrent write changed the entry — re-read and retry
-}
-```
-
-See [Public API → Localization](/reference/public-api#localization) for the full negotiation and merge rules.
-
-### Filtering Through a Relation (`.whereRelation()`)
-
-`.whereRelation(alias, { where, logic })` filters the collection by a condition evaluated against the **target** of a declared relation branch — a server-side subquery, not a client-side second pass:
-
-```typescript
-// Posts whose category is named "Tech"
-const { data } = await beech
-  .collection('posts')
-  .whereRelation('category_id', { where: { name: 'Tech' } })
-  .list()
-
-// Composes with ordinary conditions in the same filter payload
-const recent = await beech
-  .collection('posts')
-  .where({ status: 'published' })
-  .whereRelation('author_id', { where: { name: { contains: 'Jane' } }, logic: 'AND' })
-  .orderBy('created_at', 'desc')
-  .list()
-```
-
-It encodes into the existing `filter` parameter as a nested `in` condition, so no new query grammar reaches the server. Limits mirror [Relation Subquery Filters](/reference/public-api#relation-subquery-filters):
-
-- **Max 2** relation subqueries per request; each inner `where` carries at most **5** conditions.
-- **Depth 1** — a subquery inside a subquery returns `400`.
-- Resolved target-id sets above **200** (or parent sets above **500**) are **refused with `400`**, never truncated.
-- The inner query resolves against published entries only.
-
-> [!NOTE]
-> `.whereRelation()` types the *alias* against the row's own keys, but the inner `where` field names are `Record<string, FieldFilter>` — validated server-side, not at compile time, since the server does not yet publish a relation → target-seed type map.
-
----
-
-## Server Client (`@beechcms/client/server`)
-
-The server entrypoint is intended for secure backend environments (Next.js Server Actions, Route Handlers, Astro endpoints, Cloudflare Workers, Node.js scripts). It includes write capabilities (`create`, `update`) and supports runtime `RequestOptions` (e.g., Next.js caching and revalidation tags).
-
-### Quick Start
+Same as the browser client, plus [`create` and `update`](#mutations). It has no delete.
 
 ```typescript
 import { createBeechServerClient } from '@beechcms/client/server'
 
 export const beechAdmin = createBeechServerClient({
-  baseUrl: process.env.BEECH_API_URL || 'https://api.yourdomain.com',
+  baseUrl: process.env.BEECH_API_URL ?? 'http://localhost:8789',
   secretKey: process.env.BEECH_SECRET_KEY!,
 })
 ```
 
-> [!NOTE]
-> Requests sent with the secret key skip the Time-Trap and honeypot checks. Seed flags still apply. Anonymous browser forms use the dedicated [Forms SDK (`@beechcms/forms-react`)](/features/forms) with no key.
+### Configuration
 
-### 1. Creating Content (`create`)
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `baseUrl` | `string` | Yes | Origin of the Worker, without `/api` |
+| `publishableKey` | `string` | Browser client | Sent as `X-API-Key` |
+| `secretKey` | `string` | Server client | Sent as `X-API-Key` |
+| `fetch` | `typeof fetch` | No | Replaces the global `fetch` |
+| `headers` | `Record<string, string> \| Headers` | No | Sent with every request |
+| `schemaFingerprint` | `string` | No | Turns on the [schema drift check](#generated-types) |
 
-Submits a `POST` request to `/api/v1/public/:seed/add`:
+Both factories throw on invalid configuration:
 
-```typescript
-const result = await beechAdmin.collection('articles').create({
-  title: 'Announcing BeechCMS 1.0',
-  slug: 'announcing-beechcms-1-0',
-  category: 'news',
-  status: 'published',
-  body: {
-    type: 'doc',
-    content: [
-      {
-        type: 'paragraph',
-        content: [{ type: 'text', text: 'Welcome to BeechCMS!' }],
-      },
-    ],
-  },
-})
+| Message | Cause |
+|---|---|
+| `Configuration object is required` | `config` is not an object (`TypeError`) |
+| `baseUrl is required and must be a non-empty string` | `baseUrl` is missing or blank |
+| `apiKey was removed: pass publishableKey to createBeechBrowserClient` | `config` has an `apiKey` property. The server factory names `secretKey` and `createBeechServerClient` |
+| `publishableKey is required and must be a non-empty string` | The key is missing or blank. The server factory names `secretKey` |
+| `publishableKey is a secret key (beech_sk_…): secret keys must never reach the browser. Use the publishable key (beech_pk_…).` | A secret key was given to the browser client |
 
-if (!result.error) {
-  console.log('Created article with ID:', result.data.id)
-} else {
-  console.error('Validation or server error:', result.error.errors || result.error.detail)
-}
-```
+To move a project that still uses `apiKey`, see [moving a 0.10.x project to publishable and secret keys](/build/cli-workflows#moving-a-0-10-x-project-to-publishable-and-secret-keys).
 
-### 2. Updating Content (`update`)
+`createBeechClient` exists in both entrypoints as a deprecated alias of that entrypoint's factory.
 
-Submits a `PUT` request to `/api/v1/public/:seed/edit/:id`:
+## Query builder
 
-```typescript
-const result = await beechAdmin.collection('articles').update(
-  'c7a82e9b-4321-4f8a-92bf-304918239012',
-  {
-    title: 'Announcing BeechCMS 1.0 (Updated)',
-  },
-)
+`collection(seed)` returns a `FluentQuery<TRow>`. The methods change the builder and return it, so use one builder for one query. No request is sent before `list()`, `listAll()`, `first()` or `firstOrError()`.
 
-if (!result.error) {
-  console.log('Updated article successfully:', result.data)
-}
-```
-
-### 3. Request Options & Next.js Revalidation
-
-`RequestOptions` configures Next.js cache revalidation tags, fetch cache modes, abort signals, and custom HTTP headers. The query itself lives in the chain, so options are the **only** argument the terminal methods take:
-
-- `.list(options?)`, `.first(options?)` and `.firstOrError(options?)` — options are the sole argument.
-- `.create(input, options?)` — **second** argument.
-- `.update(id, input, options?)` — **third** argument.
+| Method | Query parameter | Notes |
+|---|---|---|
+| `.where(filter)` | `filter` | See [filters](#filters) |
+| `.logic('AND' \| 'OR')` | `filter.logic` | Joins every condition. Default `AND` |
+| `.whereRelation(alias, subquery)` | `filter` | See [relation filters](#relation-filters) |
+| `.orderBy(field, 'asc' \| 'desc')` | `orderBy`, `orderDir` | One sort key; a second call replaces it. Default direction `desc` |
+| `.search(term)` | `search` | Full-text search on searchable Branches |
+| `.select(fields)` | `fields` | Projection |
+| `.include(relations)` | `include` | See [relation expansion](#relation-expansion) |
+| `.limit(n)` | `limit` | Page size. The API default is 25; the client caps values at 100 |
+| `.page(n)` | `page` | Starts at 1 |
+| `.latest(n)` | `latest` | The most recently created entries. The API ignores `orderBy`, `limit` and `page` |
+| `.lang(code)` | `lang` | See [language](#language) |
 
 ```typescript
-// Revalidation on a fluent read
-const result = await beechAdmin
+const result = await beech
   .collection('articles')
-  .where({ status: 'published' })
+  .where({ views: { gte: 100 } })
+  .search('edge')
+  .orderBy('views')
   .limit(20)
-  .list({
-    next: {
-      revalidate: 3600, // Revalidate every hour in Next.js
-      tags: ['articles'],
-    },
-    headers: {
-      'X-Custom-Client': 'Website-SSR',
-    },
-    signal: AbortSignal.timeout(5000), // 5-second abort signal
-  })
-
-// Custom audit header with .update() (third argument)
-const updateResult = await beechAdmin.collection('articles').update(
-  'c7a82e9b-4321-4f8a-92bf-304918239012',
-  { title: 'Announcing BeechCMS 1.0 (Patched)' },
-  { headers: { 'X-Audit-Reason': 'editorial-fix' } },
-)
+  .list()
 ```
 
----
+### Terminal methods
 
-## Type Safety & Generics
+| Method | Returns | When nothing matches |
+|---|---|---|
+| `.list(options?)` | `BeechListResult<TRow>` | `data: []` |
+| `.listAll(options?)` | `BeechListResult<TRow>` | `data: []` |
+| `.first(options?)` | `BeechResult<TRow \| null>` | `data: null`, `error: null` |
+| `.firstOrError(options?)` | `BeechResult<TRow>` | `error` with `status: 404`, `type: 'not_found'`, `detail: 'No result'` |
 
-The client takes a **Seed registry** generic: a map of seed slug → row interface. `collection()` restricts its argument to the registry keys, and `.where()` / `.select()` / `.orderBy()` / `.whereRelation()` restrict their field names to the keys of the selected row (`.where()` also accepts the system columns). `.include()` takes any string.
+`options` is a [`RequestOptions`](#requestoptions). `first()` and `firstOrError()` send `limit=1`. The `not_found` problem is built by the client from an empty `200` response.
 
-### Recommended: generate the registry from live D1
-
-Do not hand-maintain the registry. [`beech types generate`](/build/cli-workflows#_3-typescript-type-generation) introspects the deployed schema and writes `beech.generated.ts`, exporting `BeechDatabase` (aliased as `SeedRegistryTypes`) plus a `SCHEMA_FINGERPRINT` constant:
-
-```bash
-npx beech types generate                      # → beech.generated.ts (local D1)
-npx beech types generate --remote -o src/types/beech.ts
+```typescript
+const { data, error } = await beech.collection('articles').where({ slug: 'hello' }).first()
+if (error) throw new Error(error.detail)
+console.log(data?.title ?? 'no such article')
 ```
+
+### `listAll()`
+
+Requests pages of 100, one after the other, until it has every match.
+
+- `limit()` and `page()` are ignored. Every other setting applies to each page.
+- A failed page returns its `error` with `data: null`. You do not get a partial list.
+- `meta` holds `total`, `returned` and `seed`.
+- Pages are offsets: an entry created or deleted during the read can be repeated or skipped.
+- After `latest()` it sends the same single request as `list()`.
+- The number of requests has no upper bound. Pass an `AbortSignal` to stop it.
+
+```typescript
+const all = await beech.collection('articles').orderBy('created_at', 'asc').listAll()
+```
+
+### Filters
+
+`.where()` takes a `{ field: comparator }` object. With a typed registry, a field is a key of the row type or one of `id`, `slug`, `status`, `created_at`, `updated_at`.
+
+| Operator | Meaning |
+|---|---|
+| `eq`, `neq` | Equal, not equal |
+| `gt`, `gte`, `lt`, `lte` | Comparisons |
+| `contains`, `not_contains` | Substring |
+| `starts_with`, `ends_with` | Prefix, suffix |
+| `in`, `not_in` | Value in a list |
+| `is_empty`, `is_not_empty` | Empty check |
+| `has_tag`, `has_any_tag`, `has_all_tags` | Tags |
+
+A plain value means `eq`. Repeated `where()` calls merge the operators of a field.
+
+```typescript
+beech.collection('articles').where({ slug: 'hello', views: { gte: 10, lt: 100 } })
+```
+
+| Error | Message | When |
+|---|---|---|
+| `Error` | `Conflicting filter operator '<op>' on field '<field>' with different values` | Thrown by `where()` |
+| `TypeError` | `Invalid filter operator '<op>' on field '<field>'` | Thrown by `buildSearchParams()`; rejects the terminal methods before a request is sent |
+
+### Relation filters
+
+`.whereRelation(alias, { where, logic })` keeps the entries whose relation points at an entry that matches `where`. `alias` is a relation Branch; `logic` defaults to `AND`. The field names inside `where` are not checked at compile time.
+
+```typescript
+const posts = await beech
+  .collection('articles')
+  .whereRelation('author_id', { where: { name: 'Ada' } })
+  .list()
+```
+
+The API answers `400` `invalid-subquery` above these limits:
+
+| Limit | Value |
+|---|---|
+| Relation filters per request | 2 |
+| Conditions in one `where` | 1 to 5 |
+| Matching target entries | 200 |
+| Matching parent entries | 500 |
+
+Targets are matched among published entries only. See [relation subquery filters](/reference/public-api#relation-subquery-filters).
+
+### Relation expansion
+
+`.include(relations)` returns the related entries under `_includes`, keyed by alias. The field itself keeps the id. With [generated types](#generated-types), `typed` accepts only public relations and types each entry of `_includes`:
+
+```typescript
+const post = await typed.collection('articles').include(['category_id']).firstOrError()
+const category = post.data?._includes?.category_id
+```
+
+On a hand-written row type you declare `_includes` yourself. `include()` then accepts only the names you declare. Without `_includes`, it accepts any name.
+
+The API answers `400` `invalid-include` for more than 3 relations, a nested path such as `category_id.author`, more than 200 distinct targets for one relation, or a relation that is not public. A relation is public when its policy is public and the target Seed has `allowPublicRead`.
+
+### Language
+
+`.lang(code)` returns [localized fields](/features/localization) as plain values in one language. Filters and sort on them compare in that language. `.lang('all')` returns a `{ locale: value }` object for each localized field, which does not match the generated row type.
+
+- A missing translation, or a well-formed code the project does not register, falls back to the default language.
+- A malformed code answers `400` `invalid-lang`.
+- Without `.lang()`, the API reads `Accept-Language`, then uses the default language.
+
+```typescript
+const english = await beech.collection('articles').lang('en').list()
+console.log(english.headers?.get('Content-Language'))
+```
+
+See [Public API localization](/reference/public-api#localization).
+
+## Mutations
+
+The server client adds two methods to the builder. The API ignores the query settings of the chain.
+
+### `.create(input, options?)`
+
+```typescript
+create(input: CreateInput<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
+```
+
+Sends `POST /api/v1/public/:seed/add`. `data` is the stored entry under the public read rules.
+
+```typescript
+const created = await beechAdmin.collection('articles').create({ title: 'Hello', slug: 'hello' })
+if (created.error) console.error(created.error.errors ?? created.error.detail)
+```
+
+### `.update(id, input, options?)`
+
+```typescript
+update(id: string, input: UpdateInput<TRow>, options?: RequestOptions): Promise<BeechResult<TRow>>
+```
+
+Sends `PUT /api/v1/public/:seed/edit/:id`.
+
+```typescript
+const updated = await beechAdmin
+  .collection('articles')
+  .update('c7a82e9b-4321-4f8a-92bf-304918239012', { title: 'Hello again' })
+```
+
+### Request body
+
+Both methods send `input` as `{ data, slug?, status? }`: `slug` and `status` are lifted out, the other keys go under `data`. An `input` that already has an object under the key `data` is sent unchanged.
+
+- Requests with the secret key need no Time-Trap token.
+- The API treats `fax_number`, `website_url`, `middle_name`, `secondary_phone`, `_gotcha` and `honeypot` as bot decoys and refuses a non-empty value with `422` `honeypot-triggered`, also with the secret key. A name the Seed declares as a Branch is not a decoy.
+- A localized field takes a plain value (the default language) or a `{ locale: value }` object. Locales you leave out are kept; `{ fr: null }` clears one. `update()` chooses the language of the returned `data` from `Accept-Language`.
+- Send back the `_id` of each `repeater` row on update to keep its identity.
+
+## Results
+
+Every terminal method, `create` and `update` resolve to `{ data, error }`. HTTP errors and network failures do not throw.
+
+```typescript
+type BeechResult<T> =
+  | { data: T; error: null; headers?: Headers }
+  | { data: null; error: BeechProblem; headers?: Headers }
+
+type BeechListResult<TRow> =
+  | { data: TRow[]; meta: ListMeta; error: null; headers?: Headers }
+  | { data: null; meta: null; error: BeechProblem; headers?: Headers }
+```
+
+```typescript
+const { data, meta, error } = await beech.collection('articles').list()
+if (!error) console.log(data.length, meta.total)
+```
+
+### `BeechProblem`
+
+```typescript
+interface BeechProblem {
+  type: string
+  title: string
+  status: number
+  detail: string
+  instance?: string
+  errors?: { field: string; expected: string; received: string; message: string }[]
+}
+```
+
+Server problem types are listed in the [error model](/reference/error-model). The client adds these:
+
+| `type` | `title` | `status` | When |
+|---|---|---|---|
+| `about:blank` | `Network Error` | `0` | `fetch` failed |
+| `invalid-response` | `Invalid Response` | The HTTP status | A successful response without a JSON body, often because `baseUrl` points at the Dashboard or another site |
+| `schema_drift` | `Stale Types` | `409` | The schema revision differs from `schemaFingerprint` |
+| `not_found` | `Not Found` | `404` | `firstOrError()` matched nothing |
+
+## Types
+
+All types in this section are exported by `@beechcms/client`.
+
+### `RequestOptions`
+
+| Field | Type | Description |
+|---|---|---|
+| `headers` | `Record<string, string> \| Headers` | Added to the request; override the client headers |
+| `signal` | `AbortSignal \| null` | Cancels the request |
+| `cache` | `'default' \| 'no-store' \| 'reload' \| 'no-cache' \| 'force-cache' \| 'only-if-cached'` | Passed to `fetch` |
+| `next` | `{ revalidate?: number \| false; tags?: string[] }` | Passed to `fetch`, for Next.js |
+
+Other keys are passed to `fetch` too. `ListOptions`, the argument of `list()` and `listAll()`, is `RequestOptions` with `validate` forbidden.
+
+```typescript
+await beech.collection('articles').list({ signal: AbortSignal.timeout(5000), next: { revalidate: 3600 } })
+```
+
+### `buildSearchParams(query)`
+
+```typescript
+buildSearchParams(query?: ListQuery<Record<string, unknown>>): URLSearchParams
+```
+
+Serializes a `ListQuery` as the builder does. `ListQuery` has `filter`, `logic`, `sort`, `search`, `fields`, `include`, `relationFilters`, `page`, `limit`, `latest` and `lang`.
+
+```typescript
+import { buildSearchParams } from '@beechcms/client'
+
+buildSearchParams({ filter: { views: { gte: 100 } }, limit: 10 }).toString()
+```
+
+### Other types
+
+| Type | Description |
+|---|---|
+| `BeechBrowserClient`, `BeechServerClient` | What the factories return |
+| `BeechClientBaseConfig`, `BeechBrowserClientConfig`, `BeechServerClientConfig` | [Configuration](#configuration) |
+| `FluentQuery` | The query builder |
+| `ListMeta` | `{ total, page?, limit?, returned, seed }` |
+| `BeechFilterOperator` | The operator names |
+| `FieldFilter` | A value, or an object of operators |
+| `SystemField` | `'id' \| 'slug' \| 'status' \| 'created_at' \| 'updated_at'` |
+| `FilterableField`, `WhereFilter`, `WhereArgument` | Field names and argument of `where()` |
+| `CreateInput`, `UpdateInput` | What `create()` and `update()` take. `Partial` of the row for a hand-written type |
+| `IncludableRelation`, `RowField` | Names `include()` accepts, and the stored fields of a row |
+| `RelationSubquery` | `{ where, logic? }` |
+| `Listable`, `Single` | HTTP response bodies of the Public API. The client unwraps them |
+| `BrowserContentResource`, `ServerContentResource` | Deprecated and unused |
+
+### Generated types
+
+`npx beech types generate` writes `beech.generated.ts` with `BeechDatabase` and `SCHEMA_FINGERPRINT`. See [CLI workflows](/build/cli-workflows#types-generate).
 
 ```typescript
 import { createBeechBrowserClient } from '@beechcms/client/browser'
 import { SCHEMA_FINGERPRINT, type BeechDatabase } from './beech.generated'
 
-export const beech = createBeechBrowserClient<BeechDatabase>({
-  baseUrl: process.env.NEXT_PUBLIC_BEECH_API_URL!,
-  publishableKey: process.env.NEXT_PUBLIC_BEECH_PUBLISHABLE_KEY!,
+export const typed = createBeechBrowserClient<BeechDatabase>({
+  baseUrl: 'http://localhost:8789',
+  publishableKey: 'beech_pk_dev',
   schemaFingerprint: SCHEMA_FINGERPRINT,
 })
-
-await beech.collection('artciles')            // ✗ compile error — not a seed slug
-await beech.collection('articles').select(['titel'])  // ✗ compile error — not a branch alias
-beech.collection('articles').where({ titel: 'x' })   // ✗ compile error — not a branch alias
 ```
 
-Generated types go stale the moment someone applies a schema change. Pass the generated `SCHEMA_FINGERPRINT` as `schemaFingerprint` (both clients accept it) and every response whose `X-Schema-Revision` header differs returns a `409` problem with `type: 'schema_drift'` instead of data typed against the old schema. Without `schemaFingerprint` the check is off.
+The generated types describe what the Public API returns and accepts:
 
-> [!TIP]
-> The runtime check fires only once a request is made. Guard drift in CI as well: [`beech types check`](/build/cli-workflows#_3-typescript-type-generation) regenerates in memory and fails on mismatch, without touching the working tree:
->
-> ```bash
-> npx beech types check --remote -o src/types/beech.ts   # exits 1 when committed types are stale
-> ```
->
-> For manifest-vs-deployed drift, `npx beech schema diff` already exits `1` on its own.
+- An empty field of a read row is `null`, not absent. An empty repeater or multiple relation is `[]`. A field hidden from the public is an optional key.
+- A `date` field is an ISO string. `created_at` and `updated_at` are numbers.
+- `create()` and `update()` take the input types of the Seed: `create()` requires the required fields without a default.
+- To clear a field with `update()`, send `null` to an optional field and `[]` to a repeater or multiple relation.
+- `include()` accepts only public relations to Seeds with `allowPublicRead`.
 
-### Hand-written registry (dynamic or partial schemas)
+With `schemaFingerprint` set, a response whose `X-Schema-Revision` header differs becomes a `schema_drift` error. The check does not run in a browser on another origin, because the API does not expose that header through CORS.
+
+## Media helpers
+
+### `media(keyOrUrl, options)`
 
 ```typescript
-import type { TipTapDoc, RichtextEnvelopeV1 } from '@beechcms/client/richtext'
-import { createBeechBrowserClient } from '@beechcms/client/browser'
-
-// 1. Define content models
-export interface Article {
-  id: string
-  slug: string
-  title: string
-  category: string
-  body: TipTapDoc | RichtextEnvelopeV1
-  cover_image?: string
-  views: number
-  status: 'draft' | 'published'
-  created_at: number
-}
-
-export interface Author {
-  id: string
-  name: string
-  bio?: string
-}
-
-// 2. Define the Seed registry map
-export interface AppContentRegistry {
-  articles: Article
-  authors: Author
-}
-
-// 3. Initialize typed client
-export const beech = createBeechBrowserClient<AppContentRegistry>({
-  baseUrl: 'https://api.yourdomain.com',
-  publishableKey: process.env.NEXT_PUBLIC_BEECH_PUBLISHABLE_KEY!,
-})
-
-// Types are automatically inferred!
-const listRes = await beech.collection('articles').where({ status: 'published' }).list()
-if (!listRes.error) {
-  // listRes.data is typed as Article[]
-  const firstTitle = listRes.data[0].title
-}
+media(keyOrUrl: string, options: MediaOptions): string
 ```
 
-> [!NOTE]
-> The typed surface stops at the row: `.include()` aliases and `.whereRelation()` inner conditions are not checked at compile time. A `.where()` filter built at run time, typed `Record<string, FieldFilter>`, is accepted as is. Untyped JavaScript consumers can omit the generic entirely — `collection()` then accepts any string and returns `Record<string, unknown>` rows.
+Returns the URL of an image preset. `keyOrUrl` is a storage key or a `/api/media/` URL.
 
----
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `preset` | `string` | Required | See [Media engine](/reference/media-engine) |
+| `format` | `'original' \| 'webp' \| 'jpeg'` | `'original'` | Output format |
+| `quality` | `'low' \| 'medium' \| 'high'` | `'medium'` | Output quality |
+| `baseUrl` | `string` | Root-relative URL | Used only when `keyOrUrl` is a storage key |
 
-## Webhook Signature Verification (`@beechcms/client/webhooks`)
+The existing query and hash are dropped, except the `kid`, `exp` and `sig` grant of a private file.
 
-BeechCMS sends timestamped HMAC-SHA256 signatures (`t=<unix_sec>,v1=<hex>`, signed over `${timestamp}.${payload}`) in the `x-beechcms-signature` header on automation webhook events. The `@beechcms/client/webhooks` submodule provides constant-time, zero-dependency cryptographic verification and replay protection (300-second default tolerance window) implemented entirely via standard Web Crypto (`crypto.subtle`).
-
-### Methods & Constants
-
-- **`constructWebhookEvent<T>(options)`**: Verifies the timestamped HMAC-SHA256 signature (within `toleranceSeconds`, defaulting to `300`) and returns the deserialized JSON payload typed as `T`. Throws `WebhookVerificationError` if the signature is invalid, expired, or secret/payload is missing.
-- **`verifyBeechWebhookSignature(options)`**: Returns `Promise<boolean>` in constant time (`timingSafeEqual`), enforcing the replay tolerance window (`toleranceSeconds?: number | null`, default `300`). Never throws runtime exceptions on invalid signatures or malformed inputs.
-- **`BEECH_SIGNATURE_HEADER`**: Constant string `'x-beechcms-signature'`.
-- **`DEFAULT_WEBHOOK_TOLERANCE_SECONDS`**: Constant number `300`.
-
-### Example: Next.js App Router Webhook Route Handler
-
-```typescript
-// app/api/webhooks/beech/route.ts
-import {
-  BEECH_SIGNATURE_HEADER,
-  constructWebhookEvent,
-  WebhookVerificationError,
-} from '@beechcms/client/webhooks'
-
-interface ArticleWebhookPayload {
-  event: 'entry.created' | 'entry.updated' | 'entry.published'
-  seed: string
-  entry: {
-    id: string
-    slug: string
-    title: string
-  }
-}
-
-export async function POST(request: Request) {
-  const signature = request.headers.get(BEECH_SIGNATURE_HEADER)
-  const rawPayload = await request.text()
-
-  try {
-    const event = await constructWebhookEvent<ArticleWebhookPayload>({
-      payload: rawPayload,
-      signature,
-      secret: process.env.BEECH_WEBHOOK_SECRET!,
-    })
-
-    console.log(`Verified webhook event "${event.event}" for entry:`, event.entry.id)
-
-    // Trigger on-demand revalidation or sync
-    return Response.json({ received: true })
-  } catch (error) {
-    if (error instanceof WebhookVerificationError) {
-      return new Response(`Unauthorized: ${error.message}`, { status: 401 })
-    }
-    return new Response('Invalid webhook payload', { status: 400 })
-  }
-}
-```
-
----
-
-## TipTap RichText Rendering (`@beechcms/client/richtext`)
-
-BeechCMS stores RichText fields as TipTap AST JSON trees wrapped in Botanical schema envelopes (`{ schemaVersion: 1, doc: { ... } }`).
-
-The `@beechcms/client/richtext` submodule is an **isomorphic, zero-dependency renderer** that transforms TipTap ASTs into sanitized, semantic HTML and plain text without requiring `@tiptap/html`, ProseMirror, or synthetic DOM polyfills (`jsdom`). It runs universally on Cloudflare Workers, Node.js, and browsers.
-
-### Features & Security Invariants
-
-- **Fail-Safe Normalization:** Automatically unwraps schema envelopes (`{ schemaVersion: 1, doc }`) and raw doc objects. Invalid inputs gracefully return `""`.
-- **Automatic XSS Protection:** Strict character escaping (`&`, `<`, `>`, `"`, `'`) and strict URL protocol validation (`http:`, `https:`, `mailto:`, `tel:`, or relative paths, blocking `javascript:` and `data:` schemes).
-- **Full AST Support:** Headings (`h1`–`h6`, with `textAlign` support), paragraphs, blockquotes, code blocks (`<pre class="richtext-code-block"><code>`), lists (bullet, ordered, task lists with checkboxes), tables (headers, rows, cells, colspan, rowspan), horizontal rules, line breaks (`hardBreak`), images (with safe `src`, `alt`, and `title`), and formatting marks (`bold`/`strong`, `italic`/`em`, `underline`/`u`, `strike`/`s`, `code`, `link`, `highlight`, `superscript`, `subscript`, and `textStyle` colors).
-
-### API Reference
-
-```typescript
-import {
-  renderRichText,
-  renderRichTextHtml,         // Functional alias for renderRichText
-  richTextToPlainText,
-  extractPlainText,           // Functional alias for richTextToPlainText
-  normalizeRichtextDocument,  // Validates and extracts AST doc from raw value or envelope
-  escapeHtml,                 // Strict HTML character escaping
-  isSafeUrl,                  // Strict protocol safety validator
-  RICHTEXT_SCHEMA_VERSION,    // Schema version constant (1)
-} from '@beechcms/client/richtext'
-import type {
-  TipTapDoc,
-  TipTapNode,
-  TipTapMark,
-  TipTapMarkType,
-  RichtextEnvelopeV1,
-} from '@beechcms/client/richtext'
-```
-
-#### 1. Rendering Semantic HTML (`renderRichText` / `renderRichTextHtml`)
-
-```tsx
-// app/blog/[slug]/page.tsx
-import { beech } from '@/lib/beech'
-import { renderRichText } from '@beechcms/client/richtext'
-
-export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params
-  const result = await beech.collection('articles').where({ slug }).firstOrError()
-  if (result.error) return <div>Post not found</div>
-
-  const post = result.data
-  const htmlContent = renderRichText(post.body)
-
-  return (
-    <article className="prose max-w-2xl mx-auto py-8">
-      <h1>{post.title}</h1>
-      <div dangerouslySetInnerHTML={{ __html: htmlContent }} />
-    </article>
-  )
-}
-```
-
-#### 2. Extracting Clean Plain Text (`richTextToPlainText` / `extractPlainText`)
-
-Extracts unformatted text with whitespace separation between block elements, stripping tags and metadata. Ideal for generating SEO meta descriptions, OpenGraph summaries, and RSS feeds:
-
-```typescript
-import { richTextToPlainText } from '@beechcms/client/richtext'
-
-const rawAst = post.body // TipTap AST or Envelope V1
-const plainSnippet = richTextToPlainText(rawAst)
-
-// Output clean snippet:
-console.log(plainSnippet)
-// => "Welcome to BeechCMS. In this article, we explore modern headless architecture..."
-
-// Perfect for Next.js metadata:
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params
-  const result = await beech.collection('articles').where({ slug }).firstOrError()
-  if (result.error) return { title: 'Not Found' }
-
-  const snippet = richTextToPlainText(result.data.body).slice(0, 160)
-
-  return {
-    title: result.data.title,
-    description: snippet,
-  }
-}
-```
-
----
-
-## Media URL Builders (`media` & `mediaSrcSet`)
-
-The root `@beechcms/client` package provides zero-dependency URL builders for generating canonical media transformation URLs and responsive `srcset` strings for BeechCMS media routes:
-
-### 1. Generating Canonical Variant URLs (`media`)
-
-`media(keyOrUrl, options)` generates the deterministic, canonical query URL for named presets. It cleans up redundant defaults (`format=original`, `quality=medium`) and prevents parameter permutation attacks:
+| `TypeError` message | Cause |
+|---|---|
+| `media(): preset is required` | No preset |
+| `media(): keyOrUrl is empty` | Empty key |
+| `media(): "<url>" is not a /api/media/ URL; only the BeechCMS media route transforms images` | A URL outside the media route |
 
 ```typescript
 import { media } from '@beechcms/client'
 
-// Root-relative URL: "/api/media/1717000000-a1b2c3d4-photo.jpg?preset=card"
-const cardUrl = media('1717000000-a1b2c3d4-photo.jpg', { preset: 'card' })
-
-// Absolute URL with format & quality:
-// "https://api.yourdomain.com/api/media/1717000000-a1b2c3d4-photo.jpg?preset=card&format=webp&quality=high"
-const webpUrl = media('1717000000-a1b2c3d4-photo.jpg', {
-  baseUrl: 'https://api.yourdomain.com',
-  preset: 'card',
-  format: 'webp',
-  quality: 'high',
-})
+media('1717000000-a1b2c3d4-photo.jpg', { preset: 'card', format: 'webp' })
+// '/api/media/1717000000-a1b2c3d4-photo.jpg?preset=card&format=webp'
 ```
 
-Any other query on `keyOrUrl` is replaced, except the read grant (`exp`, `sig`) of a private file: the authenticated API returns private file URLs with a grant, and `media()` and `mediaSrcSet()` keep it so the variant stays readable. See [Who can read a file](/features/media-engine#who-can-read-a-file).
-
-### 2. Generating Responsive `srcset` Attributes (`mediaSrcSet`)
-
-`mediaSrcSet(keyOrUrl, presets, options)` builds an ordered, de-duplicated `srcset` string using scale presets (`w-<width>`):
-
-```tsx
-import { media, mediaSrcSet } from '@beechcms/client'
-
-export function ArticleImage({ assetKey }: { assetKey: string }) {
-  return (
-    <img
-      src={media(assetKey, { preset: 'card', format: 'webp' })}
-      srcSet={mediaSrcSet(assetKey, ['w-640', 'w-1280', 'w-1920'], { format: 'webp' })}
-      sizes="(max-width: 768px) 100vw, 640px"
-      alt="Article cover"
-      loading="lazy"
-    />
-  )
-}
-```
-
-> [!NOTE]
-> `mediaSrcSet` accepts only scale presets (`w-<width>`). Supplying a fixed crop preset (like `card` or `thumbnail`) throws a `TypeError`, preventing misleading intrinsic width descriptors.
-> For details on available presets and edge cache behavior, see [Media Engine Reference](/reference/media-engine).
-
----
-
-## Result Handling & RFC 9457 Problem Details
-
-Both `@beechcms/client/browser` and `@beechcms/client/server` encapsulate network, HTTP (4xx/5xx), server validation, and schema-drift errors into a deterministic discriminated union: `BeechResult<T>` (`{ data: T; error: null } | { data: null; error: BeechProblem }`), or `BeechListResult<T>` for `.list()`, which also carries `meta`. Requests **never throw on HTTP responses, server validation failures, or network errors**:
-
-> [!NOTE]
-> **Fail-fast programmer errors that throw/reject instead of returning `BeechResult`:**
-> - **Invalid client configuration** (`createBeechBrowserClient` / `createBeechServerClient`): throws `Error` / `TypeError` synchronously at creation.
-> - **Conflicting `.where()` operators** on the same field across chained calls: throws `Error` synchronously from `.where()`.
-> - **Unknown filter operators** (`{ price: { bogus: 1 } }`): throws `TypeError` at serialization time (synchronously from `.build()` / `buildSearchParams()`, or rejects the returned `Promise` from `.list()` / `.first()` / `.firstOrError()` before any HTTP request is sent).
-> - **Invalid media helper arguments** (`media()` / `mediaSrcSet()`): throws `TypeError` synchronously.
+### `mediaSrcSet(keyOrUrl, presets, options?)`
 
 ```typescript
-const result = await beech.collection('articles').list()
-
-if (!result.error) {
-  // TypeScript narrows result to: { data: Article[], meta: ListMeta, error: null }
-  console.log(result.data)
-} else {
-  // TypeScript narrows result to: { data: null, meta: null, error: BeechProblem }
-  console.error('HTTP Status:', result.error.status)
-  console.error('Title:', result.error.title)
-  console.error('Detail:', result.error.detail)
-
-  // Validation errors array from 422 responses
-  if (result.error.errors) {
-    result.error.errors.forEach((err) => console.error(`${err.field}: ${err.message}`))
-  }
-}
+mediaSrcSet(keyOrUrl: string, presets: readonly MediaScalePreset[], options?: MediaUrlOptions): string
 ```
 
-Exactly one of `data` and `error` is set, except for `.first()` with no match, where both are `null`. Two client-side problem types complete the server's codes:
+Returns a `srcset` value from width presets (`w-<width>`), sorted and without duplicates. It throws `TypeError` for an empty list or a preset that is not a width preset.
 
-| `type` | `status` | When |
+```typescript
+import { mediaSrcSet } from '@beechcms/client'
+
+mediaSrcSet('1717000000-a1b2c3d4-photo.jpg', ['w-640', 'w-1280'])
+```
+
+The types `MediaFormat`, `MediaQuality`, `MediaScalePreset`, `MediaOptions` and `MediaUrlOptions` are exported too.
+
+## Rich text
+
+Exports of `@beechcms/client/richtext`. They accept a TipTap document or the envelope `{ schemaVersion: 1, doc }`.
+
+| Export | Signature | Description |
 |---|---|---|
-| `about:blank` with title `Network Error` | `0` | `fetch` itself failed (offline, DNS, CORS). |
-| `invalid-response` | the HTTP status (usually `200`) | A successful response without a JSON body. The usual cause is a `baseUrl` that points at the dashboard (`/admin`) or at a site that answers every path with HTML; `detail` names the URL and the content type received. |
+| `renderRichText` | `(value: unknown) => string` | HTML. Returns `''` for anything that is not a document, including HTML strings |
+| `renderRichTextHtml` | | Alias of `renderRichText` |
+| `richTextToPlainText` | `(value: unknown) => string` | Text, one line per block |
+| `extractPlainText` | | Alias of `richTextToPlainText` |
+| `normalizeRichtextDocument` | `(value: unknown) => TipTapDoc \| null` | Unwraps the envelope |
+| `escapeHtml` | `(str: string) => string` | Escapes `&`, `<`, `>`, `"`, `'` |
+| `stripControlChars` | `(str: string) => string` | Removes control characters except tab and line breaks |
+| `isSafeUrl` | `(raw: unknown) => boolean` | `true` for `http`, `https`, `mailto`, `tel` and relative URLs |
+| `RICHTEXT_SCHEMA_VERSION` | `1` | Envelope version |
 
----
+The types `TipTapDoc`, `TipTapNode`, `TipTapMark`, `TipTapMarkType` and `RichtextEnvelopeV1` are exported too.
 
-## Related Guides
+`renderRichText` escapes text, drops links and images whose URL fails `isSafeUrl`, and skips unknown node types with a `console.warn`.
 
-- [Forms SDK (@beechcms/forms-react)](/features/forms) — Interactive React form components and hooks with zero-secret invisible anti-bot defenses.
-- [Public REST API](/reference/public-api) — Direct HTTP endpoints, query parameter specifications, and authentication headers.
-- [Automations & Webhooks](/features/automations) — Triggering webhooks and notifications on content mutations.
+```typescript
+import { renderRichText, richTextToPlainText } from '@beechcms/client/richtext'
+
+const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] }
+
+renderRichText(doc) // '<p>Hi</p>'
+richTextToPlainText(doc) // 'Hi'
+```
+
+## Webhooks
+
+Exports of `@beechcms/client/webhooks`, used to check the `X-BeechCMS-Signature` header. The package root exports them too. For the procedure, see [Verify webhook signatures](/build/verify-webhooks).
+
+### Signature format
+
+```text
+t=<unix_seconds>,v1=<hex_hmac_sha256>
+```
+
+The HMAC-SHA256 covers `<t>.<raw_body>`. If the header holds several `v1` values, one match is enough.
+
+### `constructWebhookEvent<T>(options)`
+
+Verifies the signature and returns the body parsed as JSON.
+
+```typescript
+constructWebhookEvent<T = Record<string, unknown>>(
+  options: ConstructWebhookEventOptions,
+): Promise<T>
+```
+
+`T` is a type assertion. The function does not validate the shape of the body.
+
+| Error | Message | Cause |
+|---|---|---|
+| `WebhookVerificationError` | `Options object must be provided` | `options` is not an object |
+| `WebhookVerificationError` | `Webhook payload must be a non-empty string` | `payload` is empty or not a string |
+| `WebhookVerificationError` | `Webhook signature is missing or empty` | `signature` is absent or blank |
+| `WebhookVerificationError` | `Webhook secret is missing or empty` | `secret` is absent or blank |
+| `WebhookVerificationError` | `Webhook signature verification failed` | Malformed header, wrong signature, or timestamp out of tolerance |
+| `SyntaxError` | Set by the runtime | The body passed verification but is not JSON |
+
+A `GET` webhook has no body and signs the empty string. Verify it with `verifyBeechWebhookSignature`.
+
+### `verifyBeechWebhookSignature(options)`
+
+Returns `true` if the signature is valid. Invalid input returns `false` and does not throw.
+
+```typescript
+verifyBeechWebhookSignature(
+  options: VerifyWebhookSignatureOptions,
+): Promise<boolean>
+```
+
+### Options
+
+Both functions take the same fields.
+
+| Field | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `payload` | `string` | Yes | | Raw request body |
+| `signature` | `string \| null \| undefined` | Yes | | Value of the signature header |
+| `secret` | `string` | Yes | | Value of `WEBHOOK_SECRET` on the CMS Worker |
+| `toleranceSeconds` | `number \| null` | No | `300` | Maximum difference between `t` and now, past or future. `null` disables the check |
+| `nowSeconds` | `number` | No | Current time | Current Unix time, for tests |
+
+A negative or non-finite `toleranceSeconds` fails the verification.
+
+### Constants
+
+| Name | Value |
+|---|---|
+| `BEECH_SIGNATURE_HEADER` | `'x-beechcms-signature'` |
+| `DEFAULT_WEBHOOK_TOLERANCE_SECONDS` | `300` |
+
+### `WebhookVerificationError`
+
+Extends `Error`. Its `name` is `'WebhookVerificationError'`.

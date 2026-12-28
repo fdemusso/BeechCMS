@@ -1,196 +1,155 @@
-# Integrate BeechCMS with Hono
+---
+title: Show published entries in Hono
+description: Read the entries of a Seed from a Hono Worker and render them as HTML.
+type: how-to
+---
 
-Consume BeechCMS content from a lightweight, high-performance Hono edge microservice or API gateway on Cloudflare Workers, Deno, or Node.js.
+# Show published entries in Hono
 
-<LlmPromptNode
-  framework="Hono"
-  title="Hono Integration Prompt"
-  description="Copy this prompt into Cursor, Claude, or ChatGPT to generate your Hono integration code:"
-/>
+Serve a list of your posts and one page for each post from a Hono app on Cloudflare Workers.
 
-## 1. Set up your BeechCMS backend & sample Seed
+## Before you start
 
-Before querying data in Hono, ensure you have a running BeechCMS instance with sample content:
+You need the project from [Your first project](/start/first-project) running on `http://localhost:8789`: a `posts` Seed with `title` and `body`, public read on, and at least one entry.
 
-1. **Start BeechCMS**: If running locally, start your backend via `pnpm run dev` (running on `http://localhost:8789`), or use your deployed Cloudflare Worker URL.
-2. **Verify or Create the Seed**: In your BeechCMS admin dashboard (`/admin`), verify you have an `articles` Seed with:
-   - **Branches**: `title` (Text) and `body` (Rich Text). Do not add a `slug` branch: `slug` is a reserved system column that BeechCMS fills from the title on every entry (`hello-beechcms`); the `slug` field used below is that column.
-   - **Permissions**: Ensure **Allow Public Read** (`allowPublicRead`) is checked so public requests can fetch content without admin secrets.
-3. **Publish a Fruit (Record)**: Create at least one article and click **Publish**.
-
-## 2. Create a Hono app
-
-Create a new Hono project targeting Cloudflare Workers (or Node.js):
+## Create the app
 
 ```bash
-npm create hono@latest my-hono-app
-cd my-hono-app
+npm create hono@latest my-site
 ```
 
-## 3. Install the official client SDK
-
-Install `@beechcms/client` in your Hono project:
-
-<PackageManagerTabs command="@beechcms/client" />
-
-## 4. Declare environment variables
-
-For Cloudflare Workers development, configure variables in `.dev.vars`:
+Choose the `cloudflare-workers` template, then:
 
 ```bash
-BEECH_API_URL=http://localhost:8789
-BEECH_SECRET_KEY=beech_sk_dev
+cd my-site
+npm install
+npm install @beechcms/client
 ```
 
-> `beech_sk_dev` is the local secret key every new project has in `.dev.vars`. In production, run `npx wrangler secret put BEECH_SECRET_KEY` for the frontend Worker.
+## Configure the address and key
 
-## 5. Initialize the Beech client
+Create `.dev.vars`:
 
-Define your content types and inject a typed Beech client into Hono context variables:
+```bash
+BEECH_URL=http://localhost:8789
+BEECH_PUBLISHABLE_KEY=beech_pk_dev
+```
 
-```typescript
-// src/index.ts
-import { Hono } from 'hono'
-import { createBeechServerClient, type BeechServerClient } from '@beechcms/client/server'
-import { renderRichText } from '@beechcms/client/richtext'
+Reading needs only the publishable key. The `browser` client is the read-only one and also runs on the server. To create or update entries, use `createBeechServerClient` with the secret key, in server code only; see [Client SDK](/reference/client-sdk).
 
-export interface Article {
+Create `src/beech.ts`:
+
+```ts
+import { createBeechBrowserClient } from '@beechcms/client/browser'
+
+export interface Post {
   id: string
-  title: string
   slug: string
-  cover_image?: string
-  body: string | Record<string, unknown>
+  title: string
+  body: unknown
   created_at: number
-  updated_at: number
 }
 
-export interface AppRegistry {
-  articles: Article
+export type Bindings = {
+  BEECH_URL: string
+  BEECH_PUBLISHABLE_KEY: string
 }
 
-type Bindings = {
-  BEECH_API_URL: string
-  BEECH_SECRET_KEY: string
-}
-
-type Variables = {
-  beech: BeechServerClient<AppRegistry>
-}
-
-const app = new Hono<{ Bindings: Bindings; Variables: Variables }>()
-
-// Middleware: Attach Beech client to Hono context
-app.use('*', async (c, next) => {
-  const client = createBeechServerClient<AppRegistry>({
-    baseUrl: c.env.BEECH_API_URL || 'http://localhost:8789',
-    secretKey: c.env.BEECH_SECRET_KEY
+export function getBeech(env: Bindings) {
+  return createBeechBrowserClient<{ posts: Post }>({
+    baseUrl: env.BEECH_URL,
+    publishableKey: env.BEECH_PUBLISHABLE_KEY,
   })
-  c.set('beech', client)
-  await next()
-})
+}
 ```
 
-## 6. Query and render content
+## Fetch the list and one entry
 
-Add JSON and HTML endpoints consuming BeechCMS content:
+Replace `src/index.ts`, which serves the list at `/` and one post at `/posts/:slug`:
 
-```typescript
-// src/index.ts (continued)
+```ts
+import { Hono } from 'hono'
+import { html, raw } from 'hono/html'
+import { renderRichText } from '@beechcms/client/richtext'
+import { getBeech, type Bindings } from './beech'
 
-// JSON API Endpoint
-app.get('/api/articles', async (c) => {
-  const beech = c.get('beech')
+const app = new Hono<{ Bindings: Bindings }>()
 
-  const result = await beech
-    .collection('articles')
+app.get('/', async (c) => {
+  const { data: posts, error } = await getBeech(c.env)
+    .collection('posts')
     .orderBy('created_at', 'desc')
     .limit(10)
     .list()
 
-  if (result.error) {
-    return c.json({ error: result.error.detail }, 500)
-  }
+  if (error) return c.text(error.detail, 500)
 
-  return c.json({
-    count: result.data.length,
-    articles: result.data
-  })
+  return c.html(html`<!doctype html>
+    <h1>Posts</h1>
+    <ul>
+      ${posts.map((post) => html`<li><a href="/posts/${post.slug}">${post.title}</a></li>`)}
+    </ul>`)
 })
 
-// Edge SSR HTML Route with TipTap RichText
-app.get('/', async (c) => {
-  const beech = c.get('beech')
+app.get('/posts/:slug', async (c) => {
+  const { data: post, error } = await getBeech(c.env)
+    .collection('posts')
+    .where({ slug: c.req.param('slug') })
+    .first()
 
-  const result = await beech
-    .collection('articles')
-    .orderBy('created_at', 'desc')
-    .limit(10)
-    .list()
+  if (error) return c.text(error.detail, 500)
+  if (!post) return c.notFound()
 
-  const articles = result.data ?? []
-
-  const html = `
-    <!DOCTYPE html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8">
-        <title>BeechCMS + Hono</title>
-      </head>
-      <body style="font-family: sans-serif; max-width: 800px; margin: 0 auto; padding: 2rem;">
-        <h1>BeechCMS + Hono Edge Microservice</h1>
-        ${articles.length === 0 ? '<p>No articles found.</p>' : ''}
-        ${articles.map(article => `
-          <article style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
-            <h2>${article.title}</h2>
-            <div>${renderRichText(article.body)}</div>
-          </article>
-        `).join('')}
-      </body>
-    </html>
-  `
-
-  return c.html(html)
+  return c.html(html`<!doctype html>
+    <article>
+      <h1>${post.title}</h1>
+      ${raw(renderRichText(post.body))}
+    </article>`)
 })
 
 export default app
 ```
 
-## 7. Start the app
+The `html` helper escapes every value you put in it. Use `raw` only for markup that is already safe: `renderRichText` escapes the text of the entry, so its output qualifies. Never pass a plain field such as `title` to `raw`.
 
-Run the Hono development server (e.g. via Wrangler for Cloudflare Workers):
+## Run it
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:8787](http://localhost:8787) in your browser. You will see your BeechCMS articles rendered directly from your edge handler.
+Open the address the command prints. You see your post titles. Select one to open `/posts/hello-beechcms`.
 
-## Production requirements
+## Deploy
 
-Before deploying to production:
+Set the deployed CMS address and publishable key on this Worker, then deploy it:
 
-- **Configure Seed Permissions**: Ensure your Seed has `allowPublicRead: true` enabled in the admin dashboard so public visitors can fetch published content.
-- **Production API URL**: Point `BEECH_API_URL` to your production Cloudflare Worker URL (`https://api.yourdomain.com`).
-- **Production Secret Key**: Set `BEECH_SECRET_KEY` to the production secret key, the generated `beech_sk_live_…` value you stored on the BeechCMS Worker with `npx wrangler secret put BEECH_SECRET_KEY`. The API refuses `beech_sk_dev` outside development.
-- **Edge Performance**: Running Hono alongside BeechCMS on Cloudflare Workers allows sub-millisecond edge invocation with zero cold starts.
+```bash
+npx wrangler secret put BEECH_URL
+npx wrangler secret put BEECH_PUBLISHABLE_KEY
+npm run deploy
+```
 
-## Cloudflare Edge Deployment
+When both Workers are in the same Cloudflare account, connect them with a service binding in this app's Wrangler configuration. The service name is the `name` in the CMS `wrangler.jsonc`:
 
-Hono and BeechCMS share the exact same Cloudflare Workers isolate runtime, making them the ultimate edge pairing:
+```jsonc
+"services": [{ "binding": "CMS", "service": "my-app-api" }]
+```
 
-- **Deploying to Cloudflare Workers**: Run `wrangler deploy` to publish your consumer service to Cloudflare's global edge network.
-- **Service Bindings (Zero Network Overhead)**: If your Hono microservice runs in the same Cloudflare account as BeechCMS, connect them via a **Service Binding** in `wrangler.jsonc`:
-  ```jsonc
-  "services": [
-    { "binding": "BEECH_API", "service": "beech-api" }
-  ]
-  ```
-  Service Bindings allow your Hono worker to invoke BeechCMS directly in memory across edge isolates with **sub-millisecond latency, zero SSL overhead, and zero public internet exposure**.
-- **Edge Streaming**: Hono natively supports Web Streams (`c.streamText()` or chunked HTML streaming), allowing you to stream large BeechCMS content payloads straight to the client without memory buffering.
+Then pass the binding to the client, so requests go through it. In `src/beech.ts`, add `CMS?: { fetch: typeof fetch }` to `Bindings` and this option to `createBeechBrowserClient`:
 
-## Next steps
+```ts
+fetch: env.CMS ? (input, init) => env.CMS!.fetch(input, init) : undefined,
+```
 
-- **[5-Minute First Project Tutorial](/start/first-project)**: Follow a step-by-step tutorial covering project scaffolding, database bootstrap, visual modeling, and deployment.
-- **[Client SDK Reference](/reference/client-sdk)**: Explore advanced querying, filtering, and pagination parameters.
-- **[Public API Reference](/reference/public-api)**: Understand Edge REST endpoints, caching headers, and RFC 7807 error responses.
-- **[Forms SDK (@beechcms/forms-react)](/features/forms)**: Capture user submissions and feedback with zero secrets and built-in bot defense.
+Keep `BEECH_URL` set to the address of the CMS Worker.
+
+## Fix common problems
+
+| Symptom | Fix |
+|---|---|
+| `Content type 'posts' not found.` | Create the Seed on that CMS and turn on **Public access**, **Read** |
+| `Missing or invalid API key` | Use the `BEECH_PUBLISHABLE_KEY` value of that Worker |
+| `baseUrl is required` | `BEECH_URL` is not set on the Hono Worker |
+
+<LlmPromptNode framework="Hono" />

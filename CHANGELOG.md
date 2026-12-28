@@ -1,5 +1,150 @@
 # Changelog
 
+## 0.13.3 — unreleased
+
+A security release from an internal review, with performance and test groundwork. Apply migrations `0061` and `0062`, then repair the stored values of protected fields. Read **Breaking changes** before you upgrade.
+
+### After you update
+
+1. Apply migrations `0061` and `0062`.
+2. In a project created with an earlier version, add the background jobs. Without them, imports stay pending, scheduled automations never fire and the Trash is not emptied.
+
+   1. In `worker.ts`, replace `createBeechApp` with `createBeechWorker`, in the import and in the call. The fields stay the same:
+
+      ```ts
+      /// <reference types="@cloudflare/workers-types" />
+      import { createBeechWorker } from '@beechcms/api'
+
+      export default createBeechWorker({ seeds: [] })
+      ```
+
+   2. In `wrangler.jsonc`, add the queue and the cron trigger next to `r2_buckets`:
+
+      ```jsonc
+      "queues": {
+        "producers": [{ "binding": "QUEUE", "queue": "<project-name>-jobs" }],
+        "consumers": [
+          { "queue": "<project-name>-jobs", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 3 }
+        ]
+      },
+      "triggers": {
+        "crons": ["* * * * *"]
+      }
+      ```
+
+   3. Create the queue, because a deploy fails without it:
+
+      ```bash
+      npx wrangler queues create <project-name>-jobs
+      ```
+
+   From its first run, the Worker erases the entries whose Trash retention has passed, 14 days by default, and fires the scheduled automations that are active. Before you deploy, restore what you want to keep and turn off the automations you do not want. An import that was already pending does not start again: upload the file once more.
+3. If `APP_URL` in `wrangler.jsonc` is `http://localhost:5173`, set it to your public address. For local links, add `APP_URL=http://localhost:8789` to `.dev.vars`.
+4. Add a `db:migrate:remote` script to `package.json`: copy `db:migrate:local` and write `--remote` in place of `--local`.
+5. Set `PRIVACY_MASTER_KEY` if your automations use webhook headers and it is missing.
+6. Turn off the automations you created with `enabled: false`: they were stored as on.
+7. Run `beech types generate`: the generated types now match what the Public API returns and accepts. `beech types check` reports the old file as stale. The new types are stricter, so your project can stop compiling: fix what the type check reports before you deploy. See **Breaking changes**.
+8. Once the new version is deployed, save once each content type where drafts were turned on after it was created, where a field was renamed or dropped, or where an encrypted, filterable field was added after the type was created: the update repairs its tables without deleting data, and adds the missing blind index column. If search misses entries after a field was dropped, rebuild it with `POST /api/seeds/<slug>/fts/rebuild`.
+9. Then repair each content type that has `confidential`, `restricted` or masked fields. It covers its drafts and Trash, and needs `PRIVACY_MASTER_KEY` and an account with `manage_seeds`. Stored values that are still in clear are encrypted or hashed, blind indexes are recomputed, and activity log titles that may quote a protected field are replaced with the entry id.
+
+   ```
+   POST /api/seeds/<slug>/privacy-repair    { "dryRun": true }
+   GET  /api/seeds/<slug>/privacy-repair
+   POST /api/seeds/<slug>/privacy-repair    {}
+   ```
+
+   The first call only counts. Run the last one, read the job until `phase` is `done`, and go through `report.issues`: `slug_exposure` lists entries whose slug contains a protected value, so change those slugs, and `masked_value` lists entries where the mask was stored instead of a value, so type the value again. See [Repair stored values](/reference/seed-builder#repair-stored-values).
+10. Review the slugs of existing entries: a slug created before this version may come from a field that is not public. Stored slugs are not changed, and notifications already sent keep their text.
+11. Treat export files made before this version as sensitive: they can hold the values of protected fields.
+
+### Security
+
+- Discarding an entry that was never published follows the rules of a deletion: it needs `content:delete`, and the entry goes to the Trash.
+- System content types, such as import jobs, are served only by the feature that owns them, not by the content routes. Automations cannot run on them or write to them.
+- Files keep the `Content-Security-Policy` of the media routes.
+- Every value of a `restricted` field is hashed, whatever it looks like.
+- Webhook header values saved before 0.13.1 are also encrypted the first time their automations are read, so projects without a cron trigger are covered. `PRIVACY_MASTER_KEY` must be set.
+- Every value written to an encrypted or hashed field is protected before it is stored, whether it comes from a request, an import, an automation or a queued job.
+- An export leaves protected fields out. `confidential` fields are included only when the caller asks for them, `restricted`, masked and hidden fields never are, and each export is recorded in the activity log.
+- The activity log and notifications never quote the value of a protected field.
+- A slug is derived only from a public field that shows its full value. Otherwise the server generates one that holds no field value: the entry id for the admin API, another generated value for public submissions and imports.
+- An anonymous submission can name only published entries, outside the trash, of a content type with `allowPublicRead`.
+- Lists in a write are bounded before their items are validated: a repeater without `maxItems` accepts 500 items, a multiple relation 1000 ids, and a rejected payload lists at most 100 errors.
+- Rich text keeps the address of a link or image only when it is a string with an allowed protocol.
+- A Time-Trap token is accepted only in the form it was issued.
+- A content type definition is refused when a field type, a delete rule or a target slug is not one of the known values.
+
+### Breaking changes
+
+- Password reset and invitations use `EMAIL_API_KEY` when both it and `RESEND_API_KEY` are set, as automations already did. They used `RESEND_API_KEY` before: check that `EMAIL_API_KEY` is valid (#1182).
+- `beech deploy` stops with exit code `1` when migrations are pending and there is no interactive terminal. In CI, run `npx wrangler d1 migrations apply DB --remote` first (#1179).
+- `@beechcms/forms-react` uses English when `locale` is not set. The default was Italian: pass `locale="it"` to keep it (#1183).
+- `beech forms --yes` and `beech forms --json` need `--seed <slug>`. The default was `clienti`, a content type of the demo data (#1184).
+- `DELETE /api/content/:slug/:id/draft` answers `403` without `content:delete` when the entry was never published and has no pending draft.
+- `/api/content/import_jobs` answers `404`. Read an import with `GET /api/content/import-jobs/:id`.
+- A `restricted` field no longer accepts a value hashed elsewhere: it is hashed again.
+- `POST /api/content/:slug/:id/draft/publish` answers `400 content-validation-failed` when a required field would be empty in the published entry (#1186).
+- `ContentRepository.deleteDraft()` returns whether a pending draft was removed, and never deletes the entry.
+- Generated types: an empty field is `null`, not absent (`?`), and a `date` field is an ISO string, not a number. `status` no longer includes `'archived'`, and `BeechDatabase` no longer lists `import_jobs`. An optional asset list is `string[] | null` (#1001).
+- With generated types, `create()` requires the required fields and `include()` accepts only public relations. A hand-written row type that declares `_includes` accepts only the declared names (#1016).
+- `POST /api/v1/public/:seed/add` returns the stored entry under the public read rules, on create and on replay. Fields that are not public are no longer echoed.
+- Public forms take no files. `POST /api/v1/public/:seed/add` answers `400 attachments-not-supported` when the body carries `attachments` or a file written inline, and stores nothing. A `file` field still accepts the URL of a file hosted elsewhere. Uploads are tracked in #628.
+- `@beechcms/forms-react` does not send a chosen file and says so on the field, so a required `file` field needs a URL set with `setFieldValue`. `fileToAttachment`, `verifyClientMagicBytes`, `FormFileAttachment` and `maxSizeMb` are removed, and so are the translation keys `invalidFileType` and `fileTooLarge`.
+- The VirusTotal lookup is removed, because it only covered those attachments. `VIRUSTOTAL_API_KEY` is ignored, and `@beechcms/core` no longer exports the antivirus interface and providers, nor does `createBeechApp` accept `antivirusProvider`.
+- An export no longer has `confidential` fields unless you send `confidential=include` (in the Dashboard, **Include confidential fields**), and they are named `confidential:<alias>`. `restricted`, masked and hidden fields are not exported at all.
+- A group with only unknown keys answers `400 content-validation-failed`. It was accepted as empty.
+- A repeater without `maxItems` refuses more than 500 items in one write: declare `maxItems` to set another bound. A multiple relation refuses more than 1000 ids.
+- An anonymous submission that names a draft, a trashed entry or an entry of a content type without `allowPublicRead` answers `422 relation-target-not-found`. A secret-key write can name any existing entry.
+- A secret-key submission with a `status` other than `draft`, `review` or `published` answers `400 invalid-status`.
+- A write that sends the mask `••••••••` back to a masked field answers `400`. Leave the field out to keep its value.
+- A second request with the same `Idempotency-Key` answers `409 idempotency-in-progress` with `Retry-After` while the first is unfinished.
+- A stored value that cannot be decrypted answers `500 content-unreadable-field`, naming the entry and the field, instead of looking empty. The entry can still be deleted.
+- A content type definition is also refused when it makes a single relation `confidential` or `restricted`, moves a field out of `restricted`, or turns a `confidential` field `public` or `internal`: stored values would become unreadable.
+- `@beechcms/core`: `planExtendSeed`, `planRenameBranch` and the column generators that change an existing table take the state of the database as an argument. `ISchemaMutator` needs `getIndexes`, and `IdempotencyRepository` needs `reserve` and `release`.
+
+### Changed
+
+- **Search index** (#696): a burst of writes compiles a content type's semantic search index once per 15-second window, not once per entry. Changes reach the index within about 30 seconds, and the every-minute cron recovers a lost compile. See [Search](/features/search).
+- **Time-trap functions** (#879): `generateTimeTrapToken` and `verifyTimeTrapToken` in `@beechcms/core` now require a clock, placed before the optional arguments. The public API judges its tokens on the clock of the app.
+- **Imports**: the schema decides which values are encrypted or hashed, an empty CSV cell or an NDJSON `null` counts as absent, and CSV cells of `number` and `boolean` fields are read with their type. See [Import and export](/reference/import-export-api).
+- **Protecting a field** that already holds data queues a job that encrypts or hashes the stored values. See [Field policies](/build/field-policies#change-the-classification-of-a-branch).
+- **Generated types** (#1016, #1001): rich text is a TipTap document or a string, asset lists are arrays, `_includes` is typed by target, and each Seed has `_Create` and `_Update` input types. See [Client SDK](/reference/client-sdk#generated-types).
+
+### Added
+
+- **Alt text in rich text** (#1187): the editor asks for the alt text of an image when you insert it, and **Edit alt text** changes it later. An image marked as decorative renders `alt=""`, and one without a text renders no `alt`. See [Rich text editor](/features/richtext-editor).
+- **Migrations at deploy** (#1179): `beech deploy` lists the pending migrations of the remote database and asks before it applies them. New projects have a `db:migrate:remote` script. See [Deploy a project](/build/deploy#deploy).
+- **Delayed jobs** (#696): `enqueue` accepts `{ delaySeconds }`. See [Business rules](/build/business-rules).
+- **Test seams** (#869, #1094): `createBeechApp` accepts an `idGenerator`, and the test harness client can run requests with an execution context, so tests reach the edge cache and background work. See [Testing](/testing).
+- **MFA load test** (#1083): `pnpm beech test:perf mfa` measures sign-in with two-factor authentication, and the rate-limit scenario covers the code step.
+- **Privacy repair**: `POST` and `GET /api/seeds/:slug/privacy-repair` start a job that brings stored values in line with the classification of their fields, and report on it. Agents and the CLI script SDK reach them as `seeds.privacyRepair`, which needs human approval, and `seeds.privacyRepairStatus`. See [Repair stored values](/reference/seed-builder#repair-stored-values).
+- **Confidential export**: a checkbox in the export dialog, `confidential=include` in the API and `confidential: 'include'` in the CLI script SDK. An import accepts the `confidential:` columns back.
+
+### Fixed
+
+- **Deleting a referenced entry forever** (#1233): when another entry still points at it through a relation the database will not clear, the API answers `409 relation-in-use` and names the relation, instead of `500`. Nothing is written to the deletion log. The automatic purge leaves such entries in the Trash, and reconcile lists them in `blocked`.
+- **Forms for React** (#1183): `@beechcms/forms-react/styles.css` is published. An `includeFields` or `excludeFields` array written inline no longer loads the schema without end, and the empty option of a select follows `locale`.
+- **Email key** (#1182): password reset and invitations also read `EMAIL_API_KEY`, as automations already did. The invitation routes answer `emailQueued`, and the Dashboard asks you to copy the link when no email was sent.
+- **`enabled` on automations** (#1181): `POST` and `PUT /api/automations` store the `enabled` they receive.
+- **Search by meaning** (#1180): `@beechcms/search-client` reads the vector that the embedding route returns, so a query finds titles that share no word with it. An answer without a usable vector is reported to `onEmbedError`. See the [search client](/reference/search-client).
+- **CLI in new projects** (#1184): `beech agent setup` prints and writes `npx beech` commands, which work in every project. Run `npx beech agent setup --force` to refresh existing files.
+- **`beech setup:cloudflare`** (#1178): the command reads the generated `wrangler.jsonc` and keeps the database and bucket names in it. It stops, instead of guessing a name, when the file is not valid.
+- **Links in new projects** (#1177): a new project no longer sets `APP_URL` to port 5173, where nothing answers. Reset, invitation and consent links open the project itself. `CORS_ORIGINS` starts empty.
+- **Background jobs in new projects** (#1176): a project created with `npx @beechcms/cms` runs imports, scheduled automations, Trash retention, the removal of content types and the periodic clean-up. `@beechcms/api` exports `createBeechWorker`, which returns the `fetch`, `queue` and `scheduled` handlers. An existing project needs the changes under "After you update".
+- **Required fields at publish** (#1186): publishing a draft checks the required fields, sub-fields included, so an image cannot go live without its required alt text. The draft is kept, and the Dashboard marks the fields. See [Drafts](/features/drafts).
+- **Requests from another origin** (#1185): the API accepts the `X-Time-Trap`, `If-None-Match` and `If-Match` headers in CORS requests, so a public form, the search client and the Dashboard work from an origin listed in `CORS_ORIGINS`. See [Add a public form](/build/add-forms).
+- **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.
+- **Clearing a required field**: clearing a field with `requiredOnCreate` answers `400` and names the field. It was a `500` on the public edit and in the Dashboard. A bulk edit now refuses the whole request.
+- **Required fields that cannot be sent back**: an update may leave out a masked, hidden or `restricted` field, and a public edit any field that route refuses. The stored value is kept.
+- **Encrypted fields**: the blind index follows the value on every write (#1189), a filter matches numbers, dates and booleans (#1190), and they read back with their own type. A new field that needs an index gets its column (#1208), also in a migration written by the CLI. A protected boolean field accepts its encrypted value.
+- **Masked fields** (#1200): saving an entry no longer writes the mask over the stored value.
+- **Editing in the Dashboard**: a draft form opens once the draft is read (#1204), unsaved edits survive a refresh of server data (#1202), **Publish draft** saves them first (#1201), a new entry keeps its form when the content type changes (#1203), and field errors leave with the values they describe (#1207).
+- **Refused writes**: a write refused for a stale version changes no relation or card position (#1191), and a draft publish the database refuses changes neither the entry nor the draft (#1192).
+- **Lists**: trashed entries are not listed as pending drafts (#1193), and facets answer for protected tags fields and for a field named `value` (#1195).
+- **Schema changes**: rename and drop act on the indexes and columns the database holds (#1210, #1212), the draft table follows the content table and is created when drafts are turned on (#1209), and dropping a field rebuilds full-text search over the others (#1211).
+- **Field rotation** (#1226): it works on content types with a relation field.
+- **Public submissions**: an idempotent retry with repeater rows is replayed (#1220), a missing relation target answers `422` (#1221), a failure after the entry is stored still answers `201` (#1222), a derived slug that is taken gets a suffix (#1223), a honeypot name declared as a field is that field (#1224), an invalid `status` is refused (#1225), and simultaneous requests with one key create one entry.
+
 ## 0.13.2 — 2026-12-27
 
 A maintenance release with five small fixes. No migrations and no breaking changes.

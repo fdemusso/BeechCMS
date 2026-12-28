@@ -95,6 +95,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> a abandonné un brouillon de <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> a exporté <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> a importé <target>{{target}}</target>"
         },
@@ -575,7 +578,20 @@
     "image": "Image",
     "insertImage": "Insérer une image",
     "selectImage": "Sélectionner une image",
-    "uploadImageDescription": "Téléversez une image depuis votre ordinateur"
+    "uploadImageDescription": "Téléversez une image depuis votre ordinateur",
+    "altText": "Texte alternatif",
+    "altTextHint": "Décrivez ce que montre l’image, pour les personnes qui ne peuvent pas la voir.",
+    "decorativeImage": "Image décorative",
+    "decorativeImageHint": "Elle n’apporte aucune information, les lecteurs d’écran l’ignorent donc.",
+    "editAltText": "Modifier le texte alternatif",
+    "imageLink": "Lien de l’image",
+    "uploadFromComputer": "Téléverser depuis votre ordinateur",
+    "continue": "Continuer",
+    "insert": "Insérer",
+    "viewImage": "Afficher l’image",
+    "downloadImage": "Télécharger l’image",
+    "copyImage": "Copier l’image",
+    "copyImageLink": "Copier le lien de l’image"
   },
   "settings": {
     "title": "Paramètres",
@@ -821,6 +837,7 @@
         "purge": "Supprimé définitivement",
         "publish": "Publié",
         "discard_draft": "Brouillon abandonné",
+        "export": "Exporté",
         "import": "Importé",
         "revoke": "Révoqué",
         "accept": "Accepté",
@@ -902,7 +919,9 @@
         "wasInUse": "était utilisé",
         "mediaForced_one": "{{count}} était utilisé",
         "mediaForced_other": "{{count}} étaient utilisés",
-        "mediaForced_many": "{{count}} étaient utilisés"
+        "mediaForced_many": "{{count}} étaient utilisés",
+        "confidential": "Confidentiels non chiffrés : {{fields}}",
+        "filtered": "Filtré"
       },
       "sessionsRevoked": "autres sessions déconnectées",
       "scope": {
@@ -1207,6 +1226,7 @@
       "purgeMultiple": "Supprimer définitivement {{count}} entrées « {{type}} » ?",
       "purgeWarning": "Cette action est irréversible. Les médias joints sont supprimés et la suppression est enregistrée de façon permanente : l’entrée reste supprimée même après une restauration de la base de données.",
       "purgeConfirm": "Supprimer définitivement",
+      "relationInUse": "D’autres entrées pointent encore ici : {{references}}. Rattachez-les à un autre élément ou supprimez-les définitivement (celles de la Corbeille comptent aussi), puis réessayez.",
       "bulkTrashed_one": "{{count}} entrée déplacée dans la Corbeille",
       "bulkTrashed_many": "{{count}} d’entrées déplacées dans la Corbeille",
       "bulkTrashed_other": "{{count}} entrées déplacées dans la Corbeille",
@@ -1680,6 +1700,9 @@
       "none": "Le brouillon est identique à la version actuelle."
     },
     "conflict": "L’entrée a changé après la création de ce brouillon, il ne peut donc pas être publié. Comparez les deux, puis abandonnez le brouillon pour repartir de la version actuelle.",
+    "incomplete_one": "{{count}} champ obligatoire est vide. Ouvrez le brouillon pour le remplir.",
+    "incomplete_many": "{{count}} champs obligatoires sont vides. Ouvrez le brouillon pour les remplir.",
+    "incomplete_other": "{{count}} champs obligatoires sont vides. Ouvrez le brouillon pour les remplir.",
     "missingPermission": "Autorisation manquante : {{permission}}"
   },
   "media": {
@@ -2939,6 +2962,7 @@
       "regenerate": "Régénérer",
       "revoke": "Révoquer",
       "emailSent": "Invitation envoyée par e-mail",
+      "emailNotConfigured": "Invitation prête. L’e-mail n’est pas configuré : copiez le lien d’invitation et envoyez-le vous-même.",
       "revokeWarning": "Ce lien d’invitation cessera de fonctionner.",
       "copyLink": "Copier le lien d’invitation",
       "linkCopied": "Lien d’invitation copié",
@@ -3035,6 +3059,10 @@
       "title": "Exporter {{label}}",
       "scopeAll": "Toutes les entrées sont exportées.",
       "scopeFiltered": "Seules les entrées correspondant à la recherche et aux filtres actuels sont exportées.",
+      "confidential": {
+        "label": "Inclure les champs confidentiels",
+        "hint": "Leurs valeurs sont écrites non chiffrées, sous des noms commençant par « confidential: ». Protégez le fichier comme les données elles-mêmes."
+      },
       "safe": {
         "label": "Protéger les tableurs contre les formules",
         "hint": "Les cellules commençant comme une formule reçoivent une apostrophe. Ne réimportez pas ce fichier."
@@ -3066,7 +3094,8 @@
         "ignored": "Ignorées, ce ne sont pas des champs de ce type de contenu : {{columns}}",
         "invalidRows_one": "{{count}} ligne n’est pas un objet JSON valide.",
         "invalidRows_other": "{{count}} lignes ne sont pas des objets JSON valides.",
-        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides."
+        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides.",
+        "refused": "L’import refuse « confidential:{{field}} » : le préfixe n’est accepté que sur un champ protégé, et jamais à côté du même champ sans préfixe."
       }
     },
     "job": {

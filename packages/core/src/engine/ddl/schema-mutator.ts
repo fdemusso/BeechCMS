@@ -7,9 +7,12 @@
 export interface ISchemaMutator {
   /** Column names currently on a table, or null if the table does not exist. */
   getColumns(table: string): Promise<Set<string> | null>
+  /** Indexes created on a table with `CREATE INDEX`, each with the columns it covers in index order. */
+  getIndexes(table: string): Promise<{ name: string; columns: string[] }[]>
   /** Runs the given DDL statements in order as a single D1 batch.
-   *  All statements must be additive (CREATE … IF NOT EXISTS / ALTER … ADD COLUMN /
-   *  CREATE INDEX IF NOT EXISTS). Throws on the first failing statement. */
+   *  No statement may lose data (CREATE … IF NOT EXISTS / ALTER … ADD COLUMN / CREATE INDEX IF NOT EXISTS,
+   *  and the drop, rename or backfill of an object derived from the definition). Throws on the first failing
+   *  statement. */
   execDdl(statements: string[]): Promise<void>
 
   // --- destructive (sprint 06 — Danger Zone) -------------------------------

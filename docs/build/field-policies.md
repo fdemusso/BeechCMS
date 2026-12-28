@@ -1,175 +1,156 @@
-# Field Policies & Application-Level Encryption (ALE)
-
-BeechCMS provides field-level security policies and zero-knowledge encryption primitives directly integrated into the Botanical Engine and Cloudflare D1.
-
+---
+title: Protect fields with policies
+description: Classify a Branch, encrypt or hash its value, and control who reads, filters and searches it.
+type: how-to
 ---
 
-## Granular Branch Policies
+# Protect fields with policies
 
-Every Branch can define an optional `policies` configuration object controlling privacy, security classification, indexing, and API visibility:
+A Branch with no `policies` is stored in plain text, returned by the Public API when the Seed allows public reads, and open to filtering, sorting and search. To protect a value, give the Branch a classification.
+
+You need a Seed (**Content type** in the Dashboard) and, for encrypted or hashed Branches, the `PRIVACY_MASTER_KEY` secret. See [Master key provisioning](#master-key-provisioning).
+
+## Choose a classification
+
+| Classification | Stored as | Anonymous reads | Authenticated reads | Use for |
+| :--- | :--- | :--- | :--- | :--- |
+| `public` (default) | plain text | returned | returned | published content |
+| `internal` | plain text | omitted | returned | staff notes |
+| `confidential` | AES-256-GCM ciphertext | omitted | returned, decrypted | personal data |
+| `restricted` | HMAC-SHA256 digest | omitted | omitted | secrets you only compare |
+
+A single `relation` Branch cannot be `confidential` or `restricted`: its column holds the id of the related entry. The definition is refused.
+
+`confidential` values are not masked. Any caller who can read the entry receives the clear value. To show `••••••••` instead, also set `visibility: 'masked'`.
+
+A write cannot send `••••••••` back to a masked field: the API answers `400` and keeps the stored value. To keep it, leave the field out of the request. The Dashboard does this for every masked field you do not change.
+
+`requiredOnUpdate` does not change this: an update can leave out a masked, hidden or `restricted` Branch, and the stored value is kept. Sending `null` or an empty value is still refused, and a create still needs the value of a `requiredOnCreate` Branch.
+
+## Set the policy
+
+In the Dashboard, open the Branch in the content type editor and choose **Data classification**. The Dashboard offers **Confidential** and **Restricted** only while the content type has no entries.
+
+In a [schema manifest](/build/schema-manifest), set `policies` on the Branch:
 
 ```typescript
-policies?: {
-  classification?: 'public' | 'internal' | 'confidential' | 'restricted'
-  privacy?: 'plain' | 'hash' | 'encrypt'
-  visibility?: 'full' | 'masked' | 'hidden'
-  public?: boolean
-  publicEdit?: boolean
-  filter?: boolean
-  sort?: boolean
-  search?: boolean
-  unique?: boolean
-}
+import { defineSchema, defineSeed, defineField } from '@beechcms/core/schema'
+
+export default defineSchema({
+  seeds: [
+    defineSeed({
+      slug: 'customers',
+      label: 'Customer',
+      displayNameAlias: 'name',
+      branches: [
+        defineField.text({ alias: 'name', label: 'Name' }),
+        defineField.text({
+          alias: 'phone',
+          label: 'Phone',
+          policies: { classification: 'confidential', visibility: 'masked' },
+        }),
+        defineField.text({
+          alias: 'access_code',
+          label: 'Access code',
+          policies: { classification: 'restricted' },
+        }),
+      ],
+    }),
+  ],
+})
 ```
 
-### Policy Properties Breakdown
+`privacy: 'encrypt'` is another way to write `confidential`, and `privacy: 'hash'` to write `restricted`. When `classification` is set, `privacy` is ignored: `{ classification: 'internal', privacy: 'encrypt' }` stores plain text. Set one of the two.
 
-| Property | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `classification` | `enum` | `'public'` | Security classification level governing export restrictions, masking, and auditing. |
-| `privacy` | `enum` | `'plain'` | Physical storage transformation: `'plain'`, `'hash'` (one-way HMAC-SHA256), or `'encrypt'` (AES-256-GCM). |
-| `visibility` | `enum` | `'full'` | How the value is rendered in API responses: `'full'`, `'masked'` (renders as `••••••••`), or `'hidden'` (completely omitted). |
-| `public` | `boolean` | `true` | When `false`, excludes the field completely from unauthenticated public REST endpoints. |
-| `publicEdit` | `boolean` | `false` | Controls whether unauthenticated public mutations can modify this specific branch. |
-| `filter` | `boolean` | `false` | Generates a dedicated B-tree index (`idx_{seed}_{alias}`) in D1 for fast SQL `WHERE` queries. |
-| `sort` | `boolean` | `false` | When `true`, enables SQL `ORDER BY` operations on this column. |
-| `search` | `boolean` | `false` | Includes this field in SQLite FTS5 full-text indexing and search ranking. |
-| `unique` | `boolean` | `false` | No two active entries may hold the same value. See [Unique fields](#unique-fields). |
+## Override a default
 
-> [!NOTE]
-> For full public read isolation, combine `public: false` with `classification: 'internal'` or `classification: 'confidential'`. Note that `classification: 'confidential'` automatically implies storage `'encrypt'`.
+| Property | Values | Default |
+| :--- | :--- | :--- |
+| `classification` | `public`, `internal`, `confidential`, `restricted` | `public` |
+| `privacy` | `plain`, `encrypt`, `hash` | follows the classification |
+| `visibility` | `full`, `masked`, `hidden` | `hidden` for `restricted`, otherwise `full` |
+| `public` | boolean | `true` for `public`, otherwise `false` |
+| `publicEdit` | boolean | for `public`, the value of `public`; otherwise `false` |
+| `filter` | boolean | `true`, except for `restricted`, hidden or masked, and composite Branches |
+| `sort` | boolean | `true`, except for encrypted, hashed, hidden or masked, and composite Branches |
+| `search` | boolean | same as `sort` |
+| `unique` | boolean | `false` |
 
-### Unique fields
+Composite Branches are `repeater` and `group`. A policy on one covers the whole value, not single sub-fields.
 
-`unique: true` creates a partial unique index on the column, so the rule holds for every write path, scripts and hooks included.
+The overrides have these limits:
 
-- **Allowed on** top-level `text`, `number`, `date` and single `relation` fields. Not on localized fields. An encrypted field is checked through its blind index, so it cannot set `filter: false`.
-- **Exact comparison**: `ab123cd` and `AB123CD` are two values. Restrict the case with `textOptions.pattern` when it matters.
-- **Empty values** (`null`, `''`) never collide. **Trashed entries** release their value; restoring one whose value was taken meanwhile is refused.
-- **Conflicts** answer `409 content-unique-conflict` with the field in `errors[]`. On a public form this tells the sender that the value is already registered: do not mark a field unique on an anonymous form when that fact is sensitive.
-- **Existing data**: turning it on while active entries share a value is refused with `422 unique-violates-existing-data`. Turning it off drops the index.
+- `public: true` does not make an `internal`, `confidential` or `restricted` value readable by anonymous callers. It does let an anonymous or publishable-key create write an `internal` or `restricted` Branch.
+- `visibility` cannot reveal a `restricted` value. API responses omit it.
+- `filter: true` on a hidden or masked Branch lets a caller learn about the value from match counts.
+- The full-text index holds only `text` and `richtext` Branches whose `search` and `public` are both `true`.
 
----
+## Know what public writes accept
 
-## Application-Level Encryption (ALE)
+Reading and writing are separate. On a Seed with `allowPublicPost`, an anonymous create can set any `public` or `confidential` Branch, which is what a contact form needs. It cannot set a Branch with `public: false`, or an `internal` or `restricted` Branch without `public: true`.
 
-When `privacy: 'encrypt'` (or `classification: 'confidential'`) is enabled on a branch, BeechCMS enforces **AES-256-GCM authenticated encryption** at rest before data touches SQLite D1:
+A public edit never writes `internal` or `restricted` Branches, and writes other Branches only when `publicEdit` resolves to `true`.
 
-<p align="center">
-  <img src="/images/ale-blind-indexing-pipeline.svg" alt="Application-Level Encryption and Blind Indexing Architecture" style="width: 100%; max-width: 860px; margin: 16px 0;" />
-</p>
+## Filter an encrypted Branch
 
-- **Format**: Values are stored using the versioned envelope `v1:<iv_base64>:<ciphertext_base64>` (Base64-encoded strings native to Cloudflare Workers with zero external dependencies).
-- **Key Derivation**: Symmetrically derives a 256-bit AES-GCM CryptoKey directly from `PRIVACY_MASTER_KEY` via `crypto.subtle.digest('SHA-256', ...)`. See [Key derivation and rotation (accepted limitation)](#key-derivation-and-rotation-accepted-limitation).
-- **Zero-Knowledge at Edge**: Database dumps, SQLite backups, and raw D1 queries reveal only encrypted ciphertext.
+A `confidential` Branch gets a second column, `<alias>_bidx`, holding an HMAC-SHA256 of the value, with an index on it. This blind index is what lets you filter without decrypting rows. Setting `filter: false` removes it.
 
----
+Filters on an encrypted Branch accept only `eq`, `neq`, `in`, `not_in`, `is_empty` and `is_not_empty`. The match is exact, including case and spaces. Range and substring operators fail. The query format is in the [Internal Content API](/reference/internal-content).
 
-## Blind Indexing for Encrypted Fields
+## Change the classification of a Branch
 
-A classic drawback of database encryption is the inability to search or filter encrypted columns using SQL B-tree indexes without decrypting every row in memory.
+You can protect a Branch that already holds data. The Dashboard cannot make this change on a content type with entries: use the [API](/reference/seed-builder), a [schema manifest](/build/schema-manifest) or [MCP](/reference/mcp-server). When you apply it, BeechCMS queues a job that rewrites the stored values:
 
-BeechCMS solves this via **Blind Indexing**:
+| Change | What happens to stored values |
+| --- | --- |
+| `public` or `internal` to `confidential` | Encrypted, with a blind index if the Branch is filterable |
+| `public` or `internal` to `restricted` | Hashed |
+| `confidential` to `restricted` | Decrypted, then hashed |
+| `filter: false` to `filter: true` on a `confidential` Branch | Blind index computed |
 
-1. When a branch has both `privacy: 'encrypt'` (or `classification: 'confidential'`) and `filter: true`, the Botanical Engine automatically provisions a companion column:
-   ```sql
-   ALTER TABLE content_users ADD COLUMN email_bidx TEXT;
-   CREATE INDEX idx_users_email_bidx ON content_users (email_bidx);
-   ```
-   This is the only index of an encrypted field. Ciphertext differs on every write, so an index on the value column could never match. Databases created before 0.13.2 also carry that unused index: it is removed the next time the content type is saved.
-2. On every insert or update, BeechCMS computes an HMAC-SHA256 digest of the normalized input using a derived HMAC key:
-   ```text
-   email_bidx = HMAC_SHA256(hmacKey, normalize(input))
-   ```
-   `hmacKey` is the raw UTF-8 bytes of `PRIVACY_MASTER_KEY`. The same HMAC also backs `privacy: 'hash'` fields (see [Confidential Data](../features/confidential-data.md)).
-3. When querying `/api/content/users?email=test@example.com`, BeechCMS computes the blind index hash of the search parameter and executes an indexed B-tree equality check against `email_bidx` in `O(log N)` time without decrypting any database rows.
+A boolean column of an existing table accepts only `0` and `1`. When the Branch becomes protected, the job first replaces the column with one that accepts a sealed value, and the new column allows empty values even if the Branch is required. Writes to the Branch fail until the job has done this.
 
----
+Until the job reaches an entry, that entry still holds its old value. [Read the repair](/reference/seed-builder#read-a-repair) and check that `phase` is `done` and that `report.issues` is empty or understood.
 
-## Master Key Provisioning
+Two changes are refused with `422 validation-failed`: a `restricted` Branch cannot take another classification, because hashes cannot be reversed, and a `confidential` Branch cannot become `public` or `internal`. To change such a Branch, drop it and add it again, which deletes its values.
 
-Application-Level Encryption requires a 256-bit cryptographic master key (`PRIVACY_MASTER_KEY`).
+## Change a restricted value
 
-### Local Development
-`pnpm beech dev` (monorepo), `beech init` (consumer projects) and `npx @beechcms/cms@latest` generate the key in `.dev.vars` when it is missing or empty. An existing value is never overwritten.
+A normal entry update refuses a `restricted` Branch with `422 content-sensitive-field-edit`. Use the `rotate-field` route of the [Internal Content API](/reference/internal-content), which requires the current value.
 
-To generate it manually, create a 32-byte hex key and add it to `.dev.vars`:
+## Require unique values
+
+`unique: true` creates a partial unique index, so the rule holds for every write path, scripts and hooks included.
+
+- It applies to top-level `text`, `number`, `date` and single `relation` Branches that are not localized. An encrypted Branch is checked through its blind index, so it cannot set `filter: false`.
+- The comparison is exact: `ab123cd` and `AB123CD` are two values. Restrict the case with `textOptions.pattern` when it matters.
+- Empty values never collide. A trashed entry releases its value, and restoring it is refused if another entry has taken the value.
+- A conflict answers `409 content-unique-conflict` with the Branch in `errors[]`. On a public form this tells the sender that the value is already registered, so do not mark a sensitive Branch unique on an anonymous form.
+- Turning `unique` on while active entries share a value is refused with `422 unique-violates-existing-data`. Turning it off drops the index.
+
+## Master key provisioning
+
+Encrypted and hashed Branches need `PRIVACY_MASTER_KEY`. Without it, a write to them fails with `PRIVACY_MASTER_KEY is not configured`.
+
+`npx @beechcms/cms` writes a key into `.dev.vars` for local development. To generate one yourself:
 
 ```bash
-# Generate key
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Add to `.dev.vars`:
-```bash
-PRIVACY_MASTER_KEY=4a2f8c9b... # 64 hex characters
-```
-
-> **Warning:** Do not change the key once protected data is stored. Existing ciphertext and blind indexes become unreadable. Without a key the API fails closed with `PRIVACY_MASTER_KEY is not configured`.
-
-### Cloudflare Edge Production
-Provision the key as a Cloudflare secret:
+For the deployed Worker, set it as a secret:
 
 ```bash
 npx wrangler secret put PRIVACY_MASTER_KEY
 ```
 
-### Key derivation and rotation (accepted limitation)
+> [!WARNING]
+> Do not change the key after protected data is stored. BeechCMS cannot rotate it: existing ciphertext can no longer be decrypted and hashes no longer match. Keep a copy in a secret manager.
 
-`PrivacyService` uses one root secret for two purposes, with two different derivations:
+The AES key is the SHA-256 of the master key. The HMAC key, used for hashes and blind indexes, is the raw UTF-8 bytes of the same secret. There is no HKDF step: adding one would invalidate stored hashes, which cannot be recomputed. Ciphertext is stored as `v1:<iv_base64>:<ciphertext_base64>`.
 
-| Purpose | Derivation |
-| :--- | :--- |
-| AES-256-GCM (`encrypt`) | `SHA-256(PRIVACY_MASTER_KEY)` |
-| HMAC-SHA256 (`hash`, blind indexes) | raw UTF-8 bytes of `PRIVACY_MASTER_KEY` |
+## Related
 
-There is no HKDF step and no per-purpose context string. This is a deliberate trade-off, not an oversight:
-
-- **No known attack.** The AES key is a one-way digest of the master key, so it does not reveal the HMAC key. Anyone holding the master key already holds both, with or without HKDF.
-- **HKDF is not free.** `hash()` output is stored without a version tag (`privacy: 'hash'` values and `*_bidx` columns). Changing the HMAC key would invalidate every stored hash, and they cannot be recomputed because the plaintext is not stored. It would require a D1 data migration plus a versioned scheme (for example a `v2:` ciphertext prefix and dual verification of hashes).
-- **Decision.** Not changed until BeechCMS gets key rotation. Adding HKDF belongs in that work: versioned envelope, dual-verify on read, lazy upgrade on write.
-
-Operational consequence: the master key cannot be rotated today. Treat `PRIVACY_MASTER_KEY` as permanent, store it in a secret manager, and back it up. See the warning above about changing it.
-
----
-
-## Data Classification Tiers
-
-BeechCMS categorizes data into 4 governance tiers:
-
-1. **`public`**: Non-sensitive marketing content, blog posts, and public assets. Full visibility across public APIs.
-2. **`internal`**: Internal business operational data. Available to authenticated CMS users; stripped from public endpoints when `public: false`.
-3. **`confidential`**: Personal Identifiable Information (PII) such as phone numbers, billing addresses, or employee data. Defaults to `visibility: 'masked'` (`••••••••`) on read endpoints unless accessed by authorized roles.
-4. **`restricted`**: Highly sensitive credentials, API keys, or verification secrets. Always paired with `privacy: 'hash'` or `privacy: 'encrypt'` and `visibility: 'hidden'`.
-
-### Example Branch Configuration
-
-```typescript
-branches: [
-  {
-    id: 'br_01',
-    alias: 'phone',
-    label: 'Customer Phone',
-    type: 'text',
-    policies: {
-      classification: 'confidential',
-      privacy: 'encrypt',
-      visibility: 'masked',
-      public: false,
-      filter: true // Enables phone_bidx blind index
-    }
-  },
-  {
-    id: 'br_02',
-    alias: 'api_secret',
-    label: 'Webhook Secret',
-    type: 'text',
-    policies: {
-      classification: 'restricted',
-      privacy: 'hash',
-      visibility: 'hidden',
-      public: false
-    }
-  }
-]
-```
+- [Model your content](/build/schema-modeling)
+- [Confidential data](/features/confidential-data)
+- [Data handling](/manage/data-handling)

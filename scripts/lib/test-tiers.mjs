@@ -84,6 +84,8 @@ export const WORKSPACES = [
       scale: { mode: 'all', project: null, config: 'vitest.scale.config.ts', coverage: false, cwd: null },
     },
   },
+  // After apps/api: the runner judges it with the outcome of that workspace's integration tier.
+  { name: 'packages/testing',       dir: 'packages/testing',       config: 'vitest.config.ts', tiers: { unit: UNIT_DEFAULT } },
 ]
 
 /** @param {string} file repo-relative path @returns {string} */
@@ -101,8 +103,8 @@ export function matchWorkspace(file) {
 }
 
 /**
- * Shared test infrastructure without a Vitest suite of its own: changes here exercise
- * the `apps/api` integration tier (`@beechcms/testing` is consumed there).
+ * Shared test infrastructure. Its own unit suite covers the pure helpers; the harness itself is
+ * exercised by the `apps/api` integration tier, so any change here runs that tier too.
  * @param {string} file repo-relative path
  */
 export function isSharedHarnessFile(file) {

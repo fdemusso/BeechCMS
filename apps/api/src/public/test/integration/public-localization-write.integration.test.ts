@@ -57,6 +57,18 @@ describe('public slice — localized writes (real D1)', () => {
     expect(row?.slug).toBe('scarpa')
   })
 
+  it('PUT /api/v1/public/:seed/edit/:id refuses to clear the last translation of a field required on create', async () => {
+    const created = await admin.post('/api/content/public_loc', { title: { it: 'Scarpa' }, slug: 'scarpa-clear' })
+    expect(created.status).toBe(201) // precondition
+    const { id } = await created.json<{ id: string }>()
+
+    const response = await publicClient.put(`/api/v1/public/public_loc/edit/${id}`, { title: { it: null } })
+
+    expect(response.status).toBe(400)
+    const row = await harness.db.prepare(`SELECT title FROM content_public_loc WHERE id = ?`).bind(id).first<{ title: string }>()
+    expect(row?.title).toBe('{"it":"Scarpa"}')
+  })
+
   it('PUT /api/v1/public/:seed/edit/:id merges one translation and keeps the others', async () => {
     const created = await admin.post('/api/content/public_loc', { title: { it: 'Scarpa' }, slug: 'scarpa-edit' })
     expect(created.status).toBe(201) // precondition

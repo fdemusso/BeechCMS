@@ -7,6 +7,7 @@ import { validateAndSanitizeSeedPayload } from './index.js'
 import { fieldConstraintIssues } from '../seeds/field-constraint-rules.js'
 import { generateDropColumn, generateRenameColumn } from '../ddl/ddl.js'
 import { planExtendSeed } from '../ddl/seed-ddl.js'
+import { createdState } from '../ddl/test-support/sqlite-state.js'
 import type { Branch, Seed } from '../types.js'
 
 function seedOf(...branches: Branch[]): Seed {
@@ -74,28 +75,28 @@ describe('validateAndSanitizeSeedPayload with field constraints', () => {
 })
 
 describe('unique index lifecycle', () => {
-  const columns = new Set(['id', 'slug', 'status', 'name', 'sku', 'created_at', 'updated_at', 'deleted_at'])
+  const state = { tables: new Map([['content_parts', new Set(['id', 'slug', 'status', 'name', 'sku', 'created_at', 'updated_at', 'deleted_at'])]]), indexes: [] }
   const drop = 'DROP INDEX IF EXISTS "uq_parts:sku";'
 
   it('planExtendSeed drops the index only of a field that stopped being unique', () => {
     const relaxed = seedOf({ ...sku, policies: {} })
 
-    const plan = planExtendSeed(relaxed, columns, null, seedOf(sku))
-    const unchanged = planExtendSeed(seedOf(sku), columns, null, seedOf(sku))
+    const plan = planExtendSeed(relaxed, state, seedOf(sku))
+    const unchanged = planExtendSeed(seedOf(sku), state, seedOf(sku))
 
     expect(plan.statements).toContain(drop)
     expect(unchanged.statements).not.toContain(drop)
   })
 
   it('dropping the column drops its unique index first', () => {
-    const statements = generateDropColumn(seedOf(sku), 'sku')
+    const statements = generateDropColumn(seedOf(sku), 'sku', createdState(seedOf(sku)))
 
     expect(statements.indexOf(drop)).toBeGreaterThanOrEqual(0)
     expect(statements.indexOf(drop)).toBeLessThan(statements.findIndex((s) => s.includes('DROP COLUMN')))
   })
 
   it('renaming the column recreates the index under the new alias', () => {
-    const statements = generateRenameColumn(seedOf(sku), 'sku', 'code')
+    const statements = generateRenameColumn(seedOf(sku), 'sku', 'code', createdState(seedOf(sku)))
 
     expect(statements).toContain(drop)
     expect(statements.some((s) => s.startsWith('CREATE UNIQUE INDEX IF NOT EXISTS "uq_parts:code" ON content_parts(code)'))).toBe(true)

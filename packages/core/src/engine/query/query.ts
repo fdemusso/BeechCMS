@@ -213,7 +213,9 @@ export function buildSelectQuery(seed: Seed, options: SelectOptions = {}): Param
         const { op } = cond
         if (op === 'eq' || op === 'neq' || op === 'in' || op === 'not_in') {
           const targetCol = `${table}.${group.column}_bidx`
-          const clause = buildFilterCondition(targetCol, group.type, cond, bindings)
+          // A blind index is a hex digest, whatever type the field has: normalizing it as a number,
+          // date or boolean would drop the condition or compare the wrong value.
+          const clause = buildFilterCondition(targetCol, 'text', cond, bindings)
           if (clause) condClauses.push(clause)
         } else if (op === 'is_empty' || op === 'is_not_empty') {
           const clause = buildFilterCondition(col, group.type, cond, bindings)

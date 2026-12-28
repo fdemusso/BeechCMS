@@ -5,8 +5,8 @@
  * Packs @beechcms/cms (from the same staging directory a release publishes), core, cli and api,
  * installs the scaffolder from its tarball in a clean folder, scaffolds a project with it, installs
  * the project (npm only, no --legacy-peer-deps), starts `npm run dev`, creates the first admin,
- * checks the Public API keys (publishable reads, secret writes, publishable write refused) and
- * uploads an image with no Docker and no Cloudflare credentials.
+ * checks the Public API keys (publishable reads, secret writes, publishable write refused), uploads an
+ * image with no Docker and no Cloudflare credentials, and runs a cron automation and a queued job.
  *
  * Needs the workspace built (`pnpm build`). Usage:
  *   node scripts/smoke-release.mjs [--keep] [--budget-seconds <n>]
@@ -350,6 +350,37 @@ async function main() {
       if (!media.ok || !media.headers.get('content-type')?.startsWith('image/png') || !bytes.equals(ONE_PIXEL_PNG)) {
         fail(`The uploaded image did not come back intact (${media.status}, ${media.headers.get('content-type')})`)
       }
+    })
+
+    // #1176: the scaffolded Worker must have the scheduled and queue handlers, not only fetch.
+    await timed('cron automation and queued job', async () => {
+      const headers = { Authorization: `Bearer ${globalThis.smokeToken}`, 'Content-Type': 'application/json' }
+      const send = async (method, path, body, expected) => {
+        const response = await fetch(`${origin}${path}`, { method, headers, body: JSON.stringify(body) })
+        if (response.status !== expected) fail(`${method} ${path} returned ${response.status}: ${(await response.text()).slice(0, 200)}`)
+        return json(response)
+      }
+      const readJson = async (path) => json(await fetch(`${origin}${path}`, { headers }))
+
+      await send('POST', '/api/automations', {
+        seed_slug: SMOKE_SEED,
+        name: 'Smoke cron',
+        triggers: [{ event: 'cron', cron: '* * * * *' }],
+        actions: [{ type: 'edit_field', field: 'title', value: 'Edited by cron' }],
+      }, 201)
+      const tick = await fetch(`${origin}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`)
+      if (!tick.ok) fail(`The scheduled handler returned ${tick.status}`)
+      const running = { child: devServer, output: () => output }
+      await waitFor(
+        async () => JSON.stringify(await readJson(`/api/content/${SMOKE_SEED}`)).includes('Edited by cron'),
+        { ...running, seconds: 30, describe: 'the cron automation' },
+      )
+
+      const { jobId } = await send('DELETE', `/api/seeds/${SMOKE_SEED}/hard`, { confirm: SMOKE_SEED }, 202)
+      await waitFor(
+        async () => (await readJson(`/api/seeds/purges/${jobId}`)).phase === 'done',
+        { ...running, seconds: 60, describe: 'the queued content type removal' },
+      )
     })
 
     // A first run with the defaults must not print a storage warning: there is nothing for the user to fix.

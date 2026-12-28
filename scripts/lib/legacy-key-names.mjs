@@ -17,7 +17,7 @@ export const LEGACY_KEY_PATTERNS = [
 /**
  * Prose in the docs site's own sources (copyable LLM prompts, hero text) names the option without a factory call, so
  * the `apiKey` pattern above cannot see it. Applied only to paths under `docs/.vitepress/`, where no third-party
- * `apiKey` (Resend, VirusTotal) appears.
+ * `apiKey` (Resend) appears.
  */
 export const LEGACY_KEY_SITE_PATTERNS = [/apiKey/dg]
 

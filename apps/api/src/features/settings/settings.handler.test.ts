@@ -120,6 +120,7 @@ function buildApp(mocks: any = {}) {
     c.env = mocks.env ?? {
       DATE_FORMAT: 'YYYY-MM-DD',
       EMAIL_PROVIDER: 'smtp',
+      SMTP_HOST: 'localhost',
     }
 
     await next()

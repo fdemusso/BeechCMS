@@ -17,7 +17,7 @@ function names) must be selected via hardcoded branches, never interpolated.
 
 ### aggregate()
 
-> **aggregate**(`seed`, `formula`, `window`): `Promise`&lt;`number`&gt;
+> **aggregate**(`seed`, `formula`, `window`, `scope?`): `Promise`&lt;`number`&gt;
 
 Returns the formula result for the given time window. Always returns a
 number; implementations must return 0 when the query produces no rows.
@@ -35,6 +35,10 @@ number; implementations must return 0 when the query produces no rows.
 ##### window
 
 [`WidgetWindow`](../type-aliases/WidgetWindow.md)
+
+##### scope?
+
+[`WidgetFilterScope`](WidgetFilterScope.md)
 
 #### Returns
 
@@ -78,7 +82,7 @@ an 'other' bucket — the client decides how to present truncation.
 
 ### growth()
 
-> **growth**(`seed`, `formula`, `window`): `Promise`&lt;[`GrowthResult`](GrowthResult.md)&gt;
+> **growth**(`seed`, `formula`, `window`, `scope?`): `Promise`&lt;[`GrowthResult`](GrowthResult.md)&gt;
 
 Evaluates the formula twice — once for the current window period and once
 for the equivalent previous period — to support trend calculations.
@@ -98,6 +102,10 @@ empty results.
 ##### window
 
 [`WidgetWindow`](../type-aliases/WidgetWindow.md)
+
+##### scope?
+
+[`WidgetFilterScope`](WidgetFilterScope.md)
 
 #### Returns
 

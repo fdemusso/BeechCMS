@@ -6,7 +6,7 @@
 
 # Function: useWidgetAggregate()
 
-> **useWidgetAggregate**(`seedSlug`, `formula`, `window`): `UseQueryResult`&lt;[`WidgetAggregateResponse`](../interfaces/WidgetAggregateResponse.md), `Error`&gt;
+> **useWidgetAggregate**(`seedSlug`, `formula`, `window`, `filters?`): `UseQueryResult`&lt;[`WidgetAggregateResponse`](../interfaces/WidgetAggregateResponse.md), `Error`&gt;
 
 ## Parameters
 
@@ -21,6 +21,10 @@
 ### window
 
 [`WidgetWindow`](../type-aliases/WidgetWindow.md)
+
+### filters?
+
+readonly [`WidgetFilter`](../interfaces/WidgetFilter.md)[]
 
 ## Returns
 

@@ -28,7 +28,11 @@ If it needs any of those, it is an integration test.
 **Rule 0.3 (MUST)** — The two faked services in the integration tier are `IClock` and `ITokenService`,
 and they are faked because deterministic time and deterministic auth expiry are untestable otherwise.
 `IIdGenerator` stays **real**: production mints entry ids with `context.get('idGenerator').uuid()`, and
-faking it reintroduces the ID-shape defect class this whole testing effort exists to kill.
+faking it reintroduces the ID-shape defect class this whole testing effort exists to kill. A suite that must
+assert WHICH id was minted passes `idGenerator: new RecordingIdGenerator()` to `createBeechApp`: it wraps the
+system generator and records its output. An invented or sequential id stays forbidden.
+A suite that calls background jobs directly may also stub the two transports with no deterministic local form,
+the queue (record what is enqueued) and the Workers AI binding, and says so in its header. D1 and R2 stay real.
 
 ---
 
@@ -145,6 +149,17 @@ beforeEach(async () => {
   })
   admin = await harness.asUser('admin')
 })
+```
+
+**Rule 3.4b (MUST)** — A harness client carries no `ExecutionContext`, so the app skips what depends on one
+(the public edge cache, the waitUntil-backed scheduler). A test about such behaviour opts in with a
+`CollectingExecutionContext` and settles it before asserting; never hand-build the context.
+
+```ts
+const executionCtx = new CollectingExecutionContext()
+const reader = harness.anonymous().withExecutionContext(executionCtx)
+const response = await reader.get('/api/v1/public/posts')
+await executionCtx.settle()           // awaits everything handed to waitUntil, rejects if any of it failed
 ```
 
 **Rule 3.5 (MUST)** — Fixture data comes from the canonical seeds and canonical entities exported by

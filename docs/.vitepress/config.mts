@@ -12,17 +12,14 @@ export default defineConfig({
   title: "BeechCMS",
   base: DOCS_BASE_PATH,
   sitemap: { hostname: DOCS_BASE_URL },
-  description: "Edge-native headless CMS",
+  description: "Documentation of BeechCMS, a headless CMS for Cloudflare Workers, D1 and R2",
   lang: 'en-US',
   srcExclude: ['Sprints/**', 'personal/**', 'examples/**', 'ci/**'],
   ignoreDeadLinks: [
     /^https?:\/\/localhost/,
   ],
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${DOCS_BASE_PATH.endsWith('/') ? DOCS_BASE_PATH : `${DOCS_BASE_PATH}/`}images/BeechLogo.svg` }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.googleapis.com' }],
-    ['link', { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' }],
-    ['link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&family=JetBrains+Mono:wght@400;500;600&display=swap' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${DOCS_BASE_PATH.endsWith('/') ? DOCS_BASE_PATH : `${DOCS_BASE_PATH}/`}images/BeechLogo.svg` }]
   ],
   vite: {
     build: {
@@ -37,6 +34,20 @@ export default defineConfig({
       }
     }
   },
+  markdown: {
+    config: (md) => {
+      // Templates such as `{{today}}` in inline code are text to show, not Vue expressions.
+      const renderInlineCode = md.renderer.rules.code_inline!
+      md.renderer.rules.code_inline = (tokens, index, options, env, self) => {
+        tokens[index].attrSet('v-pre', '')
+        return renderInlineCode(tokens, index, options, env, self)
+      }
+      // The frame scrolls, not the table: a scrolling table no longer stretches its columns to the full width.
+      md.renderer.rules.table_open = () => '<div class="table-frame" tabindex="0"><table>\n'
+      md.renderer.rules.table_close = () => '</table></div>\n'
+    },
+  },
+
   themeConfig: {
     docsBaseUrl: DOCS_BASE_URL,
     outline: {
@@ -54,24 +65,24 @@ export default defineConfig({
     },
     nav: [
       { text: 'Start', link: '/start/' },
-      { text: 'Features', link: '/features/' },
       { text: 'Build', link: '/build/' },
       { text: 'Manage', link: '/manage/' },
+      { text: 'How it works', link: '/features/' },
       { text: 'Reference', link: '/reference/' },
-      { text: 'Resources', link: '/resources/' }
+      { text: 'Contribute', link: '/resources/' }
     ],
     sidebar: {
       '/start/': [
         {
-          text: 'Getting Started',
+          text: 'Get started',
           items: [
             { text: 'Overview', link: '/start/' },
-            { text: 'Your First Project', link: '/start/first-project' },
-            { text: 'AI & MCP Setup', link: '/start/mcp' }
+            { text: 'Build your first project', link: '/start/first-project' },
+            { text: 'Connect an AI assistant', link: '/start/mcp' }
           ]
         },
         {
-          text: 'Framework Integration',
+          text: 'Connect a framework',
           items: [
             { text: 'React', link: '/start/frameworks/react' },
             { text: 'Next.js', link: '/start/frameworks/nextjs' },
@@ -86,126 +97,201 @@ export default defineConfig({
       ],
       '/build/': [
         {
-          text: 'Overview',
+          text: 'Build',
           items: [
-            { text: 'Building with BeechCMS', link: '/build/' }
+            { text: 'Overview', link: '/build/' }
           ]
         },
         {
-          text: 'Content Modeling',
+          text: 'Model content',
           items: [
-            { text: 'Schema Modeling', link: '/build/schema-modeling' },
-            { text: 'Choosing a Field Structure', link: '/build/choosing-field-structure' },
-            { text: 'Schema Manifest (beech.schema.ts)', link: '/build/schema-manifest' },
-            { text: 'Field Policies & Encryption', link: '/build/field-policies' }
+            { text: 'Model Seeds and Branches', link: '/build/schema-modeling' },
+            { text: 'Choose the right field type', link: '/build/choosing-field-structure' },
+            { text: 'Manage the schema in code', link: '/build/schema-manifest' },
+            { text: 'Set field policies', link: '/build/field-policies' },
+            { text: 'Localize content', link: '/build/localize-content' }
           ]
         },
         {
-          text: 'Extension & Customization',
+          text: 'Show content on a site',
           items: [
-            { text: 'Business Rules & Hooks', link: '/build/business-rules' },
-            { text: 'Entry Templates', link: '/build/entry-templates' },
-            { text: 'Custom Widgets', link: '/build/custom-widgets' }
+            { text: 'Set up SEO and alt text', link: '/build/seo-and-images' },
+            { text: 'Serve images and files', link: '/build/serve-media' },
+            { text: 'Add a form', link: '/build/add-forms' },
+            { text: 'Add search', link: '/build/add-search' }
           ]
         },
         {
-          text: 'Tooling & Architecture',
+          text: 'Extend',
           items: [
-            { text: 'CLI Workflows', link: '/build/cli-workflows' },
-            { text: 'Working with an Agent Locally', link: '/build/local-agent' },
-            { text: 'Vertical Slice Architecture', link: '/build/vertical-slice-architecture' }
-          ]
-        }
-      ],
-      '/features/': [
-        {
-          text: 'Features Overview',
-          items: [
-            { text: 'Overview', link: '/features/' }
+            { text: 'Write lifecycle hooks', link: '/build/business-rules' },
+            { text: 'Create automations', link: '/build/create-automations' },
+            { text: 'Verify webhook signatures', link: '/build/verify-webhooks' },
+            { text: 'Prepare entry templates', link: '/build/entry-templates' },
+            { text: 'Build a custom widget', link: '/build/custom-widgets' }
           ]
         },
         {
-          text: 'Content & Media Engine',
+          text: 'Deploy and operate',
           items: [
-            { text: 'Drafts & Publishing', link: '/features/drafts' },
-            { text: 'Trash & Soft Delete', link: '/features/trash' },
-            { text: 'Direct-to-R2 Media', link: '/features/media-engine' },
-            { text: 'Relationships & Backrefs', link: '/features/backrefs' },
-            { text: 'TipTap Rich Text', link: '/features/richtext-editor' },
-            { text: 'Field-Level Localization', link: '/features/localization' },
-            { text: 'Layout Builder & Relations', link: '/features/layout-builder' }
+            { text: 'Deploy a project', link: '/build/deploy' },
+            { text: 'Upgrade a project', link: '/build/upgrade' },
+            { text: 'Back up and restore', link: '/build/backup-and-restore' },
+            { text: 'Configure email', link: '/build/configure-email' },
+            { text: 'Fix common problems', link: '/build/troubleshoot' }
           ]
         },
         {
-          text: 'Editorial Experience',
+          text: 'Tools',
           items: [
-            { text: 'Views: Kanban & Bulk', link: '/features/editorial-views' },
-            { text: 'Command Palette (Cmd+K)', link: '/features/command-palette' },
-            { text: 'Forms & Anti-Bot', link: '/features/forms' },
-            { text: 'Email Module', link: '/features/email-module' }
+            { text: 'CLI commands', link: '/build/cli-workflows' },
+            { text: 'Work with an AI agent', link: '/build/local-agent' }
           ]
         },
         {
-          text: 'Workflows & Security',
+          text: 'Contribute',
           items: [
-            { text: 'Automations', link: '/features/automations' },
-            { text: 'Search & Hybrid Retrieval', link: '/features/search' },
-            { text: 'Edge Analytics', link: '/features/analytics' },
-            { text: 'Confidential Data', link: '/features/confidential-data' },
-            { text: 'Webhooks & Events', link: '/features/webhooks' },
-            { text: 'Observability', link: '/features/observability' }
+            { text: 'Add a feature slice', link: '/build/vertical-slice-architecture' }
           ]
         }
       ],
       '/manage/': [
         {
-          text: 'Management',
+          text: 'Daily work',
           items: [
             { text: 'Overview', link: '/manage/' },
-            { text: 'Content Editor', link: '/manage/content-editor' },
-            { text: 'Roles & Permissions', link: '/manage/roles-permissions' },
-            { text: 'Two-Factor Authentication', link: '/manage/two-factor-authentication' },
-            { text: 'Data Handling', link: '/manage/data-handling' },
-            { text: 'Environments', link: '/manage/environments' }
+            { text: 'Write and publish entries', link: '/manage/content-editor' },
+            { text: 'Views and filters', link: '/manage/views-and-filters' },
+            { text: 'Drafts', link: '/manage/drafts' },
+            { text: 'Alt text and search texts', link: '/manage/seo-and-alt-text' },
+            { text: 'Media library', link: '/manage/media-library' },
+            { text: 'Import and export', link: '/manage/import-and-export' },
+            { text: 'Entry templates', link: '/manage/use-templates' },
+            { text: 'Trash', link: '/manage/trash' },
+            { text: 'Home page', link: '/manage/home-dashboard' },
+            { text: 'Your account', link: '/manage/account' },
+            { text: 'Two-factor authentication', link: '/manage/two-factor-authentication' }
+          ]
+        },
+        {
+          text: 'Administration',
+          items: [
+            { text: 'Content types', link: '/manage/content-types' },
+            { text: 'Automations', link: '/manage/automations' },
+            { text: 'Users, roles and permissions', link: '/manage/roles-permissions' },
+            { text: 'Site settings', link: '/manage/site-settings' }
+          ]
+        },
+        {
+          text: 'For the site owner',
+          items: [
+            { text: 'Personal data requests', link: '/manage/data-handling' },
+            { text: 'Separate environments', link: '/manage/environments' }
+          ]
+        }
+      ],
+      '/features/': [
+        {
+          text: 'How it works',
+          items: [
+            { text: 'Overview', link: '/features/' }
+          ]
+        },
+        {
+          text: 'Content',
+          items: [
+            { text: 'Drafts', link: '/features/drafts' },
+            { text: 'Trash', link: '/features/trash' },
+            { text: 'Media', link: '/features/media-engine' },
+            { text: 'Relations and references', link: '/features/backrefs' },
+            { text: 'Rich text', link: '/features/richtext-editor' },
+            { text: 'Localization', link: '/features/localization' },
+            { text: 'Confidential data', link: '/features/confidential-data' }
+          ]
+        },
+        {
+          text: 'Editing',
+          items: [
+            { text: 'Table, board and gallery', link: '/features/editorial-views' },
+            { text: 'Command palette', link: '/features/command-palette' }
+          ]
+        },
+        {
+          text: 'Events and delivery',
+          items: [
+            { text: 'Automations', link: '/features/automations' },
+            { text: 'Webhooks', link: '/features/webhooks' },
+            { text: 'Email', link: '/features/email-module' },
+            { text: 'Forms and bot protection', link: '/features/forms' },
+            { text: 'Search', link: '/features/search' },
+            { text: 'Notifications and logs', link: '/features/observability' },
+            { text: 'Usage data', link: '/features/analytics' }
+          ]
+        },
+        {
+          text: 'Dashboard design',
+          items: [
+            { text: 'Entry layout builder', link: '/features/layout-builder' },
+            { text: 'Home page builder', link: '/features/dashboard-builder' }
           ]
         }
       ],
       '/reference/': [
         {
-          text: 'Core Reference',
+          text: 'Reference',
           items: [
-            { text: 'Overview', link: '/reference/' },
-            { text: 'Security Stack', link: '/reference/security-stack' },
-            { text: 'Threat Map', link: '/reference/threat-map' },
-            { text: 'Error Model', link: '/reference/error-model' },
-            { text: 'Architecture', link: '/reference/architecture' }
+            { text: 'Overview', link: '/reference/' }
           ]
         },
         {
-          text: 'API Endpoints',
+          text: 'Configuration',
           items: [
-            { text: 'Auth Endpoints', link: '/reference/auth-endpoints' },
-            { text: 'RBAC Administration', link: '/reference/rbac-api' },
-            { text: 'Internal Content', link: '/reference/internal-content' },
+            { text: 'Variables, secrets and bindings', link: '/reference/configuration' },
+            { text: 'createBeechApp', link: '/reference/app-config' }
+          ]
+        },
+        {
+          text: 'Public API',
+          items: [
             { text: 'Public API', link: '/reference/public-api' },
-            { text: 'Media Engine', link: '/reference/media-engine' },
-            { text: 'Seed Builder', link: '/reference/seed-builder' }
+            { text: 'Errors', link: '/reference/error-model' }
           ]
         },
         {
-          text: 'Extensions',
+          text: 'Internal API',
           items: [
-            { text: 'Widget API', link: '/reference/widget-api' },
+            { text: 'Authentication', link: '/reference/auth-endpoints' },
+            { text: 'OAuth', link: '/reference/oauth-api' },
+            { text: 'Account and settings', link: '/reference/account-api' },
+            { text: 'Users and roles', link: '/reference/rbac-api' },
+            { text: 'Entries', link: '/reference/internal-content' },
+            { text: 'Drafts and trash', link: '/reference/drafts-and-trash-api' },
+            { text: 'Import and export', link: '/reference/import-export-api' },
+            { text: 'Views and notifications', link: '/reference/views-and-notifications-api' },
+            { text: 'Media', link: '/reference/media-engine' },
+            { text: 'Seeds', link: '/reference/seed-builder' },
             { text: 'Automations', link: '/reference/automations-api' },
-            { text: 'Dashboard Layout', link: '/reference/dashboard-layout' }
+            { text: 'Dashboard layout', link: '/reference/dashboard-layout' },
+            { text: 'Widget data', link: '/reference/widget-api' }
           ]
         },
         {
-          text: 'Official SDKs & APIs',
+          text: 'Packages',
           items: [
-            { text: 'Client SDK (@beechcms/client)', link: '/reference/client-sdk' },
-            { text: 'MCP Server (@beechcms/mcp)', link: '/reference/mcp-server' },
+            { text: '@beechcms/client', link: '/reference/client-sdk' },
+            { text: '@beechcms/forms-react', link: '/reference/forms-react' },
+            { text: '@beechcms/search-client', link: '/reference/search-client' },
+            { text: '@beechcms/widget-sdk', link: '/reference/widget-sdk' },
+            { text: '@beechcms/mcp', link: '/reference/mcp-server' },
             { text: 'TypeScript API (TypeDoc)', link: '/api/' }
+          ]
+        },
+        {
+          text: 'Security and internals',
+          items: [
+            { text: 'Security mechanisms', link: '/reference/security-stack' },
+            { text: 'Threat map', link: '/reference/threat-map' },
+            { text: 'Request pipeline', link: '/reference/architecture' }
           ]
         }
       ],
@@ -214,9 +300,34 @@ export default defineConfig({
           text: 'Resources',
           items: [
             { text: 'Overview', link: '/resources/' },
-            { text: 'Community Assets', link: '/resources/community-assets' },
-            { text: 'Architecture Deep-Dive', link: '/resources/architecture' },
-            { text: 'Contributor Setup', link: '/resources/development' }
+            { text: 'Logos and examples', link: '/resources/community-assets' }
+          ]
+        },
+        {
+          text: 'Contribute',
+          items: [
+            { text: 'Set up the repository', link: '/resources/development' },
+            { text: 'Architecture', link: '/resources/architecture' },
+            { text: 'Add a feature slice', link: '/build/vertical-slice-architecture' },
+            { text: 'Run and write tests', link: '/testing' }
+          ]
+        }
+      ],
+      '/testing': [
+        {
+          text: 'Resources',
+          items: [
+            { text: 'Overview', link: '/resources/' },
+            { text: 'Logos and examples', link: '/resources/community-assets' }
+          ]
+        },
+        {
+          text: 'Contribute',
+          items: [
+            { text: 'Set up the repository', link: '/resources/development' },
+            { text: 'Architecture', link: '/resources/architecture' },
+            { text: 'Add a feature slice', link: '/build/vertical-slice-architecture' },
+            { text: 'Run and write tests', link: '/testing' }
           ]
         }
       ]

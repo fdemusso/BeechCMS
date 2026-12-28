@@ -28,19 +28,11 @@ Accessible name of the button that closes the draft-restored notice.
 
 ***
 
-### fileTooLarge
+### fileUploadNotSupported
 
-> **fileTooLarge**: (`maxMb`) => `string`
+> **fileUploadNotSupported**: `string`
 
-#### Parameters
-
-##### maxMb
-
-`number`
-
-#### Returns
-
-`string`
+Shown on a file field: the public API stores no uploaded file.
 
 ***
 
@@ -62,12 +54,6 @@ Accessible name of the button that closes the draft-restored notice.
 
 ***
 
-### invalidFileType
-
-> **invalidFileType**: `string`
-
-***
-
 ### invalidNumber
 
 > **invalidNumber**: `string`
@@ -85,6 +71,14 @@ Shown while the form schema loads.
 ### requiredField
 
 > **requiredField**: `string`
+
+***
+
+### selectPlaceholder
+
+> **selectPlaceholder**: `string`
+
+First option of a select without a placeholder of its own.
 
 ***
 

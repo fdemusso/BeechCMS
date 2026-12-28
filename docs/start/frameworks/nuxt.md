@@ -1,193 +1,160 @@
-# Integrate BeechCMS with Nuxt 3
+---
+title: Show published entries in Nuxt
+description: List the entries of a Seed in Nuxt and show one by its slug.
+type: how-to
+---
 
-Deliver blazing fast SSR and universal hydration by pairing BeechCMS with Nuxt 3 and `@beechcms/client`.
+# Show published entries in Nuxt
 
-<LlmPromptNode
-  framework="Nuxt"
-  title="Nuxt 3 Integration Prompt"
-  description="Copy this prompt into Cursor, Claude, or ChatGPT to generate your Nuxt 3 integration code:"
-/>
+List your posts with server-side rendering in Nuxt, and show one post by its slug.
 
-## 1. Set up your BeechCMS backend & sample Seed
+## Before you start
 
-Before querying data in Nuxt, ensure you have a running BeechCMS instance with sample content:
+You need the project from [Your first project](/start/first-project) running on `http://localhost:8789`: a `posts` Seed with `title` and `body`, public read on, and at least one entry.
 
-1. **Start BeechCMS**: If running locally, start your backend via `pnpm run dev` (running on `http://localhost:8789`), or use your deployed Cloudflare Worker URL.
-2. **Verify or Create the Seed**: In your BeechCMS admin dashboard (`/admin`), verify you have an `articles` Seed with:
-   - **Branches**: `title` (Text) and `body` (Rich Text). Do not add a `slug` branch: `slug` is a reserved system column that BeechCMS fills from the title on every entry (`hello-beechcms`); the `slug` field used below is that column.
-   - **Permissions**: Ensure **Allow Public Read** (`allowPublicRead`) is checked so public requests can fetch content without admin secrets.
-3. **Publish a Fruit (Record)**: Create at least one article and click **Publish**.
-
-## 2. Create a Nuxt app
-
-Create a new Nuxt 3 project using the official CLI:
+## Create the app
 
 ```bash
-npx nuxi@latest init my-nuxt-app
-cd my-nuxt-app
+npm create nuxt@latest my-site
+cd my-site
+npm install @beechcms/client
 ```
 
-## 3. Install the official client SDK
+## Configure the address and key
 
-Install `@beechcms/client` in your Nuxt project:
+Replace `nuxt.config.ts`, keeping any other options the file already has:
 
-<PackageManagerTabs command="@beechcms/client" />
-
-## 4. Declare environment variables
-
-Add your configuration in `nuxt.config.ts`:
-
-```typescript
-// nuxt.config.ts
+```ts
 export default defineNuxtConfig({
+  compatibilityDate: '2025-07-15',
   runtimeConfig: {
     public: {
-      beechApiUrl: process.env.BEECH_API_URL || 'http://localhost:8789',
-      beechPublishableKey: process.env.BEECH_PUBLISHABLE_KEY
-    }
-  }
+      beechUrl: 'http://localhost:8789',
+      beechKey: 'beech_pk_dev',
+    },
+  },
 })
 ```
 
-Create a `.env` file in your Nuxt project root:
+Nuxt overrides these values with `NUXT_PUBLIC_BEECH_URL` and `NUXT_PUBLIC_BEECH_KEY`. Everything under `public` reaches the browser, so never put the secret key there.
 
-```bash
-BEECH_API_URL=http://localhost:8789
-BEECH_PUBLISHABLE_KEY=beech_pk_dev
-```
+Create `app/composables/useBeech.ts`:
 
-> `beech_pk_dev` is the publishable key every new project has in `wrangler.jsonc`. It is read-only and safe in the bundle. `runtimeConfig.public` is shipped to the browser, so it must never hold the secret key.
-
-## 5. Initialize the Beech client plugin
-
-Create a Nuxt plugin in `plugins/beech.ts` to provide the typed browser client to the universal Nuxt context:
-
-```typescript
-// plugins/beech.ts
+```ts
 import { createBeechBrowserClient } from '@beechcms/client/browser'
 
-export interface Article {
+export interface Post {
   id: string
-  title: string
   slug: string
-  cover_image?: string
-  body: string | Record<string, unknown>
+  title: string
+  body: unknown
   created_at: number
-  updated_at: number
 }
 
-export interface AppRegistry {
-  articles: Article
-}
+export function useBeech() {
+  const { public: config } = useRuntimeConfig()
 
-export default defineNuxtPlugin(() => {
-  const config = useRuntimeConfig()
-
-  const client = createBeechBrowserClient<AppRegistry>({
-    baseUrl: config.public.beechApiUrl,
-    publishableKey: config.public.beechPublishableKey!
+  return createBeechBrowserClient<{ posts: Post }>({
+    baseUrl: config.beechUrl,
+    publishableKey: config.beechKey,
   })
-
-  return {
-    provide: {
-      beech: client
-    }
-  }
-})
+}
 ```
 
-## 6. Query and render content
-
-Replace `app.vue` (or `pages/index.vue` if using the pages directory) with a universal component utilizing `useAsyncData` and `renderRichText`:
+Replace `app/app.vue`:
 
 ```vue
-<!-- app.vue -->
+<template>
+  <NuxtPage />
+</template>
+```
+
+## Fetch the list
+
+Create `app/pages/index.vue`:
+
+::: v-pre
+
+```vue
 <script setup lang="ts">
-import { renderRichText } from '@beechcms/client/richtext'
+const beech = useBeech()
 
-const { $beech } = useNuxtApp()
-
-const { data: articles, pending, error } = await useAsyncData('articles', async () => {
-  const result = await $beech
-    .collection('articles')
-    .orderBy('created_at', 'desc')
-    .limit(10)
-    .list()
-  return result.data ?? []
+const { data: posts, error } = await useAsyncData('posts', async () => {
+  const { data, error } = await beech.collection('posts').orderBy('created_at', 'desc').limit(10).list()
+  if (error) throw createError({ statusCode: error.status || 500, statusMessage: error.detail })
+  return data
 })
 </script>
 
 <template>
-  <main style="max-width: 800px; margin: 0 auto; padding: 2rem; font-family: sans-serif;">
-    <h1>BeechCMS + Nuxt 3</h1>
-
-    <div v-if="pending">Loading articles...</div>
-    <div v-else-if="error" style="color: #ef4444;">Failed to load articles.</div>
-    <div v-else-if="!articles || articles.length === 0">
-      No articles found. Publish an article in the BeechCMS dashboard!
-    </div>
-
-    <div v-else style="display: grid; gap: 1.5rem;">
-      <article
-        v-for="article in articles"
-        :key="article.id"
-        style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem;"
-      >
-        <img
-          v-if="article.cover_image"
-          :src="article.cover_image"
-          :alt="article.title"
-          style="max-width: 100%; border-radius: 4px;"
-        />
-        <h2 style="margin-top: 0.5rem;">{{ article.title }}</h2>
-        <div v-html="renderRichText(article.body)" />
-      </article>
-    </div>
+  <main>
+    <h1>Posts</h1>
+    <p v-if="error">{{ error.statusMessage }}</p>
+    <ul>
+      <li v-for="post in posts" :key="post.id">
+        <NuxtLink :to="`/posts/${post.slug}`">{{ post.title }}</NuxtLink>
+      </li>
+    </ul>
   </main>
 </template>
 ```
 
-## 7. Start the app
+:::
 
-Run the Nuxt development server:
+## Show one entry by slug
+
+Create `app/pages/posts/[slug].vue`:
+
+::: v-pre
+
+```vue
+<script setup lang="ts">
+import { renderRichText } from '@beechcms/client/richtext'
+
+const route = useRoute()
+const slug = String(route.params.slug)
+const beech = useBeech()
+
+const { data: post } = await useAsyncData(`post-${slug}`, async () => {
+  const { data, error } = await beech.collection('posts').where({ slug }).first()
+  if (error) throw createError({ statusCode: error.status || 500, statusMessage: error.detail })
+  return data
+})
+
+if (!post.value) throw createError({ statusCode: 404, statusMessage: 'Post not found' })
+</script>
+
+<template>
+  <article v-if="post">
+    <h1>{{ post.title }}</h1>
+    <div v-html="renderRichText(post.body)" />
+  </article>
+</template>
+```
+
+:::
+
+`renderRichText` turns the rich text value into HTML and escapes the text in it.
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. You will see your BeechCMS articles hydrated universally on screen.
+Open `http://localhost:3000`. You see your post titles, and each one opens its page.
 
-## Production requirements
+## Deploy
 
-Before deploying to production:
+Set `NUXT_PUBLIC_BEECH_URL` and `NUXT_PUBLIC_BEECH_KEY` in your host to the address and publishable key of the deployed Worker.
 
-- **Configure Seed Permissions**: Ensure your Seed has `allowPublicRead: true` enabled in the admin dashboard so public visitors can fetch published content.
-- **Production API URL**: Point `BEECH_API_URL` to your production Cloudflare Worker URL (`https://api.yourdomain.com`).
-- **Production Publishable Key**: Set `BEECH_PUBLISHABLE_KEY` to the `BEECH_PUBLISHABLE_KEY` value in the BeechCMS Worker's `wrangler.jsonc` `vars`. It is read-only and public by design.
-- **Hydration & SSR**: `useAsyncData` serializes payloads during server-side rendering and avoids duplicate requests during client hydration.
+Client-side navigation calls the Worker from the browser, so add your site's origin to `CORS_ORIGINS` in the CMS `wrangler.jsonc` (comma-separated) and deploy the CMS again.
 
-## Cloudflare Edge Deployment
+## Fix common problems
 
-When deploying Nuxt 3 to Cloudflare Pages:
+| Symptom | Fix |
+|---|---|
+| A CORS error after following a link in production | Add the exact origin of your site to `CORS_ORIGINS`. In development any `localhost` origin is accepted |
+| `Content type 'posts' not found.` | Create the Seed on that CMS and turn on **Public access**, **Read** |
+| `Missing or invalid API key` | Use the `BEECH_PUBLISHABLE_KEY` value of that Worker |
+| `fetch failed` | Start the CMS, or check the address |
 
-- **Built-in Nitro Preset**: Nuxt includes native Cloudflare support via Nitro with zero additional packages. Set the build preset:
-  ```bash
-  NITRO_PRESET=cloudflare-pages npm run build
-  ```
-- **Node.js Compatibility**: Ensure `compatibility_flags = ["nodejs_compat"]` is enabled in your Cloudflare Pages project settings.
-- **Edge Caching via `routeRules`**: Cache rendered BeechCMS content directly at Cloudflare's edge with stale-while-revalidate behavior:
-  ```typescript
-  // nuxt.config.ts
-  export default defineNuxtConfig({
-    routeRules: {
-      '/articles/**': { isr: 60 } // Cache at the edge for 60 seconds
-    }
-  })
-  ```
-
-## Next steps
-
-- **[5-Minute First Project Tutorial](/start/first-project)**: Follow a step-by-step tutorial covering project scaffolding, database bootstrap, visual modeling, and deployment.
-- **[Client SDK Reference](/reference/client-sdk)**: Explore advanced querying, filtering, and pagination parameters.
-- **[Public API Reference](/reference/public-api)**: Understand Edge REST endpoints, caching headers, and RFC 7807 error responses.
-- **[Forms SDK (@beechcms/forms-react)](/features/forms)**: Capture user submissions and feedback with zero secrets and built-in bot defense.
+<LlmPromptNode framework="Nuxt" />

@@ -14,7 +14,8 @@ import {
   mergeLocalizedFields,
   resolveLocalizedFields,
   ambiguousRowIssues,
-  mergedCompositeIssues
+  mergedCompositeIssues,
+  clearedRequiredColumnIssues
 } from '@beechcms/core'
 import { applyPrivacy, PrivacyPolicyError } from '../../../shared/policies/apply-policies'
 import { publicProblem } from '../../../public/errors/problem-details'
@@ -30,6 +31,7 @@ import { CONTENT_ERRORS } from '../constants'
 import { cleanStr } from '../../../shared/utils/query-utils'
 import { loadLocaleConfig } from '../../../shared/localization/locale-config'
 import { AppEnv } from '../../../types'
+import { visibleLabels } from '../../../shared/policies/query-policies'
 
 
 
@@ -153,6 +155,8 @@ export async function updateHandler(context: Context<AppEnv, '/:slug/:id', ZodJs
       const patch = mergeLocalizedFields(seed, current, privacyPatch, localeConfig)
       const mergedIssues = mergedCompositeIssues(seed, current, patch, localeConfig)
       if (mergedIssues.length > 0) return contentValidationProblem(context, mergedIssues)
+      const clearedIssues = clearedRequiredColumnIssues(seed, current, patch)
+      if (clearedIssues.length > 0) return contentValidationProblem(context, clearedIssues)
       // Pass null values to patch (patch semantics: null = clear field)
       for (const [k, v] of Object.entries(patch)) {
         if (v !== undefined) mergedData[k] = v
@@ -181,7 +185,8 @@ export async function updateHandler(context: Context<AppEnv, '/:slug/:id', ZodJs
     await repository.update(seed, id, mergedData, requestedStatus, { actor, ifMatch: guard })
 
     const displayData = resolveLocalizedFields(seed, mergedData, localeConfig)
-    const title = displayData.title || displayData.name || newSlug
+    const labels = visibleLabels(seed, displayData)
+    const title = labels.title || labels.name || newSlug
 
     logContentActivity(context, 'update', id, slug, String(title))
     dispatchContentAutomation(context, slug, 'update', { ...current, ...mergedData, id, ...(requestedStatus ? { status: requestedStatus } : {}) })

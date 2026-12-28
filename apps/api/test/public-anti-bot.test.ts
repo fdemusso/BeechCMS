@@ -2,21 +2,23 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { generateTimeTrapToken, type IAntivirusProvider, type INotificationService } from '@beechcms/core'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { generateTimeTrapToken } from '@beechcms/core'
 import { createBeechApp } from '../src/factory'
 import { StaticAutomationRepository } from './mocks/static-automation.repository'
 import { StaticContentRepository } from './mocks/static-content.repository'
 import { StaticIdempotencyRepository } from './mocks/static-idempotency.repository'
 import { StaticTimeTrapTokenRepository } from './mocks/static-time-trap-token.repository'
 import { TEST_SEEDS, TEST_ENV, TEST_SECRET_KEY } from './fixtures'
+import { FixedClock } from '@beechcms/testing'
+
+// Frozen: token age is decided by the t0 each test stamps, never by how fast the machine is.
+const clock = new FixedClock(Date.UTC(2026, 0, 1))
 
 describe('Public Form Security & Anti-Bot Defense', () => {
   let app: ReturnType<typeof createBeechApp>
   let repo: StaticContentRepository
   let timeTrapRepo: StaticTimeTrapTokenRepository
-  let mockAntivirus: IAntivirusProvider
-  let mockNotificationService: INotificationService
   const SECRET = 'test-time-trap-secret-key-1234567890'
 
   beforeEach(() => {
@@ -25,12 +27,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     const automationRepo = new StaticAutomationRepository()
     timeTrapRepo = new StaticTimeTrapTokenRepository()
 
-    mockAntivirus = {
-      name: 'mock-av',
-      scan: vi.fn().mockResolvedValue({ status: 'clean', provider: 'mock-av' }),
-    }
-
     app = createBeechApp({
+      authProviders: { clock },
       seeds: TEST_SEEDS,
       repository: repo,
       idempotencyRepository: idempotencyRepo,
@@ -50,8 +48,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('POST /api/v1/public/:seed/add executes in Zero-Secret mode without X-API-Key', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -89,8 +87,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('rejects replayed Time-Trap tokens on second submission with HTTP 422', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const firstRes = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -122,8 +120,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('allows only one of two concurrent submissions sharing the same Time-Trap token', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const makeRequest = (slug: string) => app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -154,8 +152,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
 
   describe('Backend-Driven Status Enforcement', () => {
     it('disregards client-supplied status and defaults to draft', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -178,8 +176,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
 
   describe('Origin Whitelist Validation', () => {
     it('rejects submissions from unauthorized origins when ALLOWED_ORIGINS is configured', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -200,8 +198,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('accepts submissions from authorized origins', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -224,8 +222,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
 
     for (const field of decoyFields) {
       it(`rejects bot submission when honeypot field '${field}' in body is filled`, async () => {
-        const t0 = Math.floor(Date.now() / 1000) - 2
-        const token = await generateTimeTrapToken(SECRET, t0)
+        const t0 = clock.nowSeconds() - 2
+        const token = await generateTimeTrapToken(SECRET, clock, t0)
 
         const res = await app.request('/api/v1/public/posts/add', {
           method: 'POST',
@@ -245,8 +243,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
       })
 
       it(`rejects bot submission when honeypot field '${field}' inside data is filled`, async () => {
-        const t0 = Math.floor(Date.now() / 1000) - 2
-        const token = await generateTimeTrapToken(SECRET, t0)
+        const t0 = clock.nowSeconds() - 2
+        const token = await generateTimeTrapToken(SECRET, clock, t0)
 
         const res = await app.request('/api/v1/public/posts/add', {
           method: 'POST',
@@ -268,8 +266,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
 
   describe('Time Trap Verification', () => {
     it('accepts submission with valid time-trap token having elapsed time >= 1.5s', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2 // 2 seconds ago
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 2 // 2 seconds ago
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -286,8 +284,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('accepts time-trap token provided in x-time-trap header', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 3
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() - 3
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -304,10 +302,8 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
 
     it('rejects submissions with elapsed time < 1.5s (instant bot submission)', async () => {
-      // Freeze the clock so a slow machine cannot push the elapsed time past the 1.5s threshold.
-      vi.useFakeTimers({ toFake: ['Date'], now: new Date() })
-      const t0 = Math.floor(Date.now() / 1000) // 0s ago
-      const token = await generateTimeTrapToken(SECRET, t0)
+      const t0 = clock.nowSeconds() // 0s ago
+      const token = await generateTimeTrapToken(SECRET, clock, t0)
 
       const res = await app.request('/api/v1/public/posts/add', {
         method: 'POST',
@@ -319,7 +315,6 @@ describe('Public Form Security & Anti-Bot Defense', () => {
           _timeTrapToken: token,
         }),
       }, { ...TEST_ENV, PUBLIC_TIME_TRAP_SECRET: SECRET })
-      vi.useRealTimers()
 
       expect(res.status).toBe(422)
       const body = await res.json<{ type: string }>()
@@ -344,67 +339,4 @@ describe('Public Form Security & Anti-Bot Defense', () => {
     })
   })
 
-  describe('Magic Bytes Attachment Verification', () => {
-    it('rejects attachment whose binary signature does not match declared MIME', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
-
-      // PDF header (%PDF-) declared as image/png
-      const fakePngBase64 = btoa('%PDF-1.5 fake content')
-
-      const res = await app.request('/api/v1/public/posts/add', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          data: { title: 'Spoofed File Post' },
-          _timeTrapToken: token,
-          attachments: [
-            {
-              filename: 'evil.png',
-              mimeType: 'image/png',
-              data: fakePngBase64,
-            },
-          ],
-        }),
-      }, { ...TEST_ENV, PUBLIC_TIME_TRAP_SECRET: SECRET })
-
-      expect(res.status).toBe(400)
-      const body = await res.json<{ type: string; detail: string }>()
-      expect(body.type).toContain('invalid-file-signature')
-      expect(body.detail).toContain('Signature mismatch')
-    })
-
-    it('accepts attachment with authentic PNG magic bytes', async () => {
-      const t0 = Math.floor(Date.now() / 1000) - 2
-      const token = await generateTimeTrapToken(SECRET, t0)
-
-      // Real PNG magic bytes: 0x89 0x50 0x4E 0x47 0x0D 0x0A 0x1A 0x0A
-      const pngBytes = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D])
-      let binaryStr = ''
-      for (let i = 0; i < pngBytes.length; i++) binaryStr += String.fromCharCode(pngBytes[i])
-      const validPngBase64 = btoa(binaryStr)
-
-      const res = await app.request('/api/v1/public/posts/add', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          data: { title: 'Valid Image Post' },
-          _timeTrapToken: token,
-          attachments: [
-            {
-              filename: 'valid.png',
-              mimeType: 'image/png',
-              data: validPngBase64,
-            },
-          ],
-        }),
-      }, { ...TEST_ENV, PUBLIC_TIME_TRAP_SECRET: SECRET })
-
-      expect(res.status).toBe(201)
-    })
-  })
 })

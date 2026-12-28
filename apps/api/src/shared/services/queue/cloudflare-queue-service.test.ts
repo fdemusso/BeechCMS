@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, vi } from 'vitest'
+import type { QueueMessage } from '@beechcms/core'
 import { CloudflareQueueService } from './cloudflare-queue-service'
 
 function makeQueue(opts: { sendShouldThrow?: boolean } = {}) {
@@ -19,6 +20,19 @@ describe('CloudflareQueueService', () => {
     const result = await new CloudflareQueueService(queue as any).enqueue('send-email', { to: 'a@b.com' })
     expect(queue.send).toHaveBeenCalledWith({ name: 'send-email', payload: { to: 'a@b.com' } })
     expect(result).toBe(true)
+  })
+
+  it('passes delaySeconds to the binding when the caller asks for a delay', async () => {
+    const queue = makeQueue()
+
+    const result = await new CloudflareQueueService(queue as unknown as Queue<QueueMessage>)
+      .enqueue('update_r2_manifest', { seedSlug: 'articles' }, { delaySeconds: 15 })
+
+    expect(result).toBe(true)
+    expect(queue.send).toHaveBeenCalledWith(
+      { name: 'update_r2_manifest', payload: { seedSlug: 'articles' } },
+      { delaySeconds: 15 },
+    )
   })
 
   it('never throws to the caller when queue.send fails, but reports failure via return value', async () => {

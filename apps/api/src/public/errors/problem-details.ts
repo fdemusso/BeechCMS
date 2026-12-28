@@ -62,7 +62,15 @@ const FK_PROBLEM: Record<FkViolationKind, { title: string; status: 409 | 422; de
  */
 export function fkProblemOrNull(c: Context, error: unknown, method: string) {
   if (!isFkError(error)) return null
-  const kind = classifyFkError(method)
+  return fkProblem(c, classifyFkError(method))
+}
+
+/** The answer for a relation id the caller may not name, the same as for one the database does not hold. */
+export function relationTargetNotFoundProblem(c: Context) {
+  return fkProblem(c, 'relation-target-not-found')
+}
+
+function fkProblem(c: Context, kind: FkViolationKind) {
   const meta = FK_PROBLEM[kind]
   return publicProblem(c, {
     type: `https://beechcms.dev/problems/${kind}`,
@@ -154,6 +162,17 @@ export function publicProblem<S extends PublicProblemStatus>(c: Context, input: 
   })
 }
 
+/** 409 for a request whose `Idempotency-Key` is held by one that has not finished. */
+export function idempotencyInProgressProblem(c: Context, retryAfterSeconds: number) {
+  return publicProblem(c, {
+    type: 'idempotency-in-progress',
+    title: 'Conflict',
+    status: 409,
+    detail: 'A request with this Idempotency-Key is still being processed. Retry shortly.',
+    headers: { 'Retry-After': String(retryAfterSeconds) },
+  })
+}
+
 /** 503 for the Time-Trap routes while PUBLIC_TIME_TRAP_SECRET is unset: no key means no trustworthy token. */
 /**
  * The single answer for an unknown seed and for a seed the public API does not expose, so the status and
@@ -176,6 +195,17 @@ export function timeTrapNotConfiguredProblem(c: Context): Response {
  * 409 body for a `policies.unique` violation. It names the field and never the value: anonymous callers get
  * this answer too.
  */
+export function unreadableFieldProblem({ seed, entryId, alias }: { seed: string; entryId: string; alias: string }) {
+  const message = `Field '${alias}' of entry '${entryId}' in '${seed}' cannot be read: its stored value cannot be decrypted.`
+  return {
+    type: 'content-unreadable-field',
+    title: 'Internal Server Error',
+    status: 500 as const,
+    detail: message,
+    errors: [{ field: alias, expected: 'readable', received: 'unreadable', message }],
+  }
+}
+
 export function uniqueConflictProblem(field: string) {
   const message = `Another entry already has this value for '${field}'.`
   return {

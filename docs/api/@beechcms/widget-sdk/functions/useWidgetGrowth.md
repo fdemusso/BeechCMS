@@ -6,7 +6,7 @@
 
 # Function: useWidgetGrowth()
 
-> **useWidgetGrowth**(`seedSlug`, `formula`, `window`): `UseQueryResult`&lt;[`WidgetGrowthResponse`](../interfaces/WidgetGrowthResponse.md), `Error`&gt;
+> **useWidgetGrowth**(`seedSlug`, `formula`, `window`, `filters?`): `UseQueryResult`&lt;[`WidgetGrowthResponse`](../interfaces/WidgetGrowthResponse.md), `Error`&gt;
 
 ## Parameters
 
@@ -21,6 +21,10 @@
 ### window
 
 [`WidgetWindow`](../type-aliases/WidgetWindow.md)
+
+### filters?
+
+readonly [`WidgetFilter`](../interfaces/WidgetFilter.md)[]
 
 ## Returns
 

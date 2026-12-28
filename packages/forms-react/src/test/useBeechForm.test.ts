@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { useBeechForm } from '../hooks/useBeechForm.js'
 import type { FormSeedSchema } from '../types.js'
@@ -117,8 +117,8 @@ describe('useBeechForm', () => {
       success = await result.current.handleSubmit()
     })
     expect(success).toBe(false)
-    expect(result.current.errors.email).toBe('Inserisci un indirizzo email valido')
-    expect(result.current.errors.age).toBe('Inserisci un valore numerico valido')
+    expect(result.current.errors.email).toBe('Please enter a valid email address')
+    expect(result.current.errors.age).toBe('Please enter a valid number')
   })
 
   it('rejects submission if honeypot trap is filled by bot', async () => {
@@ -586,5 +586,132 @@ describe('useBeechForm — register accessibility attributes', () => {
 
     expect(attrs).toMatchObject({ 'aria-invalid': true, 'aria-describedby': 'email-error' })
   })
+
+  describe('schema loading', () => {
+    const publicSchema = {
+      slug: 'contact-us',
+      branches: [{ alias: 'fullName', type: 'text' }, { alias: 'seo', type: 'text' }, { alias: 'topic', type: 'text' }],
+    }
+    const schemaRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/contact-us/schema')).length
+
+    beforeEach(() => {
+      window.sessionStorage.clear()
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json(publicSchema)))
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it.each([
+      ['excludeFields', () => ({ excludeFields: ['seo', 'topic'] })],
+      ['includeFields', () => ({ includeFields: ['fullName'] })],
+    ])('with %s written inline, loads the schema once', async (_option, inline) => {
+      const { result, rerender } = renderHook(() =>
+        useBeechForm({ seed: 'contact-us', baseUrl: 'https://cms.test', disableAntiBot: true, ...inline() }),
+      )
+      await waitFor(() => expect(result.current.schema?.branches.map((branch) => branch.alias)).toEqual(['fullName']))
+
+      rerender()
+      act(() => result.current.setFieldValue('fullName', 'Ada'))
+      await act(async () => {})
+
+      expect(schemaRequests()).toBe(1)
+    })
+
+    it('loads the schema again when the excluded fields change', async () => {
+      const { result, rerender } = renderHook(
+        ({ excludeFields }) => useBeechForm({ seed: 'contact-us', baseUrl: 'https://cms.test', disableAntiBot: true, excludeFields }),
+        { initialProps: { excludeFields: ['seo'] } },
+      )
+      await waitFor(() => expect(result.current.schema?.branches).toHaveLength(2))
+
+      rerender({ excludeFields: ['seo', 'topic'] })
+
+      await waitFor(() => expect(result.current.schema?.branches.map((branch) => branch.alias)).toEqual(['fullName']))
+      expect(schemaRequests()).toBe(2)
+    })
+
+    it('with a seed object written inline, renders without looping', () => {
+      let renders = 0
+
+      const { result } = renderHook(() => {
+        renders += 1
+        if (renders > 50) throw new Error('render loop')
+        return useBeechForm({ seed: { slug: 'inline', branches: [{ alias: 'name', type: 'string' }] }, disableAntiBot: true })
+      })
+
+      act(() => result.current.setFieldValue('name', 'Ada'))
+
+      expect(result.current.values.name).toBe('Ada')
+      expect(result.current.schema?.slug).toBe('inline')
+      expect(renders).toBeLessThan(5)
+    })
+  })
+
+  it('without a locale, uses the English texts', () => {
+    const { result } = renderHook(() => useBeechForm({ seed: { slug: 'contact-us', branches: [] } }))
+
+    expect(result.current.translations.requiredField).toBe('This field is required')
+  })
 })
 
+describe('useBeechForm — file fields', () => {
+  const schema: FormSeedSchema = {
+    slug: 'applications',
+    branches: [
+      { alias: 'fullName', type: 'string', required: true },
+      { alias: 'resume', type: 'file' },
+    ],
+  }
+  const pdf = () => new File(['%PDF-1.4 sample'], 'resume.pdf', { type: 'application/pdf' })
+
+  function renderForm(options: { locale?: 'it' | 'en'; branches?: FormSeedSchema['branches'] } = {}) {
+    const seed = options.branches ? { ...schema, branches: options.branches } : schema
+    return renderHook(() =>
+      useBeechForm({ seed, baseUrl: 'https://api.example.com', locale: options.locale, disableAntiBot: true, disableDraft: true }),
+    )
+  }
+
+  beforeEach(() => {
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ success: true }), { status: 201 })) as unknown as typeof fetch
+  })
+
+  it('warns on the field that the chosen file will not be sent', async () => {
+    const { result } = renderForm()
+
+    await act(async () => {
+      await result.current.handleFileChange('resume', pdf())
+    })
+
+    expect(result.current.errors.resume).toBe('File uploads are not available yet. The file will not be sent.')
+    expect(result.current.touched.resume).toBe(true)
+  })
+
+  it('submits neither the file nor its name', async () => {
+    const { result } = renderForm()
+    act(() => result.current.setFieldValue('fullName', 'Jane'))
+    await act(async () => {
+      await result.current.handleFileChange('resume', pdf())
+    })
+
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+
+    const [, init] = vi.mocked(fetch).mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toEqual({ data: { fullName: 'Jane' } })
+  })
+
+  it('refuses to submit a required file field and says why, in the form language', async () => {
+    const { result } = renderForm({ locale: 'it', branches: [{ alias: 'resume', type: 'file', required: true }] })
+
+    await act(async () => {
+      await result.current.handleSubmit()
+    })
+
+    expect(result.current.errors.resume).toBe("L'invio di file non è ancora disponibile. Il file non verrà inviato.")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

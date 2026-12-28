@@ -7,7 +7,7 @@
 # Class: RelationTargetNotFoundError
 
 Thrown by publishDraft when a non-null relation value points to a missing
-target row. Mapped to 422 Unprocessable Entity by the API problem-mapper.
+or trashed target row. Mapped to 422 Unprocessable Entity by the API problem-mapper.
 
 ## Extends
 

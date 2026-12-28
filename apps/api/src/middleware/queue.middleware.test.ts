@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { queueMiddleware } from './queue.middleware'
 import type { IQueueService } from '@beechcms/core'
+import { CollectingExecutionContext } from '@beechcms/testing'
 
 function makeApp(opts: {
   jobs?: Record<string, any>
@@ -29,10 +30,7 @@ function makeApp(opts: {
   return app
 }
 
-const executionCtx = {
-  waitUntil: vi.fn(),
-  passThroughOnException: vi.fn(),
-}
+const executionCtx = new CollectingExecutionContext()
 
 describe('queueMiddleware', () => {
   it('injects the override queue directly when provided', async () => {
@@ -51,14 +49,14 @@ describe('queueMiddleware', () => {
   it('creates CloudflareQueueService when QUEUE binding is present', async () => {
     const app = makeApp()
     const env = { QUEUE: { send: vi.fn().mockResolvedValue(undefined) } }
-    const res = await app.request('/test', undefined, env, executionCtx as unknown as ExecutionContext)
+    const res = await app.request('/test', undefined, env, executionCtx)
     const body = (await res.json()) as any
     expect(body.type).toBe('CloudflareQueueService')
   })
 
   it('falls back to InMemoryQueueService when QUEUE binding is absent', async () => {
     const app = makeApp()
-    const res = await app.request('/test', undefined, {}, executionCtx as unknown as ExecutionContext)
+    const res = await app.request('/test', undefined, {}, executionCtx)
     const body = (await res.json()) as any
     expect(body.type).toBe('InMemoryQueueService')
   })

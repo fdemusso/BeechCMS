@@ -1,75 +1,45 @@
-<script setup>
-import { withBase } from 'vitepress'
-</script>
-
-# Building with BeechCMS
-
-Design content models, enforce cryptographic field policies, extend the admin dashboard with custom widgets, and master developer workflows across the BeechCMS ecosystem.
-
-BeechCMS empowers builders with a schema-driven architecture running completely on Cloudflare Workers, D1, and R2.
-
+---
+title: Build with BeechCMS
+description: Developer guides by goal, from modelling content to running a project.
+type: explanation
 ---
 
-## Core Build Capabilities
+# Build with BeechCMS
 
-Explore the key building blocks and engineering guides:
+These guides are for developers who build a site or an application on a BeechCMS project. Pick the goal you have.
 
-<div class="build-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 24px 0;">
+## Model your content
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/schema-modeling.html')">Schema Modeling & Evolution</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Define Seeds, configure Branches, and understand how the Botanical Engine compiles models into physical D1 tables and FTS5 search indexes.
-  </p>
-</div>
+- [Model your content](/build/schema-modeling): Seeds, Branches and field types.
+- [Choose the right field type](/build/choosing-field-structure): what each type is best at, with a complete article.
+- [Keep your content model in a schema manifest](/build/schema-manifest): review model changes as code.
+- [Protect fields with policies](/build/field-policies): classification, visibility and encryption.
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/choosing-field-structure.html')">Choosing a Field Structure</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Decide between <code>file</code>, <code>group</code>, <code>repeater</code> and <code>relation</code>, and start from the ready-made image, SEO and button groups.
-  </p>
-</div>
+## Show content on your site
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/schema-manifest.html')">Schema Manifest (beech.schema.ts)</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Author your content model as typed, reviewable code with <code>defineSchema</code>/<code>defineField</code>, then reconcile it with D1 through export → diff → plan → apply.
-  </p>
-</div>
+- [Set up SEO and accessible images](/build/seo-and-images)
+- [Add a public form](/build/add-forms)
+- [Add search to your site](/build/add-search)
+- [Localize content](/build/localize-content)
+- [Serve images and files](/build/serve-media)
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/field-policies.html')">Field Policies & Encryption</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Enforce granular branch security, AES-256-GCM Application-Level Encryption (ALE), blind indexing with HMAC-SHA256, and data classification tiers.
-  </p>
-</div>
+## Add behaviour
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/business-rules.html')">Business Rules, Hooks & Automations</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Enforce cross-field validation, derived fields, atomic counters (<code>mutateField</code>), multi-seed batches (<code>runBatch</code>), custom routes, and event automations.
-  </p>
-</div>
+- [Create automations](/build/create-automations)
+- [Verify webhooks](/build/verify-webhooks)
+- [Add business rules](/build/business-rules) with lifecycle hooks
+- [Add a custom dashboard widget](/build/custom-widgets), which needs a fork
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/custom-widgets.html')">Custom Widgets SDK</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Extend the dashboard editor with sandboxed iframe widgets using <code>@beechcms/widget-sdk</code>, postMessage bridges, and manifests.
-  </p>
-</div>
+## Run your project
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/cli-workflows.html')">CLI Workflows</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Master the unified <code>beech</code> CLI for local emulation, database migrations, TypeScript type generation, form generation, and deployment.
-  </p>
-</div>
+- [Deploy](/build/deploy)
+- [Upgrade](/build/upgrade)
+- [Back up and restore](/build/backup-and-restore)
+- [Configure email](/build/configure-email)
+- [Troubleshoot](/build/troubleshoot)
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv); grid-column: 1 / -1;">
-  <h3 style="margin-top: 0;"><a :href="withBase('/build/vertical-slice-architecture.html')">Vertical Slice Architecture</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Explore the internal monorepo design principles: thin handlers, middleware injection, isolated feature slices, and strict zero-cross-import rules.
-  </p>
-</div>
+## Work from the command line or with an agent
 
-</div>
+- [CLI commands](/build/cli-workflows)
+- [Work with an agent locally](/build/local-agent)
+- [Create entries from templates with an agent](/build/entry-templates)

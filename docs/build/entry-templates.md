@@ -1,25 +1,34 @@
 ---
-title: Entry Templates
-description: Named sets of pre-filled values for the entries of a content type; how an agent lists, creates, edits, deletes and uses an entry template through MCP.
+title: Create entries from templates with an agent
+description: Let a script or an agent list, change and use the entry templates of a content type.
+type: how-to
 keywords: entry template, entry templates, entrytemplates, createEntry, prefill, create entry from template, recurring content, preset, date expression, today, now
 ---
 
-# Entry Templates
+# Create entries from templates with an agent
 
-An agent manages the [entry templates](/reference/internal-content#entry-templates) of a content type and creates entries from them, with the same validation and permissions as the dashboard. There is no dedicated MCP tool: the agent finds the operations with `beech_search "entry template"` and calls `beech.entrytemplates.*` from a script. An entry template holds field values for entries of an existing content type; it is not a Seed Builder template, which creates a content type.
+An entry template holds field values for new entries of one Seed (**Content type** in the Dashboard). A script or an agent manages templates and creates entries from them, with the same validation and permissions as the Dashboard. To use templates in the editor instead, see [Use templates](/manage/use-templates).
 
-| What you ask for | SDK call | Permission on the seed |
-|---|---|---|
+You need a project set up for [working with an agent](/build/local-agent) and a Seed, `posts` in this example.
+
+## Find the operation
+
+There is no dedicated MCP tool. The agent searches with `beech_search "entry template"` and calls `beech.entrytemplates.*` from a script.
+
+| What you ask for | SDK call | Permission on the Seed |
+| :--- | :--- | :--- |
 | "Which templates do posts have?" | `list` | `content:read` |
 | "Show, create, change or delete a template" | `get`, `create`, `update`, `delete` | `content:update` |
 | "What would this template fill in?" | `prefill` | `content:create` and `content:read` |
 | "Write this week's digest from the template" | `createEntry` | `content:create` and `content:read` |
 
-Values and overrides use field aliases. Text and date values may hold date expressions, resolved when the template is used:
+## Write the script
+
+Values and overrides use Branch aliases. Text and date values can hold date expressions, which are resolved when the template is used. Save this as `.beech/scripts/weekly-digest.ts`:
 
 ::: v-pre
 
-```ts
+```typescript
 import { defineScript } from '@beechcms/cli/sdk'
 
 export default defineScript(async (beech) => {
@@ -37,9 +46,24 @@ export default defineScript(async (beech) => {
 
 :::
 
-A required field that neither the template nor the overrides fill makes `createEntry` fail with `400 content-validation-failed`, and nothing is created. Updating and deleting a template wait for no approval, and deletion is permanent. Creating an entry with `status: 'published'` needs approval in production, like any other publish.
+Run it as a dry run, then for real:
+
+```bash
+npx beech run weekly-digest --dry-run --json
+npx beech run weekly-digest --json
+```
+
+## Check the result
+
+The report lists both calls with the outcome `executed`, and the new draft appears in the Dashboard with today's date in its title.
+
+## Common problems
+
+- `400 content-validation-failed`: a required field is filled by neither the template nor the overrides. Nothing is created.
+- A pending intent: creating an entry with `status: 'published'` needs [approval](/build/local-agent#approve-risky-actions) in production, like any publish.
+
+Updating and deleting a template need no approval, and deletion is permanent.
 
 ## Related
 
-- [Internal Content API: Entry Templates](/reference/internal-content#entry-templates): routes, request bodies, date expressions and errors.
-- [Working with an Agent Locally](/build/local-agent): setup, scripts and approvals.
+- [Entry templates in the Internal Content API](/reference/internal-content#entry-templates): routes, request bodies, date expressions and errors.

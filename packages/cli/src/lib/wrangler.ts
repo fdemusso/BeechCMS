@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { spawnSync, type SpawnSyncReturns } from 'node:child_process'
+import { spawnSync, type SpawnSyncOptions, type SpawnSyncReturns } from 'node:child_process'
 import { writeFileSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -31,6 +31,18 @@ interface WranglerResult {
   results: D1Row[]
   success: boolean
   error?: string
+}
+
+/** Runs the Wrangler this package depends on, without a shell, so no argument needs quoting. */
+export function spawnWrangler(args: string[], options: Pick<SpawnSyncOptions, 'stdio'> = {}): SpawnSyncReturns<string> {
+  const wrangler = join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js')
+  return spawnSync(process.execPath, [wrangler, ...args], {
+    ...options,
+    encoding: 'utf-8',
+    cwd: process.cwd(),
+    shell: false,
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+  })
 }
 
 function buildArgs(options: WranglerOptions): string[] {
@@ -84,12 +96,7 @@ export function executeD1File(sql: string, options: WranglerOptions): boolean {
   try {
     writeFileSync(tmpFile, sql, 'utf-8')
     const args = ['d1', 'execute', options.db, '--file', tmpFile, ...buildArgs(options)]
-    const result = spawnSync(process.execPath, [join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js'), ...args], {
-      stdio: 'inherit',
-      cwd: process.cwd(),
-      shell: false,
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    })
+    const result = spawnWrangler(args, { stdio: 'inherit' })
     return result.status === 0
   } finally {
     try { rmSync(tmpFile) } catch {}
@@ -118,12 +125,7 @@ export function queryD1<T extends D1Row = D1Row>(sql: string, options: WranglerO
   try {
     writeFileSync(tmpFile, sql, 'utf-8')
     const args = ['d1', 'execute', options.db, '--file', tmpFile, '--json', ...buildArgs(options)]
-    result = spawnSync(process.execPath, [join(dirname(require.resolve('wrangler/package.json')), 'bin', 'wrangler.js'), ...args], {
-      encoding: 'utf-8',
-      cwd: process.cwd(),
-      shell: false,
-      env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-    })
+    result = spawnWrangler(args)
   } finally {
     try { rmSync(tmpFile) } catch {}
   }
@@ -300,6 +302,19 @@ function dropTrailingCommas(text: string): string {
   return out
 }
 
+/** The parts of a Wrangler configuration the CLI reads. */
+export interface WranglerConfig {
+  name?: string
+  d1_databases?: { database_name?: string }[]
+  r2_buckets?: { bucket_name?: string }[]
+  queues?: { producers?: { queue?: string }[] }
+}
+
+/** Reads a wrangler.jsonc/json. Throws when the file is not valid. */
+export function readWranglerConfig(configPath: string): WranglerConfig {
+  return JSON.parse(stripJsonc(readFileSync(configPath, 'utf-8'))) as WranglerConfig
+}
+
 /**
  * Risolve il nome del database D1 da wrangler.jsonc/json/toml.
  * Senza config restituisce il default; con un config presente ma illeggibile o senza
@@ -317,9 +332,7 @@ export function resolveDbName(configPath: string | null): string {
       const d1SectionMatch = raw.match(/\[\[?d1_databases\]\]?[\s\S]*?(?=\n\[|$)/)
       name = d1SectionMatch?.[0].match(/database_name\s*=\s*["'](.+?)["']/)?.[1]
     } else {
-      const parsed = JSON.parse(stripJsonc(raw))
-      const bindings: { database_name?: string }[] = parsed?.d1_databases ?? []
-      name = bindings[0]?.database_name
+      name = readWranglerConfig(configPath).d1_databases?.[0]?.database_name
     }
   } catch (error) {
     throw new Error(

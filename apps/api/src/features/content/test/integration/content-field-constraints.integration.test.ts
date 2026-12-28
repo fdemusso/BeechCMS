@@ -65,6 +65,18 @@ describe('content slice — field constraints (real D1)', () => {
     return (await response.json<{ id: string }>()).id
   }
 
+  it('PUT /api/content/:slug/:id refuses to clear a field required on create with 400 and keeps the value', async () => {
+    const id = await createVehicle({ name: 'first' })
+
+    const response = await admin.put(`/api/content/vehicles/${id}`, { name: null })
+
+    expect(response.status).toBe(400)
+    const body = await response.json<Problem>()
+    expect(body.errors?.map((issue) => issue.field)).toEqual(['name'])
+    const row = await harness.db.prepare('SELECT name FROM content_vehicles WHERE id = ?').bind(id).first<{ name: string }>()
+    expect(row?.name).toBe('first')
+  })
+
   describe('POST /api/content/:slug', () => {
     it('a second entry with the same unique value receives 409 naming the field and stores nothing', async () => {
       await createVehicle({ name: 'first', plate: 'AB123CD' })

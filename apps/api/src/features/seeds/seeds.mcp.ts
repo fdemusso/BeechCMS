@@ -9,6 +9,8 @@ import {
   diffSeedDefinition,
   planCreateSeed,
   planExtendSeed,
+  needsPrivacyRepair,
+  privacyDowngradeMessages,
   planFtsRebuild,
   resolveCandidateIds,
   validateSeedDefinitions,
@@ -16,6 +18,8 @@ import {
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import type { Env, Variables } from '../../types'
 import { findUniqueViolations, uniqueViolationMessage, uniqueViolationProblem } from '../../shared/seeds/unique-check'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
+import { queuePrivacyRepair } from '../../shared/seeds/queue-privacy-repair'
 import { SLUG_RE, parseJsonObject, rejectMalformedBranches, actorFromContext, relationChangeReasons } from './seeds.helpers'
 
 /**
@@ -96,7 +100,7 @@ export const mcpApp = new Hono<{ Bindings: Env; Variables: Variables }>()
  * @remarks
  * - Performs full-set cross-seed validation (relation integrity, reserved aliases, slug format).
  * - Diffs candidate against stored definition to classify changes as `'create'`, `'additive'`, or `'destructive'`.
- * - Inspects physical SQLite columns (`content_<slug>`) to compute the exact SQL statements that would execute.
+ * - Inspects the physical SQLite schema of the seed to compute the exact SQL statements that would execute.
  * - Detects whether changes to text/searchable branches require rebuilding the FTS5 index.
  * - Reports `definitionChanged` and `changedBranches`: definition-only changes (tag options, colors) produce no DDL.
  * - Returns the current schema registry version to feed into optimistic concurrency control (OCC) checks on apply.
@@ -139,11 +143,13 @@ mcpApp.post('/:slug/mcp-plan', async (context) => {
   const { classification, blockedReasons } = classifyCandidate(storedDef, candidate)
   const definitionDiff = diffSeedDefinition(storedDef, candidate)
 
-  // Physical columns — the ONLY correct input for planExtendSeed.
-  const existingCols = await schemaMutator.getColumns(`content_${slug}`)
-  const existingDraftCols = candidate.allowDrafts
-    ? await schemaMutator.getColumns(`content_${slug}_drafts`)
-    : null
+  // The physical schema — the ONLY correct input for planExtendSeed.
+  const state = await readSeedState(schemaMutator, candidate)
+  const existingCols = state.tables.get(`content_${slug}`) ?? null
+
+  const previousDef = existingCols ? stored?.definition : undefined
+  const downgrades = previousDef ? privacyDowngradeMessages(previousDef, candidate) : []
+  if (downgrades.length > 0) issues.push({ fatal: true, messages: downgrades })
 
   // Data the DDL cannot be built over is reported here, so the plan never promises an apply that fails.
   if (!issues.some(i => i.fatal)) {
@@ -157,7 +163,7 @@ mcpApp.post('/:slug/mcp-plan', async (context) => {
     if (existingCols === null) {
       statements = planCreateSeed(candidate)
     } else {
-      const plan = planExtendSeed(candidate, existingCols, existingDraftCols, storedDef)
+      const plan = planExtendSeed(candidate, state, storedDef)
       statements = plan.statements
       ftsRebuildNeeded = plan.ftsRebuildNeeded
     }
@@ -267,19 +273,22 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
     })
   }
 
-  // 3 — plan the DDL against the PHYSICAL columns
-  const existingCols = await schemaMutator.getColumns(`content_${slug}`)
-  const existingDraftCols = candidate.allowDrafts
-    ? await schemaMutator.getColumns(`content_${slug}_drafts`)
-    : null
+  // 3 — plan the DDL against the PHYSICAL schema
+  const state = await readSeedState(schemaMutator, candidate)
+  const existingCols = state.tables.get(`content_${slug}`) ?? null
   const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, storedDef)
   if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
+  const previousDef = existingCols ? stored?.definition : undefined
+  const downgrades = previousDef ? privacyDowngradeMessages(previousDef, candidate) : []
+  if (downgrades.length > 0) {
+    return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: downgrades.join('; ') })
+  }
   let ddl: string[]
   let ftsRebuildNeeded = false
   if (existingCols === null) {
     ddl = planCreateSeed(candidate)
   } else {
-    const plan = planExtendSeed(candidate, existingCols, existingDraftCols, storedDef)
+    const plan = planExtendSeed(candidate, state, storedDef)
     ddl = plan.statements
     ftsRebuildNeeded = plan.ftsRebuildNeeded
   }
@@ -328,7 +337,13 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
     }
   }
 
-  // 6 — audit trail (Issue #328: actor, tool, plan id, schema revision, outcome)
+  // 6 — rows stored before a field was protected or made filterable.
+  const repair = existingCols && needsPrivacyRepair(previousDef, candidate, existingCols)
+    ? await queuePrivacyRepair(context, slug)
+    : undefined
+  if (repair && 'error' in repair) warning = warning ? `${warning} ${repair.error}` : repair.error
+
+  // 7 — audit trail (Issue #328: actor, tool, plan id, schema revision, outcome)
   const actor = actorFromContext(context)
   context.get('activityLogger').log({
     action: existingCols === null ? 'create' : 'update',
@@ -343,6 +358,7 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
       newVersion: result.version,
       ddlCount: ddl.length,
       changedBranches,
+      ...(repair ? { privacyRepair: repair } : {}),
       ftsRebuilt: ftsRebuildNeeded && !warning,
       outcome: warning ? 'partial' : 'ok',
     },

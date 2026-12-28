@@ -5,9 +5,11 @@
 export { createTestHarness } from './harness'
 export type { TestHarness, HarnessOptions, HarnessAuthProviders, TestApp } from './harness'
 export type { TestClient } from './client/test-client'
+export { CollectingExecutionContext } from './client/execution-context'
 
 export { FixedClock } from './services/fixed-clock'
 export { FakeTokenService, TEST_TOKEN_PREFIX } from './services/fake-token.service'
+export { RecordingIdGenerator } from './services/recording-id-generator'
 
 export { TEST_ENV, TEST_JWT_SECRET, TEST_MFA_ENCRYPTION_KEY, TEST_PUBLISHABLE_KEY, TEST_SECRET_KEY } from './env'
 export type { TestEnv } from './env'

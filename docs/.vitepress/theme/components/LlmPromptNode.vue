@@ -11,8 +11,8 @@ const props = withDefaults(
     baseUrl?: string
   }>(),
   {
-    title: 'AI Quickstart Prompt',
-    description: 'Copy this prompt into Cursor, Claude, or ChatGPT to generate integration code:'
+    title: 'Prompt for an AI assistant',
+    description: 'Gives the assistant the client SDK rules it needs to write the integration.'
   }
 )
 
@@ -44,7 +44,7 @@ const docBaseUrl = computed(() => {
 const defaultPrompt = computed(() => {
   const fw = props.framework ? ` a ${props.framework}` : ' your web'
   return `You are an expert full-stack developer integrating BeechCMS into${fw} application.
-BeechCMS is an edge-native headless CMS built on Cloudflare Workers, D1, and R2.
+BeechCMS is a headless CMS that runs on Cloudflare Workers, D1, and R2.
 
 Documentation Base: ${docBaseUrl.value}
 Official Client SDK: @beechcms/client
@@ -52,17 +52,16 @@ Forms SDK: @beechcms/forms-react
 Search Client: @beechcms/search-client
 
 Key Architecture Guidelines:
-- Edge Native: Sub-millisecond latency on Cloudflare edge.
 - Client SDK: Use createBeechBrowserClient / createBeechServerClient from '@beechcms/client/browser' or '@beechcms/client/server' with baseUrl and publishableKey (browser) or secretKey (server).
 - Content Querying: Every read starts at beech.collection('seedSlug') and returns a fluent query builder. Chain .where({ field: value }) or .where({ field: { gte: 10 } }), .logic('AND' | 'OR'), .orderBy('created_at', 'desc'), .search(term), .select([...]), .include([...]), .limit(n) (at most 100), .page(n), .latest(n), then terminate with .list(), .listAll() (every page), .first() or .firstOrError(). With generated types, .where() rejects unknown field names at compile time. Example: beech.collection('seedSlug').orderBy('created_at', 'desc').limit(10).list(), or beech.collection('seedSlug').where({ slug }).first().
-- Relations: .include(['author']) expands related entries in the same request under entry._includes.author (depth 1, max 3 branches). .whereRelation('author', { where: { name: 'Jane' } }) filters through the relation target server-side. Never issue N+1 follow-up requests.
-- Result Shape: every call resolves to { data, error }, so there is no result.data.data. .list() puts the rows at result.data and the pagination at result.meta. .first() puts the row at result.data, or null when nothing matches (not an error). .firstOrError() returns a 404 BeechProblem in result.error when nothing matches. create() and update() put the stored row at result.data. Handle failures via result.error.
+- Relations: .include(['author']) expands related entries in the same request under entry._includes.author (depth 1, max 3 branches); with generated types it accepts only public relations. .whereRelation('author', { where: { name: 'Jane' } }) filters through the relation target server-side. Never issue N+1 follow-up requests.
+- Result Shape: every call resolves to { data, error }, so there is no result.data.data. .list() puts the rows at result.data and the pagination at result.meta. .first() puts the row at result.data, or null when nothing matches (not an error). .firstOrError() returns a 404 BeechProblem in result.error when nothing matches. create() and update() put the stored row at result.data; with generated types, create() requires the required fields. Handle failures via result.error.
 - Types: Generate the seed registry with 'npx beech types generate' and pass it as the client generic: createBeechBrowserClient<BeechDatabase>({ ... }).
 - RichText: Render TipTap body AST via renderRichText(post.body) from '@beechcms/client/richtext'.
-- Content Models: Seeds define schemas, Branches define fields, Fruits represent content items.
-- Dual-Table Mirror Staging: Drafts stay isolated in draft staging tables and promote atomically to production.
+- Content Models: A Seed defines a content type, a Branch is one of its fields, an entry is one saved item.
+- Drafts: unpublished changes never appear in the Public API.
 
-Generate the integration code following strict TypeScript typing, clean error handling, and modern edge-rendering patterns.`
+Generate the integration code with strict TypeScript types, and handle result.error in every call.`
 })
 
 const resolvedPrompt = computed(() => {
@@ -111,7 +110,7 @@ async function copyPrompt() {
         <svg v-else xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="20 6 9 17 4 12"/>
         </svg>
-        <span>{{ copied ? 'Copied to Clipboard!' : 'Copy Prompt' }}</span>
+        <span>{{ copied ? 'Copied' : 'Copy' }}</span>
       </button>
     </div>
 
@@ -124,11 +123,10 @@ async function copyPrompt() {
 <style scoped>
 .llm-prompt-node {
   margin: 18px 0;
-  border-radius: 10px;
-  border: 1px solid var(--vp-c-border);
-  background: var(--vp-c-bg-elv);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--card);
   overflow: hidden;
-  box-shadow: var(--vp-shadow-1);
 }
 
 .llm-header {
@@ -137,8 +135,8 @@ async function copyPrompt() {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  background: var(--vp-c-bg-soft);
-  border-bottom: 1px solid var(--vp-c-border);
+  background: var(--muted);
+  border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
 
@@ -152,22 +150,19 @@ async function copyPrompt() {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.78rem;
-  font-family: var(--vp-font-family-mono);
-  font-weight: 600;
-  color: var(--vp-c-brand-1);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+  font-size: 0.889rem;
+  font-weight: 500;
+  color: var(--foreground);
 }
 
 .sparkle-icon {
-  color: var(--vp-c-brand-1);
+  color: var(--foreground);
 }
 
 .llm-desc {
   margin: 0 !important;
-  font-size: 0.85rem;
-  color: var(--vp-c-text-2);
+  font-size: 0.889rem;
+  color: var(--muted-foreground);
 }
 
 .llm-copy-btn {
@@ -175,34 +170,34 @@ async function copyPrompt() {
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  font-size: 0.82rem;
+  font-size: 0.889rem;
   font-weight: 500;
-  color: var(--vp-c-text-1);
-  background: var(--vp-c-bg-elv);
-  border: 1px solid var(--vp-c-border);
-  border-radius: 6px;
+  color: var(--foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--duration-enter);
 }
 
 .llm-copy-btn:hover {
-  color: var(--vp-c-brand-1);
-  border-color: var(--vp-c-brand-1);
-  background: var(--vp-c-brand-soft);
+  color: var(--foreground);
+  border-color: var(--foreground);
+  background: var(--muted);
 }
 
 .llm-copy-btn.copied {
-  color: #10b981;
-  border-color: #10b981;
-  background: rgba(16, 185, 129, 0.1);
+  color: var(--status-live-foreground);
+  border-color: var(--status-live-foreground);
+  background: var(--status-live-soft);
 }
 
 .llm-body {
   padding: 16px;
-  background: var(--vp-c-bg-alt);
+  background: var(--card);
   overflow-x: auto;
   font-family: var(--vp-font-family-mono);
-  font-size: 0.86rem;
+  font-size: 0.889rem;
   line-height: 1.6;
 }
 
@@ -215,7 +210,7 @@ async function copyPrompt() {
 }
 
 .llm-body code {
-  color: var(--vp-c-text-1) !important;
+  color: var(--foreground) !important;
   background: transparent !important;
   padding: 0 !important;
 }

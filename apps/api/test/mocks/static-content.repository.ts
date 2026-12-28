@@ -10,6 +10,7 @@ import {
   DraftSaveConflictError,
   type BulkFieldUpdate,
   type BatchWrite,
+  type PublishDraftOptions,
   type RepositoryOptions,
   type PurgeResult,
   type PurgeOptions,
@@ -375,18 +376,19 @@ export class StaticContentRepository implements ContentRepository {
     return this.drafts.get(seed.slug)?.has(entryId) ?? false
   }
 
-  async publishDraft(seed: Seed, entryId: string): Promise<void> {
+  async publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void> {
     if (!seed.allowDrafts) return
     const draftMap = this.drafts.get(seed.slug)!
     const draft = draftMap.get(entryId)
     if (!draft) throw new EntryNotFoundError(`No draft found for ${entryId} in ${seed.slug}`)
+    await options?.check?.(draft)
     await this.update(seed, entryId, draft)
     draftMap.delete(entryId)
   }
 
-  async deleteDraft(seed: Seed, entryId: string): Promise<void> {
-    if (!seed.allowDrafts) return
-    this.drafts.get(seed.slug)?.delete(entryId)
+  async deleteDraft(seed: Seed, entryId: string): Promise<boolean> {
+    if (!seed.allowDrafts) return false
+    return this.drafts.get(seed.slug)?.delete(entryId) ?? false
   }
 
   async bulkUpdate(

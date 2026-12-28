@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Public API — `policies.unique` and `default` on the add and edit routes, integration tier.
+ * Public API — `policies.unique`, `default` and `requiredOnCreate` on the add and edit routes, integration tier.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -23,7 +23,7 @@ const signupSeed: Seed = {
   branches: [
     { id: 'br_01', alias: 'name', label: 'Name', type: 'text' },
     { id: 'br_02', alias: 'email', label: 'Email', type: 'text', policies: { unique: true } },
-    { id: 'br_03', alias: 'source', label: 'Source', type: 'text', default: 'web' },
+    { id: 'br_03', alias: 'source', label: 'Source', type: 'text', default: 'web', requiredOnCreate: true },
   ],
 }
 
@@ -72,5 +72,18 @@ describe('public API — field constraints (real D1)', () => {
     expect(response.status).toBe(409)
     const row = await harness.db.prepare('SELECT email FROM content_signups WHERE id = ?').bind(id).first<{ email: string }>()
     expect(row?.email).toBe('b@example.com')
+  })
+
+  it('an edit that clears a field required on create receives 400 naming the field and keeps the value', async () => {
+    const { id } = await (await add('first', 'a@example.com')).json<{ id: string }>()
+
+    const response = await client.put(`/api/v1/public/signups/edit/${id}`, { data: { source: null } })
+
+    // `source` is not requiredOnUpdate: only its NOT NULL column refused the write, as a 500.
+    expect(response.status).toBe(400)
+    const body = await response.json<{ errors?: { field: string }[] }>()
+    expect(body.errors?.map((issue) => issue.field)).toEqual(['source'])
+    const row = await harness.db.prepare('SELECT source FROM content_signups WHERE id = ?').bind(id).first<{ source: string }>()
+    expect(row?.source).toBe('web')
   })
 })

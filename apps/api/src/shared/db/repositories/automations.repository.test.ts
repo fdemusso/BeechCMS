@@ -69,13 +69,14 @@ describe('D1AutomationRepository.create', () => {
     })
     expect(db._calls).toHaveLength(1)
     const { bindings } = db._calls[0]
-    // triggers is index 3, trigger_conditions is index 4, actions is index 5
-    expect(typeof bindings[3]).toBe('string')
-    expect(JSON.parse(bindings[3] as string)).toEqual([{ event: 'create' }])
+    // enabled is index 3, triggers is index 4, trigger_conditions is index 5, actions is index 6
+    expect(bindings[3]).toBe(1)
     expect(typeof bindings[4]).toBe('string')
-    expect(JSON.parse(bindings[4] as string)).toEqual(whenNode)
+    expect(JSON.parse(bindings[4] as string)).toEqual([{ event: 'create' }])
     expect(typeof bindings[5]).toBe('string')
-    expect(JSON.parse(bindings[5] as string)).toEqual([{ type: 'webhook', url: 'https://example.com' }])
+    expect(JSON.parse(bindings[5] as string)).toEqual(whenNode)
+    expect(typeof bindings[6]).toBe('string')
+    expect(JSON.parse(bindings[6] as string)).toEqual([{ type: 'webhook', url: 'https://example.com' }])
   })
 
   it('stores null for missing trigger_conditions', async () => {
@@ -90,7 +91,7 @@ describe('D1AutomationRepository.create', () => {
       actions: [{ type: 'webhook', url: 'https://example.com' }],
     })
     const { bindings } = db._calls[0]
-    expect(bindings[4]).toBeNull()
+    expect(bindings[5]).toBeNull()
   })
 })
 

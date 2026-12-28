@@ -8,7 +8,14 @@
 // Test selection is independent of coverage: every changed source file and every changed test
 // file is run, even when the source is listed in a workspace's vitest.config.ts coverage.exclude.
 // coverage.exclude only decides which changed files are measured for changed-line coverage.
-// A related run that executes zero tests is a failure, never a silent pass.
+// A related run that executes zero tests is never a silent pass. A tier that selects nothing is
+// reported SKIPPED, with its reason, only when there is nothing to test (no executable change,
+// judged by compiling both versions) or another tier really tested the change; otherwise it fails.
+// The workerd integration tier runs as a whole, so it counts as testing the change only when the
+// change brings one of its tests. Changed test files are handed to the tier whose config includes
+// them; one owned only by a tier that was not selected is listed as NOT RUN.
+// A script under a `scripts/` directory that a `node --test` suite in scripts/lib names or imports
+// is judged by that suite instead of Vitest.
 //
 // Coverage is judged on the CHANGED LINES only (from `git diff -U0`), combined across the V8
 // tiers that ran, against the workspace `lines` threshold. Whole-file figures stay in the
@@ -16,7 +23,7 @@
 // still decides pass/fail of its tests; a file only it can exercise is listed as NOT MEASURED.
 //
 // Exit codes:  0 = tests passed and changed-line coverage met the threshold
-//              1 = a selected test run failed
+//              1 = a selected test run failed, or changed code or tests that nothing ran
 //              2 = tests passed, changed-line coverage below threshold (the report says FAIL)
 //             75 = no CPU slot, nothing ran
 //
@@ -30,13 +37,14 @@
 //   npm run test:diff -- --tier flow
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { execSync, spawnSync } from 'node:child_process'
+import { execFileSync, execSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   WORKSPACES,
   parseTiers,
+  DIFF_SELECTABLE_TIERS,
   isNeverSelected,
   NEVER_SELECTED_PREFIXES,
   matchWorkspace,
@@ -55,6 +63,7 @@ import {
   parseChangedLines,
   unionLineHits,
 } from './lib/changed-line-coverage.mjs'
+import { findScriptSuites, hasExecutableChange, judgeWorkspace } from './lib/diff-gate.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(__dirname, '..')
@@ -170,6 +179,35 @@ function getChangedLines(base) {
   return mergeChangedLines(diff(`${base}...HEAD`), diff('--cached'), diff(''))
 }
 
+// ─── Executable Changes ─────────────────────────────────────────────────────
+// Sources whose compiled JavaScript differs from the merge base: the ones a test can be asked for.
+async function findExecutableSources(base, sourceFiles) {
+  if (sourceFiles.length === 0) return []
+  const { default: ts } = await import('typescript')
+  const mergeBase = run(`git merge-base ${base} HEAD`) || base
+
+  return sourceFiles.filter((absFile) => {
+    const file = path.relative(ROOT, absFile).replace(/\\/g, '/')
+    let before = null
+    try {
+      before = execFileSync('git', ['show', `${mergeBase}:${file}`], { cwd: ROOT, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 })
+    } catch {
+      // Not in the merge base: a new file.
+    }
+    return hasExecutableChange(ts, { file, before, after: fs.readFileSync(absFile, 'utf8') })
+  })
+}
+
+// ─── node:test Suites ───────────────────────────────────────────────────────
+function readScriptSuites() {
+  const dir = path.join(ROOT, 'scripts', 'lib')
+  if (!fs.existsSync(dir)) return []
+  return fs.readdirSync(dir)
+    .filter((f) => f.endsWith('.test.mjs'))
+    .sort()
+    .map((f) => ({ path: `scripts/lib/${f}`, source: fs.readFileSync(path.join(dir, f), 'utf8') }))
+}
+
 // ─── Parse Vitest Config Exclusions (regex-based, no dynamic import) ────────
 // Extracts coverage.exclude and coverage.include arrays from a vitest.config.ts
 // file using regex. This avoids needing to transpile/import TypeScript with
@@ -272,17 +310,37 @@ function isExcluded(relPath, { include, exclude }) {
 }
 
 // ─── Run Vitest for a workspace tier ────────────────────────────────────────
+function tierInvocation(workspace, runner) {
+  return {
+    runnerCwd: path.join(ROOT, runner.cwd ?? workspace.dir),
+    tierFlags: [
+      ...(runner.config  ? ['--config', runner.config]  : []),
+      ...(runner.project ? [`--project=${runner.project}`] : []),
+    ],
+  }
+}
+
+// The test files a tier's own vitest config includes, or null when Vitest cannot list them.
+function listTierTestFiles(workspace, runner) {
+  const { runnerCwd, tierFlags } = tierInvocation(workspace, runner)
+  const result = spawnSync('npx', ['vitest', 'list', '--filesOnly', '--json', ...tierFlags], {
+    cwd: runnerCwd, encoding: 'utf8', stdio: 'pipe', shell: true, maxBuffer: 64 * 1024 * 1024,
+  })
+  const json = /^\[[\s\S]*^\]/m.exec(result.stdout || '')
+  if (result.status !== 0 || !json) {
+    process.stderr.write(result.stderr || result.stdout || '')
+    return null
+  }
+  return new Set(JSON.parse(json[0]).map((entry) => path.resolve(entry.file)))
+}
+
 function runVitestTier(workspace, runner, { sourceFiles, testFiles, coverageFiles }) {
-  const workspaceDir = path.join(ROOT, workspace.dir)
-  const runnerCwd = runner.cwd ? path.join(ROOT, runner.cwd) : workspaceDir
+  const { runnerCwd, tierFlags } = tierInvocation(workspace, runner)
   const toRel = f => path.relative(runnerCwd, f).replace(/\\/g, '/')
-  // Test selection: every changed source file plus every changed test file. Independent of coverage.exclude.
+  // Test selection: every changed source file plus this tier's changed test files. Independent of coverage.exclude.
   const relFiles = [...sourceFiles, ...testFiles].map(toRel)
   // Coverage measurement: only the changed files that are not exempt via coverage.exclude.
   const relCoverageFiles = coverageFiles.map(toRel)
-
-  const configFlags  = runner.config  ? ['--config', runner.config]  : []
-  const projectFlags = runner.project ? [`--project=${runner.project}`] : []
 
   // A tier with nothing to measure still runs its tests, but without a coverage provider.
   const measureCoverage = runner.coverage && relCoverageFiles.length > 0
@@ -306,7 +364,7 @@ function runVitestTier(workspace, runner, { sourceFiles, testFiles, coverageFile
     ? ['related', '--run', ...coverageFlags, ...relFiles]
     : ['run', ...coverageFlags]
 
-  const result = spawnSync('npx', ['vitest', ...selection, ...configFlags, ...projectFlags], {
+  const result = spawnSync('npx', ['vitest', ...selection, ...tierFlags], {
     cwd: runnerCwd, encoding: 'utf8', stdio: 'pipe', shell: true,
   })
 
@@ -452,25 +510,38 @@ async function main() {
   const unmatched = []
   const neverSelected = []
   const nodeTestFiles = []
+  const claimedSuites = new Set()
+  const scriptSuites = readScriptSuites()
+  let allSuitesTriggered = false
   let harnessChanged = false
 
   for (const rawFile of changedFiles) {
     const file = rawFile.replace(/\\/g, '/')
     if (isNeverSelected(file)) { neverSelected.push(file); continue }
 
+    // A script a node:test suite answers for leaves Vitest's selection (node suites are unit tests).
+    const suites = selectedTiers.includes('unit') && fs.existsSync(path.join(ROOT, file))
+      ? findScriptSuites(file, scriptSuites)
+      : []
+
+    if (isSharedHarnessFile(file)) harnessChanged = true
+
     const ws = matchWorkspace(file)
+    if (ws && suites.length > 0) {
+      nodeTestFiles.push(file)
+      suites.forEach((s) => claimedSuites.add(s))
+      continue
+    }
     if (ws) {
       workspaceGroups.get(ws.name).files.push(path.join(ROOT, file))
       continue
     }
 
-    if (isSharedHarnessFile(file)) {
-      harnessChanged = true
-      continue
-    }
-
     if (isNodeTestScriptFile(file)) {
-      if (fs.existsSync(path.join(ROOT, file))) nodeTestFiles.push(file)
+      if (fs.existsSync(path.join(ROOT, file))) {
+        nodeTestFiles.push(file)
+        allSuitesTriggered = true
+      }
       continue
     }
 
@@ -478,10 +549,7 @@ async function main() {
   }
 
   if (harnessChanged && selectedTiers.includes('integration')) {
-    const apiGroup = workspaceGroups.get('apps/api')
-    if (apiGroup && apiGroup.files.length === 0) {
-      apiGroup.harnessTriggered = true
-    }
+    workspaceGroups.get('apps/api').harnessTriggered = true
   }
 
   const untrackedSources = findUntrackedSourceFiles(
@@ -519,12 +587,12 @@ async function main() {
   let notMeasured = 0
 
   if (nodeTestFiles.length > 0 && selectedTiers.includes('unit')) {
-    const testDir = path.join(ROOT, 'scripts', 'lib')
-    const testSuites = fs.existsSync(testDir)
-      ? fs.readdirSync(testDir).filter((f) => f.endsWith('.test.mjs')).sort().map((f) => `scripts/lib/${f}`)
-      : []
+    // scripts/lib, bin/ and the diff runner itself trigger every suite; other scripts only their own.
+    const testSuites = scriptSuites
+      .map((suite) => suite.path)
+      .filter((suite) => allSuitesTriggered || claimedSuites.has(suite))
 
-    console.log(bold('[scripts/lib + bin]'))
+    console.log(bold('[node:test]'))
     console.log(dim('  ' + '─'.repeat(60)))
     if (testSuites.length === 0) {
       console.error(red('   [unit] no node --test suites found in scripts/lib/'))
@@ -546,6 +614,9 @@ async function main() {
       console.log()
     }
   }
+
+  // Outcome of the apps/api integration tier, reused to judge packages/testing (registered after it).
+  let apiIntegration = null
 
   for (const { workspace, files, harnessTriggered } of workspaceGroups.values()) {
     if (files.length === 0 && !harnessTriggered) continue
@@ -573,13 +644,22 @@ async function main() {
       if (!fs.existsSync(absFile)) continue
 
       // Changed test files run directly; they carry no coverage obligation themselves.
-      if (/\.test\.(ts|tsx|js|jsx)$/.test(relToWs)) {
+      if (/\.test\.(ts|tsx|js|jsx|mjs|cjs)$/.test(relToWs)) {
         testFiles.push(absFile)
         continue
       }
 
       sourceFiles.push(absFile)
+    }
+
+    const executableSources = await findExecutableSources(base, sourceFiles)
+    const inertSources = sourceFiles.filter((f) => !executableSources.includes(f))
+    for (const absFile of executableSources) {
+      const relToWs = path.relative(workspaceDir, absFile).replace(/\\/g, '/')
       if (!isExcluded(relToWs, { include, exclude })) coverageFiles.push(absFile)
+    }
+    for (const absFile of inertSources) {
+      console.log(dim(`   no executable change (types/comments only): ${path.relative(ROOT, absFile).replace(/\\/g, '/')}`))
     }
 
     if (sourceFiles.length === 0 && testFiles.length === 0 && !harnessTriggered) {
@@ -588,11 +668,28 @@ async function main() {
       continue
     }
 
+    const toRootRel = (absFile) => path.relative(ROOT, absFile).replace(/\\/g, '/')
+
+    // Which tiers include each changed test, asked of every tier (selected or not).
+    const owners = new Map(testFiles.map((f) => [f, []]))
+    if (testFiles.length > 0) {
+      for (const [tier, runner] of Object.entries(workspace.tiers)) {
+        const included = listTierTestFiles(workspace, runner)
+        if (!included) {
+          console.log(red(`   [${tier}] FAIL: vitest could not list this tier's test files.`))
+          anyTierFailed = true
+          continue
+        }
+        for (const file of testFiles) if (included.has(path.resolve(file))) owners.get(file).push(tier)
+      }
+    }
+
     // Executable lines and hits per source file, combined across the V8 tiers of this workspace.
     const combinedHits = new Map()
     let coverageTierRan = false
     let unmeasuredTierPassed = false
     let workspaceTestsFailed = false
+    const results = []
 
     for (const tier of selectedTiers) {
       const runner = workspace.tiers[tier]
@@ -600,10 +697,15 @@ async function main() {
       if (harnessTriggered && sourceFiles.length === 0 && testFiles.length === 0 && runner.mode !== 'all') continue
 
       anyWorkspaceRan = true
-      console.log(`   ${dim(`[${tier}] vitest (${runner.mode === 'related' && !runAllMode ? 'related' : 'full'}) — ${sourceFiles.length} source + ${testFiles.length} test file(s), ${coverageFiles.length} measured for coverage…`)}`)
+      const related = runner.mode === 'related' && !runAllMode
+      const ownedTests = testFiles.filter((f) => owners.get(f).includes(tier))
+      const result = { tier, mode: related ? 'related' : 'all', ran: false, passed: false, testsRun: false, ownedTests: ownedTests.map(toRootRel) }
+      results.push(result)
+      if (related && sourceFiles.length === 0 && ownedTests.length === 0) continue
 
-      const { stdout, stderr, status: rawStatus, measuredCoverage } = runVitestTier(workspace, runner, { sourceFiles, testFiles, coverageFiles })
-      let status = rawStatus
+      console.log(`   ${dim(`[${tier}] vitest (${related ? 'related' : 'full'}) — ${sourceFiles.length} source + ${ownedTests.length} test file(s), ${coverageFiles.length} measured for coverage…`)}`)
+
+      const { stdout, stderr, status, measuredCoverage } = runVitestTier(workspace, runner, { sourceFiles, testFiles: ownedTests, coverageFiles })
 
       // Print vitest output (compact)
       const lines = (stdout + '\n' + stderr)
@@ -619,13 +721,13 @@ async function main() {
       }
       console.log()
 
-      // Never let a "related" run that executed zero tests pass silently.
-      if (status === 0 && runner.mode === 'related' && !runAllMode && !/Tests\s+[^\n]*\d+\s+passed/.test(stripAnsi(stdout + '\n' + stderr))) {
-        console.log(red(`   [${tier}] no tests were run for the changed files — add a test or fix test selection.`))
-        status = 1
-      }
+      result.ran = true
+      result.passed = status === 0
+      result.testsRun = /Tests\s+[^\n]*\d+\s+passed/.test(stripAnsi(stdout + '\n' + stderr))
 
       if (status !== 0) { anyTierFailed = true; workspaceTestsFailed = true }
+      // A related run with nothing to select measured nothing; judgeWorkspace reports it below.
+      else if (related && !result.testsRun) continue
 
       if (!measuredCoverage) {
         // No coverage provider in this tier: pass/fail is the whole signal.
@@ -671,7 +773,33 @@ async function main() {
       console.log()
     }
 
-    if (!coverageTierRan) continue
+    if (workspace.name === 'apps/api') apiIntegration = results.find((r) => r.tier === 'integration') ?? null
+    if (workspace.name === 'packages/testing' && apiIntegration) {
+      results.push({ ...apiIntegration, ownedTests: [], exercises: true })
+      if (apiIntegration.passed) unmeasuredTierPassed = true
+    }
+
+    const verdict = judgeWorkspace({
+      results,
+      executableSources: executableSources.map(toRootRel),
+      changedTests: testFiles.map((f) => ({ file: toRootRel(f), owners: owners.get(f) })),
+      selectableTiers: DIFF_SELECTABLE_TIERS,
+    })
+    for (const { tier, status, reason } of verdict.emptyTiers) {
+      const line = `   [${tier}] ${status}: ${reason}`
+      console.log(status === 'FAIL' ? red(line) : yellow(line))
+    }
+    for (const failure of verdict.failures) console.log(red(`   FAIL: ${failure}`))
+    for (const { file, owners: tiersOfFile } of verdict.notRun) {
+      console.log(yellow(`   NOT RUN: ${file} belongs to the ${tiersOfFile.join('/')} tier. Run it with --tier ${tiersOfFile.join(',')}.`))
+    }
+    const gateFailed = verdict.failures.length > 0 || verdict.emptyTiers.some((t) => t.status === 'FAIL')
+    if (gateFailed) anyTierFailed = true
+    if (verdict.emptyTiers.length > 0 || verdict.notRun.length > 0) console.log()
+
+    // Without a V8 run the table still names what only the passed workerd tier could have covered.
+    const onlyUnmeasured = !coverageTierRan && unmeasuredTierPassed && !gateFailed && verdict.emptyTiers.length > 0
+    if (coverageFiles.length === 0 || (!coverageTierRan && !onlyUnmeasured)) continue
 
     // ─── Verdict: changed lines, all V8 tiers combined ─────────────────────
     const lineThreshold = thresholds.lines
@@ -726,7 +854,7 @@ async function main() {
     console.log()
   }
 
-  if (!anyWorkspaceRan && untrackedSources.length === 0) {
+  if (!anyWorkspaceRan && !anyTierFailed) {
     console.log(yellow('No testable source files found in any workspace.'))
     console.log(dim('  All changed files may be excluded, non-source, or under e2e/.'))
     return

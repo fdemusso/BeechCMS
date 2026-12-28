@@ -1,17 +1,17 @@
 ---
-title: Resources Overview
-description: Architecture guides, deployment blueprints, and community starter templates for BeechCMS.
+title: Resources
+description: Pages about BeechCMS itself, for contributors and for people who need the logos or licences.
+type: reference
 ---
 
 # Resources
 
-Architecture guides, deployment blueprints, and community starter templates for BeechCMS.
-
-## Guides & Contributor Resources
-
-- **[Community Assets & Starters](/resources/community-assets)**: Official brand assets, starter kits, UI components, and community repositories.
-- **[Architecture Deep-Dive](/resources/architecture)**: Monorepo topology, Botanical Engine compiler, physical SQLite tables, ALE encryption, dual-table staging, and edge performance.
-- **[Contributor Development Setup](/resources/development)**: Local Docker infrastructure (MinIO, Mailpit, SQLite Web), Ink interactive TUI dashboard, and contributor workflows.
-- **[Vertical Slice Architecture](/build/vertical-slice-architecture)**: Architectural invariants, domain boundaries, and slice isolation patterns.
-- **[Cloudflare Edge Deployment](/build/cli-workflows#5-cloudflare-provisioning--deployment)**: Scaffolding, provisioning, and deploying to Cloudflare Workers, D1, and R2.
-- **[Official GitHub Releases](https://github.com/fdemusso/BeechCMS/releases)**: Release notes, version history, and tags.
+| Page | Contents |
+|---|---|
+| [Architecture](/resources/architecture) | Services, packages, data model and request context |
+| [Development setup](/resources/development) | Running and deploying the monorepo |
+| [Add a feature slice](/build/vertical-slice-architecture) | A new endpoint with permission rule and test |
+| [Testing](/testing) | Test tiers and how to write tests |
+| [Logos, example widget and licences](/resources/community-assets) | Brand files and licence terms |
+| [Deploy](/build/deploy) | Putting a BeechCMS project on Cloudflare |
+| [Releases](https://github.com/fdemusso/BeechCMS/releases) | Release notes and tags |

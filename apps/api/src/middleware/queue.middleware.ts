@@ -4,7 +4,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import { createMiddleware } from 'hono/factory'
-import { NoOpQueueService, SystemClock, SystemIdGenerator } from '@beechcms/core'
+import { NoOpQueueService } from '@beechcms/core'
 import type { ContentRepository, IQueueService, JobRegistry, JobContext, QueueMessage } from '@beechcms/core'
 import type { AppEnv } from '../types'
 import { CloudflareQueueService } from '../shared/services/queue/cloudflare-queue-service'
@@ -16,8 +16,8 @@ export interface QueueOverrides {
 
 /**
  * Injects `queue` into context. Must run AFTER repositoryMiddleware and
- * storageMiddleware: the in-memory fallback builds a JobContext from
- * `repository` + `bucket` already present in context.
+ * storageMiddleware: the in-memory fallback builds a JobContext from the
+ * `repository`, `bucket`, `clock` and `idGenerator` already present in context.
  */
 export const queueMiddleware = (jobs: JobRegistry = {}, overrides?: QueueOverrides) => {
   return createMiddleware<AppEnv>(async (context, next) => {
@@ -42,8 +42,8 @@ export const queueMiddleware = (jobs: JobRegistry = {}, overrides?: QueueOverrid
       const jobContext: JobContext = {
         repository: context.get('repository'),
         bucket: context.get('bucket'),
-        clock: SystemClock,
-        idGenerator: SystemIdGenerator,
+        clock: context.get('clock'),
+        idGenerator: context.get('idGenerator'),
         queue: new NoOpQueueService(),
         env: context.env as unknown as Record<string, string | undefined>,
       }

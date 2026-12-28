@@ -58,7 +58,7 @@ Like `first()`, but an empty match is a 404 `not_found` problem in `error` (rais
 
 ##### relations
 
-`string`[]
+[`IncludableRelation`](../type-aliases/IncludableRelation.md)&lt;`TRow`&gt;[]
 
 #### Returns
 
@@ -85,11 +85,30 @@ sort compare in it. An unregistered code falls back to the project default; a ma
 
 ***
 
+### latest()
+
+> **latest**(`count`): `this`
+
+Asks for the `count` most recently created entries (at most 100). The server then ignores
+`orderBy()`, `limit()` and `page()`.
+
+#### Parameters
+
+##### count
+
+`number`
+
+#### Returns
+
+`this`
+
+***
+
 ### limit()
 
 > **limit**(`count`): `this`
 
-Page size. The serializer caps it at the Public API maximum of 100.
+Page size. A value above 100 is capped to 100, the Public API maximum: use `listAll()` to read more.
 
 #### Parameters
 
@@ -106,6 +125,26 @@ Page size. The serializer caps it at the Public API maximum of 100.
 ### list()
 
 > **list**(`options?`): `Promise`&lt;[`BeechListResult`](../type-aliases/BeechListResult.md)&lt;`TRow`&gt;&gt;
+
+#### Parameters
+
+##### options?
+
+[`ListOptions`](../type-aliases/ListOptions.md)
+
+#### Returns
+
+`Promise`&lt;[`BeechListResult`](../type-aliases/BeechListResult.md)&lt;`TRow`&gt;&gt;
+
+***
+
+### listAll()
+
+> **listAll**(`options?`): `Promise`&lt;[`BeechListResult`](../type-aliases/BeechListResult.md)&lt;`TRow`&gt;&gt;
+
+Every matching row, read in pages of 100, one request at a time. Ignores `limit()` and `page()`; after
+`latest()` it is the same single request as `list()`. A failed page returns its error and no rows.
+Pages are offsets: an entry created or deleted while reading can be repeated or skipped.
 
 #### Parameters
 
@@ -147,7 +186,7 @@ Sorts on one column. The Public API honours a single sort key; a later call repl
 
 ##### field
 
-`Extract`&lt;keyof `TRow`, `string`&gt;
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;&gt;
 
 ##### direction?
 
@@ -203,7 +242,7 @@ Full-text keyword search across the seed's searchable branches.
 
 ##### fields
 
-`Extract`&lt;keyof `TRow`, `string`&gt;[]
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;, `TypeOnlyKey`&gt;[]
 
 #### Returns
 
@@ -213,17 +252,23 @@ Full-text keyword search across the seed's searchable branches.
 
 ### where()
 
-> **where**(`filter`): `this`
+> **where**&lt;`TFilter`&gt;(`filter`): `this`
 
 Merges field filters per operator across chained calls.
 Throws `Error` synchronously when two calls pass different values for the same operator on the same field.
 Unknown filter operators throw `TypeError` at query serialization time (`.build()`, `.list()`, `.first()`).
 
+#### Type Parameters
+
+##### TFilter
+
+`TFilter` *extends* `Record`&lt;`string`, [`FieldFilter`](../type-aliases/FieldFilter.md)&gt;
+
 #### Parameters
 
 ##### filter
 
-`Record`&lt;`string`, [`FieldFilter`](../type-aliases/FieldFilter.md)&gt;
+[`WhereArgument`](../type-aliases/WhereArgument.md)&lt;`TRow`, `TFilter`&gt;
 
 #### Returns
 
@@ -243,7 +288,7 @@ relation that `?include=` could not traverse, and refuses an over-broad subquery
 
 ##### alias
 
-`Extract`&lt;keyof `TRow`, `string`&gt;
+`Exclude`&lt;`Extract`&lt;keyof `TRow`, `string`&gt;&gt;
 
 ##### subquery
 

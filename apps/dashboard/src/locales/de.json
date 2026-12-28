@@ -94,6 +94,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> hat einen Entwurf von <target>{{target}}</target> verworfen"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> hat <target>{{target}}</target> exportiert"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> hat <target>{{target}}</target> importiert"
         },
@@ -570,7 +573,20 @@
     "image": "Bild",
     "insertImage": "Bild einfügen",
     "selectImage": "Bild auswählen",
-    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch"
+    "uploadImageDescription": "Lade ein Bild von deinem Computer hoch",
+    "altText": "Alternativtext",
+    "altTextHint": "Beschreiben Sie, was das Bild zeigt, für Menschen, die es nicht sehen können.",
+    "decorativeImage": "Dekoratives Bild",
+    "decorativeImageHint": "Es enthält keine Information, daher überspringen Screenreader es.",
+    "editAltText": "Alternativtext bearbeiten",
+    "imageLink": "Bildlink",
+    "uploadFromComputer": "Von Ihrem Computer hochladen",
+    "continue": "Weiter",
+    "insert": "Einfügen",
+    "viewImage": "Bild anzeigen",
+    "downloadImage": "Bild herunterladen",
+    "copyImage": "Bild kopieren",
+    "copyImageLink": "Bildlink kopieren"
   },
   "settings": {
     "title": "Einstellungen",
@@ -814,6 +830,7 @@
         "purge": "Endgültig gelöscht",
         "publish": "Veröffentlicht",
         "discard_draft": "Entwurf verworfen",
+        "export": "Exportiert",
         "import": "Importiert",
         "revoke": "Widerrufen",
         "accept": "Akzeptiert",
@@ -894,7 +911,9 @@
         "renamedFrom": "Umbenannt von {{name}}",
         "wasInUse": "war in Verwendung",
         "mediaForced_one": "{{count}} war in Verwendung",
-        "mediaForced_other": "{{count}} waren in Verwendung"
+        "mediaForced_other": "{{count}} waren in Verwendung",
+        "confidential": "Vertraulich, unverschlüsselt: {{fields}}",
+        "filtered": "Gefiltert"
       },
       "sessionsRevoked": "andere Sitzungen abgemeldet",
       "scope": {
@@ -1193,6 +1212,7 @@
       "purgeMultiple": "{{count}} \"{{type}}\"-Einträge endgültig löschen?",
       "purgeWarning": "Dies kann nicht rückgängig gemacht werden. Angehängte Medien werden gelöscht und die Löschung wird dauerhaft protokolliert, sodass der Eintrag auch nach einer Datenbankwiederherstellung gelöscht bleibt.",
       "purgeConfirm": "Endgültig löschen",
+      "relationInUse": "Andere Einträge verweisen noch hierher: {{references}}. Verknüpfen Sie sie mit einem anderen Eintrag oder löschen Sie sie endgültig (Einträge im Papierkorb zählen mit) und versuchen Sie es dann erneut.",
       "bulkTrashed_one": "{{count}} Eintrag in den Papierkorb verschoben",
       "bulkTrashed_other": "{{count}} Einträge in den Papierkorb verschoben",
       "bulkPartialFailure": "{{count}} von {{total}} Einträgen konnten nicht in den Papierkorb verschoben werden. Bestätigen Sie, um es erneut zu versuchen."
@@ -1663,6 +1683,8 @@
       "none": "Der Entwurf entspricht der aktuellen Version."
     },
     "conflict": "Der Eintrag wurde nach dem Anlegen dieses Entwurfs geändert und kann daher nicht veröffentlicht werden. Beide vergleichen, dann den Entwurf verwerfen, um von der aktuellen Version auszugehen.",
+    "incomplete_one": "{{count}} Pflichtfeld ist leer. Öffnen Sie den Entwurf, um es auszufüllen.",
+    "incomplete_other": "{{count}} Pflichtfelder sind leer. Öffnen Sie den Entwurf, um sie auszufüllen.",
     "missingPermission": "Fehlende Berechtigung: {{permission}}"
   },
   "media": {
@@ -2917,6 +2939,7 @@
       "regenerate": "Neu erstellen",
       "revoke": "Widerrufen",
       "emailSent": "Einladung per E-Mail gesendet",
+      "emailNotConfigured": "Einladung bereit. E-Mail ist nicht eingerichtet: Kopieren Sie den Einladungslink und senden Sie ihn selbst.",
       "revokeWarning": "Dieser Einladungslink funktioniert dann nicht mehr.",
       "copyLink": "Einladungslink kopieren",
       "linkCopied": "Einladungslink kopiert",
@@ -3013,6 +3036,10 @@
       "title": "{{label}} exportieren",
       "scopeAll": "Alle Einträge werden exportiert.",
       "scopeFiltered": "Nur Einträge, die zur aktuellen Suche und den Filtern passen, werden exportiert.",
+      "confidential": {
+        "label": "Vertrauliche Felder einschließen",
+        "hint": "Ihre Werte stehen unverschlüsselt unter Namen, die mit „confidential:“ beginnen. Schützen Sie die Datei wie die Daten selbst."
+      },
       "safe": {
         "label": "Tabellenkalkulationen vor Formeln schützen",
         "hint": "Zellen, die wie eine Formel beginnen, erhalten einen vorangestellten Apostroph. Diese Datei nicht wieder importieren."
@@ -3043,7 +3070,8 @@
         "empty": "Keine Zeilen in dieser Datei gefunden.",
         "ignored": "Ignoriert, kein Feld dieses Inhaltstyps: {{columns}}",
         "invalidRows_one": "{{count}} Zeile ist kein gültiges JSON-Objekt.",
-        "invalidRows_other": "{{count}} Zeilen sind keine gültigen JSON-Objekte."
+        "invalidRows_other": "{{count}} Zeilen sind keine gültigen JSON-Objekte.",
+        "refused": "Der Import lehnt „confidential:{{field}}“ ab: Das Präfix wird nur bei einem geschützten Feld akzeptiert und nie zusammen mit demselben Feld ohne Präfix."
       }
     },
     "job": {

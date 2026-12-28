@@ -1,8 +1,28 @@
-# Error Model
+---
+title: Error model
+description: The error bodies of the BeechCMS API, which routes use which, and the problem types they share.
+type: reference
+---
 
-All API errors from the Public API use **RFC 9457 Problem Details** (obsoleting RFC 7807) with `Content-Type: application/problem+json`. Internal API errors use a standard `{ "error": "..." }` envelope.
+# Error model
 
-**Public API error shape:**
+The API answers errors with one of a few body shapes, depending on the route and on the check that failed.
+
+## Which routes use which
+
+| Surface | Body |
+| --- | --- |
+| Public API, content, drafts, trash, views, import and export, Seeds, schema, RBAC, dashboard layout, automations, setup | [Problem details](#problem-details) |
+| Widget API | Problem details with `type: "about:blank"` |
+| Authentication check, permission check, `/auth` routes, upload, media library and transforms, notifications, some stats routes, search | [`{ "error": "..." }`](#error-envelope) |
+| Account settings and re-authentication | `{ "error" }`, or `{ type, title, status, detail }` with a bare `type` |
+| OAuth | [`{ "error", "error_description" }`](#oauth-errors) |
+
+Branch on `type` or `error`, never on `title`, `detail` or messages.
+
+## Problem details {#problem-details}
+
+Content type `application/problem+json`, following RFC 9457.
 
 ```json
 {
@@ -10,73 +30,52 @@ All API errors from the Public API use **RFC 9457 Problem Details** (obsoleting 
   "title": "Bad Request",
   "status": 400,
   "detail": "Validation failed",
-  "instance": "/api/v1/public/articoli/add",
+  "instance": "/api/v1/public/posts/add",
   "errors": [
-    {
-      "field": "title",
-      "expected": "string",
-      "received": "number",
-      "message": "Field 'title' expects type 'string' but received 'number'"
-    },
-    {
-      "field": "publish_date",
-      "expected": "date|ISO",
-      "received": "string",
-      "message": "Field 'publish_date' expects type 'date|ISO' but received 'string'"
-    }
+    { "field": "title", "expected": "string", "received": "number", "message": "Field 'title' expects type 'string' but received 'number'" }
   ]
 }
 ```
 
-## Standard `type` URIs
+`type` is `https://beechcms.dev/problems/<code>`, and this documentation writes only the code. `errors` lists field problems where a route has them: validation, unique values, layouts, export and import. A rejected payload lists at most 100 unknown keys and invalid values. Some responses, such as per-entry results of bulk operations, carry a bare code.
 
-| `type` Slug | HTTP Status | Meaning |
-|---|---|---|
-| `seed-not-found` | `404` | Content type does not exist in registry, or the public API does not expose it (same answer, no list of other types) |
-| `entry-not-found` | `404` | No entry with the specified UUID or slug |
-| `operation-not-allowed` | `403` | Seed is public for another operation, but its `allowPublicPost` flag is `false` for an anonymous submission, or its `allowPublicEdit` flag is `false` for this edit |
-| `public-api-key-unauthorized` | `401` | Missing or invalid API key |
-| `public-api-not-configured` | `403` | The key the request needs is not configured (`BEECH_SECRET_KEY` for writes, no key at all for reads) |
-| `public-api-secret-key-required` | `403` | A publishable key was sent for a write; writes need the secret key |
-| `public-api-dev-secret-key` | `403` | The local secret key `beech_sk_dev` was sent while `ENV` is not `development` |
-| `forbidden-origin` | `403` | Origin header does not match allowed CORS origins |
-| `validation-failed` | `400` | Field type mismatch, missing required field, or unknown alias |
-| `dangerous-content` | `422` | Dangerous HTML/script markup detected in text or richtext |
-| `sensitive-field-write` | `422` | Attempted to submit a confidential/encrypted field via public add |
-| `sensitive-field-edit` | `422` | Attempted to modify a confidential/encrypted field via public edit |
-| `media-reference-not-allowed` | `422` | An anonymous submission references a file stored in BeechCMS (`/api/media/…`) |
-| `request-body-too-large` | `413` | The body of a public write exceeds 10 MiB |
-| `too-many-attachments` | `413` | A public submission carries more than 5 attachments |
-| `honeypot-triggered` | `422` | Hidden anti-spam honeypot field was filled out |
-| `time-trap-missing` | `422` | Anti-bot Time-Trap token is missing or expired |
-| `time-trap-replayed` | `422` | Single-use Time-Trap token was already consumed |
-| `time-trap-violation` | `422` | Form submitted too quickly (submission time below threshold) |
-| `invalid-json-body` | `400` | Request body is not valid JSON |
-| `invalid-filter` | `400` | Malformed filter syntax or unknown operator |
-| `slug-conflict` | `409` | Slug already exists for this content type |
-| `idempotency-key-conflict` | `409` | Idempotency key reused with a different payload |
-| `rate-limit-exceeded` | `429` | IP or account exceeded rate limit |
-| `internal-server-error` | `500` | Unhandled server error (details masked to `"An unexpected error occurred."` unless `ENV` is `development` or `test`; an omitted or unrecognised `ENV` is masked) |
+## Error envelope {#error-envelope}
 
-> **Note:** The `errors` array is only present on `validation-failed` responses. It provides field-level detail for every field that failed validation.
+```json
+{ "error": "Invalid credentials" }
+```
 
-### Internal content & Trash `type` URIs
+Some routes add `code` or other fields.
 
-The JWT-authenticated content surface uses `content-`-prefixed slugs for the same conditions, plus these:
+A request without a valid access token answers `401 { "error": "Unauthorized" }`. The permission check answers `403` with `error` and `error_description`:
 
-| `type` Slug | HTTP Status | Meaning |
-|---|---|---|
-| `content-seed-not-found` | `404` | Seed slug is not in the registry |
-| `content-not-found` | `404` | No entry with that id — on `/restore`, no **trashed** entry with that id |
-| `content-slug-conflict` | `409` | Slug already taken by a live entry |
-| `draft-publish-conflict` | `409` | The live entry was written after the draft captured its snapshot — publishing would overwrite that write |
-| `content-invalid-slug-or-id` | `400` | Missing seed slug or entry id in the path |
-| `automation-forbidden` | `403` | The author lacks a right the automation uses; `detail` names it |
-| `webhook-header-value-required` | `400` | A webhook header without a value, where none is stored for that URL |
-| `privacy-not-configured` | `503` | Webhook headers cannot be saved because `PRIVACY_MASTER_KEY` is not set |
-| `content-field-not-queryable` | `400` | A list or export filters or sorts by a hidden or masked field |
-| `content-invalid-json` | `400` | Request body is not valid JSON |
-| `bulk-invalid-ids` | `400` | `ids` is not a non-empty array of strings |
-| `bulk-size-exceeded` | `400` | More than 500 ids in a bulk operation |
+| `error` | When |
+| --- | --- |
+| `account_disabled` | The account is deactivated |
+| `route_not_registered` | No permission rule covers the route, so it is refused |
+| `forbidden` | A permission is missing |
 
-Bulk trash operations return `200 OK` even when some ids fail: each failure is reported per id inside `failed[].problem` (`content-not-found`, `bulk-restore-error`, or `bulk-purge-error`) rather than failing the whole batch. See the [Internal Content API](/reference/internal-content#trash-and-purge).
+An unknown Public API route answers `404 { "error": "Not Found", "message": "..." }`.
+
+## OAuth errors {#oauth-errors}
+
+The [OAuth endpoints](/reference/oauth-api) answer `{ "error", "error_description" }`. A `/api` call with an OAuth token that lacks the scope answers `403 insufficient_scope` in the same shape, with a `WWW-Authenticate` header.
+
+## Shared problem types {#standard-type-uris}
+
+Types specific to a route are listed with the route.
+
+| `type` | Status | Meaning |
+| --- | --- | --- |
+| `seed-not-found` | `404` | Unknown Seed, or one the Public API does not expose |
+| `content-seed-not-found` | `404` | Unknown Seed on a content route |
+| `entry-not-found`, `content-not-found` | `404` | Unknown entry, on the public and content routes |
+| `validation-failed`, `content-validation-failed` | `400` | Invalid values. RBAC and Seed routes use `422` for `validation-failed` |
+| `dangerous-content`, `content-dangerous-content` | `422` | Dangerous markup |
+| `slug-conflict`, `content-slug-conflict` | `409` | The slug is taken |
+| `content-unique-conflict` | `409` | A unique value is taken |
+| `content-unreadable-field` | `500` | A stored value cannot be decrypted. `detail` names the Seed and the entry, `errors[0].field` the Branch. The Public API answers a plain `500` |
+| `relation-target-not-found` | `422` | A related entry does not exist |
+| `relation-in-use` | `409` | Other entries block the deletion |
+| `service-overloaded` | `503` | The database is overloaded, with `Retry-After: 5` |
+| `internal-server-error` | `500` | Unexpected error. The exception message is shown only when `ENV` is `development` or `test` |

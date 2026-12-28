@@ -11,6 +11,9 @@ type ScheduleBackgroundTask = (task: Promise<unknown>) => void
  * matching handler in-process. In production this is never selected. Uses
  * executionCtx.waitUntil when available so enqueue stays non-blocking; falls
  * back to awaiting inline (tests) otherwise.
+ *
+ * Ignores `EnqueueOptions.delaySeconds`: without a queue there is nothing to delay with, so a job
+ * that relies on a delay to group work runs once per enqueue.
  */
 export class InMemoryQueueService implements IQueueService {
   constructor(

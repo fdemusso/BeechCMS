@@ -50,7 +50,6 @@ export interface FormBranchSchema {
   defaultValue?: unknown
   dependsOn?: ConditionalRule | ConditionalRule[]
   accept?: string
-  maxSizeMb?: number
   helpText?: string
 }
 
@@ -60,12 +59,6 @@ export interface FormSeedSchema {
   branches: FormBranchSchema[]
 }
 
-export interface FormFileAttachment {
-  filename: string
-  mimeType: string
-  data: string // base64 encoded content
-}
-
 export interface FormTranslations {
   submitButton: string
   submittingButton: string
@@ -73,11 +66,13 @@ export interface FormTranslations {
   successMessage: string
   errorTitle: string
   genericErrorMessage: string
+  /** First option of a select without a placeholder of its own. */
+  selectPlaceholder: string
   requiredField: string
   invalidEmail: string
   invalidNumber: string
-  invalidFileType: string
-  fileTooLarge: (maxMb: number) => string
+  /** Shown on a file field: the public API stores no uploaded file. */
+  fileUploadNotSupported: string
   draftRestored: string
   /** Accessible name of the button that closes the draft-restored notice. */
   dismissDraft: string

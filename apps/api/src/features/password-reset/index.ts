@@ -6,6 +6,7 @@
 import { Hono } from 'hono'
 import type { Context, MiddlewareHandler } from 'hono'
 import type { AppEnv } from '../../types'
+import { resolveMailTransport } from '../../shared/email'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { zodJson } from '../../shared/utils/zod-json'
 import { forgotPasswordBodySchema, resetPasswordBodySchema } from './password-reset.schema'
@@ -14,8 +15,7 @@ import { resetPassword } from './reset'
 
 /** Both routes need a mail transport: without one a reset link could never be delivered. */
 const requireMailTransport: MiddlewareHandler<AppEnv> = async (context, next) => {
-  const useSmtp = context.env.EMAIL_PROVIDER === 'smtp'
-  if (!useSmtp && !context.env.RESEND_API_KEY) {
+  if (!resolveMailTransport(context.env)) {
     return context.json({ error: 'Service not available' }, 503)
   }
   await next()
@@ -47,7 +47,7 @@ function rejectInvalidResetBody(context: Context<AppEnv>) {
 export const passwordResetApp = new Hono<AppEnv>()
   // Feature flag: lets the dashboard know whether to show the forgot-password link
   .get('/auth/features', (context) => {
-    return context.json({ passwordReset: context.env.EMAIL_PROVIDER === 'smtp' || Boolean(context.env.RESEND_API_KEY) }, 200)
+    return context.json({ passwordReset: resolveMailTransport(context.env) !== null }, 200)
   })
   .post('/auth/forgot-password', requireMailTransport, zodJson(forgotPasswordBodySchema, rejectInvalidForgotBody), requestPasswordReset)
   .post('/auth/reset-password', requireMailTransport, throttleReset, zodJson(resetPasswordBodySchema, rejectInvalidResetBody), resetPassword)

@@ -10,7 +10,7 @@
 
 Decides how `seed` can be searched. FTS wins when available; otherwise a single relation
 display name is searched through the target's display name, provided that column is plain,
-unlocalized, unencrypted text.
+unlocalized, unencrypted text whose policies allow searching.
 
 ## Parameters
 

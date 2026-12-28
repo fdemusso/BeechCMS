@@ -32,6 +32,15 @@ describe("downloadExport", () => {
     expect(init?.method).toBe("GET")
   })
 
+  it("asks for confidential fields with confidential=include", async () => {
+    fetchMock.mockResolvedValueOnce(new Response("a,b", { status: 200 }))
+
+    await downloadExport("posts", "csv", { includeConfidential: true })
+
+    const [url] = fetchMock.mock.calls[0]
+    expect(String(url)).toBe("/api/content/posts/export?format=csv&confidential=include")
+  })
+
   it("sends the request without a time budget", async () => {
     fetchMock.mockResolvedValueOnce(new Response("a,b", { status: 200 }))
 

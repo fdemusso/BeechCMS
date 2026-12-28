@@ -3,8 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import { Context } from 'hono'
-import { EntryNotFoundError, SlugConflictError, HookValidationError, EntryConflictError, UniqueConflictError, type ActivityAction, type Seed } from '@beechcms/core'
-import { publicProblem, fkProblemOrNull, uniqueConflictProblem } from '../../../public/errors/problem-details'
+import { UnreadableFieldError, EntryNotFoundError, SlugConflictError, HookValidationError, EntryConflictError, UniqueConflictError, EntryReferencedError, type ActivityAction, type EntryReference, type Seed } from '@beechcms/core'
+import { publicProblem, fkProblemOrNull, uniqueConflictProblem, unreadableFieldProblem } from '../../../public/errors/problem-details'
 import { D1BackrefRepository } from '../../../shared/db/repositories/d1-backref.repository'
 import { CONTENT_ERRORS } from '../constants'
 import { resolveIfMatch } from '../../../shared/utils/occ'
@@ -118,7 +118,27 @@ export async function restrictedByBackrefsProblem(context: Context<AppEnv>, seed
   })
 }
 
+/** The 409 body for an entry that cannot be erased while other rows point to it. */
+export function referencedEntryProblem(references: EntryReference[]) {
+  const summary = references.map(({ field, total }) => `${total} in '${field}'`).join(', ')
+  return {
+    type: 'relation-in-use',
+    title: 'Relation In Use',
+    status: 409 as const,
+    detail: `The record cannot be deleted permanently because entries still reference it: ${summary}. Point them to another record or delete them permanently (trashed entries count too), then try again.`,
+    errors: references.map(({ field, total }) => ({
+      field,
+      expected: '0 referencing entries',
+      received: `${total} referencing entries`,
+      message: `${total} entries in '${field}' still reference this record.`,
+    })),
+  }
+}
+
 export function handleContentDatabaseError(context: Context<AppEnv>, error: unknown) {
+  if (error instanceof EntryReferencedError) {
+    return publicProblem(context, referencedEntryProblem(error.references))
+  }
   if (error instanceof EntryNotFoundError) {
     return publicProblem(context, { 
       type: 'content-not-found', 
@@ -134,6 +154,9 @@ export function handleContentDatabaseError(context: Context<AppEnv>, error: unkn
       status: 409,
       detail: CONTENT_ERRORS.SLUG_CONFLICT,
     })
+  }
+  if (error instanceof UnreadableFieldError) {
+    return publicProblem(context, unreadableFieldProblem(error))
   }
   if (error instanceof UniqueConflictError) {
     return publicProblem(context, uniqueConflictProblem(error.field))

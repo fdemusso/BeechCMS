@@ -26,6 +26,7 @@ vi.mock('picocolors', () => ({
     black: (s: string) => s,
     cyan: (s: string) => s,
     dim: (s: string) => s,
+    gray: (s: string) => s,
     green: (s: string) => s,
     red: (s: string) => s,
     yellow: (s: string) => s,
@@ -39,7 +40,7 @@ describe('forms command (multi-framework generator)', () => {
   })
 
   it('generates React form component in src/components/BeechForm.tsx', async () => {
-    await forms({ framework: 'react', seed: 'clienti', mode: 'styled', yes: true })
+    await forms({ framework: 'react', seed: 'contact', mode: 'styled', yes: true })
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(expect.stringMatching(/src[/\\]components$/), { recursive: true })
     expect(fs.writeFileSync).toHaveBeenCalledWith(
@@ -47,6 +48,18 @@ describe('forms command (multi-framework generator)', () => {
       expect.stringContaining("export function BeechForm"),
       'utf-8'
     )
+  })
+
+  it.each([{ yes: true }, { json: true }])('without a seed and without questions (%o), exits 1 and writes nothing', async (flags) => {
+    vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('exit') })
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    await expect(forms({ framework: 'react', ...flags })).rejects.toThrow('exit')
+
+    expect(process.exit).toHaveBeenCalledWith(1)
+    expect(printed.mock.calls.flat().join('')).toContain('--seed <slug>')
+    expect(fs.writeFileSync).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
   })
 
   it('generates Vue 3 form component in src/components/BeechForm.vue', async () => {
@@ -98,7 +111,7 @@ describe('forms command (multi-framework generator)', () => {
     for (const { framework, mode } of matrix) {
       vi.clearAllMocks()
 
-      await forms({ framework, seed: 'clienti', mode, yes: true })
+      await forms({ framework, seed: 'contact', mode, yes: true })
 
       const content = String(vi.mocked(fs.writeFileSync).mock.calls[0][1])
       // The template must be real, otherwise the absence checks below pass vacuously.

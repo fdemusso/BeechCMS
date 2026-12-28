@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { Seed, SelectOptions, TrashedMode } from '../engine/types.js'
+import type { ValidationDetail } from '../engine/validation/index.js'
 
 /**
  * One row of the cross-seed pending-drafts overview. Aggregates the minimum a
@@ -33,12 +34,40 @@ export class RepositoryError extends Error {
 }
 
 /**
+ * Thrown when a stored column cannot be opened: returning the entry without it would pass off a lost value as an
+ * empty one.
+ */
+export class UnreadableFieldError extends RepositoryError {
+  constructor(readonly seed: string, readonly entryId: string, readonly alias: string, cause?: unknown) {
+    super(`Unreadable column ${seed}.${alias} on entry ${entryId}`, cause)
+    this.name = 'UnreadableFieldError'
+  }
+}
+
+/**
  * Thrown when an entry is not found by ID or Slug
  */
 export class EntryNotFoundError extends RepositoryError {
   constructor(message: string) {
     super(message)
     this.name = 'EntryNotFoundError'
+  }
+}
+
+/** Rows of one relation that keep an entry from being erased; `field` is `<seed>.<branch alias>`. */
+export interface EntryReference {
+  field: string
+  total: number
+}
+
+/**
+ * Thrown by `purge` when a foreign key would refuse to erase the entry. Raised before anything is
+ * written, the deletion ledger included. Mapped to 409 Conflict by the API.
+ */
+export class EntryReferencedError extends RepositoryError {
+  constructor(message: string, readonly references: EntryReference[]) {
+    super(message)
+    this.name = 'EntryReferencedError'
   }
 }
 
@@ -93,6 +122,17 @@ export class HookValidationError extends RepositoryError {
     super(message)
     this.name = 'HookValidationError'
     this.fields = fields
+  }
+}
+
+/**
+ * Thrown while publishing a draft whose required fields are empty.
+ * Mapped to 400 Bad Request, with one entry per field, by the API.
+ */
+export class DraftIncompleteError extends RepositoryError {
+  constructor(readonly issues: readonly ValidationDetail[]) {
+    super('The draft lacks required fields')
+    this.name = 'DraftIncompleteError'
   }
 }
 
@@ -239,7 +279,17 @@ export interface PurgeResult {
 /** Per-id outcome of a bulk trash operation, mirroring `bulkUpdate`'s shape. */
 export interface BulkDeleteResult {
   succeeded: string[]
-  failed: Array<{ id: string; reason: string }>
+  /** `references` is set when `bulkPurge` refused an id because other entries still point to it. */
+  failed: Array<{ id: string; reason: string; references?: EntryReference[] }>
+}
+
+/** Options of `publishDraft`. */
+export interface PublishDraftOptions {
+  /**
+   * Judges the drafted values the repository read and is about to publish; `null` when the entry itself is the
+   * draft. A rejection, usually a {@link DraftIncompleteError}, leaves the draft and the live entry untouched.
+   */
+  check?: (draft: Record<string, unknown> | null) => Promise<void>
 }
 
 /**
@@ -373,13 +423,15 @@ export interface ContentRepository {
   /**
    * Atomic promotion of a draft to the live table.
    * Must use a transaction (db.batch) to update live and delete draft.
+   * Must call `options.check` with the values it is about to publish, before writing anything.
    */
-  publishDraft(seed: Seed, entryId: string): Promise<void>
+  publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void>
 
   /**
-   * Discards the pending draft.
+   * Discards the pending draft. Never touches the live entry.
+   * @returns `false` when the entry has no pending draft.
    */
-  deleteDraft(seed: Seed, entryId: string): Promise<void>
+  deleteDraft(seed: Seed, entryId: string): Promise<boolean>
 
   /**
    * Checks if a slug is already taken by another entry.
@@ -436,6 +488,8 @@ export interface ContentRepository {
    * R2 media deletion is NOT performed here — the caller owns it (VSA: no external I/O in the
    * repository beyond the ledger port).
    * @throws EntryNotFoundError if no row matching the `PurgeOptions.trashed` mode with `id` exists.
+   * @throws EntryReferencedError if the schema would refuse the delete because of rows that point
+   * to the entry, trashed ones included.
    */
   purge(seed: Seed, id: string, options?: PurgeOptions): Promise<PurgeResult>
 
@@ -452,6 +506,7 @@ export interface ContentRepository {
   /**
    * Pure query, no side effects: ids of trashed entries whose retention window has elapsed
    * (`deleted_at + retentionDays * 86400 <= now`), oldest deletion first, at most `limit`.
+   * Entries `purge` would refuse with `EntryReferencedError` are left out, so they use up no limit.
    * `retentionDays` is the EFFECTIVE value (`resolveRetentionDays`); `0` = never purge → [] without querying.
    * `now` is unix seconds supplied by the caller's `IClock`; never read the clock here.
    */

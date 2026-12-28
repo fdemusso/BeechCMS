@@ -17,6 +17,7 @@ import {
 } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
+import { visibleLabels } from '../../../shared/policies/query-policies'
 
 export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQueryInput<typeof contentDeleteQuerySchema>>) {
   const schemaSlug = context.req.param('slug')
@@ -49,7 +50,8 @@ export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQu
       ? await repository.purge(seed, entryId, { actor })
       : await repository.softDelete(seed, entryId, { actor })
 
-    const title = row.title || row.name || entryId
+    const labels = visibleLabels(seed, row)
+    const title = labels.title || labels.name || entryId
 
     // A trashed entry can come back; a purged one cannot: the history keeps them apart.
     logContentActivity(context, forcePurge ? 'purge' : 'trash', entryId, schemaSlug, String(title))

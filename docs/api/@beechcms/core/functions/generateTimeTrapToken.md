@@ -6,7 +6,7 @@
 
 # Function: generateTimeTrapToken()
 
-> **generateTimeTrapToken**(`secret`, `timestampSeconds?`, `clock?`): `Promise`&lt;`string`&gt;
+> **generateTimeTrapToken**(`secret`, `clock`, `timestampSeconds?`): `Promise`&lt;`string`&gt;
 
 ## Parameters
 
@@ -14,13 +14,13 @@
 
 `string`
 
+### clock
+
+[`IClock`](../interfaces/IClock.md)
+
 ### timestampSeconds?
 
 `number`
-
-### clock?
-
-[`IClock`](../interfaces/IClock.md) = `SystemClock`
 
 ## Returns
 

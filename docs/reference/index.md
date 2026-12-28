@@ -1,164 +1,56 @@
-# Reference Hub
-
-Technical contracts, specifications, and API reference documentation for the BeechCMS ecosystem.
-
-BeechCMS exposes two primary API surfaces:
-- **Internal API**: JWT-authenticated endpoints used by the dashboard and administrative tools.
-- **Public API**: Hardened, API-key-gated endpoints with RFC 9457 Problem Details for external applications and headless frontends.
-
+---
+title: Reference
+description: Index of the API, package, configuration and security reference.
+type: reference
 ---
 
-## Base URLs & Environments
+# Reference
 
-| Environment | Base URL | Description |
-|---|---|---|
-| Local (Wrangler dev) | `http://localhost:8789` | Local development and testing environment |
-| Production | Deployment-specific | Configured via Cloudflare Workers custom domain / route |
+The Worker has two API surfaces. The Public API (`/api/v1/public/*`) takes an API key. The internal API (`/api/*`) takes a Dashboard session or an OAuth token. Locally the Worker is at `http://localhost:8789`; in production, at your Worker's URL.
 
-All endpoints are served from a single edge Worker orchestrated with Hono.
+## API
 
----
+| Page | Covers |
+|---|---|
+| [Public API](/reference/public-api) | Key-based reads and writes |
+| [Internal Content API](/reference/internal-content) | Entries, field rotation |
+| [Drafts and trash API](/reference/drafts-and-trash-api) | Drafts, soft delete, purge |
+| [Import and export API](/reference/import-export-api) | Bulk transfer |
+| [Views and notifications API](/reference/views-and-notifications-api) | Saved views, notifications |
+| [Seed builder](/reference/seed-builder) | Schema changes |
+| [Media engine](/reference/media-engine) | Uploads and delivery |
+| [Widget API](/reference/widget-api) | Dashboard data queries |
+| [Dashboard layout API](/reference/dashboard-layout) | Layouts |
+| [Automations API](/reference/automations-api) | Triggers and actions |
+| [Auth endpoints](/reference/auth-endpoints) | Login, refresh, password reset |
+| [Account API](/reference/account-api) | The signed-in account |
+| [OAuth API](/reference/oauth-api) | Authorization server |
+| [RBAC API](/reference/rbac-api) | Accounts, roles, invitations |
+| [Error model](/reference/error-model) | Error responses |
 
-## Core Reference
+## Packages
 
-Foundational technical specifications, security models, and architectural patterns.
+| Page | Package |
+|---|---|
+| [Client SDK](/reference/client-sdk) | `@beechcms/client` |
+| [Forms React SDK](/reference/forms-react) | `@beechcms/forms-react` |
+| [Search client](/reference/search-client) | `@beechcms/search-client` |
+| [Widget SDK](/reference/widget-sdk) | `@beechcms/widget-sdk` |
+| [MCP server](/reference/mcp-server) | `@beechcms/mcp` |
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0;">
+The generated [TypeScript API](/api/) lists package types and signatures.
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/security-stack">Security Stack</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    JWT HMAC-SHA256 authentication, single-use refresh token rotation protocol, rate limiting, and security hardening summary.
-  </p>
-</div>
+## Configuration
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/error-model">Error Model</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    RFC 7807 Problem Details specification, standard error type URIs, validation envelopes, and HTTP status code mappings.
-  </p>
-</div>
+| Page | Covers |
+|---|---|
+| [Configuration](/reference/configuration) | Variables, secrets and bindings |
+| [App config](/reference/app-config) | `BeechConfig` |
 
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/architecture">Technical Architecture</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Vertical Slice Architecture, Content Repository pattern, programmatic lifecycle hooks, and Cloudflare D1 transaction semantics.
-  </p>
-</div>
+## Security and internals
 
-</div>
-
----
-
-## API Endpoints
-
-Technical contracts and schemas for content operations, authentication, media, and dynamic schemas.
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0;">
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/auth-endpoints">Auth Endpoints</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    <code>/auth/login</code>, <code>/auth/refresh</code>, <code>/auth/logout</code>, feature detection, and password reset flows with Resend/Mailpit.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/rbac-api">RBAC Administration API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    <code>/api/rbac/*</code> accounts, roles, scoped assignments, and the invitation onboarding lifecycle with anti-escalation guards.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/internal-content">Internal Content API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    CRUD endpoints for content records, field alias resolution, hashed field rotation, pending draft lifecycles, and the Trash / purge routes.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/public-api">Public API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Hardened <code>/api/v1/public/*</code> routes with capability flags, read/write API key splits, filtering, and idempotency guarantees.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/media-engine">Media Engine</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Cloudflare R2 and S3-compatible presigned upload URLs (SigV4), confirmation workflows, proxy streaming, and storage metrics.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv); grid-column: 1 / -1;">
-  <h3 style="margin-top: 0;"><a href="/reference/seed-builder">Seed Builder & Schema Mutation API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Dynamic DDL schema evolution, table creation, column renames, type rebuilding, FTS5 index reconstruction, and orphan column detection.
-  </p>
-</div>
-
-</div>
-
----
-
-## Extensions
-
-Contracts for dashboard widgets, event triggers, and layout persistence.
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0;">
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/widget-api">Widget API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Aggregation queries, growth metrics, leaderboards, time-series data, and categorical distribution endpoints.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/automations-api">Automations API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Event-driven triggers (create, update, delete, cron) and action executors (webhooks, email dispatch, field mutations).
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/dashboard-layout">Dashboard Layout API</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Dashboard Composer layouts, role-based scope resolution chains, validation schemas, and auto-cleanup mechanisms.
-  </p>
-</div>
-
-</div>
-
----
-
-## Official SDKs & APIs
-
-Typed client packages and generated API reference.
-
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 20px 0;">
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/client-sdk">Client SDK (@beechcms/client)</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Submodule-segregated TypeScript SDK for isomorphic querying, mutation, HMAC webhook verification, and TipTap AST rendering.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/reference/mcp-server">MCP Server (@beechcms/mcp)</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Stdio AI control plane: agent session and operation search, human approval of risky actions, and additive schema evolution through the Botanical Engine.
-  </p>
-</div>
-
-<div style="border: 1px solid var(--vp-c-border); border-radius: 8px; padding: 18px; background: var(--vp-c-bg-elv);">
-  <h3 style="margin-top: 0;"><a href="/api/">TypeScript API (TypeDoc)</a></h3>
-  <p style="color: var(--vp-c-text-2); font-size: 0.9rem;">
-    Auto-generated TypeDoc reference for all BeechCMS monorepo packages (core, client, forms-react, search-client, widget-sdk, cli).
-  </p>
-</div>
-
-</div>
-
+| Page | Covers |
+|---|---|
+| [Security stack](/reference/security-stack) | Authentication, permissions, limits, headers |
+| [Threat map](/reference/threat-map) | Surfaces, defenses, open gaps |
+| [Architecture reference](/reference/architecture) | Request pipeline, for contributors |

@@ -18,6 +18,7 @@
 - [WidgetDistributionResponse](interfaces/WidgetDistributionResponse.md)
 - [WidgetEmptyProps](interfaces/WidgetEmptyProps.md)
 - [WidgetErrorProps](interfaces/WidgetErrorProps.md)
+- [WidgetFilter](interfaces/WidgetFilter.md)
 - [WidgetGrowthResponse](interfaces/WidgetGrowthResponse.md)
 - [WidgetListEntry](interfaces/WidgetListEntry.md)
 - [WidgetListParams](interfaces/WidgetListParams.md)
@@ -32,7 +33,10 @@
 ## Type Aliases
 
 - [AggregateFormula](type-aliases/AggregateFormula.md)
+- [TimeseriesFormula](type-aliases/TimeseriesFormula.md)
 - [TimeWindow](type-aliases/TimeWindow.md)
+- [WidgetFilterOperand](type-aliases/WidgetFilterOperand.md)
+- [WidgetFilterOperator](type-aliases/WidgetFilterOperator.md)
 - [WidgetRequirement](type-aliases/WidgetRequirement.md)
 - [WidgetWindow](type-aliases/WidgetWindow.md)
 

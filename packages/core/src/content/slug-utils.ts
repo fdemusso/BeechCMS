@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import type { Branch, Seed } from '../engine/types.js'
+import { isBranchVisibleToPublic, resolvePolicies } from '../engine/privacy/policies.js'
+
 /**
  * Utility per la gestione degli slug.
  * Condivisa tra Dashboard e API pubbliche.
@@ -27,6 +30,42 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, '')         // Rimuove trattini all'inizio o alla fine
     .slice(0, MAX_SLUG_LENGTH)       // Limita la lunghezza
     .replace(/-+$/g, '')             // Rimuove trattini rimasti alla fine dopo il taglio
+}
+
+type SlugSeed = Pick<Seed, 'branches' | 'displayNameAlias'>
+
+/**
+ * The branches whose value may name an entry's slug, best first: the display name, then `title`, then `name`.
+ * A slug is stored in clear and returned with every response, so only a public, fully visible branch qualifies.
+ */
+export function slugSourceBranches(seed: SlugSeed): Branch[] {
+  const sources: Branch[] = []
+  for (const alias of new Set([seed.displayNameAlias, 'title', 'name'])) {
+    const branch = seed.branches.find((candidate) => candidate.alias === alias)
+    if (!branch || !isBranchVisibleToPublic(branch)) continue
+    const policies = resolvePolicies(branch)
+    // Compared strictly: seed validation does not check the types of the flags.
+    if (policies.public === true && policies.visibility === 'full') sources.push(branch)
+  }
+  return sources
+}
+
+/**
+ * The slug of a new entry that was sent without one.
+ *
+ * @param seed - The entry's content type.
+ * @param values - The entry's values by alias, one plain value per field (a localized field already resolved).
+ * @returns The slug built from the first of {@link slugSourceBranches} that yields one, or `''` when none
+ * does: the caller then uses an id-based slug.
+ */
+export function deriveEntrySlug(seed: SlugSeed, values: Record<string, unknown>): string {
+  for (const { alias } of slugSourceBranches(seed)) {
+    const value = Object.hasOwn(values, alias) ? values[alias] : undefined
+    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') continue
+    const slug = slugify(String(value))
+    if (slug) return slug
+  }
+  return ''
 }
 
 /** Separator between an entry's slug and its deletion timestamp while it sits in the Trash. */

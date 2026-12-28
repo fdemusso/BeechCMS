@@ -6,6 +6,8 @@ import type { Automation, AutomationAction, AutomationTrigger, AutomationTrigger
 export interface CreateAutomationInput {
   seed_slug: string
   name: string
+  /** Default `true`. */
+  enabled?: boolean
   triggers: AutomationTrigger[]
   trigger_conditions: WhenNode | null
   actions: AutomationAction[]

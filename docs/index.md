@@ -1,60 +1,28 @@
 ---
 layout: home
+title: BeechCMS documentation
+description: Guides and reference for BeechCMS, a headless CMS for Cloudflare Workers, D1 and R2.
 ---
 
 <HomeHero />
 
-<div class="main-hub-section">
+## Find what you need
+
+| You want to | Go to |
+|---|---|
+| Try BeechCMS from zero to a deployed project | [Build your first project](/start/first-project) |
+| Design content, extend the CMS, deploy and upgrade | [Build](/build/) |
+| Write entries, manage files, users and settings in the Dashboard | [Manage](/manage/) |
+| Look up an endpoint, an option or an environment variable | [Reference](/reference/) |
+| Understand how a feature works and what its limits are | [How it works](/features/) |
+| Work on BeechCMS itself | [Contribute](/resources/) |
+
+## Connect a framework
+
+Each guide shows published entries on a page and lists what changes in production.
 
 <FrameworkGrid />
 
-## Documentation Areas
+## Let an assistant do the setup
 
-Explore BeechCMS through its 6 core functional macro-areas:
-
-<div class="hub-macro-grid">
-  <a href="./start/" class="macro-card">
-    <h3>
-      <span>Start</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>Architecture concepts, 5-minute First Project, and framework quickstarts.</p>
-  </a>
-  <a href="./features/" class="macro-card">
-    <h3>
-      <span>Features</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>Botanical schema compiler, edge REST API, ALE encryption, R2 media, and automations.</p>
-  </a>
-  <a href="./build/" class="macro-card">
-    <h3>
-      <span>Build</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>Model Seeds &amp; Branches, author custom widgets, define security policies, and Beech CLI.</p>
-  </a>
-  <a href="./manage/" class="macro-card">
-    <h3>
-      <span>Manage</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>Content editor, layout builder, media assets, role permissions, and rate limiting.</p>
-  </a>
-  <a href="./reference/" class="macro-card">
-    <h3>
-      <span>Reference</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>REST API specs, Client SDK, Forms SDK, Search Client, and CLI reference.</p>
-  </a>
-  <a href="./resources/" class="macro-card">
-    <h3>
-      <span>Resources</span>
-      <span>&rarr;</span>
-    </h3>
-    <p>Internal architecture, Cloudflare deployment, starter templates, and domain glossary.</p>
-  </a>
-</div>
-
-</div>
+BeechCMS has an MCP server. An AI assistant can read your schema, propose changes and work on entries, with the permissions you grant. See [Connect an AI assistant](/start/mcp).

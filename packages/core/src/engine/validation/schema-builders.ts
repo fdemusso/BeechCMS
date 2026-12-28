@@ -20,8 +20,9 @@ import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { sanitizeRichtext } from './richtext-sanitizer.js'
 import { textConstraintViolation } from './field-constraints.js'
-import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
+import { hasOnlyUnknownKeys, isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { REPEATER_ROW_ID_KEY, REPEATER_ROW_ID_RE } from './repeater-rows.js'
+import { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS } from './limits.js'
 import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFileCandidate } from './file-branch.js'
 
 /**
@@ -74,6 +75,25 @@ function withEmptyPreprocessing<T extends z.ZodTypeAny>(schema: T, allowNull: bo
     (val) => (val === '' ? fallback : val),
     wrapped,
   )
+}
+
+/**
+ * Rejects a value longer than `max` as a whole, before any of its items is parsed, so the cost of a
+ * rejected array and the number of its issues do not grow with its length.
+ *
+ * @param schema - The array schema to protect.
+ * @param max - The longest array the schema receives.
+ * @param expected - The constraint reported for a longer one.
+ * @returns The guarded schema.
+ */
+function boundedArray(schema: z.ZodTypeAny, max: number, expected: string): z.ZodTypeAny {
+  return z.preprocess((value, ctx) => {
+    if (Array.isArray(value) && value.length > max) {
+      ctx.addIssue({ code: 'custom', message: `Expected ${expected}` })
+      return z.NEVER
+    }
+    return value
+  }, schema)
 }
 
 /**
@@ -298,8 +318,6 @@ function tagsSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
   const isClosedVocabulary = allowedValues.length > 0
   const base = z
     .array(z.string())
-    // Coarse guard so a huge payload is not scanned; the real cap applies after blanks are dropped.
-    .max(TAG_RAW_MAX_COUNT, { message: `Expected tags(max:${TAG_MAX_COUNT})` })
     .transform((tags, ctx) => {
       const values: string[] = []
       for (const tag of tags) {
@@ -334,7 +352,8 @@ function tagsSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
       }
       return values
     })
-  return withEmptyPreprocessing(base, allowNull)
+  // Coarse guard so a huge payload is not scanned; the real cap applies after blanks are dropped.
+  return withEmptyPreprocessing(boundedArray(base, TAG_RAW_MAX_COUNT, `tags(max:${TAG_MAX_COUNT})`), allowNull)
 }
 
 /**
@@ -362,7 +381,10 @@ function relationSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
       (arr) => new Set(arr).size === arr.length,
       { message: 'Expected unique-relation-ids' },
     )
-    return withEmptyPreprocessing(arraySchema, options.allowNull)
+    return withEmptyPreprocessing(
+      boundedArray(arraySchema, MAX_RELATION_IDS, `array(max:${MAX_RELATION_IDS})`),
+      options.allowNull,
+    )
   }
   return withEmptyPreprocessing(idSchema, options.allowNull)
 }
@@ -526,12 +548,13 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
       message: `Expected array(min:${branch.minItems})`,
     })
   }
-  if (Number.isInteger(branch.maxItems) && (branch.maxItems as number) >= 0) {
-    arraySchema = arraySchema.max(branch.maxItems as number, {
-      message: `Expected array(max:${branch.maxItems})`,
-    })
-  }
-  return withEmptyPreprocessing(arraySchema.superRefine(rejectDuplicateRowIds), options.allowNull)
+  const maxItems = Number.isInteger(branch.maxItems) && (branch.maxItems as number) >= 0
+    ? (branch.maxItems as number)
+    : DEFAULT_MAX_REPEATER_ITEMS
+  return withEmptyPreprocessing(
+    boundedArray(arraySchema.superRefine(rejectDuplicateRowIds), maxItems, `array(max:${maxItems})`),
+    options.allowNull,
+  )
 }
 
 /**
@@ -541,6 +564,7 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
  * sub-fields and a required one fails top-level required detection. Unlike `withEmptyPreprocessing`, `null` is
  * also folded to `undefined` when `allowNull` is false, so a value read back (`cover: null`) can be re-sent.
  * On a partial write ({@link isPartialCompositeWrite}) only `null`, `undefined` and `''` count as absent.
+ * A non-empty object with no declared key ({@link hasOnlyUnknownKeys}) is an error, never an absent group.
  *
  * @param branch - The group branch definition.
  * @param options - The resolved validation options.
@@ -554,7 +578,13 @@ function groupSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
   const isAbsent = (value: unknown): boolean =>
     isPartial ? value === null || value === undefined || value === '' : isGroupValueEmpty(value, fields)
   const wrapped: z.ZodTypeAny = options.allowNull ? objectSchema.optional().nullable() : objectSchema.optional()
-  return z.preprocess((val) => (isAbsent(val) ? fallback : val), wrapped)
+  return z.preprocess((val, ctx) => {
+    if (hasOnlyUnknownKeys(val, fields)) {
+      ctx.addIssue({ code: 'custom', message: `Expected group(keys:${fields.map((sub) => sub.alias).join('|')})` })
+      return z.NEVER
+    }
+    return isAbsent(val) ? fallback : val
+  }, wrapped)
 }
 
 /** Mapping of branch types to their respective schema compilation functions. */

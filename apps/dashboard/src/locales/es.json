@@ -95,6 +95,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> ha descartado un borrador de <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> exportó <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> ha importado <target>{{target}}</target>"
         },
@@ -575,7 +578,20 @@
     "image": "Imagen",
     "insertImage": "Insertar imagen",
     "selectImage": "Seleccionar imagen",
-    "uploadImageDescription": "Sube una imagen desde tu ordenador"
+    "uploadImageDescription": "Sube una imagen desde tu ordenador",
+    "altText": "Texto alternativo",
+    "altTextHint": "Describe lo que muestra la imagen, para quienes no pueden verla.",
+    "decorativeImage": "Imagen decorativa",
+    "decorativeImageHint": "No aporta información, así que los lectores de pantalla la omiten.",
+    "editAltText": "Editar texto alternativo",
+    "imageLink": "Enlace de la imagen",
+    "uploadFromComputer": "Subir desde tu ordenador",
+    "continue": "Continuar",
+    "insert": "Insertar",
+    "viewImage": "Ver imagen",
+    "downloadImage": "Descargar imagen",
+    "copyImage": "Copiar imagen",
+    "copyImageLink": "Copiar enlace de la imagen"
   },
   "settings": {
     "title": "Ajustes",
@@ -821,6 +837,7 @@
         "purge": "Eliminado definitivamente",
         "publish": "Publicado",
         "discard_draft": "Borrador descartado",
+        "export": "Exportado",
         "import": "Importado",
         "revoke": "Revocado",
         "accept": "Aceptado",
@@ -902,7 +919,9 @@
         "wasInUse": "estaba en uso",
         "mediaForced_one": "{{count}} estaba en uso",
         "mediaForced_other": "{{count}} estaban en uso",
-        "mediaForced_many": "{{count}} estaban en uso"
+        "mediaForced_many": "{{count}} estaban en uso",
+        "confidential": "Confidenciales sin cifrar: {{fields}}",
+        "filtered": "Filtrado"
       },
       "sessionsRevoked": "otras sesiones cerradas",
       "scope": {
@@ -1207,6 +1226,7 @@
       "purgeMultiple": "¿Eliminar {{count}} entradas de \"{{type}}\" para siempre?",
       "purgeWarning": "Esto no se puede deshacer. Los medios adjuntos se eliminan y el borrado queda registrado de forma permanente, de modo que la entrada sigue eliminada incluso tras restaurar la base de datos.",
       "purgeConfirm": "Eliminar para siempre",
+      "relationInUse": "Otras entradas siguen apuntando aquí: {{references}}. Vincúlalas a otro registro o elimínalas para siempre (las de la Papelera también cuentan) y vuelve a intentarlo.",
       "bulkTrashed_one": "{{count}} entrada movida a la Papelera",
       "bulkTrashed_many": "{{count}} de entradas movidas a la Papelera",
       "bulkTrashed_other": "{{count}} entradas movidas a la Papelera",
@@ -1680,6 +1700,9 @@
       "none": "El borrador coincide con la versión actual."
     },
     "conflict": "La entrada cambió después de crearse este borrador, así que no se puede publicar. Compara ambas y descarta el borrador para partir de la versión actual.",
+    "incomplete_one": "{{count}} campo obligatorio está vacío. Abre el borrador para completarlo.",
+    "incomplete_many": "{{count}} campos obligatorios están vacíos. Abre el borrador para completarlos.",
+    "incomplete_other": "{{count}} campos obligatorios están vacíos. Abre el borrador para completarlos.",
     "missingPermission": "Falta el permiso: {{permission}}"
   },
   "media": {
@@ -2939,6 +2962,7 @@
       "regenerate": "Regenerar",
       "revoke": "Revocar",
       "emailSent": "Invitación enviada por correo",
+      "emailNotConfigured": "Invitación lista. El correo no está configurado: copia el enlace de invitación y envíalo tú.",
       "revokeWarning": "Este enlace de invitación dejará de funcionar.",
       "copyLink": "Copiar enlace de invitación",
       "linkCopied": "Enlace de invitación copiado",
@@ -3035,6 +3059,10 @@
       "title": "Exportar {{label}}",
       "scopeAll": "Se exportan todas las entradas.",
       "scopeFiltered": "Solo se exportan las entradas que coinciden con la búsqueda y los filtros actuales.",
+      "confidential": {
+        "label": "Incluir los campos confidenciales",
+        "hint": "Sus valores se escriben sin cifrar, con nombres que empiezan por «confidential:». Protege el archivo como los propios datos."
+      },
       "safe": {
         "label": "Proteger las hojas de cálculo de fórmulas",
         "hint": "Las celdas que empiezan como una fórmula reciben un apóstrofo delante. No vuelvas a importar este archivo."
@@ -3066,7 +3094,8 @@
         "ignored": "Ignoradas, no son campos de este tipo de contenido: {{columns}}",
         "invalidRows_one": "{{count}} línea no es un objeto JSON válido.",
         "invalidRows_other": "{{count}} líneas no son objetos JSON válidos.",
-        "invalidRows_many": "{{count}} líneas no son objetos JSON válidos."
+        "invalidRows_many": "{{count}} líneas no son objetos JSON válidos.",
+        "refused": "La importación rechaza «confidential:{{field}}»: el prefijo solo se admite en un campo protegido, y nunca junto al mismo campo sin él."
       }
     },
     "job": {

@@ -6,7 +6,7 @@
 
 # Function: resolvePolicies()
 
-> **resolvePolicies**(`branch`): `Required`&lt;`NonNullable`&lt;[`Branch`](../interfaces/Branch.md)\[`"policies"`\]&gt;&gt;
+> **resolvePolicies**(`branch`): `Required`&lt;`Omit`&lt;`NonNullable`&lt;[`Branch`](../interfaces/Branch.md)\[`"policies"`\]&gt;, `"unique"`&gt;&gt;
 
 Resolves branch policies applying all defaults and classification rules.
 
@@ -20,6 +20,6 @@ The seed branch definition to inspect.
 
 ## Returns
 
-`Required`&lt;`NonNullable`&lt;[`Branch`](../interfaces/Branch.md)\[`"policies"`\]&gt;&gt;
+`Required`&lt;`Omit`&lt;`NonNullable`&lt;[`Branch`](../interfaces/Branch.md)\[`"policies"`\]&gt;, `"unique"`&gt;&gt;
 
 Complete required policies object for the branch.

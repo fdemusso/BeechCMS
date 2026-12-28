@@ -13,7 +13,6 @@ import { DEFAULT_HONEYPOT_NAME } from '../core/honeypot.js'
 import { fetchTimeTrapToken } from '../core/time-trap.js'
 import { clearFormDraft, loadFormDraft, purgeStaleFormDrafts, saveFormDraft } from '../core/draft-storage.js'
 import { evaluateCondition } from '../core/conditional-logic.js'
-import { fileToAttachment } from '../core/file-uploader.js'
 import { getTranslations } from '../i18n/translations.js'
 
 /** Server window of a time-trap token (public-add.ts): usable from 1.5 s to 3600 s after it was issued. */
@@ -68,7 +67,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     seed,
     baseUrl = '',
     apiKey = '',
-    locale = 'it',
+    locale = 'en',
     translations: customTranslations,
     initialValues = {},
     disableDraft = false,
@@ -85,8 +84,8 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const seedSlug = typeof seed === 'string' ? seed : seed.slug
 
-  const [schema, setSchema] = useState<FormSeedSchema | null>(() => {
-    if (typeof seed === 'object') return seed
+  const [loadedSchema, setLoadedSchema] = useState<FormSeedSchema | null>(() => {
+    if (typeof seed === 'object') return null
     try {
       if (typeof window !== 'undefined') {
         const raw = window.sessionStorage?.getItem(`beech_schema_${seedSlug}`) || window.localStorage?.getItem(`beech_schema_${seedSlug}`)
@@ -95,6 +94,9 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     } catch {}
     return null
   })
+
+  // Read from the option, not copied to state: an object written inline is new on every render.
+  const schema = typeof seed === 'object' ? seed : loadedSchema
 
   const [isLoadingSchema, setIsLoadingSchema] = useState<boolean>(() => {
     if (typeof seed === 'object') return false
@@ -109,15 +111,21 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const translations = useMemo(() => getTranslations(locale, customTranslations), [locale, customTranslations])
 
+  // Keyed by content so an inline `excludeFields={[...]}` does not load the schema again on every render
+  const includeFieldsKey = (includeFields ?? []).join('\n')
+  const excludeFieldsKey = (excludeFields ?? []).join('\n')
+  const isSchemaRemote = typeof seed === 'string'
+
   // Fetch scoped schema dynamically with SWR background revalidation
   useEffect(() => {
-    if (typeof seed === 'object') {
-      setSchema(seed)
+    if (!isSchemaRemote) {
       setIsLoadingSchema(false)
       return
     }
 
-    if (typeof seed === 'string' && baseUrl) {
+    if (baseUrl) {
+      const included = includeFieldsKey.split('\n').filter(Boolean)
+      const excluded = excludeFieldsKey.split('\n').filter(Boolean)
       const cleanBase = baseUrl.replace(/\/+$/, '')
       const headers: Record<string, string> = {}
       if (apiKey) headers['X-API-Key'] = apiKey
@@ -131,8 +139,8 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           if (found && Array.isArray(found.branches)) {
             const rawBranches = found.branches.filter((b) => {
               const alias = String(b.alias || '')
-              if (includeFields && includeFields.length > 0 && !includeFields.includes(alias)) return false
-              if (excludeFields && excludeFields.includes(alias)) return false
+              if (included.length > 0 && !included.includes(alias)) return false
+              if (excluded.includes(alias)) return false
               return true
             })
 
@@ -183,7 +191,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
               branches: adaptedBranches,
             }
 
-            setSchema(resolved)
+            setLoadedSchema(resolved)
             try {
               if (typeof window !== 'undefined') {
                 window.sessionStorage?.setItem(`beech_schema_${seedSlug}`, JSON.stringify(resolved))
@@ -198,7 +206,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           setIsLoadingSchema(false)
         })
     }
-  }, [seed, seedSlug, baseUrl, apiKey, includeFields, excludeFields])
+  }, [isSchemaRemote, seedSlug, baseUrl, apiKey, includeFieldsKey, excludeFieldsKey])
 
   const [values, setValues] = useState<TValues>(() => {
     const base = { ...initialValues } as TValues
@@ -211,7 +219,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
 
   const [errors, setErrors] = useState<Record<string, string | undefined>>({})
   const [touched, setTouched] = useState<Record<string, boolean | undefined>>({})
-  const [attachments, setAttachments] = useState<Record<string, { filename: string; mimeType: string; data: string }>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
   const [isDraftRestored, setIsDraftRestored] = useState(false)
@@ -347,34 +354,19 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     }
   }, [honeypotField, honeypotValue])
 
+  // The public add route stores no file and refuses one, so a chosen file is never kept or sent.
   const handleFileChange = useCallback(
     async (field: string, file: File | null) => {
-      if (!file) {
-        setFieldValue(field, null)
-        setAttachments((prev) => {
-          const next = { ...prev }
-          delete next[field]
-          return next
-        })
-        return
-      }
-
-      const branch = schema?.branches.find((b) => b.alias === field)
-      if (branch?.maxSizeMb && file.size > branch.maxSizeMb * 1024 * 1024) {
-        setFieldError(field, translations.fileTooLarge(branch.maxSizeMb))
-        return
-      }
-
-      const { attachment, error } = await fileToAttachment(file)
-      if (error) {
-        setFieldError(field, translations.invalidFileType)
-        return
-      }
-
-      setAttachments((prev) => ({ ...prev, [field]: attachment }))
-      setFieldValue(field, file.name)
+      setValues((prev) => {
+        const next = { ...prev }
+        delete next[field]
+        return next
+      })
+      setFieldError(field, file ? translations.fileUploadNotSupported : undefined)
+      // FormField renders an error only for a touched field.
+      if (file) setFieldTouched(field, true)
     },
-    [schema, translations, setFieldValue, setFieldError]
+    [translations, setFieldError, setFieldTouched]
   )
 
   const validate = useCallback((): boolean => {
@@ -385,7 +377,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
         const val = values[branch.alias]
         if (branch.required) {
           if (val === undefined || val === null || val === '' || (Array.isArray(val) && val.length === 0)) {
-            nextErrors[branch.alias] = translations.requiredField
+            nextErrors[branch.alias] = branch.type === 'file' ? translations.fileUploadNotSupported : translations.requiredField
           }
         }
         if (branch.type === 'email' && typeof val === 'string' && val.trim() !== '') {
@@ -460,11 +452,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           requestBody._timeTrapToken = timeTrapToken
         }
 
-        const attachmentList = Object.values(attachments)
-        if (attachmentList.length > 0) {
-          requestBody.attachments = attachmentList
-        }
-
         const cleanBase = baseUrl.replace(/\/+$/, '')
         const endpoint = `${cleanBase}/api/v1/public/${encodeURIComponent(seedSlug)}/add`
 
@@ -518,7 +505,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
       values,
       isFieldVisible,
       timeTrapToken,
-      attachments,
       baseUrl,
       seedSlug,
       apiKey,
@@ -532,7 +518,6 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
     setValues({ ...initialValues } as TValues)
     setErrors({})
     setTouched({})
-    setAttachments({})
     setServerError(null)
     setIsSuccess(false)
     setHoneypotValue('')

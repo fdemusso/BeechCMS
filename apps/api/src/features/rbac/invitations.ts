@@ -6,7 +6,7 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { GLOBAL_SCOPE, canGrant, hasPermission } from '@beechcms/core'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { sendInvitationEmail, resolveEmailLocale, type EmailLocale } from '../../shared/email'
+import { sendInvitationEmail, resolveEmailLocale, resolveMailTransport, type EmailLocale } from '../../shared/email'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
 import { sha256hex } from '@beechcms/core'
 import { RBAC_ERRORS } from './constants'
@@ -22,11 +22,6 @@ type InvitationStatus = 'pending' | 'accepted' | 'expired'
 function invitationStatus(row: { usedAt: number | null; expiresAt: number }, now: number): InvitationStatus {
   if (row.usedAt !== null) return 'accepted'
   return row.expiresAt <= now ? 'expired' : 'pending'
-}
-
-/** Whether an email provider is configured; email delivery is best-effort, never a precondition. */
-function isEmailConfigured(context: AppContext): boolean {
-  return context.env.EMAIL_PROVIDER === 'smtp' || !!context.env.RESEND_API_KEY
 }
 
 /** Absolute accept-invite URL. Also returned to the caller so it can be copied manually
@@ -48,15 +43,18 @@ function inviteLinkFor(context: AppContext, inviteUrl: string): { inviteUrl: str
  * `executionCtx` fallback that keeps tests working outside a Workers runtime.
  * No-ops when no email provider is configured: the invitation still exists and its
  * link is returned to the caller, so email is a convenience, not a requirement.
+ *
+ * @returns Whether a message was handed over for sending. The answer leaves before the provider replies, so this
+ *   never says that it was delivered.
  */
 function dispatchInvitationEmail(
   context: AppContext,
   args: { to: string; inviteUrl: string; roleName: string; scope: string; locale: EmailLocale },
-): void {
-  if (!isEmailConfigured(context)) return
-
+): boolean {
   const { env } = context
-  const smtpBaseUrl = env.SMTP_HOST ? `http://${env.SMTP_HOST}:${env.SMTP_PORT ?? '8025'}` : undefined
+  const transport = resolveMailTransport(env)
+  if (!transport) return false
+
   const scopeLabel = args.scope === GLOBAL_SCOPE ? 'all content' : args.scope
 
   const send = async () => {
@@ -67,11 +65,8 @@ function dispatchInvitationEmail(
         roleName: args.roleName,
         scopeLabel,
         locale: args.locale,
-        apiKey: env.RESEND_API_KEY ?? '',
-        from: env.EMAIL_FROM,
         isDev: env.ENV !== 'production',
-        provider: env.EMAIL_PROVIDER as 'smtp' | 'resend' | undefined,
-        smtpBaseUrl,
+        ...transport,
       })
     } catch (error) {
       const isTest = env.ENV === 'test' || (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV === 'test'
@@ -84,6 +79,7 @@ function dispatchInvitationEmail(
   } catch {
     void send()
   }
+  return true
 }
 
 /**
@@ -148,7 +144,7 @@ export const createInvitationHandler = async (context: JsonContext<typeof create
 
   const inviteUrl = buildInviteUrl(context, token)
 
-  dispatchInvitationEmail(context, {
+  const emailQueued = dispatchInvitationEmail(context, {
     to: email,
     inviteUrl,
     roleName: role.name,
@@ -157,7 +153,7 @@ export const createInvitationHandler = async (context: JsonContext<typeof create
   })
 
   logActivity(context, { action: 'create', entityType: 'invitation', entityId: id, details: { email, role: role.name, scope } })
-  return context.json({ id, email, roleId, scope, expiresAt, ...inviteLinkFor(context, inviteUrl) }, 201)
+  return context.json({ id, email, roleId, scope, expiresAt, emailQueued, ...inviteLinkFor(context, inviteUrl) }, 201)
 }
 
 /**
@@ -266,7 +262,7 @@ export const regenerateInvitationHandler = async (context: AppContext) => {
 
   const inviteUrl = buildInviteUrl(context, token)
 
-  dispatchInvitationEmail(context, {
+  const emailQueued = dispatchInvitationEmail(context, {
     to: row.email,
     inviteUrl,
     roleName: role.name,
@@ -275,7 +271,7 @@ export const regenerateInvitationHandler = async (context: AppContext) => {
   })
 
   logActivity(context, { action: 'update', entityType: 'invitation', entityId: invitationId, details: { op: 'regenerate', email: row.email, role: role.name, scope: row.scope } })
-  return context.json({ id: invitationId, expiresAt, ...inviteLinkFor(context, inviteUrl) }, 200)
+  return context.json({ id: invitationId, expiresAt, emailQueued, ...inviteLinkFor(context, inviteUrl) }, 200)
 }
 
 /**

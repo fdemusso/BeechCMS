@@ -6,12 +6,12 @@
 
 You build the site. You hand it over. Your client edits their own content for as long as they like, on their own Cloudflare account, with no hosting bill and no maintenance contract.
 
-BeechCMS runs entirely on Cloudflare: Workers for the API, D1 (SQLite at the edge) for the database, R2 for media. For most content sites that fits inside the free tier.
+BeechCMS runs entirely on Cloudflare: a Worker for the API and the Dashboard, D1 (SQLite) for the database, R2 for media and Queues for background jobs. All four are included in Cloudflare's free plan, within [daily and monthly limits](https://developers.cloudflare.com/workers/platform/pricing/). [What is BeechCMS](https://fdemusso.github.io/BeechCMS/start/) describes the parts.
 
-**See it running:** [a construction company's website](https://impresa-edile-web.demusso1617.workers.dev). Its blog, photos and content are all managed through BeechCMS, on the free tier. A read-only guest login for the dashboard is in progress, so you will be able to look around the back office too.
+**See it running:** [a construction company's website](https://impresa-edile-web.demusso1617.workers.dev). Its blog, photos and content are all managed through BeechCMS, on the free tier. A read-only guest login for the Dashboard is in progress.
 
 > [!NOTE]
-> **Solid enough to build on.** On Cloudflare's free plan, 10 visits a second for 10 minutes gave 0 failed requests out of 24,000 (p95 91 ms), and public reads stay clean up to 40 visits a second ([method and limits](../docs/testing.md)). Beech is built for read-heavy sites and is in Beta on the way to 1.0: pin a version and keep a D1 export.
+> **Beta, on the way to 1.0.** Pin a version and keep a [backup](https://fdemusso.github.io/BeechCMS/build/backup-and-restore). In a load test on Cloudflare's free plan, 10 visits a second for 10 minutes gave 0 failed requests out of 24,000 (p95 91 ms). Public reads had no errors up to about 40 visits a second ([method and limits](https://fdemusso.github.io/BeechCMS/testing#load-tests)).
 
 ## Quick start
 
@@ -19,7 +19,7 @@ BeechCMS runs entirely on Cloudflare: Workers for the API, D1 (SQLite at the edg
 npx @beechcms/cms@latest my-app
 ```
 
-The wizard scaffolds the project and installs its dependencies. Add `--yes` to skip the wizard and use the starter template.
+You need Node.js 22.19 or later. The wizard scaffolds the project and installs its dependencies. Add `--yes` to skip the wizard and use the starter template.
 
 Then start it:
 
@@ -28,29 +28,33 @@ cd my-app
 npm run dev
 ```
 
-`npm run dev` applies the database migrations, then serves the API and the dashboard at `http://localhost:8789/admin`, where you create your admin account. Nothing needs to be set up on Cloudflare to run locally, and media uploads work out of the box. From there, the [docs](https://fdemusso.github.io/BeechCMS/start/) take you through configuration and deployment.
+`npm run dev` applies the database migrations, then serves the API and the Dashboard at `http://localhost:8789/admin`, where you create your administrator account. Local development, media uploads included, needs no Cloudflare account.
+
+Next, [build your first project](https://fdemusso.github.io/BeechCMS/start/first-project), connect it to [React, Next.js, Astro or another framework](https://fdemusso.github.io/BeechCMS/start/#where-to-go-next), and [deploy it](https://fdemusso.github.io/BeechCMS/build/deploy).
 
 ## Why Beech
 
 ### Your client pays nothing to keep it running
 
-Cloudflare's free tier covers Workers, D1 and R2 for most content sites. The client gets a dashboard, an API and media uploads, all self-managed. The only account they need is a Cloudflare one.
+The project runs in the client's own Cloudflare account, which is the only account it needs. Two optional features can add a cost: [email](https://fdemusso.github.io/BeechCMS/build/configure-email) goes through a delivery provider, and Cloudflare bills [image resizing](https://fdemusso.github.io/BeechCMS/build/serve-media#resize-with-presets) under its Images pricing.
+
+Editors have [their own guides](https://fdemusso.github.io/BeechCMS/manage/), written without code, that you can hand over with the site.
 
 ### Real SQL tables, not JSON blobs
 
-Most flexible CMSs store content as JSON blobs. BeechCMS compiles every content type into its own dedicated D1 table. You get native B-Tree indexes, REAL and INTEGER columns you can do math on, CHECK constraints for data integrity, and FTS5 full-text search.
+BeechCMS compiles every content type into its own D1 table. Numbers are stored as `REAL` and dates as `INTEGER`, so SQL can compare and sum them, and [full-text search](https://fdemusso.github.io/BeechCMS/features/search) uses SQLite FTS5. The [architecture page](https://fdemusso.github.io/BeechCMS/resources/architecture) describes the data model.
 
-### Declarative Content Modeling: Seeds, Branches & Fruit
+### Declarative content modeling: Seeds, Branches and Fruit
 
-Content types are **seeds**, fields are **branches**, and entries are **fruit**. You can model your content directly in the visual dashboard or declaratively in code via `beech.schema.ts` using the `@beechcms/core/schema` DSL.
+A **Seed** is a content type, a **Branch** is one of its fields, and a **Fruit** is a saved entry. You can [model content in the Dashboard](https://fdemusso.github.io/BeechCMS/build/schema-modeling) or in code, with the `@beechcms/core/schema` DSL.
 
-The manifest is **typed, version-controlled desired state** in Git, while D1 remains the single runtime authority. The Botanical Engine compiles your definitions into deterministic SQL DDL:
+The code version is a [schema manifest](https://fdemusso.github.io/BeechCMS/build/schema-manifest), `beech.schema.ts`: typed, reviewed in Git and applied with the CLI. D1 stays the runtime authority, and no deploy applies the manifest.
 
 ```typescript
 // beech.schema.ts
 import { defineSchema, defineSeed, defineField, defineGroup } from '@beechcms/core/schema'
 
-// Reusable field bundle (macro expanded at author time)
+// Reusable bundle of Branches, expanded at author time
 const seo = defineGroup('seo', [
   defineField.text({ alias: 'meta_title', label: 'Meta title' }),
   defineField.text({ alias: 'meta_description', label: 'Meta description' }),
@@ -93,88 +97,91 @@ export default defineSchema({
           targetSeed: 'authors',
           onDelete: 'SET NULL',
         }),
-        seo, // Splices meta_title and meta_description into this seed
+        seo, // Adds meta_title and meta_description to this Seed
       ],
     }),
   ],
 })
 ```
 
-Reconcile code with the live database in an explicit, safe GitOps loop:
+Compare the manifest with the database, then apply it:
 
 ```bash
-npx beech schema export   # Snapshot live D1 schema to beech.schema.ts
-npx beech schema diff     # Check drift between manifest and database
-npx beech schema plan     # Dry-run and preview SQL DDL changes
-npx beech schema apply    # Safely apply changes (strictly additive migrations)
-npx beech types generate  # Generate end-to-end TypeScript types
-npx beech types check     # CI drift guard: fail if generated types are stale
-npx beech schema audit    # Report stranded relation storage and legacy tag definitions
-npx beech schema migrate  # Migrate pre-0.9 tag/choice seeds to closed-vocabulary tags
+npx beech schema export   # Write the live schema to beech.schema.ts
+npx beech schema diff     # Compare the manifest with the database
+npx beech schema plan     # Preview the changes, write nothing
+npx beech schema apply    # Apply the additive changes
+npx beech types generate  # Generate TypeScript types from the database
+npx beech types check     # Exit with 1 if the generated types are out of date
 ```
 
-> [!NOTE]
-> **Upgrading from 0.8.x?** Run `npx beech schema audit` first, then `npx beech schema migrate` if it reports legacy tag or choice seeds. See the [changelog](../CHANGELOG.md).
+`apply` only adds. It never drops, renames or retypes a Branch. The [CLI reference](https://fdemusso.github.io/BeechCMS/build/cli-workflows) lists every command and flag.
 
-### Type-Safe Querying with the Fluent Client SDK
+### Type-safe queries with the client SDK
 
-Consume your content with the official TypeScript client (`@beechcms/client`). Enjoy automatic type inference, relation subqueries, and eager expansion:
+Read your content with `@beechcms/client`. With the generated types it infers the shape of each entry, and it can filter by a relation or include the related entries in the same request:
 
 ```typescript
-import { createClient } from '@beechcms/client'
+import { createBeechServerClient } from '@beechcms/client/server'
 
-const client = createClient({ baseUrl: 'https://cms.my-client.workers.dev' })
+const beech = createBeechServerClient({
+  baseUrl: 'https://cms.example.com',
+  secretKey: process.env.BEECH_SECRET_KEY!,
+})
 
-// Fluent, type-safe queries with relation expansion
-const posts = await client
+// Published entries, newest first, with the author expanded in the same request
+const { data: posts, error } = await beech
   .collection('posts')
-  .where('status', 'eq', 'published')
-  .include('author')
+  .include(['author'])
   .orderBy('created_at', 'desc')
-  .all()
+  .limit(10)
+  .list()
 ```
 
-### Full-Featured Edge Content Platform
+The [client SDK reference](https://fdemusso.github.io/BeechCMS/reference/client-sdk) covers filters, pagination and writes. Without TypeScript, call the [Public API](https://fdemusso.github.io/BeechCMS/reference/public-api) over HTTP.
 
-- **Flexible Editorial Views:** Switch effortlessly between Table, drag-and-drop Kanban, and Gallery views, and save them as reusable Saved Views with closed-vocabulary tags.
-- **Bulk Import & Export:** Streamed exports and async chunked import jobs from the dashboard.
-- **Media Library:** Folders, search, usage for every file, and private files behind short-lived signed links.
-- **Entry Templates:** Shared starting points for new entries, usable from the dashboard and by agents.
-- **Edge Media Presets:** On-the-fly image transformations through preset URL builders.
-- **Optimistic Concurrency:** `If-Match` guards on content updates and draft publish prevent lost edits.
-- **Field-Level Localization:** Multilingual content per branch without DDL complexity or duplicate tables.
-- **Trash & Soft Delete:** Reversible deletions with automated GDPR retention and cleanup.
-- **Granular RBAC:** Custom roles, permission evaluation, and secure invitation workflows.
-- **Event Automations:** Webhook delivery, cron triggers, and transactional email notifications via Resend and QStash.
-- **AI-Native Control Plane:** Integrated Model Context Protocol (`@beechcms/mcp`) so AI assistants (Cursor, Claude, Antigravity) can safely inspect, plan, and evolve your schema.
+### What editors and developers get
+
+- **[Views](https://fdemusso.github.io/BeechCMS/features/editorial-views):** show the same entries as a table, a kanban board or a gallery, and save each view for the team.
+- **[Drafts](https://fdemusso.github.io/BeechCMS/features/drafts):** prepare changes to a published entry without touching the live version.
+- **[Media library](https://fdemusso.github.io/BeechCMS/manage/media-library):** folders, search and the entries that use each file. [Private files](https://fdemusso.github.io/BeechCMS/build/serve-media#use-private-files) open through short-lived signed links.
+- **[Import and export](https://fdemusso.github.io/BeechCMS/manage/import-and-export):** CSV and NDJSON files, imported in the background.
+- **[Entry templates](https://fdemusso.github.io/BeechCMS/build/entry-templates):** prepared values for new entries, for people and for agents.
+- **[Localization](https://fdemusso.github.io/BeechCMS/features/localization):** translate single fields and keep one entry for all languages.
+- **[Alt text and SEO](https://fdemusso.github.io/BeechCMS/build/seo-and-images):** describe images, mark decorative ones and fill the meta tags of your site.
+- **[Forms](https://fdemusso.github.io/BeechCMS/build/add-forms):** let visitors submit entries, with bot protection and no key in the browser.
+- **[Automations](https://fdemusso.github.io/BeechCMS/build/create-automations):** send an email or a [signed webhook](https://fdemusso.github.io/BeechCMS/build/verify-webhooks), or write an entry, when content changes or on a schedule.
+- **[Roles and permissions](https://fdemusso.github.io/BeechCMS/manage/roles-permissions):** custom roles, assigned per content type, and invitations.
+- **[Field policies](https://fdemusso.github.io/BeechCMS/build/field-policies):** encrypt or hash a value, and keep it out of the Public API.
+- **[Trash](https://fdemusso.github.io/BeechCMS/features/trash):** restore deleted entries until their retention time ends.
+- **[AI assistants](https://fdemusso.github.io/BeechCMS/start/mcp):** Claude Code, Cursor and other MCP clients can inspect the schema, plan additive changes and run scripts with your permissions.
 
 ### A dependency, not a boilerplate
 
-Your project holds configuration and nothing else. The engine, the dashboard and the API live in `@beechcms/api`, and updating is one command: `npx beech update`.
+Your project holds the configuration and [your own hooks](https://fdemusso.github.io/BeechCMS/build/business-rules). The API and the Dashboard come from `@beechcms/api`, so an update is a package update: follow [Upgrade a project](https://fdemusso.github.io/BeechCMS/build/upgrade).
 
 ## Built with
 
-Cloudflare Workers (V8 isolates), Hono v4, D1 (SQLite), R2, React 19 with Vite 8, Tailwind CSS v4 with shadcn/ui, TanStack Query v5, TipTap v3, Zod v4, `jose` JWT with bcryptjs for auth, Turborepo v2 and Vitest v5. Monorepo packages: `@beechcms/core` (Botanical Engine & Schema Manifest DSL), `@beechcms/client` (fluent query builder), `@beechcms/cli`, `@beechcms/mcp`, `@beechcms/forms-react`, `@beechcms/widget-sdk`, `@beechcms/search-client`.
+Cloudflare Workers, Hono v4, D1 (SQLite), R2, Queues, React 19 with Vite 8, Tailwind CSS v4 with shadcn/ui, TanStack Query v5, TipTap v3, Zod v4, `jose` JWT with bcryptjs for auth, Turborepo v2 and Vitest v5. Monorepo packages: `@beechcms/core` (the Botanical Engine and the schema manifest DSL), `@beechcms/client` (fluent query builder), `@beechcms/cli`, `@beechcms/mcp`, `@beechcms/forms-react`, `@beechcms/widget-sdk`, `@beechcms/search-client`.
 
 ## Documentation
 
 Full docs: https://fdemusso.github.io/BeechCMS/
 
-- [Start with BeechCMS](https://fdemusso.github.io/BeechCMS/start/): installation and core concepts.
-- [Your first project](https://fdemusso.github.io/BeechCMS/start/first-project.html): a step-by-step tutorial.
-- [Schema Manifest (`beech.schema.ts`)](https://fdemusso.github.io/BeechCMS/build/schema-manifest.html): declarative schema DSL, seed declaration, and GitOps migrations.
-- [Client SDK](https://fdemusso.github.io/BeechCMS/reference/client-sdk.html): fluent query builder, relation includes, and type safety.
-- [Features](https://fdemusso.github.io/BeechCMS/features/): editorial views, localization, trash, automations, and search.
-- [Reference](https://fdemusso.github.io/BeechCMS/reference/): REST API endpoints, MCP server, and configuration details.
-- [System map](https://github.com/fdemusso/BeechCMS/blob/master/_config/SYSTEM_MAP.md): folder structure, dependencies and codebase rules.
+- [Start](https://fdemusso.github.io/BeechCMS/start/): what BeechCMS is, the first project and the framework guides.
+- [Build](https://fdemusso.github.io/BeechCMS/build/): model content, show it on a site, extend and deploy.
+- [Manage](https://fdemusso.github.io/BeechCMS/manage/): daily work in the Dashboard, for editors and administrators.
+- [How it works](https://fdemusso.github.io/BeechCMS/features/): the reasons behind each feature, and its limits.
+- [Reference](https://fdemusso.github.io/BeechCMS/reference/): APIs, packages, configuration and security.
+- [Contribute](https://fdemusso.github.io/BeechCMS/resources/): repository setup, architecture and [tests](https://fdemusso.github.io/BeechCMS/testing).
 
 ## Security
 
-BeechCMS runs a [Coordinated Vulnerability Disclosure](SECURITY.md) process. Report a vulnerability privately with [Report a vulnerability](https://github.com/fdemusso/BeechCMS/security/advisories/new), never in a public issue. Fixes go into the latest release, and published [advisories](https://github.com/fdemusso/BeechCMS/security/advisories) list the affected versions.
+BeechCMS runs a [Coordinated Vulnerability Disclosure](SECURITY.md) process. Report a vulnerability privately with [Report a vulnerability](https://github.com/fdemusso/BeechCMS/security/advisories/new), never in a public issue. Fixes go into the latest release, and published [advisories](https://github.com/fdemusso/BeechCMS/security/advisories) list the affected versions. Before you go live, read the [threat map](https://fdemusso.github.io/BeechCMS/reference/threat-map).
 
 ## Contributing
 
-Pull requests are welcome and target `devs`: read the [contributing guide](CONTRIBUTING.md) first.
+Pull requests are welcome and target `devs`: read the [contributing guide](CONTRIBUTING.md) first, then [set up the repository](https://fdemusso.github.io/BeechCMS/resources/development).
 
 ## Why I built this
 

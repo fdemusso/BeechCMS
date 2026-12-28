@@ -88,6 +88,20 @@ export class D1AutomationRepository implements IAutomationRepository {
     }
   }
 
+  /**
+   * Seals the clear values found while reading, so a project without a cron trigger protects them too.
+   * A failure never blocks the read: the next one tries again.
+   */
+  private async sealClearHeaders(rows: AutomationRow[]): Promise<void> {
+    if (this.privacyService instanceof UnconfiguredPrivacyService) return
+    const hasClearValue = rows.some((row) => (JSON.parse(row.actions) as AutomationAction[]).some((action) =>
+      action.type === 'webhook' && Object.values(action.headers ?? {}).some((value) => typeof value === 'string')))
+    if (!hasClearValue) return
+    await this.sealStoredHeaders().catch((error) => {
+      console.error('[automations] sealing webhook headers failed; the next read retries', error)
+    })
+  }
+
   async findActive(seedSlug: string, event: AutomationTriggerEvent): Promise<Automation[]> {
     const result = seedSlug === '*'
       ? await this.db
@@ -104,6 +118,7 @@ export class D1AutomationRepository implements IAutomationRepository {
           )
           .bind(seedSlug, event)
           .all<AutomationRow>()
+    await this.sealClearHeaders(result.results ?? [])
     return Promise.all((result.results ?? []).map((row) => this.openHeaders(rowToAutomation(row))))
   }
 
@@ -112,6 +127,7 @@ export class D1AutomationRepository implements IAutomationRepository {
       .prepare(`SELECT * FROM automations WHERE seed_slug = ? ORDER BY created_at DESC`)
       .bind(seedSlug)
       .all<AutomationRow>()
+    await this.sealClearHeaders(result.results ?? [])
     return (result.results ?? []).map(rowToAutomation)
   }
 
@@ -130,12 +146,13 @@ export class D1AutomationRepository implements IAutomationRepository {
       .prepare(
         `INSERT INTO automations
            (id, seed_slug, name, enabled, triggers, trigger_conditions, actions, concealed_access, created_at, updated_at)
-         VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         id,
         input.seed_slug,
         input.name,
+        Number(input.enabled ?? true),
         JSON.stringify(input.triggers),
         input.trigger_conditions ? JSON.stringify(input.trigger_conditions) : null,
         JSON.stringify(await this.sealHeaders(input.actions)),
@@ -155,6 +172,7 @@ export class D1AutomationRepository implements IAutomationRepository {
     const map: Record<string, unknown> = {
       seed_slug: input.seed_slug,
       name: input.name,
+      enabled: input.enabled === undefined ? undefined : Number(input.enabled),
       triggers: input.triggers !== undefined ? JSON.stringify(input.triggers) : undefined,
       trigger_conditions:
         input.trigger_conditions !== undefined

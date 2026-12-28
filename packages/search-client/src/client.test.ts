@@ -241,7 +241,7 @@ describe('SearchClient', () => {
       queryEmbedding[0] = 1;
 
       vi.stubGlobal('fetch', vi.fn(() =>
-        Promise.resolve(jsonResponse({ embedding: queryEmbedding })),
+        Promise.resolve(jsonResponse({ data: queryEmbedding })),
       ));
 
       const results = await client.search('lexical match', 10);
@@ -274,7 +274,7 @@ describe('SearchClient', () => {
       queryEmbedding[0] = 1;
 
       vi.stubGlobal('fetch', vi.fn(() =>
-        Promise.resolve(jsonResponse({ embedding: queryEmbedding })),
+        Promise.resolve(jsonResponse({ data: queryEmbedding })),
       ));
 
       // No lexical match ('xyzzy' is not in any title), and semantic dot product is 0 → filtered
@@ -440,7 +440,7 @@ describe('SearchClient — publishable key', () => {
     const fetchSpy = vi.fn((url: string) => {
       if (url.endsWith('manifest.json')) return Promise.resolve(jsonResponse(makeManifest(1)));
       if (url.endsWith('vectors.bin')) return Promise.resolve(bufferResponse(makeBuffer(1)));
-      return Promise.resolve(jsonResponse({ embedding: Array(DIMS).fill(0) }));
+      return Promise.resolve(jsonResponse({ data: Array(DIMS).fill(0) }));
     });
     vi.stubGlobal('fetch', fetchSpy);
     await client.loadIndex('https://api.example.com/api/v1/public/search/index/posts/manifest.json', 'https://api.example.com/api/v1/public/search/index/posts/vectors.bin');

@@ -94,6 +94,9 @@
         "discard_draft": {
           "sentence": "<user>{{user}}</user> discarded a draft of <target>{{target}}</target>"
         },
+        "export": {
+          "sentence": "<user>{{user}}</user> exported <target>{{target}}</target>"
+        },
         "import": {
           "sentence": "<user>{{user}}</user> imported <target>{{target}}</target>"
         },
@@ -570,7 +573,20 @@
     "image": "Image",
     "insertImage": "Insert image",
     "selectImage": "Select image",
-    "uploadImageDescription": "Upload an image from your computer"
+    "uploadImageDescription": "Upload an image from your computer",
+    "altText": "Alt text",
+    "altTextHint": "Say what the image shows, for people who cannot see it.",
+    "decorativeImage": "Decorative image",
+    "decorativeImageHint": "It adds no information, so screen readers skip it.",
+    "editAltText": "Edit alt text",
+    "imageLink": "Image link",
+    "uploadFromComputer": "Upload from your computer",
+    "continue": "Continue",
+    "insert": "Insert",
+    "viewImage": "View image",
+    "downloadImage": "Download image",
+    "copyImage": "Copy image",
+    "copyImageLink": "Copy image link"
   },
   "settings": {
     "title": "Settings",
@@ -814,6 +830,7 @@
         "purge": "Permanently deleted",
         "publish": "Published",
         "discard_draft": "Draft discarded",
+        "export": "Exported",
         "import": "Imported",
         "revoke": "Revoked",
         "accept": "Accepted",
@@ -894,7 +911,9 @@
         "renamedFrom": "Renamed from {{name}}",
         "wasInUse": "was in use",
         "mediaForced_one": "{{count}} was in use",
-        "mediaForced_other": "{{count}} were in use"
+        "mediaForced_other": "{{count}} were in use",
+        "confidential": "Confidential, unencrypted: {{fields}}",
+        "filtered": "Filtered"
       },
       "sessionsRevoked": "other sessions signed out",
       "scope": {
@@ -1193,6 +1212,7 @@
       "purgeMultiple": "Delete {{count}} \"{{type}}\" entries forever?",
       "purgeWarning": "This cannot be undone. Attached media are deleted and the erasure is recorded permanently, so the entry stays deleted even after a database restore.",
       "purgeConfirm": "Delete forever",
+      "relationInUse": "Other entries still point here: {{references}}. Point them to another record or delete them forever (entries in the Trash count too), then try again.",
       "bulkTrashed_one": "{{count}} entry moved to Trash",
       "bulkTrashed_other": "{{count}} entries moved to Trash",
       "bulkPartialFailure": "{{count}} of {{total}} entries could not be moved to the Trash. Confirm to retry them."
@@ -1663,6 +1683,8 @@
       "none": "The draft matches the current version."
     },
     "conflict": "The entry changed after this draft was created, so it cannot be published. Compare the two, then discard the draft to start from the current version.",
+    "incomplete_one": "{{count}} required field is empty. Open the draft to complete it.",
+    "incomplete_other": "{{count}} required fields are empty. Open the draft to complete them.",
     "missingPermission": "Missing permission: {{permission}}"
   },
   "media": {
@@ -2917,6 +2939,7 @@
       "regenerate": "Regenerate",
       "revoke": "Revoke",
       "emailSent": "Invitation emailed",
+      "emailNotConfigured": "Invitation ready. Email is not set up: copy the invite link and send it yourself.",
       "revokeWarning": "This invitation link will stop working.",
       "copyLink": "Copy invite link",
       "linkCopied": "Invite link copied",
@@ -3013,6 +3036,10 @@
       "title": "Export {{label}}",
       "scopeAll": "Every entry is exported.",
       "scopeFiltered": "Only the entries matching the current search and filters are exported.",
+      "confidential": {
+        "label": "Include confidential fields",
+        "hint": "Their values are written unencrypted, under names starting with “confidential:”. Protect the file like the data itself."
+      },
       "safe": {
         "label": "Protect spreadsheets from formulas",
         "hint": "Cells starting like a formula get a leading apostrophe. Do not import this file back."
@@ -3043,7 +3070,8 @@
         "empty": "No rows found in this file.",
         "ignored": "Ignored, not a field of this content type: {{columns}}",
         "invalidRows_one": "{{count}} line is not a valid JSON object.",
-        "invalidRows_other": "{{count}} lines are not valid JSON objects."
+        "invalidRows_other": "{{count}} lines are not valid JSON objects.",
+        "refused": "The import refuses “confidential:{{field}}”: the prefix is only accepted on a protected field, and never next to the same field without it."
       }
     },
     "job": {

@@ -23,6 +23,20 @@ export function isCompositeBranch(branch: Pick<Branch, 'type'>): boolean {
 }
 
 /**
+ * True for a non-empty object none of whose keys is a declared sub-field, such as a misspelt or renamed one.
+ * {@link isGroupValueEmpty} reads it as empty, so a write has to refuse it first.
+ *
+ * @param value - The raw group value.
+ * @param fields - The group's declared sub-fields.
+ * @returns True when the value holds unrecognised keys only.
+ */
+export function hasOnlyUnknownKeys(value: unknown, fields: readonly Branch[]): boolean {
+  if (!isPlainObject(value)) return false
+  const keys = Object.keys(value)
+  return keys.length > 0 && !fields.some((sub) => keys.includes(sub.alias))
+}
+
+/**
  * True when a `group` value carries nothing: null, undefined, '' or a plain object whose every DECLARED sub-field
  * is effectively empty. A boolean sub-field counts as empty when it is `false`, so a form left blank with a
  * switched-off toggle does not make an optional group "present". A localized sub-field holding a locale

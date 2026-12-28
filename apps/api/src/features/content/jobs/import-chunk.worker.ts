@@ -15,8 +15,13 @@ import {
   resolveClassification,
   resolveLocalizedFields,
   slugify,
+  deriveEntrySlug,
+  findConfidentialKeyProblem,
+  stripConfidentialPrefix,
   toImportPayload,
+  typeCsvRecord,
   validateAndSanitizeSeedPayload,
+  type ConfidentialKeyProblem,
   type JobContext,
   type JobHandler,
   type JobRegistry,
@@ -84,7 +89,7 @@ function toStream(body: NonNullable<Awaited<ReturnType<JobContext['bucket']['get
   return body instanceof ReadableStream ? body : new Blob([body]).stream()
 }
 
-/** Terminates a job before the row loop ever ran (missing seed, object, or unsupported branch). */
+/** Terminates a job that cannot process its rows: missing seed, key or object, or a header it cannot take. */
 async function failBeforeLoop(
   context: JobContext,
   jobSeed: Seed,
@@ -142,19 +147,14 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
   // across a closure boundary — only a variable's declared type.
   const targetSeed: Seed = targetSeedRecord
 
-  // A JobContext carries no privacyService (queue.interface.ts), so a branch requiring
-  // encryption or hashing cannot be written correctly from here — refuse up front rather
-  // than silently writing plaintext into a column the schema says must be protected.
-  const unsupportedBranch = targetSeed.branches.find((branch) => {
-    const storage = resolveClassification(branch).storage
-    return storage === 'encrypt' || storage === 'hash'
-  })
-  if (unsupportedBranch) {
+  // Without the key every row would fail on write; say so once instead.
+  const protectedBranch = targetSeed.branches.find((branch) => resolveClassification(branch).storage !== 'plain')
+  if (protectedBranch && !context.env['PRIVACY_MASTER_KEY']) {
     await failBeforeLoop(context, jobSeed, job, {
       row: 0,
-      code: 'privacy_policy_unsupported',
-      field: unsupportedBranch.alias,
-      message: `Branch "${unsupportedBranch.alias}" requires a privacy service bulk import cannot provide`,
+      code: 'privacy_not_configured',
+      field: protectedBranch.alias,
+      message: 'PRIVACY_MASTER_KEY is not configured: protected fields cannot be imported',
     })
     return
   }
@@ -198,8 +198,17 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
       return
     }
 
+    const keyProblem = findConfidentialKeyProblem(targetSeed, Object.keys(parseResult.record))
+    if (keyProblem) {
+      newErrors.push({ row: rowNumber, ...keyProblem })
+      failed++
+      return
+    }
+
     try {
-      const { slug: rawSlug, status, data } = toImportPayload(parseResult.record)
+      const named = stripConfidentialPrefix(parseResult.record)
+      const record = job.format === 'csv' ? typeCsvRecord(targetSeed, named) : named
+      const { slug: rawSlug, status, data } = toImportPayload(record)
       const validation = validateAndSanitizeSeedPayload(targetSeed, data, {
         operation: 'create',
         allowNull: false,
@@ -225,12 +234,11 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
 
       const localizedData = mergeLocalizedFields(targetSeed, null, validation.data, localeConfig)
       const displayData = resolveLocalizedFields(targetSeed, localizedData, localeConfig)
-      const displayName = displayData[targetSeed.displayNameAlias]
 
       const id = context.idGenerator.uuid()
       const entrySlug = rawSlug
         ? slugify(rawSlug)
-        : slugify(displayName != null ? String(displayName) : await fallbackSlugSeed(job.id, rowNumber))
+        : deriveEntrySlug(targetSeed, displayData) || slugify(await fallbackSlugSeed(job.id, rowNumber))
 
       // toImportPayload already drops id/created_at/updated_at/deleted_at (brief §2), so this
       // is always an insert — never an overwrite of an existing entry.
@@ -308,10 +316,13 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
   } else {
     const csvReader = new CsvRowReader()
     let columns: string[] | null = null
+    const header: { problem: ConfidentialKeyProblem | null } = { problem: null }
     const handleRow = async (cells: string[]): Promise<boolean> => {
       if (columns === null) {
         columns = cells
-        return false
+        header.problem = findConfidentialKeyProblem(targetSeed, cells)
+        // A header the schema cannot take refuses the whole file: stop before its first row.
+        return header.problem !== null
       }
       seen++
       if (seen > job.rowOffset) {
@@ -331,6 +342,10 @@ export const contentImportChunkJob: JobHandler<ImportChunkPayload> = async (payl
         newErrors.push({ row: seen + 1, code: 'unterminated_quote', message: 'File is truncated inside a quoted field' })
       },
     ))
+    if (header.problem) {
+      await failBeforeLoop(context, jobSeed, job, { row: 0, ...header.problem })
+      return
+    }
   }
 
   const nextState = reachedEof ? 'completed' : 'processing'

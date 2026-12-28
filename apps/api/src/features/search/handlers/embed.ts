@@ -27,7 +27,7 @@ import {
   EMBED_RATE_LIMITER_KEY,
 } from '../constants'
 import { normaliseEmbeddingResponse } from '../utils/embedding-response'
-import type { EmbedResponse } from '../types'
+import type { EmbedResponse } from '@beechcms/search-client'
 
 /**
  * Handles `GET /api/v1/public/search/embed?q=…`.

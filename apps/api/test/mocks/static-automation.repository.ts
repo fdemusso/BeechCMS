@@ -36,7 +36,7 @@ export class StaticAutomationRepository implements IAutomationRepository {
       id,
       seed_slug: input.seed_slug,
       name: input.name,
-      enabled: true,
+      enabled: input.enabled ?? true,
       triggers: input.triggers,
       trigger_conditions: input.trigger_conditions ?? null,
       actions: input.actions,
@@ -55,6 +55,7 @@ export class StaticAutomationRepository implements IAutomationRepository {
     
     if (input.seed_slug !== undefined) current.seed_slug = input.seed_slug
     if (input.name !== undefined) current.name = input.name
+    if (input.enabled !== undefined) current.enabled = input.enabled
     if (input.triggers !== undefined) current.triggers = input.triggers
     if (input.trigger_conditions !== undefined) current.trigger_conditions = input.trigger_conditions
     if (input.actions !== undefined) current.actions = input.actions

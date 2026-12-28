@@ -75,6 +75,7 @@ function writeConfig(id, domain) {
       BEECH_SECRET_KEY: 'beech_sk_dev',
       BEECH_PUBLISHABLE_KEY: 'beech_pk_dev',
       PUBLIC_TIME_TRAP_SECRET: 'perf-time-trap-secret',
+      MFA_ENCRYPTION_KEY: '0123456789abcdef'.repeat(4),
       PUBLIC_PUBLISHED_ONLY: 'true',
       CORS_ORIGINS: 'https://beech-perf.invalid',
       APP_URL: 'https://beech-perf.invalid',

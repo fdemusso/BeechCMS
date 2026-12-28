@@ -1,31 +1,30 @@
 ---
-title: Threat Map
+title: Threat map
 description: Every way into a BeechCMS deployment, what the code does about each one, the gaps still open, and what the operator must do before launch.
+type: reference
 ---
 
-# Threat Map
+# Threat map
 
-This page lists every surface through which a request can reach a BeechCMS Worker, with a risk rating, the defenses the code actually applies, and what is left to the operator. It was written by reading `apps/api/src` (the route tree in `factory.ts` and `routes.ts`, the middleware, and each public handler) and it is **not a penetration test**. The order for a real deployment is: this map, then an authorised pen test, then launch, then the first real users.
+The surfaces through which a request can reach a BeechCMS Worker, with a risk rating, the defenses in the code and what is left to the operator. It comes from reading `apps/api/src` and is not a penetration test. For a real deployment, have an authorized penetration test done before launch.
 
 Ratings combine how reachable a surface is (anonymous, keyed, authenticated) with what a successful attack would expose:
 
 | Rating | Meaning |
 | :--- | :--- |
-| **High** | Reachable without credentials, or a success exposes the whole instance or its personal data |
-| **Medium** | Needs a credential or a narrow precondition, or a success is limited to one area |
-| **Low** | Hard to reach, or a success has little impact |
+| High | Reachable without credentials, or a success exposes the whole instance or its personal data |
+| Medium | Needs a credential or a narrow precondition, or a success is limited to one area |
+| Low | Hard to reach, or a success has little impact |
 
-For the mechanics behind the defenses quoted here, see [Security Stack](/reference/security-stack), [Roles & Permissions](/manage/roles-permissions) and [Confidential Data](/features/confidential-data).
+For the mechanics behind the defenses quoted here, see [Security stack](/reference/security-stack), [Roles and permissions](/manage/roles-permissions) and [Confidential data](/features/confidential-data).
 
----
-
-## The Request Pipeline
+## The request pipeline
 
 Every request crosses the same global middleware before it reaches a router (`apps/api/src/factory.ts`):
 
 1. Repository, seed registry, storage, queue, auth providers, rate limiters and observability are injected.
-2. **CORS**: only origins in `CORS_ORIGINS` and same-origin requests get CORS headers (any `localhost` origin too, outside `ENV=production`). Credentials are allowed, methods and headers are listed explicitly.
-3. **Security headers** on every non-`/admin` response: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` and `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`.
+2. CORS: only origins in `CORS_ORIGINS` and same-origin requests get CORS headers (any `localhost` origin too, outside `ENV=production`). Credentials are allowed, methods and headers are listed explicitly.
+3. Security headers on every non-`/admin` response: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` and `Content-Security-Policy: default-src 'self'; frame-ancestors 'none'`.
 
 From there a request takes one of these paths:
 
@@ -40,32 +39,30 @@ From there a request takes one of these paths:
 | `/api/*` | JWT or OAuth token, OAuth scope gate, RBAC, agent intent gate | [Protected API](#_8-protected-cms-api), [Uploads](#_10-dashboard-uploads) |
 | `/admin/*` | None (static SPA) | [Dashboard](#_14-dashboard-spa) |
 
----
-
 ## Surfaces
 
 ### 1. Login and session
 
-`POST /auth/login`, `POST /auth/mfa/verify`, `POST /auth/refresh`, `POST /auth/logout` (`apps/api/src/auth/auth.app.ts`). Anonymous. **Rating: High.**
+`POST /auth/login`, `POST /auth/mfa/verify`, `POST /auth/refresh`, `POST /auth/logout` (`apps/api/src/auth/auth.app.ts`). Anonymous. Rating: High.
 
 | Threat | Defense in code |
 | :--- | :--- |
 | Password guessing | Dual-key token bucket before any database read: per IP (10, refill 1 every 5 s) and per account (5, refill 1 every 10 s). Malformed bodies still charge the IP bucket. Behind it, a durable window of 10 checks per account per 15 minutes in D1, shared by every Worker instance ([details](/reference/security-stack#password-attempt-window)). |
 | Account enumeration | Same `401 Invalid credentials` for unknown user, wrong password and inactive account; bcrypt runs against `DUMMY_PASSWORD_HASH` when the user does not exist, so timing matches. |
 | Second-factor guessing | Separate stricter IP and account buckets, plus a durable window of 5 checks per account per 15 minutes stored in D1 (`user_mfa`), shared by every Worker instance. Each refusal is the same generic `401`. |
-| Token theft | Access JWT lives 15 minutes, in memory only. Refresh token is opaque, stored as SHA-256, sent as an `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/auth`. |
+| Token theft | Access JWT lives 15 minutes, in memory only. Refresh token is opaque, stored as SHA-256, sent as an `HttpOnly`, `SameSite=Strict` cookie scoped to `/auth`, `Secure` on HTTPS requests. |
 | Refresh token replay | Single-use rotation: the new token is written first, the old one revoked atomically; a second use of a revoked token revokes the new one and answers `401`. |
 | Forged JWT | `HS256` locked, `typ: JWT` enforced. In `ENV=production` the development `JWT_SECRET` value is refused at startup (`auth-providers.middleware.ts`). |
 | Stale authority | The JWT names the account only; permissions are read from the database on every request, so a role change or a deactivation applies at once. |
 
-**Open gaps**
+Open gaps:
 
-- **Per-instance limiters.** Only the IP login bucket can be backed by the Cloudflare `LOGIN_RATE_LIMITER` binding. The other buckets are in memory per Worker isolate (`middleware/rate-limit.middleware.ts`), so a distributed guesser gets more than their nominal budget. The bounds that hold everywhere are the durable per-account windows: 10 password checks and 5 code checks per 15 minutes. Configure the `LOGIN_RATE_LIMITER` binding in production.
-- **No password strength rule** beyond 8 to 128 characters and 72 UTF-8 bytes. Encourage operators to turn on [two-factor authentication](/manage/two-factor-authentication) for every account with `manage_users` or `manage_seeds`.
+- Per-instance limiters. Of these, only the IP login and token refresh buckets can be backed by a Cloudflare binding (`LOGIN_RATE_LIMITER`, `REFRESH_RATE_LIMITER`). The other buckets are in memory per Worker isolate (`middleware/rate-limit.middleware.ts`), so a distributed guesser gets more than their nominal budget. The bounds that hold everywhere are the durable per-account windows: 10 password checks and 5 code checks per 15 minutes. Configure the `LOGIN_RATE_LIMITER` binding in production.
+- No password strength rule beyond 8 to 128 characters and 72 UTF-8 bytes. Encourage operators to turn on [two-factor authentication](/manage/two-factor-authentication) for every account with `manage_users` or `manage_seeds`.
 
 ### 2. First-run setup
 
-`GET /auth/setup`, `POST /auth/setup` (`features/setup/index.ts`). Anonymous until the first account exists. **Rating: High until setup is done, then Low.**
+`GET /auth/setup`, `POST /auth/setup` (`features/setup/index.ts`). Anonymous until the first account exists. Rating: High until setup is done, then Low.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -74,11 +71,11 @@ From there a request takes one of these paths:
 | Flooding the endpoint | Per-IP `setup` limiter (5, refill 1 every 10 s), checked before anything else; can be backed by `SETUP_RATE_LIMITER`. |
 | Information leak | Once an admin exists, `GET /auth/setup` answers only `{ needsSetup: false }`, without the environment flags. |
 
-**Operator action.** Deploy with `ENV=production`: with `ENV=development` no token is asked, and whoever reaches the URL first becomes Super Admin. Treat the token as a password until setup is done; afterwards it is useless and the secret can be deleted.
+Operator action. Deploy with `ENV=production`: with `ENV=development` no token is asked, and whoever reaches the URL first becomes Super Admin. Treat the token as a password until setup is done; afterwards it is useless and the secret can be deleted.
 
 ### 3. Password reset
 
-`POST /auth/forgot-password`, `POST /auth/reset-password` (`features/password-reset/`). Anonymous. **Rating: Medium.**
+`POST /auth/forgot-password`, `POST /auth/reset-password` (`features/password-reset/`). Anonymous. Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -87,21 +84,21 @@ From there a request takes one of these paths:
 | Token guessing or reuse | Random UUID token, stored as SHA-256, 30-minute lifetime, single use; issuing a new one invalidates the pending ones. |
 | Planting a password on a disabled account | Deactivated accounts get the same `200` and no token. |
 
-**Operator action.** Set `APP_URL`. Without it the reset link is built from the request origin.
+Operator action. Set `APP_URL`. Without it the reset link is built from the request origin.
 
 ### 4. Invitation redeem
 
-`GET /auth/invitations/:token`, `POST /auth/invitations/accept` (`features/rbac/invitations.public.ts`). Anonymous with a token. **Rating: Medium.**
+`GET /auth/invitations/:token`, `POST /auth/invitations/accept` (`features/rbac/invitations.public.ts`). Anonymous with a token. Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
 | Token guessing | Token stored as SHA-256 with an expiry; per-IP `acceptInvitation` limiter (in-memory per isolate). |
-| Privilege escalation through a stale invitation | At redeem time the issuer must still be active and still hold `manage_users` on the scope **and** be able to grant every permission of the role; otherwise `409`. |
+| Privilege escalation through a stale invitation | At redeem time the issuer must still be active and still hold `manage_users` on the scope and be able to grant every permission of the role; otherwise `409`. |
 | Partial writes | Account, assignment and invitation consumption are one atomic write. |
 
 ### 5. OAuth authorization server
 
-`GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`, plus the consent APIs behind the admin JWT (`features/oauth/`). Used by `@beechcms/mcp` and the CLI. **Rating: Medium.**
+`GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`, plus the consent APIs behind the admin JWT (`features/oauth/`). Used by `@beechcms/mcp` and the CLI. Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -110,11 +107,11 @@ From there a request takes one of these paths:
 | Token reaching sensitive operations | `oauthScopeMiddleware` is fail-closed: an operation missing from `OPERATION_CATALOG`, or marked excluded (password, sessions, profile, secret rotation, user creation), is refused whatever the token holds. |
 | Agent mistakes and prompt injection | The agent intent gate turns destructive requests (and publishing in production) into a pending intent a human approves in the dashboard. Intents expire after 10 minutes. |
 
-**Residual risk.** The MCP grant is cached in `~/.beechcms/mcp-tokens.json` with a 30-day refresh token. Anything running as the same OS user can read it. The intent gate guards against mistakes, not against a hostile process on the developer's machine. Revoke unused clients under **Settings → Connected apps**. The `oauthToken` limiters are in-memory per isolate.
+Residual risk. The MCP grant is cached in `~/.beechcms/mcp-tokens.json` with a 30-day refresh token. Anything running as the same OS user can read it. The intent gate guards against mistakes, not against a hostile process on the developer's machine. Revoke unused clients under **Settings → Connected apps**. The `oauthToken` limiters are in-memory per isolate.
 
 ### 6. Public API: reads and keyed writes
 
-`GET /api/v1/public/:seed`, `PUT|PATCH /api/v1/public/:seed/edit/:id`, public search (`public/`). **Rating: Medium.**
+`GET /api/v1/public/:seed`, `PUT|PATCH /api/v1/public/:seed/edit/:id`, public search (`public/`). Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -123,32 +120,32 @@ From there a request takes one of these paths:
 | Scraping and abuse | Per-IP, per-seed token buckets: reads 60 (refill 1/s), writes 10 (refill 1 every 5 s); can be backed by `PUBLIC_READ_RATE_LIMITER` and `PUBLIC_WRITE_RATE_LIMITER` (these fail open). |
 | Injection | Every D1 query is a prepared statement; payloads go through `sanitizePublicPayload`, which validates each field against its branch type. |
 
-**Operator action.** The publishable key is meant to be embedded in a browser, so treat every seed with `allowPublicRead` as world-readable. Keep the secret key server-side only.
+Operator action. The publishable key is meant to be embedded in a browser, so treat every seed with `allowPublicRead` as world-readable. Keep the secret key server-side only.
 
 ### 7. Public form submissions
 
-`POST /api/v1/public/:seed/add`, `GET /api/v1/public/timetrap/token`, `GET /api/v1/public/:seed/schema` (`public/handlers/public-add.ts`). Anonymous by design. **Rating: High.**
+`POST /api/v1/public/:seed/add`, `GET /api/v1/public/timetrap/token`, `GET /api/v1/public/:seed/schema` (`public/handlers/public-add.ts`). Anonymous by design. Rating: High.
 
 | Threat | Defense in code |
 | :--- | :--- |
 | Bot spam | Honeypot decoy fields (a hit is logged as `security_alert`), a signed single-use Time-Trap token (at least 1.5 s, at most 1 h old, claimed atomically), and the public write limiter. |
 | Publishing through a form | Anonymous submissions land as `draft` unless the seed sets `defaultPublicStatus`; the client's `status` is ignored without the secret key. |
 | Writing protected fields | `internal`, `restricted` and `public: false` fields are refused with `422`. |
-| Disguised files | Every attachment's leading bytes must match its declared MIME type (`verifyMagicBytes`). |
+| Linking to private entries | An anonymous `relation` id must name a published entry of a Seed with `allowPublicRead`; any other answers as an unknown id. |
+| File content | The route stores no file: `attachments` and inline files in a `file` Branch are refused with `400`. |
 | Duplicate submissions | Optional `Idempotency-Key` with a request fingerprint; a reused key with a different payload is `409`. |
 
-**Open gaps**
+Open gaps:
 
-- **The origin check is advisory.** `ALLOWED_ORIGINS` is enforced only when the request carries `Origin` or `Referer`; a script that sends neither passes. The real defenses are the Time-Trap, the honeypot and the rate limit, and a scripted bot can fetch a Time-Trap token and wait 1.5 seconds. For forms that attract spam, put [Turnstile](https://developers.cloudflare.com/turnstile/) or a WAF rule in front.
-- **Antivirus scanning is not a quarantine.** When `VIRUSTOTAL_API_KEY` is set, the hash of each attachment is looked up *after* the entry is saved, in the background. A result that is infected or could not be verified only raises a notification; the entry and its file stay. A file VirusTotal does not know gets no verdict. See [Malware check](/features/forms#malware-check) and [Data Handling](/manage/data-handling#third-parties-that-receive-data).
+- The origin check is advisory. `ALLOWED_ORIGINS` is enforced only when the request carries `Origin` or `Referer`; a script that sends neither passes. The real defenses are the Time-Trap, the honeypot and the rate limit, and a scripted bot can fetch a Time-Trap token and wait 1.5 seconds. For forms that attract spam, put [Turnstile](https://developers.cloudflare.com/turnstile/) or a WAF rule in front.
 
 ### 8. Protected CMS API
 
-Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema, settings, RBAC, automations, search, stats, widgets, media library). **Rating: Medium** (needs a valid account).
+Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema, settings, RBAC, automations, search, stats, widgets, media library). Rating: Medium (needs a valid account).
 
 | Threat | Defense in code |
 | :--- | :--- |
-| Missing or forged credential | `authMiddleware` accepts the admin JWT or an OAuth access token; anything else is `401`. |
+| Missing or forged credential | `authMiddleware` accepts the admin JWT or an OAuth access token; anything else is `401`. `/api/search` accepts only the Dashboard JWT. |
 | Doing more than the role allows | `permissionMiddleware` is fail-closed: every route names a permission and a scope, resolved from the account's assignments on each request. Deactivated accounts are refused `403 account_disabled` even with an unexpired JWT. |
 | Escalation through role editing | A role can never be authored or granted beyond the author's own authority; the last global administrator cannot be removed. |
 | Leaking confidential fields through aggregates | Widgets and stats only aggregate, filter, sort or group on columns the actor could read raw (`features/widget/widget-access.ts`); encrypted columns cannot be grouped. |
@@ -157,7 +154,7 @@ Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema
 
 ### 9. Media serving
 
-`GET /api/media/:key` (`features/upload/index.ts`, `serveMediaHandler`). **Anonymous. Rating: Medium.**
+`GET /api/media/:key` (`features/upload/index.ts`, `serveMediaHandler`). Anonymous. Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -165,16 +162,16 @@ Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema
 | Serving unconfirmed or rejected uploads | `media_objects` is the allowlist: an object with no row answers `404` before any R2 read. |
 | Reading a private file | A file is public only while a public field of a published entry references it. Every other file answers `404` without a valid HMAC grant (`kid`, `exp`, `sig`), minted only by the authenticated API. See [Who can read a file](/features/media-engine#who-can-read-a-file). |
 | Cached copies of a file that was deleted or made private | With `CF_ZONE_ID` and `CF_API_TOKEN` set, the file and its variants are purged from Cloudflare through a durable queue with retries. |
-| Stored XSS through uploads | SVG, `text/*`, XML, XHTML and JavaScript are forced to `application/octet-stream` with `Content-Disposition: attachment`; every response carries `Content-Security-Policy: default-src 'none'; sandbox` and `nosniff`. |
+| Stored XSS through uploads | SVG, `text/*`, XML, XHTML and JavaScript are forced to `application/octet-stream` with `Content-Disposition: attachment`; responses carry `nosniff`. |
 
-**Open gaps**
+Open gaps:
 
-- **A grant is a bearer link.** Whoever holds the signed URL of a private file can open it until it expires: 15 to 30 minutes from the API, 24 hours in a webhook or an email.
-- **Some copies outlive a deletion.** The automatic purge needs `CF_ZONE_ID` and `CF_API_TOKEN` and reaches Cloudflare only. Copies in browsers and in other CDNs stay for up to a year. Files left by older releases need the [one-time sweep](/features/media-engine#sweeping-files-with-no-record).
+- A grant is a bearer link. Whoever holds the signed URL of a private file can open it until it expires: 15 to 30 minutes from the API, 24 hours in a webhook or an email.
+- Some copies outlive a deletion. The automatic purge needs `CF_ZONE_ID` and `CF_API_TOKEN` and reaches Cloudflare only. Copies in browsers and in other CDNs stay for up to a year. Files left by older releases need the [one-time sweep](/features/media-engine#sweeping-files-with-no-record).
 
 ### 10. Dashboard uploads
 
-`POST /api/upload/presign`, `POST /api/upload/confirm`, `GET /api/upload/download-url/:key`, `DELETE /api/upload/:key`, the media library routes. Authenticated with `media:*` permissions. **Rating: Medium.**
+`POST /api/upload/presign`, `POST /api/upload/confirm`, `GET /api/upload/download-url/:key`, `DELETE /api/upload/:key`, the media library routes. Authenticated with `media:*` permissions. Rating: Medium.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -184,17 +181,17 @@ Every route under `/api/*` in `routes.ts` (content, drafts, trash, seeds, schema
 | Worker parsing bytes | The proxied `POST /api/upload` is refused in production; the Worker only signs. |
 | Deleting a file still in use | Deletion goes through one checked path that refuses files referenced by content unless the caller acknowledges it. |
 
-**Open gap.** Dashboard uploads are **not** scanned for malware; only public form attachments go to the antivirus provider. Text formats (CSV, plain text) have no signature to check.
+Open gap. Dashboard uploads are not scanned for malware. Text formats (CSV, plain text) have no signature to check.
 
 ### 11. Inbound webhooks
 
-`POST /api/webhooks/qstash` (`features/webhooks/`). Anonymous with a signature. **Rating: Low.**
+`POST /api/webhooks/qstash` (`features/webhooks/`). Anonymous with a signature. Rating: Low.
 
 The Upstash signature is verified against the current and next signing keys before the body is parsed; the payload is validated with `createNotificationSchema` and deduplicated on `Upstash-Message-Id`. Without both signing keys the route answers `500` and does nothing. The only effect of a valid call is an in-app notification.
 
 ### 12. Outbound webhooks and automations
 
-Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with `manage_automations`. **Rating: Low.**
+Automation `webhook` actions (`features/automations/executors/webhook.executor.ts`). Authored by accounts with `manage_automations`. Rating: Low.
 
 | Threat | Defense in code |
 | :--- | :--- |
@@ -204,23 +201,21 @@ Automation `webhook` actions (`features/automations/executors/webhook.executor.t
 | Header credentials read back | Header values are encrypted at rest and never returned; a stored value is kept only for the same URL. |
 | Template injection into the body | Interpolated values are JSON-escaped. |
 
-**Residual risk.** The host check works on the hostname, not on the resolved address, so a public name that resolves to a private address is not caught. On Cloudflare Workers private networks are not reachable by default, which limits the impact. Set `WEBHOOK_SECRET` in production.
+Residual risk. The host check works on the hostname, not on the resolved address, so a public name that resolves to a private address is not caught. On Cloudflare Workers private networks are not reachable by default, which limits the impact. Set `WEBHOOK_SECRET` in production.
 
 ### 13. Developer custom routes
 
-`/api/custom/public/*` and `/api/custom/*` (`BeechConfig.customRoutes`). **Rating: depends on the code a developer writes.**
+`/api/custom/public/*` and `/api/custom/*` (`BeechConfig.customRoutes`). Rating: depends on the code a developer writes.
 
-The protected router gets the admin JWT and active-account check, but **not** RBAC, the OAuth scope gate or the intent gate. The public router gets nothing. Rate limits, input validation and authorization in custom routes are the developer's job.
+The protected router gets the admin JWT and active-account check, but not RBAC, the OAuth scope gate or the intent gate. The public router gets nothing. Rate limits, input validation and authorization in custom routes are the developer's job.
 
 ### 14. Dashboard SPA
 
-`/admin/*`, served from Workers Assets. **Rating: Medium.**
+`/admin/*`, served from Workers Assets. Rating: Medium.
 
-The SPA sets its own headers: `X-Frame-Options: DENY`, `nosniff`, a referrer policy and a CSP. The CSP allows `script-src 'self' 'unsafe-inline'` and `connect-src`/`img-src` to any `http:` and `https:` origin, so it does **not** stop an injected inline script. Defense against stored XSS rests on React's escaping and on `sanitizeHtml` for rich text. Tightening the CSP (nonces or hashes, an explicit `connect-src`) is an open hardening item.
+The SPA sets its own headers: `X-Frame-Options: DENY`, `nosniff`, a referrer policy and a CSP. The CSP allows `script-src 'self' 'unsafe-inline'` and `connect-src`/`img-src` to any `http:` and `https:` origin, so it does not stop an injected inline script. Defense against stored XSS rests on React's escaping. Tightening the CSP (nonces or hashes, an explicit `connect-src`) is an open hardening item.
 
----
-
-## Open Findings
+## Open findings
 
 The gaps above, in one list. None is a known exploited vulnerability; each is a place where the protection is weaker than a reader might assume.
 
@@ -228,16 +223,14 @@ The gaps above, in one list. None is a known exploited vulnerability; each is a 
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | Copies of deleted media can stay in browsers and in CDNs other than Cloudflare for up to a year | [Media serving](#_9-media-serving) | Low | Accept as residual; keep files that must be revocable private |
 | 2 | The IP buckets for login and second factor, and the OAuth token and invitation limiters, are per isolate; only the per-account password and code windows hold everywhere | [Login](#_1-login-and-session) | Low | Configure `LOGIN_RATE_LIMITER`; accept the rest as residual |
-| 3 | Antivirus is a hash lookup that runs after save and does not quarantine; dashboard uploads are not scanned ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Forms](#_7-public-form-submissions), [Uploads](#_10-dashboard-uploads) | High | Scan before the entry is visible, or mark it quarantined until clean |
+| 3 | Uploaded files are not scanned for malware ([#628](https://github.com/fdemusso/BeechCMS/issues/628)) | [Uploads](#_10-dashboard-uploads) | High | Scan before the file is served, or mark it quarantined until clean |
 | 4 | Dashboard CSP allows inline scripts | [Dashboard](#_14-dashboard-spa) | Medium | Nonce-based CSP, explicit `connect-src` |
 | 5 | Form origin check passes requests without `Origin`/`Referer` | [Forms](#_7-public-form-submissions) | Low | Document as advisory; offer Turnstile |
 | 6 | Webhook host check is name-based | [Outbound webhooks](#_12-outbound-webhooks-and-automations) | Low | Accept as residual on Workers |
 
----
+## Before launch
 
-## Before Launch
-
-Operator checklist, in addition to [Environments](/manage/environments):
+Operator checklist, in addition to [Environments](/manage/environments). Variables are described in [Configuration](/reference/configuration).
 
 - [ ] Setup completed by the operator (it needs the `SETUP_TOKEN` secret)
 - [ ] `ENV=production`, and generated values for `JWT_SECRET`, `BEECH_SECRET_KEY`, `PRIVACY_MASTER_KEY`, `MFA_ENCRYPTION_KEY`, `PUBLIC_TIME_TRAP_SECRET`, `WEBHOOK_SECRET`, all set with `wrangler secret put`
