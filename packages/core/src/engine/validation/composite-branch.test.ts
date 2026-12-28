@@ -3,7 +3,8 @@
 
 import { describe, it, expect } from 'vitest'
 import { isCompositeBranch, isGroupValueEmpty } from './composite-branch.js'
-import type { Branch } from '../types.js'
+import { validateAndSanitizeSeedPayload } from './index.js'
+import type { Branch, Seed } from '../types.js'
 
 const FIELDS: Branch[] = [
   { id: 'br_a', alias: 'image', label: 'Image', type: 'file' },
@@ -84,5 +85,38 @@ describe('isCompositeBranch', () => {
     const result = isCompositeBranch({ type })
 
     expect(result).toBe(expected)
+  })
+})
+
+describe('validateAndSanitizeSeedPayload — group keys', () => {
+  const seed: Seed = {
+    slug: 'group_keys',
+    label: 'Page',
+    labelPlural: 'Pages',
+    displayNameAlias: 'g',
+    branches: [{
+      id: 'br_01', alias: 'g', label: 'G', type: 'group',
+      fields: [{ id: 'br_10', alias: 'title', label: 'Title', type: 'text', localized: true }],
+    }],
+  }
+  const update = { operation: 'update', allowNull: true, requireAtLeastOneValidField: false } as const
+
+  // An unrecognised-only object used to count as an empty group, and the write cleared the stored value.
+  it.each([
+    ['a create', {}],
+    ['an update', update],
+    ['a partial localized update', { ...update, localeConfig: { locales: ['en', 'it'], defaultLocale: 'en' } }],
+  ])('%s with only unrecognised group keys is rejected', (_name, options) => {
+    const result = validateAndSanitizeSeedPayload(seed, { g: { titel: 'hello' } }, options)
+
+    expect(result.details).toContainEqual(expect.objectContaining({ field: 'g', expected: 'group(keys:title)' }))
+    expect(result.data).not.toHaveProperty('g')
+  })
+
+  it.each([{}, null])('an update with %j still clears the group', (value) => {
+    const result = validateAndSanitizeSeedPayload(seed, { g: value }, update)
+
+    expect(result.details).toEqual([])
+    expect(result.data.g).toBeNull()
   })
 })

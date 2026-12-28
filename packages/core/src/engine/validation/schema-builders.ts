@@ -20,7 +20,7 @@ import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { sanitizeRichtext } from './richtext-sanitizer.js'
 import { textConstraintViolation } from './field-constraints.js'
-import { isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
+import { hasOnlyUnknownKeys, isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { REPEATER_ROW_ID_KEY, REPEATER_ROW_ID_RE } from './repeater-rows.js'
 import { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS } from './limits.js'
 import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFileCandidate } from './file-branch.js'
@@ -564,6 +564,7 @@ function repeaterSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny 
  * sub-fields and a required one fails top-level required detection. Unlike `withEmptyPreprocessing`, `null` is
  * also folded to `undefined` when `allowNull` is false, so a value read back (`cover: null`) can be re-sent.
  * On a partial write ({@link isPartialCompositeWrite}) only `null`, `undefined` and `''` count as absent.
+ * A non-empty object with no declared key ({@link hasOnlyUnknownKeys}) is an error, never an absent group.
  *
  * @param branch - The group branch definition.
  * @param options - The resolved validation options.
@@ -577,7 +578,13 @@ function groupSchema(branch: Branch, options: ResolvedOptions): z.ZodTypeAny {
   const isAbsent = (value: unknown): boolean =>
     isPartial ? value === null || value === undefined || value === '' : isGroupValueEmpty(value, fields)
   const wrapped: z.ZodTypeAny = options.allowNull ? objectSchema.optional().nullable() : objectSchema.optional()
-  return z.preprocess((val) => (isAbsent(val) ? fallback : val), wrapped)
+  return z.preprocess((val, ctx) => {
+    if (hasOnlyUnknownKeys(val, fields)) {
+      ctx.addIssue({ code: 'custom', message: `Expected group(keys:${fields.map((sub) => sub.alias).join('|')})` })
+      return z.NEVER
+    }
+    return isAbsent(val) ? fallback : val
+  }, wrapped)
 }
 
 /** Mapping of branch types to their respective schema compilation functions. */
