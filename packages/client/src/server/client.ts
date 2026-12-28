@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechServerClientConfig, BeechServerClient, Listable, ListQuery, Single, RequestOptions } from '../types.js'
+import type { BeechServerClientConfig, BeechServerClient, Listable, ListQuery, Single, RequestOptions, CreateInput, UpdateInput } from '../types.js'
 import { FluentQueryBuilder, buildSearchParams } from '../query-builder.js'
 import { request, resolveServerConfig, verifySchemaFingerprint } from '../http.js'
 import { toFirstResult, toListResult, toRowResult } from '../result.js'
@@ -54,12 +54,12 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
       
       // Merge create/update methods into the returned object
       return Object.assign(builder, {
-        create: async (input: Partial<TRow>, options?: RequestOptions) => {
+        create: async (input: CreateInput<TRow>, options?: RequestOptions) => {
           const body = normalizeInput(input)
           const res = await request<Single<TRow>>(httpConfig, 'POST', `/${enc}/add`, { body, options })
           return toRowResult(verifySchemaFingerprint(httpConfig, res))
         },
-        update: async (id: string, input: Partial<TRow>, options?: RequestOptions) => {
+        update: async (id: string, input: UpdateInput<TRow>, options?: RequestOptions) => {
           const body = normalizeInput(input)
           const res = await request<Single<TRow>>(httpConfig, 'PUT', `/${enc}/edit/${encodeURIComponent(id)}`, { body, options })
           return toRowResult(verifySchemaFingerprint(httpConfig, res))

@@ -97,6 +97,23 @@ describe('public slice — idempotent add (real D1)', () => {
       expect(record?.request_fingerprint).not.toBe(plainFingerprint)
     })
 
+    it('replays a trashed entry as 201 with only its id and slug', async () => {
+      const headers = { 'Idempotency-Key': 'trashed-entry-retry' }
+      const first = await publicClient.post('/api/v1/public/public_json/add', { title: 'Prefs' }, { headers })
+      expect(first.status).toBe(201) // precondition
+      const { id, slug } = await first.json<{ id: string; slug: string }>()
+      const admin = await harness.asUser('admin')
+      expect((await admin.delete(`/api/content/public_json/${id}`)).status).toBe(200) // precondition
+
+      const response = await publicClient.post('/api/v1/public/public_json/add', { title: 'Prefs' }, { headers })
+
+      expect(response.status).toBe(201)
+      const body = await response.json<{ data: Record<string, unknown> }>()
+      expect(body.data).toEqual({ id, slug })
+      const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM content_public_json').first<{ n: number }>()
+      expect(row?.n).toBe(1)
+    })
+
     it('answers 409 idempotency-key-conflict when a retry changes a nested JSON value', async () => {
       const headers = { 'Idempotency-Key': 'changed-json-retry' }
       const first = await publicClient.post('/api/v1/public/public_json/add', { title: 'Prefs', settings: { a: 1, nested: { y: [1, 2] } } }, { headers })

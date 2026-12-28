@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { resolveClassification, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, localizedAliasesIn } from '@beechcms/core'
+import { isPublicAddWritable, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
 import type { AntivirusScanResult, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
@@ -16,7 +16,8 @@ import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, type
 import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
-import { negotiatePublicLanguage, localizePublicEntry } from '../localization/public-language.js'
+import { negotiatePublicLanguage } from '../localization/public-language.js'
+import { toFlatPublicEntry } from '../query/entry-projection.js'
 import type { AppEnv } from '../../types.js'
 
 interface ParsedAttachment {
@@ -273,14 +274,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   // Reject internal and restricted fields on public add
   const disallowedAliases = Object.keys(rawData).filter((alias) => {
     const branch = seed.branches.find((b) => b.alias === alias)
-    if (!branch) return false
-    // Explicit public: false takes absolute precedence
-    if (branch.policies?.public === false) return true
-    // If explicitly marked public: true, allow write
-    if (branch.policies?.public === true) return false
-    // internal and restricted fields can never be written publicly
-    const classification = resolveClassification(branch).classification
-    return classification === 'internal' || classification === 'restricted'
+    return branch ? !isPublicAddWritable(branch) : false
   })
   if (disallowedAliases.length > 0) {
     return publicProblem(context, {
@@ -358,15 +352,20 @@ export async function publicAddHandler(context: Context<AppEnv>) {
 
   const labels = visibleLabels(seed, displayData)
   const finalSlug = pickSlug(body, labels) || context.get('idGenerator').uuid().slice(0, 8)
-  // Localized fields echo their stored (merged, compacted) value, not the raw write.
-  const buildResponse = (entry: IdempotentEntry) => {
-    const echoed: Record<string, unknown> = { ...entry, status: statusValue, ...sanitized.data }
-    for (const alias of localizedAliasesIn(seed, sanitized.data)) echoed[alias] = privacyData[alias]
-    return { success: true, ...entry, data: localizePublicEntry(seed, echoed, language), meta: { seed: seedSlug } }
-  }
-
   const repository = context.get('repository')
   const idempotencyRepository = context.get('idempotencyRepository')
+
+  // `data` is the stored entry under the public read rules, so it matches what a following read returns.
+  const buildResponse = async (entry: IdempotentEntry) => {
+    let data: Record<string, unknown> = { ...entry }
+    try {
+      data = toFlatPublicEntry(await repository.findById(seed, entry.id), seed, undefined, language)
+    } catch (error) {
+      // The entry was created: a 500 here would invite the caller to submit a duplicate.
+      console.error('Public add: could not read back the entry:', error)
+    }
+    return { success: true, ...entry, data, meta: { seed: seedSlug } }
+  }
 
   try {
     const now = context.get('clock').nowSeconds()
@@ -386,7 +385,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         }
         const entry = parseIdempotentEntry(existing.responseBody)
         if (!entry) throw new Error('Unreadable idempotency record')
-        return context.json(buildResponse(entry), 201)
+        return context.json(await buildResponse(entry), 201)
       }
     }
 
@@ -438,10 +437,10 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       throw error
     }
 
-    const responseBody = buildResponse({ id, slug: finalSlug })
     if (idempotencyKey) {
       await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
     }
+    const responseBody = await buildResponse({ id, slug: finalSlug })
 
     const title = String(labels.title || labels.name || finalSlug)
     context.get('notificationService').notify({

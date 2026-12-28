@@ -8,7 +8,7 @@
 
 > **tsTypeForBranch**(`branch`): `string`
 
-Maps a single Branch to its TypeScript type expression (no optional marker).
+Maps a single Branch to the TypeScript type of its read value (no optional marker, no top-level `| null`).
 
 ## Parameters
 

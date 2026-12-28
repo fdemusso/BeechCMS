@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, BeechListResult, RelationSubquery, WhereArgument } from './types.js'
+import type { BeechFilterOperator, ListQuery, FluentQuery, FieldFilter, RequestOptions, ListOptions, BeechResult, BeechListResult, RelationSubquery, WhereArgument, RowField, IncludableRelation } from './types.js'
 import { notFoundProblem } from './result.js'
 
 const OPERATORS = new Set<BeechFilterOperator>([
@@ -95,17 +95,17 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
     return this
   }
 
-  include(relations: string[]): this {
+  include(relations: IncludableRelation<TRow>[]): this {
     this.query.include = relations
     return this
   }
 
-  select(fields: Extract<keyof TRow, string>[]): this {
+  select(fields: RowField<TRow>[]): this {
     this.query.fields = fields
     return this
   }
 
-  whereRelation(alias: Extract<keyof TRow, string>, subquery: RelationSubquery): this {
+  whereRelation(alias: RowField<TRow>, subquery: RelationSubquery): this {
     this.query.relationFilters = { ...this.query.relationFilters, [alias]: subquery }
     return this
   }
@@ -117,7 +117,7 @@ export class FluentQueryBuilder<TRow> implements FluentQuery<TRow> {
 
   // The wire contract carries a single orderBy/orderDir pair, so a second call replaces
   // the first rather than accumulating a sort list the server would discard.
-  orderBy(field: Extract<keyof TRow, string>, direction: 'asc' | 'desc' = 'desc'): this {
+  orderBy(field: RowField<TRow>, direction: 'asc' | 'desc' = 'desc'): this {
     this.query.sort = { [field]: direction } as ListQuery<TRow>['sort']
     return this
   }

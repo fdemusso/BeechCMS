@@ -1,11 +1,5 @@
 # Changelog
 
-## 0.14.0 — unreleased
-
-### Fixed
-
-- Clearing a field with `requiredOnCreate` answers `400` and names the field. It was a `500` on the public edit and in the Dashboard. A bulk edit now refuses the whole request.
-
 ## 0.13.3 — unreleased
 
 A security release from an internal review, with performance and test groundwork. Apply migration `0061`.
@@ -49,6 +43,7 @@ A security release from an internal review, with performance and test groundwork
 4. Add a `db:migrate:remote` script to `package.json`: copy `db:migrate:local` and write `--remote` in place of `--local`.
 5. Set `PRIVACY_MASTER_KEY` if your automations use webhook headers and it is missing.
 6. Turn off the automations you created with `enabled: false`: they were stored as on.
+7. Run `beech types generate`: the generated types now match what the Public API returns and accepts. `beech types check` reports the old file as stale.
 
 ### Security
 
@@ -69,11 +64,15 @@ A security release from an internal review, with performance and test groundwork
 - A `restricted` field no longer accepts a value hashed elsewhere: it is hashed again.
 - `POST /api/content/:slug/:id/draft/publish` answers `400 content-validation-failed` when a required field would be empty in the published entry (#1186).
 - `ContentRepository.deleteDraft()` returns whether a pending draft was removed, and never deletes the entry.
+- Generated types: an empty field is `null`, not absent (`?`), and a `date` field is an ISO string, not a number. `status` no longer includes `'archived'`, and `BeechDatabase` no longer lists `import_jobs`. An optional asset list is `string[] | null` (#1001).
+- With generated types, `create()` requires the required fields and `include()` accepts only public relations. A hand-written row type that declares `_includes` accepts only the declared names (#1016).
+- `POST /api/v1/public/:seed/add` returns the stored entry under the public read rules, on create and on replay. Fields that are not public are no longer echoed.
 
 ### Changed
 
 - **Search index** (#696): a burst of writes compiles a content type's semantic search index once per 15-second window, not once per entry. Changes reach the index within about 30 seconds, and the every-minute cron recovers a lost compile. See [Search](/features/search).
 - **Time-trap functions** (#879): `generateTimeTrapToken` and `verifyTimeTrapToken` in `@beechcms/core` now require a clock, placed before the optional arguments. The public API judges its tokens on the clock of the app.
+- **Generated types** (#1016, #1001): rich text is a TipTap document or a string, asset lists are arrays, `_includes` is typed by target, and each Seed has `_Create` and `_Update` input types. See [Client SDK](/reference/client-sdk#generated-types).
 
 ### Added
 
@@ -96,6 +95,7 @@ A security release from an internal review, with performance and test groundwork
 - **Required fields at publish** (#1186): publishing a draft checks the required fields, sub-fields included, so an image cannot go live without its required alt text. The draft is kept, and the Dashboard marks the fields. See [Drafts](/features/drafts).
 - **Requests from another origin** (#1185): the API accepts the `X-Time-Trap`, `If-None-Match` and `If-Match` headers in CORS requests, so a public form, the search client and the Dashboard work from an origin listed in `CORS_ORIGINS`. See [Add a public form](/build/add-forms).
 - **`test:diff`** (#990): it no longer fails when a tier has nothing to run for the change, such as an integration test alone or a types-only edit. Untested changes still fail.
+- **Clearing a required field**: clearing a field with `requiredOnCreate` answers `400` and names the field. It was a `500` on the public edit and in the Dashboard. A bulk edit now refuses the whole request.
 
 ## 0.13.2 — 2026-12-27
 
