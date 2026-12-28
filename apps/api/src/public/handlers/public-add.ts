@@ -54,6 +54,15 @@ function carriesFileContent(body: Record<string, unknown>, rawData: Record<strin
     .some(isInlineFile)
 }
 
+/** The entry is saved by now: a step that fails is logged, and neither changes the answer nor skips the next one. */
+async function afterInsert(step: string, run: () => unknown): Promise<void> {
+  try {
+    await run()
+  } catch (error) {
+    console.error(`Public add: ${step} failed after the entry was saved:`, error)
+  }
+}
+
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
 
 export async function publicAddHandler(context: Context<AppEnv>) {
@@ -356,49 +365,60 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     try {
       await repository.create(seed, id, finalSlug, statusValue, privacyData)
     } catch (error) {
-      if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
-        await timeTrapTokenRepo.releaseToken(tokenHash)
+      // `create` also runs the after-create hooks: one that throws leaves the entry saved.
+      const saved = await repository.findById(seed, id).then(Boolean, () => false)
+      if (!saved) {
+        if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
+          await timeTrapTokenRepo.releaseToken(tokenHash)
+        }
+        if (error instanceof UniqueConflictError) {
+          return publicProblem(context, uniqueConflictProblem(error.field))
+        }
+        if (error instanceof SlugConflictError) {
+          return publicProblem(context, { type: 'slug-conflict', title: 'Conflict', status: 409, detail: `An entry with slug '${finalSlug}' already exists for content type '${seedSlug}'.` })
+        }
+        const fkResponse = fkProblemOrNull(context, error, 'POST')
+        if (fkResponse) return fkResponse
+        throw error
       }
-      if (error instanceof UniqueConflictError) {
-        return publicProblem(context, uniqueConflictProblem(error.field))
-      }
-      if (error instanceof SlugConflictError) {
-        return publicProblem(context, { type: 'slug-conflict', title: 'Conflict', status: 409, detail: `An entry with slug '${finalSlug}' already exists for content type '${seedSlug}'.` })
-      }
-      const fkResponse = fkProblemOrNull(context, error, 'POST')
-      if (fkResponse) return fkResponse
-      throw error
+      console.error('Public add: a step failed after the entry was saved:', error)
     }
 
     if (idempotencyKey) {
-      await idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl })
+      await afterInsert('storing the idempotency record', () =>
+        idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl }))
     }
     const responseBody = await buildResponse({ id, slug: finalSlug })
 
-    const title = String(labels.title || labels.name || finalSlug)
-    context.get('notificationService').notify({
-      title: `${seed.label}: New entry`,
-      message: `A new entry ("${title}") has been added via the public API.`,
-      type: 'success',
-      seedSlug,
-    })
-
-    context.get('activityLogger').log({
-      action: 'create',
-      entityType: 'content',
-      entityId: id,
-      entitySlug: finalSlug,
-      details: { title },
-      actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
-    })
-
-    context.get('scheduler').waitUntil(
-      context.get('automationRunner').run({
+    // A title that is an object may have no string form, so the slug stands in for it.
+    const label = labels.title || labels.name
+    const title = String((typeof label !== 'object' && label) || finalSlug)
+    await afterInsert('the notification', () =>
+      context.get('notificationService').notify({
+        title: `${seed.label}: New entry`,
+        message: `A new entry ("${title}") has been added via the public API.`,
+        type: 'success',
         seedSlug,
-        event: 'create',
-        entry: { id, slug: finalSlug, status: statusValue, ...sanitized.data },
-      })
-    )
+      }))
+
+    await afterInsert('the activity log', () =>
+      context.get('activityLogger').log({
+        action: 'create',
+        entityType: 'content',
+        entityId: id,
+        entitySlug: finalSlug,
+        details: { title },
+        actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
+      }))
+
+    await afterInsert('the automations', () =>
+      context.get('scheduler').waitUntil(
+        context.get('automationRunner').run({
+          seedSlug,
+          event: 'create',
+          entry: { id, slug: finalSlug, status: statusValue, ...sanitized.data },
+        })
+      ))
 
     return context.json(responseBody, 201)
   } catch (error) {
