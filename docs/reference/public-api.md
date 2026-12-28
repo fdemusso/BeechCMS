@@ -280,17 +280,17 @@ Response `201`:
 
 `data` is the stored entry under the public read rules: hidden fields are absent, masked fields are masked, and defaults and timestamps are included. If the entry cannot be read back, `data` holds only `id` and `slug`.
 
-A body holds at most 10 MiB and 5 attachments. Base64 adds a third, so attachments fit up to about 7.5 MB in total.
+A body holds at most 10 MiB. The route stores no files: a body with `attachments`, or with a data URL or a base64 object in a `file` Branch, answers `400 attachments-not-supported`.
 
 With an `Idempotency-Key`, repeating the same request answers `201` and creates nothing. `data` is the entry as it is now, or only its `id` and `slug` if it is gone. Keys last 24 hours, or `PUBLIC_IDEMPOTENCY_TTL_SECONDS`.
 
 | Status | `type` | When |
 | --- | --- | --- |
 | `400` | `invalid-json-body`, `invalid-data-object`, `validation-failed` | Invalid body or values |
-| `400` | `invalid-file-signature` | An attachment does not match its MIME type |
+| `400` | `attachments-not-supported` | The body carries a file |
 | `403` | `operation-not-allowed`, `forbidden-origin` | Not allowed, or an origin outside `ALLOWED_ORIGINS` |
 | `409` | `slug-conflict`, `idempotency-key-conflict` | Slug taken, or key reused with another body |
-| `413` | `request-body-too-large`, `too-many-attachments` | Over a limit |
+| `413` | `request-body-too-large` | Over the body limit |
 | `422` | `sensitive-field-write`, `dangerous-content` | Withheld field, or dangerous markup |
 | `422` | `media-reference-not-allowed` | An anonymous submission references a stored file |
 | `422` | `honeypot-triggered`, `time-trap-missing`, `time-trap-replayed`, `time-trap-violation` | Anti-bot checks |

@@ -110,7 +110,7 @@ npx wrangler secret put PUBLIC_TIME_TRAP_SECRET
 | `422 time-trap-violation` | Sent less than 1.5 seconds or more than 1 hour after the token was issued |
 | `422 time-trap-replayed` | The token was already used; fetch a new one |
 | `422 sensitive-field-write` | The data names an `internal`, `restricted` or `public: false` Branch |
-| `413 too-many-attachments` | More than 5 files |
+| `400 attachments-not-supported` | The body carries a file; public forms accept none |
 
 ## Related
 

@@ -3,8 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Public slice — integration tier. What an anonymous submission may carry: a bounded body, a bounded number
- * of attachments, and no reference to a file already stored in BeechCMS.
+ * Public slice — integration tier. What a submission may carry: a bounded body, no file content (the route
+ * stores none), and from an anonymous caller no reference to a file already stored in BeechCMS.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -97,14 +97,39 @@ describe('public slice — submission limits (real D1)', () => {
     expect(await countEntries()).toBe(0)
   })
 
-  it('refuses a sixth attachment with 413 and stores nothing', async () => {
-    const attachments = Array.from({ length: 6 }, (_, index) => ({ filename: `${index}.png`, mimeType: 'image/png', data: PNG }))
+  it.each([
+    ['the attachments list', { data: { title: 'A' }, attachments: [{ filename: 'a.png', mimeType: 'image/png', data: PNG }] }],
+    ['an attachment whose filename is not a string', { data: { title: 'A' }, attachments: [{ filename: { toString: 1, valueOf: 1 }, data: PNG }] }],
+    ['an attachments value that is not a list', { data: { title: 'A' }, attachments: { filename: 'a.png', data: PNG } }],
+    ['a data URL in a file field', { data: { title: 'A', doc: PNG } }],
+    ['an inline file object in a file field', { data: { title: 'A', doc: { filename: 'a.png', data: PNG } } }],
+  ])('refuses %s with 400 attachments-not-supported and stores nothing', async (_label, submission) => {
+    const response = await visitor.post(ADD_PATH, { ...submission, _timeTrapToken: token })
 
-    const response = await visitor.post(ADD_PATH, { data: { title: 'A' }, attachments, _timeTrapToken: token })
-
-    expect(response.status).toBe(413)
+    expect(response.status).toBe(400)
+    expect(response.headers.get('content-type')).toContain('application/problem+json')
     const body = await response.json<{ type: string }>()
-    expect(body.type).toContain('too-many-attachments')
+    expect(body.type).toContain('attachments-not-supported')
     expect(await countEntries()).toBe(0)
+  })
+
+  it('refuses attachments from a secret-key caller too', async () => {
+    const trusted = visitor.withHeaders({ 'X-API-Key': TEST_SECRET_KEY })
+
+    const response = await trusted.post(ADD_PATH, { title: 'A', attachments: [{ filename: 'a.png', data: PNG }] })
+
+    expect(response.status).toBe(400)
+    expect(await countEntries()).toBe(0)
+  })
+
+  it('leaves the Time-Trap token usable after refusing attachments', async () => {
+    const attachments = [{ filename: 'a.png', mimeType: 'image/png', data: PNG }]
+    const refused = await visitor.post(ADD_PATH, { data: { title: 'A' }, attachments, _timeTrapToken: token })
+    expect(refused.status).toBe(400) // precondition
+
+    const response = await visitor.post(ADD_PATH, { data: { title: 'A' }, attachments: [], _timeTrapToken: token })
+
+    expect(response.status).toBe(201)
+    expect(await countEntries()).toBe(1)
   })
 })

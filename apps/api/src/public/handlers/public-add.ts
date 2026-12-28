@@ -2,8 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isPublicAddWritable, SlugConflictError, UniqueConflictError, verifyMagicBytes, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
-import type { AntivirusScanResult, Seed } from '@beechcms/core'
+import { isPublicAddWritable, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
+import type { Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
@@ -20,12 +20,6 @@ import { negotiatePublicLanguage } from '../localization/public-language.js'
 import { toFlatPublicEntry } from '../query/entry-projection.js'
 import type { AppEnv } from '../../types.js'
 
-interface ParsedAttachment {
-  filename: string
-  declaredMime: string
-  buffer: Uint8Array
-}
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -41,83 +35,24 @@ function pickSlug(body: Record<string, unknown>, sanitizedData: Record<string, u
   })
 }
 
-function parseBase64Data(raw: string): { mime?: string; bytes: Uint8Array } | null {
-  try {
-    let base64Part = raw
-    let detectedMime: string | undefined
-    if (raw.startsWith('data:')) {
-      const commaIdx = raw.indexOf(',')
-      if (commaIdx !== -1) {
-        const meta = raw.slice(5, commaIdx)
-        detectedMime = meta.split(';')[0]
-        base64Part = raw.slice(commaIdx + 1)
-      }
-    }
-    const binary = atob(base64Part.trim())
-    const bytes = new Uint8Array(binary.length)
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i)
-    }
-    return { mime: detectedMime, bytes }
-  } catch {
-    return null
-  }
+function isInlineFile(item: unknown): boolean {
+  if (typeof item === 'string') return item.startsWith('data:')
+  const record = asRecord(item)
+  return record !== null && [record.data, record.content, record.base64].some((value) => typeof value === 'string')
 }
 
-/** Decodes one `{ data, filename, mimeType }`-shaped item; `null` when it carries no readable base64 content. */
-function parseAttachmentObject(obj: Record<string, unknown>, fallbackName: string): ParsedAttachment | null {
-  const rawContent = obj.data || obj.content || obj.base64
-  if (typeof rawContent !== 'string') return null
-  const parsed = parseBase64Data(rawContent)
-  if (!parsed) return null
-  return {
-    filename: String(obj.filename || obj.name || fallbackName),
-    declaredMime: String(obj.mimeType || obj.type || obj.contentType || parsed.mime || 'application/octet-stream'),
-    buffer: parsed.bytes,
-  }
-}
-
-/** Upper bound of what `extractAttachments` can decode: every `attachments` item and every inline value of a file field. */
-function countAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): number {
-  const listed = Array.isArray(body.attachments) ? body.attachments.length : 0
-  const inline = seed.branches
+/**
+ * Whether the submission carries file content: an `attachments` value, or a data URL or base64 object in a file
+ * field. This route stores no file (#628), so it refuses the submission instead of accepting it and dropping it.
+ */
+function carriesFileContent(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): boolean {
+  const listed = body.attachments
+  if (listed !== undefined && listed !== null && !(Array.isArray(listed) && listed.length === 0)) return true
+  return seed.branches
     .filter((branch) => branch.type === 'file' && Object.hasOwn(rawData, branch.alias))
     .flatMap((branch) => rawData[branch.alias])
-    .filter((item) => (typeof item === 'string' ? item.startsWith('data:') : item !== null && typeof item === 'object'))
-  return listed + inline.length
+    .some(isInlineFile)
 }
-
-function extractAttachments(body: Record<string, unknown>, rawData: Record<string, unknown>, seed: Seed): ParsedAttachment[] {
-  const attachments: ParsedAttachment[] = []
-
-  if (Array.isArray(body.attachments)) {
-    for (const item of body.attachments) {
-      if (!item || typeof item !== 'object') continue
-      const attachment = parseAttachmentObject(item as Record<string, unknown>, 'attachment')
-      if (attachment) attachments.push(attachment)
-    }
-  }
-
-  for (const branch of seed.branches) {
-    if (branch.type !== 'file' || !Object.hasOwn(rawData, branch.alias)) continue
-    const value = rawData[branch.alias]
-    const fallbackName = `${branch.alias}-attachment`
-    for (const item of Array.isArray(value) ? value : [value]) {
-      let attachment: ParsedAttachment | null = null
-      if (typeof item === 'string') {
-        if (item.startsWith('data:')) attachment = parseAttachmentObject({ data: item }, fallbackName)
-      } else if (item && typeof item === 'object') {
-        attachment = parseAttachmentObject(item as Record<string, unknown>, fallbackName)
-      }
-      if (attachment) attachments.push(attachment)
-    }
-  }
-
-  return attachments
-}
-
-/** Attachments of one public submission. The body limit of the route bounds their total size. */
-const MAX_PUBLIC_ATTACHMENTS = 5
 
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
 
@@ -285,28 +220,13 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     })
   }
 
-  // Counted before decoding, so a refused submission costs no decoding work.
-  if (countAttachments(body, rawData, seed) > MAX_PUBLIC_ATTACHMENTS) {
+  if (carriesFileContent(body, rawData, seed)) {
     return publicProblem(context, {
-      type: 'too-many-attachments',
-      title: 'Payload Too Large',
-      status: 413,
-      detail: `A submission can carry at most ${MAX_PUBLIC_ATTACHMENTS} attachments.`,
+      type: 'attachments-not-supported',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'File uploads are not supported. Send the submission without attachments and without inline file content.',
     })
-  }
-
-  // Magic Bytes file attachment verification
-  const attachments = extractAttachments(body, rawData, seed)
-  for (const att of attachments) {
-    const result = verifyMagicBytes(att.buffer, att.declaredMime)
-    if (!result.valid) {
-      return publicProblem(context, {
-        type: 'invalid-file-signature',
-        title: 'Bad Request',
-        status: 400,
-        detail: result.error || `Invalid file signature for '${att.filename}'.`,
-      })
-    }
   }
 
   const localeConfig = await loadLocaleConfig(context.get('siteSettingsRepository'), seed)
@@ -458,48 +378,6 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       details: { title },
       actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
     })
-
-    // Background antivirus check: it only raises alerts, nothing is quarantined (#628).
-    if (attachments.length > 0) {
-      const av = context.get('antivirusProvider')
-      if (av) {
-        for (const att of attachments) {
-          context.get('scheduler').waitUntil((async () => {
-            let scanResult: AntivirusScanResult
-            try {
-              scanResult = await av.scan(att.buffer, att.filename)
-            } catch (err) {
-              console.error(`Antivirus scan failed for attachment ${att.filename}:`, err)
-              scanResult = { status: 'error', provider: av.name, details: 'The scan failed' }
-            }
-
-            switch (scanResult.status) {
-              case 'clean':
-              case 'skipped':
-                return
-              case 'infected':
-                context.get('notificationService').notify({
-                  title: 'Security Alert: Infected file detected',
-                  message: `Attachment '${att.filename}' submitted to seed '${seedSlug}' was infected (${scanResult.details || scanResult.threatName || 'malware detected'}).`,
-                  type: 'error',
-                  seedSlug,
-                })
-                return
-              case 'unknown':
-              case 'error':
-              default:
-                // No filename: notifications can leave the account through QStash.
-                context.get('notificationService').notify({
-                  title: 'Attachment not verified',
-                  message: `An attachment of entry '${finalSlug}' in seed '${seedSlug}' was not checked for malware (${scanResult.details || scanResult.status}). Treat it as untrusted.`,
-                  type: 'warning',
-                  seedSlug,
-                })
-            }
-          })())
-        }
-      }
-    }
 
     context.get('scheduler').waitUntil(
       context.get('automationRunner').run({
