@@ -2,15 +2,15 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isPublicAddWritable, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
-import type { Seed } from '@beechcms/core'
+import { isPublicAddWritable, deriveEntrySlug, MAX_SLUG_LENGTH, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
+import type { IContentRepository, IIdGenerator, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
 import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull } from '../errors/problem-details.js'
-import { generateEntrySlug, slugify } from '../utils/slug-utils.js'
+import { slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
 import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, type IdempotentEntry } from '../validation/idempotency.js'
 import { visibleLabels } from '../../shared/policies/query-policies.js'
@@ -26,13 +26,32 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-function pickSlug(body: Record<string, unknown>, sanitizedData: Record<string, unknown>): string {
-  const explicit = Object.hasOwn(body, 'slug') ? cleanStr(body.slug) : ''
-  if (explicit) return slugify(explicit)
-  return generateEntrySlug({
-    title: Object.hasOwn(sanitizedData, 'title') ? sanitizedData.title : undefined,
-    name: Object.hasOwn(sanitizedData, 'name') ? sanitizedData.name : undefined,
-  })
+/** Tries at a slug the server chose, before the conflict is reported. */
+const MAX_SLUG_ATTEMPTS = 3
+
+function withSuffix(slug: string, suffix: string): string {
+  return `${slug.slice(0, MAX_SLUG_LENGTH - suffix.length - 1).replace(/-+$/, '')}-${suffix}`
+}
+
+/**
+ * Inserts the entry and returns the slug it got. A taken slug the server chose gets a random suffix; a taken
+ * slug the caller chose is a conflict, and `SlugConflictError` is thrown.
+ */
+async function insertEntry(
+  repository: IContentRepository,
+  ids: IIdGenerator,
+  entry: { seed: Seed; id: string; slug: string; status: string; data: Record<string, unknown> },
+  chosenByCaller: boolean,
+): Promise<string> {
+  for (let attempt = 1, slug = entry.slug; ; attempt++) {
+    try {
+      await repository.create(entry.seed, entry.id, slug, entry.status, entry.data)
+      return slug
+    } catch (error) {
+      if (!(error instanceof SlugConflictError) || chosenByCaller || attempt === MAX_SLUG_ATTEMPTS) throw error
+      slug = withSuffix(entry.slug, ids.uuid().slice(0, 8))
+    }
+  }
 }
 
 function isInlineFile(item: unknown): boolean {
@@ -291,7 +310,8 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const displayData = resolveLocalizedFields(seed, privacyData, localeConfig)
 
   const labels = visibleLabels(seed, displayData)
-  const finalSlug = pickSlug(body, labels) || context.get('idGenerator').uuid().slice(0, 8)
+  const requestedSlug = slugify(cleanStr(body.slug) ?? '')
+  let finalSlug = requestedSlug || deriveEntrySlug(seed, displayData) || ids.uuid().slice(0, 8)
   const repository = context.get('repository')
   const idempotencyRepository = context.get('idempotencyRepository')
 
@@ -363,7 +383,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     }
 
     try {
-      await repository.create(seed, id, finalSlug, statusValue, privacyData)
+      finalSlug = await insertEntry(repository, ids, { seed, id, slug: finalSlug, status: statusValue, data: privacyData }, requestedSlug !== '')
     } catch (error) {
       // `create` also runs the after-create hooks: one that throws leaves the entry saved.
       const saved = await repository.findById(seed, id).then(Boolean, () => false)

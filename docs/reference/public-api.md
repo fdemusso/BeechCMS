@@ -278,6 +278,8 @@ Response `201`:
 }
 ```
 
+Without `slug`, the API builds one from the public, fully visible display name, `title` or `name` Branch, or from a random id. If that slug is taken, it adds a suffix. A `slug` you send that is taken answers `409 slug-conflict`.
+
 `data` is the stored entry under the public read rules: hidden fields are absent, masked fields are masked, and defaults and timestamps are included. If the entry cannot be read back, `data` holds only `id` and `slug`.
 
 A body holds at most 10 MiB. The route stores no files: a body with `attachments`, or with a data URL or a base64 object in a `file` Branch, answers `400 attachments-not-supported`.
