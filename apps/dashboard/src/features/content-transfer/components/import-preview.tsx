@@ -74,6 +74,11 @@ export function ImportPreview({ file, format, seed }: ImportPreviewProps) {
           {t("transfer.import.preview.ignored", { columns: preview.ignored.join(", ") })}
         </p>
       )}
+      {preview.refused !== null && (
+        <p className="text-xs text-status-danger-foreground">
+          {t("transfer.import.preview.refused", { field: preview.refused })}
+        </p>
+      )}
       {preview.invalidRows > 0 && (
         <p className="text-xs text-status-danger-foreground">
           {t("transfer.import.preview.invalidRows", { count: preview.invalidRows })}

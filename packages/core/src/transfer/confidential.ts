@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { resolvePolicies } from '../engine/privacy/policies.js'
+import { resolveClassification, resolvePolicies } from '../engine/privacy/policies.js'
 import type { Branch, Seed } from '../engine/types.js'
 import type { TransferRecord } from './transfer.types.js'
 
@@ -42,6 +42,41 @@ export function toExportRecord(seed: Seed, record: TransferRecord, options: Expo
     const branch = branches.get(key)
     const name = branch ? exportFieldName(branch, options) : key
     if (name !== null) result[name] = value
+  }
+  return result
+}
+
+export interface ConfidentialKeyProblem {
+  code: 'confidential_prefix_not_allowed' | 'duplicate_column'
+  field: string
+  message: string
+}
+
+/**
+ * Why an import cannot take the column or key names of a file, or null when it can. The prefix is only
+ * accepted on a field the schema protects, and never next to the unprefixed name of the same field.
+ */
+export function findConfidentialKeyProblem(seed: Seed, keys: readonly string[]): ConfidentialKeyProblem | null {
+  const present = new Set(keys)
+  for (const key of keys) {
+    if (!key.startsWith(CONFIDENTIAL_COLUMN_PREFIX)) continue
+    const field = key.slice(CONFIDENTIAL_COLUMN_PREFIX.length)
+    const branch = seed.branches.find((candidate) => candidate.alias === field)
+    if (!branch || resolveClassification(branch).storage === 'plain') {
+      return { code: 'confidential_prefix_not_allowed', field, message: `"${key}" does not name a protected field` }
+    }
+    if (present.has(field)) {
+      return { code: 'duplicate_column', field, message: `"${field}" appears both with and without "${CONFIDENTIAL_COLUMN_PREFIX}"` }
+    }
+  }
+  return null
+}
+
+/** `record` under field aliases. What gets protected is the schema's decision, not the file's. */
+export function stripConfidentialPrefix(record: TransferRecord): TransferRecord {
+  const result: TransferRecord = Object.create(null)
+  for (const [key, value] of Object.entries(record)) {
+    result[key.startsWith(CONFIDENTIAL_COLUMN_PREFIX) ? key.slice(CONFIDENTIAL_COLUMN_PREFIX.length) : key] = value
   }
   return result
 }

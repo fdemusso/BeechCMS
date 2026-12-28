@@ -96,7 +96,11 @@ Permission: `content:create`.
 - Import only inserts. `id`, `created_at`, `updated_at` and `deleted_at` in the file are ignored.
 - A row that fails is recorded and the rest of the file continues.
 - Rows without a `status` become drafts. Defaults and required fields apply.
-- A Seed with encrypted or hashed fields fails the whole job.
+- The schema decides what is protected, not the file: a value for a `confidential` Branch is encrypted and one for a `restricted` Branch is hashed, whether the column is named `<alias>` or `confidential:<alias>`.
+- The `confidential:` prefix is accepted only on an encrypted or hashed Branch, and never next to the same alias without it. In CSV such a header fails the job before any row is read; in NDJSON only the lines that carry it fail.
+- A Seed with encrypted or hashed Branches needs `PRIVACY_MASTER_KEY`. Without it the job fails before the first row.
+- An empty CSV cell and an NDJSON `null` count as an absent value.
+- In CSV, `number` cells are read as numbers, and `true` and `false` in a `boolean` column as booleans.
 - The file is deleted when the job completes or fails. A job the queue gives up on leaves it behind, so add an R2 lifecycle rule that expires objects under `imports/` after 24 hours.
 
 ## Import job status {#job-status}
@@ -127,6 +131,6 @@ Available to the user who started the job and to users with `content:create` on 
 | `state` | `pending`, `processing`, `completed`, `failed` |
 | `totalRows`, `finishedAt` | `null` while unknown |
 | `errors` | At most 100 samples, while `failedRows` keeps counting. `field` is optional |
-| `errors[].code` | For a row: `dangerous_content`, `validation_failed`, `duplicate_slug`, `duplicate_value`, `insert_failed`, `unterminated_quote`. For the job: `seed_not_found`, `privacy_policy_unsupported`, `object_missing`, `queue_unavailable` |
+| `errors[].code` | For a row: `dangerous_content`, `validation_failed`, `duplicate_slug`, `duplicate_value`, `insert_failed`, `unterminated_quote`, `column_count_mismatch`, `confidential_prefix_not_allowed`, `duplicate_column`. For the job: `seed_not_found`, `privacy_not_configured`, `confidential_prefix_not_allowed`, `duplicate_column`, `object_missing`, `queue_unavailable` |
 
 Errors: `404 content-import-job-not-found` and `403 content-import-job-forbidden`.

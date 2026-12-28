@@ -3069,7 +3069,8 @@
         "empty": "Nessuna riga trovata in questo file.",
         "ignored": "Ignorate, non sono campi di questo tipo di contenuto: {{columns}}",
         "invalidRows_one": "{{count}} riga non è un oggetto JSON valido.",
-        "invalidRows_other": "{{count}} righe non sono oggetti JSON validi."
+        "invalidRows_other": "{{count}} righe non sono oggetti JSON validi.",
+        "refused": "L'importazione rifiuta “confidential:{{field}}”: il prefisso è accettato solo su un campo protetto, e mai insieme allo stesso campo senza prefisso."
       }
     },
     "job": {

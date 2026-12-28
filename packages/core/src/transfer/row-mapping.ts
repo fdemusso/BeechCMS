@@ -86,6 +86,27 @@ export function fromCsvCells(columns: string[], cells: string[]): LineParseResul
 }
 
 /**
+ * Gives the cells of a CSV record the type of their branch. A CSV cell is always text, and the
+ * validator takes a number or a boolean only as such. A cell that is neither stays as written, for
+ * the validator to refuse.
+ */
+export function typeCsvRecord(seed: Seed, record: TransferRecord): TransferRecord {
+  const types = new Map(seed.branches.map((branch) => [branch.alias, branch.type]))
+  const result: TransferRecord = Object.create(null)
+  for (const [key, value] of Object.entries(record)) {
+    const type = types.get(key)
+    if (type === 'number' && typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) {
+      result[key] = Number(value)
+    } else if (type === 'boolean' && (value === 'true' || value === 'false')) {
+      result[key] = value === 'true'
+    } else {
+      result[key] = value
+    }
+  }
+  return result
+}
+
+/**
  * Splits a decoded record into the shape `ContentRepository.create` consumes, dropping the
  * engine-owned columns. Returns `data` WITHOUT `slug`/`status`, mirroring
  * `apps/api/src/features/content/handlers/create.ts:68-70`, so the import consumer can feed
@@ -97,6 +118,8 @@ export function toImportPayload(record: TransferRecord): ImportPayload {
     if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue
     if (IMPORT_REJECTED_COLUMNS.has(key)) continue
     if (key === 'slug' || key === 'status') continue
+    // An export writes null for an empty field: it is absent, as an empty CSV cell is.
+    if (value === null) continue
     data[key] = value
   }
 

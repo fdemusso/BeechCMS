@@ -3069,7 +3069,8 @@
         "empty": "No rows found in this file.",
         "ignored": "Ignored, not a field of this content type: {{columns}}",
         "invalidRows_one": "{{count}} line is not a valid JSON object.",
-        "invalidRows_other": "{{count}} lines are not valid JSON objects."
+        "invalidRows_other": "{{count}} lines are not valid JSON objects.",
+        "refused": "The import refuses “confidential:{{field}}”: the prefix is only accepted on a protected field, and never next to the same field without it."
       }
     },
     "job": {

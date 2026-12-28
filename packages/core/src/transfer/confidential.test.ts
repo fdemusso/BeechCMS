@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { defineSeed } from '../engine/seeds/define-seed.js'
-import { confidentialExportAliases, toExportRecord } from './confidential.js'
+import { confidentialExportAliases, findConfidentialKeyProblem, stripConfidentialPrefix, toExportRecord } from './confidential.js'
 import { exportColumns } from './row-mapping.js'
 
 const people = defineSeed({
@@ -41,5 +41,30 @@ describe('export of protected fields', () => {
     const aliases = confidentialExportAliases(people)
 
     expect(aliases).toEqual(['email'])
+  })
+})
+
+describe('import of protected fields', () => {
+  it('takes the prefix on a protected field', () => {
+    const problem = findConfidentialKeyProblem(people, ['title', 'confidential:email', 'confidential:pin'])
+
+    expect(problem).toBeNull()
+  })
+
+  it.each([
+    [['confidential:title'], 'confidential_prefix_not_allowed', 'title'],
+    [['confidential:phone'], 'confidential_prefix_not_allowed', 'phone'],
+    [['confidential:slug'], 'confidential_prefix_not_allowed', 'slug'],
+    [['confidential:email', 'email'], 'duplicate_column', 'email'],
+  ])('refuses %j', (keys, code, field) => {
+    const problem = findConfidentialKeyProblem(people, keys)
+
+    expect(problem).toMatchObject({ code, field })
+  })
+
+  it('names the values by their field alias', () => {
+    const stripped = stripConfidentialPrefix({ title: 'Ada', 'confidential:email': 'ada@example.com' })
+
+    expect(stripped).toEqual({ title: 'Ada', email: 'ada@example.com' })
   })
 })

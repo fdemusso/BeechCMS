@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { defineSeed } from '../engine/seeds/define-seed.js'
-import { exportColumns, fromCsvCells, toCsvCells, toImportPayload } from './row-mapping.js'
+import { exportColumns, fromCsvCells, toCsvCells, toImportPayload, typeCsvRecord } from './row-mapping.js'
 
 const MIXED_SEED = defineSeed({
   slug: 'articles',
@@ -55,7 +55,39 @@ describe('fromCsvCells', () => {
   })
 })
 
+describe('typeCsvRecord', () => {
+  const stock = defineSeed({
+    slug: 'stock',
+    label: 'Stock',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_02', alias: 'quantity', label: 'Quantity', type: 'number' },
+      { id: 'br_03', alias: 'available', label: 'Available', type: 'boolean' },
+    ],
+  })
+
+  it('types number and boolean cells and leaves the others as text', () => {
+    const record = typeCsvRecord(stock, { title: '12', quantity: '-4.5', available: 'false' })
+
+    expect(record).toEqual({ title: '12', quantity: -4.5, available: false })
+  })
+
+  it('keeps a cell that is not of the field type, for validation to refuse', () => {
+    const record = typeCsvRecord(stock, { quantity: 'many', available: 'yes' })
+
+    expect(record).toEqual({ quantity: 'many', available: 'yes' })
+  })
+})
+
 describe('toImportPayload', () => {
+  it('leaves a null field out, as an empty CSV cell is', () => {
+    const payload = toImportPayload({ title: 'Ada', note: null })
+
+    expect(payload.data).toEqual({ title: 'Ada' })
+  })
+
+
   it('strips engine-owned columns and lifts slug and status out of data', () => {
     const payload = toImportPayload({
       id: 'unwanted',

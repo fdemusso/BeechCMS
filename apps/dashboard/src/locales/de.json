@@ -3069,7 +3069,8 @@
         "empty": "Keine Zeilen in dieser Datei gefunden.",
         "ignored": "Ignoriert, kein Feld dieses Inhaltstyps: {{columns}}",
         "invalidRows_one": "{{count}} Zeile ist kein gültiges JSON-Objekt.",
-        "invalidRows_other": "{{count}} Zeilen sind keine gültigen JSON-Objekte."
+        "invalidRows_other": "{{count}} Zeilen sind keine gültigen JSON-Objekte.",
+        "refused": "Der Import lehnt „confidential:{{field}}“ ab: Das Präfix wird nur bei einem geschützten Feld akzeptiert und nie zusammen mit demselben Feld ohne Präfix."
       }
     },
     "job": {

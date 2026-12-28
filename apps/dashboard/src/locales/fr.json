@@ -3093,7 +3093,8 @@
         "ignored": "Ignorées, ce ne sont pas des champs de ce type de contenu : {{columns}}",
         "invalidRows_one": "{{count}} ligne n’est pas un objet JSON valide.",
         "invalidRows_other": "{{count}} lignes ne sont pas des objets JSON valides.",
-        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides."
+        "invalidRows_many": "{{count}} lignes ne sont pas des objets JSON valides.",
+        "refused": "L’import refuse « confidential:{{field}} » : le préfixe n’est accepté que sur un champ protégé, et jamais à côté du même champ sans préfixe."
       }
     },
     "job": {

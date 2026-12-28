@@ -29,6 +29,7 @@ An export holds up to 50,000 entries unless your administrator changed the limit
 
 - Name the columns or keys after the field names of the content type. Other columns are ignored.
 - `slug` and `status` are optional. An entry without a status arrives as a draft.
+- Protected fields are encrypted or hashed again on the way in. A name that starts with `confidential:`, as in an export, is accepted only for a protected field.
 - An import only creates entries. It never updates existing ones.
 
 ## Import entries
@@ -53,7 +54,8 @@ The dialog shows the state (**Pending**, **Processing**, **Completed** or **Fail
 | **Upload and start import** is disabled | Your role cannot upload media. |
 | "Direct upload is not configured" | An administrator has to set up file storage keys for your site. |
 | A row is reported as a duplicate | Another entry already has that slug or unique value. |
-| The whole job fails on a protected field | Content types with encrypted or hashed fields cannot be imported. |
+| The whole job fails with `privacy_not_configured` | The content type has protected fields and the site has no encryption key. An administrator has to set `PRIVACY_MASTER_KEY`. |
+| The job fails or rows are refused over a `confidential:` name | The name points at a field that is not protected, or the file also has the same field without the prefix. |
 
 ## Related pages
 

@@ -10,10 +10,11 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { env } from 'cloudflare:test'
-import { defineSeed } from '@beechcms/core'
-import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { PrivacyService, defineSeed } from '@beechcms/core'
+import { CANONICAL_USERS, createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
+import { contentImportJobs } from '../../jobs/import-chunk.worker'
 
 const MASTER_KEY = 'integration-transfer-privacy-master-key'
 const MEDIA_BUCKET = (env as unknown as Record<string, R2Bucket>).MEDIA_BUCKET
@@ -41,7 +42,24 @@ const ADA = {
   pin: 'pin-1234', phone: '555-0100', memo: 'private memo', note: 'first',
 }
 
+interface StoredPerson {
+  title: string
+  email: string | null
+  email_bidx: string | null
+  salary: string | null
+  born: string | null
+  pin: string | null
+}
+
+interface ImportStatus {
+  state: string
+  insertedRows: number
+  failedRows: number
+  errors: Array<{ row: number; code: string; field?: string }>
+}
+
 describe('content slice — protected fields in export and import (real D1)', () => {
+  const privacy = new PrivacyService(MASTER_KEY)
   let harness: TestHarness
   let admin: TestClient
 
@@ -51,9 +69,10 @@ describe('content slice — protected fields in export and import (real D1)', ()
       db: env.DB,
       seeds: [people],
       env: { PRIVACY_MASTER_KEY: MASTER_KEY, MEDIA_BUCKET },
-      createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
+      createApp: (authProviders) => createBeechApp({ seeds: [], authProviders, jobs: contentImportJobs }),
     })
     await env.DB.prepare("DELETE FROM activity_logs WHERE action = 'export'").run()
+    await env.DB.prepare('DELETE FROM content_import_jobs').run()
     admin = await harness.asUser('admin')
   })
 
@@ -118,6 +137,106 @@ describe('content slice — protected fields in export and import (real D1)', ()
 
       const row = await exportLog()
       expect(JSON.parse(row!.details)).toEqual({ format: 'ndjson', filtered: false, count: 1, confidential: [] })
+    })
+  })
+
+  async function importFile(format: 'csv' | 'ndjson', body: string, client: TestClient = admin): Promise<ImportStatus> {
+    const key = `imports/${CANONICAL_USERS.admin.id}/people.${format}`
+    await MEDIA_BUCKET.put(key, body)
+    const response = await client.post('/api/content/transfer_people/import', { objectKey: key, format })
+    expect(response.status).toBe(202)
+    const { jobId } = await response.json<{ jobId: string }>()
+    return (await client.get(`/api/content/import-jobs/${jobId}`)).json<ImportStatus>()
+  }
+
+  async function storedPeople(): Promise<StoredPerson[]> {
+    const { results } = await env.DB
+      .prepare('SELECT title, email, email_bidx, salary, born, pin FROM content_transfer_people ORDER BY title')
+      .all<StoredPerson>()
+    return results
+  }
+
+  /** The raw row holds the value only as ciphertext, under the index a filter for it would compute. */
+  async function expectAdaStoredProtected(row: StoredPerson | undefined): Promise<void> {
+    expect(row?.email).toMatch(/^v1:/)
+    expect(await privacy.decrypt(row!.email!)).toBe(ADA.email)
+    expect(row?.email_bidx).toBe(await privacy.hash(ADA.email))
+    expect(await privacy.decrypt(row!.salary!)).toBe(String(ADA.salary))
+    expect(await privacy.decrypt(row!.born!)).toBe(String(Date.parse(ADA.born) / 1000))
+  }
+
+  describe('POST /api/content/:slug/import', () => {
+    it.each(['csv', 'ndjson'] as const)('takes back a %s export with its confidential fields and encrypts them again', async (format) => {
+      await createAda()
+      expect((await admin.post('/api/content/transfer_people', { title: 'Grace', slug: 'grace' })).status).toBe(201)
+      const file = await exportFile(`format=${format}&confidential=include`)
+      await env.DB.prepare('DELETE FROM content_transfer_people').run()
+
+      const status = await importFile(format, file)
+
+      expect(status).toMatchObject({ state: 'completed', insertedRows: 2, failedRows: 0, errors: [] })
+      const [ada, grace] = await storedPeople()
+      await expectAdaStoredProtected(ada)
+      expect(grace).toMatchObject({ title: 'Grace', email: null, email_bidx: null, salary: null })
+    })
+
+    it('protects a field the schema protects even when the file names it without the prefix', async () => {
+      const file = `title,email,salary,born,pin\r\nAda,${ADA.email},${ADA.salary},${ADA.born},${ADA.pin}\r\n`
+
+      const status = await importFile('csv', file)
+
+      expect(status).toMatchObject({ state: 'completed', insertedRows: 1, failedRows: 0, errors: [] })
+      const [ada] = await storedPeople()
+      await expectAdaStoredProtected(ada)
+      expect(ada?.pin).toBe(await privacy.hash(ADA.pin))
+    })
+
+    it.each([
+      ['a field that is not protected', 'title,confidential:note', 'confidential_prefix_not_allowed', 'note'],
+      ['no field at all', 'title,confidential:ghost', 'confidential_prefix_not_allowed', 'ghost'],
+      ['a field that also appears without it', 'title,email,confidential:email', 'duplicate_column', 'email'],
+    ])('refuses a whole CSV file whose prefix names %s', async (_case, header, code, field) => {
+      const cells = header.split(',').map((_column, index) => `v${index}`).join(',')
+
+      const status = await importFile('csv', `${header}\r\n${cells}\r\n`)
+
+      expect(status).toMatchObject({ state: 'failed', insertedRows: 0, errors: [{ row: 0, code, field }] })
+      expect(await storedPeople()).toEqual([])
+    })
+
+    it('refuses only the NDJSON lines whose prefix does not fit the schema', async () => {
+      const file = [
+        { title: 'Ada', 'confidential:note': 'x' },
+        { title: 'Bob', email: 'bob@example.com', 'confidential:email': 'bob@example.com' },
+        { title: 'Cleo', 'confidential:email': 'cleo@example.com' },
+      ].map((record) => JSON.stringify(record)).join('\n')
+
+      const status = await importFile('ndjson', file)
+
+      expect(status).toMatchObject({
+        state: 'completed', insertedRows: 1, failedRows: 2,
+        errors: [
+          { row: 1, code: 'confidential_prefix_not_allowed', field: 'note' },
+          { row: 2, code: 'duplicate_column', field: 'email' },
+        ],
+      })
+      expect((await storedPeople()).map((row) => row.title)).toEqual(['Cleo'])
+    })
+
+    it('fails the job before the first row when protected fields have no master key', async () => {
+      __resetSeedRegistryCache()
+      const unconfigured = await createTestHarness({
+        db: env.DB,
+        seeds: [people],
+        env: { MEDIA_BUCKET },
+        createApp: (authProviders) => createBeechApp({ seeds: [], authProviders, jobs: contentImportJobs }),
+      })
+      const client = await unconfigured.asUser('admin')
+
+      const status = await importFile('csv', 'title\r\nAda\r\n', client)
+
+      expect(status).toMatchObject({ state: 'failed', insertedRows: 0, errors: [{ row: 0, code: 'privacy_not_configured' }] })
+      expect(await storedPeople()).toEqual([])
     })
   })
 })
