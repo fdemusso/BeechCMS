@@ -23,6 +23,7 @@ import {
   indexableSearchBranches,
   generateDropFts,
   generateDropIndexesOn,
+  fieldColumns,
   generateFreeIndexNames,
   generateRenameColumn,
   hasBlindIndex,
@@ -197,8 +198,16 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
       if (dj) statements.push(dj)
       continue
     }
-    if (existingColumns.has(branch.alias)) continue
-    statements.push(generateAddColumn(seed, branch))
+    const isNew = !existingColumns.has(branch.alias)
+    if (isNew) statements.push(generateAddColumn(seed, branch))
+    // Checked for every field: one that was plain until now needs the column as much as a new one.
+    const [, blindIndex] = fieldColumns(seed, branch.alias)
+    if (blindIndex && existingColumns.has(blindIndex)) {
+      // Left behind by a dropped field of the same name: its hashes must not answer for the new one.
+      if (isNew) statements.push(`UPDATE ${tableName(seed)} SET ${blindIndex} = NULL;`)
+    } else if (blindIndex && hasBlindIndex(branch)) {
+      statements.push(`ALTER TABLE ${tableName(seed)} ADD COLUMN ${blindIndex} TEXT;`)
+    }
   }
   // System column, not a branch: the branch loop above can never emit it.
   if (!existingColumns.has('deleted_at')) {

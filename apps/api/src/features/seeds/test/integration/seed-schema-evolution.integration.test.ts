@@ -415,4 +415,57 @@ describe('seeds slice — schema evolution (real D1)', () => {
       expect(await columns(`content_${slug}`)).not.toContain('cost')
     })
   })
+
+  describe('a field that starts needing a blind index', () => {
+    const code = { alias: 'code', label: 'Code', type: 'text', policies: { unique: true } }
+
+    it('is added to an existing seed as an encrypted field, then enforces uniqueness', async () => {
+      const slug = uniqueSlug('enc_add')
+      await createSeed(slug, [title], { allowDrafts: true })
+      await createEntry(slug, { title: 'first' })
+
+      await updateSeed(slug, definition => ({
+        ...definition,
+        branches: [...definition.branches, encrypted('secret', { unique: true })],
+      }))
+
+      expect(await columns(`content_${slug}`)).toContain('secret_bidx')
+      expect(await columns(`content_${slug}_drafts`)).toContain('secret_bidx')
+      await createEntry(slug, { title: 'second', secret: 'one' })
+      const duplicate = await admin.post(`/api/content/${slug}`, { title: 'third', secret: 'one' })
+      expect(duplicate.status).toBe(409)
+    })
+
+    it.each([
+      ['a unique field becomes encrypted', code, { unique: true, classification: 'confidential' }],
+      ['filtering is turned on for an encrypted field', encrypted('code', { filter: false }), { classification: 'confidential', unique: true }],
+    ])('gets the column and moves the unique index to it when %s', async (_name, branch, policies) => {
+      const slug = uniqueSlug('enc_change')
+      await createSeed(slug, [title, branch])
+
+      await updateSeed(slug, definition => ({
+        ...definition,
+        branches: definition.branches.map(b => (b.alias === 'code' ? { ...b, policies } : b)),
+      }))
+
+      const index = await harness.db.prepare(`PRAGMA index_info("uq_${slug}:code")`).all<{ name: string }>()
+      expect(index.results.map(row => row.name)).toEqual(['code_bidx'])
+      await createEntry(slug, { title: 'first', code: 'one' })
+      const duplicate = await admin.post(`/api/content/${slug}`, { title: 'second', code: 'one' })
+      expect(duplicate.status).toBe(409)
+    })
+
+    it('starts with an empty blind index when a column of that name was left behind', async () => {
+      const slug = uniqueSlug('enc_left')
+      await createSeed(slug, [title])
+      await createEntry(slug, { title: 'first' })
+      // What dropping an encrypted field used to leave: its blind index column, hashes included.
+      await harness.db.prepare(`ALTER TABLE content_${slug} ADD COLUMN secret_bidx TEXT`).run()
+      await harness.db.prepare(`UPDATE content_${slug} SET secret_bidx = 'hash-of-a-dropped-value'`).run()
+
+      await updateSeed(slug, definition => ({ ...definition, branches: [...definition.branches, encrypted('secret')] }))
+
+      expect(await values(`content_${slug}`, 'secret_bidx')).toEqual([null])
+    })
+  })
 })
