@@ -37,7 +37,7 @@ Content type `application/problem+json`, following RFC 9457.
 }
 ```
 
-`type` is `https://beechcms.dev/problems/<code>`, and this documentation writes only the code. `errors` lists field problems where a route has them: validation, unique values, layouts, export and import. Some responses, such as per-entry results of bulk operations, carry a bare code.
+`type` is `https://beechcms.dev/problems/<code>`, and this documentation writes only the code. `errors` lists field problems where a route has them: validation, unique values, layouts, export and import. A rejected payload lists at most 100 unknown keys and invalid values. Some responses, such as per-entry results of bulk operations, carry a bare code.
 
 ## Error envelope {#error-envelope}
 

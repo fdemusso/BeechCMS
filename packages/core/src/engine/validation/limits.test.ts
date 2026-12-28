@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { validateAndSanitizeSeedPayload } from './index.js'
-import { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS } from './limits.js'
+import { DEFAULT_MAX_REPEATER_ITEMS, MAX_RELATION_IDS, MAX_VALIDATION_ISSUES } from './limits.js'
 import { TAG_MAX_COUNT, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
 import { SystemIdGenerator } from '../../common/id-generator.js'
 import type { Branch, Seed } from '../types.js'
@@ -68,5 +68,39 @@ describe('validateAndSanitizeSeedPayload — array bounds', () => {
 
     expect(result.details).toEqual([])
     expect(result.data.f).toHaveLength(MAX_RELATION_IDS)
+  })
+})
+
+describe('validateAndSanitizeSeedPayload — issue bound', () => {
+  const unknownKeys = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, i) => [`k${i}`, 1]))
+
+  it('unknown keys beyond the limit are neither listed nor returned as aliases', () => {
+    const seed = seedWith({ type: 'text' })
+
+    const result = validateAndSanitizeSeedPayload(seed, unknownKeys(10_000))
+
+    expect(result.details).toHaveLength(MAX_VALIDATION_ISSUES)
+    expect(result.unknownAliases).toHaveLength(MAX_VALIDATION_ISSUES)
+  })
+
+  // 150 000 issues are more than the runtime accepts as spread call arguments, so none may be spread.
+  it('a value with far more invalid items than the limit returns the limit instead of throwing', () => {
+    const count = 150_000
+    const seed = seedWith({ type: 'repeater', fields: ROW_FIELDS, maxItems: count })
+    const items = Array.from({ length: count }, () => 7)
+
+    const result = validateAndSanitizeSeedPayload(seed, { f: items })
+
+    expect(result.details).toHaveLength(MAX_VALIDATION_ISSUES)
+  })
+
+  it('a dangerous value is still flagged when its issue falls beyond the limit', () => {
+    const seed = seedWith({ type: 'richtext' })
+    const doc = { type: 'doc', content: [{ type: 'script' }] }
+
+    const result = validateAndSanitizeSeedPayload(seed, { ...unknownKeys(MAX_VALIDATION_ISSUES), f: doc })
+
+    expect(result.details).toHaveLength(MAX_VALIDATION_ISSUES)
+    expect(result.dangerousFields).toEqual(['f'])
   })
 })
