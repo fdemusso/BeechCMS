@@ -11,7 +11,7 @@ import { extractMediaKeysFromData } from '../../../shared/utils/media-utils'
 /** Sweep cadence on the every-minute cron (wrangler.jsonc). Retention is day-granular; 5 min is plenty. */
 const RETENTION_SWEEP_INTERVAL_MINUTES = 5
 
-/** Purge ATTEMPTS per run, across all seeds. Each purge costs ~3 subrequests + ~4 per media key;
+/** Purge ATTEMPTS per run, across all seeds. Each purge costs ~6 subrequests + ~4 per media key;
  *  25 keeps one invocation well inside the Workers subrequest budget and drains ~7 200 entries/day. */
 export const RETENTION_SWEEP_MAX_PURGES = 25
 

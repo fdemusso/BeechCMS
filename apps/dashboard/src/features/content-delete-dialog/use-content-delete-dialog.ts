@@ -3,7 +3,11 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import type { Seed } from "@beechcms/core"
+
+import { isApiError } from "@/lib/http/api-error"
+import { relationInUseMessage } from "./relation-in-use"
 
 /** `trash` = reversible move to the Trash; `purge` = irreversible erasure (GDPR path). */
 type ContentDeleteMode = "trash" | "purge"
@@ -24,6 +28,7 @@ export function useContentDeleteDialog({
   onOpenChange,
   mode,
 }: Pick<ContentDeleteDialogProps, "entryIds" | "onConfirm" | "onOpenChange" | "mode">) {
+  const { t } = useTranslation()
   const resolvedMode: ContentDeleteMode = mode ?? "trash"
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -36,9 +41,8 @@ export function useContentDeleteDialog({
       await onConfirm()
       onOpenChange(false)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Error during deletion"
-      )
+      const blocked = resolvedMode === "purge" && isApiError(err) ? relationInUseMessage(t, [err.data]) : null
+      setError(blocked ?? (err instanceof Error ? err.message : "Error during deletion"))
     } finally {
       setIsDeleting(false)
     }

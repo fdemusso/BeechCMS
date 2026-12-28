@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from "vitest"
 import { render, screen, fireEvent, waitFor } from "@testing-library/react"
 
+import { ApiError } from "@/lib/http/api-error"
 import { ContentDeleteDialog } from "@/features/content-delete-dialog/content-delete-dialog"
 
 vi.mock("@/features/shared/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, canAnywhere: () => true, effective: {} }) }))
@@ -140,5 +141,26 @@ describe("ContentDeleteDialog", () => {
 
     expect(screen.getByText(/cannot be undone/i)).toBeInTheDocument()
   })
-})
 
+  it("a purge refused with relation-in-use shows which relations still point to the entry", async () => {
+    const refused = new ApiError(409, {
+      type: "https://beechcms.dev/problems/relation-in-use",
+      errors: [{ field: "ticket.customer", received: "2 referencing entries" }],
+    })
+    render(
+      <ContentDeleteDialog
+        open
+        onOpenChange={vi.fn()}
+        seed={seed}
+        mode="purge"
+        entryIds={["id-1"]}
+        onConfirm={vi.fn().mockRejectedValue(refused)}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /delete forever/i }))
+
+    expect(await screen.findByText(/ticket\.customer \(2\)/)).toBeInTheDocument()
+    expect(screen.queryByText(/status code 409/)).not.toBeInTheDocument()
+  })
+})

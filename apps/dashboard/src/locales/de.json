@@ -1212,6 +1212,7 @@
       "purgeMultiple": "{{count}} \"{{type}}\"-Einträge endgültig löschen?",
       "purgeWarning": "Dies kann nicht rückgängig gemacht werden. Angehängte Medien werden gelöscht und die Löschung wird dauerhaft protokolliert, sodass der Eintrag auch nach einer Datenbankwiederherstellung gelöscht bleibt.",
       "purgeConfirm": "Endgültig löschen",
+      "relationInUse": "Andere Einträge verweisen noch hierher: {{references}}. Verknüpfen Sie sie mit einem anderen Eintrag oder löschen Sie sie endgültig (Einträge im Papierkorb zählen mit) und versuchen Sie es dann erneut.",
       "bulkTrashed_one": "{{count}} Eintrag in den Papierkorb verschoben",
       "bulkTrashed_other": "{{count}} Einträge in den Papierkorb verschoben",
       "bulkPartialFailure": "{{count}} von {{total}} Einträgen konnten nicht in den Papierkorb verschoben werden. Bestätigen Sie, um es erneut zu versuchen."

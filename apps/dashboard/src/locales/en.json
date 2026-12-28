@@ -1212,6 +1212,7 @@
       "purgeMultiple": "Delete {{count}} \"{{type}}\" entries forever?",
       "purgeWarning": "This cannot be undone. Attached media are deleted and the erasure is recorded permanently, so the entry stays deleted even after a database restore.",
       "purgeConfirm": "Delete forever",
+      "relationInUse": "Other entries still point here: {{references}}. Point them to another record or delete them forever (entries in the Trash count too), then try again.",
       "bulkTrashed_one": "{{count}} entry moved to Trash",
       "bulkTrashed_other": "{{count}} entries moved to Trash",
       "bulkPartialFailure": "{{count}} of {{total}} entries could not be moved to the Trash. Confirm to retry them."

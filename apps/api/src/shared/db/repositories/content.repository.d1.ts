@@ -33,6 +33,7 @@ import {
   type IDeletionLedger,
   type TrashedMode,
   type PurgeResult,
+  EntryReferencedError,
   type PurgeOptions,
   type BulkDeleteResult,
   type IClock,
@@ -51,6 +52,7 @@ import {
   fromTrashedSlug,
 } from '@beechcms/core'
 import { BaseD1Repository } from './base.repository.d1'
+import { findBlockingPaths, findReferences, heldIdsSql, type BlockingPath } from './purge-references.d1'
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
@@ -1193,6 +1195,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * retry (or `reconcilePurgesHandler`) finishes the job, since the ledger is the source of truth.
    */
   async purge(seed: Seed, id: string, options?: PurgeOptions): Promise<PurgeResult> {
+    return this.purgeEntry(seed, id, () => findBlockingPaths(this.database, this.getTableName(seed.slug)), options)
+  }
+
+  private async purgeEntry(
+    seed: Seed,
+    id: string,
+    blockingPaths: () => Promise<BlockingPath[]>,
+    options?: PurgeOptions,
+  ): Promise<PurgeResult> {
     if (this.hooks?.beforeDelete) {
       await this.hooks.beforeDelete(id, this.hookCtx(seed, options?.actor))
     }
@@ -1213,6 +1224,14 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     } catch (error) {
       if (error instanceof EntryNotFoundError) throw error
       throw this.mapError(error, `purge(${seed.slug}, ${id})`)
+    }
+
+    // Before the ledger: an erasure recorded for a delete the database refuses would be replayed by
+    // reconciliation on an entry that was never erased.
+    const references = await findReferences(this.database, await blockingPaths(), tableName, id)
+    if (references.length > 0) {
+      const summary = references.map(({ field, total }) => `${total} in '${field}'`).join(', ')
+      throw new EntryReferencedError(`Entry ${id} of ${seed.slug} is still referenced: ${summary}`, references)
     }
 
     // The ledger write is awaited and NOT swallowed: an erasure a restore could undo is worse
@@ -1266,16 +1285,23 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /** `purge` applied per id. Returns the purged rows so the caller can collect R2 media keys. */
   async bulkPurge(seed: Seed, ids: string[], options?: RepositoryOptions): Promise<BulkDeleteResult & { rows: Record<string, any>[] }> {
     const succeeded: string[] = []
-    const failed: Array<{ id: string; reason: string }> = []
+    const failed: BulkDeleteResult['failed'] = []
     const rows: Record<string, any>[] = []
+    // The schema does not change inside a batch: one read keeps the subrequest count flat.
+    let paths: Promise<BlockingPath[]> | undefined
+    const blockingPaths = () => (paths ??= findBlockingPaths(this.database, this.getTableName(seed.slug)))
 
     for (const id of ids) {
       try {
-        const { row } = await this.purge(seed, id, options)
+        const { row } = await this.purgeEntry(seed, id, blockingPaths, options)
         succeeded.push(id)
         rows.push(row)
       } catch (error) {
-        failed.push({ id, reason: error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message) })
+        failed.push({
+          id,
+          reason: error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message),
+          ...(error instanceof EntryReferencedError ? { references: error.references } : {}),
+        })
       }
     }
 
@@ -1292,9 +1318,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const tableName = this.getTableName(seed.slug)
     const cutoff = now - retentionDays * 86400
+    const notReferenced = (await findBlockingPaths(this.database, tableName))
+      .map((path) => ` AND id NOT IN (${heldIdsSql(path, tableName)})`)
+      .join('')
     const { results } = await this.database
       .prepare(
-        `SELECT id FROM ${tableName} WHERE deleted_at IS NOT NULL AND deleted_at <= ? ORDER BY deleted_at ASC LIMIT ?`,
+        `SELECT id FROM ${tableName} WHERE deleted_at IS NOT NULL AND deleted_at <= ?${notReferenced} ORDER BY deleted_at ASC LIMIT ?`,
       )
       .bind(cutoff, limit)
       .all<{ id: string }>()

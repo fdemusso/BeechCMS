@@ -196,7 +196,7 @@ Response `200`: `{ "success": true, "softDeleted": true }`. `softDeleted` is `fa
 | Status | `type` | When |
 | --- | --- | --- |
 | `404` | `content-not-found` | No entry, or `purge=true` on an entry that is not in the Trash |
-| `409` | `relation-in-use` | Another entry points here through a relation that restricts deletion |
+| `409` | `relation-in-use` | Another entry points here through a relation that restricts deletion, or `purge=true` on an entry that is still [referenced](/reference/drafts-and-trash-api#referenced-entries) |
 
 ```json
 {

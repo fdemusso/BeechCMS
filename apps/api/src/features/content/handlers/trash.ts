@@ -4,7 +4,7 @@
 
 import type { Context } from 'hono'
 import type { z } from 'zod'
-import { EntryNotFoundError, resolveRetentionDays, type ActorContext } from '@beechcms/core'
+import { EntryNotFoundError, EntryReferencedError, resolveRetentionDays, type ActorContext, type EntryReference } from '@beechcms/core'
 import { toEntryEnvelope } from '../../../shared/policies/apply-policies'
 import { deleteR2Objects } from '../../../shared/storage/upload'
 import { withoutReferencedMedia } from '../../../shared/storage/referenced-media'
@@ -14,7 +14,7 @@ import type { ZodJsonInput, ZodJsonRefusal } from '../../../shared/utils/zod-jso
 import type { ZodQueryInput } from '../../../shared/utils/zod-query'
 import { publicProblem, uniqueConflictProblem } from '../../../public/errors/problem-details'
 import { logActivity } from '../../../shared/services/activity-log/log-activity'
-import { logContentActivity, dispatchContentAutomation, handleContentDatabaseError } from './helpers'
+import { logContentActivity, dispatchContentAutomation, handleContentDatabaseError, referencedEntryProblem } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
 import { AppEnv } from '../../../types'
 import type { bulkIdsSchema, trashListQuerySchema } from '../trash.schema'
@@ -160,9 +160,11 @@ export async function bulkPurgeHandler(context: BulkIdsContext<'/:slug/trash/bul
     }
   }
 
-  const failedProblems = failed.map(({ id, reason }) => ({
+  const failedProblems = failed.map(({ id, reason, references }) => ({
     id,
-    problem: { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-purge-error', detail: reason },
+    problem: references
+      ? referencedEntryProblem(references)
+      : { status: reason === 'not-found' ? 404 : 500, type: reason === 'not-found' ? 'content-not-found' : 'bulk-purge-error', detail: reason },
   }))
 
   return context.json({ succeeded, failed: failedProblems }, 200)
@@ -183,6 +185,7 @@ export async function reconcilePurgesHandler(context: Context<AppEnv>) {
   const { events, nextCursor } = await ledger.list(schemaSlug, { limit, cursor })
 
   const repurged: string[] = []
+  const blocked: { id: string; references: EntryReference[] }[] = []
   for (const event of events) {
     try {
       // The external log is the ONLY source of truth: a row present here was erased, so its
@@ -191,10 +194,12 @@ export async function reconcilePurgesHandler(context: Context<AppEnv>) {
       await repository.purge(seed, event.entryId, { actor, trashed: 'any' })
       repurged.push(event.entryId)
     } catch (error) {
+      // One entry something still points to must not stop the erasures after it.
+      if (error instanceof EntryReferencedError) blocked.push({ id: event.entryId, references: error.references })
       // Already absent — the expected case on a database that was never restored.
-      if (!(error instanceof EntryNotFoundError)) throw error
+      else if (!(error instanceof EntryNotFoundError)) throw error
     }
   }
 
-  return context.json({ scanned: events.length, repurged, nextCursor })
+  return context.json({ scanned: events.length, repurged, blocked, nextCursor })
 }
