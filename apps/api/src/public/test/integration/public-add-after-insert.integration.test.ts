@@ -83,5 +83,13 @@ describe('public slice — failures after the insert (real D1)', () => {
     expect(response.status).toBe(201)
     expect(await count('content_resilient_forms')).toBe(1)
     expect(await count('notifications')).toBe(1)
+
+    // The derived slug is taken now, so this entry is stored under a suffixed one.
+    const second = await client.post('/api/v1/public/resilient_forms/add', { title: 'Hooked' })
+    await executionCtx.settle()
+
+    const stored = await harness.db.prepare('SELECT slug FROM content_resilient_forms WHERE slug <> ?').bind('hooked').first<{ slug: string }>()
+    expect(stored?.slug).toMatch(/^hooked-[0-9a-f]{8}$/)
+    expect(((await second.json()) as { slug: string }).slug).toBe(stored?.slug)
   })
 })

@@ -394,7 +394,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       finalSlug = await insertEntry(repository, ids, { seed, id, slug: finalSlug, status: statusValue, data: privacyData }, requestedSlug !== '')
     } catch (error) {
       // `create` also runs the after-create hooks: one that throws leaves the entry saved.
-      const saved = await repository.findById(seed, id).then(Boolean, () => false)
+      const saved = await repository.findById(seed, id).catch(() => null)
       if (!saved) {
         if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
           await timeTrapTokenRepo.releaseToken(tokenHash)
@@ -409,6 +409,8 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         if (fkResponse) return fkResponse
         throw error
       }
+      // The stored slug may carry a suffix that `insertEntry` could not return.
+      finalSlug = String(saved.slug)
       console.error('Public add: a step failed after the entry was saved:', error)
     }
 
