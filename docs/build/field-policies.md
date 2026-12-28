@@ -19,6 +19,8 @@ You need a Seed (**Content type** in the Dashboard) and, for encrypted or hashed
 | `confidential` | AES-256-GCM ciphertext | omitted | returned, decrypted | personal data |
 | `restricted` | HMAC-SHA256 digest | omitted | omitted | secrets you only compare |
 
+A single `relation` Branch cannot be `confidential` or `restricted`: its column holds the id of the related entry. The definition is refused.
+
 `confidential` values are not masked. Any caller who can read the entry receives the clear value. To show `••••••••` instead, also set `visibility: 'masked'`.
 
 A write cannot send `••••••••` back to a masked field: the API answers `400` and keeps the stored value. To keep it, leave the field out of the request. The Dashboard does this for every masked field you do not change.

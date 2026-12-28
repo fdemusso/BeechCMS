@@ -117,6 +117,15 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
       if (branch.type === 'relation' && branch.targetSeed && !SEED_SLUG_RE.test(branch.targetSeed)) {
         messages.push(`branch '${branch.alias}': targetSeed '${branch.targetSeed}' is not a valid seed slug`)
       }
+      if (branch.type === 'relation' && !isMultiRelation(branch)) {
+        const { classification, storage } = resolveClassification(branch)
+        if (storage !== 'plain') {
+          messages.push(
+            `branch '${branch.alias}': a relation cannot be '${classification}': its column holds the id of the ` +
+            `related entry, which encryption or hashing would break.`,
+          )
+        }
+      }
     }
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
