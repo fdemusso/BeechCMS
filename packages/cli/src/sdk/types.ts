@@ -133,7 +133,8 @@ export interface ContentNamespace<R> {
   bulkUpdate<K extends SeedSlug<R>>(slug: K, body: { ids: string[]; fields: Partial<Omit<R[K], SystemKey>> }): Promise<WriteOutcome<BulkUpdateResult>>
   delete(slug: SeedSlug<R>, id: string, query?: { purge?: 'true' }): Promise<WriteOutcome<{ success: true; softDeleted: boolean }>>
   kanbanMove(slug: SeedSlug<R>, id: string, body: SdkBody): Promise<WriteOutcome<SdkJson>>
-  export(slug: SeedSlug<R>, query?: { format?: TransferFormat; safe?: boolean; search?: string; filters?: ContentFilterGroup[] }): Promise<string>
+  /** Confidential fields are left out of the file unless `confidential` is `'include'`. */
+  export(slug: SeedSlug<R>, query?: { format?: TransferFormat; safe?: boolean; search?: string; filters?: ContentFilterGroup[]; confidential?: 'include' }): Promise<string>
   import(slug: SeedSlug<R>, body: { objectKey: string; format: TransferFormat }): Promise<WriteOutcome<{ jobId: string }>>
   importStatus(jobId: string): Promise<ImportJob>
   // helpers
