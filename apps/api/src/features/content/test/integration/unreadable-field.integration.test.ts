@@ -94,6 +94,15 @@ describe('content slice — unreadable stored values (real D1)', () => {
     await expectNamed(response)
   })
 
+  it('does not blame the stored value when the worker has no key', async () => {
+    const keyless = await harness.asUser('admin', { env: { PRIVACY_MASTER_KEY: undefined } })
+
+    const response = await keyless.get(`/api/content/${SLUG}/${id}`)
+
+    expect(response.status).toBe(500)
+    expect((await response.json<Problem>()).type).not.toContain('content-unreadable-field')
+  })
+
   it('tells a public caller nothing about the entry or the field', async () => {
     await corrupt(LIVE)
 

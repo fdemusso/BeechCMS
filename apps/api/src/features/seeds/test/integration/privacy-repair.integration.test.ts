@@ -351,6 +351,14 @@ describe('seeds slice — privacy repair (real D1)', () => {
       expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM privacy_repair_jobs').first<{ n: number }>())?.n).toBe(1)
     })
 
+    it('answers 503 when the worker has no key', async () => {
+      const keyless = await harness.asUser('admin', { env: { PRIVACY_MASTER_KEY: undefined } })
+
+      const response = await keyless.post(`/api/seeds/${SLUG}/privacy-repair`, {})
+
+      expect(response.status).toBe(503)
+    })
+
     it('answers 403 to a user without manage_seeds', async () => {
       const editor = await harness.asUser('editor')
 
