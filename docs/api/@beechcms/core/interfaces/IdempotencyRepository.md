@@ -40,6 +40,52 @@
 
 ***
 
+### release()
+
+> **release**(`key`, `entryId`, `reservedAt`): `Promise`&lt;`void`&gt;
+
+Removes the reservation made at `reservedAt` for `entryId`, never a completed record or one taken over since.
+
+#### Parameters
+
+##### key
+
+`string`
+
+##### entryId
+
+`string`
+
+##### reservedAt
+
+`number`
+
+#### Returns
+
+`Promise`&lt;`void`&gt;
+
+***
+
+### reserve()
+
+> **reserve**(`reservation`): `Promise`&lt;\{ `entryId`: `string`; \} \| `null`&gt;
+
+Holds the key for one request, in a single atomic step. Succeeds when the key is free, when its record has
+expired, or when an unfinished reservation with the same fingerprint was made before `staleBefore`: that one
+keeps its entry id. Returns the entry id to use, or null when another record holds the key.
+
+#### Parameters
+
+##### reservation
+
+[`IdempotencyReservation`](IdempotencyReservation.md)
+
+#### Returns
+
+`Promise`&lt;\{ `entryId`: `string`; \} \| `null`&gt;
+
+***
+
 ### store()
 
 > **store**(`record`): `Promise`&lt;`void`&gt;

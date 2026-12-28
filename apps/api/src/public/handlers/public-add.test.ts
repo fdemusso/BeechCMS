@@ -3,12 +3,13 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { defineSeed, generateTimeTrapToken } from '@beechcms/core'
+import { defineSeed, generateTimeTrapToken, UniqueConflictError } from '@beechcms/core'
 import { createBeechApp } from '../../factory'
 import { __resetSeedRegistryCache } from '../../shared/services/cache/seed-registry-cache'
 import { StaticContentRepository } from '../../../test/mocks/static-content.repository'
 import { StaticIdempotencyRepository } from '../../../test/mocks/static-idempotency.repository'
 import { StaticAutomationRepository } from '../../../test/mocks/static-automation.repository'
+import { StaticTimeTrapTokenRepository } from '../../../test/mocks/static-time-trap-token.repository'
 import { TEST_SEEDS, TEST_ENV, TEST_PUBLISHABLE_KEY, TEST_SECRET_KEY, TEST_TIME_TRAP_SECRET } from '../../../test/fixtures'
 import { FixedClock } from '@beechcms/testing'
 
@@ -398,3 +399,224 @@ describe('publicAddHandler Quarantine & Security Integration', () => {
   })
 })
 
+
+describe('publicAddHandler with an Idempotency-Key', () => {
+  const seed = defineSeed({
+    slug: 'notes',
+    label: 'Note',
+    displayNameAlias: 'title',
+    allowPublicPost: true,
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true, policies: { public: true } },
+      { id: 'br_02', alias: 'topic', label: 'Topic', type: 'relation', targetSeed: 'notes', policies: { public: true } },
+    ],
+  })
+  let now: FixedClock
+  let content: StaticContentRepository
+  let idempotency: StaticIdempotencyRepository
+  let tokens: StaticTimeTrapTokenRepository
+  let runner: { run: ReturnType<typeof vi.fn> }
+  let app: ReturnType<typeof createBeechApp>
+
+  beforeEach(() => {
+    __resetSeedRegistryCache()
+    now = new FixedClock(Date.UTC(2026, 0, 1))
+    content = new StaticContentRepository([seed])
+    idempotency = new StaticIdempotencyRepository()
+    tokens = new StaticTimeTrapTokenRepository()
+    runner = { run: vi.fn().mockResolvedValue({ success: true }) }
+    app = createBeechApp({
+      authProviders: { clock: now },
+      seeds: [seed],
+      repository: content,
+      idempotencyRepository: idempotency,
+      timeTrapTokenRepository: tokens,
+      automationRepository: new StaticAutomationRepository(),
+      automationRunner: runner as never,
+    })
+  })
+
+  const post = (body: Record<string, unknown>, key: string | null = 'key-1', trusted = true) => app.request('/api/v1/public/notes/add', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(trusted ? { 'X-API-Key': TEST_SECRET_KEY } : {}),
+      ...(key ? { 'Idempotency-Key': key } : {}),
+    },
+    body: JSON.stringify(body),
+  }, TEST_ENV)
+  const note = { data: { title: 'Hello' } }
+  const entries = async () => (await content.findMany(seed, {})).total
+  const problem = async (response: Response) => (await response.json<{ type: string }>()).type.split('/').pop()
+
+  /** Leaves `key` held by a request that stopped `age` seconds ago, before or after it saved its entry. */
+  async function abandoned(key: string, age: number, saved: boolean): Promise<string> {
+    const first = await post(note, key)
+    const { id } = await first.json<{ id: string }>()
+    const record = (await idempotency.lookup(key))!
+    await idempotency.store({ ...record, expiresAt: 0 })
+    await idempotency.reserve({ key, fingerprint: record.fingerprint, entryId: id, now: now.nowSeconds() - age, expiresAt: record.expiresAt, staleBefore: 0 })
+    if (!saved) await content.purge(seed, id, { trashed: 'any' })
+    runner.run.mockClear()
+    return id
+  }
+
+  it('replays the first answer, and refuses the key for another payload', async () => {
+    const first = await (await post(note)).json<{ id: string }>()
+
+    const replay = await post(note)
+    const other = await post({ data: { title: 'Bye' } })
+
+    expect(replay.status).toBe(201)
+    expect((await replay.json<{ id: string }>()).id).toBe(first.id)
+    expect([other.status, await problem(other)]).toEqual([409, 'idempotency-key-conflict'])
+    expect(await entries()).toBe(1)
+  })
+
+  it('answers 409 idempotency-in-progress with Retry-After while the key is held', async () => {
+    await abandoned('held', 30, true)
+
+    const response = await post(note, 'held')
+
+    expect(response.status).toBe(409)
+    expect(response.headers.get('Retry-After')).toBe('1')
+    expect(await problem(response)).toBe('idempotency-in-progress')
+  })
+
+  it('answers with the entry an abandoned request saved, without announcing it again', async () => {
+    const id = await abandoned('saved', 61, true)
+
+    const response = await post(note, 'saved')
+
+    expect(response.status).toBe(201)
+    expect((await response.json<{ id: string }>()).id).toBe(id)
+    expect(runner.run).not.toHaveBeenCalled()
+    expect((await idempotency.lookup('saved'))?.responseStatus).toBe(201)
+  })
+
+  it('creates the entry under the id an abandoned request held', async () => {
+    const id = await abandoned('unsaved', 61, false)
+
+    const response = await post(note, 'unsaved')
+
+    expect(response.status).toBe(201)
+    expect((await response.json<{ id: string }>()).id).toBe(id)
+    expect(await entries()).toBe(1)
+  })
+
+  it('accepts a consumed token only from the retry that takes over its reservation', async () => {
+    const body = { ...note, _timeTrapToken: await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, now, now.nowSeconds() - 2) }
+    const first = await (await post(body, 'anon', false)).json<{ id: string }>()
+    const record = (await idempotency.lookup('anon'))!
+    await content.purge(seed, first.id, { trashed: 'any' })
+    await idempotency.store({ ...record, expiresAt: 0 })
+    await idempotency.reserve({ key: 'anon', fingerprint: record.fingerprint, entryId: first.id, now: now.nowSeconds(), expiresAt: record.expiresAt, staleBefore: 0 })
+    now.advance(61_000)
+
+    const newKey = await post(body, 'other', false)
+    const takeover = await post(body, 'anon', false)
+
+    expect([newKey.status, await problem(newKey)]).toEqual([422, 'time-trap-replayed'])
+    expect(await idempotency.lookup('other')).toBeNull()
+    expect(takeover.status).toBe(201)
+    expect((await takeover.json<{ id: string }>()).id).toBe(first.id)
+  })
+
+  it('frees the key when another request claims the token first', async () => {
+    vi.spyOn(tokens, 'claimToken').mockResolvedValueOnce(false)
+    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, now, now.nowSeconds() - 2)
+
+    const response = await post({ ...note, _timeTrapToken: token }, 'lost-claim', false)
+
+    expect(response.status).toBe(422)
+    expect(await idempotency.lookup('lost-claim')).toBeNull()
+    expect(await entries()).toBe(0)
+  })
+
+  it.each([
+    ['a taken unique value', new UniqueConflictError('notes', 'title'), 409],
+    ['an unknown relation', new Error('FOREIGN KEY constraint failed'), 422],
+    ['a database error', new Error('D1 unavailable'), 500],
+  ])('frees the key and the token when the insert fails on %s', async (_label, failure, status) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(content, 'create').mockRejectedValueOnce(failure)
+    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, now, now.nowSeconds() - 2)
+
+    const response = await post({ ...note, _timeTrapToken: token }, 'failed', false)
+    const retry = await post({ ...note, _timeTrapToken: token }, 'failed', false)
+
+    expect(response.status).toBe(status)
+    expect(retry.status).toBe(201)
+    expect(await entries()).toBe(1)
+  })
+
+  it('answers 409 slug-conflict and frees the key when the chosen slug is taken', async () => {
+    await post({ ...note, slug: 'taken' }, null)
+
+    const response = await post({ ...note, slug: 'taken' }, 'slug')
+
+    expect([response.status, await problem(response)]).toEqual([409, 'slug-conflict'])
+    expect(await idempotency.lookup('slug')).toBeNull()
+  })
+
+  it('keeps the key when the insert fails and the entry cannot be looked up', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(content, 'create').mockRejectedValueOnce(new Error('D1 unavailable'))
+    vi.spyOn(content, 'findById').mockRejectedValueOnce(new Error('D1 unavailable'))
+
+    const response = await post(note, 'unknown-state')
+
+    expect(response.status).toBe(500)
+    expect((await idempotency.lookup('unknown-state'))?.responseStatus).toBe(0)
+  })
+
+  it('answers 201 when the entry was saved and a later step of the insert throws', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const create = content.create.bind(content)
+    vi.spyOn(content, 'create').mockImplementationOnce(async (...args) => {
+      await create(...args)
+      throw new Error('after-create hook failed')
+    })
+
+    const response = await post(note, 'hooked')
+
+    expect(response.status).toBe(201)
+    expect((await idempotency.lookup('hooked'))?.responseStatus).toBe(201)
+    expect(runner.run).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces nothing when the request it took over saves the entry during the insert', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const id = await abandoned('raced', 61, false)
+    const create = content.create.bind(content)
+    vi.spyOn(content, 'create').mockImplementationOnce(async (...args) => {
+      await create(...args)
+      throw new Error('UNIQUE constraint failed: content_notes.id')
+    })
+
+    const response = await post(note, 'raced')
+
+    expect(response.status).toBe(201)
+    expect((await response.json<{ id: string }>()).id).toBe(id)
+    expect(runner.run).not.toHaveBeenCalled()
+  })
+
+  it('still answers 201 when storing the record fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(idempotency, 'store').mockRejectedValueOnce(new Error('store unavailable'))
+
+    const response = await post(note, 'unstored')
+
+    expect(response.status).toBe(201)
+    expect(await entries()).toBe(1)
+  })
+
+  it('answers 422 relation-target-not-found to an anonymous relation into a Seed without allowPublicRead', async () => {
+    const token = await generateTimeTrapToken(TEST_TIME_TRAP_SECRET, now, now.nowSeconds() - 2)
+
+    const response = await post({ data: { title: 'Hello', topic: '3f2b8c1a-7d4e-4b9a-9c2f-1a5e6d7c8b90' }, _timeTrapToken: token }, 'relation', false)
+
+    expect([response.status, await problem(response)]).toEqual([422, 'relation-target-not-found'])
+    expect(await idempotency.lookup('relation')).toBeNull()
+  })
+})

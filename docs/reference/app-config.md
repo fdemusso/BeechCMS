@@ -139,4 +139,4 @@ Each of these replaces a built-in implementation for HTTP requests. The `queue` 
 
 ## Test fields
 
-`authProviders`, `idGenerator`, `antivirusProvider`, `scheduler` and `contentRevisionRepository` let tests replace the clock, password hashing and tokens, the generated ids, the malware check, background tasks and the cache revision reader. Do not set them in production.
+`authProviders`, `idGenerator`, `scheduler` and `contentRevisionRepository` let tests replace the clock, password hashing and tokens, the generated ids, background tasks and the cache revision reader. Do not set them in production.

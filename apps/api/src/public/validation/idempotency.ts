@@ -5,6 +5,12 @@
 import { canonicalStringify, resolveClassification, sha256hex } from '@beechcms/core'
 import type { IPrivacyService, Seed } from '@beechcms/core'
 
+/** Age after which an unfinished reservation counts as abandoned and the same request may take it over. */
+export const IDEMPOTENCY_STALE_SECONDS = 60
+
+/** `Retry-After` of a request that finds the first one still unfinished. */
+export const IDEMPOTENCY_RETRY_AFTER_SECONDS = 1
+
 export function parseIdempotencyKey(rawValue: string | undefined): string | null {
   if (!rawValue) return null
   const key = rawValue.trim()

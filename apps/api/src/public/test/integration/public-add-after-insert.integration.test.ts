@@ -42,7 +42,7 @@ describe('public slice — failures after the insert (real D1)', () => {
     await harness.db.prepare('DELETE FROM notifications').run()
     await harness.db.prepare('DELETE FROM activity_logs').run()
     await harness.db
-      .prepare("CREATE TRIGGER fail_idempotency_store BEFORE INSERT ON public_idempotency_keys BEGIN SELECT RAISE(ABORT, 'store unavailable'); END")
+      .prepare("CREATE TRIGGER fail_idempotency_store BEFORE UPDATE ON public_idempotency_keys BEGIN SELECT RAISE(ABORT, 'store unavailable'); END")
       .run()
     executionCtx = new CollectingExecutionContext()
     trusted = harness.anonymous().withHeaders({ 'X-API-Key': TEST_SECRET_KEY }).withExecutionContext(executionCtx)

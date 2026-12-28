@@ -230,6 +230,18 @@ describe('generated input types', () => {
     expect(update).toContain('  subtitle?: string')
   })
 
+  it('update leaves a masked, hidden or restricted requiredOnUpdate branch optional, without accepting null', () => {
+    const seed = seedWith([
+      { alias: 'masked', requiredOnUpdate: true, policies: { visibility: 'masked' } },
+      { alias: 'hidden', requiredOnUpdate: true, policies: { visibility: 'hidden' } },
+    ])
+
+    const update = declaration(interfaceForSeed(seed), 'Posts_Update')
+
+    expect(update).toContain('  masked?: string\n')
+    expect(`${update}\n`).toContain('  hidden?: string\n')
+  })
+
   it.each([
     ['an optional branch', {}, '  field?: string | null\n'],
     ['a requiredOnCreate branch', { requiredOnCreate: true }, '  field?: string\n'],

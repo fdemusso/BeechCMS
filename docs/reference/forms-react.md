@@ -156,7 +156,7 @@ With a slug in `seed`, the hook reads `GET /api/v1/public/:seed/schema` and cach
 | `richtext`, or `text` named `message` or `description` | Textarea |
 | Others | Text |
 
-A Branch is required when it has `requiredOnCreate`. `dependsOn`, `accept` and `maxSizeMb` work with a schema you write yourself.
+A Branch is required when it has `requiredOnCreate`. `dependsOn` and `accept` work with a schema you write yourself.
 
 ## Components
 
@@ -212,8 +212,6 @@ clearFormDraft('contacts')
 | `evaluateCondition` | `(condition, values) => boolean` | `true` when there is no rule, or every rule in the array passes |
 | `evaluateSingleCondition` | `(rule: ConditionalRule, values) => boolean` | One rule |
 | `fetchTimeTrapToken` | `(baseUrl, fetch?) => Promise<{ token, timestamp } \| null>` | `null` on any failure |
-| `verifyClientMagicBytes` | `(bytes: Uint8Array, declaredMime) => ClientMagicBytesResult` | `{ valid, error? }` |
-| `fileToAttachment` | `(file: File) => Promise<{ attachment, error? }>` | `{ filename, mimeType, data }` with base64 `data` |
 | `getTranslations` | `(locale?, custom?) => FormTranslations` | Default locale `en` |
 | `translationsEN`, `translationsIT` | `FormTranslations` | Built-in texts |
 | `DEFAULT_HONEYPOT_NAME` | `'fax_number'` | |
@@ -233,12 +231,11 @@ evaluateCondition({ field: 'topic', op: 'eq', value: 'sales' }, { topic: 'sales'
 | `BeechFormProps`, `UseBeechFormOptions`, `UseBeechFormReturn` | See above |
 | `FormFieldProps`, `HoneypotFieldProps` | Component props |
 | `FormSeedSchema` | `{ slug, label?, branches }` |
-| `FormBranchSchema` | `alias`, `type`, `label`, `classification`, `placeholder`, `required`, `options`, `arrayValue`, `defaultValue`, `dependsOn`, `accept`, `maxSizeMb`, `helpText` |
+| `FormBranchSchema` | `alias`, `type`, `label`, `classification`, `placeholder`, `required`, `options`, `arrayValue`, `defaultValue`, `dependsOn`, `accept`, `helpText` |
 | `FormBranchType` | `'string' \| 'text' \| 'number' \| 'boolean' \| 'select' \| 'date' \| 'file' \| 'email'` |
 | `FormDataClassification` | `'public' \| 'internal' \| 'restricted' \| 'confidential'` |
 | `ConditionalRule` | `{ field, op, value? }` |
 | `ConditionalOperator` | `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `not_in`, `is_empty`, `is_not_empty`, `contains` |
-| `FormFileAttachment` | `{ filename, mimeType, data }` |
 | `FormTranslations`, `Locale` | Texts and `'it' \| 'en'` |
 
 ```typescript

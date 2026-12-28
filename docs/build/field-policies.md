@@ -25,6 +25,8 @@ A single `relation` Branch cannot be `confidential` or `restricted`: its column 
 
 A write cannot send `••••••••` back to a masked field: the API answers `400` and keeps the stored value. To keep it, leave the field out of the request. The Dashboard does this for every masked field you do not change.
 
+`requiredOnUpdate` does not change this: an update can leave out a masked, hidden or `restricted` Branch, and the stored value is kept. Sending `null` or an empty value is still refused, and a create still needs the value of a `requiredOnCreate` Branch.
+
 ## Set the policy
 
 In the Dashboard, open the Branch in the content type editor and choose **Data classification**. The Dashboard offers **Confidential** and **Restricted** only while the content type has no entries.

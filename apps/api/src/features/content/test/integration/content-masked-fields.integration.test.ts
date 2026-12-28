@@ -75,3 +75,76 @@ describe('content slice — masked fields (real D1)', () => {
     expect(await storedNote()).toBe('kept')
   })
 })
+
+describe('content slice — masked fields required on update (real D1)', () => {
+  const REQUIRED_SLUG = 'required_people'
+  const PATH = `/api/content/${REQUIRED_SLUG}`
+  const withheld = [
+    { id: 'br_02', alias: 'phone', label: 'Phone', type: 'text', requiredOnUpdate: true, policies: { visibility: 'masked' } } as Branch,
+    { id: 'br_03', alias: 'note', label: 'Note', type: 'text', requiredOnUpdate: true, policies: { visibility: 'hidden' } } as Branch,
+    { id: 'br_04', alias: 'pin', label: 'Pin', type: 'text', requiredOnUpdate: true, policies: { classification: 'restricted' } } as Branch,
+  ]
+  const requiredSeed = defineSeed({
+    slug: REQUIRED_SLUG,
+    label: REQUIRED_SLUG,
+    labelPlural: REQUIRED_SLUG,
+    displayNameAlias: 'title',
+    allowDrafts: true,
+    branches: [{ id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true } as Branch, ...withheld],
+  })
+
+  let harness: TestHarness
+  let admin: TestClient
+  let entryId: string
+
+  beforeEach(async () => {
+    __resetSeedRegistryCache()
+    harness = await createTestHarness({
+      db: env.DB,
+      seeds: [requiredSeed],
+      env: { PRIVACY_MASTER_KEY: 'test-master-key-32-chars-long!!' },
+      createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
+    })
+    admin = await harness.asUser('admin')
+    const created = await admin.post(PATH, { title: 'Alice', phone: '555', note: 'kept', pin: '1234', slug: 'alice-required', status: 'published' })
+    expect(created.status).toBe(201) // precondition
+    entryId = (await created.json<{ id: string }>()).id
+  })
+
+  const stored = () => harness.db
+    .prepare(`SELECT title, phone, note, pin FROM content_${REQUIRED_SLUG} WHERE id = ?`)
+    .bind(entryId)
+    .first<{ title: string; phone: string; note: string; pin: string }>()
+
+  it('an update that leaves them out keeps their values', async () => {
+    const before = await stored()
+
+    const response = await admin.put(`${PATH}/${entryId}`, { title: 'Renamed' })
+
+    expect(response.status).toBe(200)
+    expect(await stored()).toEqual({ ...before, title: 'Renamed' })
+  })
+
+  it('a draft that leaves them out can be published', async () => {
+    const saved = await admin.put(`${PATH}/${entryId}/draft`, { title: 'Drafted' })
+    expect(saved.status).toBe(200) // precondition
+
+    const response = await admin.post(`${PATH}/${entryId}/draft/publish`)
+
+    expect(response.status).toBe(200)
+    expect((await stored())?.phone).toBe('555')
+  })
+
+  it.each([
+    ['null', { phone: null }],
+    ['an empty string', { note: '' }],
+    ['the placeholder', { phone: MASK_PLACEHOLDER }],
+  ])('an update that sends %s is refused and changes nothing', async (_label, fields) => {
+    const before = await stored()
+
+    const response = await admin.put(`${PATH}/${entryId}`, { title: 'Renamed', ...fields })
+
+    expect(response.status).toBe(400)
+    expect(await stored()).toEqual(before)
+  })
+})

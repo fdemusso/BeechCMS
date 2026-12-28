@@ -131,6 +131,7 @@ Operator action. The publishable key is meant to be embedded in a browser, so tr
 | Bot spam | Honeypot decoy fields (a hit is logged as `security_alert`), a signed single-use Time-Trap token (at least 1.5 s, at most 1 h old, claimed atomically), and the public write limiter. |
 | Publishing through a form | Anonymous submissions land as `draft` unless the seed sets `defaultPublicStatus`; the client's `status` is ignored without the secret key. |
 | Writing protected fields | `internal`, `restricted` and `public: false` fields are refused with `422`. |
+| Linking to private entries | An anonymous `relation` id must name a published entry of a Seed with `allowPublicRead`; any other answers as an unknown id. |
 | File content | The route stores no file: `attachments` and inline files in a `file` Branch are refused with `400`. |
 | Duplicate submissions | Optional `Idempotency-Key` with a request fingerprint; a reused key with a different payload is `409`. |
 
@@ -180,7 +181,7 @@ Open gaps:
 | Worker parsing bytes | The proxied `POST /api/upload` is refused in production; the Worker only signs. |
 | Deleting a file still in use | Deletion goes through one checked path that refuses files referenced by content unless the caller acknowledges it. |
 
-Open gap. Dashboard uploads are not scanned for malware: no route calls the antivirus provider. Text formats (CSV, plain text) have no signature to check.
+Open gap. Dashboard uploads are not scanned for malware. Text formats (CSV, plain text) have no signature to check.
 
 ### 11. Inbound webhooks
 

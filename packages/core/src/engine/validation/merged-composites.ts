@@ -13,6 +13,7 @@ import { asLocaleDictionary, isLocalizedBranch, type LocaleConfig } from '../loc
 import { hasLocalizedSubFields } from '../localization/localized-fields.js'
 import { SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { isEffectivelyEmpty } from './emptiness.js'
+import { MAX_VALIDATION_ISSUES } from './limits.js'
 import type { ValidationDetail } from './index.js'
 import { isPlainObject } from './primitives.js'
 import { REPEATER_ROW_ID_KEY } from './repeater-rows.js'
@@ -63,7 +64,7 @@ function subFieldIssues(
 /**
  * Required-field issues of the groups and repeater rows with localized sub-fields in `merged` (the output of `mergeLocalizedFields`
  * on an update). Such a write is partial, so only the merged value tells whether it is complete. A default translation already
- * missing in `stored` is not reported: the write did not cause it.
+ * missing in `stored` is not reported: the write did not cause it. At most {@link MAX_VALIDATION_ISSUES} are listed.
  */
 export function mergedCompositeIssues(
   seed: Pick<Seed, 'branches'>,
@@ -93,7 +94,7 @@ export function mergedCompositeIssues(
       })
     }
   }
-  return issues
+  return issues.slice(0, MAX_VALIDATION_ISSUES)
 }
 
 /** True when the row holds a translation in a language other than the default, registered or not. */
@@ -109,7 +110,8 @@ function hasTranslations(branch: Branch, row: ValueObject, config: LocaleConfig)
 
 /**
  * Issues of repeater writes that would silently drop translations: rows sent without `_id` while a stored row
- * holding a non-default translation is missing. Reads the raw `written` payload, before ids are minted.
+ * holding a non-default translation is missing. Reads the raw `written` payload, before ids are minted. At most
+ * {@link MAX_VALIDATION_ISSUES} are listed.
  */
 export function ambiguousRowIssues(
   seed: Pick<Seed, 'branches'>,
@@ -143,5 +145,5 @@ export function ambiguousRowIssues(
       })
     })
   }
-  return issues
+  return issues.slice(0, MAX_VALIDATION_ISSUES)
 }

@@ -9,7 +9,8 @@
 > **ambiguousRowIssues**(`seed`, `stored`, `written`, `config`): [`ValidationDetail`](../interfaces/ValidationDetail.md)[]
 
 Issues of repeater writes that would silently drop translations: rows sent without `_id` while a stored row
-holding a non-default translation is missing. Reads the raw `written` payload, before ids are minted.
+holding a non-default translation is missing. Reads the raw `written` payload, before ids are minted. At most
+[MAX\_VALIDATION\_ISSUES](../variables/MAX_VALIDATION_ISSUES.md) are listed.
 
 ## Parameters
 

@@ -214,4 +214,140 @@ describe('public slice — idempotent add (real D1)', () => {
       expect(row?.n).toBe(1)
     })
   })
+
+  describe('POST /api/v1/public/:seed/add — one entry per Idempotency-Key', () => {
+    const path = '/api/v1/public/public_json/add'
+    const countEntries = async () => (await harness.db.prepare('SELECT COUNT(*) AS n FROM content_public_json').first<{ n: number }>())?.n
+    const recordOf = (key: string) => harness.db
+      .prepare('SELECT response_status, response_body FROM public_idempotency_keys WHERE idempotency_key = ?')
+      .bind(key)
+      .first<{ response_status: number; response_body: string }>()
+    /** Turns a completed record back into the reservation of a request that has not finished, made `age` seconds ago. */
+    const reopen = (key: string, id: string, age: number) => harness.db
+      .prepare('UPDATE public_idempotency_keys SET response_status = 0, response_body = ?, created_at = ? WHERE idempotency_key = ?')
+      .bind(JSON.stringify({ id }), harness.clock.nowSeconds() - age, key)
+      .run()
+
+    async function submitted(key: string) {
+      const first = await publicClient.post(path, { title: 'Prefs' }, { headers: { 'Idempotency-Key': key } })
+      expect(first.status).toBe(201)
+      return first.json<{ id: string; slug: string }>()
+    }
+
+    it('saves one entry when two identical requests arrive at the same time', async () => {
+      const headers = { 'Idempotency-Key': 'simultaneous' }
+
+      const responses = await Promise.all([
+        publicClient.post(path, { title: 'Prefs' }, { headers }),
+        publicClient.post(path, { title: 'Prefs' }, { headers }),
+      ])
+
+      for (const response of responses) expect([201, 409]).toContain(response.status)
+      expect(responses.map((response) => response.status)).toContain(201)
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('answers the losing anonymous double submit without reporting its token as replayed', async () => {
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 5)
+      const anonymous = harness.anonymous()
+      const headers = { 'Idempotency-Key': 'anonymous-double-click' }
+
+      const responses = await Promise.all([
+        anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers }),
+        anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers }),
+      ])
+
+      for (const response of responses) expect([201, 409]).toContain(response.status)
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('answers 409 idempotency-in-progress with Retry-After while the first request is unfinished', async () => {
+      const { id } = await submitted('unfinished')
+      await reopen('unfinished', id, 5)
+
+      const response = await publicClient.post(path, { title: 'Prefs' }, { headers: { 'Idempotency-Key': 'unfinished' } })
+
+      expect(response.status).toBe(409)
+      expect(response.headers.get('Retry-After')).toBe('1')
+      expect((await response.json<{ type: string }>()).type).toBe('https://beechcms.dev/problems/idempotency-in-progress')
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('answers 409 idempotency-key-conflict when another payload uses the key of an abandoned reservation', async () => {
+      const { id } = await submitted('abandoned-other-payload')
+      await reopen('abandoned-other-payload', id, 120)
+
+      const response = await publicClient.post(path, { title: 'Other' }, { headers: { 'Idempotency-Key': 'abandoned-other-payload' } })
+
+      expect(response.status).toBe(409)
+      expect((await response.json<{ type: string }>()).type).toBe('https://beechcms.dev/problems/idempotency-key-conflict')
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('saves the entry under the reserved id when the request that reserved it never did', async () => {
+      const { id } = await submitted('died-before-insert')
+      await harness.db.prepare('DELETE FROM content_public_json').run()
+      await reopen('died-before-insert', id, 61)
+
+      const response = await publicClient.post(path, { title: 'Prefs' }, { headers: { 'Idempotency-Key': 'died-before-insert' } })
+
+      expect(response.status).toBe(201)
+      expect((await response.json<{ id: string }>()).id).toBe(id)
+      expect((await recordOf('died-before-insert'))?.response_status).toBe(201)
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('answers 201 with the saved entry when the request that reserved the id saved it and then stopped', async () => {
+      const saved = await submitted('died-after-insert')
+      await reopen('died-after-insert', saved.id, 61)
+
+      const response = await publicClient.post(path, { title: 'Prefs' }, { headers: { 'Idempotency-Key': 'died-after-insert' } })
+
+      expect(response.status).toBe(201)
+      expect(await response.json()).toMatchObject({ id: saved.id, slug: saved.slug })
+      expect((await recordOf('died-after-insert'))?.response_status).toBe(201)
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('releases the key when the submission is refused without being saved', async () => {
+      const taken = await publicClient.post(path, { title: 'Prefs', slug: 'taken' })
+      expect(taken.status).toBe(201) // precondition
+
+      const response = await publicClient.post(path, { title: 'Prefs', slug: 'taken' }, { headers: { 'Idempotency-Key': 'refused' } })
+
+      expect(response.status).toBe(409)
+      expect(await recordOf('refused')).toBeNull()
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('accepts a consumed token from the retry that takes over the matching reservation', async () => {
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 6)
+      const anonymous = harness.anonymous()
+      const headers = { 'Idempotency-Key': 'consumed-and-abandoned' }
+      const first = await anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers })
+      expect(first.status).toBe(201) // precondition
+      const { id } = await first.json<{ id: string }>()
+      await harness.db.prepare('DELETE FROM content_public_json').run()
+      await reopen('consumed-and-abandoned', id, 61)
+
+      const response = await anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers })
+
+      expect(response.status).toBe(201)
+      expect((await response.json<{ id: string }>()).id).toBe(id)
+      expect(await countEntries()).toBe(1)
+    })
+
+    it('leaves no reservation behind when a consumed token comes with a new key', async () => {
+      const token = await generateTimeTrapToken(TIME_TRAP_SECRET, harness.clock, harness.clock.nowSeconds() - 7)
+      const anonymous = harness.anonymous()
+      const first = await anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token })
+      expect(first.status).toBe(201) // precondition
+
+      const response = await anonymous.post(path, { data: { title: 'Prefs' }, _timeTrapToken: token }, { headers: { 'Idempotency-Key': 'fresh-key' } })
+
+      expect(response.status).toBe(422)
+      expect(await recordOf('fresh-key')).toBeNull()
+      expect(await countEntries()).toBe(1)
+    })
+  })
 })

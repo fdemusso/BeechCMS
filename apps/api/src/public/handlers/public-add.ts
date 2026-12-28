@@ -2,17 +2,18 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { isPublicAddWritable, deriveEntrySlug, MAX_SLUG_LENGTH, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields } from '@beechcms/core'
+import { isPublicAddWritable, deriveEntrySlug, MAX_SLUG_LENGTH, SlugConflictError, UniqueConflictError, verifyTimeTrapToken, sha256hex, isValidContentStatus, mergeLocalizedFields, resolveLocalizedFields, fromTrashedSlug, IDEMPOTENCY_IN_PROGRESS_STATUS, EntryNotFoundError } from '@beechcms/core'
 import type { ContentRepository, IIdGenerator, Seed } from '@beechcms/core'
 import type { Context } from 'hono'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils.js'
 import { cleanStr } from '../../shared/utils/query-utils.js'
 import { checkPublicOperation, isPubliclyExposed } from '../validation/access-policy.js'
 import { authorizePublicKey, publicKeyProblem } from '../middleware/public-key-auth.js'
-import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull } from '../errors/problem-details.js'
+import { publicProblem, publicSeedNotFoundProblem, internalErrorDetail, timeTrapNotConfiguredProblem, uniqueConflictProblem, fkProblemOrNull, idempotencyInProgressProblem, relationTargetNotFoundProblem } from '../errors/problem-details.js'
 import { slugify } from '../utils/slug-utils.js'
 import { sanitizePublicPayload } from '../validation/sanitize.js'
-import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, type IdempotentEntry } from '../validation/idempotency.js'
+import { namesOnlyPublicTargets } from '../validation/relation-targets.js'
+import { parseIdempotencyKey, buildStoredFingerprint, parseIdempotentEntry, withoutMintedRowIds, IDEMPOTENCY_STALE_SECONDS, IDEMPOTENCY_RETRY_AFTER_SECONDS, type IdempotentEntry } from '../validation/idempotency.js'
 import { visibleLabels } from '../../shared/policies/query-policies.js'
 import { applyPrivacy, PrivacyPolicyError } from '../../shared/policies/apply-policies.js'
 import { loadLocaleConfig } from '../../shared/localization/locale-config.js'
@@ -73,13 +74,22 @@ function carriesFileContent(body: Record<string, unknown>, rawData: Record<strin
     .some(isInlineFile)
 }
 
-/** The entry is saved by now: a step that fails is logged, and neither changes the answer nor skips the next one. */
-async function afterInsert(step: string, run: () => unknown): Promise<void> {
+/** A step the answer does not depend on: a failure is logged, and neither changes the answer nor skips the next step. */
+async function bestEffort(step: string, run: () => unknown): Promise<void> {
   try {
     await run()
   } catch (error) {
-    console.error(`Public add: ${step} failed after the entry was saved:`, error)
+    console.error(`Public add: ${step} failed:`, error)
   }
+}
+
+function timeTrapReplayedProblem(context: Context<AppEnv>) {
+  return publicProblem(context, {
+    type: 'time-trap-replayed',
+    title: 'Unprocessable Entity',
+    status: 422,
+    detail: 'Time-Trap token has already been used',
+  })
 }
 
 const DECOY_FIELDS = ['fax_number', 'website_url', 'middle_name', 'secondary_phone', '_gotcha', 'honeypot']
@@ -194,20 +204,13 @@ export async function publicAddHandler(context: Context<AppEnv>) {
   const idempotencyKey = parseIdempotencyKey(context.req.header('Idempotency-Key'))
   const timeTrapTokenRepo = context.get('timeTrapTokenRepository')
   let tokenHash: string | null = null
-  // A consumed token is only acceptable on an idempotent retry; the stored response decides below.
+  // A consumed token is only acceptable on an idempotent retry; the record held under the key decides below.
   let tokenConsumed = false
   if (timeTrapToken) {
     tokenHash = await sha256hex(timeTrapToken)
     if (timeTrapTokenRepo) {
       tokenConsumed = await timeTrapTokenRepo.isTokenUsed(tokenHash)
-      if (tokenConsumed && !idempotencyKey) {
-        return publicProblem(context, {
-          type: 'time-trap-replayed',
-          title: 'Unprocessable Entity',
-          status: 422,
-          detail: 'Time-Trap token has already been used',
-        })
-      }
+      if (tokenConsumed && !idempotencyKey) return timeTrapReplayedProblem(context)
     }
 
     // A consumed token passed this verification when it was claimed, and its 1h window may have lapsed since.
@@ -335,7 +338,24 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     return { success: true, ...entry, data, meta: { seed: seedSlug } }
   }
 
+  // What this request still holds while nothing is saved: given back on every such way out.
+  let claimedTokenHash: string | null = null
+  let reservation: { key: string; entryId: string; reservedAt: number } | null = null
+  const abandon = async () => {
+    const token = claimedTokenHash
+    const held = reservation
+    claimedTokenHash = null
+    reservation = null
+    if (token) await bestEffort('releasing the Time-Trap token', () => timeTrapTokenRepo.releaseToken(token))
+    if (held) await bestEffort('releasing the idempotency key', () => idempotencyRepository.release(held.key, held.entryId, held.reservedAt))
+  }
+
   try {
+    // Before the key and the token are held: a refused submission leaves both usable.
+    if (!isApiKeyAuthenticated && !(await namesOnlyPublicTargets(seed, sanitized.data, context.get('getSeed'), repository))) {
+      return relationTargetNotFoundProblem(context)
+    }
+
     const now = context.get('clock').nowSeconds()
     const fingerprint = idempotencyKey ? await buildStoredFingerprint(seed, {
       seedSlug,
@@ -344,33 +364,49 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       data: withoutMintedRowIds(sanitized.data, mintedIds),
     }, context.get('privacyService')) : ''
     const idempotencyTtl = Math.max(60, Number.parseInt(context.env.PUBLIC_IDEMPOTENCY_TTL_SECONDS ?? '86400', 10) || 86400)
+    const storeCompleted = (key: string, entry: IdempotentEntry) => bestEffort('storing the idempotency record', () =>
+      idempotencyRepository.store({ key, fingerprint, responseStatus: 201, responseBody: JSON.stringify(entry), expiresAt: now + idempotencyTtl }))
 
+    let id = ids.uuid()
+    // Set when an abandoned reservation is taken over: its request may have saved the entry before it stopped.
+    let resumed = false
+
+    // The key is held before anything is written, so simultaneous requests cannot both create the entry.
     if (idempotencyKey) {
-      const existing = await idempotencyRepository.lookup(idempotencyKey)
-      if (existing && existing.expiresAt >= now) {
-        if (existing.fingerprint !== fingerprint) {
+      const held = await idempotencyRepository.reserve({ key: idempotencyKey, fingerprint, entryId: id, now, expiresAt: now + idempotencyTtl, staleBefore: now - IDEMPOTENCY_STALE_SECONDS })
+      if (!held) {
+        const existing = await idempotencyRepository.lookup(idempotencyKey)
+        if (existing && existing.fingerprint !== fingerprint) {
           return publicProblem(context, { type: 'idempotency-key-conflict', title: 'Conflict', status: 409, detail: 'Idempotency-Key was already used with a different request payload.' })
+        }
+        // No record means its owner released it since: the retry finds the key free.
+        if (!existing || existing.responseStatus === IDEMPOTENCY_IN_PROGRESS_STATUS) {
+          return idempotencyInProgressProblem(context, IDEMPOTENCY_RETRY_AFTER_SECONDS)
         }
         const entry = parseIdempotentEntry(existing.responseBody)
         if (!entry) throw new Error('Unreadable idempotency record')
         return context.json(await buildResponse(entry), 201)
       }
+
+      resumed = held.entryId !== id
+      id = held.entryId
+      // A taken-over reservation is kept if this read fails: releasing it would lose the id the entry may have.
+      if (resumed && await repository.exists(seed, id, { trashed: 'any' })) {
+        const entry = { id, slug: fromTrashedSlug(String((await repository.findById(seed, id, { trashed: 'any' })).slug)) }
+        await storeCompleted(idempotencyKey, entry)
+        return context.json(await buildResponse(entry), 201)
+      }
+      reservation = { key: idempotencyKey, entryId: id, reservedAt: now }
     }
 
     if (tokenConsumed) {
-      return publicProblem(context, {
-        type: 'time-trap-replayed',
-        title: 'Unprocessable Entity',
-        status: 422,
-        detail: 'Time-Trap token has already been used',
-      })
-    }
-
-    const id = context.get('idGenerator').uuid()
-
-    // Atomically claim the single-use Time-Trap token immediately before content
-    // creation, so no concurrent request can observe it as unused in between.
-    if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
+      if (!resumed) {
+        await abandon()
+        return timeTrapReplayedProblem(context)
+      }
+    } else if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
+      // Atomically claim the single-use Time-Trap token immediately before content
+      // creation, so no concurrent request can observe it as unused in between.
       let t0 = now
       const parts = timeTrapToken.split('.')
       if (parts[0]?.startsWith('t0_')) {
@@ -381,24 +417,23 @@ export async function publicAddHandler(context: Context<AppEnv>) {
       }
       const claimed = await timeTrapTokenRepo.claimToken(tokenHash, now, t0 + 3600)
       if (!claimed) {
-        return publicProblem(context, {
-          type: 'time-trap-replayed',
-          title: 'Unprocessable Entity',
-          status: 422,
-          detail: 'Time-Trap token has already been used',
-        })
+        await abandon()
+        return timeTrapReplayedProblem(context)
       }
+      claimedTokenHash = tokenHash
     }
 
     try {
       finalSlug = await insertEntry(repository, ids, { seed, id, slug: finalSlug, status: statusValue, data: privacyData }, requestedSlug !== '')
     } catch (error) {
       // `create` also runs the after-create hooks: one that throws leaves the entry saved.
-      const saved = await repository.findById(seed, id).catch(() => null)
+      const saved = await repository.findById(seed, id, { trashed: 'any' }).catch((readError: unknown) => {
+        // The entry may be there: the key stays held, so a later retry finds it under the same id.
+        if (!(readError instanceof EntryNotFoundError)) reservation = null
+        return null
+      })
       if (!saved) {
-        if (timeTrapToken && timeTrapTokenRepo && tokenHash) {
-          await timeTrapTokenRepo.releaseToken(tokenHash)
-        }
+        await abandon()
         if (error instanceof UniqueConflictError) {
           return publicProblem(context, uniqueConflictProblem(error.field))
         }
@@ -410,20 +445,24 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         throw error
       }
       // The stored slug may carry a suffix that `insertEntry` could not return.
-      finalSlug = String(saved.slug)
+      finalSlug = fromTrashedSlug(String(saved.slug))
       console.error('Public add: a step failed after the entry was saved:', error)
+      // The request whose reservation was taken over saved it first: it is not saved again nor announced twice.
+      if (resumed && idempotencyKey) {
+        await storeCompleted(idempotencyKey, { id, slug: finalSlug })
+        return context.json(await buildResponse({ id, slug: finalSlug }), 201)
+      }
     }
+    claimedTokenHash = null
+    reservation = null
 
-    if (idempotencyKey) {
-      await afterInsert('storing the idempotency record', () =>
-        idempotencyRepository.store({ key: idempotencyKey, fingerprint, responseStatus: 201, responseBody: JSON.stringify({ id, slug: finalSlug }), expiresAt: now + idempotencyTtl }))
-    }
+    if (idempotencyKey) await storeCompleted(idempotencyKey, { id, slug: finalSlug })
     const responseBody = await buildResponse({ id, slug: finalSlug })
 
     // A title that is an object may have no string form, so the slug stands in for it.
     const label = labels.title || labels.name
     const title = String((typeof label !== 'object' && label) || finalSlug)
-    await afterInsert('the notification', () =>
+    await bestEffort('the notification', () =>
       context.get('notificationService').notify({
         title: `${seed.label}: New entry`,
         message: `A new entry ("${title}") has been added via the public API.`,
@@ -431,7 +470,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         seedSlug,
       }))
 
-    await afterInsert('the activity log', () =>
+    await bestEffort('the activity log', () =>
       context.get('activityLogger').log({
         action: 'create',
         entityType: 'content',
@@ -441,7 +480,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
         actor: { id: 'public', email: 'public-api@beechcms.local', name: 'Public API' },
       }))
 
-    await afterInsert('the automations', () =>
+    await bestEffort('the automations', () =>
       context.get('scheduler').waitUntil(
         context.get('automationRunner').run({
           seedSlug,
@@ -452,6 +491,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
 
     return context.json(responseBody, 201)
   } catch (error) {
+    await abandon()
     console.error('Public add error:', error)
     return publicProblem(context, { type: 'internal-server-error', title: 'Internal Server Error', status: 500, detail: internalErrorDetail(context.env, error) })
   }

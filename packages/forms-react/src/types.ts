@@ -50,7 +50,6 @@ export interface FormBranchSchema {
   defaultValue?: unknown
   dependsOn?: ConditionalRule | ConditionalRule[]
   accept?: string
-  maxSizeMb?: number
   helpText?: string
 }
 
@@ -58,12 +57,6 @@ export interface FormSeedSchema {
   slug: string
   label?: string
   branches: FormBranchSchema[]
-}
-
-export interface FormFileAttachment {
-  filename: string
-  mimeType: string
-  data: string // base64 encoded content
 }
 
 export interface FormTranslations {
@@ -78,8 +71,6 @@ export interface FormTranslations {
   requiredField: string
   invalidEmail: string
   invalidNumber: string
-  invalidFileType: string
-  fileTooLarge: (maxMb: number) => string
   /** Shown on a file field: the public API stores no uploaded file. */
   fileUploadNotSupported: string
   draftRestored: string

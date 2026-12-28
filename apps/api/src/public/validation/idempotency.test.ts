@@ -3,7 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, expect, it } from 'vitest'
-import { buildRequestFingerprint, parseIdempotencyKey } from './idempotency'
+import { defineSeed, type IPrivacyService } from '@beechcms/core'
+import { buildRequestFingerprint, buildStoredFingerprint, parseIdempotencyKey, parseIdempotentEntry, withoutMintedRowIds } from './idempotency'
 
 describe('parseIdempotencyKey', () => {
   it('maps missing, blank and over-128-character headers to null and trims the rest', () => {
@@ -39,5 +40,47 @@ describe('buildRequestFingerprint', () => {
     const retry = await buildRequestFingerprint({ ...base, data: { settings: { y: [2, 1] } } })
 
     expect(retry).not.toBe(first)
+  })
+})
+
+describe('withoutMintedRowIds', () => {
+  it('drops the _id of rows that got one in this attempt and keeps every other value', () => {
+    const data = { title: 'Order', lines: [{ _id: 'minted', item: 'tyre' }, { _id: 'sent', item: 'rim' }, 'loose', null] }
+
+    const result = withoutMintedRowIds(data, new Set(['minted']))
+
+    expect(result).toEqual({ title: 'Order', lines: [{ item: 'tyre' }, { _id: 'sent', item: 'rim' }, 'loose', null] })
+  })
+})
+
+describe('buildStoredFingerprint', () => {
+  const seed = defineSeed({
+    slug: 'leads',
+    label: 'Lead',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_02', alias: 'code', label: 'Code', type: 'text', policies: { classification: 'confidential' } },
+    ],
+  })
+  const privacy = { hash: async (value: string) => `keyed:${value}` } as unknown as IPrivacyService
+  const input = (data: Record<string, unknown>) => ({ seedSlug: 'leads', statusValue: 'draft', slug: null, data })
+
+  it('keys the digest only when the submission carries a protected value', async () => {
+    const plain = await buildStoredFingerprint(seed, input({ title: 'A' }), privacy)
+    const protectedValue = await buildStoredFingerprint(seed, input({ title: 'A', code: 'X' }), privacy)
+
+    expect(plain).toBe(await buildRequestFingerprint(input({ title: 'A' })))
+    expect(protectedValue).toBe(`keyed:${await buildRequestFingerprint(input({ title: 'A', code: 'X' }))}`)
+  })
+})
+
+describe('parseIdempotentEntry', () => {
+  it('reads the id and slug, and answers null for anything else', () => {
+    const stored = ['{"id":"a","slug":"b","extra":1}', '{"id":"a"}', '{"slug":"b"}', 'not json', 'null']
+
+    const results = stored.map(parseIdempotentEntry)
+
+    expect(results).toEqual([{ id: 'a', slug: 'b' }, null, null, null, null])
   })
 })

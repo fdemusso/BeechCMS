@@ -62,7 +62,15 @@ const FK_PROBLEM: Record<FkViolationKind, { title: string; status: 409 | 422; de
  */
 export function fkProblemOrNull(c: Context, error: unknown, method: string) {
   if (!isFkError(error)) return null
-  const kind = classifyFkError(method)
+  return fkProblem(c, classifyFkError(method))
+}
+
+/** The answer for a relation id the caller may not name, the same as for one the database does not hold. */
+export function relationTargetNotFoundProblem(c: Context) {
+  return fkProblem(c, 'relation-target-not-found')
+}
+
+function fkProblem(c: Context, kind: FkViolationKind) {
   const meta = FK_PROBLEM[kind]
   return publicProblem(c, {
     type: `https://beechcms.dev/problems/${kind}`,
@@ -151,6 +159,17 @@ export function publicProblem<S extends PublicProblemStatus>(c: Context, input: 
   return c.json(body, input.status, {
     'Content-Type': 'application/problem+json',
     ...input.headers,
+  })
+}
+
+/** 409 for a request whose `Idempotency-Key` is held by one that has not finished. */
+export function idempotencyInProgressProblem(c: Context, retryAfterSeconds: number) {
+  return publicProblem(c, {
+    type: 'idempotency-in-progress',
+    title: 'Conflict',
+    status: 409,
+    detail: 'A request with this Idempotency-Key is still being processed. Retry shortly.',
+    headers: { 'Retry-After': String(retryAfterSeconds) },
   })
 }
 
