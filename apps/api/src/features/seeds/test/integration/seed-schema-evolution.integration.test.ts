@@ -468,4 +468,39 @@ describe('seeds slice — schema evolution (real D1)', () => {
       expect(await values(`content_${slug}`, 'secret_bidx')).toEqual([null])
     })
   })
+
+  describe('full-text search after a field is dropped', () => {
+    const headline = { alias: 'headline', label: 'Headline', type: 'text', policies: { search: true } }
+    const body = { alias: 'body', label: 'Body', type: 'text', policies: { search: true } }
+
+    it('still finds the other fields, old entries and new ones', async () => {
+      const slug = uniqueSlug('fts_drop')
+      await createSeed(slug, [title, headline, body])
+      await createEntry(slug, { title: 'first', headline: 'willow', body: 'heron' })
+
+      const response = await dropBranch(slug, 'body')
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await columns(`fts_${slug}`)).toEqual(['entry_id', 'headline'])
+      await createEntry(slug, { title: 'second', headline: 'cedar' })
+      expect(await matches(slug, 'willow OR cedar')).toBe(2)
+    })
+
+    it('still finds the other fields when the dropped column is an orphan the index still holds', async () => {
+      const slug = uniqueSlug('fts_orphan')
+      await createSeed(slug, [title, headline, body])
+      await createEntry(slug, { title: 'first', headline: 'willow', body: 'heron' })
+      // What an update that removed a field used to leave: the definition without it, the index with it.
+      const definition = await definitionOf(slug)
+      const pruned = { ...definition, branches: definition.branches.filter(b => b.alias !== 'body') }
+      await harness.db.prepare('UPDATE seeds SET definition = ? WHERE slug = ?').bind(JSON.stringify(pruned), slug).run()
+      __resetSeedRegistryCache()
+
+      const response = await dropOrphan(slug, 'body')
+
+      expect(response.status, await response.clone().text()).toBe(200)
+      expect(await columns(`fts_${slug}`)).toEqual(['entry_id', 'headline'])
+      expect(await matches(slug, 'willow')).toBe(1)
+    })
+  })
 })

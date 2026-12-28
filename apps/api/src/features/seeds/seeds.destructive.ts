@@ -122,7 +122,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
    * @remarks
    * Irreversible destructive operation.
    * - Requires body `{ confirm: "<slug>.<alias>" }`.
-   * - Generates destructive DDL (`generateDropColumn`) from what the database holds for the seed.
+   * - Generates destructive DDL (`generateDropColumn`) from what the database holds for the seed, and rebuilds FTS.
    * - Updates the seed definition in `SeedRepository` and bumps the registry version.
    *
    * @route DELETE /api/seeds/:slug/branches/:branchId
@@ -162,7 +162,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     }
 
     const state = await readSeedState(context.get('schemaMutator'), existing.definition)
-    const stmts = generateDropColumn(existing.definition, branch.alias, state)
+    // The drop takes the full-text table with it when the column is indexed: rebuild it over the fields that stay.
+    const stmts = [...generateDropColumn(existing.definition, branch.alias, state), ...planFtsRebuild(updatedDef)]
     const error = await applyDestructiveSeedDef(context, slug, updatedDef, stmts, { op: 'drop-branch', branchId, alias: branch.alias })
     if (error) return error
 
@@ -205,7 +206,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     const confirmErr = requireConfirm(context, `${slug}.${column}`, context.req.valid('json'))
     if (confirmErr) return confirmErr
 
-    const stmts = generateDropOrphanColumn(definition, column, await readSeedState(mutator, definition))
+    const state = await readSeedState(mutator, definition)
+    const stmts = [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition)]
     const error = await applyDestructiveSeedDef(context, slug, definition, stmts, { op: 'drop-orphan', alias: column })
     if (error) return error
 
