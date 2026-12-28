@@ -356,3 +356,57 @@ describe('validateAndSanitizeSeedPayload repeater row ids', () => {
     expect(result.data.items).toStrictEqual([{ name: 'Anna' }])
   })
 })
+
+describe('required-on-update fields whose value a read withholds', () => {
+  const withheld: Array<[string, Branch['policies']]> = [
+    ['masked', { visibility: 'masked' }],
+    ['hidden', { visibility: 'hidden' }],
+    ['restricted', { classification: 'restricted' }],
+  ]
+  const seedWith = (policies: Branch['policies']): Seed => ({
+    slug: 'people',
+    label: 'Person',
+    displayNameAlias: 'title',
+    branches: [
+      { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+      { id: 'br_02', alias: 'secret', label: 'Secret', type: 'text', requiredOnCreate: true, requiredOnUpdate: true, policies },
+    ],
+  })
+  const update = (policies: Branch['policies'], payload: Record<string, unknown>) =>
+    validateAndSanitizeSeedPayload(seedWith(policies), payload, { operation: 'update', allowNull: true, requireAtLeastOneValidField: false })
+
+  it.each(withheld)('an update may leave a %s field out', (_label, policies) => {
+    const result = update(policies, { title: 'Renamed' })
+
+    expect(result.details).toEqual([])
+    expect(result.data).toEqual({ title: 'Renamed' })
+  })
+
+  it.each(withheld)('an update that sends a %s field as null or empty is refused', (_label, policies) => {
+    const results = [update(policies, { secret: null }), update(policies, { secret: '' })]
+
+    expect(results.map((result) => result.details.map((detail) => detail.field))).toEqual([['secret'], ['secret']])
+  })
+
+  it.each(withheld)('a create still requires a %s field', (_label, policies) => {
+    const result = validateAndSanitizeSeedPayload(seedWith(policies), { title: 'New' }, { operation: 'create', requireAtLeastOneValidField: false })
+
+    expect(result.details.map((detail) => detail.field)).toEqual(['secret'])
+  })
+
+  // Regression guard: the compiled schema is cached, and two seeds that differ only in visibility must not share it.
+  // A shared required schema would fail the parse and silently drop every other submitted field.
+  it('a masked field may be left out after the same seed was validated with that field visible', () => {
+    const cached = (policies: Branch['policies']) => validateAndSanitizeSeedPayload(
+      { ...seedWith(policies), slug: 'cached_people' },
+      { title: 'Renamed' },
+      { operation: 'update', allowNull: true },
+    )
+    cached(undefined)
+
+    const result = cached({ visibility: 'masked' })
+
+    expect(result.details).toEqual([])
+    expect(result.data).toEqual({ title: 'Renamed' })
+  })
+})

@@ -136,6 +136,16 @@ export function resolvePolicies(branch: Branch): Required<Omit<NonNullable<Branc
   }
 }
 
+/**
+ * True when an authenticated read answers the branch with a mask or leaves it out, so a client cannot send the
+ * stored value back: a `masked` or `hidden` branch, or a `restricted` one.
+ */
+export function isValueWithheld(branch: Branch): boolean {
+  if (resolveClassification(branch).authVisibility === 'hidden') return true
+  const visibility = branch.policies?.visibility
+  return visibility === 'masked' || visibility === 'hidden'
+}
+
 /** What a read returns in place of a `masked` text value. */
 export const MASK_PLACEHOLDER = '••••••••'
 

@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Seed } from '../types.js'
 import type { IIdGenerator } from '../../common/id-generator.js'
 import { isLocalizedBranch, toLocalizedPatch, type LocaleConfig } from '../localization/localization.js'
-import { holdsMaskPlaceholder } from '../privacy/policies.js'
+import { holdsMaskPlaceholder, isValueWithheld } from '../privacy/policies.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isPlainObject } from './primitives.js'
@@ -193,6 +193,8 @@ function detectMissingRequired(
       // when no locale was touched (see buildLocalizedPatch), which is equivalent to a patch that
       // does not name the default locale — leave it as stored rather than flagging it missing.
       if (isLocalizedUpdate) continue
+      // A value the read withheld cannot be sent back: leaving it out keeps the stored one.
+      if (op === 'update' && isValueWithheld(branch)) continue
       missing.push(branch.alias)
       details.push({
         field: branch.alias,
