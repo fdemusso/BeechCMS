@@ -196,26 +196,28 @@ export class EntryConflictError extends RepositoryError {
 }
 
 /**
- * Thrown by `saveDraft` when the caller supplied `options.ifMatch` and the pending draft
- * row's `updated_at` no longer matches it — another writer saved a draft in between, and
- * blindly merging on top of it would silently drop that writer's fields.
+ * Thrown by `saveDraft` when a {@link SaveDraftOptions} condition does not hold: another writer
+ * saved, published or discarded the draft in between, and blindly merging on top of it would
+ * silently drop that writer's fields.
  * Mapped to 409 Conflict by the API problem-mapper.
  */
 export class DraftSaveConflictError extends RepositoryError {
   readonly seedSlug: string
   readonly entryId: string
-  readonly expectedUpdatedAt: number
-  readonly actualUpdatedAt: number
+  /** `null`: the caller expected no pending draft. */
+  readonly expectedUpdatedAt: number | null
+  /** `null`: there is no pending draft. */
+  readonly actualUpdatedAt: number | null
 
   constructor(params: {
     seedSlug: string
     entryId: string
-    expectedUpdatedAt: number
-    actualUpdatedAt: number
+    expectedUpdatedAt: number | null
+    actualUpdatedAt: number | null
   }) {
     super(
-      `Draft save conflict: draft for entry '${params.entryId}' in '${params.seedSlug}' was saved at ` +
-        `${params.actualUpdatedAt}, expected ${params.expectedUpdatedAt}`,
+      `Draft save conflict: draft for entry '${params.entryId}' in '${params.seedSlug}' is at version ` +
+        `${params.actualUpdatedAt ?? 'none'}, expected ${params.expectedUpdatedAt ?? 'none'}`,
     )
     this.name = 'DraftSaveConflictError'
     this.seedSlug = params.seedSlug
@@ -243,6 +245,19 @@ export interface RepositoryOptions {
    * otherwise `update` throws {@link EntryConflictError}.
    */
   ifMatch?: number
+}
+
+/** Options of `saveDraft`. `ifMatch` is the draft's version: it does not hold when there is no pending draft. */
+export interface SaveDraftOptions extends RepositoryOptions {
+  /** Writes only when the entry has no pending draft. Takes precedence over `ifMatch`. */
+  onlyIfAbsent?: boolean
+}
+
+/** A pending draft and the version it was read at. */
+export interface VersionedDraft {
+  data: Record<string, any>
+  /** Strictly increases with every save of the draft. */
+  updatedAt: number
 }
 
 /** Options for `purge`. */
@@ -401,11 +416,10 @@ export interface ContentRepository {
   runBatch(operations: BatchWrite[]): Promise<void>
 
   /**
-   * Saves or updates a pending draft in the mirror table.
-   * Throws DraftSaveConflictError if `options.ifMatch` is set and no longer matches the
-   * pending draft row's `updated_at`.
+   * Saves or updates a pending draft in the mirror table and returns the version it now has.
+   * Throws DraftSaveConflictError, writing nothing, when a condition of `options` does not hold.
    */
-  saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: RepositoryOptions): Promise<void>
+  saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: SaveDraftOptions): Promise<number>
 
   /**
    * Retrieves the pending draft for a given entry.
@@ -414,11 +428,10 @@ export interface ContentRepository {
   getDraft(seed: Seed, entryId: string): Promise<Record<string, any> | null>
 
   /**
-   * Retrieves the pending draft row's `updated_at`, for use as an optimistic-concurrency
-   * guard by callers that read the draft before merging into it.
+   * `getDraft` with the version of the row the data came from, for callers that save on top of it.
    * Returns null if no draft exists (or drafts are disallowed for the seed).
    */
-  getDraftUpdatedAt(seed: Seed, entryId: string): Promise<number | null>
+  getVersionedDraft(seed: Seed, entryId: string): Promise<VersionedDraft | null>
 
   /**
    * Atomic promotion of a draft to the live table.

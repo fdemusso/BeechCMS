@@ -103,6 +103,7 @@ describe('D1ContentRepository — facets, slugs, drafts, relations', () => {
 
   it('saveDraft persists multi-relation values via junction draft table inserts', async () => {
     const { db, batchMock } = makeMockDb()
+    batchMock.mockResolvedValueOnce([{ results: [{ updated_at: 1 }] }])
     const repo = new D1ContentRepository(db)
 
     await repo.saveDraft(ARTICLE_SEED, 'entry-1', { title: 'Draft', related_tags: ['t1', 't2'] })

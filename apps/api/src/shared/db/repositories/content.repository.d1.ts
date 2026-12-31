@@ -15,6 +15,8 @@ import {
   DraftConflictError,
   DraftIncompleteError,
   DraftSaveConflictError,
+  type SaveDraftOptions,
+  type VersionedDraft,
   EntryConflictError,
   type BulkFieldUpdate,
   type BatchWrite,
@@ -1416,11 +1418,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
   }
 
-  /**
-   * Distinguishes a stale `ifMatch` from every other reason the ON CONFLICT DO UPDATE branch
-   * of `saveDraft` could report zero changes.
-   */
-  private async draftSaveConflict(seed: Seed, entryId: string, ifMatch: number): Promise<DraftSaveConflictError> {
+  /** The error of a `saveDraft` whose condition did not hold, with the version the draft has now. */
+  private async draftSaveConflict(seed: Seed, entryId: string, expected: number | null): Promise<DraftSaveConflictError> {
     const row = await this.database
       .prepare(`SELECT updated_at FROM ${this.getTableName(seed.slug, true)} WHERE entry_id = ?`)
       .bind(entryId)
@@ -1428,20 +1427,22 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     return new DraftSaveConflictError({
       seedSlug: seed.slug,
       entryId,
-      expectedUpdatedAt: ifMatch,
-      actualUpdatedAt: row?.updated_at ?? ifMatch,
+      expectedUpdatedAt: expected,
+      actualUpdatedAt: row?.updated_at ?? null,
     })
   }
 
   /**
    * Upserts a draft row for `entryId` (`INSERT ... ON CONFLICT DO UPDATE` keyed on `entry_id`)
    * plus a full delete+reinsert of each multi-relation branch's draft junction rows.
+   * @returns the draft's new `updated_at`, greater than the one it replaces.
    * @throws RepositoryError if `seed.allowDrafts` is false, or on any database failure.
-   * @throws DraftSaveConflictError if `options.ifMatch` is set and no longer matches the
-   *   pending draft row's `updated_at`.
+   * @throws DraftSaveConflictError if `options.onlyIfAbsent` is set and a draft is pending, or
+   *   `options.ifMatch` is set and is not the pending draft's `updated_at`.
    */
-  async saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: RepositoryOptions): Promise<void> {
-    const ifMatch = options?.ifMatch
+  async saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: SaveDraftOptions): Promise<number> {
+    const onlyIfAbsent = options?.onlyIfAbsent === true
+    const ifMatch = onlyIfAbsent ? undefined : options?.ifMatch
     try {
       if (!seed.allowDrafts) {
         throw new RepositoryError(`Drafts not allowed for ${seed.slug}`)
@@ -1492,74 +1493,62 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       // pre-existing row's value; `excluded.` is the value this statement would have inserted.
       updateClauses.push('live_snapshot_at = COALESCE(live_snapshot_at, excluded.live_snapshot_at)')
 
-      updateClauses.push('updated_at = (unixepoch())')
+      // The column is in whole seconds: two saves in one second must still leave two versions.
+      updateClauses.push('updated_at = MAX(unixepoch(), updated_at + 1)')
 
-      // Guards the conflict branch only: a caller that read the draft's `updated_at` before
-      // computing `data` wants this write to no-op (rather than silently overwrite) if another
-      // writer's save landed in between. The very first save of a draft never hits this branch,
-      // so ifMatch is meaningless there and is intentionally not checked on the INSERT path.
+      // A caller that read the draft's `updated_at` before computing `data` wants this write to no-op
+      // (rather than silently overwrite) if another writer got there first. The insert needs the row to
+      // exist, or a draft published or discarded meanwhile would come back with the caller's old values.
       const conflictGuard = ifMatch !== undefined ? ' WHERE updated_at = ?' : ''
-      const bindings = ifMatch !== undefined ? [...queryBindings, ifMatch] : queryBindings
+      const source = ifMatch !== undefined
+        ? `SELECT ${placeholders.join(', ')} WHERE EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`
+        : `VALUES (${placeholders.join(', ')})`
+      const onConflict = onlyIfAbsent ? 'DO NOTHING' : `DO UPDATE SET ${updateClauses.join(', ')}${conflictGuard}`
+      const bindings = ifMatch !== undefined ? [...queryBindings, entryId, ifMatch] : queryBindings
 
       const sql = `
         INSERT INTO ${draftTableName} (${columnNames.join(', ')})
-        VALUES (${placeholders.join(', ')})
-        ON CONFLICT(entry_id) DO UPDATE SET ${updateClauses.join(', ')}${conflictGuard}
+        ${source}
+        ON CONFLICT(entry_id) ${onConflict}
+        RETURNING updated_at
       `
 
       const junctionUpdates = multiRelBranches(seed).filter(b => Object.hasOwn(data, b.alias))
 
-      if (junctionUpdates.length === 0) {
-        const result = await this.database.prepare(sql).bind(...bindings).run()
-        if (ifMatch !== undefined && (result.meta?.changes ?? 0) === 0) {
-          throw await this.draftSaveConflict(seed, entryId, ifMatch)
-        }
-        return
-      }
-
-      // The same condition as the upsert's: no pending draft, or the version the caller read.
-      const guard: WriteGuard | undefined = ifMatch !== undefined
-        ? {
-            sql: `NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ? AND updated_at != ?)`,
-            bindings: [entryId, ifMatch],
-          }
-        : undefined
-      const junctionStmts = junctionUpdates.flatMap(branch =>
-        this.buildDraftJunctionReplacement(seed.slug, entryId, branch.alias, (data[branch.alias] ?? []) as string[], guard),
-      )
       const upsert = this.database.prepare(sql).bind(...bindings)
+      let written: D1Result<{ updated_at: number }>
 
-      // A checked write runs the upsert last. On a first save the draft row does not exist until then,
-      // so the foreign key from the drafted relations is checked at commit.
-      const results = await this.database.batch(
-        guard
-          ? [this.database.prepare('PRAGMA defer_foreign_keys = on'), ...junctionStmts, upsert]
-          : [upsert, ...junctionStmts],
-      )
-      if (ifMatch !== undefined && (results[results.length - 1].meta?.changes ?? 0) === 0) {
-        throw await this.draftSaveConflict(seed, entryId, ifMatch)
+      if (junctionUpdates.length === 0) {
+        written = await upsert.all<{ updated_at: number }>()
+      } else {
+        // The same condition as the upsert's, for the drafted relations.
+        let guard: WriteGuard | undefined
+        if (onlyIfAbsent) {
+          guard = { sql: `NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`, bindings: [entryId] }
+        } else if (ifMatch !== undefined) {
+          guard = { sql: `EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ? AND updated_at = ?)`, bindings: [entryId, ifMatch] }
+        }
+        const junctionStmts = junctionUpdates.flatMap(branch =>
+          this.buildDraftJunctionReplacement(seed.slug, entryId, branch.alias, (data[branch.alias] ?? []) as string[], guard),
+        )
+
+        // A checked write runs the upsert last. On a first save the draft row does not exist until then,
+        // so the foreign key from the drafted relations is checked at commit.
+        const results = await this.database.batch<{ updated_at: number }>(
+          guard
+            ? [this.database.prepare('PRAGMA defer_foreign_keys = on'), ...junctionStmts, upsert]
+            : [upsert, ...junctionStmts],
+        )
+        written = results[guard ? results.length - 1 : 0]
       }
+
+      // No row comes back only when a condition did not hold: an unconditional upsert always writes.
+      const version = written.results[0]?.updated_at
+      if (version === undefined) throw await this.draftSaveConflict(seed, entryId, ifMatch ?? null)
+      return version
     } catch (error) {
       if (error instanceof DraftSaveConflictError) throw error
       throw this.mapError(error, `saveDraft(${seed.slug}, ${entryId})`)
-    }
-  }
-
-  /**
-   * Retrieves the pending draft row's `updated_at`, for use as an optimistic-concurrency
-   * guard by callers that read the draft before merging into it.
-   * @returns null if `seed.allowDrafts` is false or no draft row exists.
-   */
-  async getDraftUpdatedAt(seed: Seed, entryId: string): Promise<number | null> {
-    try {
-      if (!seed.allowDrafts) return null
-      const row = await this.database
-        .prepare(`SELECT updated_at FROM ${this.getTableName(seed.slug, true)} WHERE entry_id = ?`)
-        .bind(entryId)
-        .first<{ updated_at: number }>()
-      return row?.updated_at ?? null
-    } catch (error) {
-      throw this.mapError(error, `getDraftUpdatedAt(${seed.slug}, ${entryId})`)
     }
   }
 
@@ -1568,6 +1557,15 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * @returns `null` if `seed.allowDrafts` is false or no draft row exists.
    */
   async getDraft(seed: Seed, entryId: string): Promise<Record<string, any> | null> {
+    return (await this.getVersionedDraft(seed, entryId))?.data ?? null
+  }
+
+  /**
+   * {@link getDraft} with the row's `updated_at`, read by the same query as its values. Multi-relations
+   * are read after it, so a save landing in between can only leave the version older than the data.
+   * @returns `null` if `seed.allowDrafts` is false or no draft row exists.
+   */
+  async getVersionedDraft(seed: Seed, entryId: string): Promise<VersionedDraft | null> {
     try {
       if (!seed.allowDrafts) return null
 
@@ -1577,7 +1575,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         .bind(entryId)
         .first<Record<string, any>>()
 
-      return draftRow ? await this.draftRowToData(seed, entryId, draftRow) : null
+      if (!draftRow) return null
+      return { data: await this.draftRowToData(seed, entryId, draftRow), updatedAt: draftRow.updated_at }
     } catch (error) {
       throw this.mapError(error, `getDraft(${seed.slug}, ${entryId})`)
     }

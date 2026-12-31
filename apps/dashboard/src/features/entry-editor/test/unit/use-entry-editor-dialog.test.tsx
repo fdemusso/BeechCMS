@@ -62,7 +62,7 @@ describe("useEntryEditorDialog", () => {
     client =new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
     onClose = vi.fn<() => void>()
     mocked.schema.mockResolvedValue({ json: async () => CANONICAL_SEEDS })
-    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Draft" } }) })
+    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Draft" }, updated_at: 5 }) })
     mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data: CANONICAL_ENTRIES[0].data, status: "published", updated_at: 1 }) })
   })
 
@@ -144,7 +144,7 @@ describe("useEntryEditorDialog", () => {
     mocked.draftPut.mockRejectedValueOnce(new ApiError(409, { type: "https://beechcms.dev/problems/draft-save-conflict", detail }))
     const { result } = await editor()
     await act(async () => result.current.handleSubmit({ preventDefault() {} } as SyntheticEvent<HTMLFormElement>))
-    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Latest draft" } }) })
+    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Latest draft" }, updated_at: 6 }) })
     mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data: { title: "Latest live", internal_note: "Latest note" }, status: "published", updated_at: 2 }) })
     const recover = conflictAction()
 
@@ -176,6 +176,77 @@ describe("useEntryEditorDialog", () => {
 
     expect(toast.error).toHaveBeenCalledWith("content.editor.save.error")
     expect(onClose).not.toHaveBeenCalled()
+  })
+
+  const submitEvent = { preventDefault() {} } as SyntheticEvent<HTMLFormElement>
+
+  const draftNotFound = new ApiError(404, { type: "https://beechcms.dev/problems/draft-not-found" })
+  const sentHeaders = (call: number) => (mocked.draftPut.mock.calls[call][1] as { headers: Record<string, string> }).headers
+
+  it("a draft save is guarded by the version the form was loaded with, not by one read since", async () => {
+    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
+    const { result } = await editor()
+    act(() => result.current.handleInputChange("title", "Typed"))
+    // Another writer's draft arrives while the form is dirty: the form keeps what it opened with.
+    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Theirs" }, updated_at: 9 }) })
+    await act(async () => { await client.invalidateQueries() })
+
+    await act(async () => result.current.handleSubmit(submitEvent))
+
+    expect(sentHeaders(0)).toEqual({ "If-Match": "5" })
+  })
+
+  it("a form opened without a draft saves it only if there is still none", async () => {
+    mocked.draftGet.mockRejectedValue(draftNotFound)
+    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <RouterProvider router={createMemoryRouter([{ path: "/", element: children }])} />
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(() => useEntryEditorDialog({ schemaSlug: "posts", entryId, isDraftContext: true, onClose }), { wrapper })
+    await waitFor(() => expect(result.current.formData.title).toBe(CANONICAL_ENTRIES[0].data.title))
+
+    await act(async () => result.current.handleSubmit(submitEvent))
+
+    expect(sentHeaders(0)).toEqual({ "If-None-Match": "*" })
+  })
+
+  it.each(["draft", "no draft"])("after a failed publish the next save goes on top of the saved version (form opened with %s)", async (opened) => {
+    if (opened === "no draft") mocked.draftGet.mockRejectedValue(draftNotFound)
+    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
+    mocked.publish.mockRejectedValue(new ApiError(400, { errors: [{ field: "title", message: "Required" }] }))
+    const wrapper = ({ children }: PropsWithChildren) => (
+      <QueryClientProvider client={client}>
+        <RouterProvider router={createMemoryRouter([{ path: "/", element: children }])} />
+      </QueryClientProvider>
+    )
+    const { result } = renderHook(() => useEntryEditorDialog({ schemaSlug: "posts", entryId, isDraftContext: true, onClose }), { wrapper })
+    await waitFor(() => expect(result.current.formData.title).toBeDefined())
+    act(() => result.current.handleInputChange("title", "Typed"))
+    // The refetch after the save does not answer in time: only the version the save returned is current.
+    mocked.draftGet.mockReturnValue(new Promise(() => {}))
+    await act(async () => result.current.handlePublishDraft())
+
+    await act(async () => result.current.handleSubmit(submitEvent))
+
+    expect(sentHeaders(1)).toEqual({ "If-Match": "6" })
+    expect(result.current.formData.title).toBe("Typed")
+  })
+
+  it("after a draft save conflict the reload action takes the new draft's version", async () => {
+    mocked.draftPut.mockRejectedValueOnce(new ApiError(409, { type: "https://beechcms.dev/problems/draft-save-conflict", detail }))
+    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 10 }) })
+    const { result } = await editor()
+    await act(async () => result.current.handleSubmit(submitEvent))
+    mocked.draftGet.mockResolvedValue({ json: async () => ({ data: { title: "Theirs" }, updated_at: 9 }) })
+    const recover = conflictAction()
+    await act(async () => { recover() })
+    await waitFor(() => expect(result.current.formData.title).toBe("Theirs"))
+
+    await act(async () => result.current.handleSubmit(submitEvent))
+
+    expect(sentHeaders(1)).toEqual({ "If-Match": "9" })
   })
 
   it("without open the editor publishes nothing", async () => {
@@ -221,13 +292,13 @@ describe("useEntryEditorDialog", () => {
   })
 
   it("running the save action saves the draft through the same request as the submit button", async () => {
-    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+    mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
     await openEditor()
 
     act(() => runPublishedAction("save"))
 
     await waitFor(() => expect(mocked.draftPut).toHaveBeenCalledOnce())
-    expect(mocked.draftPut).toHaveBeenCalledWith(expect.objectContaining({ param: { slug: "posts", id: entryId } }))
+    expect(mocked.draftPut).toHaveBeenCalledWith(expect.objectContaining({ param: { slug: "posts", id: entryId } }), expect.anything())
   })
 
   it("running the publish-draft action publishes through the draft publish request", async () => {
@@ -247,8 +318,6 @@ describe("useEntryEditorDialog", () => {
 
     expect(getPageActionDeclarations()).toEqual([])
   })
-
-  const submitEvent = { preventDefault() {} } as SyntheticEvent<HTMLFormElement>
 
   /** The canonical `posts` seed with policies or options added to some of its branches. */
   function postsSeedWith(overrides: Record<string, object>) {
@@ -309,7 +378,7 @@ describe("useEntryEditorDialog", () => {
       const data = { title: "Live", internal_note: MASK_PLACEHOLDER, view_count: null }
       mocked.entryGet.mockResolvedValue({ json: async () => ({ id: entryId, data, status: "published", updated_at: 1 }) })
       mocked.update.mockResolvedValue({ json: async () => ({ success: true }) })
-      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
     })
 
     async function editAndSubmit(changes: Record<string, unknown>, isDraftContext = false) {
@@ -528,7 +597,7 @@ describe("useEntryEditorDialog", () => {
 
   describe("publishing a draft", () => {
     beforeEach(() => {
-      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
       mocked.publish.mockResolvedValue({ json: async () => ({ success: true }) })
     })
 
@@ -538,7 +607,7 @@ describe("useEntryEditorDialog", () => {
 
       await act(async () => result.current.handlePublishDraft())
 
-      expect(mocked.draftPut).toHaveBeenCalledWith(expect.objectContaining({ json: expect.objectContaining({ title: "Typed" }) }))
+      expect(mocked.draftPut).toHaveBeenCalledWith(expect.objectContaining({ json: expect.objectContaining({ title: "Typed" }) }), expect.anything())
       expect(mocked.publish.mock.invocationCallOrder[0]).toBeGreaterThan(mocked.draftPut.mock.invocationCallOrder[0])
     })
 
@@ -581,7 +650,7 @@ describe("useEntryEditorDialog", () => {
     beforeEach(() => {
       mocked.schema.mockResolvedValue({ json: async () => localizedSeeds })
       mocked.settings.mockResolvedValue({ json: async () => ({ locales: ["it", "en"], defaultLocale: "it", defaultLanguage: "it" }) })
-      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true }) })
+      mocked.draftPut.mockResolvedValue({ json: async () => ({ success: true, updated_at: 6 }) })
       serveEntry({ it: "Albero", en: "Tree" }, "Old", 1)
     })
 

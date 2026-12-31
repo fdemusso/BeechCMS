@@ -22,7 +22,7 @@ The live entry can change after the draft was created, through another editor, a
 
 The draft therefore remembers the live entry's `updated_at` from the moment it was created, and publishing succeeds only if it still matches. Otherwise the API answers `409` with `draft-publish-conflict` and keeps the draft. There is no automatic merge: compare the two versions, discard the draft and start again from the current one.
 
-Two people saving the same draft at once is a different case, answered with `409 draft-save-conflict`.
+Two people saving the same draft at once is a different case. The draft has its own version, and a save that was based on an older one is answered with `409 draft-save-conflict`, so the second person reloads before writing.
 
 ## Other reasons for refusal
 

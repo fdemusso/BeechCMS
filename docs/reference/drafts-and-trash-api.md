@@ -53,12 +53,21 @@ Permission: `content:update`. The body holds field values by alias. `slug`, `sta
 { "title": "New title" }
 ```
 
-To detect a concurrent save, send `If-Match` or `updated_at`. Response `200`: `{ "success": true }`.
+Response `200`: `{ "success": true, "updated_at": 1713605000 }`. `updated_at` is the version of the draft after this save, and it grows on every save.
+
+To avoid overwriting a concurrent save, send one of these:
+
+| You read | Send |
+| --- | --- |
+| A draft | `If-Match` with its `updated_at`, or `updated_at` in the body |
+| No draft (`404 draft-not-found`) | `If-None-Match: *` |
+
+A version also fails when the draft was published or discarded in the meantime. Without either one, the save is added to whatever draft exists. The exception is a `localized` field: if another save lands while yours is merging translations, the answer is `409`.
 
 | Status | `type` | When |
 | --- | --- | --- |
 | `400` | `content-invalid-json`, `content-validation-failed` | Invalid input |
-| `409` | `draft-save-conflict` | The version you sent is stale |
+| `409` | `draft-save-conflict` | The version you sent is stale, or you sent `If-None-Match: *` and a draft exists. Read the draft again |
 | `422` | `content-sensitive-field-edit` | The body writes a field with `privacy: 'hash'` |
 | `422` | `content-dangerous-content` | Dangerous markup |
 
@@ -66,7 +75,7 @@ To detect a concurrent save, send `If-Match` or `updated_at`. Response `200`: `{
 
 `GET /api/content/:seed/:id/draft`
 
-Permission: `content:read`. Response `200`: `{ "data": { "title": "New title" } }`, with field visibility applied. An entry without saved changes answers `404 draft-not-found`.
+Permission: `content:read`. Response `200`: `{ "data": { "title": "New title" }, "updated_at": 1713605000 }`, with field visibility applied to `data`. An entry without saved changes answers `404 draft-not-found`.
 
 ### Publish a draft
 

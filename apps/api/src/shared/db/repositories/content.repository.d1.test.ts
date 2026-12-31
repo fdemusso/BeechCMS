@@ -556,7 +556,7 @@ describe('D1ContentRepository', () => {
 
   describe('saveDraft', () => {
     it('calls INSERT OR REPLACE into the draft table', async () => {
-      const { db, prepareMock } = makeMockDb()
+      const { db, prepareMock } = makeMockDb({ allResults: [{ updated_at: 1 }] })
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'Draft title' })
       const sqls = prepareMock.mock.calls.map(c => c[0] as string)
       expect(sqls.some(s => s.includes('content_posts_drafts'))).toBe(true)
@@ -572,7 +572,7 @@ describe('D1ContentRepository', () => {
       // JS, then write it back — two overlapping calls for the same entryId could
       // race and clobber each other's touched-fields entry. The merge must happen
       // inside the same INSERT ... ON CONFLICT DO UPDATE statement.
-      const { db, prepareMock } = makeMockDb()
+      const { db, prepareMock } = makeMockDb({ allResults: [{ updated_at: 1 }] })
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'Draft title' })
 
       const sqls = prepareMock.mock.calls.map(c => c[0] as string)
@@ -584,7 +584,7 @@ describe('D1ContentRepository', () => {
     })
 
     it('writes live_snapshot_at only on insert, preserving it across autosaves', async () => {
-      const { db, prepareMock } = makeMockDb()
+      const { db, prepareMock } = makeMockDb({ allResults: [{ updated_at: 1 }] })
 
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'T' })
 
@@ -594,14 +594,14 @@ describe('D1ContentRepository', () => {
     })
 
     it('adds an updated_at equality guard to the ON CONFLICT DO UPDATE clause when ifMatch is set', async () => {
-      const { db, prepareMock } = makeMockDb({ runChanges: 1 })
+      const { db, prepareMock } = makeMockDb({ allResults: [{ updated_at: 1001 }] })
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'New' }, { ifMatch: 1000 })
       const upsertSql = prepareMock.mock.calls.map(c => c[0] as string).find(sql => sql.includes('ON CONFLICT(entry_id)'))!
       expect(upsertSql).toMatch(/DO UPDATE SET .* WHERE updated_at = \?/s)
     })
 
     it('omits the WHERE guard entirely when no ifMatch is given', async () => {
-      const { db, prepareMock } = makeMockDb({ runChanges: 1 })
+      const { db, prepareMock } = makeMockDb({ allResults: [{ updated_at: 1001 }] })
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'New' })
       const upsertSql = prepareMock.mock.calls.map(c => c[0] as string).find(sql => sql.includes('ON CONFLICT(entry_id)'))!
       expect(upsertSql).not.toContain('WHERE updated_at')
@@ -610,7 +610,7 @@ describe('D1ContentRepository', () => {
     it('throws DraftSaveConflictError when ifMatch no longer matches the pending draft and leaves it untouched', async () => {
       // firstResult backs the post-failure conflict check: the draft row exists with a different
       // updated_at than the caller expected.
-      const { db } = makeMockDb({ runChanges: 0, firstResult: { entry_id: 'e1', updated_at: 2000 } })
+      const { db } = makeMockDb({ allResults: [], firstResult: { entry_id: 'e1', updated_at: 2000 } })
       const error = await new D1ContentRepository(db)
         .saveDraft(SEED, 'e1', { title: 'Stale write' }, { ifMatch: 1000 })
         .catch(e => e)
@@ -619,11 +619,11 @@ describe('D1ContentRepository', () => {
       expect((error as DraftSaveConflictError).actualUpdatedAt).toBe(2000)
     })
 
-    it('does not throw when ifMatch is set and the write applies (no conflict)', async () => {
-      const { db } = makeMockDb({ runChanges: 1 })
+    it('returns the new version when ifMatch is set and the write applies (no conflict)', async () => {
+      const { db } = makeMockDb({ allResults: [{ updated_at: 1001 }] })
       await expect(
         new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'Fresh write' }, { ifMatch: 1000 }),
-      ).resolves.toBeUndefined()
+      ).resolves.toBe(1001)
     })
   })
 
@@ -650,22 +650,22 @@ describe('D1ContentRepository', () => {
     })
   })
 
-  // ─── getDraftUpdatedAt ──────────────────────────────────────────────────────
+  // ─── getVersionedDraft ──────────────────────────────────────────────────────
 
-  describe('getDraftUpdatedAt', () => {
+  describe('getVersionedDraft', () => {
     it('returns null when seed does not allow drafts', async () => {
       const { db } = makeMockDb()
-      expect(await new D1ContentRepository(db).getDraftUpdatedAt(NO_DRAFT_SEED, 'e1')).toBeNull()
+      expect(await new D1ContentRepository(db).getVersionedDraft(NO_DRAFT_SEED, 'e1')).toBeNull()
     })
 
     it('returns null when no draft row exists', async () => {
       const { db } = makeMockDb({ firstResult: null })
-      expect(await new D1ContentRepository(db).getDraftUpdatedAt(SEED, 'e1')).toBeNull()
+      expect(await new D1ContentRepository(db).getVersionedDraft(SEED, 'e1')).toBeNull()
     })
 
-    it("returns the draft row's updated_at", async () => {
-      const { db } = makeMockDb({ firstResult: { updated_at: 12345 } })
-      expect(await new D1ContentRepository(db).getDraftUpdatedAt(SEED, 'e1')).toBe(12345)
+    it("returns the draft values with the row's updated_at", async () => {
+      const { db } = makeMockDb({ firstResult: { entry_id: 'e1', title: 'Draft T', body: null, updated_at: 12345 } })
+      expect(await new D1ContentRepository(db).getVersionedDraft(SEED, 'e1')).toEqual({ data: { title: 'Draft T' }, updatedAt: 12345 })
     })
   })
 
@@ -932,7 +932,7 @@ describe('D1ContentRepository', () => {
 
     it('saveDraft: multi-relation values go to junction draft table', async () => {
       const { db, prepareMock, batchMock } = makeMockDb()
-      batchMock.mockResolvedValue([{ success: true }])
+      batchMock.mockResolvedValue([{ results: [{ updated_at: 1 }] }])
 
       await new D1ContentRepository(db).saveDraft(M2M_SEED, 'e1', { tags: ['tag-1', 'tag-2'] })
 
@@ -1453,8 +1453,8 @@ describe('D1ContentRepository', () => {
     })
 
     it('saveDraft wraps unexpected errors in RepositoryError', async () => {
-      const { db, runMock } = makeMockDb()
-      runMock.mockRejectedValue(new Error('D1 down'))
+      const { db, allMock } = makeMockDb()
+      allMock.mockRejectedValue(new Error('D1 down'))
       await expect(new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'X' })).rejects.toThrow('saveDraft')
     })
 

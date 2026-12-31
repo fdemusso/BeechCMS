@@ -173,7 +173,7 @@ vi.mock("@/features/content-management", () => ({
     isLoading: false,
   }),
   useSaveDraft: () => ({
-    mutateAsync: mockSaveDraft,
+    mutateAsync: async (variables: unknown) => (await mockSaveDraft(variables)) ?? { success: true, updated_at: 2 },
     isPending: false,
   }),
   usePublishDraft: () => ({
@@ -644,7 +644,7 @@ describe("DraftActionBanner", () => {
   it("renders Resume draft and Discard draft when has_pending_draft is true", async () => {
     mockUseParams.mockReturnValue({ slug: "posts", id: "entry-1" })
     mockFetchContentById.mockReturnValue(entryWithDraft)
-    mockFetchDraft.mockReturnValue({ title: "Draft title" })
+    mockFetchDraft.mockReturnValue({ data: { title: "Draft title" }, updated_at: 1 })
 
     renderWithProvider(<TestEntryEditorDialogWrapper schemaSlug="posts" entryId="entry-1" />)
 
@@ -657,7 +657,7 @@ describe("DraftActionBanner", () => {
   it("loads draft data into form when Resume draft is clicked", async () => {
     mockUseParams.mockReturnValue({ slug: "posts", id: "entry-1" })
     mockFetchContentById.mockReturnValue(entryWithDraft)
-    mockFetchDraft.mockReturnValue({ title: "Draft title" })
+    mockFetchDraft.mockReturnValue({ data: { title: "Draft title" }, updated_at: 1 })
 
     renderWithProvider(<TestEntryEditorDialogWrapper schemaSlug="posts" entryId="entry-1" />)
 
@@ -673,7 +673,7 @@ describe("DraftActionBanner", () => {
   it("calls publishDraft and navigates on Publish draft click", async () => {
     mockUseParams.mockReturnValue({ slug: "posts", id: "entry-1" })
     mockFetchContentById.mockReturnValue(entryWithDraft)
-    mockFetchDraft.mockReturnValue({ title: "Draft title" })
+    mockFetchDraft.mockReturnValue({ data: { title: "Draft title" }, updated_at: 1 })
     mockPublishDraft.mockResolvedValue({ success: true })
 
     renderWithProvider(<TestEntryEditorDialogWrapper schemaSlug="posts" entryId="entry-1" />)
@@ -692,7 +692,7 @@ describe("DraftActionBanner", () => {
   it("shows confirmation dialog before discarding", async () => {
     mockUseParams.mockReturnValue({ slug: "posts", id: "entry-1" })
     mockFetchContentById.mockReturnValue(entryWithDraft)
-    mockFetchDraft.mockReturnValue({ title: "Draft title" })
+    mockFetchDraft.mockReturnValue({ data: { title: "Draft title" }, updated_at: 1 })
 
     renderWithProvider(<TestEntryEditorDialogWrapper schemaSlug="posts" entryId="entry-1" />)
 
@@ -707,7 +707,7 @@ describe("DraftActionBanner", () => {
   it("calls discardDraft and resets to live mode on confirm", async () => {
     mockUseParams.mockReturnValue({ slug: "posts", id: "entry-1" })
     mockFetchContentById.mockReturnValue(entryWithDraft)
-    mockFetchDraft.mockReturnValue({ title: "Draft title" })
+    mockFetchDraft.mockReturnValue({ data: { title: "Draft title" }, updated_at: 1 })
     mockDiscardDraft.mockResolvedValue({ success: true })
 
     renderWithProvider(<TestEntryEditorDialogWrapper schemaSlug="posts" entryId="entry-1" />)

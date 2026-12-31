@@ -54,12 +54,14 @@ import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
 import {
+  draftVersion,
   formFromServer,
   isFormOpen,
   newFormStep,
   resolveDraft,
   shouldLoadServerValues,
   type LoadedForm,
+  type ServerDraft,
   type ServerEntry,
 } from "../lib/form-sync"
 import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
@@ -389,7 +391,7 @@ export function useEntryEditorDialog({
   }
   const [loaded, setLoaded] = React.useState<LoadedForm | null>(null)
 
-  const loadServerValues = (entry: ServerEntry, draft: Record<string, unknown> | undefined) => {
+  const loadServerValues = (entry: ServerEntry, draft: ServerDraft | undefined) => {
     const form = formFromServer(entry, draft)
     setFormData(form.values)
     setOpenedValues(form.values)
@@ -618,7 +620,9 @@ export function useEntryEditorDialog({
     const draftPayload = { ...buildPayload() }
     delete draftPayload.slug
     delete draftPayload.status
-    await saveDraft({ slug: schemaSlug, id, data: draftPayload })
+    const saved = await saveDraft({ slug: schemaSlug, id, data: draftPayload, version: draftVersion(loaded) })
+    // Kept even if what follows fails (publish): the next save goes on top of this one.
+    setLoaded((prev) => prev && { ...prev, savedVersion: saved.updated_at })
     setIsDirty(false)
   }
 

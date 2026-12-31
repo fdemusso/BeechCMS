@@ -107,6 +107,21 @@ describe('draft slice — localization (real D1)', () => {
       expect(await rawDraftTitle(id)).toEqual({ it: 'Scarpetta', en: 'Shoe' })
     })
 
+    // Both merge onto the live dictionary: without a guard the second write would drop the first translation.
+    it('two first saves of different translations without a guard of their own never lose one silently', async () => {
+      const created = await admin.post(`/api/content/${SLUG}`, { title: { it: 'Scarpa' }, slug: 'scarpa-guardless', status: 'published' })
+      const { id } = await created.json<{ id: string }>()
+
+      const responses = await Promise.all([
+        admin.put(`/api/content/${SLUG}/${id}/draft`, { title: { en: 'Shoe' } }),
+        admin.put(`/api/content/${SLUG}/${id}/draft`, { title: { de: 'Schuh' } }),
+      ])
+
+      const accepted = [{ en: 'Shoe' }, { de: 'Schuh' }].filter((_, index) => responses[index].status === 200)
+      expect(responses.map((response) => response.status).filter((status) => status !== 200 && status !== 409)).toEqual([])
+      expect(await rawDraftTitle(id)).toEqual(Object.assign({ it: 'Scarpa' }, ...accepted))
+    })
+
     it('a PUT carrying a stale If-Match on a localized merge answers 409 draft-save-conflict and leaves the concurrent write intact', async () => {
       const created = await admin.post(`/api/content/${SLUG}`, { title: { it: 'Scarpa' }, slug: 'scarpa5', status: 'published' })
       expect(created.status).toBe(201) // precondition
