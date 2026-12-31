@@ -6,9 +6,9 @@
 
 # Class: DraftSaveConflictError
 
-Thrown by `saveDraft` when the caller supplied `options.ifMatch` and the pending draft
-row's `updated_at` no longer matches it — another writer saved a draft in between, and
-blindly merging on top of it would silently drop that writer's fields.
+Thrown by `saveDraft` when a [SaveDraftOptions](../interfaces/SaveDraftOptions.md) condition does not hold: another writer
+saved, published or discarded the draft in between, and blindly merging on top of it would
+silently drop that writer's fields.
 Mapped to 409 Conflict by the API problem-mapper.
 
 ## Extends
@@ -27,7 +27,7 @@ Mapped to 409 Conflict by the API problem-mapper.
 
 ###### actualUpdatedAt
 
-`number`
+`number` \| `null`
 
 ###### entryId
 
@@ -35,7 +35,7 @@ Mapped to 409 Conflict by the API problem-mapper.
 
 ###### expectedUpdatedAt
 
-`number`
+`number` \| `null`
 
 ###### seedSlug
 
@@ -53,7 +53,9 @@ Mapped to 409 Conflict by the API problem-mapper.
 
 ### actualUpdatedAt
 
-> `readonly` **actualUpdatedAt**: `number`
+> `readonly` **actualUpdatedAt**: `number` \| `null`
+
+`null`: there is no pending draft.
 
 ***
 
@@ -75,7 +77,9 @@ Mapped to 409 Conflict by the API problem-mapper.
 
 ### expectedUpdatedAt
 
-> `readonly` **expectedUpdatedAt**: `number`
+> `readonly` **expectedUpdatedAt**: `number` \| `null`
+
+`null`: the caller expected no pending draft.
 
 ***
 

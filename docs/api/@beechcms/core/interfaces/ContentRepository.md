@@ -268,6 +268,7 @@ Throws EntryNotFoundError if not found.
 
 Pure query, no side effects: ids of trashed entries whose retention window has elapsed
 (`deleted_at + retentionDays * 86400 <= now`), oldest deletion first, at most `limit`.
+Entries `purge` would refuse with `EntryReferencedError` are left out, so they use up no limit.
 `retentionDays` is the EFFECTIVE value (`resolveRetentionDays`); `0` = never purge → [] without querying.
 `now` is unix seconds supplied by the caller's `IClock`; never read the clock here.
 
@@ -402,30 +403,6 @@ Returns null if no draft exists.
 
 ***
 
-### getDraftUpdatedAt()
-
-> **getDraftUpdatedAt**(`seed`, `entryId`): `Promise`&lt;`number` \| `null`&gt;
-
-Retrieves the pending draft row's `updated_at`, for use as an optimistic-concurrency
-guard by callers that read the draft before merging into it.
-Returns null if no draft exists (or drafts are disallowed for the seed).
-
-#### Parameters
-
-##### seed
-
-[`Seed`](Seed.md)
-
-##### entryId
-
-`string`
-
-#### Returns
-
-`Promise`&lt;`number` \| `null`&gt;
-
-***
-
 ### getFacets()
 
 > **getFacets**(`seed`): `Promise`&lt;\{ `statuses`: `Record`&lt;`string`, `number`&gt;; `tagsByColumn`: `Record`&lt;`string`, `string`[]&gt;; \}&gt;
@@ -441,6 +418,29 @@ Computes facets (status counts and distinct tags) for a content type.
 #### Returns
 
 `Promise`&lt;\{ `statuses`: `Record`&lt;`string`, `number`&gt;; `tagsByColumn`: `Record`&lt;`string`, `string`[]&gt;; \}&gt;
+
+***
+
+### getVersionedDraft()
+
+> **getVersionedDraft**(`seed`, `entryId`): `Promise`&lt;[`VersionedDraft`](VersionedDraft.md) \| `null`&gt;
+
+`getDraft` with the version of the row the data came from, for callers that save on top of it.
+Returns null if no draft exists (or drafts are disallowed for the seed).
+
+#### Parameters
+
+##### seed
+
+[`Seed`](Seed.md)
+
+##### entryId
+
+`string`
+
+#### Returns
+
+`Promise`&lt;[`VersionedDraft`](VersionedDraft.md) \| `null`&gt;
 
 ***
 
@@ -576,6 +576,11 @@ repository beyond the ledger port).
 
 EntryNotFoundError if no row matching the `PurgeOptions.trashed` mode with `id` exists.
 
+#### Throws
+
+EntryReferencedError if the schema would refuse the delete because of rows that point
+to the entry, trashed ones included.
+
 ***
 
 ### restore()
@@ -633,11 +638,10 @@ Document-level lifecycle hooks do NOT run for operations inside this call.
 
 ### saveDraft()
 
-> **saveDraft**(`seed`, `entryId`, `data`, `options?`): `Promise`&lt;`void`&gt;
+> **saveDraft**(`seed`, `entryId`, `data`, `options?`): `Promise`&lt;`number`&gt;
 
-Saves or updates a pending draft in the mirror table.
-Throws DraftSaveConflictError if `options.ifMatch` is set and no longer matches the
-pending draft row's `updated_at`.
+Saves or updates a pending draft in the mirror table and returns the version it now has.
+Throws DraftSaveConflictError, writing nothing, when a condition of `options` does not hold.
 
 #### Parameters
 
@@ -655,11 +659,11 @@ pending draft row's `updated_at`.
 
 ##### options?
 
-[`RepositoryOptions`](RepositoryOptions.md)
+[`SaveDraftOptions`](SaveDraftOptions.md)
 
 #### Returns
 
-`Promise`&lt;`void`&gt;
+`Promise`&lt;`number`&gt;
 
 ***
 

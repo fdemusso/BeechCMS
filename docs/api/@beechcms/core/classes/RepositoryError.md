@@ -16,6 +16,7 @@ Base Repository Error
 
 - [`UnreadableFieldError`](UnreadableFieldError.md)
 - [`EntryNotFoundError`](EntryNotFoundError.md)
+- [`EntryReferencedError`](EntryReferencedError.md)
 - [`SlugConflictError`](SlugConflictError.md)
 - [`UniqueConflictError`](UniqueConflictError.md)
 - [`RelationTargetNotFoundError`](RelationTargetNotFoundError.md)
