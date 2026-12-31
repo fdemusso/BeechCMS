@@ -118,10 +118,21 @@ describe('content slice — update conflict on relations (real D1)', () => {
     expect(await draftTargets()).toEqual([second])
   })
 
-  // There is no draft row yet for the version to be checked against.
-  it('the first draft save writes its relations whatever If-Match it carries', async () => {
+  // Regression guard: a version names a pending draft. Accepting one when there is none would bring back a
+  // draft published or discarded since the caller read it, with the caller's old values.
+  it('a draft save with an If-Match and no pending draft writes neither the draft nor its relations', async () => {
     const response = await admin.put(`/api/content/occ_articles/${id}/draft`, { labels: [second] }, {
       headers: { 'If-Match': String(version) },
+    })
+
+    expect(response.status).toBe(409)
+    expect(await draftTargets()).toEqual([])
+    expect((await admin.get(`/api/content/occ_articles/${id}/draft`)).status).toBe(404)
+  })
+
+  it('a first draft save with If-None-Match writes its relations', async () => {
+    const response = await admin.put(`/api/content/occ_articles/${id}/draft`, { labels: [second] }, {
+      headers: { 'If-None-Match': '*' },
     })
 
     expect(response.status).toBe(200)

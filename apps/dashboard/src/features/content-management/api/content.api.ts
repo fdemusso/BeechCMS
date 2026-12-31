@@ -23,6 +23,9 @@ export interface BulkUpdateBody {
   fields: Record<string, BulkFieldValue>
 }
 
+/** A pending draft as the API reads it: its values and the version a save must send back. */
+export type ContentDraft = InferResponseType<(typeof rpc.api.content)[":slug"][":id"]["draft"]["$get"], 200>
+
 export type BulkUpdateResult = InferResponseType<(typeof rpc.api.content)[":slug"]["bulk"]["$patch"]>
 
 export type ContentFacets = InferResponseType<(typeof rpc.api.content)[":slug"]["facets"]["$get"]>
@@ -110,18 +113,25 @@ export const contentApi = {
     return response.json()
   },
 
-  fetchDraft: async (slug: string, id: string): Promise<Record<string, unknown>> => {
+  fetchDraft: async (slug: string, id: string): Promise<ContentDraft> => {
     const response = await rpc.api.content[":slug"][":id"].draft.$get({ param: { slug, id } })
-    const body = await response.json()
-    return body.data
+    return response.json()
   },
 
+  /**
+   * Writes on top of `version`, the draft the caller read; `null`: it read none. Another writer's draft
+   * is never overwritten: the API rejects with `draft-save-conflict`. Returns the new version.
+   */
   saveDraft: async (
     slug: string,
     id: string,
-    data: Record<string, unknown>
-  ): Promise<{ success: boolean }> => {
-    const response = await rpc.api.content[":slug"][":id"].draft.$put({ param: { slug, id }, json: data })
+    data: Record<string, unknown>,
+    version: number | null
+  ): Promise<{ success: boolean; updated_at: number }> => {
+    const response = await rpc.api.content[":slug"][":id"].draft.$put(
+      { param: { slug, id }, json: data },
+      { headers: version === null ? { "If-None-Match": "*" } : { "If-Match": String(version) } },
+    )
     return response.json()
   },
 

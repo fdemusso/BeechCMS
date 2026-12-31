@@ -123,7 +123,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
     builderMode,
     setBuilderMode,
     canEditLayoutFlag,
-    blocker,
+    closeGuard,
     branchById,
     layout,
     handleInputChange,
@@ -150,8 +150,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
   // Closing by X, overlay or Esc plays the exit fade before the route changes: the route change unmounts
   // the dialog, which would otherwise vanish at once. The route change is made when the fade has ended, not
   // on a timer started with it: the list behind redraws on every route change, and that redraw, landing
-  // mid-fade, froze the animation and cut it off. `goBack` can be refused (unsaved changes), and then the
-  // dialog has to come back.
+  // mid-fade, froze the animation and cut it off. A form with unsaved changes asks before the fade starts.
   const FADE_FALLBACK_MS = 500
   const [closing, setClosing] = useState(false)
   const closeTimerRef = useRef<number | undefined>(undefined)
@@ -159,15 +158,23 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
     window.clearTimeout(closeTimerRef.current)
     goBack()
   }
-  const requestClose = () => {
+  const fadeOut = () => {
     setClosing(true)
     window.clearTimeout(closeTimerRef.current)
     // Only if the fade never reports its end (animations switched off, a hidden tab).
     closeTimerRef.current = window.setTimeout(goBack, FADE_FALLBACK_MS)
   }
+  const requestClose = () => {
+    if (closeGuard.requestClose()) fadeOut()
+  }
+  const leaveWithoutSaving = () => {
+    if (closeGuard.leave()) fadeOut()
+  }
+  // A route change can still be held while the dialog fades out (back button): it has to come back.
+  const isRouteHeld = closeGuard.blocker.state === "blocked"
   useEffect(() => {
-    if (blocker.state === "blocked") setClosing(false)
-  }, [blocker.state])
+    if (isRouteHeld) setClosing(false)
+  }, [isRouteHeld])
   // The host keeps the dialog mounted for a moment after the route closes it. Reopened in that window it is the
   // same instance, and a `closing` left on from the last close would keep it shut for good.
   useEffect(() => {
@@ -273,9 +280,9 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
   if (isLoading) {
     body = <ShellSkeletonBody />
   } else if (isNotFound) {
-    body = <ShellMessageBody message={notFoundLabel} onClose={goBack} t={t} />
+    body = <ShellMessageBody message={notFoundLabel} onClose={requestClose} t={t} />
   } else if (isError) {
-    body = <ShellMessageBody message={errorEntry!} onClose={goBack} t={t} />
+    body = <ShellMessageBody message={errorEntry!} onClose={requestClose} t={t} />
   } else {
     body = (
       <>
@@ -460,7 +467,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={blocker.state === "blocked"}>
+      <AlertDialog open={isRouteHeld || (open && closeGuard.isAsking)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -471,12 +478,12 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+            <AlertDialogCancel onClick={closeGuard.stay}>
               {t("content.editor.stay")}
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
-              onClick={() => blocker.proceed?.()}
+              onClick={leaveWithoutSaving}
             >
               {t("content.editor.exitWithout")}
             </AlertDialogAction>

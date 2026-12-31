@@ -7,7 +7,6 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode, MouseEventHandler } from "react"
 import type { Branch } from "@beechcms/core"
-import type { Blocker } from "react-router-dom"
 import type { SchemaFormViewModel, SchemaFormCapabilities } from "@/features/entry-editor"
 
 interface PassthroughProps {
@@ -118,7 +117,15 @@ function buildViewModel(overrides: Partial<SchemaFormViewModel> = {}): SchemaFor
     isBusy: false,
     saveLabel: "Save",
     goBack: vi.fn(),
-    blocker: { state: "unblocked", reset: vi.fn(), proceed: vi.fn() } as unknown as Blocker,
+    closeGuard: {
+      blocker: { state: "unblocked", reset: vi.fn(), proceed: vi.fn() } as unknown as SchemaFormViewModel["closeGuard"]["blocker"],
+      isAsking: false,
+      requestClose: () => true,
+      stay: vi.fn(),
+      leave: () => true,
+      release: vi.fn(),
+      arm: vi.fn(),
+    },
     capabilities: allCapabilitiesTrue,
     effectiveDraftContext: false,
     hasPendingDraftNotice: false,

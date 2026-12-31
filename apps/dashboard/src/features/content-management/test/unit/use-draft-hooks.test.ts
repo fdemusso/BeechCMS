@@ -86,7 +86,7 @@ describe("useDraftEntry", () => {
 
   it("fetcha e restituisce i dati quando slug e id sono entrambi definiti", async () => {
     const draftFields = { title: "Titolo bozza", body: "Corpo bozza" }
-    mocked.get.mockResolvedValueOnce({ json: async () => ({ data: draftFields }) })
+    mocked.get.mockResolvedValueOnce({ json: async () => ({ data: draftFields, updated_at: 5 }) })
 
     const { result } = renderHook(
       () => useDraftEntry("posts", "entry-1"),
@@ -96,7 +96,7 @@ describe("useDraftEntry", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
     expect(mocked.get).toHaveBeenCalledWith({ param: { slug: "posts", id: "entry-1" } })
-    expect(result.current.data).toEqual(draftFields)
+    expect(result.current.data).toEqual({ data: draftFields, updated_at: 5 })
   })
 
   it("va in error state senza riprovare quando il server risponde 404 (retry: false)", async () => {
@@ -158,10 +158,14 @@ describe("useSaveDraft", () => {
         slug: "posts",
         id: "entry-1",
         data: { title: "Nuovo titolo" },
+        version: 3,
       })
     })
 
-    expect(mocked.put).toHaveBeenCalledWith({ param: { slug: "posts", id: "entry-1" }, json: { title: "Nuovo titolo" } })
+    expect(mocked.put).toHaveBeenCalledWith(
+      { param: { slug: "posts", id: "entry-1" }, json: { title: "Nuovo titolo" } },
+      { headers: { "If-Match": "3" } },
+    )
     expect(returned).toEqual({ success: true })
   })
 
@@ -172,7 +176,7 @@ describe("useSaveDraft", () => {
     const { result } = renderHook(() => useSaveDraft(), { wrapper: wrapper(queryClient) })
 
     await act(async () => {
-      await result.current.mutateAsync({ slug: "posts", id: "entry-1", data: {} })
+      await result.current.mutateAsync({ slug: "posts", id: "entry-1", data: {}, version: null })
     })
 
     expect(invalidateSpy).toHaveBeenCalledWith({
@@ -193,7 +197,7 @@ describe("useSaveDraft", () => {
     const { result } = renderHook(() => useSaveDraft(), { wrapper: wrapper(queryClient) })
 
     await act(async () => {
-      await result.current.mutateAsync({ slug: "posts", id: "entry-1", data: {} })
+      await result.current.mutateAsync({ slug: "posts", id: "entry-1", data: {}, version: null })
     })
 
     const invalidatedKeys = invalidateSpy.mock.calls.map((c) => c[0])

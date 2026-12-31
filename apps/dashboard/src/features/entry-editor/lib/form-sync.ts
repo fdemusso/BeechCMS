@@ -34,12 +34,20 @@ export interface ServerEntry {
   data?: Record<string, unknown>
 }
 
+/** The part of a pending draft the form is built from. */
+export interface ServerDraft {
+  data: Record<string, unknown>
+  updated_at: number
+}
+
 /** The opened form and what its values came from. */
 export interface LoadedForm {
   opening: FormOpening
   /** Set by the form of an existing entry. */
   entry?: ServerEntry
-  draft?: Record<string, unknown>
+  draft?: ServerDraft
+  /** The version this form's own save gave the draft. */
+  savedVersion?: number
   /** The fields a new entry's form was built with. */
   branches?: unknown
 }
@@ -64,12 +72,12 @@ export function isFormOpen(loaded: LoadedForm | null, opening: FormOpening): boo
 export type ResolvedDraft =
   | { state: "loading" }
   | { state: "failed"; message: string }
-  | { state: "ready"; draft: Record<string, unknown> | undefined }
+  | { state: "ready"; draft: ServerDraft | undefined }
 
 export function resolveDraft(query: {
   draftContext: boolean
   isOpen: boolean
-  data: Record<string, unknown> | undefined
+  data: ServerDraft | undefined
   error: unknown
   /** The API answered that there is no draft: an entry that was never published, or never edited as one. */
   isNotFound: boolean
@@ -97,7 +105,14 @@ export function shouldLoadServerValues(
   isDirty: boolean,
 ): boolean {
   if (loaded === null || !isFormOpen(loaded, next.opening)) return true
+  // A draft older than the one this form saved is a cache the refetch has not replaced yet.
+  if (loaded.savedVersion !== undefined && (next.draft?.updated_at ?? 0) < loaded.savedVersion) return false
   return !isDirty && (loaded.entry !== next.entry || loaded.draft !== next.draft)
+}
+
+/** The draft version the form's values are saved against; `null` when the entry had no draft. */
+export function draftVersion(loaded: LoadedForm | null): number | null {
+  return loaded?.savedVersion ?? loaded?.draft?.updated_at ?? null
 }
 
 /**
@@ -110,10 +125,10 @@ export function newFormStep(loaded: LoadedForm | null, opening: FormOpening, bra
 }
 
 /** The form's values for an existing entry: the live values, with the draft being edited laid over them. */
-export function formFromServer(entry: ServerEntry, draft: Record<string, unknown> | undefined) {
+export function formFromServer(entry: ServerEntry, draft: ServerDraft | undefined) {
   const live = entry.data ?? {}
   return {
-    values: draft ? { ...live, ...draft } : live,
+    values: draft ? { ...live, ...draft.data } : live,
     status: entry.status ?? "draft",
     slug: entry.slug ?? "",
   }

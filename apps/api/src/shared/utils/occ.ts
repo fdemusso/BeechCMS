@@ -18,6 +18,11 @@ export function resolveIfMatch(context: Context, body: Record<string, unknown>):
   return parseVersion(body.updated_at)
 }
 
+/** `If-None-Match: *` on a write: it applies only when there is nothing to overwrite. */
+export function requiresAbsence(context: Context): boolean {
+  return context.req.header('If-None-Match')?.trim() === '*'
+}
+
 // `Number(null)` and `Number('')` are 0: absent or blank values must mean "no guard", not version 0.
 function parseVersion(value: unknown): number | undefined {
   if (value === undefined || value === null) return undefined

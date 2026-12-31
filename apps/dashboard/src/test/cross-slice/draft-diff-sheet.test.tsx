@@ -27,7 +27,7 @@ import { DraftDiffSheet } from "@/features/drafts/components/draft-diff-sheet"
 
 function mockVersions(current: Record<string, unknown>, draft: Record<string, unknown>) {
   vi.mocked(useContentEntry).mockReturnValue({ data: { data: current } } as unknown as ReturnType<typeof useContentEntry>)
-  vi.mocked(useDraftEntry).mockReturnValue({ data: draft } as unknown as ReturnType<typeof useDraftEntry>)
+  vi.mocked(useDraftEntry).mockReturnValue({ data: { data: draft, updated_at: 1 } } as unknown as ReturnType<typeof useDraftEntry>)
 }
 
 describe("DraftDiffSheet", () => {
