@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label"
 import { FieldDisplay, FieldEdit } from "@/components/fields"
 import { downloadCsv } from "@/lib/download-csv"
 import type { BulkMultiRelMode } from "@/features/content-management"
+import type { BulkEditOutcome } from "./bulk-edit-outcome"
 
 /** Properties for the {@link BulkEditFormStep} component. */
 export interface BulkEditFormStepProps {
@@ -26,6 +27,8 @@ export interface BulkEditFormStepProps {
   editableBranches: Branch[]
   /** The selected branch, or null before one is picked. */
   selectedBranch: Branch | null
+  /** Changes with every field choice: the editor of an earlier one is never reused. */
+  selectionId: number
   /** Callback triggered when field selection changes. */
   onSelectedAliasChange: (alias: string) => void
   /** True if the selected branch is a multi-value relation. */
@@ -38,7 +41,9 @@ export interface BulkEditFormStepProps {
   fieldValue: unknown
   /** Callback triggered when the field value changes. */
   onFieldValueChange: (value: unknown) => void
-  /** False while there is no change to review. */
+  /** True while the JSON typed in the field does not parse. */
+  isInvalidJson: boolean
+  /** False while there is no change to review, or the value is not ready. */
   canContinue: boolean
   /** Callback to close the bulk edit dialog. */
   onCancel: () => void
@@ -50,12 +55,14 @@ export interface BulkEditFormStepProps {
 export function BulkEditFormStep({
   editableBranches,
   selectedBranch,
+  selectionId,
   onSelectedAliasChange,
   isMulti,
   multiMode,
   onMultiModeChange,
   fieldValue,
   onFieldValueChange,
+  isInvalidJson,
   canContinue,
   onCancel,
   onNext,
@@ -96,11 +103,16 @@ export function BulkEditFormStep({
       )}
       {selectedBranch && (
         <FieldEdit
-          key={selectedBranch.alias}
+          key={selectionId}
           branch={selectedBranch}
           value={fieldValue}
           onChange={onFieldValueChange}
         />
+      )}
+      {selectedBranch && isInvalidJson && (
+        <p role="alert" className="text-xs text-status-danger-foreground">
+          {translate("content.editor.json.error", { field: selectedBranch.label ?? selectedBranch.alias })}
+        </p>
       )}
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
@@ -210,50 +222,65 @@ export function BulkEditExecutingStep() {
  * Properties for the {@link BulkEditResultStep} component.
  */
 export interface BulkEditResultStepProps {
-  /** The bulk-update execution result object. */
-  result: {
-    updated: number
-    failed: Array<{ id: string; problem: { status: number; type: string; detail: string } }>
-  }
+  /** How the bulk update ended. */
+  outcome: BulkEditOutcome
   /** List of entry IDs selected for update. */
   selectedIds: string[]
   /** Display name of an entry. */
   labelFor: (id: string) => string
   /** Slug of the schema seed being updated. */
   seedSlug: string
+  /** Callback to return to the form, with the value kept, after a refusal. */
+  onBack: () => void
   /** Callback to close the dialog. */
   onClose: () => void
 }
 
 /**
- * Step 4: Shows execution results including success counts and lists any failures with report download.
+ * Step 4: what was written. Success counts and the failed entries with a report to download, the reasons of a
+ * refused request, or a warning when the server never confirmed.
  */
 export function BulkEditResultStep({
-  result,
+  outcome,
   selectedIds,
   labelFor,
   seedSlug,
+  onBack,
   onClose,
 }: BulkEditResultStepProps) {
   const { t: translate } = useTranslation()
 
   return (
     <div className="space-y-4 py-2">
-      {result.failed.length === 0 ? (
+      {outcome.kind === "unknown" && (
+        <p role="alert" className="text-sm text-status-warning-foreground">{translate("bulkEdit.outcomeUnknown")}</p>
+      )}
+      {outcome.kind === "refused" && (
+        <div role="alert" className="space-y-2">
+          <p className="text-sm">{translate("bulkEdit.refused")}</p>
+          <ul className="max-h-40 space-y-1 overflow-y-auto text-sm text-status-danger-foreground">
+            {(outcome.reasons.length > 0 ? outcome.reasons : [translate("bulkEdit.requestFailed")]).map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {outcome.kind === "done" && outcome.failed.length === 0 && (
         <p className="text-sm text-status-live-foreground">
-          {translate("bulkEdit.successAll", { count: result.updated })}
+          {translate("bulkEdit.successAll", { count: outcome.updated })}
         </p>
-      ) : (
+      )}
+      {outcome.kind === "done" && outcome.failed.length > 0 && (
         <div className="space-y-2">
           <p className="text-sm">
             {translate("bulkEdit.successPartial", {
-              updated: result.updated,
+              updated: outcome.updated,
               total: selectedIds.length,
-              failed: result.failed.length,
+              failed: outcome.failed.length,
             })}
           </p>
           <div className="rounded-control border p-3 space-y-1 max-h-40 overflow-y-auto">
-            {result.failed.map((failure) => (
+            {outcome.failed.map((failure) => (
               <p key={failure.id} className="text-xs text-status-danger-foreground truncate">
                 {labelFor(failure.id)}: {failure.problem.detail}
               </p>
@@ -262,7 +289,7 @@ export function BulkEditResultStep({
           <Button size="sm" variant="outline" onClick={() =>
               downloadCsv(`bulk-edit-failures-${seedSlug}.csv`, [
                 ["id", "type", "detail"],
-                ...result.failed.map((failure) => [failure.id, failure.problem.type, failure.problem.detail]),
+                ...outcome.failed.map((failure) => [failure.id, failure.problem.type, failure.problem.detail]),
               ])
             }>
             {translate("bulkEdit.downloadReport")}
@@ -270,6 +297,11 @@ export function BulkEditResultStep({
         </div>
       )}
       <DialogFooter>
+        {outcome.kind === "refused" && (
+          <Button variant="outline" onClick={onBack}>
+            {translate("common.action.back")}
+          </Button>
+        )}
         <Button onClick={onClose}>{translate("common.action.close")}</Button>
       </DialogFooter>
     </div>

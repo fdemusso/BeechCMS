@@ -45,7 +45,6 @@
   "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L3 useEntryEditorDialog": 1,
   "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L4 createInitialFormData": 1,
   "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L4 getInitialStatus": 1,
-  "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L4 parseJsonSubFields": 1,
   "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L4 prepareSubmissionPayload": 1,
   "apps/dashboard/src/features/entry-editor/hooks/use-entry-editor-dialog.tsx L4 validateEntryJsonFields": 1,
   "apps/dashboard/src/features/entry-editor/renderer/layout-elements.tsx L4 gridClassFor": 1,

@@ -2029,7 +2029,9 @@
     "willClear": "Questo svuota «{{field}}» in tutte le voci selezionate.",
     "andMore_one": "…e {{count}} altra",
     "andMore_other": "…e altre {{count}}",
-    "requestFailed": "Richiesta non riuscita"
+    "requestFailed": "Richiesta non riuscita",
+    "refused": "Nessuna voce è stata aggiornata.",
+    "outcomeUnknown": "Il server non ha confermato l'aggiornamento. Alcune voci potrebbero essere cambiate: controlla l'elenco prima di riprovare."
   },
   "setup": {
     "title": "Benvenuto in Beech CMS",

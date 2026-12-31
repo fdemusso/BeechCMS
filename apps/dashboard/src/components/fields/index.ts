@@ -15,5 +15,7 @@ export {
   getDisplayComponent,
   getEditComponent,
 } from "./registry"
+export { PendingValuesContext, usePendingValues } from "./hooks/use-pending-values"
+export { untouchedValue } from "./untouched-value"
 export { BranchEditorForm } from "./edit/repeater/repeater-branch-item"
 export type { DateExpressionBranch } from "./types"

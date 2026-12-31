@@ -4,7 +4,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { carriesLocalizedContent, isEffectivelyEmpty, resolvePolicies } from "@beechcms/core"
+import { carriesLocalizedContent, isEffectivelyEmpty, isGroupValueEmpty, resolvePolicies } from "@beechcms/core"
 import type { Seed, Branch } from "@beechcms/core"
 
 import {
@@ -13,8 +13,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { PendingValuesContext, untouchedValue, usePendingValues } from "@/components/fields"
 import { useBulkUpdate } from "@/features/content-management"
 import type { BulkMultiRelMode, BulkFieldValue } from "@/features/content-management"
+import { hasInvalidJsonText, parseJsonFieldValue } from "@/lib/json-field-value"
 
 import {
   BulkEditFormStep,
@@ -22,9 +24,17 @@ import {
   BulkEditExecutingStep,
   BulkEditResultStep,
 } from "./bulk-edit-steps"
+import { outcomeOfError, type BulkEditOutcome } from "./bulk-edit-outcome"
 
 /** Step identifiers representing the states of the bulk edit wizard. */
 type Step = "edit" | "confirm" | "executing" | "result"
+
+/** The field being edited and its value so far. `id` changes with every choice, also of the same field again. */
+interface Selection {
+  id: number
+  alias: string
+  value: unknown
+}
 
 /** Properties for the {@link BulkEditDialog} component. */
 interface BulkEditDialogProps {
@@ -65,6 +75,13 @@ function isBulkEditable(branch: Branch): boolean {
   return true
 }
 
+/** True when writing `value` leaves the field without a value. */
+function isEmptyFor(branch: Branch, value: unknown): boolean {
+  return branch.type === "group"
+    ? isGroupValueEmpty(value, branch.fields ?? [])
+    : isEffectivelyEmpty(value, branch.type)
+}
+
 /**
  * BulkEditDialog component.
  * Provides a form to select a field and its new value (or relation changes),
@@ -81,13 +98,10 @@ export function BulkEditDialog({
 }: BulkEditDialogProps) {
   const { t: translate } = useTranslation()
   const [step, setStep] = React.useState<Step>("edit")
-  const [selectedAlias, setSelectedAlias] = React.useState<string>("")
+  const [selection, setSelection] = React.useState<Selection>({ id: 0, alias: "", value: null })
   const [multiMode, setMultiMode] = React.useState<BulkMultiRelMode>("replace")
-  const [fieldValue, setFieldValue] = React.useState<unknown>(null)
-  const [result, setResult] = React.useState<{
-    updated: number
-    failed: Array<{ id: string; problem: { status: number; type: string; detail: string } }>
-  } | null>(null)
+  const [outcome, setOutcome] = React.useState<BulkEditOutcome | null>(null)
+  const { hasPending, report: reportPending } = usePendingValues()
 
   const { mutateAsync: bulkUpdate, isPending } = useBulkUpdate(seed.slug)
 
@@ -97,9 +111,8 @@ export function BulkEditDialog({
     setPrevOpen(open)
     if (!open) {
       setStep("edit")
-      setSelectedAlias("")
-      setFieldValue(null)
-      setResult(null)
+      setSelection((current) => ({ id: current.id + 1, alias: "", value: null }))
+      setOutcome(null)
       setMultiMode("replace")
     }
   }
@@ -110,8 +123,8 @@ export function BulkEditDialog({
   )
 
   const selectedBranch = React.useMemo(
-    () => seed.branches.find((branch) => branch.alias === selectedAlias) ?? null,
-    [seed.branches, selectedAlias]
+    () => seed.branches.find((branch) => branch.alias === selection.alias) ?? null,
+    [seed.branches, selection.alias]
   )
 
   const isMulti = selectedBranch ? isMultiRelBranch(selectedBranch) : false
@@ -119,41 +132,40 @@ export function BulkEditDialog({
   // A value belongs to the field it was typed for: switching field starts it over.
   const handleFieldChange = (alias: string) => {
     const branch = seed.branches.find((candidate) => candidate.alias === alias)
-    setSelectedAlias(alias)
     setMultiMode("replace")
-    setFieldValue(branch && isMultiRelBranch(branch) ? [] : null)
+    setSelection((current) => ({ id: current.id + 1, alias, value: branch ? untouchedValue(branch) : null }))
   }
 
-  const isValueEmpty = selectedBranch ? isEffectivelyEmpty(fieldValue, selectedBranch.type) : true
+  // An editor can answer after its field was replaced (an upload that ends late): only the current one may write.
+  const { id: selectionId, value: fieldValue } = selection
+  const handleValueChange = React.useCallback(
+    (value: unknown) => setSelection((current) => (current.id === selectionId ? { ...current, value } : current)),
+    [selectionId]
+  )
+
+  const isValueEmpty = selectedBranch ? isEmptyFor(selectedBranch, fieldValue) : true
+  const isInvalidJson = !!selectedBranch && hasInvalidJsonText(selectedBranch, fieldValue)
   // Adding or removing nothing changes nothing; replacing with nothing clears, which the confirm step says.
-  const canReview = !!selectedBranch && !(isMulti && multiMode !== "replace" && isValueEmpty)
+  const changesNothing = isMulti && multiMode !== "replace" && isValueEmpty
+  const canReview = !!selectedBranch && !changesNothing && !isInvalidJson && !hasPending
   const labelFor = (id: string) => entryLabels?.[id] ?? id
 
   const handleConfirm = async () => {
     if (!selectedBranch) return
     setStep("executing")
 
-    let fieldPayload: BulkFieldValue
-    if (isMulti) {
-      fieldPayload = { mode: multiMode, value: (fieldValue as string[]) ?? [] }
-    } else {
-      fieldPayload = fieldValue
-    }
+    const fieldPayload: BulkFieldValue = isMulti
+      ? { mode: multiMode, value: (fieldValue as string[]) ?? [] }
+      : parseJsonFieldValue(selectedBranch, fieldValue, null)
 
     try {
-      const response = await bulkUpdate({
+      const { updated, failed } = await bulkUpdate({
         ids: selectedIds,
-        fields: { [selectedAlias]: fieldPayload },
+        fields: { [selectedBranch.alias]: fieldPayload },
       })
-      setResult(response)
-    } catch {
-      setResult({
-        updated: 0,
-        failed: selectedIds.map((id) => ({
-          id,
-          problem: { status: 500, type: "error", detail: translate("bulkEdit.requestFailed") },
-        })),
-      })
+      setOutcome({ kind: "done", updated, failed })
+    } catch (error) {
+      setOutcome(outcomeOfError(error))
     }
     setStep("result")
   }
@@ -174,19 +186,23 @@ export function BulkEditDialog({
         </DialogHeader>
 
         {step === "edit" && (
-          <BulkEditFormStep
-            editableBranches={editableBranches}
-            selectedBranch={selectedBranch}
-            onSelectedAliasChange={handleFieldChange}
-            isMulti={isMulti}
-            multiMode={multiMode}
-            onMultiModeChange={setMultiMode}
-            fieldValue={fieldValue}
-            onFieldValueChange={setFieldValue}
-            canContinue={canReview}
-            onCancel={() => onOpenChange(false)}
-            onNext={() => setStep("confirm")}
-          />
+          <PendingValuesContext value={reportPending}>
+            <BulkEditFormStep
+              editableBranches={editableBranches}
+              selectedBranch={selectedBranch}
+              selectionId={selectionId}
+              onSelectedAliasChange={handleFieldChange}
+              isMulti={isMulti}
+              multiMode={multiMode}
+              onMultiModeChange={setMultiMode}
+              fieldValue={fieldValue}
+              onFieldValueChange={handleValueChange}
+              isInvalidJson={isInvalidJson}
+              canContinue={canReview}
+              onCancel={() => onOpenChange(false)}
+              onNext={() => setStep("confirm")}
+            />
+          </PendingValuesContext>
         )}
 
         {step === "confirm" && selectedBranch && (
@@ -206,12 +222,13 @@ export function BulkEditDialog({
         {step === "executing" && <BulkEditExecutingStep />}
 
         {/* Step 5 — Result */}
-        {step === "result" && result && (
+        {step === "result" && outcome && (
           <BulkEditResultStep
-            result={result}
+            outcome={outcome}
             selectedIds={selectedIds}
             labelFor={labelFor}
             seedSlug={seed.slug}
+            onBack={() => setStep("edit")}
             onClose={() => onOpenChange(false)}
           />
         )}

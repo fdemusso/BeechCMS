@@ -12,13 +12,12 @@ export function useBulkUpdate(slug: string) {
 
   return useMutation({
     mutationFn: (body: BulkUpdateBody) => contentApi.bulkUpdate(slug, body),
-    onSuccess: (_data, variables) => {
+    // Also after a failure: a request that timed out may still have written some of the entries.
+    onSettled: (_data, _error, variables) => {
       queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
       for (const id of variables.ids) {
         queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
       }
-      const hasRelationField = true // always invalidate; caller knows the fields
-      void hasRelationField
       queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
     },
   })

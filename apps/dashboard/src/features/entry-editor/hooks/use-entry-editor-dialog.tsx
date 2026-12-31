@@ -50,6 +50,7 @@ import {
   type ApiFieldError,
   type TouchedLocales,
 } from "../lib/localized-form"
+import { isInvalidJsonText, parseJsonFieldValue } from "@/lib/json-field-value"
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
@@ -131,22 +132,6 @@ export function getInitialStatus(
   return isDraftContext ? "draft" : "published"
 }
 
-/** The JSON editor emits text: parse the `json` sub-fields of one record. Invalid text is kept, so the server reports it. */
-function parseJsonSubFields(fields: readonly Branch[], record: unknown): unknown {
-  if (typeof record !== "object" || record === null || Array.isArray(record)) return record
-  const parsed: Record<string, unknown> = { ...record }
-  for (const sub of fields) {
-    const text = parsed[sub.alias]
-    if (sub.type !== "json" || typeof text !== "string") continue
-    try {
-      parsed[sub.alias] = text.trim() ? JSON.parse(text) : ""
-    } catch {
-      // not JSON yet: sent as typed
-    }
-  }
-  return parsed
-}
-
 export function prepareSubmissionPayload({
   branches,
   formData,
@@ -165,25 +150,9 @@ export function prepareSubmissionPayload({
     const value = formData[branch.alias]
     if (branch.type === "relation" && value === "") {
       processed[branch.alias] = branch.multiple ? [] : null
-    } else if (branch.type === "json") {
-      // Invariant: empty string, whitespace, null, or undefined normalizes to an empty valid object {}
-      if (value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim())) {
-        processed[branch.alias] = {}
-      } else if (typeof value === "string") {
-        try {
-          processed[branch.alias] = JSON.parse(value)
-        } catch {
-          processed[branch.alias] = value
-        }
-      } else {
-        processed[branch.alias] = value
-      }
-    } else if (branch.type === "group") {
-      if (value !== undefined) processed[branch.alias] = parseJsonSubFields((branch.fields ?? []) as Branch[], value)
-    } else if (branch.type === "repeater" && Array.isArray(value)) {
-      processed[branch.alias] = value.map((item) => parseJsonSubFields((branch.fields ?? []) as Branch[], item))
-    } else if (value !== undefined) {
-      processed[branch.alias] = value
+    } else if (value !== undefined || branch.type === "json") {
+      // An entry stores an object for a blank json field, never null.
+      processed[branch.alias] = parseJsonFieldValue(branch as unknown as Branch, value, {})
     }
   }
 
@@ -201,15 +170,7 @@ export function validateEntryJsonFields(
   for (const branch of branches) {
     if (branch.type !== "json") continue
     const value = Object.hasOwn(formData, branch.alias) ? formData[branch.alias] : undefined
-    if (value === undefined || value === null || value === "") continue
-    if (typeof value === "string") {
-      if (!value.trim()) continue // Empty whitespace will be normalized to {}
-      try {
-        JSON.parse(value)
-      } catch {
-        return { isValid: false, errorFieldLabel: branch.label }
-      }
-    }
+    if (isInvalidJsonText(value)) return { isValid: false, errorFieldLabel: branch.label }
   }
   return { isValid: true }
 }

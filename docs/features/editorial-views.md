@@ -14,7 +14,9 @@ A view is saved for the content type and shared by its users. To set up views, f
 
 The table is the default and the densest view. It sorts by one column at a time, and you choose which columns are visible and how many rows a page holds.
 
-With two or more rows selected, the row menu offers **Edit selected** and **Delete**. There is no bulk publish. Bulk edit writes the same value to every selected entry, so fields that need a per-entry merge, such as localized ones, are not offered.
+With two or more rows selected, the row menu offers **Edit selected** and **Delete**. There is no bulk publish. Bulk edit writes the same value to every selected entry, so fields that need a per-entry merge, such as localized ones, are not offered. The value written is the one on screen: a checkbox you leave unchecked writes `false`.
+
+When the value is refused, no entry changes and the Dashboard shows the reason. When the server does not answer in time, some entries may already have the new value, so check the list before you repeat the edit.
 
 ## Kanban
 

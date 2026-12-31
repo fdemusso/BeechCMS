@@ -2029,7 +2029,9 @@
     "willClear": "Dadurch wird „{{field}}“ in allen ausgewählten Einträgen geleert.",
     "andMore_one": "…und {{count}} weiterer",
     "andMore_other": "…und {{count}} weitere",
-    "requestFailed": "Anfrage fehlgeschlagen"
+    "requestFailed": "Anfrage fehlgeschlagen",
+    "refused": "Es wurde kein Eintrag aktualisiert.",
+    "outcomeUnknown": "Der Server hat die Aktualisierung nicht bestätigt. Einige Einträge wurden möglicherweise geändert: Prüfen Sie die Liste, bevor Sie es erneut versuchen."
   },
   "setup": {
     "title": "Willkommen bei Beech CMS",
