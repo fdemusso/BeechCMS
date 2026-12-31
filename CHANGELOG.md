@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.4 — unreleased
+
+### Fixed
+
+- **Bulk edit of JSON** (#1198): a `json` field, or a `json` sub-field of a group or a repeater, is sent as the parsed value. Every such edit was refused. **Next** stays disabled while the text is not valid JSON.
+- **Bulk edit results** (#1199): a refused edit shows the reasons and lets you go back with the value kept. When the server does not confirm, the Dashboard says that some entries may have changed, and reloads the list.
+- **Bulk edit values** (#1199): a checkbox or a slider you leave untouched writes the value it shows. It cleared the field. A file still uploading blocks **Next**, and never lands in another field.
+- **Edits in the same second** (#1196): every write to an entry raises its `updated_at`, so a second save that holds the old version answers `409` even within the same second. It overwrote the first one.
+
 ## 0.13.3 — unreleased
 
 A security release from an internal review, with performance and test groundwork. Apply migrations `0061` and `0062`, then repair the stored values of protected fields. Read **Breaking changes** before you upgrade.
