@@ -157,6 +157,12 @@ interface WriteGuard {
   bindings: unknown[]
 }
 
+/**
+ * Moves a row's `updated_at`, the version `ifMatch` compares, strictly forward. `unixepoch()` counts whole
+ * seconds: on its own it can write the value already there, and a writer still holding it would match again.
+ */
+const BUMP_VERSION_SQL = 'updated_at = MAX(unixepoch(), updated_at + 1)'
+
 /** A caller-supplied timestamp (epoch seconds or date string) as epoch seconds, `fallback` when absent. */
 function toEpochSeconds(value: unknown, fallback: number): number {
   if (value === undefined || value === null) return fallback
@@ -715,7 +721,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       return { stmt: null, junctionUpdates: [] }
     }
 
-    updateClauses.push('updated_at = (unixepoch())')
+    updateClauses.push(BUMP_VERSION_SQL)
 
     let whereSql = 'WHERE id = ?'
     queryBindings.push(id)
@@ -946,7 +952,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   ): Promise<void> {
     const stmts: D1PreparedStatement[] = []
 
-    const setClauses: string[] = ['updated_at = (unixepoch())']
+    const setClauses: string[] = [BUMP_VERSION_SQL]
     const setBindings: unknown[] = []
 
     for (const [alias, update] of Object.entries(fields)) {
@@ -1155,7 +1161,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     try {
       await this.database
-        .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, updated_at = (unixepoch()) WHERE id = ?`)
+        .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, ${BUMP_VERSION_SQL} WHERE id = ?`)
         .bind(originalSlug, id)
         .run()
       entryRow.slug = originalSlug
@@ -1169,7 +1175,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       const renamed = `${originalSlug}-restored-${id.slice(0, 8)}`
       try {
         await this.database
-          .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, updated_at = (unixepoch()) WHERE id = ?`)
+          .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, ${BUMP_VERSION_SQL} WHERE id = ?`)
           .bind(renamed, id)
           .run()
       } catch (retryError) {
@@ -1346,7 +1352,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     const delta = operation.type === 'increment' ? operation.value : -operation.value
-    let sql = `UPDATE ${this.getTableName(seed.slug)} SET ${fieldName} = ${fieldName} + ?, updated_at = (unixepoch()) WHERE id = ?`
+    let sql = `UPDATE ${this.getTableName(seed.slug)} SET ${fieldName} = ${fieldName} + ?, ${BUMP_VERSION_SQL} WHERE id = ?`
     const params: Array<string | number> = [delta, id]
     if (bounds?.min !== undefined) { sql += ` AND ${fieldName} + ? >= ?`; params.push(delta, bounds.min) }
     if (bounds?.max !== undefined) { sql += ` AND ${fieldName} + ? <= ?`; params.push(delta, bounds.max) }
@@ -1678,7 +1684,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
         await options?.check?.(null)
         await this.database
-          .prepare(`UPDATE ${liveTableName} SET status = 'published', updated_at = (unixepoch()) WHERE id = ?`)
+          .prepare(`UPDATE ${liveTableName} SET status = 'published', ${BUMP_VERSION_SQL} WHERE id = ?`)
           .bind(entryId)
           .run()
         return
@@ -1719,10 +1725,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         }
       }
 
-      // MAX(unixepoch(), updated_at + 1) guarantees the new value is strictly greater than any
-      // snapshot that just matched — unixepoch() is second-granular, so a plain
-      // `updated_at = (unixepoch())` could rewrite the same value and let a second publish match too.
-      updateClauses.push("status = 'published'", 'updated_at = MAX(unixepoch(), updated_at + 1)')
+      updateClauses.push("status = 'published'", BUMP_VERSION_SQL)
       const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ? AND ${versionSql}`
       queryBindings.push(entryId, snapshotAt, snapshotAt)
 

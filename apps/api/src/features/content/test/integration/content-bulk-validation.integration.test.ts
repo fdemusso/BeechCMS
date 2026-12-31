@@ -39,6 +39,8 @@ describe('content slice — bulk validation (real D1)', () => {
         { alias: 'body', label: 'Body', type: 'richtext' },
         { alias: 'score', label: 'Score', type: 'number' },
         { alias: 'code', label: 'Code', type: 'text', requiredOnCreate: true },
+        { alias: 'meta', label: 'Meta', type: 'json' },
+        { alias: 'seo', label: 'SEO', type: 'group', fields: [{ alias: 'extra', label: 'Extra', type: 'json' }] },
       ],
     })
     expect(seed.status).toBe(201) // precondition
@@ -113,6 +115,26 @@ describe('content slice — bulk validation (real D1)', () => {
 
       expect(response.status).toBe(200)
       expect((await rawRow()).score).toBe(7)
+    })
+
+    // The dashboard editor emits JSON as text; the API takes the parsed value and refuses the text.
+    it.each([
+      ['a json field', { meta: { a: 1 } }],
+      ['a json sub-field of a group', { seo: { extra: { a: 1 } } }],
+    ])('persists an object written into %s', async (_label, fields) => {
+      const response = await admin.patch(`/api/content/${slug}/bulk`, { ids: [id], fields })
+
+      expect(response.status).toBe(200)
+      const entry = await (await admin.get(`/api/content/${slug}/${id}`)).json<{ data: Record<string, unknown> }>()
+      expect(entry.data).toMatchObject(fields)
+    })
+
+    it('rejects JSON sent as text into a json field with 400 and writes nothing', async () => {
+      const response = await admin.patch(`/api/content/${slug}/bulk`, { ids: [id], fields: { meta: '{"a":1}' } })
+
+      expect(response.status).toBe(400)
+      const row = await harness.db.prepare(`SELECT meta FROM content_${slug} WHERE id = ?`).bind(id).first<{ meta: string | null }>()
+      expect(row?.meta).toBeNull()
     })
   })
 })

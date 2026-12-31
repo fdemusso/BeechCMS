@@ -1236,7 +1236,7 @@ describe('D1ContentRepository', () => {
 
       expect(result.updated).toBe(1)
       expect(result.failed).toEqual([])
-      expect(prepareMock).toHaveBeenCalledWith('UPDATE content_posts SET updated_at = (unixepoch()), title = ?, body = ? WHERE id = ? AND deleted_at IS NULL')
+      expect(prepareMock).toHaveBeenCalledWith('UPDATE content_posts SET updated_at = MAX(unixepoch(), updated_at + 1), title = ?, body = ? WHERE id = ? AND deleted_at IS NULL')
       expect(bindMock).toHaveBeenCalledWith('New title', 'New body', 'e1')
     })
 

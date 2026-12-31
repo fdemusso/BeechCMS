@@ -120,4 +120,59 @@ describe('content slice — update conflict integration (real D1)', () => {
     const liveBody = await live.json<{ data: { title: string } }>()
     expect(liveBody.data.title).toBe('Unconditional write')
   })
+
+  // `updated_at` counts whole seconds: a write that stamped the current second could leave the version
+  // unchanged, and a writer still holding the old one would overwrite it.
+  describe('two writes in the same second', () => {
+    async function createAndRead(slug: string): Promise<{ id: string; version: number }> {
+      const created = await admin.post('/api/content/posts', { title: 'Original', slug })
+      const { id } = await created.json<{ id: string }>()
+      // The harness creates entries on its fixed clock, far from the database's. One update brings the
+      // version to the current second, the one the writes under test land in.
+      await admin.put(`/api/content/posts/${id}`, { title: 'Baseline' })
+      return { id, version: await readVersion(id) }
+    }
+
+    async function readVersion(id: string): Promise<number> {
+      return (await (await admin.get(`/api/content/posts/${id}`)).json<{ updated_at: number }>()).updated_at
+    }
+
+    it('the second PUT holding the same version answers 409 and keeps the first write', async () => {
+      const { id, version } = await createAndRead('occ-same-second')
+      const headers = { 'If-Match': String(version) }
+      const first = await admin.put(`/api/content/posts/${id}`, { title: 'First writer' }, { headers })
+      expect(first.status).toBe(200) // precondition
+
+      const response = await admin.put(`/api/content/posts/${id}`, { title: 'Second writer' }, { headers })
+
+      expect(response.status).toBe(409)
+      const live = await (await admin.get(`/api/content/posts/${id}`)).json<{ data: { title: string } }>()
+      expect(live.data.title).toBe('First writer')
+    })
+
+    it('a PUT holding the version from before a bulk edit answers 409 and keeps the bulk value', async () => {
+      const { id, version } = await createAndRead('occ-same-second-bulk')
+      const bulk = await admin.patch('/api/content/posts/bulk', { ids: [id], fields: { title: 'Bulk value' } })
+      expect(bulk.status).toBe(200) // precondition
+
+      const response = await admin.put(`/api/content/posts/${id}`, { title: 'Stale write' }, {
+        headers: { 'If-Match': String(version) },
+      })
+
+      expect(response.status).toBe(409)
+      const live = await (await admin.get(`/api/content/posts/${id}`)).json<{ data: { title: string } }>()
+      expect(live.data.title).toBe('Bulk value')
+    })
+
+    it('restoring an entry from the Trash moves its version forward', async () => {
+      const { id, version } = await createAndRead('occ-same-second-restore')
+      const trashed = await admin.delete(`/api/content/posts/${id}`)
+      expect(trashed.status).toBe(200) // precondition
+
+      const response = await admin.post(`/api/content/posts/${id}/restore`, {})
+
+      expect(response.status).toBe(200)
+      expect(await readVersion(id)).toBeGreaterThan(version)
+    })
+  })
 })
