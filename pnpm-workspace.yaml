@@ -40,11 +40,11 @@ overrides:
   follow-redirects: ^1.16.2
   happy-dom: ^21.0.4
   zod: ^4.6.7
-  "@eslint/config-array>minimatch": ^11.0.8
-  eslint>minimatch: ^11.0.8
-  "@typescript-eslint/typescript-estree>minimatch": ^11.0.8
-  "@ts-morph/common>minimatch": ^11.0.8
-  typedoc>minimatch: ^11.0.8
+  "@eslint/config-array>minimatch": ^11.0.25
+  eslint>minimatch: ^11.0.25
+  "@typescript-eslint/typescript-estree>minimatch": ^11.0.25
+  "@ts-morph/common>minimatch": ^11.0.25
+  typedoc>minimatch: ^11.0.25
   "@beechcms/core>katex": ^0.19.0
   vue: ^3.5.42
   "@vue/server-renderer": ^3.5.42
