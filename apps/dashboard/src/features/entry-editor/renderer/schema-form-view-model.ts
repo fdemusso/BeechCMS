@@ -5,7 +5,8 @@
 import type React from "react"
 import type { TFunction } from "i18next"
 import type { FormLayout } from "@beechcms/core"
-import type { Blocker, NavigateFunction } from "react-router-dom"
+import type { NavigateFunction } from "react-router-dom"
+import type { UnsavedChangesGuard } from "../hooks/use-unsaved-changes-guard"
 import type { RendererBranchMap, RendererLocalization } from "./layout-renderer"
 
 /**
@@ -56,7 +57,7 @@ export interface SchemaFormViewModel {
 
   // navigation / dirty guard
   goBack: () => void
-  blocker: Blocker
+  closeGuard: UnsavedChangesGuard
 
   // capabilities + their handlers (only read when the matching flag is true)
   capabilities: SchemaFormCapabilities

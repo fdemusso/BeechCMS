@@ -6,7 +6,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useBlocker } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { isApiError } from "@/lib/http/api-error"
 import {
@@ -62,6 +62,7 @@ import {
   type LoadedForm,
   type ServerEntry,
 } from "../lib/form-sync"
+import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -278,7 +279,6 @@ export function useEntryEditorDialog({
   const [hasRestrictedRefs, setHasRestrictedRefs] = React.useState(false)
   const [builderMode, setBuilderMode] = React.useState(false)
   const [isReadOnly, setIsReadOnly] = React.useState(readonly ?? false)
-  const hasJustSavedRef = React.useRef(false)
   const [templateName, setTemplateName] = React.useState("")
   const [templateNameError, setTemplateNameError] = React.useState<string | undefined>(undefined)
   const [templateAliases, setTemplateAliases] = React.useState<ReadonlySet<string>>(() => new Set())
@@ -291,7 +291,8 @@ export function useEntryEditorDialog({
   const { canGlobally } = usePermissions()
   const canEditLayoutFlag = canGlobally("manage_seeds")
 
-  const blocker = useBlocker(() => isDirty && !hasJustSavedRef.current)
+  const closeGuard = useUnsavedChangesGuard(isDirty)
+  const { arm: armCloseGuard, release: releaseCloseGuard } = closeGuard
 
   const branches: EditorBranch[] = React.useMemo(
     () => (seed?.branches as unknown as EditorBranch[]) ?? [],
@@ -355,7 +356,8 @@ export function useEntryEditorDialog({
       setTemplateAliases((prev) => (prev.has(alias) ? prev : new Set(prev).add(alias)))
     }
     setIsDirty(true)
-  }, [localizedByAlias, localeConfig, activeLocale, isTemplateMode])
+    armCloseGuard()
+  }, [localizedByAlias, localeConfig, activeLocale, isTemplateMode, armCloseGuard])
 
   /** "Copy from default": writes the default-locale value into the active locale (a touched edit like any other). */
   const handleCopyFromDefault = React.useCallback((alias: string) => {
@@ -443,8 +445,13 @@ export function useEntryEditorDialog({
     try {
       await discardDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftDiscard.success"))
-      if (effectiveDraftContext) hasJustSavedRef.current = true
-      goBack()
+      if (effectiveDraftContext) {
+        releaseCloseGuard()
+        goBack()
+      } else if (closeGuard.requestClose()) {
+        // The live form stays as it was edited: closing it with changes still asks.
+        goBack()
+      }
     } catch {
       toast.error(t("content.editor.save.error"))
     } finally {
@@ -510,7 +517,7 @@ export function useEntryEditorDialog({
     if (!schemaSlug || !entryId) return
     const deleted = await deleteWithUndo({ slug: schemaSlug, id: entryId })
     if (!deleted) return
-    hasJustSavedRef.current = true
+    releaseCloseGuard()
     onClose()
   }
 
@@ -572,7 +579,7 @@ export function useEntryEditorDialog({
       const result = await saveContent({ slug: schemaSlug, id: isCreate ? undefined : entryId, data: payload, ifMatch })
       toast.success(isCreate ? t("content.editor.created.success") : t("content.editor.saved.success"))
       setIsDirty(false)
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       onSaved?.({
         entryId: isCreate ? (result as { id?: string } | undefined)?.id : entryId,
         data: payload,
@@ -624,7 +631,7 @@ export function useEntryEditorDialog({
       if (isDirty) await writeDraft(entryId)
       await publishDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftPublish.success"))
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       goBack()
     } catch (err) {
       handleDraftError(err)
@@ -640,7 +647,7 @@ export function useEntryEditorDialog({
     try {
       await writeDraft(entryId)
       toast.success(t("content.editor.draftSave.success"))
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       goBack()
     } catch (err) {
       handleDraftError(err)
@@ -662,7 +669,7 @@ export function useEntryEditorDialog({
       const result = await templateMode.onSubmit({ name, values })
       if (result.ok) {
         setIsDirty(false)
-        hasJustSavedRef.current = true
+        releaseCloseGuard()
         onClose()
         return
       }
@@ -771,6 +778,7 @@ export function useEntryEditorDialog({
         setTemplateName(name)
         setTemplateNameError(undefined)
         setIsDirty(true)
+        armCloseGuard()
       }}
     />
   ) : undefined
@@ -849,7 +857,7 @@ export function useEntryEditorDialog({
     builderMode,
     setBuilderMode,
     canEditLayoutFlag,
-    blocker,
+    closeGuard,
     branchById,
     layout,
     handleInputChange,
