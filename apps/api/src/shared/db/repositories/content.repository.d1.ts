@@ -1499,8 +1499,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       // pre-existing row's value; `excluded.` is the value this statement would have inserted.
       updateClauses.push('live_snapshot_at = COALESCE(live_snapshot_at, excluded.live_snapshot_at)')
 
-      // The column is in whole seconds: two saves in one second must still leave two versions.
-      updateClauses.push('updated_at = MAX(unixepoch(), updated_at + 1)')
+      updateClauses.push(BUMP_VERSION_SQL)
 
       // A caller that read the draft's `updated_at` before computing `data` wants this write to no-op
       // (rather than silently overwrite) if another writer got there first. The insert needs the row to
