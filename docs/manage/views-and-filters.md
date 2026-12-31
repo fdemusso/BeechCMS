@@ -81,7 +81,17 @@ A gallery shows entries as cards. Click a card to open it. When the gallery is g
 3. Choose one **Field** and its new value, then click **Next**.
 4. Check the list and click **Update N entries**.
 
-Translated, hidden and protected fields are not offered. If some entries fail, **Download failure report** saves a list of them.
+Every selected entry gets the value you see in the form. If you leave a checkbox unticked, it is turned off on all of them.
+
+**Next** stays disabled while a file is uploading or a JSON value is not valid.
+
+Translated, hidden and protected fields are not offered.
+
+| Result | What to do |
+| --- | --- |
+| **No entry was updated.** | The reason is shown below. Click **Back**, correct the value and try again. |
+| Some entries failed | Click **Download failure report** to save a list of them. |
+| **The server did not confirm the update.** | Some entries may already have the new value. Check the list before you try again. |
 
 To delete the selection instead, choose **Delete** in the same menu.
 
