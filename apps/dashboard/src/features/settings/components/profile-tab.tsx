@@ -4,17 +4,16 @@
 
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { Camera, Loader as Loader2, Trash2 } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { PasswordStrengthIndicator } from '@/components/ui/password-strength-indicator'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { isApiError } from '@/lib/http/api-error'
-import { useProfile, useUpdateProfile, useChangePassword, useUpdateAvatar, useRemoveAvatar } from '../hooks/use-settings'
+import { usePasswordChange } from '../hooks/use-password-change'
+import { useProfileForm } from '../hooks/use-profile-form'
+import { useProfile } from '../hooks/use-settings'
 import { profileInitials } from '../lib/profile-initials'
-import { securityProblem, securityProblemMessageKey } from '../lib/security-problems'
 import { EmailSection } from './email-section'
 import { MfaCodeDialog } from './mfa-code-dialog'
 import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } from '@/components/ui/settings-section'
@@ -28,67 +27,23 @@ import { sectionDescriptionDomId } from '@/components/ui/settings-section-ids'
  */
 function ProfileSection() {
   const { t } = useTranslation()
-  const { data: profile, isLoading } = useProfile()
-  const updateProfile = useUpdateProfile()
-  const updateAvatar = useUpdateAvatar()
-  const removeAvatar = useRemoveAvatar()
+  const form = useProfileForm()
+  const { profile } = form
   const fileInputRef = React.useRef<HTMLInputElement>(null)
-
-  const [name, setName] = React.useState('')
-  const [surname, setSurname] = React.useState('')
-
-  React.useEffect(() => {
-    if (profile) {
-      setName(profile.name ?? '')
-      setSurname(profile.surname ?? '')
-    }
-  }, [profile])
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault()
-    try {
-      await updateProfile.mutateAsync({ name, surname })
-      toast.success(t('settings.profile.saved.success'))
-    } catch (err) {
-      toast.error((isApiError(err) ? err.data?.detail : undefined) ?? t('settings.profile.saved.error'))
-    }
-  }
-
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      await updateAvatar.mutateAsync(file)
-      toast.success(t('settings.profile.avatar.success'))
-    } catch {
-      toast.error(t('settings.profile.avatar.error'))
-    }
-    e.target.value = ''
-  }
-
-  const handleRemoveAvatar = async () => {
-    try {
-      await removeAvatar.mutateAsync()
-      toast.success(t('settings.profile.avatarRemoved'))
-    } catch {
-      toast.error(t('settings.profile.avatarRemove.error'))
-    }
-  }
-
-  const photoBusy = updateAvatar.isPending || removeAvatar.isPending
+  const photoBusy = form.isUploadingPhoto || form.isRemovingPhoto
 
   return (
     <SettingsSection id="profile" title={t('settings.profile.info.title')} description={t('settings.profile.infoDesc')}>
-      {isLoading ? (
+      {form.isLoading ? (
         <div role="status" className="flex items-center justify-center py-12">
           <Loader2 aria-hidden className="size-6 animate-spin text-muted-foreground" />
           <span className="sr-only">{t('common.loading')}</span>
         </div>
       ) : (
         <form
-          onSubmit={handleSaveProfile}
+          onSubmit={form.save}
           aria-describedby={sectionDescriptionDomId('profile')}
-          aria-busy={updateProfile.isPending}
+          aria-busy={form.isSaving}
         >
           <SettingsRow label={t('settings.profile.photo.label')} controlClassName="sm:w-auto">
             <div className="relative w-fit sm:ml-auto">
@@ -112,21 +67,21 @@ function ProfileSection() {
                   className={
                     // design-ok: dark overlay on a user image, not a modal backdrop (avatar hover)
                     'absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-white transition-opacity ' +
-                    (updateAvatar.isPending ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')
+                    (form.isUploadingPhoto ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')
                   }
                 >
-                  {updateAvatar.isPending ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
+                  {form.isUploadingPhoto ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
                 </span>
               </button>
               {profile?.hasCustomAvatar && (
                 <button
                   type="button"
-                  onClick={handleRemoveAvatar}
+                  onClick={form.removePhoto}
                   disabled={photoBusy}
                   aria-label={t('settings.profile.removePhoto')}
                   className="absolute -right-1 -top-1 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-xs outline-hidden transition-colors hover:text-status-danger-foreground focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50"
                 >
-                  {removeAvatar.isPending ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Trash2 aria-hidden className="size-3.5" />}
+                  {form.isRemovingPhoto ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : <Trash2 aria-hidden className="size-3.5" />}
                 </button>
               )}
               <input
@@ -134,7 +89,7 @@ function ProfileSection() {
                 type="file"
                 accept="image/*"
                 hidden
-                onChange={handleAvatarChange}
+                onChange={form.changePhoto}
               />
             </div>
           </SettingsRow>
@@ -144,8 +99,8 @@ function ProfileSection() {
               id="profile-name"
               name="given-name"
               autoComplete="given-name"
-              value={name}
-              onChange={e => setName(e.target.value)}
+              value={form.name}
+              onChange={e => form.setName(e.target.value)}
               placeholder={t('settings.profile.name.placeholder')}
             />
           </SettingsRow>
@@ -155,15 +110,15 @@ function ProfileSection() {
               id="profile-surname"
               name="family-name"
               autoComplete="family-name"
-              value={surname}
-              onChange={e => setSurname(e.target.value)}
+              value={form.surname}
+              onChange={e => form.setSurname(e.target.value)}
               placeholder={t('settings.profile.surname.placeholder')}
             />
           </SettingsRow>
 
           <SettingsActions>
-            <Button type="submit" disabled={updateProfile.isPending}>
-              {updateProfile.isPending && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
+            <Button type="submit" disabled={form.isSaving}>
+              {form.isSaving && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
               {t('settings.profile.saveChanges')}
             </Button>
           </SettingsActions>
@@ -179,68 +134,20 @@ function ProfileSection() {
  * A change-password form carries the account's email in a hidden `username` field, which is how a password manager
  * knows which saved login the new password replaces. The three password fields say which is which
  * (`current-password`, `new-password`) so it offers to fill the first and to generate the second.
- *
- * The form is sent without a code first. The server checks the password before it asks for a code, so a wrong
- * password fails here and only a correct one opens the two-factor popup.
  */
 function PasswordSection() {
   const { t } = useTranslation()
-  const changePassword = useChangePassword()
   // The strength bar also weighs the password against who the user is (a name or email in it scores lower).
   const { data: profile } = useProfile()
-  const [currentPassword, setCurrentPassword] = React.useState('')
-  const [formError, setFormError] = React.useState<string | null>(null)
-  const [newPassword, setNewPassword] = React.useState('')
-  const [confirmPassword, setConfirmPassword] = React.useState('')
-  const [confirmMismatch, setConfirmMismatch] = React.useState(false)
-  const [codeOpen, setCodeOpen] = React.useState(false)
   const confirmRef = React.useRef<HTMLInputElement>(null)
-
-  const submitChange = async (mfaCode?: string) => {
-    await changePassword.mutateAsync({ currentPassword, newPassword, ...(mfaCode ? { mfaCode } : {}) })
-    toast.success(t('settings.profile.password.success'))
-    setCurrentPassword('')
-    setNewPassword('')
-    setConfirmPassword('')
-  }
-
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (newPassword !== confirmPassword) {
-      // Said next to the field, and the focus goes there, instead of in a toast that is gone before it is read.
-      setConfirmMismatch(true)
-      confirmRef.current?.focus()
-      return
-    }
-    if (newPassword === currentPassword) {
-      setFormError(t('settings.profile.passwordSame'))
-      return
-    }
-    setFormError(null)
-    try {
-      await submitChange()
-    } catch (err) {
-      const problem = securityProblem(err)
-      if (problem === 'mfa-code-required') {
-        setCodeOpen(true)
-        return
-      }
-      if (!problem) {
-        // Problem bodies carry `detail`; the settings validation refusals carry `error`.
-        const detail = (isApiError(err) ? (err.data?.detail ?? err.data?.error) : undefined) ?? t('settings.profile.password.error')
-        toast.error(detail)
-        return
-      }
-      setFormError(t(securityProblemMessageKey(err)))
-    }
-  }
+  const change = usePasswordChange(() => confirmRef.current?.focus())
 
   return (
     <SettingsSection id="password" title={t('settings.profile.password.title')} description={t('settings.profile.passwordDesc')}>
       <form
-        onSubmit={handleChangePassword}
+        onSubmit={change.submit}
         aria-describedby={sectionDescriptionDomId('password')}
-        aria-busy={changePassword.isPending}
+        aria-busy={change.isSending}
       >
         <input type="email" name="username" autoComplete="username" value={profile?.email ?? ''} readOnly hidden />
 
@@ -250,8 +157,8 @@ function PasswordSection() {
             name="current-password"
             autoComplete="current-password"
             required
-            value={currentPassword}
-            onChange={e => { setCurrentPassword(e.target.value); setFormError(null) }}
+            value={change.currentPassword}
+            onChange={e => change.changeCurrentPassword(e.target.value)}
           />
         </SettingsRow>
 
@@ -261,15 +168,15 @@ function PasswordSection() {
             name="new-password"
             autoComplete="new-password"
             required
-            value={newPassword}
-            onChange={e => { setNewPassword(e.target.value); setConfirmMismatch(false); setFormError(null) }}
-            aria-describedby={newPassword ? 'new-password-strength' : undefined}
+            value={change.newPassword}
+            onChange={e => change.changeNewPassword(e.target.value)}
+            aria-describedby={change.newPassword ? 'new-password-strength' : undefined}
           />
-          {newPassword && (
+          {change.newPassword && (
             <PasswordStrengthIndicator
               id="new-password-strength"
               className="mt-2"
-              password={newPassword}
+              password={change.newPassword}
               name={profile?.name ?? undefined}
               surname={profile?.surname ?? undefined}
               email={profile?.email}
@@ -285,32 +192,32 @@ function PasswordSection() {
             name="confirm-password"
             autoComplete="new-password"
             required
-            value={confirmPassword}
-            onChange={e => { setConfirmPassword(e.target.value); setConfirmMismatch(false) }}
-            aria-invalid={confirmMismatch || undefined}
-            aria-describedby={confirmMismatch ? 'confirm-password-error' : undefined}
+            value={change.confirmPassword}
+            onChange={e => change.changeConfirmPassword(e.target.value)}
+            aria-invalid={change.confirmMismatch || undefined}
+            aria-describedby={change.confirmMismatch ? 'confirm-password-error' : undefined}
           />
-          {confirmMismatch && (
+          {change.confirmMismatch && (
             <SettingsFieldError id="confirm-password-error">{t('settings.profile.passwordMismatch')}</SettingsFieldError>
           )}
         </SettingsRow>
 
-        {formError && <SettingsFieldError id="password-form-error">{formError}</SettingsFieldError>}
+        {change.formError && <SettingsFieldError id="password-form-error">{change.formError}</SettingsFieldError>}
 
         <SettingsActions>
-          <Button type="submit" variant="outline" disabled={changePassword.isPending}>
-            {changePassword.isPending && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
+          <Button type="submit" variant="outline" disabled={change.isSending}>
+            {change.isSending && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
             {t('settings.profile.updatePassword')}
           </Button>
         </SettingsActions>
       </form>
       <MfaCodeDialog
-        open={codeOpen}
-        onOpenChange={setCodeOpen}
+        open={change.codeOpen}
+        onOpenChange={change.setCodeOpen}
         title={t('settings.profile.mfaDialogTitle')}
         description={t('settings.profile.mfaDialogDesc')}
         submitLabel={t('settings.profile.updatePassword')}
-        onSubmit={submitChange}
+        onSubmit={change.send}
       />
     </SettingsSection>
   )
