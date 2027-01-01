@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { TFunction } from "i18next"
-import { coverImageValue, type Branch } from "@beechcms/core"
+import { coverImageValue, stripTags, type Branch } from "@beechcms/core"
 
 import type { ContentEntry } from "@/lib/dynamic-columns"
 import { shouldShowPendingDraftBadge } from "@/lib/pending-draft"
@@ -89,7 +89,7 @@ export function toPlainText(value: unknown): string {
     return extractTextFromTiptap(value)
   }
   if (typeof value === "string") {
-    return value.replaceAll(/<[^>]*>/g, " ").replaceAll(/\s+/g, " ").trim()
+    return stripTags(value).replaceAll(/\s+/g, " ").trim()
   }
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value)

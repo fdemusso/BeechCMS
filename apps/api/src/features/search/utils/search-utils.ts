@@ -10,7 +10,7 @@
  * FTS is per-seed (`fts_{slug}`), joined with `content_{slug}` for metadata.
  */
 
-import type { ContentLastWriter, SearchResultRow } from '@beechcms/core'
+import { stripTags, type ContentLastWriter, type SearchResultRow } from '@beechcms/core'
 import type { FtsQueryParams, SearchResultItem } from '../types'
 
 export type { SearchResultItem }
@@ -77,10 +77,10 @@ export { buildFtsQuery } from '../../../shared/db/repositories/d1-search.query'
 function stripHtmlPreservingMarkTags(htmlSnippet: string): string {
   const MARK_OPEN_TOKEN  = '\u0000mark-open\u0000'
   const MARK_CLOSE_TOKEN = '\u0000mark-close\u0000'
-  return htmlSnippet
+  const tokenized = htmlSnippet
     .replace(/<mark\b[^>]*>/gi, MARK_OPEN_TOKEN)
     .replace(/<\/mark\b[^>]*>/gi, MARK_CLOSE_TOKEN)
-    .replace(/<[^>]*>/g, ' ')
+  return stripTags(tokenized)
     .split(MARK_OPEN_TOKEN).join('<mark>')
     .split(MARK_CLOSE_TOKEN).join('</mark>')
     .replace(/\s+/g, ' ')

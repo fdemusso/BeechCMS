@@ -35,7 +35,7 @@ export type TemplateTextScan =
   | { ok: true; segments: TemplateTextSegment[] }
   | { ok: false; source: string }
 
-const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g
+const PLACEHOLDER = /\{\{([^{}]+)\}\}/g
 const ESCAPED_OPENER = '\\{{'
 const OPENER = '{{'
 const CLOSER = '}}'
@@ -94,7 +94,7 @@ export function scanTemplateText(text: string): TemplateTextScan {
 /** True when a `{{ key }}` placeholder in the text is a date expression, escapes ignored. */
 export function containsDateExpression(text: string): boolean {
   for (const match of text.matchAll(PLACEHOLDER)) {
-    const rawKey = match[1]
+    const rawKey = match[1]?.trim()
     if (rawKey !== undefined && parseDateExpressionKey(rawKey)) return true
   }
   return false

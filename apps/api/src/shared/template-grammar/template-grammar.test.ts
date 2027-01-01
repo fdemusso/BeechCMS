@@ -211,6 +211,12 @@ describe('parseTemplateKey', () => {
 // ── Sprint 07 var_access cases ─────────────────────────────────────────────────
 
 describe('parseTemplateKey — var_access (Sprint 07)', () => {
+  it('trims the value of a condition', () => {
+    expect(parseTemplateKey('ordini.count.(status =  paid )')).toMatchObject({
+      conditions: [{ column: 'status', op: '=', value: 'paid' }],
+    })
+  })
+
   it('1 — ordini.array[a,b].count → var_access with array + agg:count', () => {
     const result = parseTemplateKey('ordini.array[a,b].count')
     expect(result).toEqual<ParsedKey>({

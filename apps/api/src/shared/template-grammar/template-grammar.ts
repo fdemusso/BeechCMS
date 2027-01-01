@@ -71,7 +71,7 @@ export type ParsedKey =
 const SLUG_RE = /^[a-zA-Z0-9_-]+$/
 const AGGREGATE_OPS = new Set<string>(['count', 'sum', 'avg', 'min', 'max', 'pluck'])
 const NAV_OPS = new Set<string>(['firstone', 'lastone'])
-const INLINE_COND_RE = /^\(([\w]+)\s*(=|!=|<=|>=|<|>)\s*([^)]+)\)$/
+const INLINE_COND_RE = /^\(([\w]+)\s*(=|!=|<=|>=|<|>)([^)]+)\)$/
 
 /**
  * Split `raw` on `:` but treat content inside `(...)` as atomic.

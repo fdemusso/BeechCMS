@@ -20,9 +20,12 @@ interface MailpitSendPayload {
 }
 
 function parseAddress(raw: string): MailpitAddress {
-  const match = raw.match(/^\s*(.+?)\s*<([^>]+)>\s*$/)
-  if (match) return { Name: match[1], Email: match[2] }
-  return { Email: raw.trim() }
+  const address = raw.trim()
+  const open = address.lastIndexOf('<')
+  if (open === -1 || !address.endsWith('>')) return { Email: address }
+  const name = address.slice(0, open).trim()
+  const email = address.slice(open + 1, -1)
+  return name && email && !email.includes('>') ? { Name: name, Email: email } : { Email: address }
 }
 
 export class SmtpEmailProvider implements EmailProvider {
