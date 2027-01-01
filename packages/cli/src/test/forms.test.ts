@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import * as p from '@clack/prompts'
 import { forms } from '../commands/forms.js'
 import * as fs from 'node:fs'
 
@@ -121,5 +122,97 @@ describe('forms command (multi-framework generator)', () => {
         expect(content, `${framework}/${mode} contains ${forbidden}`).not.toContain(forbidden)
       }
     }
+  })
+})
+
+describe('forms command, asking its questions', () => {
+  let output: string[]
+
+  const written = () => {
+    const [path, content] = vi.mocked(fs.writeFileSync).mock.calls[0]
+    return { path: String(path), content: String(content) }
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    output = []
+    vi.spyOn(console, 'log').mockImplementation((line: string) => { output.push(line) })
+    vi.spyOn(process, 'exit').mockImplementation(() => { throw new Error('exit') })
+  })
+
+  afterEach(() => vi.restoreAllMocks())
+
+  it('generates the form the answers describe, with the seed trimmed', async () => {
+    vi.mocked(p.select).mockResolvedValueOnce('svelte').mockResolvedValueOnce('headless')
+    vi.mocked(p.text).mockResolvedValueOnce('  leads  ')
+
+    await forms()
+
+    expect(written().path).toMatch(/BeechForm\.svelte$/)
+    expect(written().content).toContain("seed = 'leads'")
+    expect(written().content).toContain('class="beech-form"')
+  })
+
+  it('asks no styling question for the web component, which has one look', async () => {
+    vi.mocked(p.select).mockResolvedValueOnce('vanilla')
+    vi.mocked(p.text).mockResolvedValueOnce('contact')
+
+    await forms()
+
+    expect(p.select).toHaveBeenCalledTimes(1)
+    expect(written().path).toMatch(/BeechForm\.js$/)
+  })
+
+  it('refuses a blank seed at the prompt', async () => {
+    vi.mocked(p.select).mockResolvedValue('react')
+    vi.mocked(p.text).mockResolvedValueOnce('contact')
+
+    await forms()
+
+    const validate = vi.mocked(p.text).mock.calls[0][0].validate as (value: string) => string | undefined
+    expect([validate('  '), validate('contact')]).toEqual([expect.any(String), undefined])
+  })
+
+  it.each([
+    ['framework', {}],
+    ['seed', { framework: 'react' as const }],
+    ['styling', { framework: 'react' as const, seed: 'contact' }],
+  ])('writes nothing and exits 0 when the %s question is cancelled', async (_question, answered) => {
+    vi.mocked(p.isCancel).mockReturnValue(true)
+
+    await expect(forms(answered)).rejects.toThrow('exit')
+
+    expect(process.exit).toHaveBeenCalledWith(0)
+    expect(fs.writeFileSync).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['react', "import { BeechForm } from './components/BeechForm'"],
+    ['vue', "import BeechForm from './components/BeechForm.vue'"],
+    ['svelte', "import BeechForm from './components/BeechForm.svelte'"],
+    ['vanilla', '<beech-form seed="contact"></beech-form>'],
+  ] as const)('tells how to use the %s form it wrote', async (framework, usage) => {
+    await forms({ framework, seed: 'contact', mode: 'styled' })
+
+    expect(output.join('\n')).toContain(usage)
+  })
+
+  it('writes to the path given with --out', async () => {
+    await forms({ framework: 'react', seed: 'contact', out: 'app/Form.tsx', yes: true })
+
+    expect(written().path).toMatch(/app[/\\]Form\.tsx$/)
+  })
+
+  it('answers --json with where the file went and what it holds', async () => {
+    await forms({ framework: 'vue', seed: 'leads', json: true })
+
+    expect(JSON.parse(output.join(''))).toEqual({
+      success: true,
+      file: 'BeechForm.vue',
+      path: written().path,
+      framework: 'vue',
+      seed: 'leads',
+      mode: 'styled',
+    })
   })
 })
