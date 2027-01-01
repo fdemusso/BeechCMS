@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Empty relation or number in the editor**: creating an entry with an optional single relation left empty, or a number field you had cleared, also inside a group or a repeater, failed with a validation error. The entry is now saved with the field empty.
 - **Bulk edit of JSON** (#1198): a `json` field, or a `json` sub-field of a group or a repeater, is sent as the parsed value. Every such edit was refused. **Next** stays disabled while the text is not valid JSON.
 - **Bulk edit results** (#1199): a refused edit shows the reasons and lets you go back with the value kept. When the server does not confirm, the Dashboard says that some entries may have changed, and reloads the list.
 - **Bulk edit values** (#1199): a checkbox or a slider you leave untouched writes the value it shows. It cleared the field. A file still uploading blocks **Next**, and never lands in another field.
