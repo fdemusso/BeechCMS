@@ -109,4 +109,17 @@ describe('ThemeProvider', () => {
 
     expect(screen.getByTestId('theme').textContent).toBe('dark')
   })
+
+  it('applies the choice for the session when storage is unavailable', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => { throw new Error('denied') },
+      setItem: () => { throw new Error('denied') },
+    })
+    render(<ThemeProvider><Probe /></ThemeProvider>)
+
+    act(() => screen.getByText('dark').click())
+
+    expect(screen.getByTestId('theme').textContent).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
 })
