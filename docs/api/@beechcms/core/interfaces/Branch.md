@@ -251,7 +251,7 @@ How the value is returned in API responses. Default: 'full'.
 
 > `optional` **requiredOnCreate?**: `boolean`
 
-Required on create — generates NOT NULL in generateCreateTable.
+Required on create. The table refuses a write that leaves it NULL (`generateWriteRules`).
 
 ***
 

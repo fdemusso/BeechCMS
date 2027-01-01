@@ -1002,7 +1002,7 @@ function retypeSource(seed: Seed, target: Branch): Branch {
 
 
 /**
- * Returns the statements that change a column's SQL type in place, converting every value with {@link retypeExpression}.
+ * Returns the statements that change a column's SQL type in place, converting every value with `retypeExpression`.
  * 
  * A value that cannot be converted makes the batch fail: {@link generateRetypeBlockers} finds them beforehand, but
  * an entry can still be written between that check and this change.

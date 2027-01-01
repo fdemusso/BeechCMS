@@ -163,7 +163,7 @@ describe('write rules — executed against SQLite', () => {
 
       expect(plan.ftsRebuildNeeded).toBe(true)
       expect(db.prepare('SELECT name FROM content_people ORDER BY id').all()).toEqual([{ name: 'kept' }, { name: null }])
-      const indexed = db.prepare(`SELECT name FROM pragma_index_list('content_people') WHERE name = 'idx_people_name'`).all()
+      const indexed = db.prepare(`SELECT name FROM pragma_index_list('content_people') WHERE name = 'idx_people:name'`).all()
       expect(indexed).toHaveLength(after.branches.includes(active) && after.branches.length === 3 ? 1 : 0)
     })
   })

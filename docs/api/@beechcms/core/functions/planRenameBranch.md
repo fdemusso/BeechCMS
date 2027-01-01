@@ -8,8 +8,8 @@
 
 > **planRenameBranch**(`seed`, `from`, `to`, `state`): `string`[]
 
-Everything a field rename needs: [generateRenameColumn](generateRenameColumn.md) and, for a multi-relation, the triggers of the
-renamed junction table under its new name. Destructive: run through `ISchemaMutator.execDestructive`.
+Everything a field rename needs: [generateRenameColumn](generateRenameColumn.md), the write rules and, for a multi-relation, the
+triggers of the renamed junction table under its new name. Destructive: run through `ISchemaMutator.execDestructive`.
 
 ## Parameters
 
