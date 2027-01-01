@@ -51,7 +51,6 @@
   "apps/dashboard/src/features/media-library/components/media-usage-list.tsx L4 sourceKey": 1,
   "apps/dashboard/src/features/navigation/components/nav-section.tsx L3 useGroupOpen": 1,
   "apps/dashboard/src/features/navigation/components/nav-user.tsx L4 getInitials": 1,
-  "apps/dashboard/src/features/navigation/lib/route-prefetch-provider.tsx L1 route-prefetch-provider.tsx": 1,
   "apps/dashboard/src/features/notifications/components/notifications-popover/notifications-popover.tsx L4 dispatchCloseContextMenu": 1,
   "apps/dashboard/src/features/oauth-consent/components/agent-intent-review-dialog.tsx L3 useIntentDecisions": 1,
   "apps/dashboard/src/features/oauth-consent/components/consent-screen.tsx L4 buildConsentBody": 1,
