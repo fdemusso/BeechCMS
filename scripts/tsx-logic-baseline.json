@@ -55,12 +55,5 @@
   "apps/dashboard/src/features/oauth-consent/components/agent-intent-review-dialog.tsx L3 useIntentDecisions": 1,
   "apps/dashboard/src/features/oauth-consent/components/consent-screen.tsx L4 buildConsentBody": 1,
   "apps/dashboard/src/features/seed-builder/components/SeedDangerZone.tsx L4 blockedReasons": 1,
-  "apps/dashboard/src/features/settings/components/profile-tab.tsx L4 getInitials": 1,
-  "apps/dashboard/src/pages/accept-invite/AcceptInvitePage.tsx L2 rpc": 2,
-  "apps/dashboard/src/pages/accept-invite/AcceptInvitePage.tsx L2 useQuery": 1,
-  "apps/dashboard/src/pages/drafts-list.tsx L4 getDraftFieldValue": 1,
-  "apps/dashboard/src/pages/forgot-password/ForgotPasswordPage.tsx L2 rpc": 1,
-  "apps/dashboard/src/pages/reset-password/ResetPasswordPage.tsx L2 rpc": 1,
-  "apps/dashboard/src/pages/reset-password/ResetPasswordPage.tsx L4 describeResetFailure": 1,
-  "apps/dashboard/src/pages/setup/SetupPage.tsx L2 rpc": 2
+  "apps/dashboard/src/features/settings/components/profile-tab.tsx L4 getInitials": 1
 }

@@ -4,4 +4,5 @@
 export * from "./hooks/use-global-drafts"
 export { usePublishDraft, useDiscardDraft } from "@/features/content-management"
 export { DraftDiffSheet } from "./components/draft-diff-sheet"
+export { publishFailure } from "./lib/publish-failure"
 export type { DraftSummary } from "./types/draft-summary"
