@@ -7,7 +7,7 @@ import { R2_FREE_ALLOWANCE_BYTES } from '../../shared/storage/limits'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
+import { MAX_RETENTION_DAYS, MIN_ACTIVITY_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
@@ -58,6 +58,9 @@ function rejectInvalidSettings(context: AppContext, error: z.ZodError) {
   }
   if (field === 'trashRetentionDays') {
     return context.json({ type: 'settings-invalid-trash-retention', title: 'Bad Request', status: 400, detail: `trashRetentionDays must be an integer between 0 and ${MAX_RETENTION_DAYS} (0 = never purge)` }, 400)
+  }
+  if (field === 'activityRetentionDays' || field === 'securityActivityRetentionDays') {
+    return context.json({ type: 'settings-invalid-activity-retention', title: 'Bad Request', status: 400, detail: `${field} must be 0 (keep forever) or an integer between ${MIN_ACTIVITY_RETENTION_DAYS} and ${MAX_RETENTION_DAYS}` }, 400)
   }
   return badRequest(context, `Invalid value for '${String(field)}'`)
 }
@@ -113,6 +116,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       timezone: s.timezone,
       currency: s.currency,
       trashRetentionDays: s.trashRetentionDays,
+      activityRetentionDays: s.activityRetentionDays,
+      securityActivityRetentionDays: s.securityActivityRetentionDays,
       company: {
         name: s.companyName,
         website: s.companyWebsite,
@@ -165,6 +170,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
     const fieldsToUpdate: Partial<SiteSettings> = {}
     if (payload.trashRetentionDays !== undefined) fieldsToUpdate.trashRetentionDays = payload.trashRetentionDays
+    if (payload.activityRetentionDays !== undefined) fieldsToUpdate.activityRetentionDays = payload.activityRetentionDays
+    if (payload.securityActivityRetentionDays !== undefined) fieldsToUpdate.securityActivityRetentionDays = payload.securityActivityRetentionDays
     if (siteTitle !== undefined) {
       if (siteTitle) {
         fieldsToUpdate.siteTitle = siteTitle

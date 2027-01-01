@@ -706,6 +706,7 @@
       "regional": "Regional defaults",
       "contentLanguages": "Content languages",
       "trash": "Trash",
+      "activityLog": "Activity log",
       "users": "Users",
       "invitations": "Invitations",
       "roles": "Roles",
@@ -873,7 +874,20 @@
         "label": "Retention (days)",
         "hint": "0 = never erase automatically."
       },
-      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}."
+      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}.",
+      "activity": {
+        "title": "Activity log"
+      },
+      "activityDesc": "How long entries of the activity log are kept. Older ones are erased permanently.",
+      "activityRetention": {
+        "label": "Activity (days)",
+        "hint": "Work on content, media and settings. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "securityRetention": {
+        "label": "Security events (days)",
+        "hint": "Sign-ins, accounts and permissions, including IP address and location. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "activityRetentionInvalid": "Retention must be 0 or a whole number between {{min}} and {{max}}."
     },
     "contentLanguages": {
       "title": "Content languages",

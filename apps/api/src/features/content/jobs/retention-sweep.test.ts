@@ -78,6 +78,8 @@ describe('runRetentionSweep', () => {
       locales: null,
       defaultLocale: null,
       trashRetentionDays,
+      activityRetentionDays: 0,
+      securityActivityRetentionDays: 0,
     }
   }
 

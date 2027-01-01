@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
-import { isValidRetentionDays, resolveRetentionDays } from './retention.js'
+import { isValidActivityRetentionDays, isValidRetentionDays, resolveRetentionDays } from './retention.js'
 
 describe('isValidRetentionDays', () => {
   it('accepts integers from 0 to 36500 and rejects everything else', () => {
@@ -11,6 +11,16 @@ describe('isValidRetentionDays', () => {
 
     expect(accepted.map(isValidRetentionDays)).toEqual(accepted.map(() => true))
     expect(rejected.map(isValidRetentionDays)).toEqual(rejected.map(() => false))
+  })
+})
+
+describe('isValidActivityRetentionDays', () => {
+  it('accepts 0 and integers from 30 to 36500 and rejects everything else', () => {
+    const accepted = [0, 30, 365, 36500]
+    const rejected = [1, 29, -30, 30.5, 36501, '30', null, undefined]
+
+    expect(accepted.map(isValidActivityRetentionDays)).toEqual(accepted.map(() => true))
+    expect(rejected.map(isValidActivityRetentionDays)).toEqual(rejected.map(() => false))
   })
 })
 

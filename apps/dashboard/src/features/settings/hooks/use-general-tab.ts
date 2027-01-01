@@ -1,12 +1,16 @@
 import { useState, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { DEFAULT_TRASH_RETENTION_DAYS, MAX_RETENTION_DAYS, isValidRetentionDays } from '@beechcms/core'
+import { DEFAULT_TRASH_RETENTION_DAYS, MAX_RETENTION_DAYS, MIN_ACTIVITY_RETENTION_DAYS, isValidActivityRetentionDays, isValidRetentionDays } from '@beechcms/core'
 import { useGeneralSettings, useUpdateGeneralSettings } from './use-settings'
 import { isApiError } from '@/lib/http/api-error'
 
 /** The fields the form can refuse, by name. */
-export type GeneralTabField = 'companyWebsite' | 'trashRetentionDays'
+export type GeneralTabField =
+  | 'companyWebsite'
+  | 'trashRetentionDays'
+  | 'activityRetentionDays'
+  | 'securityActivityRetentionDays'
 
 export function useGeneralTabLogic() {
   const { t } = useTranslation()
@@ -25,6 +29,9 @@ export function useGeneralTabLogic() {
   // A string, so the input can be empty while the user types.
   const [trashRetentionDays, setTrashRetentionDays] = useState(String(DEFAULT_TRASH_RETENTION_DAYS))
 
+  const [activityRetentionDays, setActivityRetentionDays] = useState('0')
+  const [securityActivityRetentionDays, setSecurityActivityRetentionDays] = useState('0')
+
   // What was refused and why, per field; and how many times a save has been refused, so the page can move the
   // focus to the first bad field every time, not only the first.
   const [errors, setErrors] = useState<Partial<Record<GeneralTabField, string>>>({})
@@ -41,6 +48,8 @@ export function useGeneralTabLogic() {
       setCompanyWebsite(settings.company?.website ?? '')
       setCompanyAbbreviation(settings.company?.abbreviation ?? '')
       setTrashRetentionDays(String(settings.trashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS))
+      setActivityRetentionDays(String(settings.activityRetentionDays ?? 0))
+      setSecurityActivityRetentionDays(String(settings.securityActivityRetentionDays ?? 0))
     }
   }, [settings])
 
@@ -63,6 +72,13 @@ export function useGeneralTabLogic() {
       refused.trashRetentionDays = t('settings.general.trashRetentionInvalid', { max: MAX_RETENTION_DAYS })
     }
 
+    // An empty input is refused, not read as 0: the two mean different things to whoever cleared it.
+    const activityDays = activityRetentionDays.trim() ? Number(activityRetentionDays) : NaN
+    const securityDays = securityActivityRetentionDays.trim() ? Number(securityActivityRetentionDays) : NaN
+    const activityRefusal = t('settings.general.activityRetentionInvalid', { min: MIN_ACTIVITY_RETENTION_DAYS, max: MAX_RETENTION_DAYS })
+    if (!isValidActivityRetentionDays(activityDays)) refused.activityRetentionDays = activityRefusal
+    if (!isValidActivityRetentionDays(securityDays)) refused.securityActivityRetentionDays = activityRefusal
+
     setErrors(refused)
     if (Object.keys(refused).length > 0) {
       setRefusals((count) => count + 1)
@@ -81,6 +97,8 @@ export function useGeneralTabLogic() {
           abbreviation: companyAbbreviation.trim() || null,
         },
         trashRetentionDays: retention,
+        activityRetentionDays: activityDays,
+        securityActivityRetentionDays: securityDays,
       })
       toast.success(t('settings.general.saved.success'))
     } catch (err) {
@@ -103,6 +121,8 @@ export function useGeneralTabLogic() {
       companyWebsite,
       companyAbbreviation,
       trashRetentionDays,
+      activityRetentionDays,
+      securityActivityRetentionDays,
     },
     actions: {
       setSiteTitle,
@@ -113,6 +133,8 @@ export function useGeneralTabLogic() {
       setCompanyWebsite: (value: string) => { setCompanyWebsite(value); clearError('companyWebsite') },
       setCompanyAbbreviation,
       setTrashRetentionDays: (value: string) => { setTrashRetentionDays(value); clearError('trashRetentionDays') },
+      setActivityRetentionDays: (value: string) => { setActivityRetentionDays(value); clearError('activityRetentionDays') },
+      setSecurityActivityRetentionDays: (value: string) => { setSecurityActivityRetentionDays(value); clearError('securityActivityRetentionDays') },
       handleSave,
     },
   }

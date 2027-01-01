@@ -38,6 +38,8 @@ const SETTINGS: SiteSettings = {
   locales: ['it', 'en'],
   defaultLocale: 'it',
   trashRetentionDays: 14,
+  activityRetentionDays: 0,
+  securityActivityRetentionDays: 0,
 }
 
 // The handler is mounted through the real router so the seed and body checks that precede it run too.
