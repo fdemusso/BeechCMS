@@ -4,6 +4,8 @@ title: BeechCMS documentation
 description: Guides and reference for BeechCMS, a headless CMS for Cloudflare Workers, D1 and R2.
 ---
 
+<main>
+
 <HomeHero />
 
 ## Find what you need
@@ -26,3 +28,5 @@ Each guide shows published entries on a page and lists what changes in productio
 ## Let an assistant do the setup
 
 BeechCMS has an MCP server. An AI assistant can read your schema, propose changes and work on entries, with the permissions you grant. See [Connect an AI assistant](/start/mcp).
+
+</main>
