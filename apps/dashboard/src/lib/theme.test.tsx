@@ -4,7 +4,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
-import { ThemeProvider, useTheme } from './theme'
+import { ThemeProvider } from '@/components/theme-provider'
+import { useTheme } from './theme'
 
 let systemDark = false
 let mediaListener: (() => void) | null = null

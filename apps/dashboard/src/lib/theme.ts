@@ -3,9 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Minimal theme provider for the Vite SPA: persists the choice in localStorage, follows
+ * Minimal theme state for the Vite SPA: persists the choice in localStorage, follows
  * `prefers-color-scheme` while the choice is "system", and mirrors the resolved theme as a
- * `dark` class + `color-scheme` on <html>.
+ * `dark` class + `color-scheme` on <html>. Provided by `components/theme-provider.tsx`.
  */
 import * as React from 'react'
 
@@ -22,7 +22,7 @@ const STORAGE_KEY = 'beech-theme'
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 // Outside a provider (isolated component tests, Storybook-like renders) fall back to inert defaults.
-const ThemeContext = React.createContext<ThemeContextValue>({
+export const ThemeContext = React.createContext<ThemeContextValue>({
   theme: 'system',
   resolvedTheme: 'light',
   setTheme: () => {},
@@ -53,7 +53,8 @@ function applyTheme(resolved: ResolvedTheme): void {
   setTimeout(() => style.remove(), 1)
 }
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+/** The theme of the whole app: one caller, the provider. */
+export function useThemeState(): ThemeContextValue {
   const [theme, setThemeState] = React.useState<Theme>(readStoredTheme)
   const [systemResolved, setSystemResolved] = React.useState<ResolvedTheme>(systemTheme)
 
@@ -88,9 +89,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
-  const value = React.useMemo(() => ({ theme, resolvedTheme, setTheme }), [theme, resolvedTheme, setTheme])
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  return React.useMemo(() => ({ theme, resolvedTheme, setTheme }), [theme, resolvedTheme, setTheme])
 }
 
 export function useTheme(): ThemeContextValue {
