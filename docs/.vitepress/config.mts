@@ -16,6 +16,8 @@ const commitDate = () => execFileSync('git', ['log', '-1', '--format=%cI'], { en
 export default defineConfig({
   title: "BeechCMS",
   base: DOCS_BASE_PATH,
+  // GitHub Pages serves /page from page.html, so old links with .html still open the same file.
+  cleanUrls: true,
   // Dates come from Git: a build needs the full history (`fetch-depth: 0` in the workflows).
   lastUpdated: true,
   sitemap: {
@@ -62,7 +64,11 @@ export default defineConfig({
   buildEnd: (siteConfig) => writeLlmsFiles(siteConfig, DOCS_BASE_URL),
   transformHead: ({ page }) => {
     if (page === '404.md') return []
-    return [['link', { rel: 'alternate', type: 'text/markdown', href: new URL(page, DOCS_BASE_URL).href }]]
+    const path = page.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    return [
+      ['link', { rel: 'canonical', href: new URL(path, DOCS_BASE_URL).href }],
+      ['link', { rel: 'alternate', type: 'text/markdown', href: new URL(page, DOCS_BASE_URL).href }],
+    ]
   },
   // Cloudflare rewrites every address in an HTML page to "[email protected]", code samples included. These comments turn
   // that off for the whole body. They sit outside #app, so Vue does not see them.
