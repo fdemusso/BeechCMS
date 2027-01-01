@@ -134,8 +134,8 @@ export function ContentTableView({
   )
 
   const handleDeleteRows = React.useCallback(
-    (entries: ContentEntry[]) => {
-      if (can("content:delete", slug)) onBulkDelete(entries.map((entry) => entry.id))
+    (entryIds: string[]) => {
+      if (can("content:delete", slug)) onBulkDelete(entryIds)
     },
     [can, onBulkDelete, slug]
   )

@@ -33,8 +33,8 @@ export interface DataTableSelectionOptions<TData> {
   rowHeight: number
   /** Enter with exactly one row selected (same as a double click). */
   onRowActivate?: (row: TData) => void
-  /** Delete/Backspace with a selection. Omit to disable the shortcut. */
-  onDeleteRows?: (rows: TData[]) => void
+  /** Delete/Backspace: every selected row id, other pages included. Omit to disable the shortcut. */
+  onDeleteRows?: (rowIds: string[]) => void
 }
 
 /**
@@ -266,13 +266,14 @@ export function useDataTableSelection<TData>(
         case "Delete":
         case "Backspace": {
           if (!onDeleteRows || mod || e.altKey) return
-          const rowsToDelete = Object.keys(table.getState().rowSelection)
-            .filter((id) => table.getState().rowSelection[id])
-            .map((id) => table.getCoreRowModel().rowsById[id])
-            .filter((r): r is Row<TData> => !!r)
-          if (rowsToDelete.length === 0) return
+          // From the selection state, not the row model: with server pagination the model only
+          // holds the current page.
+          const idsToDelete = Object.keys(table.getState().rowSelection).filter(
+            (id) => table.getState().rowSelection[id]
+          )
+          if (idsToDelete.length === 0) return
           e.preventDefault()
-          onDeleteRows(rowsToDelete.map((r) => r.original))
+          onDeleteRows(idsToDelete)
           break
         }
         case "F10":

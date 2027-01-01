@@ -101,7 +101,7 @@ export interface DataTableProps<TData, TValue> {
   /** Callback opzionale al doppio click su una riga. */
   onRowDoubleClick?: (row: TData) => void
   /** Delete/Backspace con righe selezionate (anche su altre pagine). Assente = scorciatoia disattivata. */
-  onDeleteRows?: (rows: TData[]) => void
+  onDeleteRows?: (rowIds: string[]) => void
   /** Abilita il ridimensionamento colonne (default: false). */
   enableColumnResizing?: boolean
   /** Larghezze colonne controllate dall'esterno (opzionale). */

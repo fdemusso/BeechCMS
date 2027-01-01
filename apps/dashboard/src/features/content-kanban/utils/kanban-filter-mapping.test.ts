@@ -124,4 +124,59 @@ describe("toActiveFilters", () => {
 
     expect(filters).toEqual([])
   })
+
+  it.each<[string, string, unknown, unknown]>([
+    ["text", "contains", "  beech ", "beech"],
+    ["boolean", "eq", "true", true],
+    ["boolean", "neq", "false", false],
+    ["number", "eq", "7", 7],
+    ["number", "gte", "2.5", 2.5],
+    ["date", "lt", " 2026-01-01 ", "2026-01-01"],
+    ["select", "in", ["a", "b"], ["a", "b"]],
+    ["tags", "has_tag", "a", "a"],
+    ["tags", "has_any_tag", ["a"], ["a"]],
+    ["text", "starts_with", "be", "be"],
+  ])("keeps a %s condition %s with its value in the engine's type", (type, op, value, expected) => {
+    const filters = toActiveFilters([{ id: "f", value: { type, conditions: [{ op, value }] } }])
+
+    expect(filters).toEqual([{ column: "f", type, conditions: [{ op, value: expected }] }])
+  })
+
+  it.each<[string, string, unknown]>([
+    ["boolean", "eq", "yes"],
+    ["number", "eq", "seven"],
+    ["number", "gt", " "],
+    ["text", "eq", null],
+    ["date", "gt", 5],
+    ["text", "contains", 5],
+    ["select", "not_in", []],
+    ["tags", "has_all_tags", []],
+    ["tags", "has_tag", ""],
+    ["text", "starts_with", undefined],
+  ])("drops a %s condition %s whose value cannot be used", (type, op, value) => {
+    const filters = toActiveFilters([{ id: "f", value: { type, conditions: [{ op, value }] } }])
+
+    expect(filters).toEqual([])
+  })
+
+  it("reads a plain column filter value as an equality", () => {
+    const filters = toActiveFilters([{ id: "status", value: "published" }])
+
+    expect(filters).toEqual([{ column: "status", type: "text", conditions: [{ op: "eq", value: "published" }] }])
+  })
+
+  it("takes the column from the group, then from its key, and skips what is not a group", () => {
+    const toolbarFilters = {
+      ignored: "not a group",
+      fallback: { conditions: [null, { value: "no operator" }, { op: "is_not_empty" }] },
+      key: { column: "title", conditions: [{ op: "contains", value: "a" }] },
+    }
+
+    const filters = toActiveFilters(undefined, toolbarFilters)
+
+    expect(filters).toEqual([
+      { column: "fallback", type: "text", conditions: [{ op: "is_not_empty", value: null }] },
+      { column: "title", type: "text", conditions: [{ op: "contains", value: "a" }] },
+    ])
+  })
 })

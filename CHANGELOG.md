@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Delete key on a selection across pages**: **Delete** and **Backspace** on a table now include the rows you selected on other pages, as the **Delete** item of the row menu does. Only the rows of the page on screen were proposed for deletion.
 - **Small Dashboard defects** (#1247): the button on the invitation page says that the invitation is being accepted. Over plain HTTP outside localhost, the Drafts list shows initials instead of failing once per row, and a row never keeps another user's avatar.
 - **Copyable examples** (#1247): in the example widget settings and in `ClientiTestPage`, each label is tied to its field, so a screen reader announces it.
 - **Dashboard language** (#1244): dates, numbers, currencies, percentages and alphabetical order follow the language you choose for the Dashboard. Many were fixed to Italian or to English, or followed the browser. Messages, buttons and tooltips written in Italian or English in the code are now translated into all five languages. A change of language applies without reloading the page.
