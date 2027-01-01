@@ -81,6 +81,14 @@ export function generateWriteRules(seed: Seed, state?: Pick<SeedPhysicalState, '
   ]
 }
 
+/** The trigger to read, in the schema the database holds, for the columns an update of `table` cannot empty. */
+export const requiredRuleTriggerName = (table: string): string => triggerName(table, 'update')
+
+/** The columns that a stored {@link requiredRuleTriggerName} trigger keeps from being NULL. */
+export function requiredColumnsOf(triggerSql: string): string[] {
+  return [...triggerSql.matchAll(/'NOT NULL constraint failed: \w+\.(\w+)'/g)].map(match => match[1]!)
+}
+
 /**
  * Replaces the rules of the content table alone, for a migration that adds columns to it and not to the draft
  * table: a rule on a column the table does not have makes every write fail.

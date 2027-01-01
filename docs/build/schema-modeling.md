@@ -280,6 +280,7 @@ Every stored value, pending drafts included, is converted to the form the new ty
 | `number` | `text` | The shortest form of the number: `5`, `0.1` |
 | `boolean` | `text` | `true` or `false` |
 | `date` | `text` | The ISO 8601 date |
+| `json`, `tags`, `richtext` | `text` | The stored JSON, as text |
 | `text` | `number` | The number. Text that is not exactly one number is refused, and so is one with more digits than a `number` field holds |
 | `text`, `number` | `boolean` | Only `1`, `0`, `true` and `false` |
 | `text` | `date` | Only ISO 8601 dates, without fractions of a second |

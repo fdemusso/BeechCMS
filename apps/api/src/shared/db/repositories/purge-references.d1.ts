@@ -5,10 +5,10 @@
 /**
  * Which rows keep an entry from being erased. Answered from the physical schema, because the deployed
  * definition may name a rule the existing tables never got; only whether a relation is required also
- * comes from the definition, because a column added to an existing table is always nullable.
+ * comes from the definition, because a table not saved since an earlier version may lack the rule.
  */
 
-import type { EntryReference } from '@beechcms/core'
+import { requiredColumnsOf, requiredRuleTriggerName, type EntryReference } from '@beechcms/core'
 
 interface ForeignKey {
   source: string
@@ -16,7 +16,7 @@ interface ForeignKey {
   target: string
   targetColumn: string | null
   onDelete: string
-  /** `NOT NULL`, or declared required by the seed that owns it. */
+  /** `NOT NULL`, held by a write rule, or declared required by the seed that owns it. */
   required: boolean
   /** `<seed>.<alias>`, as the caller knows the column. */
   field: string
@@ -59,6 +59,15 @@ interface ColumnRow {
   notnull: number
 }
 
+/** Triggers keep a required column from being NULL; tables of earlier versions also declare it `NOT NULL`. */
+async function readRequiredByRule(database: D1Database, tables: string[]): Promise<Map<string, string[]>> {
+  const { results } = await database
+    .prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rule!_%' ESCAPE '!'`)
+    .all<{ name: string; sql: string }>()
+  const rules = new Map((results ?? []).map(({ name, sql }) => [name, sql]))
+  return new Map(tables.map((table) => [table, requiredColumnsOf(rules.get(requiredRuleTriggerName(table)) ?? '')]))
+}
+
 /**
  * The documented `PRAGMA` statements in one batch: D1 does not document their table-valued form.
  * Only tables that declare a reference are read.
@@ -70,6 +79,7 @@ async function readForeignKeys(database: D1Database): Promise<ForeignKey[]> {
   const tables = (results ?? []).map((row) => row.name)
   if (tables.length === 0) return []
 
+  const requiredByRule = await readRequiredByRule(database, tables)
   const pragmas = await database.batch(
     tables.flatMap((table) => [
       database.prepare(`PRAGMA foreign_key_list(${quote(table)})`),
@@ -81,7 +91,10 @@ async function readForeignKeys(database: D1Database): Promise<ForeignKey[]> {
   const keysByTable = tables.map((source, index) => {
     const keys = pragmas[index * 2].results as ForeignKeyRow[]
     const columns = pragmas[index * 2 + 1].results as ColumnRow[]
-    const required = new Set(columns.filter((column) => column.notnull === 1).map((column) => column.name))
+    const required = new Set([
+      ...columns.filter((column) => column.notnull === 1).map((column) => column.name),
+      ...requiredByRule.get(source)!,
+    ])
     return keys.map((key) => {
       const field = fieldName(source, key, keys)
       return {

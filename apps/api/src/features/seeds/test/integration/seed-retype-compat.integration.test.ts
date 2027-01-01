@@ -133,10 +133,10 @@ describe('seeds slice — retype compatibility (real D1)', () => {
     ['text', 'tags', 'news', ['news']],
     ['text', 'richtext', '5', '5'],
     ['tags', 'text', ['a', 'b'], '["a","b"]'],
-    ['richtext', 'text', 'hello', 'hello'],
+    ['json', 'text', { a: 1 }, '{"a":1}'],
     ['number', 'boolean', 1, true],
   ])('%s -> %s keeps %j, read back through the API', async (from, to, value, expected) => {
-    const slug = `retype_keep_${from}_${to}_${String(value).replace(/\W/g, '').toLowerCase()}`
+    const slug = `retype_keep_${from}_${to}_${JSON.stringify(value).replace(/\W/g, '').toLowerCase()}`
     const { ids, branchId } = await createSeedWithField(slug, from, [value])
 
     const response = await admin.patch(`/api/seeds/${slug}/branches/${branchId}/retype`, { newType: to, confirm: `${slug}.note` })
