@@ -13,7 +13,7 @@ import {
   type DashboardColumn,
   type DashboardWidgetInstance,
 } from '@beechcms/core'
-import { resolveColumnSpans } from '../renderer/dashboard-section'
+import { resolveColumnSpans } from '../lib/column-spans'
 import { getWidgetDefinition } from '../registry/widget-registry'
 import { isLockedWidget, lockedColumnFloor } from './locked-widgets'
 

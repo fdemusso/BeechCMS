@@ -6,22 +6,11 @@ import { useState } from "react"
 import { ChevronDown } from '@/components/icons'
 import type { DashboardSection as DashboardSectionLayout } from "@beechcms/core"
 import { cn } from "@/lib/utils"
+import { resolveColumnSpans } from "../lib/column-spans"
 import { DashboardColumn } from "./dashboard-column"
 
 export interface DashboardSectionProps {
   section: DashboardSectionLayout
-}
-
-/** Spans on a 12-unit grid: explicit `columnSpans`, or an equal split with
- *  the remainder distributed left-to-right. */
-export function resolveColumnSpans(section: DashboardSectionLayout): number[] {
-  const count = section.columns.length
-  if (section.columnSpans && section.columnSpans.length === count) {
-    return section.columnSpans
-  }
-  const base = Math.floor(12 / count)
-  const remainder = 12 - base * count
-  return Array.from({ length: count }, (_, i) => base + (i < remainder ? 1 : 0))
 }
 
 export function DashboardSection({ section }: DashboardSectionProps) {

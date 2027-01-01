@@ -11,29 +11,27 @@ import {
   MAX_RELATIVE_DAYS,
   MAX_WIDGET_FILTERS,
   parseRelativeDay,
-  tagOptionValues,
   widgetFilterKind,
   widgetFilterOperators,
   type Seed,
   type WidgetFilter,
-  type WidgetFilterKind,
   type WidgetFilterOperand,
   type WidgetFilterOperator,
 } from "@beechcms/core"
 
 import { FilterConditionInput } from "@/components/filters/filter-condition-input"
-import { operatorRequiresValue, type FilterGroupType } from "@/components/filters/filter-operators"
+import { operatorRequiresValue } from "@/components/filters/filter-operators"
 import { Plus, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { isStatus } from "@/components/ui/status"
 import { useSchema } from "@/features/shared"
+import { filterValueInput, withOperator } from "../lib/widget-filter-edit"
 import { widgetColumnLabel } from "../lib/widget-column-label"
 import { FieldRow } from "./config-fields"
 
 const FILTERS = "dashboard.builder.config.filters"
-const ENTRY_STATUSES = ["draft", "published", "archived"]
 
 type CompareKind = WidgetFilterOperand["kind"]
 
@@ -120,26 +118,6 @@ function DayOperand({ expression, onChange }: { readonly expression: string; rea
       )}
     </>
   )
-}
-
-/** The input a fixed value is typed in, following the kind of the column. */
-function valueInput(seed: Seed, column: string, kind: WidgetFilterKind) {
-  if (column === "status") return { type: "select" as FilterGroupType, selectOptions: ENTRY_STATUSES }
-  if (kind === "tags") {
-    const branch = seed.branches.find((candidate) => candidate.alias === column)
-    const availableTags = branch ? tagOptionValues(branch) : []
-    return availableTags.length > 0
-      ? { type: "tags" as FilterGroupType, availableTags }
-      : { type: "text" as FilterGroupType }
-  }
-  const type: FilterGroupType = kind === "day" || kind === "instant" ? "date" : kind
-  return { type }
-}
-
-/** Keeps of a filter what still means something with another operator. */
-function withOperator(filter: WidgetFilter, op: WidgetFilterOperator): WidgetFilter {
-  const keeps = operatorRequiresValue(op) && !(op === "contains" && filter.compare?.kind === "field")
-  return { column: filter.column, op, ...(keeps && filter.compare ? { compare: filter.compare } : {}) }
 }
 
 interface FilterBlockProps {
@@ -241,7 +219,7 @@ function FilterBlock({ seed, filter, position, onChange, onRemove }: FilterBlock
                       // A value typed for one field does not stay in the box of another.
                       key={column}
                       id={id}
-                      {...valueInput(seed, column, kind)}
+                      {...filterValueInput(seed, column, kind)}
                       optionLabel={(option) => (isStatus(option) ? t(`status.${option}`) : option)}
                       value={compare?.kind === "value" ? compare.value : null}
                       onChange={setValue}
