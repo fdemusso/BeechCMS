@@ -180,7 +180,8 @@
       "stat": {
         "total": {
           "title": "Total Contents",
-          "description": "All collections"
+          "description": "All collections",
+          "month": "+{{count}} in the last 30 days"
         },
         "visitors": {
           "title": "Unique Visitors",
@@ -195,6 +196,11 @@
         },
         "formula": {
           "defaultLabel": "Statistic"
+        },
+        "comparison": {
+          "week": "vs prior week",
+          "month": "vs prior month",
+          "year": "vs prior year"
         }
       },
       "chart": {
@@ -202,7 +208,9 @@
           "title": "No data yet",
           "description": "There isn't enough data to plot this chart"
         },
-        "more": "+{{count}} more"
+        "more": "+{{count}} more",
+        "total": "Total",
+        "other": "Other"
       },
       "dateFilter": {
         "label": "Date range",
@@ -311,6 +319,9 @@
         },
         "pieChart": {
           "label": "Pie Chart"
+        },
+        "percentageBar": {
+          "label": "Percentage Bar"
         },
         "dataTable": {
           "label": "Data Table"
@@ -468,11 +479,19 @@
         "denominator": "Denominator column",
         "statKey": "Statistic",
         "showTrend": "Show trend",
+        "trendStyle": "Trend style",
+        "lowerIsBetter": "Lower is better",
+        "prefix": "Prefix",
+        "suffix": "Suffix",
+        "target": "Target",
+        "icon": "Icon",
+        "noIcon": "No icon",
         "group": {
           "column": "Group by column"
         },
         "color": "Color",
         "donut": "Donut style",
+        "half": "Half circle",
         "limit": "Limit",
         "systemColumns": {
           "id": "ID"
@@ -526,7 +545,10 @@
           "asc": "Ascending",
           "desc": "Descending",
           "true": "True",
-          "false": "False"
+          "false": "False",
+          "line": "Line",
+          "bars": "Bars",
+          "changeOnly": "Change only"
         }
       },
       "warnPageLimit": "A dashboard can have at most 8 pages.",
@@ -707,6 +729,7 @@
       "regional": "Regional defaults",
       "contentLanguages": "Content languages",
       "trash": "Trash",
+      "activityLog": "Activity log",
       "users": "Users",
       "invitations": "Invitations",
       "roles": "Roles",
@@ -869,7 +892,20 @@
         "label": "Retention (days)",
         "hint": "0 = never erase automatically."
       },
-      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}."
+      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}.",
+      "activity": {
+        "title": "Activity log"
+      },
+      "activityDesc": "How long entries of the activity log are kept. Older ones are erased permanently.",
+      "activityRetention": {
+        "label": "Activity (days)",
+        "hint": "Work on content, media and settings. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "securityRetention": {
+        "label": "Security events (days)",
+        "hint": "Sign-ins, accounts and permissions, including IP address and location. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "activityRetentionInvalid": "Retention must be 0 or a whole number between {{min}} and {{max}}."
     },
     "contentLanguages": {
       "title": "Content languages",

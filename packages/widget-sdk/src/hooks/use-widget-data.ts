@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { useQuery } from '@tanstack/react-query'
-import { isDateRange, type AggregateFormula, type TimeseriesFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice, type WidgetFilter } from '@beechcms/core'
+import { isDateRange, type AggregateFormula, type DistributionFormula, type WidgetWindow, type TimeseriesPoint, type DistributionSlice, type WidgetFilter } from '@beechcms/core'
 import { useWidgetSdkClient, type WidgetSdkClient } from '../provider.js'
 
 const STALE_TIME = 60 * 1000
@@ -35,6 +35,8 @@ export interface WidgetTimeseriesResponse {
 
 export interface WidgetDistributionResponse {
   slices: DistributionSlice[]
+  /** The sum over every value of the column, the ones past the limit included. */
+  total: number
 }
 
 export interface WidgetListEntry {
@@ -59,17 +61,6 @@ export interface WidgetListParams {
   orderDirection?: 'ASC' | 'DESC'
   /** Only the entries that match every filter. */
   filters?: readonly WidgetFilter[]
-}
-
-/** Translates the formula into the timeseries route's flat `formula`/`valueColumn` params. */
-function timeseriesFormulaParams(formula: TimeseriesFormula): { formula: string; valueColumn?: string } {
-  switch (formula.op) {
-    case 'count':
-      return { formula: 'count' }
-    case 'sum':
-    case 'avg':
-      return { formula: formula.op, valueColumn: formula.column }
-  }
 }
 
 async function fetchWidgetAggregate(
@@ -103,13 +94,14 @@ async function fetchWidgetGrowth(
 async function fetchWidgetTimeseries(
   client: WidgetSdkClient,
   seedSlug: string,
-  formula: TimeseriesFormula,
+  formula: AggregateFormula,
   window: WidgetWindow,
   groupColumn: string,
+  filters?: readonly WidgetFilter[],
 ): Promise<WidgetTimeseriesResponse> {
   const res = await client.timeseries[':seed'].$get({
     param: { seed: seedSlug },
-    query: { ...timeseriesFormulaParams(formula), groupColumn, ...windowParams(window) },
+    query: { formula: JSON.stringify(formula), groupColumn, ...windowParams(window), ...filterParams(filters) },
   })
   return res.json()
 }
@@ -120,10 +112,12 @@ async function fetchWidgetDistribution(
   column: string,
   window: WidgetWindow,
   limit: number,
+  formula: DistributionFormula,
+  filters?: readonly WidgetFilter[],
 ): Promise<WidgetDistributionResponse> {
   const res = await client.distribution[':seed'].$get({
     param: { seed: seedSlug },
-    query: { column, limit: String(limit), ...windowParams(window) },
+    query: { column, limit: String(limit), formula: JSON.stringify(formula), ...windowParams(window), ...filterParams(filters) },
   })
   return res.json()
 }
@@ -179,24 +173,33 @@ export function useWidgetGrowth(
 
 export function useWidgetTimeseries(
   seedSlug: string,
-  formula: TimeseriesFormula,
+  formula: AggregateFormula,
   window: WidgetWindow,
   groupColumn: string,
+  filters?: readonly WidgetFilter[],
 ) {
   const client = useWidgetSdkClient()
   return useQuery({
-    queryKey: ['widget', 'timeseries', seedSlug, formula, window, groupColumn],
-    queryFn: () => fetchWidgetTimeseries(client, seedSlug, formula, window, groupColumn),
+    queryKey: ['widget', 'timeseries', seedSlug, formula, window, groupColumn, filters ?? []],
+    queryFn: () => fetchWidgetTimeseries(client, seedSlug, formula, window, groupColumn, filters),
     enabled: !!seedSlug,
     staleTime: STALE_TIME,
   })
 }
 
-export function useWidgetDistribution(seedSlug: string, column: string, window: WidgetWindow, limit: number) {
+/** `formula` is what each slice measures: the number of entries, unless you sum a field. */
+export function useWidgetDistribution(
+  seedSlug: string,
+  column: string,
+  window: WidgetWindow,
+  limit: number,
+  formula: DistributionFormula = { op: 'count' },
+  filters?: readonly WidgetFilter[],
+) {
   const client = useWidgetSdkClient()
   return useQuery({
-    queryKey: ['widget', 'distribution', seedSlug, column, window, limit],
-    queryFn: () => fetchWidgetDistribution(client, seedSlug, column, window, limit),
+    queryKey: ['widget', 'distribution', seedSlug, column, window, limit, formula, filters ?? []],
+    queryFn: () => fetchWidgetDistribution(client, seedSlug, column, window, limit, formula, filters),
     enabled: !!seedSlug && !!column,
     staleTime: STALE_TIME,
   })

@@ -290,19 +290,20 @@ describe('D1WidgetRepository', () => {
   describe('distribution', () => {
     it('groups by column value, descending by count', async () => {
       const { db, prepareMock, bindMock } = makeMockDb([
-        { label: 'published', value: 5 },
-        { label: 'draft', value: 2 },
+        { label: 'published', value: 5, total: 9 },
+        { label: 'draft', value: 2, total: 9 },
       ])
-      const slices = await new D1WidgetRepository(db).distribution(seed, 'title', 'all', 8)
+      const { slices, total } = await new D1WidgetRepository(db).distribution(seed, { column: 'title', formula: { op: 'count' }, window: 'all', limit: 8 })
       expect(slices).toEqual([
         { label: 'published', value: 5 },
         { label: 'draft', value: 2 },
       ])
+      expect(total).toBe(9)
       const sql = prepareMock.mock.calls[0]![0] as string
-      expect(sql).toMatch(/SELECT title as label, COUNT\(\*\) as value/)
+      expect(sql).toMatch(/SELECT title as group_value, 1 as amount/)
       expect(sql).toMatch(/FROM content_posts/)
-      expect(sql).toMatch(/GROUP BY title/)
-      expect(sql).toMatch(/ORDER BY value DESC/)
+      expect(sql).toMatch(/GROUP BY group_value/)
+      expect(sql).toMatch(/ORDER BY SUM\(amount\) DESC/)
       expect(bindMock).toHaveBeenCalledWith(8)
     })
 
@@ -312,28 +313,28 @@ describe('D1WidgetRepository', () => {
         branches: [...seed.branches, { id: 'br_03', alias: 'tier', type: 'tags', label: 'Tier' }],
       }
       const { db, prepareMock } = makeMockDb([{ label: 'pro', value: 4 }])
-      const slices = await new D1WidgetRepository(db).distribution(tagsSeed, 'tier', 'all', 8)
+      const { slices } = await new D1WidgetRepository(db).distribution(tagsSeed, { column: 'tier', formula: { op: 'count' }, window: 'all', limit: 8 })
       expect(slices).toEqual([{ label: 'pro', value: 4 }])
       const sql = prepareMock.mock.calls[0]![0] as string
-      expect(sql).toMatch(/json_each\(CASE WHEN json_valid\(tier\)/)
+      expect(sql).toMatch(/json_each\(CASE WHEN json_valid\(group_value\)/)
       expect(sql).toMatch(/GROUP BY tag\.value/)
     })
 
     it('labels NULL values as ∅', async () => {
       const { db } = makeMockDb([{ label: null, value: 3 }])
-      const slices = await new D1WidgetRepository(db).distribution(seed, 'title', 'all', 8)
+      const { slices } = await new D1WidgetRepository(db).distribution(seed, { column: 'title', formula: { op: 'count' }, window: 'all', limit: 8 })
       expect(slices).toEqual([{ label: '∅', value: 3 }])
     })
 
-    it('returns [] on empty results', async () => {
+    it('returns no slices and a total of 0 on empty results', async () => {
       const { db } = makeMockDb([])
-      const slices = await new D1WidgetRepository(db).distribution(seed, 'title', 'all', 8)
-      expect(slices).toEqual([])
+      const result = await new D1WidgetRepository(db).distribution(seed, { column: 'title', formula: { op: 'count' }, window: 'all', limit: 8 })
+      expect(result).toEqual({ slices: [], total: 0 })
     })
 
     it('applies the time window bracket', async () => {
       const { db, prepareMock } = makeMockDb([])
-      await new D1WidgetRepository(db).distribution(seed, 'title', 'week', 8)
+      await new D1WidgetRepository(db).distribution(seed, { column: 'title', formula: { op: 'count' }, window: 'week', limit: 8 })
       const sql = prepareMock.mock.calls[0]![0] as string
       expect(sql).toMatch(/created_at > unixepoch\('now', '-7 days'\)/)
     })
@@ -341,7 +342,7 @@ describe('D1WidgetRepository', () => {
     it('throws UNSAFE_COLUMN for invalid column', async () => {
       const { db } = makeMockDb()
       await expect(
-        new D1WidgetRepository(db).distribution(seed, 'evil', 'all', 8),
+        new D1WidgetRepository(db).distribution(seed, { column: 'evil', formula: { op: 'count' }, window: 'all', limit: 8 }),
       ).rejects.toThrow('UNSAFE_COLUMN')
     })
   })
@@ -351,7 +352,7 @@ describe('D1WidgetRepository', () => {
       ['aggregate', repo => repo.aggregate(seed, { op: 'count' }, 'all')],
       ['list', repo => repo.list(seed, { limit: 10, offset: 0 })],
       ['timeseries', repo => repo.timeseries(seed, { op: 'count' }, 'all', 'created_at')],
-      ['distribution', repo => repo.distribution(seed, 'title', 'all', 8)],
+      ['distribution', repo => repo.distribution(seed, { column: 'title', formula: { op: 'count' }, window: 'all', limit: 8 })],
     ]
 
     it('every widget query on a seed with no flag excludes trashed rows in its SQL', async () => {

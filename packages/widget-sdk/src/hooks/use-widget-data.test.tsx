@@ -112,20 +112,19 @@ describe('SDK data hooks', () => {
     })
   })
 
-  it.each([
-    [{ op: 'count' } as const, { formula: 'count' }],
-    [{ op: 'sum', column: 'views' } as const, { formula: 'sum', valueColumn: 'views' }],
-  ])('sends a %o timeseries formula as flat query params', async (formula, params) => {
+  it('sends the timeseries formula and filters as JSON', async () => {
+    const formula = { op: 'sum', column: 'views' } as const
+    const filters: WidgetFilter[] = [{ column: 'title', op: 'is_not_empty' }]
     const { client, get } = clientAnswering('timeseries', { points: [] })
 
-    const { result } = renderHook(() => useWidgetTimeseries('articoli', formula, 'month', 'created_at'), {
+    const { result } = renderHook(() => useWidgetTimeseries('articoli', formula, 'month', 'created_at', filters), {
       wrapper: wrapperWith(client),
     })
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(get).toHaveBeenCalledWith({
       param: { seed: 'articoli' },
-      query: expect.objectContaining(params),
+      query: { formula: JSON.stringify(formula), groupColumn: 'created_at', window: 'month', filters: JSON.stringify(filters) },
     })
   })
 

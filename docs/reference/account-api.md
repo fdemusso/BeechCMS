@@ -28,6 +28,8 @@ Most errors are `{ "error": "..." }`. Some are a `{ type, title, status, detail 
   "timezone": "Europe/Rome",
   "currency": "EUR",
   "trashRetentionDays": 30,
+  "activityRetentionDays": 0,
+  "securityActivityRetentionDays": 0,
   "company": { "name": "Example", "website": "https://example.com", "abbreviation": null },
   "dateFormat": "DD-MM-YYYY",
   "features": { "drafts": true, "media": true, "search": true, "activityLog": true, "email": false }
@@ -51,6 +53,8 @@ Permission: `manage_users`. Send only the keys to change. Response `200`: `{ "su
 | `locales` | 1 to 50 distinct locale codes for [content languages](/features/localization) |
 | `defaultLocale` | One of `locales` |
 | `trashRetentionDays` | 0 to 36500. `0` means never purge |
+| `activityRetentionDays` | Days routine [activity log](/manage/data-handling#set-retention) entries are kept. `0` (forever) or 30 to 36500 |
+| `securityActivityRetentionDays` | The same for sign-in, account and access entries |
 
 Changing the company name without `siteTitle` also sets the site title. Removing a locale keeps the stored translations.
 
@@ -60,6 +64,7 @@ Changing the company name without `siteTitle` also sets the site title. Removing
 | `400` | `settings-invalid-locales`, `settings-invalid-default-locale` | Malformed locale codes |
 | `400` | `settings-default-locale-not-in-locales` | The default locale is not in the list |
 | `400` | `settings-invalid-trash-retention` | Out of range |
+| `400` | `settings-invalid-activity-retention` | Out of range, or under 30 days |
 
 ## Profile
 

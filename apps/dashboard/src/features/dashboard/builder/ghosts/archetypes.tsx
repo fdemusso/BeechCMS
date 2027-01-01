@@ -6,6 +6,7 @@ import { Plus } from '@/components/icons'
 import { GhostSkeleton as Skeleton } from '@/components/builder/ghost-skeleton'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { MARK_RADIUS } from '../../lib/donut-slices'
 import { GhostShell, type GhostShellProps } from './ghost-parts'
 import { pieShares, seededRandom, seededSeries } from './ghost-utils'
 
@@ -30,22 +31,17 @@ const FilterPill = () => <Skeleton className="h-7 w-24 rounded-control" />
 // ── stat ────────────────────────────────────────────────────────────────────
 
 export function StatGhost({ seed, shell }: ArchetypeProps) {
-  const [wide] = seededSeries(seed, 1, 55, 85)
+  const [wide] = seededSeries(seed, 1, 30, 55)
+  const trend = linePath(seed, 100, 40)
   return (
-    <div className="flex h-full min-h-[132px] w-full flex-col justify-between rounded-lg border bg-card/60 p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-2.5">
-          <p className="truncate font-heading text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {shell.title}
-          </p>
-          <Skeleton className="h-8 min-w-16" style={{ width: `${wide}%` }} />
-        </div>
-        <Skeleton className="size-10 shrink-0 rounded-lg" />
-      </div>
-      <div className="mt-6 flex items-end justify-between gap-3">
-        {shell.tag ?? <Skeleton className="h-3 w-28" />}
-        <Skeleton className="h-6 w-20" />
-      </div>
+    <div className="relative flex h-full min-h-36 w-full flex-col gap-2 overflow-hidden rounded-lg border bg-card/60 px-5 py-4">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full text-foreground">
+        <path d={`${trend} L100 40 L0 40 Z`} fill="currentColor" className="opacity-[0.07]" />
+        <path d={trend} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" className="opacity-20" />
+      </svg>
+      <p className="truncate text-sm text-muted-foreground">{shell.title}</p>
+      <Skeleton className="h-7 min-w-16" style={{ width: `${wide}%` }} />
+      <div>{shell.tag ?? <Skeleton className="h-3 w-28" />}</div>
     </div>
   )
 }
@@ -112,13 +108,47 @@ export function ChartGhost({ seed, variant, shell }: ArchetypeProps) {
   )
 }
 
-/** The real donut: radii as a share of the half side, as in `pie-chart-recharts.tsx` (inner 55%, outer 80%). */
-const PIE_OUTER = 40
-const PIE_INNER = PIE_OUTER * 0.55
+/** The real donut: radii as a share of the half side, as in `pie-chart-recharts.tsx` (inner 64%, outer 90%). */
+const PIE_OUTER = 45
+const PIE_INNER = 32
 const PIE_RADIUS = (PIE_OUTER + PIE_INNER) / 2
 const PIE_STROKE = PIE_OUTER - PIE_INNER
 const PIE_GAP = 1.2
 const PIE_SHADES = ['opacity-25', 'opacity-[0.16]', 'opacity-10', 'opacity-[0.06]']
+
+function LegendGhost({ count }: { readonly count: number }) {
+  return (
+    <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="flex items-center gap-1.5">
+          <Skeleton className="size-2 shrink-0 rounded-full" />
+          <Skeleton className="h-2.5 w-10" />
+          <Skeleton className="h-2.5 w-5" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function PercentageBarGhost({ seed, shell }: ArchetypeProps) {
+  const shares = pieShares(seed, PIE_SHADES.length)
+  return (
+    <GhostShell {...shell} action={<FilterPill />} minHeight={180}>
+      <div className="flex h-full flex-col justify-center gap-3">
+        <div className="space-y-1.5">
+          <Skeleton className="h-6 w-16" />
+          <Skeleton className="h-3 w-10" />
+        </div>
+        <div className="flex h-3 gap-0.5 text-foreground">
+          {shares.map((share, i) => (
+            <div key={i} className={cn("min-w-1 basis-0 bg-current", PIE_SHADES[i])} style={{ flexGrow: share, borderRadius: MARK_RADIUS }} />
+          ))}
+        </div>
+        <LegendGhost count={shares.length} />
+      </div>
+    </GhostShell>
+  )
+}
 
 export function PieGhost({ seed, shell }: ArchetypeProps) {
   const shares = pieShares(seed, PIE_SHADES.length)
@@ -128,7 +158,7 @@ export function PieGhost({ seed, shell }: ArchetypeProps) {
     <GhostShell {...shell} action={<FilterPill />} minHeight={300}>
       {/* Same structure as the card: a square chart in the middle, the legend under it. */}
       <div className="flex h-full flex-col justify-center gap-2">
-        <div className="mx-auto aspect-square max-h-44 w-full min-h-0">
+        <div className="mx-auto aspect-square max-h-52 w-full min-h-0">
           <svg viewBox="0 0 100 100" className="size-full -rotate-90 text-foreground">
             {shares.map((share, i) => {
               const length = (share / 100) * circ
@@ -148,15 +178,7 @@ export function PieGhost({ seed, shell }: ArchetypeProps) {
             })}
           </svg>
         </div>
-        <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
-          {shares.map((_, i) => (
-            <div key={i} className="flex items-center gap-1.5">
-              <Skeleton /* design-ok: micro element (≤20px), the contract has no radius level below rounded-control */ className="size-2 shrink-0 rounded-[2px]" />
-              <Skeleton className="h-2.5 w-10" />
-              <Skeleton className="h-2.5 w-5" />
-            </div>
-          ))}
-        </div>
+        <LegendGhost count={shares.length} />
       </div>
     </GhostShell>
   )

@@ -133,6 +133,8 @@ describe('loadPublicLanguage', () => {
       locales: ['it', 'en'],
       defaultLocale: 'it',
       trashRetentionDays: 14,
+      activityRetentionDays: 0,
+      securityActivityRetentionDays: 0,
     }
     const getAll = vi.fn<ISiteSettingsRepository['getAll']>().mockResolvedValue(settings)
 

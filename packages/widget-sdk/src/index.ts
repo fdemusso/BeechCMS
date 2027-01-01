@@ -12,6 +12,7 @@
 export type {
   AggregateFormula,
   TimeseriesFormula,
+  DistributionFormula,
   TimeWindow,
   DateRange,
   WidgetWindow,

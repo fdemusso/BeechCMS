@@ -11,6 +11,8 @@ import {
   type WidgetFormula,
 } from '@beechcms/core'
 
+import { Button } from '@/components/ui/button'
+import { IconPicker } from '@/components/ui/icon-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
@@ -51,12 +53,13 @@ export interface TextFieldProps {
   readonly value: string | undefined
   readonly onChange: (value: string) => void
   readonly placeholder?: string
+  readonly maxLength?: number
 }
 
-export function TextField({ label, value, onChange, placeholder }: TextFieldProps) {
+export function TextField({ label, value, onChange, placeholder, maxLength }: TextFieldProps) {
   return (
     <FieldRow label={label}>
-      <Input value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <Input value={value ?? ''} placeholder={placeholder} maxLength={maxLength} onChange={(e) => onChange(e.target.value)} />
     </FieldRow>
   )
 }
@@ -117,10 +120,41 @@ export interface SwitchFieldProps {
 }
 
 export function SwitchField({ label, checked, onChange }: SwitchFieldProps) {
+  const id = React.useId()
   return (
     <div className="flex items-center justify-between gap-2">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Switch checked={checked} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </div>
+  )
+}
+
+export interface IconFieldProps {
+  readonly label: string
+  readonly value: string | undefined
+  readonly onChange: (value: string | undefined) => void
+}
+
+export function IconField({ label, value, onChange }: IconFieldProps) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <div className="flex items-center gap-1">
+        {value && (
+          <Button type="button" variant="ghost" size="xs" onClick={() => onChange(undefined)}>
+            {t('dashboard.builder.config.noIcon')}
+          </Button>
+        )}
+        <IconPicker
+          value={value ?? ''}
+          onChange={onChange}
+          fallback="Hash"
+          ariaLabel={t('seedBuilder.editor.selectIcon')}
+          searchPlaceholder={t('seedBuilder.editor.searchIcons')}
+          emptyLabel={t('seedBuilder.editor.noIconsFound')}
+        />
+      </div>
     </div>
   )
 }

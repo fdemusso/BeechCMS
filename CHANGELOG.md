@@ -2,6 +2,10 @@
 
 ## 0.13.4 — unreleased
 
+### Added
+
+- **Activity log retention** (#953): **Settings** → **Site** → **Activity log** sets how long entries are kept, with one period for routine work and one for sign-ins, accounts and permissions. Both keep everything forever unless you change them, and the shortest period is 30 days. `GET` and `PUT /api/settings` carry them as `activityRetentionDays` and `securityActivityRetentionDays`.
+
 ### Security
 
 - Search excerpts, card texts and template placeholders are now read in time proportional to their length.
@@ -67,6 +71,13 @@
 - **Sorting by a multi-relation** (#1228): the list uses the default order. It answered with a database error.
 - **One error per field** (#1228): a `richtext` or `json` value that is refused reports one detail instead of two or more.
 
+### Changed
+
+- **Pie chart widget**: a ring with the total in the centre. Point at a slice to read its value and share, or click its name in the legend to hide it. Without a limit of your own it shows the five largest values and groups the rest as **Other**, which was eight values and no rest. New settings: sum a number field instead of counting entries, filters, and a half circle.
+- **Percentage bar widget**: a new widget that shows the same shares as the pie chart in one horizontal bar, for a lower card.
+- **Statistic widget**: a more compact card with the change from the previous period and a line drawn from your entries. The line was decorative before. New settings: icon, prefix and suffix, a target with its progress bar, a trend drawn as a line or as bars, and **Lower is better** for figures that are meant to fall. The **Show trend** switch appears only once you choose a content type. Saved home pages keep their layout.
+- **Widget API**: `/api/widget/timeseries/:seed` takes `filters` and the JSON formula of the other routes. `/api/widget/distribution/:seed` takes `filters` and a `count` or `sum` formula, and also returns `total`.
+
 ### After you update
 
 1. Apply migrations `0063`, `0064` and `0065`.
@@ -100,6 +111,7 @@ Then save each content type once from the Dashboard. This brings the database ru
 - A `file` URL longer than 8192 characters is refused (#1228).
 - A `json` value, or an object, with a `__proto__` key is refused. The key was silently lost (#1228).
 - `generateEntrySlug()` is removed from `@beechcms/core` and nothing replaces it. Use `slugify()` (#1228).
+- `@beechcms/core`: `IWidgetRepository.distribution` takes an options object and resolves to `{ slices, total }` instead of the list of slices.
 
 ## 0.13.3 — unreleased
 
