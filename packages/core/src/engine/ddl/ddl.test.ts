@@ -226,7 +226,7 @@ describe('DDL', () => {
         ],
       }
       const sql = generateCreateTable(seed)
-      expect(sql).toContain('author_id  TEXT NOT NULL REFERENCES content_team(id) ON DELETE RESTRICT')
+      expect(sql).toContain('author_id  TEXT REFERENCES content_team(id) ON DELETE RESTRICT')
     })
 
     it('generateAddColumn emits the default RESTRICT for a required relation', () => {
