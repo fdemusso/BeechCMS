@@ -28,6 +28,23 @@ import {
 } from '../../schema/automation.schema'
 
 // ---------------------------------------------------------------------------
+// Stored values ↔ text
+// ---------------------------------------------------------------------------
+
+/** The text an input shows for a stored value. A list of plain values stays comma-separated. */
+function toText(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  const isStructure = (item: unknown) => typeof item === 'object' && item !== null
+  if (Array.isArray(value) ? value.some(isStructure) : isStructure(value)) return JSON.stringify(value)
+  return String(value)
+}
+
+/** The API accepts any JSON value: one the user has not retyped goes back with its own type. */
+function fromText(text: string, stored: unknown): unknown {
+  return stored !== undefined && text === toText(stored) ? stored : text
+}
+
+// ---------------------------------------------------------------------------
 // Triggers ↔ form conversion helpers
 // ---------------------------------------------------------------------------
 
@@ -45,11 +62,13 @@ function whenPredicateToForm(p: WhenPredicate): WhenPredicateForm {
     ...DEFAULT_WHEN_PREDICATE,
     left_kind: p.left.kind,
     left_ref: p.left.kind === 'ref' ? p.left.key : '',
-    left_literal: p.left.kind === 'literal' ? String(p.left.value ?? '') : '',
+    left_literal: p.left.kind === 'literal' ? toText(p.left.value) : '',
+    left_stored: p.left.kind === 'literal' ? p.left.value : undefined,
     op: p.op as WhenOp,
     right_kind: p.right?.kind ?? 'literal',
     right_ref: p.right?.kind === 'ref' ? p.right.key : '',
-    right_literal: p.right?.kind === 'literal' ? String(p.right.value ?? '') : '',
+    right_literal: p.right?.kind === 'literal' ? toText(p.right.value) : '',
+    right_stored: p.right?.kind === 'literal' ? p.right.value : undefined,
   }
 }
 
@@ -84,7 +103,8 @@ function triggerConditionsToWhenGroupForm(
         left_ref: `this.${c.field}`,
         op: c.op as WhenOp,
         right_kind: 'literal',
-        right_literal: String(c.value ?? ''),
+        right_literal: toText(c.value),
+        right_stored: c.value,
       })),
     }
   }
@@ -102,13 +122,13 @@ function whenPredicateFormToNode(p: WhenPredicateForm): WhenPredicate {
     kind: 'predicate',
     left: p.left_kind === 'ref'
       ? { kind: 'ref', key: p.left_ref }
-      : { kind: 'literal', value: p.left_literal },
+      : { kind: 'literal', value: fromText(p.left_literal, p.left_stored) },
     op: p.op,
     right: noRight
       ? undefined
       : p.right_kind === 'ref'
         ? { kind: 'ref', key: p.right_ref }
-        : { kind: 'literal', value: p.right_literal },
+        : { kind: 'literal', value: fromText(p.right_literal, p.right_stored) },
   }
 }
 
@@ -145,9 +165,7 @@ function actionToFormItem(action: Automation['actions'][number]): ActionFormItem
       const seedSlug = action.seed_slug ?? ''
       const filters = fixedId
         ? []
-        : (action.filters ?? [])
-            .filter((f) => !(f.field === 'id' && f.op === 'eq'))
-            .map((f) => ({ field: f.field, op: f.op, value: String(f.value ?? '') }))
+        : (action.filters ?? []).map((f) => ({ field: f.field, op: f.op, value: toText(f.value), storedValue: f.value }))
       return {
         ...base,
         type: 'set_variable',
@@ -156,6 +174,7 @@ function actionToFormItem(action: Automation['actions'][number]): ActionFormItem
         fixed_id: fixedId,
         column: action.column ?? '',
         filters,
+        sort: { seedSlug, order_by: action.order_by, order: action.order },
       }
     }
     case 'webhook':
@@ -180,7 +199,8 @@ function actionToFormItem(action: Automation['actions'][number]): ActionFormItem
         ...base,
         type: 'edit_field',
         field: action.field,
-        value: String(action.value ?? ''),
+        value: toText(action.value),
+        stored: { field: action.field, value: action.value },
       }
     case 'create_entry':
       return {
@@ -217,7 +237,11 @@ function formToApiPayload(values: AutomationFormValues, seedSlug: string) {
             ...(a.seed_slug ? { seed_slug: a.seed_slug } : {}),
             ...(a.fixed_id ? { fixed_id: a.fixed_id } : {}),
             ...(a.column ? { column: a.column } : {}),
-            filters: a.filters.map((f) => ({ field: f.field, op: f.op, value: f.value })),
+            filters: a.filters.map((f) => ({ field: f.field, op: f.op, value: fromText(f.value, f.storedValue) })),
+            // A column to sort by means nothing on another source, and the user could not remove it.
+            ...(a.sort && !a.fixed_id && a.sort.seedSlug === a.seed_slug
+              ? { order_by: a.sort.order_by, order: a.sort.order }
+              : {}),
           }
         case 'webhook':
           return {
@@ -233,7 +257,11 @@ function formToApiPayload(values: AutomationFormValues, seedSlug: string) {
         case 'send_mail':
           return { type: 'send_mail' as const, to: a.to, subject_template: a.subject_template, body_template: a.body_template }
         case 'edit_field':
-          return { type: 'edit_field' as const, field: a.field, value: a.value }
+          return {
+            type: 'edit_field' as const,
+            field: a.field,
+            value: fromText(a.value, a.stored?.field === a.field ? a.stored.value : undefined),
+          }
         case 'create_entry':
           return {
             type: 'create_entry' as const,
