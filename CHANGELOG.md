@@ -56,7 +56,7 @@
 - `IBackrefRepository` gains `countActiveReferences()`, and `EntryReference` gains `trashed` (#1233).
 - `ContentRepository` has two new methods, `getEntryVersion()` and `getPublishVersion()`, and `IAgentIntentRepository` has `expirePendingForClient()` and `deleteExpiredBefore()`. A custom implementation must add them. `AgentIntentRecord` and `NewAgentIntentInput` carry `ifMatch` and `ifNoneMatch` (#1197, #1199).
 - Changing a field type answers `422 retype-data-incompatible` for conversions that passed before, and the error carries `errors`. A `confidential` or `restricted` field that holds values can only become `text` (#1217).
-- Required fields and booleans are enforced by triggers named `rule_content_<slug>_*`, not by `NOT NULL` and `CHECK` on the column. The error text of a refused write is the same (#1218).
+- Required fields and booleans are enforced by triggers named `rule_content_<slug>_*`, not by `NOT NULL` and `CHECK` on the column. A boolean out of range is now refused with `CHECK constraint failed: content_<slug>.<field>` (#1218).
 - In `@beechcms/core`, `SeedPhysicalState` needs `notNullColumns`, and `ISchemaMutator` needs `getNotNullColumns()` and `findRetypeBlockers()`. `generateRetypeBlockers()` replaces `generateRetypeIncompatibleCount()` (#1217, #1218).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
