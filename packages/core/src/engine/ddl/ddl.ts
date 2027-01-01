@@ -514,7 +514,7 @@ function expectedIndexes(seed: Seed): PhysicalIndex[] {
 
 
 /**
- * Drops the engine's indexes that stand in the way of {@link expectedIndexes}:
+ * Drops the engine's indexes that stand in the way of the ones the definition asks for:
  * - one that holds an expected name on another column (left by a rename), since `IF NOT EXISTS` would skip it;
  * - one that covers an expected column under another name, now a duplicate;
  * - one on a column that holds ciphertext: it uses a random IV, so no lookup could ever match.

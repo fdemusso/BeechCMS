@@ -14,7 +14,7 @@ Returns the FTS (Full-Text Search) virtual table name for a given Seed.
 
 ### seed
 
-[`Seed`](../interfaces/Seed.md)
+`Pick`&lt;[`Seed`](../interfaces/Seed.md), `"slug"`&gt;
 
 The seed definition.
 

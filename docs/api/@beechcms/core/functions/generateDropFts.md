@@ -6,15 +6,20 @@
 
 # Function: generateDropFts()
 
-> **generateDropFts**(`seed`): `string`[]
+> **generateDropFts**(`seed`, `state`): `string`[]
 
-Drops the full-text search triggers and table of a seed.
+Drops the full-text search triggers of a seed and, when the database has it, its table. The name alone is not
+enough: `fts_p_data` is also where SQLite keeps the search index of a seed called `p`.
 
 ## Parameters
 
 ### seed
 
 [`Seed`](../interfaces/Seed.md)
+
+### state
+
+`Pick`&lt;[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md), `"tables"`&gt;
 
 ## Returns
 

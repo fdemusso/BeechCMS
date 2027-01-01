@@ -14,7 +14,7 @@ Filters the branches of a Seed to return only the ones that are indexable for fu
 
 ### seed
 
-[`Seed`](../interfaces/Seed.md)
+`Pick`&lt;[`Seed`](../interfaces/Seed.md), `"branches"`&gt;
 
 The seed definition.
 
