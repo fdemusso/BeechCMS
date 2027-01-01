@@ -18,7 +18,7 @@ const seed: Seed = {
   ],
 }
 
-function makeRepoStub(distributionResult: DistributionSlice[] | Error = []): IWidgetRepository {
+function makeRepoStub(distributionResult: DistributionSlice[] | Error = [], total = 0): IWidgetRepository {
   return {
     aggregate: vi.fn(),
     growth: vi.fn(),
@@ -27,7 +27,7 @@ function makeRepoStub(distributionResult: DistributionSlice[] | Error = []): IWi
     timeseries: vi.fn(),
     distribution: vi.fn(async () => {
       if (distributionResult instanceof Error) throw distributionResult
-      return distributionResult
+      return { slices: distributionResult, total }
     }),
   } as unknown as IWidgetRepository
 }
@@ -47,12 +47,12 @@ function buildApp(opts: { repo?: IWidgetRepository; seeds?: Record<string, Seed>
 
 describe('GET /distribution/:seed', () => {
   it('returns 200 with slices on the happy path', async () => {
-    const repo = makeRepoStub([{ label: 'published', value: 5 }])
+    const repo = makeRepoStub([{ label: 'published', value: 5 }], 9)
     const { app } = buildApp({ repo })
     const res = await app.request('/distribution/posts?column=status_alias')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ slices: [{ label: 'published', value: 5 }] })
-    expect(repo.distribution).toHaveBeenCalledWith(seed, 'status_alias', 'all', 8)
+    expect(await res.json()).toEqual({ slices: [{ label: 'published', value: 5 }], total: 9 })
+    expect(repo.distribution).toHaveBeenCalledWith(seed, { column: 'status_alias', formula: { op: 'count' }, window: 'all', limit: 8, scope: undefined })
   })
 
   it('returns 404 for an unknown seed', async () => {
@@ -80,7 +80,13 @@ describe('GET /distribution/:seed', () => {
     const repo = makeRepoStub([])
     const { app } = buildApp({ repo })
     await app.request('/distribution/posts?column=status_alias&window=week&limit=999')
-    expect(repo.distribution).toHaveBeenCalledWith(seed, 'status_alias', 'week', 24)
+    expect(repo.distribution).toHaveBeenCalledWith(seed, { column: 'status_alias', formula: { op: 'count' }, window: 'week', limit: 24, scope: undefined })
+  })
+
+  it.each(['{"op":"avg","column":"status_alias"}', 'sum', '{'])('refuses the formula %s, which does not split into slices', async (formula) => {
+    const { app } = buildApp()
+    const res = await app.request(`/distribution/posts?column=status_alias&formula=${encodeURIComponent(formula)}`)
+    expect(res.status).toBe(400)
   })
 })
 
@@ -239,6 +245,27 @@ describe('GET /timeseries/:seed', () => {
     const body = await res.json() as { detail: string }
     expect(body.detail).toContain('formula must be sum, avg, or count')
   })
+
+  it('takes a JSON formula, like the other routes', async () => {
+    const repo = makeRepoStub()
+    repo.timeseries = vi.fn().mockResolvedValue([{ label: '2026-01-01', value: 3 }])
+    const { app } = buildApp({ repo })
+    const formula = { op: 'countWhere', column: 'status_alias', value: 'open' }
+
+    const res = await app.request(`/timeseries/posts?formula=${encodeURIComponent(JSON.stringify(formula))}`)
+
+    expect(res.status).toBe(200)
+    expect(repo.timeseries).toHaveBeenCalledWith(seed, formula, 'all', 'created_at', undefined)
+  })
+
+  it('returns 400 for a JSON formula with an unknown op', async () => {
+    const { app, repo } = buildApp()
+
+    const res = await app.request(`/timeseries/posts?formula=${encodeURIComponent('{"op":"evil"}')}`)
+
+    expect(res.status).toBe(400)
+    expect(repo.timeseries).not.toHaveBeenCalled()
+  })
 })
 
 
@@ -312,9 +339,11 @@ describe('widget field visibility', () => {
       await app.request(`/leaderboard/accounts?scoreColumn=${column}`),
       await app.request(`/timeseries/accounts?groupColumn=${column}`),
       await app.request(`/timeseries/accounts?formula=sum&valueColumn=${column}`),
+      await app.request(`/timeseries/accounts?formula=${encodeURIComponent(JSON.stringify({ op: 'max', column }))}`),
+      await app.request(`/timeseries/accounts?filters=${encodeURIComponent(JSON.stringify([{ column, op: 'is_empty' }]))}`),
     ]
 
-    expect(responses.map(r => r.status)).toEqual([400, 400, 400, 400])
+    expect(responses.map(r => r.status)).toEqual([400, 400, 400, 400, 400, 400])
     expect(repo.distribution).not.toHaveBeenCalled()
     expect(repo.leaderboard).not.toHaveBeenCalled()
     expect(repo.timeseries).not.toHaveBeenCalled()

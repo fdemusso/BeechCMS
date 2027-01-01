@@ -38,7 +38,6 @@
   "apps/dashboard/src/features/dashboard/components/widgets/recent-content-widget.tsx L4 entryImageUrl": 1,
   "apps/dashboard/src/features/dashboard/components/widgets/recent-content-widget.tsx L4 entryTitle": 1,
   "apps/dashboard/src/features/dashboard/components/widgets/timeseries-chart-widget.tsx L4 zeroFillDaily": 1,
-  "apps/dashboard/src/features/dashboard/registry/builtin/stat-adapters.tsx L4 getStatData": 1,
   "apps/dashboard/src/features/dashboard/renderer/dashboard-section.tsx L4 resolveColumnSpans": 1,
   "apps/dashboard/src/features/entry-editor/builder/builder-pane.tsx L2 useQueryClient": 1,
   "apps/dashboard/src/features/entry-editor/renderer/layout-elements.tsx L4 gridClassFor": 1,

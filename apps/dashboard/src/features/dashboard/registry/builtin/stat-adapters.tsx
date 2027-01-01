@@ -1,11 +1,10 @@
 import { formatDecimal } from "@/lib/locale"
 import { useTranslation } from "react-i18next"
 import type { StatWidgetConfig } from "@beechcms/core"
-import { FileText, Globe, Flash as Zap, Database } from '@/components/icons'
-import { StatCard } from "../../components/stat-card"
+import { resolveIcon } from "@/lib/icon-registry"
+import { NumberCard } from "../../components/number-card"
 import { StatWidget } from "../../components/widgets/stat-widget"
 import { useDashboardStats, useCloudflareStats } from "../../hooks/use-dashboard-stats"
-import type { DashboardStats, CloudflareStats } from "../../types/dashboard.types"
 import type { DashboardWidgetProps } from "../widget-definition"
 import {
   SeedSelect,
@@ -13,98 +12,80 @@ import {
   WindowSelect,
   VariantSelect,
   SwitchField,
+  TextField,
+  NumberField,
+  IconField,
 } from "../../builder/config-fields"
 import { FiltersEditor } from "../../builder/filters-editor"
 import { changeWidgetSeed } from "../../lib/change-widget-seed"
 
-type TranslateFn = ReturnType<typeof useTranslation>["t"]
+const TREND_STYLE_OPTIONS = [
+  { value: "line", labelKey: "dashboard.builder.config.variants.line" },
+  { value: "bar", labelKey: "dashboard.builder.config.variants.bars" },
+  { value: "none", labelKey: "dashboard.builder.config.variants.changeOnly" },
+]
+const MAX_AFFIX_LENGTH = 12
 
-interface StatDataBundle {
-  statsData: DashboardStats | undefined
-  cfData: CloudflareStats | undefined
-  statsLoading: boolean
-  cfLoading: boolean
-}
-
-type StatKey = "total" | "visitors" | "traffic" | "storage"
-
-function getStatData(key: StatKey, data: StatDataBundle, t: TranslateFn) {
-  const { statsData, cfData, statsLoading, cfLoading } = data
-
-  switch (key) {
-    case "total":
-      return {
-        title: t("dashboard.widgets.stat.total.title"),
-        value: statsLoading ? "..." : formatDecimal(statsData?.total ?? 0),
-        icon: FileText,
-        description: t("dashboard.widgets.stat.total.description"),
-        trend: statsData?.total
-          ? { value: Math.round((statsData.month / statsData.total) * 100), isPositive: true }
-          : undefined,
-      }
-    case "visitors":
-      return {
-        title: t("dashboard.widgets.stat.visitors.title"),
-        value: cfLoading ? "..." : formatDecimal(cfData?.visitors.value ?? 0),
-        icon: Globe,
-        description: t("dashboard.widgets.stat.visitors.description"),
-        trend: cfData?.visitors.trend
-          ? { value: cfData.visitors.trend, isPositive: cfData.visitors.isPositive }
-          : undefined,
-      }
-    case "traffic":
-      return {
-        title: t("dashboard.widgets.stat.traffic.title"),
-        value: cfLoading ? "..." : `${cfData?.bandwidth.value} ${cfData?.bandwidth.unit}`,
-        icon: Zap,
-        description: t("dashboard.widgets.stat.traffic.description"),
-        trend: cfData?.bandwidth.trend
-          ? { value: cfData.bandwidth.trend, isPositive: cfData.bandwidth.isPositive }
-          : undefined,
-      }
-    case "storage":
-      return {
-        title: t("dashboard.widgets.storage.title"),
-        value: cfLoading ? "..." : `${cfData?.storage.used} ${cfData?.storage.unit}`,
-        icon: Database,
-        description: cfLoading
-          ? t("common.loading")
-          : t("dashboard.widgets.stat.storage.description", {
-              percentage: cfData?.storage.percentage,
-              total: Math.round((cfData?.storage.limit ?? 0) / 1024),
-            }),
-        trend: cfData ? { value: cfData.storage.percentage, isPositive: false } : undefined,
-      }
-  }
-}
-
-export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<StatWidgetConfig>) {
+/** The site-wide number shown while no content type is set. */
+function SiteStat({ statKey, title, icon: iconName }: Pick<StatWidgetConfig, "icon"> & { statKey: NonNullable<StatWidgetConfig["statKey"]>; title?: string }) {
   const { t } = useTranslation()
-  const { data: statsData, isLoading: statsLoading } = useDashboardStats()
-  const { data: cfData, isLoading: cfLoading } = useCloudflareStats()
+  const stats = useDashboardStats()
+  const edge = useCloudflareStats()
+  const icon = iconName && resolveIcon(iconName)
 
-  if (config.seedSlug) {
+  if (statKey === "total") {
+    const month = stats.data?.month ?? 0
     return (
-      <StatWidget
-        config={{
-          seedSlug: config.seedSlug,
-          formula: config.formula,
-          window: config.window,
-          filters: config.filters,
-          label: instance.title || config.label,
-          icon: config.icon,
-          showTrend: config.showTrend,
-        }}
+      <NumberCard
+        icon={icon}
+        title={title || t("dashboard.widgets.stat.total.title")}
+        value={stats.data ? formatDecimal(stats.data.total) : null}
+        isLoading={stats.isLoading}
+        caption={month > 0 ? t("dashboard.widgets.stat.total.month", { count: month }) : t("dashboard.widgets.stat.total.description")}
       />
     )
   }
 
-  const statData = getStatData(config.statKey ?? "total", { statsData, cfData, statsLoading, cfLoading }, t)
-  const mappedTrend = statData.trend ? {
-    value: statData.trend.value,
-    direction: statData.trend.isPositive ? ("up" as const) : ("down" as const)
-  } : undefined
-  return <StatCard {...statData} trend={mappedTrend} title={instance.title || statData.title} />
+  if (statKey === "visitors") {
+    return (
+      <NumberCard
+        icon={icon}
+        title={title || t("dashboard.widgets.stat.visitors.title")}
+        value={edge.data ? formatDecimal(edge.data.visitors.value) : null}
+        isLoading={edge.isLoading}
+        caption={t("dashboard.widgets.stat.visitors.description")}
+      />
+    )
+  }
+
+  if (statKey === "traffic") {
+    return (
+      <NumberCard
+        icon={icon}
+        title={title || t("dashboard.widgets.stat.traffic.title")}
+        value={edge.data ? `${formatDecimal(edge.data.bandwidth.value)} ${edge.data.bandwidth.unit}` : null}
+        isLoading={edge.isLoading}
+        caption={t("dashboard.widgets.stat.traffic.description")}
+      />
+    )
+  }
+
+  const storage = edge.data?.storage
+  return (
+    <NumberCard
+      icon={icon}
+      title={title || t("dashboard.widgets.storage.title")}
+      value={storage ? `${formatDecimal(storage.used)} ${storage.unit}` : null}
+      isLoading={edge.isLoading}
+      caption={storage && t("dashboard.widgets.stat.storage.description", { percentage: storage.percentage, total: Math.round(storage.limit / 1024) })}
+      progress={storage?.percentage}
+    />
+  )
+}
+
+export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<StatWidgetConfig>) {
+  if (!config.seedSlug) return <SiteStat statKey={config.statKey ?? "total"} title={instance.title} icon={config.icon} />
+  return <StatWidget config={{ ...config, seedSlug: config.seedSlug, label: instance.title || config.label }} />
 }
 
 const STAT_KEY_OPTIONS = [
@@ -116,6 +97,7 @@ const STAT_KEY_OPTIONS = [
 
 export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig; onChange: (next: StatWidgetConfig) => void }) {
   const { t } = useTranslation()
+  const showTrend = config.showTrend ?? true
   return (
     <div className="space-y-3">
       <SeedSelect value={config.seedSlug} onChange={(seedSlug) => onChange(changeWidgetSeed(config, seedSlug))} />
@@ -132,6 +114,48 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
             value={config.filters}
             onChange={(filters) => onChange({ ...config, filters })}
           />
+          <SwitchField
+            label={t("dashboard.builder.config.showTrend")}
+            checked={showTrend}
+            onChange={(showTrend) => onChange({ ...config, showTrend })}
+          />
+          {showTrend && (
+            <>
+              <VariantSelect
+                label={t("dashboard.builder.config.trendStyle")}
+                value={config.trendStyle ?? "line"}
+                options={TREND_STYLE_OPTIONS}
+                onChange={(trendStyle) => onChange({ ...config, trendStyle: trendStyle as StatWidgetConfig["trendStyle"] })}
+              />
+              <SwitchField
+                label={t("dashboard.builder.config.lowerIsBetter")}
+                checked={config.lowerIsBetter ?? false}
+                onChange={(lowerIsBetter) => onChange({ ...config, lowerIsBetter })}
+              />
+            </>
+          )}
+          <div className="grid grid-cols-2 gap-2">
+            <TextField
+              label={t("dashboard.builder.config.prefix")}
+              value={config.prefix}
+              maxLength={MAX_AFFIX_LENGTH}
+              placeholder="€"
+              onChange={(prefix) => onChange({ ...config, prefix: prefix || undefined })}
+            />
+            <TextField
+              label={t("dashboard.builder.config.suffix")}
+              value={config.suffix}
+              maxLength={MAX_AFFIX_LENGTH}
+              placeholder="%"
+              onChange={(suffix) => onChange({ ...config, suffix: suffix || undefined })}
+            />
+          </div>
+          <NumberField
+            label={t("dashboard.builder.config.target")}
+            value={config.target}
+            onChange={(target) => onChange({ ...config, target })}
+            min={0}
+          />
         </>
       ) : (
         <VariantSelect
@@ -141,13 +165,11 @@ export function StatConfigPanel({ config, onChange }: { config: StatWidgetConfig
           onChange={(statKey) => onChange({ ...config, statKey: statKey as StatWidgetConfig["statKey"] })}
         />
       )}
-      {config.window !== "all" && (
-        <SwitchField
-          label={t("dashboard.builder.config.showTrend")}
-          checked={config.showTrend ?? true}
-          onChange={(showTrend) => onChange({ ...config, showTrend })}
-        />
-      )}
+      <IconField
+        label={t("dashboard.builder.config.icon")}
+        value={config.icon}
+        onChange={(icon) => onChange({ ...config, icon: icon as StatWidgetConfig["icon"] })}
+      />
     </div>
   )
 }

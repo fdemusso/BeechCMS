@@ -180,7 +180,8 @@
       "stat": {
         "total": {
           "title": "Inhalte gesamt",
-          "description": "Alle Sammlungen"
+          "description": "Alle Sammlungen",
+          "month": "+{{count}} in den letzten 30 Tagen"
         },
         "visitors": {
           "title": "Einzelne Besucher",
@@ -195,6 +196,11 @@
         },
         "formula": {
           "defaultLabel": "Statistik"
+        },
+        "comparison": {
+          "week": "vs. Vorwoche",
+          "month": "vs. Vormonat",
+          "year": "vs. Vorjahr"
         }
       },
       "chart": {
@@ -202,7 +208,9 @@
           "title": "Noch keine Daten",
           "description": "Für dieses Diagramm sind nicht genug Daten vorhanden"
         },
-        "more": "+{{count}} weitere"
+        "more": "+{{count}} weitere",
+        "total": "Gesamt",
+        "other": "Sonstiges"
       },
       "dateFilter": {
         "label": "Zeitraum",
@@ -311,6 +319,9 @@
         },
         "pieChart": {
           "label": "Kreisdiagramm"
+        },
+        "percentageBar": {
+          "label": "Prozentbalken"
         },
         "dataTable": {
           "label": "Datentabelle"
@@ -468,11 +479,19 @@
         "denominator": "Nennerspalte",
         "statKey": "Statistik",
         "showTrend": "Trend anzeigen",
+        "trendStyle": "Trenddarstellung",
+        "lowerIsBetter": "Niedriger ist besser",
+        "prefix": "Präfix",
+        "suffix": "Suffix",
+        "target": "Ziel",
+        "icon": "Symbol",
+        "noIcon": "Kein Symbol",
         "group": {
           "column": "Nach Spalte gruppieren"
         },
         "color": "Farbe",
         "donut": "Donut-Stil",
+        "half": "Halbkreis",
         "limit": "Limit",
         "systemColumns": {
           "id": "ID"
@@ -526,7 +545,10 @@
           "asc": "Aufsteigend",
           "desc": "Absteigend",
           "true": "Wahr",
-          "false": "Falsch"
+          "false": "Falsch",
+          "line": "Linie",
+          "bars": "Balken",
+          "changeOnly": "Nur Veränderung"
         }
       },
       "warnPageLimit": "Ein Dashboard kann höchstens 8 Seiten haben.",

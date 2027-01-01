@@ -23,15 +23,19 @@ export const widgetAggregateQuerySchema = z.object({
 })
 
 export const widgetTimeseriesQuerySchema = z.object({
-  /** `count`, `sum` or `avg`; the column comes in `valueColumn`. */
+  /** The JSON of an `AggregateFormula`, or `count`, `sum` or `avg` with the column in `valueColumn`. */
   formula: z.string().optional(),
   valueColumn: z.string().optional(),
   groupColumn: z.string().optional(),
+  filters: z.string().optional(),
   ...windowQuery,
 })
 
 export const widgetDistributionQuerySchema = z.object({
   column: z.string().optional(),
+  /** The JSON of a `count` or `sum` formula. */
+  formula: z.string().optional(),
+  filters: z.string().optional(),
   limit: z.string().optional(),
   ...windowQuery,
 })
