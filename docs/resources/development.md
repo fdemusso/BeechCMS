@@ -46,6 +46,7 @@ Run them from the repository root as `pnpm beech <command>`.
 | `beech test:perf` | Run the k6 load suite |
 | `beech lint` | Check test placement, then run ESLint in every workspace |
 | `beech doctor` | Run React Doctor |
+| `beech sonar [scan\|up\|mcp\|stop\|reset]` | Analyze the checkout with a local SonarQube on port 9010. `scan` is the default and `--coverage` runs the tests first; `mcp` prints the MCP server settings, `stop` keeps the history, `reset --yes` deletes it |
 
 Any other command is forwarded to the published CLI, described in [CLI workflows](/build/cli-workflows).
 
