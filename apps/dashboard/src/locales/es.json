@@ -829,6 +829,7 @@
       },
       "passwordMismatch": "Las nuevas contraseñas no coinciden",
       "passwordSame": "La nueva contraseña debe ser distinta de la actual.",
+      "emailConfirmDesc": "Introduce tu contraseña para cambiar el correo con el que inicias sesión.",
       "mfaDialogTitle": "Autenticación de dos factores",
       "mfaDialogDesc": "Introduce el código actual de tu app de autenticación para cambiar la contraseña.",
       "avatar": {

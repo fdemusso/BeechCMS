@@ -15,6 +15,7 @@ import type {
   MfaStatus,
   MfaEnrolment,
   StrongReauthPayload,
+  UpdateProfilePayload,
 } from '../types/settings.types'
 
 export const settingsApi = {
@@ -23,7 +24,7 @@ export const settingsApi = {
     return response.json()
   },
 
-  updateProfile: async (payload: { name?: string; surname?: string; email?: string }): Promise<void> => {
+  updateProfile: async (payload: UpdateProfilePayload): Promise<void> => {
     await rpc.api.settings.profile.$put({ json: payload })
   },
 

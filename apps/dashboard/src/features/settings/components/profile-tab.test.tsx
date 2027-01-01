@@ -16,10 +16,11 @@ vi.mock("../hooks/use-settings", () => ({
   useChangePassword: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useUpdateAvatar: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
   useRemoveAvatar: vi.fn(),
+  useMfaStatus: vi.fn(() => ({ data: "none" })),
 }))
 
 import { ApiError } from "@/lib/http/api-error"
-import { useProfile, useUpdateProfile, useRemoveAvatar, useChangePassword } from "../hooks/use-settings"
+import { useMfaStatus, useProfile, useUpdateProfile, useRemoveAvatar, useChangePassword } from "../hooks/use-settings"
 import { ProfileTab } from "./profile-tab"
 
 describe("ProfileTab", () => {
@@ -30,6 +31,7 @@ describe("ProfileTab", () => {
     vi.clearAllMocks()
     updateProfile.mockResolvedValue({ success: true })
     removeAvatar.mockResolvedValue(undefined)
+    vi.mocked(useMfaStatus).mockReturnValue({ data: "none" } as unknown as ReturnType<typeof useMfaStatus>)
     vi.mocked(useRemoveAvatar).mockReturnValue({ mutateAsync: removeAvatar, isPending: false } as unknown as ReturnType<typeof useRemoveAvatar>)
     vi.mocked(useUpdateProfile).mockReturnValue({ mutateAsync: updateProfile, isPending: false } as unknown as ReturnType<typeof useUpdateProfile>)
     vi.mocked(useProfile).mockReturnValue({
@@ -46,6 +48,50 @@ describe("ProfileTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
 
     expect(updateProfile).toHaveBeenCalledWith({ name: "", surname: "", email: "ada@example.com" })
+  })
+
+  function changeEmail() {
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "new@example.com" } })
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }))
+  }
+
+  it("asks for the password in a popup when the server wants it, then saves the same profile with it", async () => {
+    const needsPassword = new ApiError(403, { type: "reauth-required" })
+    updateProfile.mockRejectedValueOnce(needsPassword)
+    render(<ProfileTab />)
+    changeEmail()
+    const dialog = await screen.findByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText("Current password"), { target: { value: "my-password-1" } })
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save changes" }))
+
+    await vi.waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(2))
+    expect(updateProfile).toHaveBeenLastCalledWith({
+      name: "Ada", surname: "Lovelace", email: "new@example.com", currentPassword: "my-password-1", mfaCode: undefined,
+    })
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(toastMock.success).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks for the two-factor code with the password when two-factor is on", async () => {
+    vi.mocked(useMfaStatus).mockReturnValue({ data: "active" } as unknown as ReturnType<typeof useMfaStatus>)
+    updateProfile.mockRejectedValueOnce(new ApiError(403, { type: "reauth-required" }))
+    render(<ProfileTab />)
+
+    changeEmail()
+
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByLabelText("Two-factor code")).toBeInTheDocument()
+  })
+
+  it("toasts a refusal that the password cannot solve, without opening the popup", async () => {
+    updateProfile.mockRejectedValueOnce(new ApiError(403, { type: "session-required" }))
+    render(<ProfileTab />)
+
+    changeEmail()
+
+    await vi.waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("Sign in again to continue."))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   function withAvatar(hasCustomAvatar: boolean) {

@@ -158,7 +158,7 @@ Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minute
 
 These routes need a Dashboard access token, which identifies its session. OAuth tokens get `403 session-required` where a session is needed. The other account routes are in the [Account and settings API](/reference/account-api).
 
-`POST /api/settings/reauth` opens a confirmation window of 5 minutes on the current session. The window is not extended by use, ends at sign-out and survives a token refresh. Confirming a two-factor enrolment and changing the password accept it. Disabling two-factor does not.
+`POST /api/settings/reauth` opens a confirmation window of 5 minutes on the current session. The window is not extended by use, ends at sign-out and survives a token refresh. Confirming a two-factor enrolment, changing the password and changing the email accept it. Disabling two-factor does not.
 
 A failed re-authentication answers `403`, `429` or `503`, never `401`. Bodies are `{ type, title, status, detail }`:
 
@@ -166,7 +166,7 @@ A failed re-authentication answers `403`, `429` or `503`, never `401`. Bodies ar
 | --- | --- | --- |
 | `invalid-credentials` | `403` | Wrong password or code |
 | `mfa-code-required` | `403` | Two-factor is active and `code` is missing |
-| `reauth-required` | `403` | No open window |
+| `reauth-required` | `403` | No open window, and no password where the route accepts one |
 | `session-required` | `403` | No active session |
 | `rate-limited` | `429` | Too many attempts, with `Retry-After` |
 | `mfa-unavailable` | `503` | The stored secret cannot be read, or `MFA_ENCRYPTION_KEY` is missing |
