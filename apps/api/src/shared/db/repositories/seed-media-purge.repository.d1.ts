@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { generateSeedPurgeGuards } from '@beechcms/core'
+import { generateSeedPurgeGuards, valueListParam } from '@beechcms/core'
 import type { ISeedMediaPurgeRepository, Seed, SeedPurgeJob, SeedPurgePhase, SeedPurgeRow } from '@beechcms/core'
 
 interface JobRow {
@@ -110,11 +110,9 @@ export class D1SeedMediaPurgeRepository implements ISeedMediaPurgeRepository {
           AND phase IN ('live', 'drafts') AND lease_until >= ?
       )`).bind(id, token, now)
     const statements: D1PreparedStatement[] = [guard]
-    for (let index = 0; index < unique.length; index += 100) {
-      const chunk = unique.slice(index, index + 100)
-      const values = chunk.map(() => '(?, ?)').join(', ')
+    if (unique.length > 0) {
       statements.push(this.db.prepare(`INSERT OR IGNORE INTO seed_media_purge_keys (job_id, object_key)
-        VALUES ${values}`).bind(...chunk.flatMap(key => [id, key])))
+        SELECT ?, value FROM json_each(?)`).bind(id, valueListParam(unique)))
     }
     statements.push(this.db.prepare(`UPDATE seed_media_purge_jobs SET cursor = ?, updated_at = ?,
       staged_count = (SELECT COUNT(*) FROM seed_media_purge_keys WHERE job_id = ?)

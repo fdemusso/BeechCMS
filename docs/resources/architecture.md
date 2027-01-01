@@ -49,7 +49,7 @@ Handlers do not write SQL for content. They call `ContentRepository`, an interfa
 
 `SelectOptions.trashed` defaults to `'active'`, so a caller that forgets it cannot return trashed rows. `softDelete` and `purge` run the `beforeDelete` and `afterDelete` hooks, and restoring runs neither. `after*` hooks run once the write is committed and cannot undo it.
 
-A purge first writes an event to the deletion ledger, `_deletion-ledger/{seedSlug}/{entryId}.json` in R2, and only then deletes the row. The ledger is outside D1 so that restoring the database cannot erase the record of an erasure. See [Trash](/features/trash#the-deletion-ledger).
+A purge first writes an event to the deletion ledger, `_deletion-ledger/{seedSlug}/{entryId}.json` in R2, and only then deletes the row. The event is removed only when a restore saves the entry in between. The ledger is outside D1 so that restoring the database cannot erase the record of an erasure. See [Trash](/features/trash#the-deletion-ledger).
 
 Public reads can be cached at the edge. The cache key includes a revision per Seed that database triggers advance on every write.
 

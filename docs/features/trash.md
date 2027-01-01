@@ -24,6 +24,8 @@ A purge removes the row, its junction and draft rows, and the files that nothing
 
 Before it removes the row, a purge writes a small object to R2 under `_deletion-ledger/<slug>/<id>.json`: which entry, when, by whom and why. It holds none of the entry's content. If the ledger cannot be written, the purge fails.
 
+If someone restores the entry while the purge runs, the restore wins: the entry stays, the purge answers `404`, or `409` if it carried `If-Match`, and its event is removed from the ledger.
+
 The ledger is in R2 and not in D1 because of backups. Restoring D1 to an earlier moment rewinds every table, including any record of an erasure. A record outside the database survives.
 
 ## Reconciliation after a restore

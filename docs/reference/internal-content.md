@@ -247,7 +247,7 @@ Response `200`:
 }
 ```
 
-A failed id does not fail the request. `problem.type` is a bare code: `content-not-found`, `relation-target-not-found`, `content-unique-conflict` or `bulk-update-error`.
+A failed id does not fail the request. `problem.type` is a bare code: `content-not-found`, `relation-target-not-found`, `content-unique-conflict` or `bulk-update-error`. For an unexpected failure `detail` is `Database error`, and the cause is in the Worker log.
 
 | Status | `type` | When |
 | --- | --- | --- |

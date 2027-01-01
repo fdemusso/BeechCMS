@@ -7,8 +7,10 @@ import {
   MEDIA_PUBLIC_REFERENCES_TABLE as REFERENCES,
   MEDIA_REFERENCE_DIRTY_TABLE as DIRTY,
   MEDIA_REFERENCE_SCOPES_TABLE as SCOPES,
+  VALUE_LIST_SQL,
   activeClause,
   tableName,
+  valueListParam,
   type IClock,
   type IMediaReferenceRepository,
   type MediaPublicationOptions,
@@ -115,13 +117,12 @@ export class D1MediaReferenceRepository implements IMediaReferenceRepository {
     options: MediaPublicationOptions,
   ): Promise<ReadonlyMap<string, unknown[]>> {
     if (ids.length === 0 || aliases.length === 0) return new Map()
-    const placeholders = ids.map(() => '?').join(', ')
     const published = options.publishedOnly ? ` AND status = 'published'` : ''
     let rows: Record<string, unknown>[]
     try {
       const { results } = await this.db
-        .prepare(`SELECT id, ${aliases.join(', ')} FROM ${tableName(seed)} WHERE id IN (${placeholders})${activeClause(seed)}${published}`)
-        .bind(...ids)
+        .prepare(`SELECT id, ${aliases.join(', ')} FROM ${tableName(seed)} WHERE id IN ${VALUE_LIST_SQL}${activeClause(seed)}${published}`)
+        .bind(valueListParam(ids))
         .all<Record<string, unknown>>()
       rows = results ?? []
     } catch (error) {

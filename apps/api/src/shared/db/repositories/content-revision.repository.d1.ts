@@ -3,17 +3,16 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { CONTENT_REVISION_TABLE, type IContentRevisionRepository } from '@beechcms/core'
+import { CONTENT_REVISION_TABLE, VALUE_LIST_SQL, valueListParam, type IContentRevisionRepository } from '@beechcms/core'
 
 export class D1ContentRevisionRepository implements IContentRevisionRepository {
   constructor(private readonly db: D1Database) {}
 
   async read(scopes: readonly string[]): Promise<ReadonlyMap<string, number>> {
     if (scopes.length === 0) return new Map()
-    const placeholders = scopes.map(() => '?').join(', ')
     const { results } = await this.db
-      .prepare(`SELECT scope, revision FROM ${CONTENT_REVISION_TABLE} WHERE scope IN (${placeholders})`)
-      .bind(...scopes)
+      .prepare(`SELECT scope, revision FROM ${CONTENT_REVISION_TABLE} WHERE scope IN ${VALUE_LIST_SQL}`)
+      .bind(valueListParam(scopes))
       .all<{ scope: string; revision: number }>()
     return new Map((results ?? []).map((row) => [row.scope, row.revision]))
   }

@@ -53,7 +53,7 @@ describe('Query', () => {
         })
 
         expect(query.sql).toContain('WHERE content_articles.deleted_at IS NULL AND content_articles.bio_bidx ')
-        expect(query.bindings).toEqual(['digest'])
+        expect(query.bindings).toEqual([op === 'in' || op === 'not_in' ? '["digest"]' : 'digest'])
       })
 
       it.each(['is_empty', 'is_not_empty'] as const)('preserves ciphertext emptiness filtering for %s', (op) => {
@@ -267,9 +267,9 @@ describe('Query', () => {
           { column: 'price', type: 'number', conditions: [{ op: 'not_in', value: [10, 20] }] }
         ]
       })
-      expect(query.sql).toContain("title IN (?, ?)")
-      expect(query.sql).toContain("price NOT IN (?, ?)")
-      expect(query.bindings).toEqual(['A', 'B', 10, 20])
+      expect(query.sql).toContain('title IN (SELECT value FROM json_each(?))')
+      expect(query.sql).toContain('price NOT IN (SELECT value FROM json_each(?))')
+      expect(query.bindings).toEqual(['["A","B"]', '[10,20]'])
     })
 
     describe('empty membership', () => {
@@ -309,9 +309,9 @@ describe('Query', () => {
           { column: 'tags', type: 'tags', conditions: [{ op: 'has_all_tags', value: ['a', 'b'] }] }
         ]
       })
-      expect(query.sql).toContain("EXISTS (SELECT 1 FROM json_each(tags) WHERE CASE json_type(tags) WHEN 'array' THEN value ELSE key END IN (?))")
-      expect(query.sql).toContain("(EXISTS (SELECT 1 FROM json_each(tags) WHERE CASE json_type(tags) WHEN 'array' THEN value ELSE key END = ?) AND EXISTS (SELECT 1 FROM json_each(tags) WHERE CASE json_type(tags) WHEN 'array' THEN value ELSE key END = ?))")
-      expect(query.bindings).toEqual(['tech', 'a', 'b'])
+      expect(query.sql).toContain("EXISTS (SELECT 1 FROM json_each(tags) WHERE CASE json_type(tags) WHEN 'array' THEN value ELSE key END IN (SELECT value FROM json_each(?)))")
+      expect(query.sql).toContain("SELECT COUNT(DISTINCT CASE json_type(tags) WHEN 'array' THEN value ELSE key END) FROM json_each(tags)")
+      expect(query.bindings).toEqual(['["tech"]', '["a","b"]'])
     })
 
     describe('tags membership needles', () => {
@@ -322,13 +322,13 @@ describe('Query', () => {
       it('binds the normalized form of a needle, so a decomposed é finds the stored composed one', () => {
         const query = buildSelectQuery(mockSeed, tagsFilter('has_tag', 'cafe\u0301  '))
 
-        expect(query.bindings).toEqual(['caf\u00E9'])
+        expect(query.bindings).toEqual([JSON.stringify(['caf\u00E9'])])
       })
 
       it('binds a needle once when the same value is requested twice in different forms', () => {
         const query = buildSelectQuery(mockSeed, tagsFilter('has_any_tag', ['a', 'a\u200B', ' a']))
 
-        expect(query.bindings).toEqual(['a'])
+        expect(query.bindings).toEqual(['["a"]'])
       })
 
       it('matches nothing for a blank or over-long needle instead of widening the result set', () => {
@@ -348,7 +348,7 @@ describe('Query', () => {
       it('keeps has_any_tag satisfiable by the needles that can exist', () => {
         const query = buildSelectQuery(mockSeed, tagsFilter('has_any_tag', ['ok', 'x'.repeat(26)]))
 
-        expect(query.bindings).toEqual(['ok'])
+        expect(query.bindings).toEqual(['["ok"]'])
       })
 
       it('negates a needle that can never exist into "no constraint", not into "no rows"', () => {
@@ -358,21 +358,13 @@ describe('Query', () => {
         expect(query.bindings).toEqual([])
       })
 
-      // D1 caps bound parameters per statement at 100; 51 distinct needles is already past any real use.
-      it('ignores a membership set of 51 distinct tags rather than binding them all', () => {
-        const needles = Array.from({ length: 51 }, (_, i) => `t${i}`)
+      // D1 caps bound parameters per statement at 100.
+      it.each(['has_any_tag', 'has_all_tags'] as const)('binds the 150 distinct tags of %s as one parameter', (op) => {
+        const needles = Array.from({ length: 150 }, (_, i) => `t${i}`)
 
-        const query = buildSelectQuery(mockSeed, tagsFilter('has_any_tag', needles))
+        const query = buildSelectQuery(mockSeed, tagsFilter(op, needles))
 
-        expect(query.bindings).toEqual([])
-      })
-
-      it('accepts a membership set of exactly 50 distinct tags', () => {
-        const needles = Array.from({ length: 50 }, (_, i) => `t${i}`)
-
-        const query = buildSelectQuery(mockSeed, tagsFilter('has_any_tag', needles))
-
-        expect(query.bindings).toEqual(needles)
+        expect(query.bindings).toEqual([JSON.stringify(needles)])
       })
 
       it('leaves a json-typed column needle untouched, since object keys are not normalized tags', () => {
@@ -382,7 +374,7 @@ describe('Query', () => {
           filters: [{ column: 'meta', type: 'json', conditions: [{ op: 'has_tag', value: 'a  b' }] }],
         })
 
-        expect(query.bindings).toEqual(['a  b'])
+        expect(query.bindings).toEqual(['["a  b"]'])
       })
     })
 
@@ -394,13 +386,13 @@ describe('Query', () => {
 
       expect(query.sql).toContain('CASE')
       expect(query.sql).toContain('IS NULL) ASC')
-      expect(query.bindings).toEqual(['low', 'high', 10, 0])
+      expect(query.bindings).toEqual(['["low","high"]', 10, 0])
     })
 
     it('orders a free single-choice tags branch by its first value with empty values last', () => {
       const query = buildSelectQuery(mockSeed, { orderBy: { column: 'topic', dir: 'DESC' } })
 
-      expect(query.sql).toContain("json_extract(topic, '$[0]')")
+      expect(query.sql).toContain("json_extract(content_articles.topic, '$[0]')")
       expect(query.sql).toContain('IS NULL) ASC')
       expect(query.sql).toMatch(/END\) DESC, content_articles\.id DESC$/)
       expect(query.bindings).toEqual([])
@@ -424,7 +416,7 @@ describe('Query', () => {
       expect(query.sql).toContain('json_each(tags)')
       expect(query.sql).not.toContain('priority = ?')
       expect(query.sql).not.toContain('LIKE')
-      expect(query.bindings).toEqual(['high', 'tech'])
+      expect(query.bindings).toEqual(['["high"]', '["tech"]'])
     })
 
     it('turns neq and not_in on a tags column into negated membership', () => {
@@ -437,7 +429,7 @@ describe('Query', () => {
 
       expect(query.sql).toContain('NOT (EXISTS (SELECT 1 FROM json_each(priority)')
       expect(query.sql).toContain('NOT (EXISTS (SELECT 1 FROM json_each(tags)')
-      expect(query.bindings).toEqual(['high', 'a', 'b'])
+      expect(query.bindings).toEqual(['["high"]', '["a","b"]'])
     })
 
     it('handles eq and neq conditions', () => {

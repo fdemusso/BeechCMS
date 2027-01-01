@@ -10,7 +10,7 @@ import type {
   NewAssignmentInput,
   IIdGenerator,
 } from '@beechcms/core'
-import { GLOBAL_SCOPE } from '@beechcms/core'
+import { GLOBAL_SCOPE, VALUE_LIST_SQL, valueListParam } from '@beechcms/core'
 import { otherAdminWithoutAssignment, roleCarriesManageUsers } from './global-admin-sql'
 
 type AssignmentRow = {
@@ -117,10 +117,9 @@ export class D1RoleAssignmentRepository implements IRoleAssignmentRepository {
 
   async listForUsers(userIds: readonly string[]): Promise<PermissionAssignment[]> {
     if (userIds.length === 0) return []
-    const placeholders = userIds.map(() => '?').join(', ')
     const rows = await this.db
-      .prepare(`SELECT id, user_id, role_id, scope FROM user_role_assignments WHERE user_id IN (${placeholders})`)
-      .bind(...userIds)
+      .prepare(`SELECT id, user_id, role_id, scope FROM user_role_assignments WHERE user_id IN ${VALUE_LIST_SQL}`)
+      .bind(valueListParam(userIds))
       .all<AssignmentRow>()
     return (rows.results ?? []).map(rowToRecord)
   }

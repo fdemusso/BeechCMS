@@ -203,7 +203,7 @@ export interface Variables {
   mfaService: IMfaService
   /** Durable per-account window of password checks, shared by every isolate. */
   passwordAttemptGuard: IPasswordAttemptGuard
-  /** Append-only GDPR erasure log, stored outside D1 so a restore cannot rewind it. */
+  /** GDPR erasure log, stored outside D1 so a restore cannot rewind it. */
   deletionLedger: IDeletionLedger
   /** Looks up a Seed definition by slug from the loaded schema. */
   getSeed: (slug: string) => Seed | null
