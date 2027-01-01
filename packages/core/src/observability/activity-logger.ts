@@ -32,6 +32,14 @@ export type EntityType =
   | 'automation' | 'layout' | 'view' | 'intent' | 'entry_template'
 
 /**
+ * The entity types of the sign-in, account and access-control trail. Their entries have a retention period of their
+ * own; every other type is the routine record of work on content, media and configuration.
+ */
+export const SECURITY_ENTITY_TYPES = [
+  'auth', 'session', 'user', 'role', 'assignment', 'invitation', 'app',
+] as const satisfies readonly EntityType[]
+
+/**
  * Identifies the human (or machine) actor that triggered the event.
  *
  * The actor MUST be assembled by the caller (typically a Hono handler that has

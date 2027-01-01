@@ -728,6 +728,7 @@
       "regional": "Regionale Standardwerte",
       "contentLanguages": "Inhaltssprachen",
       "trash": "Papierkorb",
+      "activityLog": "Aktivitätsprotokoll",
       "users": "Nutzer",
       "invitations": "Einladungen",
       "roles": "Rollen",
@@ -895,7 +896,20 @@
         "label": "Aufbewahrung (Tage)",
         "hint": "0 = nie automatisch löschen."
       },
-      "trashRetentionInvalid": "Die Aufbewahrung muss eine ganze Zahl zwischen 0 und {{max}} sein."
+      "trashRetentionInvalid": "Die Aufbewahrung muss eine ganze Zahl zwischen 0 und {{max}} sein.",
+      "activity": {
+        "title": "Aktivitätsprotokoll"
+      },
+      "activityDesc": "Wie lange Einträge des Aktivitätsprotokolls aufbewahrt werden. Ältere werden endgültig gelöscht.",
+      "activityRetention": {
+        "label": "Aktivität (Tage)",
+        "hint": "Arbeit an Inhalten, Medien und Einstellungen. 0 = für immer aufbewahren, sonst mindestens {{min}}."
+      },
+      "securityRetention": {
+        "label": "Sicherheitsereignisse (Tage)",
+        "hint": "Anmeldungen, Konten und Berechtigungen, einschließlich IP-Adresse und Standort. 0 = für immer aufbewahren, sonst mindestens {{min}}."
+      },
+      "activityRetentionInvalid": "Die Aufbewahrung muss 0 oder eine ganze Zahl zwischen {{min}} und {{max}} sein."
     },
     "contentLanguages": {
       "title": "Inhaltssprachen",

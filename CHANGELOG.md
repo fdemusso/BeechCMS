@@ -2,6 +2,10 @@
 
 ## 0.13.4 — unreleased
 
+### Added
+
+- **Activity log retention** (#953): **Settings** → **Site** → **Activity log** sets how long entries are kept, with one period for routine work and one for sign-ins, accounts and permissions. Both keep everything forever unless you change them, and the shortest period is 30 days. `GET` and `PUT /api/settings` carry them as `activityRetentionDays` and `securityActivityRetentionDays`.
+
 ### Security
 
 - Search excerpts, card texts and template placeholders are now read in time proportional to their length.

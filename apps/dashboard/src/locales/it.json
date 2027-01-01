@@ -728,6 +728,7 @@
       "regional": "Impostazioni regionali",
       "contentLanguages": "Lingue dei contenuti",
       "trash": "Cestino",
+      "activityLog": "Registro attività",
       "users": "Utenti",
       "invitations": "Inviti",
       "roles": "Ruoli",
@@ -895,7 +896,20 @@
         "label": "Conservazione (giorni)",
         "hint": "0 = non cancellare mai automaticamente."
       },
-      "trashRetentionInvalid": "La conservazione deve essere un numero intero tra 0 e {{max}}."
+      "trashRetentionInvalid": "La conservazione deve essere un numero intero tra 0 e {{max}}.",
+      "activity": {
+        "title": "Registro attività"
+      },
+      "activityDesc": "Per quanto tempo vengono conservate le voci del registro attività. Quelle più vecchie vengono cancellate definitivamente.",
+      "activityRetention": {
+        "label": "Attività (giorni)",
+        "hint": "Lavoro su contenuti, media e impostazioni. 0 = conserva per sempre, altrimenti almeno {{min}}."
+      },
+      "securityRetention": {
+        "label": "Eventi di sicurezza (giorni)",
+        "hint": "Accessi, account e permessi, compresi indirizzo IP e posizione. 0 = conserva per sempre, altrimenti almeno {{min}}."
+      },
+      "activityRetentionInvalid": "La conservazione deve essere 0 o un numero intero tra {{min}} e {{max}}."
     },
     "contentLanguages": {
       "title": "Lingue dei contenuti",

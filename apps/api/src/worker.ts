@@ -27,6 +27,8 @@ import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/p
 import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
 import { isAgentIntentPruneTick, pruneAgentIntents } from './features/agent-intents/jobs/agent-intent-prune'
 import { isNotificationPruneTick, pruneReadNotifications } from './features/notifications/jobs/notification-prune'
+import { D1ActivityLogRepository } from './shared/db/repositories/d1-activity-log.repository'
+import { isActivityLogPruneTick, pruneActivityLog } from './features/activity-log/jobs/activity-log-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
 import { createMediaUrlSigner } from './shared/services/media/hmac-media-url-signer'
@@ -198,6 +200,18 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         ctx.waitUntil(
           automationRepository.sealStoredHeaders().catch((error) => {
             console.error('[automations] sealing webhook headers failed; next tick retries', error)
+          }),
+        )
+      }
+
+      if (isActivityLogPruneTick(scheduledTime)) {
+        ctx.waitUntil(
+          pruneActivityLog({
+            activityLogRepository: new D1ActivityLogRepository(env.DB),
+            siteSettingsRepository: new D1SiteSettingsRepository(env.DB),
+            clock: SystemClock,
+          }).catch((error) => {
+            console.error('[activity-log] prune failed; next prune tick retries', error)
           }),
         )
       }

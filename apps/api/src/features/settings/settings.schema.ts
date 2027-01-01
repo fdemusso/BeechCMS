@@ -4,7 +4,7 @@
 
 import { z } from 'zod'
 import type { Context } from 'hono'
-import { ACCOUNT_LANGUAGES, LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
+import { ACCOUNT_LANGUAGES, LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidActivityRetentionDays, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 
 /** Upper bound on content locales: each localized value holds one validated value per locale. */
@@ -54,6 +54,8 @@ export const updateSettingsRequestSchema = z.object({
     .optional(),
   defaultLocale: z.string().refine(isLocaleCode).optional(),
   trashRetentionDays: z.number().refine(isValidRetentionDays).optional(),
+  activityRetentionDays: z.number().refine(isValidActivityRetentionDays).optional(),
+  securityActivityRetentionDays: z.number().refine(isValidActivityRetentionDays).optional(),
 })
 
 /**

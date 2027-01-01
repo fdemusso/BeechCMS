@@ -734,6 +734,7 @@
       "regional": "Valores regionales",
       "contentLanguages": "Idiomas del contenido",
       "trash": "Papelera",
+      "activityLog": "Registro de actividad",
       "users": "Usuarios",
       "invitations": "Invitaciones",
       "roles": "Roles",
@@ -902,7 +903,20 @@
         "label": "Retención (días)",
         "hint": "0 = no borrar automáticamente."
       },
-      "trashRetentionInvalid": "La retención debe ser un número entero entre 0 y {{max}}."
+      "trashRetentionInvalid": "La retención debe ser un número entero entre 0 y {{max}}.",
+      "activity": {
+        "title": "Registro de actividad"
+      },
+      "activityDesc": "Cuánto tiempo se conservan las entradas del registro de actividad. Las más antiguas se borran definitivamente.",
+      "activityRetention": {
+        "label": "Actividad (días)",
+        "hint": "Trabajo en contenidos, medios y ajustes. 0 = conservar para siempre; si no, al menos {{min}}."
+      },
+      "securityRetention": {
+        "label": "Eventos de seguridad (días)",
+        "hint": "Inicios de sesión, cuentas y permisos, incluidas la dirección IP y la ubicación. 0 = conservar para siempre; si no, al menos {{min}}."
+      },
+      "activityRetentionInvalid": "La conservación debe ser 0 o un número entero entre {{min}} y {{max}}."
     },
     "contentLanguages": {
       "title": "Idiomas del contenido",
