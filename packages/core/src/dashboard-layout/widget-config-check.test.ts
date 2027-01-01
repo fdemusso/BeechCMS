@@ -59,6 +59,19 @@ describe('checkWidgetConfig', () => {
     expect(issues).toMatchObject([{ code: 'missing_option', option: 'seedSlug' }])
   })
 
+  it('a target without a content type is refused, and named', () => {
+    const issues = check('core/stat', { statKey: 'total', target: 100 })
+
+    expect(issues).toMatchObject([{ code: 'missing_option', option: 'seedSlug' }])
+    expect(issues[0].message).toContain('target')
+  })
+
+  it.each(['core/pie-chart', 'core/percentage-bar'])('%s refuses an average as the size of a slice', (type) => {
+    const issues = check(type, { seedSlug: 'products', column: 'name', formula: { op: 'avg', column: 'price' } })
+
+    expect(issues).toMatchObject([{ code: 'invalid_value', option: 'formula.op', expected: 'one of: count, sum' }])
+  })
+
   it('an unknown field is refused with the close one suggested', () => {
     const issues = check('core/stat', { seedSlug: 'products', formula: { op: 'sum', column: 'prize' } })
 

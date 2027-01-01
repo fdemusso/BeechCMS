@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils"
 import { ChartLine as LineChart, ChartBar as BarChart3, Chart as AreaChart } from '@/components/icons'
 import { StatWidget } from "@/features/dashboard/components/widgets/stat-widget"
 import { TimeseriesChartWidget } from "@/features/dashboard/components/widgets/timeseries-chart-widget"
+import { PercentageBarWidget } from "@/features/dashboard/components/widgets/percentage-bar-widget"
 import { PieChartWidget } from "@/features/dashboard/components/widgets/pie-chart-widget"
 import { DataTableWidget } from "@/features/dashboard/components/widgets/data-table-widget"
 import { TextWidget } from "@/features/dashboard/components/widgets/text-widget"
@@ -260,6 +261,9 @@ export function WidgetLabPage() {
           <LabRow className="grid-cols-2">
             <LabCell label={"core/pie-chart · span w:4 h:2"} h={280}>
               <PieChartWidget config={{ seedSlug: firstSeedSlug, column: firstBranchAlias, donut: true, limit: 5 }} title="Pie Chart" />
+            </LabCell>
+            <LabCell label={"core/percentage-bar · span w:4 h:2"} h={280}>
+              <PercentageBarWidget config={{ seedSlug: firstSeedSlug, column: firstBranchAlias }} title="Percentage Bar" />
             </LabCell>
             <LabCell label={"core/data-table · span w:4 h:2"} h={280}>
               <DataTableWidget config={{ seedSlug: firstSeedSlug, pageSize: 5 }} />

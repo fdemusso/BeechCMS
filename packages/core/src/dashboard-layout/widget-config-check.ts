@@ -171,13 +171,16 @@ function columnUses(type: string, config: Record<string, unknown>): WidgetColumn
     add('formula.denominatorColumn', formula.denominatorColumn, 'number')
   }
   add('groupColumn', config.groupColumn, 'date')
-  if (type === 'core/pie-chart') add('column', config.column, 'group')
+  if (type === 'core/pie-chart' || type === 'core/percentage-bar') add('column', config.column, 'group')
   if (Array.isArray(config.columns)) {
     config.columns.forEach((alias, index) => add(`columns.${index}`, alias, 'display'))
   }
   add('orderByColumn', config.orderByColumn, 'sort')
   return uses
 }
+
+/** Options of the statistic that only work on a content type. A site-wide number ignores them. */
+const STAT_SEED_OPTIONS = ['formula', 'window', 'filters', 'trendStyle', 'lowerIsBetter', 'prefix', 'suffix', 'target']
 
 const ROLE_DESCRIPTIONS: Record<WidgetColumnRole, string> = {
   number: 'a number field',
@@ -263,14 +266,15 @@ export function checkWidgetConfig(widget: CheckedWidget, seeds: readonly Seed[] 
   const parsed = configSchema.safeParse(config)
   const issues = parsed.success ? [] : parsed.error.issues.flatMap((issue) => schemaIssues(checked, issue))
 
-  if (type === 'core/stat' && config.seedSlug === undefined && (config.formula !== undefined || config.window !== undefined || config.filters !== undefined)) {
+  const ignored = type === 'core/stat' && config.seedSlug === undefined ? STAT_SEED_OPTIONS.filter((option) => config[option] !== undefined) : []
+  if (ignored.length > 0) {
     issues.push(
       toIssue(checked, {
         code: 'missing_option',
         option: 'seedSlug',
         expected: 'the slug of a content type',
         value: undefined,
-        problem: "a content type is required: 'formula', 'window' and 'filters' would be ignored without it.",
+        problem: `a content type is required: without it these options would be ignored: ${ignored.join(', ')}.`,
       }),
     )
   }

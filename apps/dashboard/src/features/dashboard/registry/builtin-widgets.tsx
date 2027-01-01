@@ -13,6 +13,7 @@ import {
   emptyWidgetConfigSchema,
   mediaGalleryWidgetConfigSchema,
   pendingDraftsWidgetConfigSchema,
+  percentageBarWidgetConfigSchema,
   pieChartWidgetConfigSchema,
   publicationStatsWidgetConfigSchema,
   quickDraftWidgetConfigSchema,
@@ -28,6 +29,7 @@ import {
   type EmptyWidgetConfig,
   type MediaGalleryWidgetConfig,
   type PendingDraftsWidgetConfig,
+  type PercentageBarWidgetConfig,
   type PieChartWidgetConfig,
   type PublicationStatsWidgetConfig,
   type QuickDraftWidgetConfig,
@@ -50,6 +52,8 @@ import {
 } from "./builtin/timeseries-chart-adapters"
 
 import { PieChartAdapter, PieChartConfigPanel } from "./builtin/pie-chart-adapters"
+
+import { PercentageBarAdapter, PercentageBarConfigPanel } from "./builtin/percentage-bar-adapters"
 
 import { DataTableAdapter, DataTableConfigPanel } from "./builtin/data-table-adapters"
 
@@ -155,6 +159,22 @@ registerWidget<PieChartWidgetConfig>({
   component: PieChartAdapter,
   minColumnSpan: 4,
   ConfigPanel: PieChartConfigPanel,
+})
+
+// ---------------------------------------------------------------------------
+// core/percentage-bar
+// ---------------------------------------------------------------------------
+
+registerWidget<PercentageBarWidgetConfig>({
+  type: "core/percentage-bar",
+  labelKey: "dashboard.widgetRegistry.widgets.percentageBar.label",
+  icon: "Percent",
+  category: "charts",
+  configSchema: percentageBarWidgetConfigSchema,
+  defaultConfig: { seedSlug: "", column: "" },
+  component: PercentageBarAdapter,
+  minColumnSpan: 4,
+  ConfigPanel: PercentageBarConfigPanel,
 })
 
 // ---------------------------------------------------------------------------

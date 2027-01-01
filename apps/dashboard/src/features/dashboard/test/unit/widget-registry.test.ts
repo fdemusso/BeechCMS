@@ -30,13 +30,14 @@ registerWidget<GuardedConfig>({
   requires: { kind: "global-permission", permission: "manage_users" },
 })
 
-/** Expected `listWidgetDefinitions()` order for the 21 built-ins:
+/** Expected `listWidgetDefinitions()` order for the 22 built-ins:
  *  category asc (charts < content < stats < system), then labelKey asc. */
 const CORE_WIDGET_TYPES_IN_ORDER = [
   "core/area-chart",
   "core/bar-chart",
   "core/content-pulse",
   "core/line-chart",
+  "core/percentage-bar",
   "core/pie-chart",
   "core/activity-feed",
   "core/ai-insights",

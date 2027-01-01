@@ -146,6 +146,7 @@ describe('resolveCoreWidgetRequirement', () => {
       ['core/bar-chart', seedRead],
       ['core/area-chart', seedRead],
       ['core/pie-chart', seedRead],
+      ['core/percentage-bar', seedRead],
       ['core/data-table', seedRead],
       ['core/recent-content', seedRead],
       ['core/pending-drafts', seedRead],
