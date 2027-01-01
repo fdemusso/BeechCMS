@@ -58,6 +58,34 @@ describe('D1SchemaMutator', () => {
     })
   })
 
+  describe('getForeignKeys', () => {
+    it('reads only the content and junction tables that declare a reference, and marks a missing target', async () => {
+      const { db, allMock, prepareMock, batchMock } = makeMockDb()
+      allMock.mockResolvedValueOnce({
+        results: [
+          { name: 'content_posts', sql: 'CREATE TABLE content_posts (author TEXT REFERENCES content_gone(id))' },
+          { name: 'content_plain', sql: 'CREATE TABLE content_plain (id TEXT)' },
+          { name: 'users', sql: 'CREATE TABLE users (role TEXT REFERENCES roles(id))' },
+        ],
+      })
+      batchMock.mockResolvedValueOnce([{ results: [{ from: 'author', table: 'content_gone' }] }])
+
+      const keys = await new D1SchemaMutator(db).getForeignKeys()
+
+      expect(keys).toEqual([{ table: 'content_posts', column: 'author', referencedTable: 'content_gone', referencedTableExists: false }])
+      expect(prepareMock).toHaveBeenLastCalledWith('PRAGMA foreign_key_list(content_posts)')
+    })
+
+    it('returns no keys, and runs no batch, when no table declares a reference', async () => {
+      const { db, batchMock } = makeMockDb()
+
+      const keys = await new D1SchemaMutator(db).getForeignKeys()
+
+      expect(keys).toEqual([])
+      expect(batchMock).not.toHaveBeenCalled()
+    })
+  })
+
   describe('execDdl', () => {
     it('returns early if statements are empty', async () => {
       const { db, batchMock } = makeMockDb()

@@ -9,9 +9,11 @@ import {
   type IClock,
   type IIdGenerator,
   type IMediaUsageRepository,
+  type ISchemaMutator,
   type ISeedMediaPurgeRepository,
 } from '@beechcms/core'
 import { readSeedTables } from '../../shared/seeds/read-seed-state'
+import { planReferenceTeardown } from '../../shared/seeds/relation-storage'
 import { withoutReferencedMedia } from '../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils'
 
@@ -24,6 +26,7 @@ export interface SeedMediaPurgeDependencies {
   repository: ISeedMediaPurgeRepository
   bucket: BeechBucket
   clock: IClock
+  schemaMutator: ISchemaMutator
   idGenerator: IIdGenerator
   /** Keeps staged files that anything else still references. */
   mediaUsageRepository: Pick<IMediaUsageRepository, 'scan'>
@@ -31,7 +34,7 @@ export interface SeedMediaPurgeDependencies {
 
 /** Runs one bounded step; the persisted job survives transport failures and retries. */
 export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDependencies): Promise<boolean> {
-  const { repository, bucket, clock, idGenerator, mediaUsageRepository } = deps
+  const { repository, bucket, clock, idGenerator, mediaUsageRepository, schemaMutator } = deps
   const token = idGenerator.uuid()
   const job = await repository.claim(id, token, clock.nowSeconds(), LEASE_SECONDS)
   if (!job) return false
@@ -77,7 +80,8 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
       await repository.moveToDrafts(id, token, clock.nowSeconds())
     } else {
       try {
-        await repository.dropAndStartPurge(id, token, generateDropTable(job.definition, { tables }), clock.nowSeconds())
+        const teardown = await planReferenceTeardown(schemaMutator, job.slug)
+        await repository.dropAndStartPurge(id, token, [...teardown, ...generateDropTable(job.definition, { tables })], clock.nowSeconds())
       } catch (error) {
         // D1 rolls the DROP batch back; restore the seed's prior status while all content and media still exist.
         await repository.abortDrop(id, token, clock.nowSeconds())

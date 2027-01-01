@@ -20,6 +20,8 @@
 - **Aliases the database cannot hold** (#1216): an alias that differs from a system column or another field only in case, `rowid`, and the names used by drafts, search and encrypted fields are refused with a message, also in a rename. The save ended in a database error. See [Names that collide](/build/schema-modeling#names-that-collide).
 - **Media usage** (#1215): the media library no longer fails to load its usage when a content type is called like the drafts table of another one.
 - `beech schema diff` accepts any index on a relation column, whatever its name (#1213).
+- **Deleting a content type with relations** (#1214): a type whose `RESTRICT` relation to itself links its entries can be deleted permanently. Junction tables and columns left by removed relations are deleted with the type they point at, and no longer block writes on other types. The Worker removes the ones that an earlier deletion left pointing at a missing type; their links were already gone.
+- **Orphan relations** (#1214): the junction table of a removed multi-relation is listed with the orphan columns, and can be dropped from the Danger zone.
 - **Approving an agent's request** (#1197): the approval is refused when the entry or its draft changed after the agent asked, and nothing is written. It overwrote the later edit. A request keeps its `If-Match` and `If-None-Match` headers, so an approved reset of the dashboard layout now runs.
 - **Publishing a draft** (#1197): a save that lands while the draft is being published answers `409 draft-save-conflict` instead of being lost. `POST .../draft/publish` and `DELETE ...?purge=true` accept `If-Match`.
 - **Disconnected apps** (#1199): disconnecting an app expires the requests it left waiting. They could still be approved for up to 10 minutes.
@@ -37,6 +39,8 @@ Apply migration `0063`. It expires the agent requests that are waiting for an ap
 - In `@beechcms/core`, `planFtsRebuild()`, `generateDropFts()` and `generateDropTable()` need the state of the database as second argument, and `SeedPhysicalState` has a new `foreignTables`. `seedTables()` replaces `seedTableNames()`, and `generateStaleIndexDrops()` replaces `generateFreeIndexNames()` and `generateDropCiphertextIndexes()` (#1213, #1215).
 - `ContentRepository` has two new methods, `getEntryVersion()` and `getPublishVersion()`, and `IAgentIntentRepository` has `expirePendingForClient()` and `deleteExpiredBefore()`. A custom implementation must add them. `AgentIntentRecord` and `NewAgentIntentInput` carry `ifMatch` and `ifNoneMatch` (#1197, #1199).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
+- `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
+- `ISchemaMutator` requires `getForeignKeys()` (#1214).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
 
 ## 0.13.3 — unreleased
