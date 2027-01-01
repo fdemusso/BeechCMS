@@ -383,6 +383,14 @@ export class StaticContentRepository implements ContentRepository {
     return this.drafts.get(seed.slug)?.has(entryId) ?? false
   }
 
+  async getEntryVersion(seed: Seed, id: string): Promise<number | null> {
+    return this.getTable(seed.slug).find((entry) => entry.id === id)?.updated_at ?? null
+  }
+
+  async getPublishVersion(seed: Seed, entryId: string): Promise<number | null> {
+    return (await this.getVersionedDraft(seed, entryId))?.updatedAt ?? this.getEntryVersion(seed, entryId)
+  }
+
   async publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void> {
     if (!seed.allowDrafts) return
     const draftMap = this.drafts.get(seed.slug)!

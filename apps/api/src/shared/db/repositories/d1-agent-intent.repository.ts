@@ -21,6 +21,8 @@ type AgentIntentRow = {
   method: string
   path: string
   body: string | null
+  if_match: string | null
+  if_none_match: string | null
   body_hash: string
   risk: string
   summary: string
@@ -52,6 +54,8 @@ function rowToRecord(row: AgentIntentRow): AgentIntentRecord {
     method: narrow(METHODS, row.method, 'method'),
     path: row.path,
     body: row.body,
+    ifMatch: row.if_match,
+    ifNoneMatch: row.if_none_match,
     bodyHash: row.body_hash,
     risk: narrow(RISKS, row.risk, 'risk'),
     summary: row.summary,
@@ -82,12 +86,12 @@ export class D1AgentIntentRepository implements IAgentIntentRepository {
     await this.db
       .prepare(
         `INSERT INTO agent_intents
-           (id, user_id, client_id, operation_id, method, path, body, body_hash, risk, summary, status, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+           (id, user_id, client_id, operation_id, method, path, body, if_match, if_none_match, body_hash, risk, summary, status, created_at, expires_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
       )
       .bind(
         id, input.userId, input.clientId, input.operationId, input.method, input.path,
-        input.body, input.bodyHash, input.risk, input.summary, input.createdAt, input.expiresAt,
+        input.body, input.ifMatch, input.ifNoneMatch, input.bodyHash, input.risk, input.summary, input.createdAt, input.expiresAt,
       )
       .run()
     return id
@@ -134,6 +138,29 @@ export class D1AgentIntentRepository implements IAgentIntentRepository {
       .bind(now, intentId, userId, now)
       .run()
     return result.meta.changes === 1
+  }
+
+  async expirePendingForClient(clientId: string, userId: string, now: number): Promise<number> {
+    const result = await this.db
+      .prepare(
+        `UPDATE agent_intents SET status = 'expired', decided_at = ?
+         WHERE client_id = ? AND user_id = ? AND status = 'pending'`
+      )
+      .bind(now, clientId, userId)
+      .run()
+    return result.meta.changes
+  }
+
+  async deleteExpiredBefore(expiredBefore: number, limit: number): Promise<number> {
+    const result = await this.db
+      .prepare(
+        `DELETE FROM agent_intents WHERE id IN (
+           SELECT id FROM agent_intents WHERE expires_at < ? ORDER BY expires_at LIMIT ?
+         )`
+      )
+      .bind(expiredBefore, limit)
+      .run()
+    return result.meta.changes
   }
 
   async recordResult(

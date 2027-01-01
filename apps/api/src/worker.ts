@@ -24,6 +24,7 @@ import { privacyRepairQueueJob, resumePrivacyRepairs } from './features/seeds/pr
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
+import { isAgentIntentPruneTick, pruneAgentIntents } from './features/agent-intents/jobs/agent-intent-prune'
 import { isNotificationPruneTick, pruneReadNotifications } from './features/notifications/jobs/notification-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
@@ -202,6 +203,14 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         ctx.waitUntil(
           pruneReadNotifications(env.DB, SystemClock).catch((error) => {
             console.error('[notifications] prune failed; next prune tick retries', error)
+          }),
+        )
+      }
+
+      if (isAgentIntentPruneTick(scheduledTime)) {
+        ctx.waitUntil(
+          pruneAgentIntents(env.DB, SystemClock).catch((error) => {
+            console.error('[agent-intents] prune failed; next prune tick retries', error)
           }),
         )
       }

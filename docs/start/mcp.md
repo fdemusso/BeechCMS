@@ -56,7 +56,7 @@ On the first tool call your browser opens. Sign in if asked, review the permissi
 
 ## Approve risky actions
 
-A destructive action does not run when the assistant asks for it. It waits until you approve it, either in the dialog your client shows or in **Settings**, **Connected apps**, **Pending agent actions**. A pending request expires after 10 minutes. In production, publishing also needs approval.
+A destructive action does not run when the assistant asks for it. It waits until you approve it, either in the dialog your client shows or in **Settings**, **Connected apps**, **Pending agent actions**. A pending request expires after 10 minutes. It does not run if someone changed the entry after the assistant asked. In production, publishing also needs approval.
 
 ## Connect to a deployed project
 

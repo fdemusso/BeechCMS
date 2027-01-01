@@ -132,7 +132,7 @@ JSON body: the authorize parameters plus `approved`. Response `200`: `{ "redirec
 
 `DELETE /oauth/consents/:clientId`
 
-Response `200`: `{ "revoked": true, "tokensRevoked": 2 }`. An app you never authorized answers `404 not_found`.
+Response `200`: `{ "revoked": true, "tokensRevoked": 2 }`. The app's pending [agent intents](/reference/mcp-server#approval-lifecycle-beech-confirm) expire. An app you never authorized answers `404 not_found`.
 
 ## Scopes
 

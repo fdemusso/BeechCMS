@@ -403,6 +403,28 @@ Returns null if no draft exists.
 
 ***
 
+### getEntryVersion()
+
+> **getEntryVersion**(`seed`, `id`): `Promise`&lt;`number` \| `null`&gt;
+
+`updated_at` of an entry, in the Trash or not. Null when it does not exist.
+
+#### Parameters
+
+##### seed
+
+[`Seed`](Seed.md)
+
+##### id
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`number` \| `null`&gt;
+
+***
+
 ### getFacets()
 
 > **getFacets**(`seed`): `Promise`&lt;\{ `statuses`: `Record`&lt;`string`, `number`&gt;; `tagsByColumn`: `Record`&lt;`string`, `string`[]&gt;; \}&gt;
@@ -418,6 +440,29 @@ Computes facets (status counts and distinct tags) for a content type.
 #### Returns
 
 `Promise`&lt;\{ `statuses`: `Record`&lt;`string`, `number`&gt;; `tagsByColumn`: `Record`&lt;`string`, `string`[]&gt;; \}&gt;
+
+***
+
+### getPublishVersion()
+
+> **getPublishVersion**(`seed`, `entryId`): `Promise`&lt;`number` \| `null`&gt;
+
+The version `publishDraft` checks: `updated_at` of the pending draft, else of the entry. Starting a draft always
+changes it. Null when the entry does not exist.
+
+#### Parameters
+
+##### seed
+
+[`Seed`](Seed.md)
+
+##### entryId
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`number` \| `null`&gt;
 
 ***
 
@@ -542,6 +587,14 @@ Must call `options.check` with the values it is about to publish, before writing
 
 `Promise`&lt;`void`&gt;
 
+#### Throws
+
+DraftSaveConflictError if the draft was saved, started or discarded since it was read.
+
+#### Throws
+
+EntryConflictError if the entry itself is the draft and was written since it was read.
+
 ***
 
 ### purge()
@@ -575,6 +628,10 @@ repository beyond the ledger port).
 #### Throws
 
 EntryNotFoundError if no row matching the `PurgeOptions.trashed` mode with `id` exists.
+
+#### Throws
+
+EntryConflictError if `options.ifMatch` is set and is not the entry's `updated_at`.
 
 #### Throws
 

@@ -6,6 +6,7 @@
 import type { ExecutionContext } from 'hono'
 import { sha256hex, type OAuthScope } from '@beechcms/core'
 import type { Env } from '../../types'
+import type { IntentPreconditions } from './preconditions'
 
 /** Module-private key: a value stored under it in the request env cannot be set or read from HTTP. */
 const REPLAY_KEY = Symbol('beechcms.intentReplay')
@@ -48,13 +49,19 @@ export function readIntentReplay(env: Env): IntentReplay | null {
 }
 
 /**
- * Hex SHA-256 of `${method}\n${pathWithQuery}\n${body ?? ''}` (method upper-cased).
+ * Hex SHA-256 of the method (upper-cased), path, `If-Match`, `If-None-Match` and body, one per line.
  * Same input → same hash; binds an intent to exactly what was asked.
  *
  * @param method - HTTP method, any case.
  * @param pathWithQuery - Pathname plus query string as received.
  * @param body - Raw body text, or `null` when absent.
+ * @param preconditions - The conditional headers of the request.
  */
-export function intentPayloadHash(method: string, pathWithQuery: string, body: string | null): Promise<string> {
-  return sha256hex(`${method.toUpperCase()}\n${pathWithQuery}\n${body ?? ''}`)
+export function intentPayloadHash(
+  method: string,
+  pathWithQuery: string,
+  body: string | null,
+  { ifMatch, ifNoneMatch }: IntentPreconditions,
+): Promise<string> {
+  return sha256hex([method.toUpperCase(), pathWithQuery, ifMatch ?? '', ifNoneMatch ?? '', body ?? ''].join('\n'))
 }

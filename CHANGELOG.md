@@ -20,6 +20,14 @@
 - **Aliases the database cannot hold** (#1216): an alias that differs from a system column or another field only in case, `rowid`, and the names used by drafts, search and encrypted fields are refused with a message, also in a rename. The save ended in a database error. See [Names that collide](/build/schema-modeling#names-that-collide).
 - **Media usage** (#1215): the media library no longer fails to load its usage when a content type is called like the drafts table of another one.
 - `beech schema diff` accepts any index on a relation column, whatever its name (#1213).
+- **Approving an agent's request** (#1197): the approval is refused when the entry or its draft changed after the agent asked, and nothing is written. It overwrote the later edit. A request keeps its `If-Match` and `If-None-Match` headers, so an approved reset of the dashboard layout now runs.
+- **Publishing a draft** (#1197): a save that lands while the draft is being published answers `409 draft-save-conflict` instead of being lost. `POST .../draft/publish` and `DELETE ...?purge=true` accept `If-Match`.
+- **Disconnected apps** (#1199): disconnecting an app expires the requests it left waiting. They could still be approved for up to 10 minutes.
+- **Old agent requests** (#1199): requests are deleted 30 days after they expire, with their body and result. They were kept until the user was deleted.
+
+### After you update
+
+Apply migration `0063`. It expires the agent requests that are waiting for an approval, because they were stored without a version. Ask the agent to repeat them.
 
 ### Breaking changes
 
@@ -27,6 +35,7 @@
 - A content type that already holds a colliding name keeps working, but the next save answers `422` until you rename or remove one of the two (#1215, #1216).
 - The indexes of a content type are named `idx_{slug}:{column}`, and the one on slugs is `uq_{slug}:slug`. Saving a content type replaces the old ones. Change any SQL of yours that names them (#1213).
 - In `@beechcms/core`, `planFtsRebuild()`, `generateDropFts()` and `generateDropTable()` need the state of the database as second argument, and `SeedPhysicalState` has a new `foreignTables`. `seedTables()` replaces `seedTableNames()`, and `generateStaleIndexDrops()` replaces `generateFreeIndexNames()` and `generateDropCiphertextIndexes()` (#1213, #1215).
+- `ContentRepository` has two new methods, `getEntryVersion()` and `getPublishVersion()`, and `IAgentIntentRepository` has `expirePendingForClient()` and `deleteExpiredBefore()`. A custom implementation must add them. `AgentIntentRecord` and `NewAgentIntentInput` carry `ifMatch` and `ifNoneMatch` (#1197, #1199).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
 
