@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig } from 'vitepress'
 import { writeLlmsFiles } from './llms'
 
@@ -9,10 +10,31 @@ import { writeLlmsFiles } from './llms'
 export const DOCS_BASE_URL = process.env.DOCS_BASE_URL || 'https://docs.beechcms.com/'
 export const DOCS_BASE_PATH = process.env.DOCS_BASE_PATH || '/'
 
+/** Date of the commit that is being built. */
+const commitDate = () => execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf-8' }).trim()
+
 export default defineConfig({
   title: "BeechCMS",
   base: DOCS_BASE_PATH,
-  sitemap: { hostname: DOCS_BASE_URL },
+  // Dates come from Git: a build needs the full history (`fetch-depth: 0` in the workflows).
+  lastUpdated: true,
+  sitemap: {
+    hostname: DOCS_BASE_URL,
+    // The build regenerates docs/api, so a page can exist before it is committed. Its source is the commit being built.
+    transformItems: (items) => {
+      const fallback = items.some((item) => !item.lastmod) ? commitDate() : undefined
+      return items.map((item) => ({ ...item, lastmod: item.lastmod ?? fallback }))
+    },
+  },
+  transformPageData: (pageData) => {
+    // No commit, no date: the theme cannot format NaN.
+    if (Number.isNaN(pageData.lastUpdated)) pageData.lastUpdated = undefined
+    const packageName = pageData.relativePath.match(/^api\/(@beechcms\/[\w-]+)\/[\w-]+\//)?.[1]
+    if (packageName) {
+      const symbol = pageData.title.replaceAll('~', '').replace(/(<|&lt;).*$/, '')
+      pageData.description = `${symbol}. Signature and description from the source of ${packageName}.`
+    }
+  },
   description: "Documentation of BeechCMS, a headless CMS for Cloudflare Workers, D1 and R2",
   lang: 'en-US',
   srcExclude: ['Sprints/**', 'personal/**', 'examples/**', 'ci/**'],
