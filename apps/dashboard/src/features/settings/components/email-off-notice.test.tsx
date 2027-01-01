@@ -16,12 +16,12 @@ describe("EmailOffNotice", () => {
     settings.data = undefined
   })
 
-  it("on a site without email says what is missing and links to the guide", () => {
+  it("on a site without email says what it was given and links to the guide", () => {
     settings.data = { features: { email: false } }
 
-    render(<EmailOffNotice />)
+    render(<EmailOffNotice title="Emails are off" description="Nothing arrives." />)
 
-    expect(screen.getByRole("note")).toHaveTextContent("This site cannot send email")
+    expect(screen.getByRole("note")).toHaveTextContent("Emails are offNothing arrives.")
     expect(screen.getByRole("link", { name: "How to configure email" })).toHaveAttribute(
       "href",
       "https://docs.beechcms.com/build/configure-email",
@@ -34,7 +34,7 @@ describe("EmailOffNotice", () => {
   ])("shows nothing when %s", (_cause, data) => {
     settings.data = data
 
-    const { container } = render(<EmailOffNotice />)
+    const { container } = render(<EmailOffNotice title="Emails are off" description="Nothing arrives." />)
 
     expect(container).toBeEmptyDOMElement()
   })

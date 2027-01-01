@@ -28,7 +28,16 @@ export interface StrongReauthPayload {
 export interface UpdateProfilePayload {
   name?: string
   surname?: string
-  email?: string
+}
+
+/** A new address waiting for its link to be used. `expiresAt` is in epoch seconds. */
+export interface PendingEmailChange {
+  newEmail: string
+  expiresAt: number
+}
+
+export interface RequestEmailChangePayload {
+  newEmail: string
   currentPassword?: string
   mfaCode?: string
 }

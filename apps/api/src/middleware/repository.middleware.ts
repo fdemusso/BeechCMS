@@ -11,6 +11,7 @@ import { D1SystemStatsRepository } from '../shared/db/repositories/system-stats.
 import { D1UserRepository } from '../shared/db/repositories/d1-user.repository'
 import { D1SessionRepository } from '../shared/db/repositories/d1-session.repository'
 import { D1PasswordResetTokenRepository } from '../shared/db/repositories/d1-password-reset-token.repository'
+import { D1EmailChangeRepository } from '../shared/db/repositories/d1-email-change.repository'
 import { D1ActivityLogRepository } from '../shared/db/repositories/d1-activity-log.repository'
 import { D1NotificationRepository } from '../shared/db/repositories/d1-notification.repository'
 import { D1WidgetRepository } from '../shared/db/repositories/d1-widget.repository'
@@ -48,7 +49,7 @@ import { D1AgentIntentRepository } from '../shared/db/repositories/d1-agent-inte
 import { D1MfaEnrolmentRepository } from '../shared/db/repositories/d1-mfa-enrolment.repository'
 import { D1PasswordAttemptRepository } from '../shared/db/repositories/d1-password-attempt.repository'
 import { SystemClock, SystemIdGenerator, PermissionRoleGuard, MfaService, WebCryptoTotpProvider, createMfaSecretCipher, MFA_DEFAULT_ISSUER, PasswordAttemptGuard } from '@beechcms/core'
-import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, IPrivacyRepairRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket, IMediaReferenceRepository, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
+import type { ContentRepository, IdempotencyRepository, MediaRepository, SystemStatsRepository, IUserRepository, ISessionRepository, IPasswordResetTokenRepository, IEmailChangeRepository, IActivityLogRepository, INotificationRepository, IWidgetRepository, ISearchRepository, IAnalyticsRepository, IClock, IIdGenerator, IAutomationRunner, IAutomationRepository, IScheduler, ISiteSettingsRepository, IDemoDataRepository, ISeedLayoutRepository, ISeedRepository, ISeedMediaPurgeRepository, IPrivacyRepairRepository, ISchemaMutator, IDashboardLayoutRepository, BeechHooks, ITimeTrapTokenRepository, IPrivacyService, IMfaService, IPasswordAttemptGuard, IOAuthClientRepository, IOAuthAuthorizationCodeRepository, IOAuthTokenRepository, IOAuthConsentRepository, IRoleGuard, IRoleRepository, IRoleAssignmentRepository, IInvitationRepository, IAgentIntentRepository, IDeletionLedger, IContentViewRepository, IEntryTemplateRepository, IBackrefRepository, IContentRevisionRepository, BeechBucket, IMediaReferenceRepository, IMediaPurgeQueue, IMediaCachePurger, IMediaUsageRepository, IMediaLibraryRepository } from '@beechcms/core'
 import { NoOpScheduler } from '@beechcms/core'
 import { createDeliveryMediaGrantor, mediaOriginsOf } from '../shared/services/media/delivery-media-grants'
 import { AutomationRunner } from '../features/automations/engine/automation-runner'
@@ -66,6 +67,7 @@ interface RepositoryOverrides {
   userRepository?: IUserRepository
   sessionRepository?: ISessionRepository
   passwordResetTokenRepository?: IPasswordResetTokenRepository
+  emailChangeRepository?: IEmailChangeRepository
   activityLogRepository?: IActivityLogRepository
   notificationRepository?: INotificationRepository
   widgetRepository?: IWidgetRepository
@@ -160,6 +162,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('userRepository', overrides?.userRepository ?? new D1UserRepository(database))
     context.set('sessionRepository', overrides?.sessionRepository ?? new D1SessionRepository(database, resolvedClock))
     context.set('passwordResetTokenRepository', overrides?.passwordResetTokenRepository ?? new D1PasswordResetTokenRepository(database, resolvedIdGenerator))
+    context.set('emailChangeRepository', overrides?.emailChangeRepository ?? new D1EmailChangeRepository(database))
     context.set('activityLogRepository', overrides?.activityLogRepository ?? new D1ActivityLogRepository(database))
     context.set('notificationRepository', overrides?.notificationRepository ?? new D1NotificationRepository(database, resolvedClock, resolvedIdGenerator))
     context.set('widgetRepository', overrides?.widgetRepository ?? new D1WidgetRepository(database))

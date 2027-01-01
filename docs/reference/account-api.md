@@ -1,6 +1,6 @@
 ---
 title: Account and settings API
-description: Routes under /api/settings for the signed-in user's profile, password, sessions and preferences, and for the site settings.
+description: Routes under /api/settings for the signed-in user's profile, email, password, sessions and preferences, and for the site settings.
 type: reference
 ---
 
@@ -94,28 +94,16 @@ Changing the company name without `siteTitle` also sets the site title. Removing
 `PUT /api/settings/profile`
 
 ```json
-{ "email": "ada@example.com", "name": "Ada", "surname": "Lovelace" }
+{ "name": "Ada", "surname": "Lovelace" }
 ```
 
-All keys are optional. Names have at most 100 characters.
-
-A new `email` needs a Dashboard session. Outside the [confirmation window](/reference/auth-endpoints#account-security-api-settings), also send `currentPassword`, and `mfaCode` if two-factor authentication is active:
-
-```json
-{ "email": "ada@example.com", "currentPassword": "a-long-password" }
-```
+Both keys are optional. Names have at most 100 characters. An `email` key is refused: the email has [its own routes](#email).
 
 | Status | Body | When |
 | --- | --- | --- |
 | `200` | `{ "success": true }` | Saved |
 | `400` | `error: "No fields to update"` | Empty body |
-| `400` | `type: "bad-request"` | Invalid email or name too long |
-| `403` | `type: "reauth-required"` | New email without `currentPassword` and without an open window |
-| `403` | `type: "invalid-credentials"` or `"mfa-code-required"` | Wrong password or code, or missing code |
-| `403` | `type: "session-required"` | New email, and the token carries no session |
-| `409` | `type: "conflict"` | The email is in use |
-| `429` | `type: "rate-limited"` | Too many attempts |
-| `503` | `type: "mfa-unavailable"` | The two-factor secret cannot be read |
+| `400` | `type: "bad-request"` | Name too long, or an `email` key |
 
 ### Set the avatar
 
@@ -128,6 +116,56 @@ Body `{ "avatarUrl": "..." }`, or `null` to remove it. Response `200`: `{ "succe
 `PUT /api/settings/language`
 
 Body `{ "language": "it" }`: `en`, `it`, `es`, `de` or `fr`. It is the language of the [security notices](/features/email-module#security-notices) sent to the account. Response `200`: `{ "language": "it" }`. Any other value answers `400`.
+
+## Email
+
+The account keeps its email until the link sent to the new one is used. These routes need a Dashboard session.
+
+### Request a new email
+
+`POST /api/settings/email-change`
+
+Outside the [confirmation window](/reference/auth-endpoints#account-security-api-settings), also send `currentPassword`, and `mfaCode` if two-factor authentication is active:
+
+```json
+{ "newEmail": "ada@example.com", "currentPassword": "a-long-password" }
+```
+
+Emails a link to `<APP_URL>/admin/confirm-email?token=…` to the new address, and a [security notice](/features/email-module#security-notices) to the current one. The link lasts one hour. A new request replaces the one before. Changing or resetting the password drops it.
+
+Response `200`, with `expiresAt` in Unix seconds:
+
+```json
+{ "pending": { "newEmail": "ada@example.com", "expiresAt": 1798830000 } }
+```
+
+The response is the same when the address belongs to another account. No link is sent then.
+
+| Status | Body | When |
+| --- | --- | --- |
+| `400` | `{ "error": "..." }` | Missing or invalid `newEmail` |
+| `400` | `type: "email-unchanged"` | It is already the email of the account |
+| `403` | `type: "reauth-required"` | No `currentPassword` and no open window |
+| `403` | `type: "invalid-credentials"` or `"mfa-code-required"` | Wrong password or code, or missing code |
+| `403` | `type: "session-required"` | The token carries no session |
+| `429` | `type: "rate-limited"` | Too many attempts or requests, with `Retry-After` |
+| `503` | `type: "email-not-configured"` | No email provider is configured |
+| `503` | `type: "mfa-unavailable"` | The two-factor secret cannot be read |
+
+### Confirm the new email
+
+`POST /api/settings/email-change/confirm`
+
+Body `{ "token": "..." }`, sent from a session of the account that made the request. The change signs out every other session, cancels the pending password reset links and emails a security notice to the old address. Response `200`: `{ "email": "ada@example.com" }`.
+
+`400` `email-change-invalid` covers a token that is unknown, expired, already used or of another account, and an address that another account took in the meantime.
+
+### Read or cancel the request
+
+| Route | Response `200` |
+| --- | --- |
+| `GET /api/settings/email-change` | `{ "pending": { "newEmail", "expiresAt" } }`, or `{ "pending": null }` |
+| `DELETE /api/settings/email-change` | `{ "success": true }`, also when there is no request |
 
 ## Password
 

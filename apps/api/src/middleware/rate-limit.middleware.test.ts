@@ -68,6 +68,7 @@ describe('buildDefaultRegistry', () => {
     'mfaVerifyAccount',
     'reauth',
     'reauthAccount',
+    'emailChangeAccount',
   ]
 
   it('provides a limiter for every configured name', () => {

@@ -17,6 +17,7 @@ const SETTINGS_QUERY_KEYS = {
   notifications: () => [...SETTINGS_QUERY_KEYS.all, 'notifications'] as const,
   general: () => GENERAL_SETTINGS_QUERY_KEY,
   mfa: () => [...SETTINGS_QUERY_KEYS.all, 'mfa'] as const,
+  emailChange: () => [...SETTINGS_QUERY_KEYS.all, 'email-change'] as const,
 }
 
 export function useGeneralSettings() {
@@ -55,11 +56,50 @@ export function useChangePassword() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: settingsApi.changePassword,
-    // Changing the password signs the other sessions out and writes an event.
+    // Changing the password signs the other sessions out, cancels a pending email change and writes an event.
     onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.emailChange() }),
       qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.sessions() }),
       qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.activity() }),
     ]),
+  })
+}
+
+/** The new address waiting for confirmation, or null. Never from a stale cache: its link may have been used elsewhere. */
+export function usePendingEmailChange() {
+  return useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.emailChange(),
+    queryFn: settingsApi.getPendingEmailChange,
+    staleTime: 0,
+  })
+}
+
+/** A request and its cancellation both change what is pending and write an event. */
+function useInvalidateAfterEmailChange() {
+  const qc = useQueryClient()
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.emailChange() }),
+      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.activity() }),
+    ])
+}
+
+export function useRequestEmailChange() {
+  const invalidate = useInvalidateAfterEmailChange()
+  return useMutation({ mutationFn: settingsApi.requestEmailChange, onSuccess: invalidate })
+}
+
+export function useCancelEmailChange() {
+  const invalidate = useInvalidateAfterEmailChange()
+  return useMutation({ mutationFn: settingsApi.cancelEmailChange, onSuccess: invalidate })
+}
+
+/** The profile, the sessions, the activity and the pending request all change. */
+export function useConfirmEmailChange() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: settingsApi.confirmEmailChange,
+    onSuccess: () => qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.all }),
   })
 }
 

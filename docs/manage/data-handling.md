@@ -20,6 +20,7 @@ You need an administrator account. The steps that run `wrangler` also need acces
 | R2 and `media_objects` | Files, their names and uploader | Until deleted |
 | R2 `_deletion-ledger/` | Id and slug of erased entries, who erased them | Always |
 | `users`, `user_role_assignments` | Staff email, name, avatar, password hash, roles | Accounts are never deleted |
+| `email_change_requests` | The new email an account asked for, with the hash of its link (1 hour) | One row per account, until the change is confirmed or cancelled or the password changes |
 | `refresh_tokens`, `password_reset_tokens` | Token hashes of sessions (7 days) and resets (30 minutes) | Rows stay after expiry |
 | `invitations`, `user_mfa`, `oauth_*` | Invited addresses, two-factor secrets, connected apps | Until revoked, turned off or deleted |
 | `activity_logs` | Staff actions, with IP address, country, city and browser on sign-in and account events | Always, unless you set [retention](#set-retention) |
@@ -81,11 +82,12 @@ The activity log is kept forever until you give it a period in **Settings** → 
 
 The Worker erases older entries once an hour, up to 500 of each kind per run, so a large log takes a while to shrink. The Drafts list shows no last editor for a draft once the log entries about it are erased.
 
-Nothing prunes sessions and password reset tokens. Run the statements you need on a schedule of your own:
+Nothing prunes sessions, password reset tokens and unconfirmed email changes. Run the statements you need on a schedule of your own:
 
 ```sql
 DELETE FROM refresh_tokens WHERE expires_at < unixepoch();
 DELETE FROM password_reset_tokens WHERE expires_at < unixepoch();
+DELETE FROM email_change_requests WHERE expires_at < unixepoch();
 ```
 
 Save them as `retention.sql`, change the periods to yours, then run:
