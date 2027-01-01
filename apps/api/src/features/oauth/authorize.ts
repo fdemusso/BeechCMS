@@ -7,16 +7,17 @@ import { logActivity } from '../../shared/services/activity-log/log-activity'
 import type { Context } from 'hono'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
 import type { ZodQueryInput } from '../../shared/utils/zod-query'
-import { sha256hex, type OAuthScope } from '@beechcms/core'
+import { sha256hex, type OAuthClientRecord, type OAuthScope } from '@beechcms/core'
 import type { AppEnv, Env, Variables } from '../../types'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { AUTHORIZATION_CODE_TTL_SECONDS, CONSENT_SCREEN_PATH, OAUTH_ERRORS } from './constants'
+import { AUTHORIZATION_CODE_TTL_SECONDS, CONSENT_SCREEN_PATH, OAUTH_ERRORS, type OAuthErrorCode } from './constants'
 import {
   buildErrorRedirect,
   buildSuccessRedirect,
   readAuthorizationRequestFromQuery,
   validateAuthorizationRequest,
+  type RawAuthorizationRequest,
   type ValidAuthorizationRequest,
 } from './authorization-request'
 import type { authorizationRequestQuerySchema, ConsentDecisionBody, consentDecisionBodySchema } from './oauth.schema'
@@ -46,18 +47,44 @@ interface AuthorizationRequestMetadata {
   state: string
 }
 
+/** Outcome of the checks every authorization endpoint runs before doing anything else. */
+type AuthorizationRequestResolution =
+  | { ok: true; client: OAuthClientRecord; request: ValidAuthorizationRequest }
+  /** The client or its redirect target is not trusted: answer 400, never redirect. */
+  | { ok: false; kind: 'fatal'; problem: { error: OAuthErrorCode; error_description: string } }
+  /** The redirect target is trusted: `redirectTo` carries the error back to the client. */
+  | { ok: false; kind: 'redirectable'; redirectTo: string }
+
 /**
  * Resolves the active client and validates raw request parameters against it.
  *
+ * The three authorization endpoints share these checks and differ only in how they deliver a
+ * redirectable error, so that is the one decision left to the caller.
+ *
  * @param context - The Hono request context providing repository access.
  * @param raw - The raw authorization parameters parsed from query or body.
- * @returns An object containing the resolved client and validation result, or nulls if client is unknown/disabled.
+ * @returns The resolved client with its valid request, or the error to answer with.
  */
-async function resolveAndValidate(context: OAuthContext, raw: ReturnType<typeof readAuthorizationRequestFromQuery>) {
-  if (!raw.clientId) return { client: null, validation: null }
+async function resolveAuthorizationRequest(
+  context: OAuthContext,
+  raw: RawAuthorizationRequest,
+): Promise<AuthorizationRequestResolution> {
+  const fatal = (error: OAuthErrorCode, description: string): AuthorizationRequestResolution =>
+    ({ ok: false, kind: 'fatal', problem: { error, error_description: description } })
+
+  if (!raw.clientId) return fatal(OAUTH_ERRORS.INVALID_CLIENT, 'client_id is required')
+
   const client = await context.get('oauthClientRepository').findActiveById(raw.clientId)
-  if (!client) return { client: null, validation: null }
-  return { client, validation: validateAuthorizationRequest(raw, client) }
+  if (!client) return fatal(OAUTH_ERRORS.INVALID_CLIENT, 'unknown or disabled client')
+
+  const validation = validateAuthorizationRequest(raw, client)
+  if (validation.ok) return { ok: true, client, request: validation.request }
+  if (validation.kind === 'fatal') return fatal(validation.error, validation.description)
+  return {
+    ok: false,
+    kind: 'redirectable',
+    redirectTo: buildErrorRedirect(validation.redirectUri, validation.error, validation.description, validation.state),
+  }
 }
 
 /** Origin of a configured URL, or undefined when it is unset or not a valid URL. */
@@ -88,21 +115,9 @@ export async function authorizeHandler(context: OAuthContext): Promise<Response>
   const url = new URL(context.req.url)
   const raw = readAuthorizationRequestFromQuery(url.searchParams)
 
-  if (!raw.clientId) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'client_id is required' }, 400)
-  }
-
-  const { client, validation } = await resolveAndValidate(context, raw)
-  if (!client) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'unknown or disabled client' }, 400)
-  }
-
-  if (!validation!.ok && validation!.kind === 'fatal') {
-    return context.json({ error: validation!.error, error_description: validation!.description }, 400)
-  }
-  if (!validation!.ok && validation!.kind === 'redirectable') {
-    return context.redirect(buildErrorRedirect(validation!.redirectUri, validation!.error, validation!.description, validation!.state), 302)
-  }
+  const resolved = await resolveAuthorizationRequest(context, raw)
+  if (!resolved.ok && resolved.kind === 'fatal') return context.json(resolved.problem, 400)
+  if (!resolved.ok) return context.redirect(resolved.redirectTo, 302)
 
   // Relative Location by default: it resolves against the origin the *browser* used, so a
   // Vite origin proxying /oauth to the Worker stays on Vite. When the browser hit the Worker
@@ -127,22 +142,11 @@ export async function authorizeRequestHandler(context: Context<AppEnv, '/oauth/a
   const url = new URL(context.req.url)
   const raw = readAuthorizationRequestFromQuery(url.searchParams)
 
-  if (!raw.clientId) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'client_id is required' }, 400)
-  }
+  const resolved = await resolveAuthorizationRequest(context, raw)
+  if (!resolved.ok && resolved.kind === 'fatal') return context.json(resolved.problem, 400)
+  if (!resolved.ok) return context.redirect(resolved.redirectTo, 302)
+  const { client, request } = resolved
 
-  const { client, validation } = await resolveAndValidate(context, raw)
-  if (!client) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'unknown or disabled client' }, 400)
-  }
-  if (!validation!.ok && validation!.kind === 'fatal') {
-    return context.json({ error: validation!.error, error_description: validation!.description }, 400)
-  }
-  if (!validation!.ok && validation!.kind === 'redirectable') {
-    return context.redirect(buildErrorRedirect(validation!.redirectUri, validation!.error, validation!.description, validation!.state), 302)
-  }
-
-  const request = (validation as { ok: true; request: ValidAuthorizationRequest }).request
   const userId = context.get('jwtPayload').sub
   const activeConsent = await context.get('oauthConsentRepository').findActive(request.clientId, userId)
   const consentedScopes = activeConsent?.scopes ?? []
@@ -201,22 +205,10 @@ export async function consentHandler(context: Context<AppEnv, '/oauth/authorize/
     codeChallengeMethod: typeof body.code_challenge_method === 'string' ? body.code_challenge_method : undefined,
   }
 
-  if (!raw.clientId) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'client_id is required' }, 400)
-  }
-
-  const { client, validation } = await resolveAndValidate(context, raw)
-  if (!client) {
-    return context.json({ error: OAUTH_ERRORS.INVALID_CLIENT, error_description: 'unknown or disabled client' }, 400)
-  }
-  if (!validation!.ok && validation!.kind === 'fatal') {
-    return context.json({ error: validation!.error, error_description: validation!.description }, 400)
-  }
-  if (!validation!.ok && validation!.kind === 'redirectable') {
-    return context.json({ redirectTo: buildErrorRedirect(validation!.redirectUri, validation!.error, validation!.description, validation!.state) }, 200)
-  }
-
-  const request = (validation as { ok: true; request: ValidAuthorizationRequest }).request
+  const resolved = await resolveAuthorizationRequest(context, raw)
+  if (!resolved.ok && resolved.kind === 'fatal') return context.json(resolved.problem, 400)
+  if (!resolved.ok) return context.json({ redirectTo: resolved.redirectTo }, 200)
+  const { client, request } = resolved
 
   if (body.approved !== true) {
     return context.json(

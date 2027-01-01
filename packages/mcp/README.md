@@ -30,8 +30,8 @@ MCP client config (`.mcp.json`, `claude_desktop_config.json`):
 ```
 
 On first use the server opens your browser for an OAuth consent (PKCE, no password in the config). The token is
-cached at `~/.beechcms/mcp-tokens.json`; revoke it under **Settings → Connected apps**. In local dev set
-`BEECH_AUTH_URL=http://localhost:5173` (the dashboard origin) next to `BEECH_API_URL`.
+cached at `~/.beechcms/mcp-tokens.json`; revoke it under **Settings → Connected apps**. In a checkout of the BeechCMS
+repository, also set `BEECH_AUTH_URL=http://localhost:5173` (the dashboard origin). A site project does not need it.
 
 ## Tools
 

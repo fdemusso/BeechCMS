@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { BeechServerClientConfig, BeechServerClient, Listable, ListQuery, Single, RequestOptions, CreateInput, UpdateInput } from '../types.js'
-import { FluentQueryBuilder, buildSearchParams } from '../query-builder.js'
+import type { BeechServerClientConfig, BeechServerClient, Single, RequestOptions, CreateInput, UpdateInput } from '../types.js'
+import { FluentQueryBuilder } from '../query-builder.js'
 import { request, resolveServerConfig, verifySchemaFingerprint } from '../http.js'
-import { toFirstResult, toListResult, toRowResult } from '../result.js'
+import { createReadExecutor } from '../read-executor.js'
+import { toRowResult } from '../result.js'
 
 function normalizeInput(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
@@ -31,27 +32,8 @@ export function createBeechServerClient<TRegistry = Record<string, unknown>>(
     collection(seed) {
       type TRow = TRegistry[typeof seed]
       const enc = encodeURIComponent(seed)
-      
-      const executor = {
-        list: async (q: ListQuery<TRow>, options?: RequestOptions) => {
-          const res = await request<Listable<TRow>>(httpConfig, 'GET', `/${enc}`, {
-            params: buildSearchParams(q as ListQuery<Record<string, unknown>>),
-            options,
-          })
-          return toListResult(verifySchemaFingerprint(httpConfig, res))
-        },
-        first: async (q: ListQuery<TRow>, options?: RequestOptions) => {
-          const qFirst = { ...q, limit: 1 }
-          const res = await request<Listable<TRow>>(httpConfig, 'GET', `/${enc}`, {
-            params: buildSearchParams(qFirst as ListQuery<Record<string, unknown>>),
-            options,
-          })
-          return toFirstResult(verifySchemaFingerprint(httpConfig, res))
-        }
-      }
-      
-      const builder = new FluentQueryBuilder<TRow>(executor)
-      
+      const builder = new FluentQueryBuilder<TRow>(createReadExecutor<TRow>(httpConfig, seed))
+
       // Merge create/update methods into the returned object
       return Object.assign(builder, {
         create: async (input: CreateInput<TRow>, options?: RequestOptions) => {

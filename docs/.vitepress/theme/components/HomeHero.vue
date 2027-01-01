@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
+import { HOME_INTRO } from '../home'
 import PackageManagerTabs from './PackageManagerTabs.vue'
 import Shot from './Shot.vue'
 </script>
@@ -8,10 +9,7 @@ import Shot from './Shot.vue'
   <section class="hero">
     <div class="hero-text">
       <h1><span class="hero-name">BeechCMS</span> documentation</h1>
-      <p>
-        BeechCMS is a headless CMS that runs on Cloudflare Workers, D1 and R2. You define the content, it creates the
-        tables, the API and the Dashboard to edit it.
-      </p>
+      <p>{{ HOME_INTRO }}</p>
       <div class="hero-actions">
         <a class="card-link action-primary" :href="withBase('/start/first-project')">Build your first project</a>
         <a class="card-link action-outline" :href="withBase('/manage/')">Use the Dashboard</a>

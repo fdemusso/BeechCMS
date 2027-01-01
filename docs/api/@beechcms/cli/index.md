@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/cli
+description: Functions and options behind the commands of the beech CLI, such as migrations, schema changes and deploy.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/cli
 
 # @beechcms/cli
+
+Functions and options behind the commands of the beech CLI, such as migrations, schema changes and deploy. Guide: [CLI commands](/build/cli-workflows).
 
 ## Interfaces
 
