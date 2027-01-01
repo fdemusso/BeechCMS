@@ -14,6 +14,7 @@ import type {
 } from '@beechcms/core'
 import { resolveAutomationContext, withVariables } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
+import type { EmailProviderFactory } from '../../../shared/email'
 import { mayRun } from './automation-access'
 import { executeAction } from '../executors/index'
 import { evaluateWhen } from '../filters/when-evaluator'
@@ -27,6 +28,8 @@ export interface AutomationRunnerDeps {
   clock?: IClock
   env: Record<string, string | undefined>
   grantMedia?: DeliveryMediaGrantor
+  /** The email service of the project; absent when it uses a built-in one. */
+  emailProvider?: EmailProviderFactory
 }
 
 export class AutomationRunner implements IAutomationRunner {
@@ -65,6 +68,7 @@ export class AutomationRunner implements IAutomationRunner {
             siteSettings: this.deps.siteSettings,
             clock: this.deps.clock,
             grantMedia: this.deps.grantMedia,
+            emailProvider: this.deps.emailProvider,
             context: withVariables(resolved, variables),
             variables,
           })

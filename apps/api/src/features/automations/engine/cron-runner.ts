@@ -13,6 +13,7 @@ import type {
   Seed,
 } from '@beechcms/core'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
+import type { EmailProviderFactory } from '../../../shared/email'
 import { mayRun } from './automation-access'
 import { cronMatches } from './cron-runner.utils'
 import { findAllEntries } from './entry-pages'
@@ -30,6 +31,8 @@ export interface CronRunnerDeps {
   siteSettings: Pick<ISiteSettingsRepository, 'getAll'>
   clock?: IClock
   grantMedia?: DeliveryMediaGrantor
+  /** The email service of the project; absent when it uses a built-in one. */
+  emailProvider?: EmailProviderFactory
 }
 
 // These actions mutate individual entries and must run once per entry.
@@ -109,6 +112,7 @@ export async function runCronAutomations(
       clock: deps.clock,
       siteSettings: deps.siteSettings,
       grantMedia: deps.grantMedia,
+      emailProvider: deps.emailProvider,
       variables,
     }
 

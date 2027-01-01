@@ -11,7 +11,7 @@ import { MAX_RETENTION_DAYS, MIN_ACTIVITY_RETENTION_DAYS, parseStoredUiPreferenc
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
-import { resolveMailTransport } from '../../shared/email'
+import { mailTransportOf } from '../../shared/email'
 import { probeMediaExposure } from '../../shared/services/media/media-exposure'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import {
@@ -131,7 +131,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
         media: true,
         search: true,
         activityLog: true,
-        email: resolveMailTransport(context.env) !== null,
+        email: mailTransportOf(context) !== null,
       },
     }, 200)
   })
