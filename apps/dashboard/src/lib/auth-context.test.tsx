@@ -15,7 +15,8 @@ vi.mock("./rpc", () => ({ rpc: { auth: { setup: { $get: mocked.setup } } } }))
 vi.mock("./query-cache-persistence", () => ({ queryCachePersistence: { bindUser: mocked.bindUser, clear: vi.fn() } }))
 
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { AuthProvider, useAuth, useOptionalAuth } from "./auth-context"
+import { AuthProvider } from "@/components/auth-provider"
+import { useAuth, useOptionalAuth } from "./auth-context"
 
 function tokenFor(payload: object): string {
   return `header.${btoa(JSON.stringify(payload))}.signature`

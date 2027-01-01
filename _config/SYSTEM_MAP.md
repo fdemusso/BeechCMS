@@ -171,7 +171,7 @@ BeechCMS/
 - **Authentication & security**
   - **Must** follow the JWT + refresh token flow: 15-min access token via `jose`, opaque refresh token hashed in D1, `HttpOnly SameSite=Strict` cookie, token rotation.
   - **Must** store the access token **in-memory only** (`_accessToken` in `api.ts`). Never write it to `localStorage`, `sessionStorage`, or cookies from the client.
-  - **Must** use `useAuth()` from `apps/dashboard/src/lib/auth-context.tsx` for auth state and user info in components. Never read `localStorage` for token presence checks.
+  - **Must** use `useAuth()` from `apps/dashboard/src/lib/auth-context.ts` for auth state and user info in components. Never read `localStorage` for token presence checks.
 
 - **Automation Engine**
   - **Must** fire automations from content handlers via `c.get('scheduler').waitUntil(c.get('automationRunner').run(...))` — never call `AutomationRunner` directly from a handler.
