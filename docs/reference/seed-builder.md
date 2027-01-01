@@ -259,7 +259,8 @@ Response `200`:
 | Field | Meaning |
 | --- | --- |
 | `classification` | `create`, `additive` or `destructive` |
-| `definitionChanged` | `false` when applying would change nothing. `statements` can hold `CREATE INDEX IF NOT EXISTS` even then |
+| `definitionChanged` | `false` when applying would change no Branch. `statements` can hold `CREATE INDEX IF NOT EXISTS` even then |
+| `ftsRebuildNeeded` | `true` when applying rebuilds the full-text index, also with an unchanged definition |
 | `changedBranches` | Aliases of new or changed fields |
 | `expectedVersion` | Send it to apply |
 

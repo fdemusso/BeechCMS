@@ -2,45 +2,23 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import React, { useState } from "react"
+import type React from "react"
 import { Link } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { rpc } from "@/lib/rpc"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+import { useForgotPassword } from "./use-forgot-password"
 
 export function ForgotPasswordPage() {
-  const { t, i18n } = useTranslation()
-  const [email, setEmail] = useState("")
-  const [emailError, setEmailError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
+  const { t } = useTranslation()
+  const { email, setEmail, emailError, isLoading, submitted, submit } = useForgotPassword()
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const trimmed = email.trim()
-    if (!trimmed) {
-      setEmailError(t("forgotPassword.emailRequired"))
-      return
-    }
-    if (!EMAIL_REGEX.test(trimmed)) {
-      setEmailError(t("forgotPassword.emailInvalid"))
-      return
-    }
-    setEmailError(null)
-    setIsLoading(true)
-    try {
-      await rpc.auth["forgot-password"].$post({ json: { email: trimmed, locale: i18n.language } })
-    } catch {
-      // intentionally swallowed — always show success to prevent user enumeration
-    }
-    setIsLoading(false)
-    setSubmitted(true)
+    void submit()
   }
 
   return (
@@ -79,10 +57,7 @@ export function ForgotPasswordPage() {
                       autoComplete="email"
                       value={email}
                       className={cn(emailError ? "border-destructive" : "")}
-                      onChange={(e) => {
-                        setEmail(e.target.value)
-                        setEmailError(null)
-                      }}
+                      onChange={(e) => setEmail(e.target.value)}
                     />
                     {emailError && <FieldError>{emailError}</FieldError>}
                   </Field>

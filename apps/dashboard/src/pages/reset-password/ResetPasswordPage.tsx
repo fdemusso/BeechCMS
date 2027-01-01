@@ -3,22 +3,16 @@
 // See LICENSE in the repository root for license terms.
 
 import React, { useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { TOTP_DIGITS } from "@beechcms/core"
-import { rpc } from "@/lib/rpc"
-import { isApiError } from "@/lib/http/api-error"
 import { Eye, EyeOff } from '@/components/icons'
-import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { TotpCodeInput } from "@/components/ui/totp-code-input"
-
-const MIN_PASSWORD_LENGTH = 8
-const MAX_PASSWORD_LENGTH = 128
+import { useResetPassword } from "./use-reset-password"
 
 function InvalidLinkView() {
   const { t } = useTranslation()
@@ -41,78 +35,20 @@ function InvalidLinkView() {
   )
 }
 
-type Translate = (key: string) => string
-
-/** Returns the i18n key of the first rule the new password breaks, or null. */
-function passwordProblem(password: string, confirm: string): string | null {
-  if (password !== confirm) return "resetPassword.mismatch"
-  if (password.length < MIN_PASSWORD_LENGTH) return "resetPassword.tooShort"
-  if (password.length > MAX_PASSWORD_LENGTH) return "resetPassword.tooLong"
-  return null
-}
-
-interface ResetFailure {
-  readonly message: string
-  readonly needsCode?: boolean
-  readonly clearCode?: boolean
-}
-
-function describeResetFailure(err: unknown, t: Translate): ResetFailure {
-  if (!isApiError(err)) return { message: t("resetPassword.generic.error") }
-  const code = err.data?.code
-  if (err.status === 400 && code === "mfa_required") return { message: t("resetPassword.mfa.required"), needsCode: true }
-  if (err.status === 400 && code === "mfa_invalid") return { message: t("resetPassword.mfa.invalid"), clearCode: true }
-  if (err.status === 400) return { message: t("resetPassword.invalidToken") }
-  if (err.status === 429) return { message: t("resetPassword.mfa.tooManyAttempts") }
-  if (err.status === 503 && code === "mfa_unavailable") return { message: t("resetPassword.mfa.unavailable") }
-  return { message: t("resetPassword.generic.error") }
-}
-
 export function ResetPasswordPage() {
-  const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
+  const { t } = useTranslation()
   const [searchParams] = useSearchParams()
   const token = searchParams.get("token")
-
-  const [password, setPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
+  const reset = useResetPassword(token)
+  const { password, confirm, codeRequired, mfaCode, error, isLoading } = reset
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [isConfirmVisible, setIsConfirmVisible] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [codeRequired, setCodeRequired] = useState(false)
-  const [mfaCode, setMfaCode] = useState("")
 
   if (!token) return <InvalidLinkView />
 
-  const isFormValid =
-    password.length >= MIN_PASSWORD_LENGTH &&
-    password.length <= MAX_PASSWORD_LENGTH &&
-    password === confirm &&
-    (!codeRequired || mfaCode.length === TOTP_DIGITS)
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const problem = passwordProblem(password, confirm)
-    if (problem) {
-      setError(t(problem))
-      return
-    }
-    setError(null)
-    setIsLoading(true)
-    try {
-      await rpc.auth["reset-password"].$post({
-        json: { token, password, locale: i18n.language, ...(codeRequired ? { mfaCode } : {}) },
-      })
-      toast.success(t("resetPassword.success"))
-      void navigate("/login", { replace: true })
-    } catch (err) {
-      const failure = describeResetFailure(err, t)
-      if (failure.needsCode) setCodeRequired(true)
-      if (failure.clearCode) setMfaCode("")
-      setError(failure.message)
-      setIsLoading(false)
-    }
+    void reset.submit()
   }
 
   return (
@@ -137,7 +73,7 @@ export function ResetPasswordPage() {
                       autoComplete="new-password"
                       value={password}
                       className={cn("pr-10", error ? "border-destructive" : "")}
-                      onChange={(e) => { setPassword(e.target.value); setError(null) }}
+                      onChange={(e) => reset.setPassword(e.target.value)}
                     />
                     <Button
                       type="button"
@@ -166,7 +102,7 @@ export function ResetPasswordPage() {
                       autoComplete="new-password"
                       value={confirm}
                       className={cn("pr-10", error ? "border-destructive" : "")}
-                      onChange={(e) => { setConfirm(e.target.value); setError(null) }}
+                      onChange={(e) => reset.setConfirm(e.target.value)}
                     />
                     <Button
                       type="button"
@@ -193,7 +129,7 @@ export function ResetPasswordPage() {
                     <TotpCodeInput
                       id="rp-code"
                       value={mfaCode}
-                      onChange={(value) => { setMfaCode(value); setError(null) }}
+                      onChange={reset.setMfaCode}
                       invalid={!!error}
                       aria-describedby={error ? "rp-error" : undefined}
                       autoFocus
@@ -205,7 +141,7 @@ export function ResetPasswordPage() {
                 <Field>
                   <Button
                     type="submit"
-                    disabled={!isFormValid || isLoading}
+                    disabled={!reset.canSubmit}
                   >
                     {isLoading ? t("resetPassword.resetting") : t("resetPassword.reset")}
                   </Button>

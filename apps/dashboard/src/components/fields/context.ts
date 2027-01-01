@@ -106,25 +106,8 @@ export interface FieldsContextType {
  */
 const FieldsContext = React.createContext<FieldsContextType | null>(null)
 
-/**
- * Properties for the {@link FieldsProvider} component.
- */
-export interface FieldsProviderProps {
-  /** The fields configuration context value. */
-  value: FieldsContextType
-  /** The children nodes. */
-  children: React.ReactNode
-}
-
-/**
- * Context Provider wrapping fields components to supply their runtime dependencies.
- *
- * @param props - Component properties.
- * @returns React context provider element.
- */
-export function FieldsProvider({ value, children }: FieldsProviderProps) {
-  return <FieldsContext.Provider value={value}>{children}</FieldsContext.Provider>
-}
+/** Supplies the fields components below it with their runtime dependencies. */
+export const FieldsProvider: React.Provider<FieldsContextType> = FieldsContext.Provider
 
 /**
  * Hook to retrieve the active fields configuration from context.

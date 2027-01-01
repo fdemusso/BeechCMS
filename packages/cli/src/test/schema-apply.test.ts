@@ -157,6 +157,16 @@ describe('schema-apply', () => {
     expect(applySpy).not.toHaveBeenCalled()
   })
 
+  it('applies a seed with an unchanged definition whose full-text index has to be rebuilt', async () => {
+    loadManifestSpy.mockResolvedValueOnce({ seeds: [{ slug: 'a', label: 'a', displayNameAlias: 'a', branches: [] }] })
+    planSpy.mockResolvedValue({ applicable: true, expectedVersion: 1, definitionChanged: false, ftsRebuildNeeded: true, changedBranches: [], statements: [], issues: [], blockedReasons: [] })
+    applySpy.mockResolvedValue({ newVersion: 2 })
+
+    await schemaApply({ yes: true })
+
+    expect(applySpy).toHaveBeenCalledTimes(1)
+  })
+
   it('applies only the changed seed in a manifest with one changed and one unchanged seed', async () => {
     loadManifestSpy.mockResolvedValueOnce({ seeds: [{ slug: 'a', label: 'a', displayNameAlias: 'a', branches: [] }, { slug: 'b', label: 'b', displayNameAlias: 'b', branches: [] }] })
     planSpy.mockImplementation(async (slug: string) => ({

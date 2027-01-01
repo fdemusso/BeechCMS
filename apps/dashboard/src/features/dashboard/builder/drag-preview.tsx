@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { More as MoreHorizontal } from '@/components/icons'
 import { Badge } from '@/components/ui/badge'
 import { GripDots } from '@/components/ui/grip-dots'
-import { resolveColumnSpans } from '../renderer/dashboard-section'
+import { resolveColumnSpans } from '../lib/column-spans'
 import { WidgetGhost } from './ghosts/widget-ghost'
 import type { DragPreviewInfo } from './use-dashboard-dnd'
 

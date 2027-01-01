@@ -8,6 +8,8 @@ import {
   generateIndexes,
   generateFtsTable,
   generateFtsTriggers,
+  generateFtsBackfill,
+  generateSearchRowTable,
   generateVectorTable,
   generateAddColumn,
   generateAddDraftColumns,
@@ -52,7 +54,7 @@ export function planCreateSeed(seed: Seed): string[] {
   const draft = generateDraftTable(seed)
   if (draft) stmts.push(draft)
   const fts = generateFtsTable(seed)
-  if (fts) stmts.push(fts, ...generateFtsTriggers(seed))
+  if (fts) stmts.push(generateSearchRowTable(), fts, ...generateFtsTriggers(seed))
   const vector = generateVectorTable(seed)
   if (vector) stmts.push(vector)
   for (const branch of seed.branches) {
@@ -159,8 +161,13 @@ export interface ExtendPlan {
   ftsRebuildNeeded: boolean
 }
 
-/** Whether the full-text index covers exactly the fields that are searchable now. */
+/** SQLite stores a trigger without `IF NOT EXISTS` and without the final semicolon. */
+const asStored = (trigger: string) => trigger.replace('IF NOT EXISTS ', '').replace(/;$/, '')
+
+/** Whether the full-text index does not cover exactly the fields searchable now, or an earlier version made its triggers. */
 function isFtsOutdated(seed: Seed, state: SeedPhysicalState): boolean {
+  const triggers = new Set(state.triggers.map(trigger => trigger.sql))
+  if (generateFtsTriggers(seed).some(trigger => !triggers.has(asStored(trigger)))) return true
   const indexed = new Set(state.tables.get(ftsTableName(seed)))
   indexed.delete('entry_id')
   const wanted = indexableSearchBranches(seed)
@@ -177,8 +184,8 @@ function isFtsOutdated(seed: Seed, state: SeedPhysicalState): boolean {
  * Write rules are replaced as a whole, so they follow a field that becomes required, optional or protected.
  *
  * FTS: SQLite cannot ALTER an fts5 table's columns. When the indexed columns are not the searchable branches
- * any more (a field was added, made private, or had search turned off), ftsRebuildNeeded=true signals the
- * caller to run {@link planFtsRebuild} — no DROP is emitted here.
+ * any more (a field was added, made private, or had search turned off), or the triggers are not the ones this
+ * version makes, ftsRebuildNeeded=true signals the caller to run {@link planFtsRebuild} — no DROP is emitted here.
  *
  * Unique indexes: pass `previous` (the stored definition) to drop the index of a branch that stopped being
  * unique. Dropping an index removes a constraint, never data.
@@ -278,24 +285,14 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
  * backfill existing rows.
  */
 export function planFtsRebuild(seed: Seed, state: SeedPhysicalState): string[] {
-  const branches = indexableSearchBranches(seed)
   const ftsTableDdl = generateFtsTable(seed)
   if (!ftsTableDdl) return generateDropFts(seed, state)
 
-  const slug = seed.slug
-  const ftsTable = `fts_${slug}`
-  const contentTable = `content_${slug}`
-  const cols = branches.map(b => b.alias)
-
-  const triggers = generateFtsTriggers(seed)
-
-  const ftsColList = ['entry_id', ...cols].join(', ')
-  const selectList = ['id', ...cols].join(', ')
-
   return [
     ...generateDropFts(seed, state),
+    generateSearchRowTable(),
     ftsTableDdl,
-    ...triggers,
-    `INSERT INTO ${ftsTable}(${ftsColList}) SELECT ${selectList} FROM ${contentTable};`,
+    ...generateFtsTriggers(seed),
+    ...generateFtsBackfill(seed),
   ]
 }

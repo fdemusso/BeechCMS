@@ -32,11 +32,6 @@ import type { BackrefGroup, BackrefItem } from './api'
 // Date formatting
 // ---------------------------------------------------------------------------
 
-function useLocaleForDate(): Locale {
-  const { i18n } = useTranslation()
-  return dateFnsLocaleFor(i18n.language)
-}
-
 function RelativeTime({ timestamp, locale }: { timestamp: number | null; locale: Locale }) {
   if (!timestamp) return null
   return (
@@ -59,8 +54,8 @@ interface GroupDialogProps {
 }
 
 function GroupDialog({ targetSlug, targetId, group, open, onOpenChange }: GroupDialogProps) {
-  const { t } = useTranslation()
-  const locale = useLocaleForDate()
+  const { t, i18n } = useTranslation()
+  const locale = dateFnsLocaleFor(i18n.language)
   const [page, setPage] = React.useState(1)
   const LIMIT = 20
 
@@ -253,8 +248,8 @@ export interface ReferencedByPanelProps {
 }
 
 export function ReferencedByPanel({ targetSlug, targetId, onRestrictsChange }: ReferencedByPanelProps) {
-  const { t } = useTranslation()
-  const locale = useLocaleForDate()
+  const { t, i18n } = useTranslation()
+  const locale = dateFnsLocaleFor(i18n.language)
   const [open, setOpen] = React.useState(false)
   const { data, isLoading } = useBackrefs(targetSlug, targetId)
 
