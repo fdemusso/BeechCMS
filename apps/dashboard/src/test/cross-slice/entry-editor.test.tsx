@@ -294,7 +294,7 @@ import {
   prepareSubmissionPayload,
   validateEntryJsonFields,
   getInitialStatus,
-} from "@/features/entry-editor/hooks/use-entry-editor-dialog"
+} from "@/features/entry-editor/lib/entry-payload"
 
 function TestEntryEditorDialogWrapper({ schemaSlug, entryId, open = true, onClose, defaultValues }: any) {
   const [mockState, setMockState] = useState(getMockLocationState())

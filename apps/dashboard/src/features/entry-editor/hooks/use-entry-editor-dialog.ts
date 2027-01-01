@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
-// Copyright (c) 2024â€“2026 Flavio De Musso. All rights reserved.
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
 /* eslint-disable react-hooks/set-state-in-effect */
@@ -8,13 +8,8 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
-import { isApiError } from "@/lib/http/api-error"
 import {
-  deriveEntrySlug,
-  resolveLocalizedFields,
   generateDefaultLayout,
-  carriesLocalizedContent,
-  hasLocalizedSubFields,
   isLocalizedBranch,
   type Branch,
   type FormLayout,
@@ -27,33 +22,26 @@ import {
   usePublishDraft,
   useDiscardDraft,
   useDeleteWithUndo,
-  CONTENT_ERROR_CODES,
-  contentErrorCode,
 } from "@/features/content-management"
-import { useActiveSeed, useLocaleConfig } from "@/features/shared"
+import { useActiveSeed } from "@/features/shared"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
-// Module path, not the barrel: suites mock the barrel with a fixed object.
-import { useDeclarePageActions } from "@/features/shared/hooks/use-page-actions"
-import { Loader as Loader2 } from '@/components/icons'
 import type { RendererBranchMap, RendererLocalization } from "../renderer/layout-renderer"
-import { LocaleSwitcher } from "../renderer/locale-switcher"
-import { TemplateNameField } from "../renderer/template-name-field"
-import {
-  buildLocalizedPatch,
-  findInvalidLocalizedJson,
-  foldFieldErrors,
-  localeCompletion,
-  localizedFieldStates,
-  markTouched,
-  projectLocale,
-  touchedLocalesOf,
-  type ApiFieldError,
-  type TouchedLocales,
-} from "../lib/localized-form"
-import { isInvalidJsonText, parseJsonFieldValue } from "@/lib/json-field-value"
+import type { LocaleSwitcherProps } from "../renderer/locale-switcher"
+import type { TemplateNameFieldProps } from "../renderer/template-name-field"
+import { foldFieldErrors, markTouched, touchedLocalesOf, type ApiFieldError, type TouchedLocales } from "../lib/localized-form"
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
-import { buildCompositePatch } from "../lib/localized-composites"
-import { omitUntouchedMaskedFields } from "../lib/masked-fields"
+import { submitLabelKey, titleKey } from "../lib/editor-labels"
+import {
+  buildDraftPayload,
+  buildEntryPayload,
+  createInitialFormData,
+  editorBranches,
+  findInvalidJsonLabel,
+  getInitialStatus,
+  newEntrySlug,
+  type EntryForm,
+} from "../lib/entry-payload"
+import { draftFailure, isDraftNotFound, liveSaveFailure } from "../lib/save-failure"
 import {
   draftVersion,
   formFromServer,
@@ -66,7 +54,8 @@ import {
   type ServerEntry,
 } from "../lib/form-sync"
 import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
-import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
+import { useEntryLocalization } from "./use-entry-localization"
+import { useEntryPageActions } from "./use-entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
 
@@ -87,99 +76,12 @@ export interface UseEntryEditorDialogProps {
   open?: boolean
 }
 
-export interface EditorBranch {
-  alias: string
-  label: string
-  type: string
-  [key: string]: unknown
-}
-
-function createEmptyRichtextDoc(): Record<string, unknown> {
-  return {
-    type: "doc",
-    content: [{ type: "paragraph" }],
-  }
-}
-
-function createInitialFormData(branches: EditorBranch[]): Record<string, unknown> {
-  const initial: Record<string, unknown> = {}
-  for (const branch of branches) {
-    // The server applies defaults only to absent fields, and the form sends every field: prefill them here.
-    if (branch.default !== undefined) {
-      initial[branch.alias] = branch.default
-    } else if (branch.type === "boolean") {
-      initial[branch.alias] = false
-    } else if (branch.type === "richtext") {
-      initial[branch.alias] = createEmptyRichtextDoc()
-    } else if (branch.type === "relation") {
-      initial[branch.alias] = branch.multiple ? [] : null
-    } else {
-      initial[branch.alias] = ""
-    }
-  }
-  return initial
-}
-
-export function getInitialStatus(
-  defaultValues?: Record<string, unknown>,
-  isDraftContext?: boolean
-): string {
-  if (
-    defaultValues &&
-    Object.hasOwn(defaultValues, "status") &&
-    typeof defaultValues.status === "string" &&
-    defaultValues.status
-  ) {
-    return defaultValues.status
-  }
-  return isDraftContext ? "draft" : "published"
-}
-
-export function prepareSubmissionPayload({
-  branches,
-  formData,
-  slug,
-  status,
-}: {
-  branches: EditorBranch[]
-  formData: Record<string, unknown>
-  slug: string
-  status: string
-}): Record<string, unknown> {
-  const processed: Record<string, unknown> = {}
-
-  for (const branch of branches) {
-    if (!Object.hasOwn(formData, branch.alias)) continue
-    const value = formData[branch.alias]
-    if (branch.type === "relation" && value === "") {
-      processed[branch.alias] = branch.multiple ? [] : null
-    } else if (value !== undefined || branch.type === "json") {
-      // An entry stores an object for a blank json field, never null.
-      processed[branch.alias] = parseJsonFieldValue(branch as unknown as Branch, value, {})
-    }
-  }
-
-  return {
-    slug: slug.trim() || null,
-    status: status.trim() || "published",
-    ...processed,
-  }
-}
-
-export function validateEntryJsonFields(
-  branches: EditorBranch[],
-  formData: Record<string, unknown>
-): { isValid: true } | { isValid: false; errorFieldLabel: string } {
-  for (const branch of branches) {
-    if (branch.type !== "json") continue
-    const value = Object.hasOwn(formData, branch.alias) ? formData[branch.alias] : undefined
-    if (isInvalidJsonText(value)) return { isValid: false, errorFieldLabel: branch.label }
-  }
-  return { isValid: true }
-}
-
-function isDraftNotFound(error: unknown): boolean {
-  return contentErrorCode(error) === CONTENT_ERROR_CODES.DRAFT_NOT_FOUND
+/** The shell's view model, with the data of the controls the dialog renders into the shell's slots. */
+export interface EntryEditorViewModel extends Omit<SchemaFormViewModel, "headerSlot" | "formLeadSlot"> {
+  /** Absent when there is only one content language, or nothing localized. */
+  localeSwitcher: LocaleSwitcherProps | undefined
+  /** Set in template mode. */
+  templateNameField: TemplateNameFieldProps | undefined
 }
 
 export function useEntryEditorDialog({
@@ -193,7 +95,7 @@ export function useEntryEditorDialog({
   initialFieldErrors,
   templateMode,
   open,
-}: UseEntryEditorDialogProps): SchemaFormViewModel {
+}: UseEntryEditorDialogProps): EntryEditorViewModel {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const isCreate = !entryId
@@ -257,11 +159,6 @@ export function useEntryEditorDialog({
   const closeGuard = useUnsavedChangesGuard(isDirty)
   const { arm: armCloseGuard, release: releaseCloseGuard } = closeGuard
 
-  const branches: EditorBranch[] = React.useMemo(
-    () => (seed?.branches as unknown as EditorBranch[]) ?? [],
-    [seed]
-  )
-
   const seedBranches = React.useMemo<readonly Branch[]>(() => seed?.branches ?? [], [seed])
   const templateShowsConfidential = templateMode?.showsConfidential
   const formBranches = React.useMemo<readonly Branch[]>(
@@ -275,15 +172,8 @@ export function useEntryEditorDialog({
     () => new Map(seedBranches.filter(isLocalizedBranch).map((branch) => [branch.alias, branch])),
     [seedBranches]
   )
-  const seedCarriesLocalized = React.useMemo(() => seedBranches.some(carriesLocalizedContent), [seedBranches])
-  const projectLocaleConfig = useLocaleConfig()
-  // Scoped to the active seed: a seed without localized content edits exactly as before, even when another seed is localized.
-  const localeConfig = seedCarriesLocalized ? projectLocaleConfig : undefined
-  const isLocaleConfigPending = seedCarriesLocalized && !projectLocaleConfig
-  const [selectedLocale, setSelectedLocale] = React.useState<string | undefined>(undefined)
-  const activeLocale = localeConfig
-    ? (selectedLocale && localeConfig.locales.includes(selectedLocale) ? selectedLocale : localeConfig.defaultLocale)
-    : undefined
+  const { localeConfig, isLocaleConfigPending, activeLocale, fieldStates, viewFormData, localeSwitcher } =
+    useEntryLocalization(seedBranches, formData)
   const [touchedLocales, setTouchedLocales] = React.useState<TouchedLocales>({})
   // The server values the form opened with: composites send only the languages that differ from them.
   const [openedValues, setOpenedValues] = React.useState<Record<string, unknown>>({})
@@ -375,32 +265,29 @@ export function useEntryEditorDialog({
     loadServerValues(live.data, draft?.isError ? undefined : draft?.data)
   }
 
+  const showFieldErrors = (errors: readonly ApiFieldError[]) => {
+    setFieldErrors(foldFieldErrors(errors, seedBranches))
+    toast.error(t("content.editor.validation.error", { count: errors.length }))
+  }
+
   const handleDraftError = (err: unknown) => {
-    const apiError = isApiError(err) ? err : null
-    if (apiError?.status === 400 && apiError.data?.errors?.length) {
-      const errors = apiError.data.errors as ApiFieldError[]
-      setFieldErrors(foldFieldErrors(errors, seedBranches))
-      toast.error(t("content.editor.validation.error", { count: errors.length }))
-      return
-    }
-    const code = contentErrorCode(err)
-    if (apiError?.status === 409 && (
-      code === CONTENT_ERROR_CODES.DRAFT_SAVE_CONFLICT ||
-      code === CONTENT_ERROR_CODES.DRAFT_PUBLISH_CONFLICT
-    )) {
-      const publishConflict = code === CONTENT_ERROR_CODES.DRAFT_PUBLISH_CONFLICT
-      toast.error(apiError.data?.detail || t("content.editor.updateConflict"), {
+    const failure = draftFailure(err)
+    if (failure.kind === "invalid") {
+      showFieldErrors(failure.errors)
+    } else if (failure.kind === "conflict") {
+      const discards = failure.recovery === "discard"
+      toast.error(failure.detail || t("content.editor.updateConflict"), {
         action: {
-          label: t(publishConflict ? "content.editor.discardDraft.label" : "content.editor.reload"),
+          label: t(discards ? "content.editor.discardDraft.label" : "content.editor.reload"),
           onClick: () => {
-            if (publishConflict) setShowDiscardConfirm(true)
+            if (discards) setShowDiscardConfirm(true)
             else void reload()
           },
         },
       })
-      return
+    } else {
+      toast.error(failure.message ?? t("content.editor.save.error"))
     }
-    toast.error(err instanceof Error ? err.message : t("content.editor.save.error"))
   }
 
   const handleDiscardDraft = async () => {
@@ -447,15 +334,15 @@ export function useEntryEditorDialog({
 
   // A new entry or template. Template values still loading: the form starts once they arrive.
   const isAwaitingTemplateValues = isTemplateMode && openingValues === undefined
-  const createStep = isCreate && seed && !isAwaitingTemplateValues ? newFormStep(loaded, opening, branches) : "keep"
+  const createStep = isCreate && seed && !isAwaitingTemplateValues ? newFormStep(loaded, opening, seedBranches) : "keep"
   if (createStep === "extend") {
-    setLoaded({ opening, branches })
-    setFormData((prev) => ({ ...createInitialFormData(branches), ...prev }))
+    setLoaded({ opening, branches: seedBranches })
+    setFormData((prev) => ({ ...createInitialFormData(editorBranches(seedBranches)), ...prev }))
   } else if (createStep === "start") {
-    setLoaded({ opening, branches })
+    setLoaded({ opening, branches: seedBranches })
     setIsDirty(false)
     const values = openingValues ?? {}
-    setFormData({ ...createInitialFormData(branches), ...values })
+    setFormData({ ...createInitialFormData(editorBranches(seedBranches)), ...values })
     setOpenedValues({})
     setTouchedLocales(touchedLocalesOf(seedBranches, values))
     if (isTemplateMode) {
@@ -469,12 +356,20 @@ export function useEntryEditorDialog({
     }
   }
 
-  // The form has no slug field: a new entry gets its slug from the values typed so far. Slugs are global, never
-  // translated (brief §5), so a localized source feeds it from its default locale.
-  const autoSlug = React.useMemo(() => {
-    if (!seed || !isCreate) return ""
-    return deriveEntrySlug(seed, localeConfig ? resolveLocalizedFields(seed, formData, localeConfig) : formData)
-  }, [seed, isCreate, formData, localeConfig])
+  const autoSlug = React.useMemo(
+    () => (seed && isCreate ? newEntrySlug(seed, formData, localeConfig) : ""),
+    [seed, isCreate, formData, localeConfig]
+  )
+  const form: EntryForm = {
+    branches: seedBranches,
+    isCreate,
+    slug: isCreate ? autoSlug : slug,
+    status,
+    formData,
+    openedValues,
+    touchedLocales,
+    localeConfig,
+  }
 
   const handleDelete = async () => {
     if (!schemaSlug || !entryId) return
@@ -484,47 +379,30 @@ export function useEntryEditorDialog({
     onClose()
   }
 
-  /**
-   * Non-localized branches keep today's payload rules; localized ones send only the touched locales, and localized
-   * sub-fields only the changed ones (patch semantics).
-   */
-  const buildFormPayload = (): Record<string, unknown> => {
-    const payload = prepareSubmissionPayload({
-      branches: localeConfig ? branches.filter((branch) => !localizedByAlias.has(branch.alias)) : branches,
-      formData,
-      slug: isCreate ? autoSlug : slug,
-      status,
-    })
-    if (!localeConfig) return payload
-    for (const branch of seedBranches.filter(hasLocalizedSubFields)) {
-      if (!Object.hasOwn(payload, branch.alias)) continue
-      payload[branch.alias] = buildCompositePatch(branch, payload[branch.alias], openedValues[branch.alias], localeConfig)
-    }
-    return { ...payload, ...buildLocalizedPatch(seedBranches, formData, touchedLocales, localeConfig) }
-  }
-
-  const buildPayload = (): Record<string, unknown> => {
-    const payload = buildFormPayload()
-    return isCreate ? payload : omitUntouchedMaskedFields(payload, seedBranches, formData, openedValues)
-  }
-
   /** Toasts and returns true when a json field, or one touched json translation, holds invalid JSON. */
   const hasInvalidJson = (): boolean => {
-    const jsonValidation = validateEntryJsonFields(branches, formData)
-    if (!jsonValidation.isValid) {
-      toast.error(t("content.editor.json.error", { field: jsonValidation.errorFieldLabel }))
-      return true
+    const field = findInvalidJsonLabel(form)
+    if (field === null) return false
+    toast.error(t("content.editor.json.error", { field }))
+    return true
+  }
+
+  const handleLiveError = (err: unknown) => {
+    const failure = liveSaveFailure(err)
+    if (failure.kind === "invalid") {
+      showFieldErrors(failure.errors)
+    } else if (failure.kind === "updateConflict") {
+      toast.error(t("content.editor.updateConflict"), {
+        action: {
+          label: t("content.editor.reload"),
+          onClick: () => { void reload() },
+        },
+      })
+    } else if (failure.kind === "slugDuplicate") {
+      toast.error(t("content.editor.slugDuplicate"))
+    } else {
+      toast.error(failure.message ?? t("content.editor.save.error"))
     }
-    const invalidTranslation = localeConfig
-      ? findInvalidLocalizedJson(seedBranches, formData, touchedLocales, localeConfig)
-      : null
-    if (invalidTranslation) {
-      toast.error(t("content.editor.json.error", {
-        field: `${invalidTranslation.label} (${invalidTranslation.locale.toUpperCase()})`,
-      }))
-      return true
-    }
-    return false
   }
 
   const handleSaveLive = async () => {
@@ -535,7 +413,7 @@ export function useEntryEditorDialog({
 
     setFieldErrors({})
     try {
-      const payload = buildPayload()
+      const payload = buildEntryPayload(form)
       // The version of the values in the form, not of the last refetch: a write made since then must conflict.
       const version = loaded?.entry?.updated_at
       const ifMatch = !isCreate && version != null ? String(version) : undefined
@@ -550,38 +428,13 @@ export function useEntryEditorDialog({
       })
       goBack()
     } catch (err) {
-      const apiError = isApiError(err) ? err : null
-      if (apiError?.status === 409) {
-        if (contentErrorCode(err) === CONTENT_ERROR_CODES.UPDATE_CONFLICT) {
-          toast.error(t("content.editor.updateConflict"), {
-            action: {
-              label: t("content.editor.reload"),
-              onClick: () => { void reload() },
-            },
-          })
-          return
-        }
-        toast.error(t("content.editor.slugDuplicate"))
-        return
-      }
-      if (apiError?.status === 400) {
-        const errors = apiError.data?.errors as ApiFieldError[] | undefined
-        if (errors && errors.length > 0) {
-          setFieldErrors(foldFieldErrors(errors, seedBranches))
-          toast.error(t("content.editor.validation.error", { count: errors.length }))
-          return
-        }
-      }
-      toast.error(err instanceof Error ? err.message : t("content.editor.save.error"))
+      handleLiveError(err)
     }
   }
 
-  /** Writes the form to the entry's draft, without the envelope a draft does not hold. */
+  /** Writes the form to the entry's draft. */
   const writeDraft = async (id: string) => {
-    const draftPayload = { ...buildPayload() }
-    delete draftPayload.slug
-    delete draftPayload.status
-    const saved = await saveDraft({ slug: schemaSlug, id, data: draftPayload, version: draftVersion(loaded) })
+    const saved = await saveDraft({ slug: schemaSlug, id, data: buildDraftPayload(form), version: draftVersion(loaded) })
     // Kept even if what follows fails (publish): the next save goes on top of this one.
     setLoaded((prev) => prev && { ...prev, savedVersion: saved.updated_at })
     setIsDirty(false)
@@ -630,7 +483,7 @@ export function useEntryEditorDialog({
     setTemplateNameError(undefined)
     setIsSavingTemplate(true)
     try {
-      const values = pickTemplateValues(seedBranches, buildPayload(), templateAliases)
+      const values = pickTemplateValues(seedBranches, buildEntryPayload(form), templateAliases)
       const result = await templateMode.onSubmit({ name, values })
       if (result.ok) {
         setIsDirty(false)
@@ -639,10 +492,7 @@ export function useEntryEditorDialog({
         return
       }
       if (result.nameError) setTemplateNameError(result.nameError)
-      if (result.fieldErrors && result.fieldErrors.length > 0) {
-        setFieldErrors(foldFieldErrors(result.fieldErrors, seedBranches))
-        toast.error(t("content.editor.validation.error", { count: result.fieldErrors.length }))
-      }
+      if (result.fieldErrors && result.fieldErrors.length > 0) showFieldErrors(result.fieldErrors)
     } finally {
       setIsSavingTemplate(false)
     }
@@ -667,136 +517,61 @@ export function useEntryEditorDialog({
   const isBusy = isSaving || isSavingDraft || isPublishing || isSavingTemplate
   const hasSaveDropdown = effectiveDraftContext
 
-  const templateTitleKey = templateMode?.isExisting
-    ? "content.editor.templateMode.editTitle"
-    : "content.editor.templateMode.newTitle"
-  const title = seed
-    ? (isTemplateMode
-      ? t(templateTitleKey, { label: seed.label })
-      : isCreate
-      ? t("content.editor.newEntry", { label: seed.label })
-      : t("content.editor.editEntry", { label: seed.label }))
-    : ""
-
+  const title = seed ? t(titleKey({ isCreate, template: templateMode }), { label: seed.label }) : ""
   const notFoundLabel = t("content.editor.seedNotFound", { slug: schemaSlug })
 
-  let saveLabel: React.ReactNode
-  if (isBusy) {
-    saveLabel = (
-      <>
-        <Loader2 className="mr-2 size-4 animate-spin" />
-        {t("content.editor.saving")}
-      </>
-    )
-  } else if (isTemplateMode) {
-    saveLabel = t("content.editor.templateMode.save")
-  } else if (effectiveDraftContext || (isDraftContext && isCreate)) {
-    saveLabel = t("content.editor.saveDraft")
-  } else if (isCreate) {
-    saveLabel = t("common.create")
-  } else {
-    saveLabel = t("common.action.save")
-  }
+  const submitKey = isTemplateMode
+    ? "content.editor.templateMode.save"
+    : submitLabelKey({ isCreate, isDraftContext, effectiveDraftContext })
+  const saveLabel = t(isBusy ? "content.editor.saving" : submitKey)
 
-  const fieldStates = React.useMemo(
-    () => (localeConfig && activeLocale ? localizedFieldStates(seedBranches, formData, activeLocale, localeConfig) : {}),
-    [seedBranches, formData, activeLocale, localeConfig]
-  )
-  const completion = React.useMemo(
-    () => (localeConfig ? localeCompletion(seedBranches, formData, localeConfig) : {}),
-    [seedBranches, formData, localeConfig]
-  )
-  const viewFormData = React.useMemo(
-    () => (localeConfig && activeLocale ? projectLocale(seedBranches, formData, activeLocale, localeConfig) : formData),
-    [seedBranches, formData, activeLocale, localeConfig]
-  )
-  // With one content language, dictionaries are still edited (under the default locale), but there is nothing to switch.
-  const isMultilingual = localeConfig !== undefined && localeConfig.locales.length > 1
   const localization: RendererLocalization | undefined = localeConfig && activeLocale
     ? {
         config: localeConfig,
         activeLocale,
-        // With one language the top-level fields show no locale signals.
-        fields: isMultilingual ? fieldStates : {},
+        fields: fieldStates,
         onCopyFromDefault: handleCopyFromDefault,
       }
     : undefined
-  const headerSlot = isMultilingual && localeConfig && activeLocale ? (
-    <LocaleSwitcher
-      locales={localeConfig.locales}
-      defaultLocale={localeConfig.defaultLocale}
-      activeLocale={activeLocale}
-      completion={completion}
-      onLocaleChange={setSelectedLocale}
-    />
-  ) : undefined
-
   const capabilities: SchemaFormCapabilities = isTemplateMode
     ? { drafts: false, backrefs: false, delete: false, layoutBuilder: false, dangerZone: false }
     : { drafts: true, backrefs: true, delete: true, layoutBuilder: true, dangerZone: false }
 
-  const formLeadSlot = isTemplateMode ? (
-    <TemplateNameField
-      value={templateName}
-      error={templateNameError}
-      onChange={(name) => {
-        setTemplateName(name)
-        setTemplateNameError(undefined)
-        setIsDirty(true)
-        armCloseGuard()
-      }}
-    />
-  ) : undefined
-
-  // Handlers are re-created every render; the ref keeps the declaration from re-publishing per keystroke.
-  const latestHandlers = {
-    save: handleSave,
-    publishDraft: handlePublishDraft,
-    requestDiscardDraft: () => setShowDiscardConfirm(true),
-    remove: handleDelete,
+  const handleTemplateNameChange = (name: string) => {
+    setTemplateName(name)
+    setTemplateNameError(undefined)
+    setIsDirty(true)
+    armCloseGuard()
   }
-  const handlersRef = React.useRef(latestHandlers)
-  React.useEffect(() => {
-    handlersRef.current = latestHandlers
-  })
-  const pageActionHandlers = React.useMemo<EntryPageActionHandlers>(
-    () => ({
-      save: () => void handlersRef.current.save(),
-      publishDraft: () => void handlersRef.current.publishDraft(),
-      requestDiscardDraft: () => handlersRef.current.requestDiscardDraft(),
-      remove: () => void handlersRef.current.remove(),
-    }),
-    [],
-  )
+  const templateNameField: TemplateNameFieldProps | undefined = isTemplateMode
+    ? { value: templateName, error: templateNameError, onChange: handleTemplateNameChange }
+    : undefined
 
   const isFormOnScreen =
     !!seed && !isSeedLoading && !isLocaleConfigPending && !(entryId && (isLoadingForm || errorEntry)) && !builderMode
-  const isWorking = isBusy || isDeleting || isDiscarding
-  const declaration = React.useMemo(
-    () =>
-      buildEntryPageActions({
-        t,
-        schemaSlug,
-        entryId,
-        title,
-        ready: isFormOnScreen,
-        isCreate,
-        isDraftContext,
-        effectiveDraftContext,
-        hasSaveDropdown,
-        hasPendingDraftNotice,
-        hasRestrictedRefs,
-        isReadOnly,
-        isWorking,
-        handlers: pageActionHandlers,
-      }),
-    [
-      t, schemaSlug, entryId, title, isFormOnScreen, isCreate, isDraftContext, effectiveDraftContext,
-      hasSaveDropdown, hasPendingDraftNotice, hasRestrictedRefs, isReadOnly, isWorking, pageActionHandlers,
-    ],
-  )
-  // The palette's entry actions (publish, delete) do not apply to a template.
-  useDeclarePageActions(open && !isTemplateMode ? declaration : null)
+  useEntryPageActions({
+    // The palette's entry actions (publish, delete) do not apply to a template.
+    isPublished: open === true && !isTemplateMode,
+    t,
+    schemaSlug,
+    entryId,
+    title,
+    ready: isFormOnScreen,
+    isCreate,
+    isDraftContext,
+    effectiveDraftContext,
+    hasSaveDropdown,
+    hasPendingDraftNotice,
+    hasRestrictedRefs,
+    isReadOnly,
+    isWorking: isBusy || isDeleting || isDiscarding,
+    handlers: {
+      save: handleSave,
+      publishDraft: handlePublishDraft,
+      requestDiscardDraft: () => setShowDiscardConfirm(true),
+      remove: handleDelete,
+    },
+  })
 
   return {
     t,
@@ -840,8 +615,8 @@ export function useEntryEditorDialog({
     entryId,
     isReadOnly,
     setIsReadOnly,
-    headerSlot,
+    localeSwitcher,
     localization,
-    formLeadSlot,
+    templateNameField,
   }
 }
