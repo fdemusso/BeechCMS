@@ -28,6 +28,15 @@ It writes the `beechcms` entry in `.mcp.json`, an agent skill in `.claude/skills
 
 For other clients, add the server to their MCP configuration file:
 
+| Client | File |
+|---|---|
+| Claude Desktop on macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
+| Claude Desktop on Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Cursor, one project | `.cursor/mcp.json` in the project folder |
+| Cursor, every project | `~/.cursor/mcp.json` |
+
+In Claude Desktop, **Settings**, **Developer**, **Edit Config** opens the file and creates it if it is missing. Quit Claude Desktop completely and open it again after you save.
+
 ```json
 {
   "mcpServers": {
@@ -41,6 +50,8 @@ For other clients, add the server to their MCP configuration file:
   }
 }
 ```
+
+Port 8789 is the only one your project uses: the Worker serves the API, the Dashboard and the consent page there. Port 5173 is the development server of the Dashboard, and it exists only in a checkout of the BeechCMS repository. To connect to a checkout, see the [MCP server reference](/reference/mcp-server#client-configuration).
 
 ## Allow access
 

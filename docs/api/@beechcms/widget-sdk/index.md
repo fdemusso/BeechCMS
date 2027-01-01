@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/widget-sdk
+description: Types, data hooks and card components for custom Dashboard widgets.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/widget-sdk
 
 # @beechcms/widget-sdk
+
+Types, data hooks and card components for custom Dashboard widgets. Guide: [Widget SDK](/reference/widget-sdk).
 
 ## Interfaces
 

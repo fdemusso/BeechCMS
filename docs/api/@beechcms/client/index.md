@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/client
+description: TypeScript client for the Public API, with typed queries and writes, webhook verification, rich text and media URLs.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/client
 
 # @beechcms/client
+
+TypeScript client for the Public API, with typed queries and writes, webhook verification, rich text and media URLs. Guide: [Client SDK](/reference/client-sdk).
 
 ## Classes
 
