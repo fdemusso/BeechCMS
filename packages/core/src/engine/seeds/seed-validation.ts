@@ -15,6 +15,7 @@ import {
   SYSTEM_COLUMNS,
 } from '../ddl/ddl.js'
 import { findTableCollisions } from '../ddl/name-collisions.js'
+import { isRequiredSingleRelation } from '../relations/delete-rule.js'
 import { SEED_SLUG_RE } from './seed-slug.js'
 import { LOCALIZABLE_BRANCH_TYPES } from '../localization/localization.js'
 import { resolveClassification } from '../privacy/policies.js'
@@ -167,7 +168,7 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
 
-  // ── Fatal 2: multi-relation with SET NULL ────────────────────────────────
+  // ── Fatal 2: SET NULL on a relation that cannot be emptied ───────────────
   for (const seed of seeds) {
     const messages: string[] = []
     for (const branch of seed.branches) {
@@ -175,6 +176,12 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
         messages.push(
           `Branch '${branch.alias}': multi-relations cannot use ON DELETE SET NULL. ` +
           `Use 'CASCADE' or 'RESTRICT'.`,
+        )
+      }
+      if (branch.type === 'relation' && isRequiredSingleRelation(branch) && branch.onDelete === 'SET NULL') {
+        messages.push(
+          `Branch '${branch.alias}': a required relation cannot use ON DELETE SET NULL, because it cannot be left empty. ` +
+          `Use 'RESTRICT' (the default) or 'CASCADE', or make the relation optional.`,
         )
       }
     }

@@ -4,7 +4,9 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
+import { blockingReferences, problemsOf, referenceLinks, relationInUseMessage } from "@/features/content-delete-dialog/relation-in-use"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
 import { contentApi } from "../api/content.api"
 import { trashApi } from "../api/trash.api"
@@ -41,6 +43,7 @@ export function useDeleteWithUndo(): DeleteWithUndo {
   const queryClient = useQueryClient()
   const { t } = useTranslation()
   const { can } = usePermissions()
+  const navigate = useNavigate()
 
   const { mutateAsync, isPending } = useMutation<
     unknown,
@@ -52,9 +55,14 @@ export function useDeleteWithUndo(): DeleteWithUndo {
     onMutate: async ({ slug, id }) => ({
       snapshot: await removeEntryFromCachedLists(queryClient, slug, id),
     }),
-    onError: (_error, _variables, context) => {
+    onError: (error, { id }, context) => {
       if (context) restoreCachedLists(queryClient, context.snapshot)
-      toast.error(t("content.undoDelete.deleteFailed"))
+      const references = blockingReferences(problemsOf(error))
+      const [link] = referenceLinks(t, references, id)
+      toast.error(t("content.undoDelete.deleteFailed"), {
+        description: relationInUseMessage(t, references, "trash") ?? undefined,
+        action: link ? { label: t("content.undoDelete.showReferences"), onClick: () => void navigate(link.to) } : undefined,
+      })
     },
     onSuccess: (_result, { slug, id }) => {
       // No toast `id`: a shared id would make one deletion's Undo replace another's.

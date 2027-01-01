@@ -85,6 +85,8 @@ interface PublicProblemDetailItem {
   expected: string
   received: string
   message: string
+  /** `relation-in-use` only: how many of the referencing entries are live and how many in the Trash. */
+  references?: { active: number; trashed: number }
 }
 
 type PublicProblemStatus = 400 | 401 | 403 | 404 | 405 | 409 | 413 | 422 | 428 | 429 | 500 | 501 | 503

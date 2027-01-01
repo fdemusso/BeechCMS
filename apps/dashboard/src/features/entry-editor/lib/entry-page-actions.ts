@@ -94,7 +94,7 @@ export function buildEntryPageActions(input: EntryPageActionsInput): PageActionD
       label: t("common.action.delete"),
       icon: Trash2,
       requires: { permission: "content:delete", scope: schemaSlug },
-      unavailableReason: hasRestrictedRefs ? t("backrefs.deleteBlocked", { count: "?" }) : busyReason,
+      unavailableReason: hasRestrictedRefs ? t("backrefs.deleteBlocked") : busyReason,
       perform: { kind: "run", run: handlers.remove },
     })
   }

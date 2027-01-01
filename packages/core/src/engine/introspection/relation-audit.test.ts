@@ -149,6 +149,36 @@ describe('auditRelationStorage', () => {
     expect(findings.map(finding => finding.issue)).toEqual(['fk_target_mismatch', 'fk_on_delete_mismatch'])
   })
 
+  it.each(['RESTRICT', undefined] as const)(
+    'reports no finding for a required relation (onDelete %s) whose FK still says SET NULL',
+    async (onDelete) => {
+      // The API refuses the delete either way, so a table created before the rule changed is not drift.
+      const seed = seedWith({ id: 'br_01', alias: 'author_id', label: 'Author', type: 'relation', targetSeed: 'authors', requiredOnCreate: true, onDelete })
+      const executor = fakeExecutor({
+        ...tableStubs('content_posts', ['id', 'author_id'], [fk('author_id', 'content_authors', 'SET NULL')]),
+        ...absent('rel_posts_author_id'),
+        ...absent('rel_posts_author_id_drafts'),
+      })
+
+      const findings = await auditRelationStorage(executor, [seed])
+
+      expect(findings).toEqual([])
+    },
+  )
+
+  it('reports fk_on_delete_mismatch when a required relation defaults to RESTRICT but its FK cascades', async () => {
+    const seed = seedWith({ id: 'br_01', alias: 'author_id', label: 'Author', type: 'relation', targetSeed: 'authors', requiredOnCreate: true })
+    const executor = fakeExecutor({
+      ...tableStubs('content_posts', ['id', 'author_id'], [fk('author_id', 'content_authors', 'CASCADE')]),
+      ...absent('rel_posts_author_id'),
+      ...absent('rel_posts_author_id_drafts'),
+    })
+
+    const findings = await auditRelationStorage(executor, [seed])
+
+    expect(findings).toEqual([expect.objectContaining({ alias: 'author_id', issue: 'fk_on_delete_mismatch' })])
+  })
+
   it('skips a seed whose content table does not exist, since that is plain schema drift', async () => {
     const seed = seedWith({ id: 'br_01', alias: 'author_id', label: 'Author', type: 'relation', targetSeed: 'authors' })
     const executor = fakeExecutor({ ...absent('content_posts') })

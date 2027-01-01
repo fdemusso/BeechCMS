@@ -1213,6 +1213,9 @@
       "purgeWarning": "This cannot be undone. Attached media are deleted and the erasure is recorded permanently, so the entry stays deleted even after a database restore.",
       "purgeConfirm": "Delete forever",
       "relationInUse": "Other entries still point here: {{references}}. Point them to another record or delete them forever (entries in the Trash count too), then try again.",
+      "relationInUseTrash": "Other entries still point here: {{references}}. Point them to another record or move them to the Trash first, then try again.",
+      "showReferences": "{{field}}: show entries ({{total}})",
+      "showTrashedReferences": "{{field}}: open the Trash ({{total}})",
       "bulkTrashed_one": "{{count}} entry moved to Trash",
       "bulkTrashed_other": "{{count}} entries moved to Trash",
       "bulkPartialFailure": "{{count}} of {{total}} entries could not be moved to the Trash. Confirm to retry them."
@@ -1221,6 +1224,7 @@
       "trashed": "Moved to Trash",
       "undo": "Undo",
       "deleteFailed": "Could not delete the entry",
+      "showReferences": "Show entries",
       "restoreFailed": "Could not undo — the entry is still in the Trash"
     },
     "actions": {
@@ -2007,7 +2011,7 @@
     "summary_one": "1 entry references this",
     "summary_other": "{{count}} entries reference this",
     "showAll": "Show all {{count}}",
-    "deleteBlocked": "Cannot delete: {{count}} entries depend on this record"
+    "deleteBlocked": "Cannot delete: other entries depend on this record. Point them to another record or move them to the Trash first."
   },
   "bulkEdit": {
     "trigger": "Edit selected",

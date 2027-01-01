@@ -179,6 +179,8 @@ export function BranchEditorForm({
     if (required) {
       next.requiredOnCreate = true
       next.requiredOnUpdate = true
+      // A required relation cannot be emptied: back to its default rule.
+      if (next.onDelete === "SET NULL") delete next.onDelete
     } else {
       delete next.requiredOnCreate
       delete next.requiredOnUpdate

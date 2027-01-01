@@ -217,14 +217,14 @@ describe('content handlers helpers', () => {
 
   describe('handleContentDatabaseError with a referenced entry', () => {
     it('answers 409 relation-in-use with one error per relation', () => {
-      const error = new EntryReferencedError('held', [{ field: 'ticket.customer', total: 2 }])
+      const error = new EntryReferencedError('held', [{ field: 'ticket.customer', total: 2, trashed: 1 }])
 
       const result = handleContentDatabaseError({} as Context, error)
 
       expect(result).toMatchObject({
         type: 'relation-in-use',
         status: 409,
-        errors: [{ field: 'ticket.customer', received: '2 referencing entries' }],
+        errors: [{ field: 'ticket.customer', received: '2 referencing entries', references: { active: 1, trashed: 1 } }],
       })
     })
   })

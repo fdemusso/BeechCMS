@@ -35,7 +35,7 @@ const customerSeed = defineSeed({
   branches: [TITLE],
 })
 
-// A required relation with no onDelete: the column is NOT NULL and the rule is SET NULL.
+// A required relation with no onDelete: RESTRICT.
 const ticketSeed = defineSeed({
   slug: 'ref_ticket',
   label: 'Ref Ticket',
@@ -141,6 +141,27 @@ describe('content slice — purge of a referenced entry (real D1)', () => {
     expect(await inLedger('ref_customer', customer)).toBe(false)
   })
 
+  it('DELETE ?purge=true tells trashed references from active ones', async () => {
+    const customer = await createEntry('ref_customer', 'Mixed')
+    const ticket = await createEntry('ref_ticket', 'Mixed-trashed', { customer })
+    await createEntry('ref_ticket', 'Mixed-active', { customer })
+    await createEntry('ref_list', 'Mixed-list')
+    await harness.db.prepare("INSERT INTO rel_ref_list_members (parent_id, target_id) SELECT id, ? FROM content_ref_list WHERE slug = 'mixed-list'").bind(customer).run()
+    await harness.db.prepare("UPDATE content_ref_list SET deleted_at = 1 WHERE slug = 'mixed-list'").run()
+    await trash('ref_ticket', ticket)
+    await harness.db.prepare('UPDATE content_ref_customer SET deleted_at = 1 WHERE id = ?').bind(customer).run()
+
+    const response = await admin.delete(`/api/content/ref_customer/${customer}?purge=true`)
+
+    expect(response.status).toBe(409)
+    const body = await response.json<ReferenceProblem>()
+    expect(body.errors).toHaveLength(2)
+    expect(body.errors).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'ref_ticket.customer', references: { active: 1, trashed: 1 } }),
+      expect.objectContaining({ field: 'ref_list.members', references: { active: 0, trashed: 1 } }),
+    ]))
+  })
+
   it('a restricting reference behind a cascading one blocks the purge before anything is deleted', async () => {
     const customer = await createEntry('ref_customer', 'Chain')
     const order = await createEntry('ref_order', 'Order', { customer })
@@ -194,9 +215,9 @@ describe('content slice — purge of a referenced entry (real D1)', () => {
     const response = await admin.post('/api/content/ref_customer/trash/reconcile', {})
 
     expect(response.status).toBe(200)
-    const body = await response.json<{ repurged: string[]; blocked: { id: string; references: { field: string; total: number }[] }[] }>()
+    const body = await response.json<{ repurged: string[]; blocked: { id: string; references: { field: string; total: number; trashed: number }[] }[] }>()
     expect(body.repurged).toEqual([free])
-    expect(body.blocked).toEqual([{ id: blocked, references: [{ field: 'ref_ticket.customer', total: 1 }] }])
+    expect(body.blocked).toEqual([{ id: blocked, references: [{ field: 'ref_ticket.customer', total: 1, trashed: 1 }] }])
     expect(await exists('ref_customer', blocked)).toBe(true)
   })
 

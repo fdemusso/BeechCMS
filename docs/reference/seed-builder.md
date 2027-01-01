@@ -82,7 +82,7 @@ Response `200`: `{ "slug": "books" }`.
 | `404` | `seed-not-found` | Unknown Seed |
 | `422` | `alias-rename-not-supported` | Use [rename](#rename-a-field) |
 | `422` | `branch-type-change-not-supported` | Use [retype](#change-a-field-type) |
-| `422` | `relation-change-not-supported` | `multiple`, `targetSeed` or `onDelete` of a relation changed. It needs a data migration |
+| `422` | `relation-change-not-supported` | `multiple`, `targetSeed` or the [delete rule in force](/features/backrefs#what-ondelete-does) of a relation changed. It needs a data migration. To make a required relation optional, declare `onDelete: 'RESTRICT'` |
 | `422` | `relation-removal-not-supported` | A relation is missing from the definition. Use [drop](#drop-a-field) |
 | `422` | `validation-failed` | Invalid definition, a [name that collides](/build/schema-modeling#names-that-collide), or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
 | `422` | `unique-violates-existing-data` | Active entries share a value of a `unique` Branch, or a slug. The message names the slugs |

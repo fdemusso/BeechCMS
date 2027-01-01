@@ -3,8 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Which rows keep an entry from being erased, answered from the physical schema: the deployed
- * definition may name a rule the existing tables never got.
+ * Which rows keep an entry from being erased. Answered from the physical schema, because the deployed
+ * definition may name a rule the existing tables never got; only whether a relation is required also
+ * comes from the definition, because a column added to an existing table is always nullable.
  */
 
 import type { EntryReference } from '@beechcms/core'
@@ -15,9 +16,12 @@ interface ForeignKey {
   target: string
   targetColumn: string | null
   onDelete: string
+  /** `NOT NULL`, or declared required by the seed that owns it. */
   required: boolean
   /** `<seed>.<alias>`, as the caller knows the column. */
   field: string
+  /** Condition on the rows of `source` that belong to an entry in the Trash. */
+  trashedCondition: string
 }
 
 /**
@@ -28,7 +32,7 @@ export type BlockingPath = ForeignKey[]
 
 const quote = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`
 
-/** `SET NULL` on a `NOT NULL` column refuses the delete just as `RESTRICT` does. */
+/** `SET NULL` cannot empty a required relation, so it refuses the delete just as `RESTRICT` does. */
 function refusesDelete({ onDelete, required }: ForeignKey): boolean {
   return onDelete === 'RESTRICT' || onDelete === 'NO ACTION' || (onDelete === 'SET NULL' && required)
 }
@@ -73,21 +77,48 @@ async function readForeignKeys(database: D1Database): Promise<ForeignKey[]> {
     ]),
   )
 
+  const requiredFields = await readRequiredRelations(database)
   const keysByTable = tables.map((source, index) => {
     const keys = pragmas[index * 2].results as ForeignKeyRow[]
     const columns = pragmas[index * 2 + 1].results as ColumnRow[]
     const required = new Set(columns.filter((column) => column.notnull === 1).map((column) => column.name))
-    return keys.map((key) => ({
-      source,
-      field: fieldName(source, key, keys),
-      column: key.from,
-      target: key.table,
-      targetColumn: key.to,
-      onDelete: key.on_delete,
-      required: required.has(key.from),
-    }))
+    return keys.map((key) => {
+      const field = fieldName(source, key, keys)
+      return {
+        source,
+        field,
+        column: key.from,
+        target: key.table,
+        targetColumn: key.to,
+        onDelete: key.on_delete,
+        required: required.has(key.from) || requiredFields.has(field),
+        trashedCondition: trashedCondition(source, keys),
+      }
+    })
   })
   return keysByTable.flat()
+}
+
+/** `<seed>.<alias>` of every single relation the active definitions declare required. */
+async function readRequiredRelations(database: D1Database): Promise<Set<string>> {
+  const { results } = await database
+    .prepare(
+      `SELECT seeds.slug || '.' || json_extract(branch.value, '$.alias') AS field
+         FROM seeds, json_each(seeds.definition, '$.branches') AS branch
+        WHERE seeds.status = 'active'
+          AND json_extract(branch.value, '$.type') = 'relation'
+          AND json_extract(branch.value, '$.requiredOnCreate') = 1
+          AND COALESCE(json_extract(branch.value, '$.multiple'), 0) = 0`,
+    )
+    .all<{ field: string }>()
+  return new Set((results ?? []).map((row) => row.field))
+}
+
+/** A junction row is in the Trash when the entry that owns it is. */
+function trashedCondition(source: string, tableKeys: ForeignKeyRow[]): string {
+  if (source.startsWith('content_')) return '"deleted_at" IS NOT NULL'
+  const parent = tableKeys.find((other) => other.from === 'parent_id')
+  return parent ? `"parent_id" IN (SELECT "id" FROM ${quote(parent.table)} WHERE "deleted_at" IS NOT NULL)` : '0'
 }
 
 /** A content column names its field; a junction takes the seed from its `parent_id` reference. */
@@ -140,23 +171,23 @@ export async function findReferences(
 ): Promise<EntryReference[]> {
   if (paths.length === 0) return []
 
-  const counts = await database.batch<{ total: number }>(
+  const counts = await database.batch<{ total: number; trashed: number | null }>(
     paths.map((path) => {
       const condition = referencingCondition(path, (column) => `${column} = ?1`)
-      const source = quote(path[path.length - 1].source)
+      const { source, trashedCondition: trashed } = path[path.length - 1]
       return database
-        .prepare(`SELECT COUNT(*) AS total FROM ${source} WHERE ${condition}${notItself(path, table, '?1')}`)
+        .prepare(`SELECT COUNT(*) AS total, SUM(${trashed}) AS trashed FROM ${quote(source)} WHERE ${condition}${notItself(path, table, '?1')}`)
         .bind(id)
     }),
   )
 
-  const totals = new Map<string, number>()
+  const references = new Map<string, EntryReference>()
   paths.forEach((path, index) => {
-    const total = counts[index].results?.[0]?.total ?? 0
+    const { total = 0, trashed } = counts[index].results?.[0] ?? {}
     if (total === 0) return
     const { field } = path[path.length - 1]
     // Two cascade routes can end on the same column and count the same rows.
-    totals.set(field, Math.max(totals.get(field) ?? 0, total))
+    if (total > (references.get(field)?.total ?? 0)) references.set(field, { field, total, trashed: trashed ?? 0 })
   })
-  return [...totals].map(([field, total]) => ({ field, total }))
+  return [...references.values()]
 }

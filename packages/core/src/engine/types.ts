@@ -203,10 +203,12 @@ export interface Branch {
 
   /**
    * SQLite ON DELETE rule applied to the foreign-key constraint.
-   * Defaults to 'SET NULL' when `type === 'relation'` and no value is provided.
-   * - CASCADE  : delete dependent rows when the parent is deleted.
-   * - SET NULL : null out the column when the parent is deleted (default).
-   * - RESTRICT : block parent deletion while dependent rows exist.
+   * - CASCADE  : delete dependent rows when the parent is deleted. Default of a `multiple` relation.
+   * - SET NULL : null out the column when the parent is deleted. Default of an optional relation;
+   *              rejected on a required or `multiple` one.
+   * - RESTRICT : block parent deletion while dependent rows exist. Default of a required relation.
+   *
+   * Read it through `effectiveDeleteRule`, never with a default of your own.
    *
    * NOTE: When `multiple: true` (introduced in Sprint 5 for many-to-many), this
    * rule applies to the FK from the junction table to the target table.

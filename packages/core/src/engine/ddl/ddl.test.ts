@@ -218,6 +218,25 @@ describe('DDL', () => {
       expect(sql).toContain('author_id  TEXT REFERENCES content_team(id) ON DELETE SET NULL')
     })
 
+    it('generateCreateTable emits FK clause with default RESTRICT for a required relation', () => {
+      const seed: Seed = {
+        ...relationSeed,
+        branches: [
+          { id: 'br_author_id', alias: 'author_id', type: 'relation', label: 'Author', targetSeed: 'team', requiredOnCreate: true },
+        ],
+      }
+      const sql = generateCreateTable(seed)
+      expect(sql).toContain('author_id  TEXT NOT NULL REFERENCES content_team(id) ON DELETE RESTRICT')
+    })
+
+    it('generateAddColumn emits the default RESTRICT for a required relation', () => {
+      const branch: Branch = { id: 'br_author_id', alias: 'author_id', type: 'relation', label: 'Author', targetSeed: 'team', requiredOnCreate: true }
+      const sql = generateAddColumn(relationSeed, branch)
+      expect(sql).toBe(
+        'ALTER TABLE content_articles ADD COLUMN author_id TEXT REFERENCES content_team(id) ON DELETE RESTRICT;',
+      )
+    })
+
     it('generateCreateTable emits FK clause with onDelete CASCADE', () => {
       const seed: Seed = {
         ...relationSeed,

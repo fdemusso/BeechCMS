@@ -20,17 +20,17 @@ When the Worker loads the Seeds, it builds a reverse map from each target Seed t
 
 | Value | Effect |
 |---|---|
-| `SET NULL` | The column is emptied. This is the default for a single relation |
-| `RESTRICT` | The target cannot be deleted while it is referenced |
+| `SET NULL` | The column is emptied. This is the default for an optional single relation |
+| `RESTRICT` | The target cannot be deleted while it is referenced. This is the default for a required single relation |
 | `CASCADE` | SQLite removes the referencing row. This is the default for junction rows of a multiple relation |
 
-A multiple relation cannot use `SET NULL`.
+A multiple relation cannot use `SET NULL`, and neither can a required one: its column cannot be left empty.
 
-Moving an entry to the Trash only updates a column, so the database constraint does not fire. The API therefore applies the `RESTRICT` rule itself and answers `409` with the type `relation-in-use` while an active entry still points at the target. Entries already in the Trash do not block the move, but they can still [block the purge](/reference/drafts-and-trash-api#referenced-entries).
+Moving an entry to the Trash only updates a column, so the database constraint does not fire. The API therefore applies the `RESTRICT` rule itself and answers `409` with the type `relation-in-use` while another active entry still points at the target. Entries already in the Trash do not block the move, but they can still [block the purge](/reference/drafts-and-trash-api#referenced-entries).
 
 ## Where you see them
 
-The entry editor shows a **Referenced by** panel when other entries point at the open one. It previews up to three entries per relation, and **Show all** opens a paginated list. When a `RESTRICT` relation blocks deletion, the delete button is disabled and says how many entries depend on the record.
+The entry editor shows a **Referenced by** panel when other entries point at the open one. It previews up to three entries per relation, and **Show all** opens a paginated list. When a `RESTRICT` relation blocks deletion, the delete button is disabled and says what to do first. From a list or from the Trash, the refused deletion names the relations and links to the entries that hold the record.
 
 The panel reads `GET /api/content/:slug/:id/backrefs`, described in the [Internal Content API](/reference/internal-content). Names shown there follow the field policies of the source Seed, so a masked value stays masked.
 

@@ -206,12 +206,12 @@ Response `200`: `{ "success": true, "softDeleted": true }`. `softDeleted` is `fa
   "type": "https://beechcms.dev/problems/relation-in-use",
   "status": 409,
   "errors": [
-    { "field": "comments.post", "expected": "0 referencing entries", "received": "2 referencing entries" }
+    { "field": "comments.post", "expected": "0 referencing entries", "received": "2 referencing entries", "references": { "active": 2, "trashed": 0 } }
   ]
 }
 ```
 
-The `errors` entries name the referencing Seed and field. The example omits the other problem members.
+The `errors` entries name the referencing Seed and field, and count the entries that are active and in the Trash. The example omits the other problem members.
 
 ## Update many entries {#bulk-update}
 

@@ -80,6 +80,48 @@ describe('validateSeedDefinitions', () => {
     expect(fatal.some(i => i.messages.some(m => m.includes('SET NULL')))).toBe(true)
   })
 
+  // ── Fatal 2b: required relation SET NULL ────────────────────────────────────
+
+  it('fatal: required relation with an explicit SET NULL', () => {
+    const seeds = [
+      makeSeed({ slug: 'customers' }),
+      makeSeed({
+        slug: 'tickets',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'customer', label: 'Customer', type: 'relation', targetSeed: 'customers', requiredOnCreate: true, onDelete: 'SET NULL' },
+        ],
+      }),
+    ]
+
+    const fatal = validateSeedDefinitions(seeds).filter(i => i.fatal)
+
+    expect(fatal).toEqual([
+      { slug: 'tickets', fatal: true, messages: [expect.stringMatching(/'customer'.*required.*SET NULL.*RESTRICT.*CASCADE/)] },
+    ])
+  })
+
+  it.each([
+    { name: 'no rule', rule: {} },
+    { name: 'RESTRICT', rule: { onDelete: 'RESTRICT' as const } },
+    { name: 'CASCADE', rule: { onDelete: 'CASCADE' as const } },
+  ])('accepts a required relation with $name', ({ rule }) => {
+    const seeds = [
+      makeSeed({ slug: 'customers' }),
+      makeSeed({
+        slug: 'tickets',
+        branches: [
+          { id: 'br_01', alias: 'title', label: 'Title', type: 'text' },
+          { id: 'br_02', alias: 'customer', label: 'Customer', type: 'relation', targetSeed: 'customers', requiredOnCreate: true, ...rule },
+        ],
+      }),
+    ]
+
+    const fatal = validateSeedDefinitions(seeds).filter(i => i.fatal)
+
+    expect(fatal).toEqual([])
+  })
+
   // ── Fatal 3: junction name collision ────────────────────────────────────────
 
   it('fatal: junction table name collision', () => {

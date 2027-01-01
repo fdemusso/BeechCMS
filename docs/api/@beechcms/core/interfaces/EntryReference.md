@@ -19,3 +19,11 @@ Rows of one relation that keep an entry from being erased; `field` is `<seed>.<b
 ### total
 
 > **total**: `number`
+
+***
+
+### trashed
+
+> **trashed**: `number`
+
+How many of `total` are in the Trash, where the lists do not show them.

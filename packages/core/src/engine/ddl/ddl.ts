@@ -11,6 +11,7 @@ import type {
 } from '../types.js';
 import { resolvePolicies, resolveClassification } from '../privacy/policies.js'
 import { SEED_SLUG_RE } from '../seeds/seed-slug.js'
+import { effectiveDeleteRule } from '../relations/delete-rule.js'
 import type { PhysicalIndex, SeedPhysicalState } from './physical-state.js'
 
 
@@ -93,14 +94,14 @@ function booleanCheck(branch: Branch): string {
 
 
 /** `REFERENCES content_{target}(id) ON DELETE …` for a relation branch. */
-function referenceClause(branch: Branch, defaultRule: NonNullable<Branch['onDelete']>): string {
+function referenceClause(branch: Branch): string {
   if (!branch.targetSeed) {
     throw new Error(`Branch "${branch.alias}" is of type 'relation' but has no targetSeed`)
   }
   if (!SEED_SLUG_RE.test(branch.targetSeed)) {
     throw new Error(`Branch "${branch.alias}" has an invalid targetSeed`)
   }
-  const rule = branch.onDelete ?? defaultRule
+  const rule = effectiveDeleteRule(branch)
   if (!ON_DELETE_RULES.has(rule)) {
     throw new Error(`Branch "${branch.alias}" has an unknown onDelete rule`)
   }
@@ -202,7 +203,7 @@ export function indexableSearchBranches(seed: Pick<Seed, 'branches'>): Branch[] 
  */
 function buildForeignKeyClause(branch: Branch): string {
   if (branch.type !== 'relation' || isMultiRelation(branch)) return ''
-  return ` ${referenceClause(branch, 'SET NULL')}`
+  return ` ${referenceClause(branch)}`
 }
 
 
@@ -726,7 +727,7 @@ export function generateJunctionTable(seed: Seed, branch: Branch): string {
   if (!isMultiRelation(branch)) {
     throw new Error(`Branch "${branch.alias}" is not a multi-relation`)
   }
-  const targetReference = referenceClause(branch, 'CASCADE')
+  const targetReference = referenceClause(branch)
   const table = junctionTableName(seed.slug, branch.alias)
   return [
     `CREATE TABLE IF NOT EXISTS ${table} (`,

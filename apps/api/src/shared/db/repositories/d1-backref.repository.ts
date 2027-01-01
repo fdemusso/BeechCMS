@@ -73,4 +73,17 @@ export class D1BackrefRepository implements IBackrefRepository {
     ])
     return { items: rowsResult.results ?? [], total: countResult?.total ?? 0 }
   }
+
+  async countActiveReferences(source: BackrefSource, sourceSeed: Seed, targetId: string): Promise<number> {
+    const table = `content_${source.sourceSlug}`
+    const references =
+      source.relationship === 'single'
+        ? `${source.branchAlias} = ?1`
+        : `id IN (SELECT parent_id FROM rel_${source.sourceSlug}_${source.branchAlias} WHERE target_id = ?1)`
+    const row = await this.db
+      .prepare(`SELECT COUNT(*) AS total FROM ${table} WHERE ${references} AND id <> ?1${activeClause(sourceSeed)}`)
+      .bind(targetId)
+      .first<{ total: number }>()
+    return row?.total ?? 0
+  }
 }

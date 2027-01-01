@@ -47,6 +47,29 @@ const noteSeed = defineSeed({
   ],
 })
 
+// No `onDelete`: a required relation defaults to RESTRICT.
+const contractSeed = defineSeed({
+  slug: 'rs_contracts',
+  label: 'Contract',
+  labelPlural: 'Contracts',
+  displayNameAlias: 'title',
+  branches: [
+    { id: 'br_01', alias: 'title', label: 'Title', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'owner', label: 'Owner', type: 'relation', targetSeed: 'rs_owners', requiredOnCreate: true },
+  ],
+})
+
+const folderSeed = defineSeed({
+  slug: 'rs_folders',
+  label: 'Folder',
+  labelPlural: 'Folders',
+  displayNameAlias: 'name',
+  branches: [
+    { id: 'br_01', alias: 'name', label: 'Name', type: 'text', requiredOnCreate: true },
+    { id: 'br_02', alias: 'root', label: 'Root', type: 'relation', targetSeed: 'rs_folders', onDelete: 'RESTRICT' },
+  ],
+})
+
 describe('content slice — RESTRICT on soft delete (real D1)', () => {
   let harness: TestHarness
   let admin: TestClient
@@ -55,7 +78,7 @@ describe('content slice — RESTRICT on soft delete (real D1)', () => {
     __resetSeedRegistryCache()
     harness = await createTestHarness({
       db: env.DB,
-      seeds: [ownerSeed, vehicleSeed, noteSeed],
+      seeds: [ownerSeed, vehicleSeed, noteSeed, contractSeed, folderSeed],
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
     admin = await harness.asUser('admin')
@@ -85,6 +108,32 @@ describe('content slice — RESTRICT on soft delete (real D1)', () => {
     const body = await response.json<{ type: string }>()
     expect(body.type).toMatch(/relation-in-use$/)
     expect(await deletedAt('content_rs_owners', ownerId)).toBeNull()
+  })
+
+  it('refuses to trash a parent referenced by a required relation that declares no rule', async () => {
+    const ownerId = await createEntry('rs_owners', { name: 'Dora' })
+    await createEntry('rs_contracts', { title: 'Lease', owner: ownerId })
+
+    const response = await admin.delete(`/api/content/rs_owners/${ownerId}`)
+
+    expect(response.status).toBe(409)
+    const body = await response.json<{ detail: string; errors: unknown[] }>()
+    expect(body.errors).toEqual([
+      expect.objectContaining({ field: 'rs_contracts.owner', received: '1 referencing entries', references: { active: 1, trashed: 0 } }),
+    ])
+    expect(body.detail).toContain("1 in 'rs_contracts.owner'")
+    expect(await deletedAt('content_rs_owners', ownerId)).toBeNull()
+  })
+
+  it('trashes an entry whose only RESTRICT reference is its own', async () => {
+    const folderId = await createEntry('rs_folders', { name: 'Root' })
+    const linked = await admin.put(`/api/content/rs_folders/${folderId}`, { name: 'Root', root: folderId })
+    expect(linked.status).toBe(200)
+
+    const response = await admin.delete(`/api/content/rs_folders/${folderId}`)
+
+    expect(response.status).toBe(200)
+    expect(await deletedAt('content_rs_folders', folderId)).not.toBeNull()
   })
 
   it('trashes a parent that is only referenced through a non-RESTRICT relation', async () => {

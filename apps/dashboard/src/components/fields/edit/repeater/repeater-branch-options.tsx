@@ -4,7 +4,7 @@
 
 import { useId, useState, type ComponentType, type ReactNode } from "react"
 import { Trans, useTranslation } from "react-i18next"
-import { LOCALIZABLE_BRANCH_TYPES, isCompositeBranch, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
+import { LOCALIZABLE_BRANCH_TYPES, effectiveDeleteRule, isCompositeBranch, isImageMediaBranch, isSingleChoiceTags, resolvePolicies, tagOptionsIssues, TAG_OPTIONS_MAX_COUNT, type Branch, type DataClassification, type Seed } from "@beechcms/core"
 import { ChevronDown, ChevronUp, Filter, Globe, HelpCircle, Key, Lock, Search, Shield, SortAsc, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -80,7 +80,7 @@ export function RelationOptionsForm({
       <div className="space-y-1">
         <Label htmlFor={`${uid}-onDelete`} className="px-1 text-xs">{t("seedBuilder.branchEditor.onDelete")}</Label>
         <Select
-          value={branch.onDelete ?? "SET NULL"}
+          value={effectiveDeleteRule(branch)}
           onValueChange={v => set("onDelete", v as Branch["onDelete"])}
         >
           <SelectTrigger id={`${uid}-onDelete`}>
@@ -89,7 +89,7 @@ export function RelationOptionsForm({
           <SelectContent>
             <SelectItem value="CASCADE">{t("seedBuilder.branchEditor.onDeleteCascade")}</SelectItem>
             <SelectItem value="RESTRICT">{t("seedBuilder.branchEditor.onDeleteRestrict")}</SelectItem>
-            <SelectItem value="SET NULL" disabled={!!branch.multiple}>{t("seedBuilder.branchEditor.onDeleteSetNull")}</SelectItem>
+            <SelectItem value="SET NULL" disabled={!!branch.multiple || branch.requiredOnCreate === true}>{t("seedBuilder.branchEditor.onDeleteSetNull")}</SelectItem>
           </SelectContent>
         </Select>
       </div>

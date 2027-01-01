@@ -36,7 +36,7 @@
 
 > **restricts**: `boolean`
 
-True when branch.onDelete === 'RESTRICT' — used to disable Delete button
+True when the delete rule in force is RESTRICT: the target cannot be deleted while referenced
 
 ***
 

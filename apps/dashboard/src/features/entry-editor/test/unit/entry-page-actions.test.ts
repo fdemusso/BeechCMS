@@ -135,7 +135,7 @@ describe("buildEntryPageActions", () => {
   it("delete carries the blocked-by-references reason when references restrict it", () => {
     const remove = actionById("delete", { hasRestrictedRefs: true })
 
-    expect(remove.unavailableReason).toBe("backrefs.deleteBlocked ?")
+    expect(remove.unavailableReason).toBe("backrefs.deleteBlocked")
   })
 
   it("each action runs its own handler", () => {

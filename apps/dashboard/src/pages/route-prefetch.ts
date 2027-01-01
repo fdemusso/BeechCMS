@@ -9,6 +9,7 @@ import { prefetchDashboardLayout } from "@/features/dashboard"
 import { prefetchSchema } from "@/features/shared"
 import { hasAccessToken } from "@/lib/api"
 import { queryClient } from "@/lib/query-client"
+import { REFERENCES_PARAM } from "@/lib/references-param"
 import { getStoredActiveView } from "./active-view-storage"
 import { preloadPageChunk } from "./page-chunks"
 
@@ -24,8 +25,9 @@ const NOT_A_SLUG = new Set(["import-jobs"])
 async function prefetchContentPage(client: QueryClient, slug: string, search: URLSearchParams): Promise<void> {
   void prefetchContentFacets(client, slug).catch(() => undefined)
   const [schema, views] = await Promise.allSettled([prefetchSchema(client), prefetchContentViews(client, slug)])
-  // `?status=` becomes a toolbar filter, so the real list key differs: leave the list to the page.
-  if (schema.status !== "fulfilled" || views.status !== "fulfilled" || search.has("status")) return
+  // `?status=` and `?references=` become toolbar filters, so the real list key differs: leave the list to the page.
+  const isPrefiltered = search.has("status") || search.has(REFERENCES_PARAM)
+  if (schema.status !== "fulfilled" || views.status !== "fulfilled" || isPrefiltered) return
 
   const seed = schema.value.find((candidate) => candidate.slug === slug)
   const activeId = resolveActiveViewId(views.value, [null, search.get("view"), getStoredActiveView(slug)])

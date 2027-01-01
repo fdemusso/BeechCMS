@@ -3,7 +3,7 @@
 
 import pc from 'picocolors'
 import type { Seed, SchemaQueryExecutor, LiveTable } from '@beechcms/core'
-import { getExpectedColumns, introspectTable } from '@beechcms/core'
+import { effectiveDeleteRule, getExpectedColumns, introspectTable, satisfiesDeleteRule } from '@beechcms/core'
 
 interface ColumnDiff {
   name: string
@@ -103,7 +103,7 @@ export async function diffSeed(seed: Seed, executor: SchemaQueryExecutor): Promi
 
     for (const branch of relationBranches) {
       const expectedFkTable = `content_${branch.targetSeed}`
-      const expectedOnDelete = (branch.onDelete ?? 'SET NULL').toUpperCase()
+      const expectedOnDelete = effectiveDeleteRule(branch)
 
       const colDiff = columns.find(c => c.name === branch.alias)
       if (!colDiff || colDiff.status === 'missing') continue // already flagged
@@ -112,7 +112,7 @@ export async function diffSeed(seed: Seed, executor: SchemaQueryExecutor): Promi
       if (!fk) {
         colDiff.status = 'fk_missing'
         colDiff.expectedTarget = branch.targetSeed
-      } else if (fk.targetTable !== expectedFkTable || fk.onDelete !== expectedOnDelete) {
+      } else if (fk.targetTable !== expectedFkTable || !satisfiesDeleteRule(branch, fk.onDelete)) {
         colDiff.status = 'fk_mismatch'
         colDiff.expected = `→ ${expectedFkTable}(id) ON DELETE ${expectedOnDelete}`
         colDiff.actual = `→ ${fk.targetTable}(id) ON DELETE ${fk.onDelete}`

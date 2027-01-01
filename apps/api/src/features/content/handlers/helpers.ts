@@ -85,8 +85,8 @@ export function dispatchContentAutomation(
 
 /**
  * A soft delete is an `UPDATE deleted_at`, so the SQLite foreign key never fires and `RESTRICT` would
- * guard only the purge. This applies the same rule up front: 409 while an active entry still points
- * at `id` through a `RESTRICT` relation, `null` when the entry is free to go to the Trash.
+ * guard only the purge. This applies the same rule up front: 409 while another active entry still
+ * points at `id` through a `RESTRICT` relation, `null` when the entry is free to go to the Trash.
  */
 export async function restrictedByBackrefsProblem(context: Context<AppEnv>, seed: Seed, id: string) {
   const sources = (context.get('backrefMap').get(seed.slug) ?? []).filter(source => source.restricts)
@@ -95,44 +95,47 @@ export async function restrictedByBackrefsProblem(context: Context<AppEnv>, seed
   const backrefRepository = context.get('backrefRepository') ?? new D1BackrefRepository(context.env.DB)
   const getSeed = context.get('getSeed')
 
-  const blocking: { field: string; total: number }[] = []
+  const blocking: EntryReference[] = []
   for (const source of sources) {
     const sourceSeed = getSeed(source.sourceSlug)
     if (!sourceSeed) continue
-    const { total } = await backrefRepository.queryGroup(source, sourceSeed, id, 1, 0)
-    if (total > 0) blocking.push({ field: `${source.sourceSlug}.${source.branchAlias}`, total })
+    const total = await backrefRepository.countActiveReferences(source, sourceSeed, id)
+    if (total > 0) blocking.push({ field: `${source.sourceSlug}.${source.branchAlias}`, total, trashed: 0 })
   }
   if (blocking.length === 0) return null
 
-  return publicProblem(context, {
-    type: 'https://beechcms.dev/problems/relation-in-use',
-    title: 'Relation In Use',
-    status: 409,
-    detail: 'The record cannot be deleted because it is referenced by one or more related entries.',
-    errors: blocking.map(({ field, total }) => ({
-      field,
-      expected: '0 referencing entries',
-      received: `${total} referencing entries`,
-      message: `${total} active entries in '${field}' still reference this record.`,
-    })),
-  })
+  return publicProblem(context, relationInUseProblem(
+    blocking,
+    (summary) =>
+      `The record cannot be moved to the Trash because active entries still reference it: ${summary}. ` +
+      'Point them to another record or move them to the Trash first, then try again.',
+  ))
 }
 
-/** The 409 body for an entry that cannot be erased while other rows point to it. */
-export function referencedEntryProblem(references: EntryReference[]) {
-  const summary = references.map(({ field, total }) => `${total} in '${field}'`).join(', ')
+function relationInUseProblem(references: EntryReference[], detail: (summary: string) => string) {
   return {
     type: 'relation-in-use',
     title: 'Relation In Use',
     status: 409 as const,
-    detail: `The record cannot be deleted permanently because entries still reference it: ${summary}. Point them to another record or delete them permanently (trashed entries count too), then try again.`,
-    errors: references.map(({ field, total }) => ({
+    detail: detail(references.map(({ field, total }) => `${total} in '${field}'`).join(', ')),
+    errors: references.map(({ field, total, trashed }) => ({
       field,
       expected: '0 referencing entries',
       received: `${total} referencing entries`,
-      message: `${total} entries in '${field}' still reference this record.`,
+      message: `${total} entries in '${field}' still reference this record (${trashed} in the Trash).`,
+      references: { active: total - trashed, trashed },
     })),
   }
+}
+
+/** The 409 body for an entry that cannot be erased while other rows point to it. */
+export function referencedEntryProblem(references: EntryReference[]) {
+  return relationInUseProblem(
+    references,
+    (summary) =>
+      `The record cannot be deleted permanently because entries still reference it: ${summary}. ` +
+      'Point them to another record or delete them permanently (trashed entries count too), then try again.',
+  )
 }
 
 export function handleContentDatabaseError(context: Context<AppEnv>, error: unknown) {
