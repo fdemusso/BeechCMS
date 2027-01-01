@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/forms-react
+description: React components and hook that render the form of a Seed and submit it to the Public API.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/forms-react
 
 # @beechcms/forms-react
+
+React components and hook that render the form of a Seed and submit it to the Public API. Guide: [Forms React SDK](/reference/forms-react).
 
 ## Interfaces
 

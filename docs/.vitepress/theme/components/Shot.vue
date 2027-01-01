@@ -19,15 +19,24 @@ const source = (theme: 'light' | 'dark') => withBase(`/images/dashboard/${props.
 <template>
   <figure class="shot">
     <img
-      v-for="theme in (['light', 'dark'] as const)"
-      :key="theme"
-      :class="['shot-image', `shot-${theme}`]"
-      :src="source(theme)"
+      class="shot-image shot-light"
+      :src="source('light')"
       :alt="alt"
-      :width="size?.width"
-      :height="size?.height"
+      :width="size.width"
+      :height="size.height"
       :loading="eager ? 'eager' : 'lazy'"
-      :style="{ maxWidth: size ? `min(100%, ${size.width}px)` : '100%' }"
+      :style="{ maxWidth: `min(100%, ${size.width}px)` }"
+    />
+    <!-- Not a second <img>: text extractors would read the same alternative text twice. -->
+    <span
+      class="shot-image shot-dark"
+      role="img"
+      :aria-label="alt"
+      :style="{
+        maxWidth: `min(100%, ${size.width}px)`,
+        aspectRatio: `${size.width} / ${size.height}`,
+        backgroundImage: `url(${source('dark')})`,
+      }"
     />
     <figcaption v-if="caption">{{ caption }}</figcaption>
   </figure>
@@ -42,6 +51,11 @@ const source = (theme: 'light' | 'dark') => withBase(`/images/dashboard/${props.
   height: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+}
+
+.shot-dark {
+  width: 100%;
+  background-size: 100% 100%;
 }
 
 .shot-dark,

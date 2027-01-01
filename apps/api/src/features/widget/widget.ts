@@ -145,69 +145,76 @@ async function readFilterScope(
   }
 }
 
+interface FormulaQuery {
+  seed: Seed
+  formula: AggregateFormula
+  window: WidgetWindow
+  scope?: WidgetFilterScope
+}
+
+/** The checks, and the failure answers, that every widget computing one formula over one seed shares. */
+async function runFormulaQuery<TResult>(
+  context: Context<{ Bindings: Env; Variables: Variables }>,
+  seedSlug: string,
+  widgetName: string,
+  run: (query: FormulaQuery) => Promise<TResult>,
+): Promise<{ ok: true; result: TResult } | { ok: false; status: 400 | 404 | 500; problem: ReturnType<typeof problem> }> {
+  const fail = (status: 400 | 404 | 500, title: string, detail: string) =>
+    ({ ok: false as const, status, problem: problem(status, title, detail) })
+
+  const seed = context.get('getSeed')(seedSlug)
+  if (!seed) return fail(404, 'Not Found', `Seed '${seedSlug}' not found`)
+
+  const formula = parseFormula(context.req.query('formula'))
+  if (!formula) return fail(400, 'Bad Request', 'Invalid or missing formula parameter (must be JSON)')
+
+  const window = parseWidgetWindow(context.req.query())
+
+  try {
+    const actor = resolveActor(context)
+    assertFormulaColumns(seed, formula, actor)
+    const filtered = await readFilterScope(context, seed, actor)
+    if (!filtered.ok) return fail(400, 'Bad Request', filtered.detail)
+    return { ok: true, result: await run({ seed, formula, window, scope: filtered.scope }) }
+  } catch (error) {
+    if (isUnsafeColumnError(error)) return fail(400, 'Bad Request', 'Invalid column reference')
+    console.error(`[widget/${widgetName}] DB error:`, error)
+    return fail(500, 'Internal Server Error', 'Database error')
+  }
+}
+
+/** Change against the previous period, in percent with one decimal. From zero, any change counts as 100%. */
+function percentageChangeOf(currentValue: number, previousValue: number): number {
+  if (previousValue !== 0) {
+    return Math.round(((currentValue - previousValue) / Math.abs(previousValue)) * 1000) / 10
+  }
+  if (currentValue > 0) return 100
+  return currentValue < 0 ? -100 : 0
+}
+
+function trendOf(percentageChange: number): 'up' | 'down' | 'flat' {
+  if (percentageChange > 0) return 'up'
+  return percentageChange < 0 ? 'down' : 'flat'
+}
+
 const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .get('/aggregate/:seed', zodQuery(widgetAggregateQuerySchema), async (context) => {
-    const seedSlug = context.req.param('seed')
-    const seed = context.get('getSeed')(seedSlug)
-    if (!seed) return context.json(problem(404, 'Not Found', `Seed '${seedSlug}' not found`), 404)
-
-    const formula = parseFormula(context.req.query('formula'))
-    if (!formula) return context.json(problem(400, 'Bad Request', 'Invalid or missing formula parameter (must be JSON)'), 400)
-
-    const window = parseWidgetWindow(context.req.query())
-
-    try {
-      const actor = resolveActor(context)
-      assertFormulaColumns(seed, formula, actor)
-      const filtered = await readFilterScope(context, seed, actor)
-      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
-      const value = await context.get('widgetRepository').aggregate(seed, formula, window, filtered.scope)
-      return context.json({ value, window }, 200)
-    } catch (error) {
-      if (isUnsafeColumnError(error)) return context.json(problem(400, 'Bad Request', 'Invalid column reference'), 400)
-      console.error('[widget/aggregate] DB error:', error)
-      return context.json(problem(500, 'Internal Server Error', 'Database error'), 500)
-    }
+    const outcome = await runFormulaQuery(context, context.req.param('seed'), 'aggregate', async ({ seed, formula, window, scope }) => ({
+      value: await context.get('widgetRepository').aggregate(seed, formula, window, scope),
+      window,
+    }))
+    if (!outcome.ok) return context.json(outcome.problem, outcome.status)
+    return context.json(outcome.result, 200)
   })
 
   .get('/growth/:seed', zodQuery(widgetAggregateQuerySchema), async (context) => {
-    const seedSlug = context.req.param('seed')
-    const seed = context.get('getSeed')(seedSlug)
-    if (!seed) return context.json(problem(404, 'Not Found', `Seed '${seedSlug}' not found`), 404)
-
-    const formula = parseFormula(context.req.query('formula'))
-    if (!formula) return context.json(problem(400, 'Bad Request', 'Invalid or missing formula parameter (must be JSON)'), 400)
-
-    const window = parseWidgetWindow(context.req.query())
-
-    try {
-      const actor = resolveActor(context)
-      assertFormulaColumns(seed, formula, actor)
-      const filtered = await readFilterScope(context, seed, actor)
-      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
-      const { currentValue, previousValue } = await context
-        .get('widgetRepository')
-        .growth(seed, formula, window, filtered.scope)
-
-      let percentageChange = 0
-      if (previousValue !== 0) {
-        percentageChange = Math.round(((currentValue - previousValue) / Math.abs(previousValue)) * 1000) / 10
-      } else if (currentValue > 0) {
-        percentageChange = 100
-      } else if (currentValue < 0) {
-        percentageChange = -100
-      }
-
-      let trend: 'up' | 'down' | 'flat' = 'flat'
-      if (percentageChange > 0) trend = 'up'
-      else if (percentageChange < 0) trend = 'down'
-
-      return context.json({ current: currentValue, previous: previousValue, percentageChange, trend }, 200)
-    } catch (error) {
-      if (isUnsafeColumnError(error)) return context.json(problem(400, 'Bad Request', 'Invalid column reference'), 400)
-      console.error('[widget/growth] DB error:', error)
-      return context.json(problem(500, 'Internal Server Error', 'Database error'), 500)
-    }
+    const outcome = await runFormulaQuery(context, context.req.param('seed'), 'growth', async ({ seed, formula, window, scope }) => {
+      const { currentValue, previousValue } = await context.get('widgetRepository').growth(seed, formula, window, scope)
+      const percentageChange = percentageChangeOf(currentValue, previousValue)
+      return { current: currentValue, previous: previousValue, percentageChange, trend: trendOf(percentageChange) }
+    })
+    if (!outcome.ok) return context.json(outcome.problem, outcome.status)
+    return context.json(outcome.result, 200)
   })
 
   .get('/leaderboard/:seed', zodQuery(widgetLeaderboardQuerySchema), async (context) => {
