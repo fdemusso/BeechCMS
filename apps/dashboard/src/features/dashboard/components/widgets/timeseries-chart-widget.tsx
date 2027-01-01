@@ -6,11 +6,12 @@ import type { IconComponent } from '@/lib/icon-registry'
 import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { ChartWidgetConfig, WidgetWindow, TimeseriesPoint } from "@beechcms/core"
+import type { ChartWidgetConfig, WidgetWindow } from "@beechcms/core"
 import type { ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
 import { useWidgetTimeseries } from "../../hooks/use-widget-data"
+import { zeroFillDaily } from "../../lib/zero-fill"
 import { WidgetDateFilter } from "./_parts/widget-date-filter"
 import { WidgetEmpty } from "./_parts/widget-empty"
 import { WidgetError } from "./_parts/widget-error"
@@ -25,22 +26,6 @@ export interface TimeseriesChartWidgetProps {
 }
 
 const RechartsTimeseriesChart = lazy(() => import("./timeseries-chart-recharts"))
-
-/** Fills missing daily buckets with zero so line/area trends don't lie about gaps. */
-function zeroFillDaily(points: TimeseriesPoint[]): TimeseriesPoint[] {
-  if (points.length < 2) return points
-
-  const byLabel = new Map(points.map((point) => [point.label, point.value]))
-  const start = new Date(`${points[0].label}T00:00:00Z`)
-  const end = new Date(`${points[points.length - 1].label}T00:00:00Z`)
-
-  const filled: TimeseriesPoint[] = []
-  for (const cursor = start; cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
-    const label = cursor.toISOString().slice(0, 10)
-    filled.push({ label, value: byLabel.get(label) ?? 0 })
-  }
-  return filled
-}
 
 export function TimeseriesChartWidget({ config, kind, title, icon }: TimeseriesChartWidgetProps) {
   const { t } = useTranslation()

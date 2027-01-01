@@ -6,8 +6,6 @@ import { useQuery } from "@tanstack/react-query"
 import { dashboardApi } from "../api/dashboard.api"
 import { DASHBOARD_QUERY_KEYS } from "@/features/shared"
 
-export { DASHBOARD_QUERY_KEYS }
-
 export function useDashboardStats() {
   return useQuery({
     queryKey: DASHBOARD_QUERY_KEYS.stats(),
