@@ -8,7 +8,7 @@ import type { DraftSummary } from "@/features/drafts"
 import { matchesFilterGroupStrict } from "@/lib/filter-dsl"
 import { compareText } from "@/lib/locale"
 
-/** The value a column of the drafts table filters and sorts by; the day, not the instant, for `updatedAt`. */
+/** The value a column of the drafts table filters by; the day, not the instant, for `updatedAt`. */
 function draftFieldValue(draft: DraftSummary, columnId: string): string | undefined {
   switch (columnId) {
     case "seedLabel": return draft.seedLabel
@@ -22,6 +22,11 @@ function draftFieldValue(draft: DraftSummary, columnId: string): string | undefi
 function matchesSearch(draft: DraftSummary, search: string): boolean {
   const { name, email } = draft.lastModifiedBy
   return [draft.title, draft.seedLabel, name ?? "", email].some((text) => text.toLowerCase().includes(search))
+}
+
+function compareDrafts(a: DraftSummary, b: DraftSummary, columnId: string): number {
+  if (columnId === "updatedAt") return a.updatedAt - b.updatedAt
+  return compareText(draftFieldValue(a, columnId) ?? "", draftFieldValue(b, columnId) ?? "")
 }
 
 interface DraftRowsQuery {
@@ -42,8 +47,5 @@ export function selectDraftRows(drafts: readonly DraftSummary[], { search, filte
   if (sorting.length === 0) return rows
 
   const { id, desc } = sorting[0]
-  return rows.sort((a, b) => {
-    const order = compareText(draftFieldValue(a, id) ?? "", draftFieldValue(b, id) ?? "")
-    return desc ? -order : order
-  })
+  return rows.sort((a, b) => (desc ? compareDrafts(b, a, id) : compareDrafts(a, b, id)))
 }

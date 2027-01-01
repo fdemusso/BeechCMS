@@ -22,6 +22,7 @@
 ### Fixed
 
 - **Delete key on a selection across pages**: **Delete** and **Backspace** on a table now include the rows you selected on other pages, as the **Delete** item of the row menu does. Only the rows of the page on screen were proposed for deletion.
+- **Order of the Drafts list**: sorting by date follows the time too. Drafts modified on the same day were left in the order they arrived in.
 - **Small Dashboard defects** (#1247): the button on the invitation page says that the invitation is being accepted. Over plain HTTP outside localhost, the Drafts list shows initials instead of failing once per row, and a row never keeps another user's avatar.
 - **Copyable examples** (#1247): in the example widget settings and in `ClientiTestPage`, each label is tied to its field, so a screen reader announces it.
 - **Saving an automation** (#1248): editing an automation in the Dashboard keeps what the editor has no control for. Saving it dropped the sort of a variable and a filter on the entry id, and turned lists, objects and numbers set through the API into text.
