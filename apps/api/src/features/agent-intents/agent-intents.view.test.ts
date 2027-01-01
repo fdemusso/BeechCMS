@@ -9,7 +9,7 @@ import { toIntentDetailView, toIntentView, truncateUtf8 } from './agent-intents.
 function intentRecord(overrides: Partial<AgentIntentRecord> = {}): AgentIntentRecord {
   return {
     id: 'intent-1', userId: 'user-1', clientId: 'beech-mcp', operationId: 'content.delete', method: 'DELETE',
-    path: '/api/content/posts/e1?purge=true', body: '{"note":"stored"}', bodyHash: 'payload-hash', risk: 'destructive',
+    path: '/api/content/posts/e1?purge=true', body: '{"note":"stored"}', ifMatch: null, ifNoneMatch: null, bodyHash: 'payload-hash', risk: 'destructive',
     summary: 'Purge an entry', status: 'pending', resultStatus: null, resultBody: null,
     createdAt: 100, expiresAt: 700, decidedAt: null, ...overrides,
   }

@@ -105,7 +105,7 @@ Operator action. Set `APP_URL`. Without it the reset link is built from the requ
 | Code interception | Authorization code flow with PKCE, 60-second code lifetime, registered `redirect_uri` checked. |
 | Over-broad tokens | Partial grant at consent: each scope is issued only if the owner holds the authority behind it. Effective permission is scope ∩ the owner's RBAC. |
 | Token reaching sensitive operations | `oauthScopeMiddleware` is fail-closed: an operation missing from `OPERATION_CATALOG`, or marked excluded (password, sessions, profile, secret rotation, user creation), is refused whatever the token holds. |
-| Agent mistakes and prompt injection | The agent intent gate turns destructive requests (and publishing in production) into a pending intent a human approves in the dashboard. Intents expire after 10 minutes. |
+| Agent mistakes and prompt injection | The agent intent gate turns destructive requests (and publishing in production) into a pending intent a human approves in the dashboard. Intents expire after 10 minutes, and when the app is disconnected. An approval is refused if the entry or draft changed after the request. |
 
 Residual risk. The MCP grant is cached in `~/.beechcms/mcp-tokens.json` with a 30-day refresh token. Anything running as the same OS user can read it. The intent gate guards against mistakes, not against a hostile process on the developer's machine. Revoke unused clients under **Settings → Connected apps**. The `oauthToken` limiters are in-memory per isolate.
 

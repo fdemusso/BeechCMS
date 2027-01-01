@@ -19,6 +19,7 @@ import { RelativeTime } from '@/components/ui/relative-time'
 import { Skeleton } from '@/components/ui/skeleton'
 import { problemCode } from '@/lib/http/api-error'
 import { useAgentIntent, useApproveAgentIntent, useRejectAgentIntent } from '../hooks/use-oauth-consent'
+import { approvalFailureKey } from '../lib/approval-failure'
 import type { AgentIntent, AgentIntentDetail } from '../types/oauth.types'
 
 export interface AgentIntentReviewDialogProps {
@@ -73,7 +74,7 @@ function useIntentDecisions(intentId: string | null, onOpenChange: (open: boolea
     try {
       const { result } = await approve.mutateAsync(intentId)
       if (result.status < 400) toast.success(t('oauth.intents.toast.executed'))
-      else toast.error(t('oauth.intents.toast.failed', { status: result.status }))
+      else toast.error(t(approvalFailureKey(result), { status: result.status }))
       onOpenChange(false)
     } catch (failure) {
       handleFailure(failure)

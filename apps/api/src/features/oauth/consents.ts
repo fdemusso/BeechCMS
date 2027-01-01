@@ -90,8 +90,9 @@ export async function listConsentsHandler(context: OAuthContext) {
  * `DELETE /oauth/consents/:clientId`
  *
  * Cascading revocation for an authorized client: revokes the consent row, invalidates
- * every active access and refresh token issued to that client for the user, AND deletes
- * any unconsumed authorization code still in flight for that pair.
+ * every active access and refresh token issued to that client for the user, deletes any
+ * unconsumed authorization code still in flight for that pair, AND expires the requests the
+ * client left waiting for an approval.
  *
  * Security & Data Invariants:
  * - Protected by admin JWT authentication only (`authMiddleware()`).
@@ -116,6 +117,7 @@ export async function revokeConsentHandler(context: Context<AppEnv, '/oauth/cons
   // A code issued up to 60s earlier survives the token cascade above (it mints tokens only
   // on redemption); drop it too so a revoked app cannot still complete the exchange.
   await context.get('oauthAuthorizationCodeRepository').invalidateByClientAndUser(clientId, userId)
+  await context.get('agentIntentRepository').expirePendingForClient(clientId, userId, nowSeconds)
 
   if (!consentRevoked && tokensRevoked === 0) {
     return context.json({ error: 'not_found', error_description: 'no active authorization for this client' }, 404)

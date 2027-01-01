@@ -42,8 +42,8 @@ If the page warns **Private files are publicly reachable**, send the warning tex
 
 **Connected apps** is available to every user, for their own connections.
 
-- **Pending agent actions** lists what an AI agent asked to do for you. Click **Review**, then **Approve and run** or **Reject**. Nothing runs without your approval, and a request expires after 10 minutes.
-- **Connected apps** lists the applications you authorized. The trash button ends one's access immediately.
+- **Pending agent actions** lists what an AI agent asked to do for you. Click **Review**, then **Approve and run** or **Reject**. Nothing runs without your approval, and a request expires after 10 minutes. If the entry or its draft changed after the agent asked, approving does nothing and the Dashboard tells you: ask the agent to try again.
+- **Connected apps** lists the applications you authorized. The trash button ends one's access immediately, and the actions it left waiting can no longer be approved.
 
 <Shot name="connected-apps" alt="Pending agent actions and connected apps" />
 

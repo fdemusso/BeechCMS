@@ -470,6 +470,21 @@ Forces an immediate in-memory cache refresh of bundled resources and broadcasts 
 
 The dialog times out after 10 minutes, equal to the intent lifetime: waiting longer cannot succeed.
 
+### When the content changed
+
+An approval runs the request on the content as it was when the agent asked:
+
+- `If-Match` and `If-None-Match` are stored with the intent and sent again when it runs.
+- An entry update, a draft publication and a purge that name no version get the one the content has at that moment.
+
+If someone wrote in between, the request answers `409` and changes nothing: `content-update-conflict` for the entry, `draft-save-conflict` for its draft. The intent ends as `failed`. Read the content again and repeat the request to create a new intent. Two intents on the same entry conflict in the same way: once the first has run, the second is refused.
+
+Other operations have no version to compare, such as site settings, roles, automations and the [bulk purge](/reference/drafts-and-trash-api#restore-or-purge-many-entries). They run on whatever is there when you approve.
+
+### When an intent ends
+
+Disconnecting the app expires the intents it left pending, and approving one answers `409 intent_not_pending`. Intents are deleted 30 days after they expire, whatever their outcome, by the Worker's [cron trigger](/reference/app-config).
+
 ### Answering the dialog
 
 The dialog asks for one form field, `Decision` (`approve` or `reject`). It is required and starts empty, and clients keep the submit button inert until it is set, without saying why. The dialog text ends with the same instruction.
@@ -502,7 +517,7 @@ The fallback address is `<auth origin>/admin/?settings=connected-apps&section=ag
 | `rejected` | The human rejected it; it was discarded and did not run |
 | `pending` | Left pending (declined, cancelled or fallback) |
 | `expired` | The intent is older than 10 minutes |
-| `not_pending` | Already approved, rejected or run |
+| `not_pending` | Already approved, rejected or run, or the app was disconnected |
 | `not_found` | No such intent for this user |
 | `error` | The decision request failed; `message` says why. The remaining intents are still processed |
 
@@ -615,7 +630,8 @@ A genuinely read-only agent drops `schema:write` and `agent:approve` from `BEECH
 | 403 | `insufficient_scope` (tool error) | A tool reports `Token lacks the '<scope>' scope.` naming the missing scope. | Revoke `BeechCMS MCP Server` under Settings → Connected apps and re-authorize. |
 | 202 | `intent pending` | The call is a destructive operation (or a publish in production): it was stored as an intent and did not run. | Call `beech_confirm` with the intent id. |
 | none | `fallback` (`beech_confirm`) | Not an HTTP error: status `fallback`. The client cannot show the dialog. | Relay `instruction`; the human decides in the dashboard. |
-| 409 | `intent_expired` / `intent_not_pending` | The intent is older than 10 minutes, or was already approved, rejected or run. | Repeat the original request to create a new intent. |
+| 409 | `intent_expired` / `intent_not_pending` | The intent is older than 10 minutes, was already approved, rejected or run, or its app was disconnected. | Repeat the original request to create a new intent. |
+| 409 | `content-update-conflict` / `draft-save-conflict` (as `resultStatus` of a `failed` intent) | The entry or its draft changed after the request. Nothing was written. | Read the content again, then repeat the request. |
 | 413 | `intent_body_too_large` | The request body of a risky call exceeds the 256 KiB an intent may store. | Send a smaller body. |
 | 409 | `conflict` | Registry version mismatch (`expectedVersion` ≠ current database version). | Discard old plan, call `beech_schema_plan` again, and review new diff. |
 | 422 | `destructive-change-not-supported` | Candidate attempts to drop, rename, or retype a field. | Reject request or guide developer to dedicated endpoints. |

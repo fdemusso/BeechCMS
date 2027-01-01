@@ -20,7 +20,11 @@ export interface AgentIntentRecord {
   path: string
   /** Raw request body text; `null` when the request had none. */
   body: string | null
-  /** `intentPayloadHash(method, path, body)`. */
+  /** `If-Match` the replay sends: the one received, or the version the content had when the request was stored. */
+  ifMatch: string | null
+  /** `If-None-Match` the replay sends, exactly as received. */
+  ifNoneMatch: string | null
+  /** `intentPayloadHash(method, path, body, preconditions)`. */
   bodyHash: string
   risk: AgentIntentRisk
   summary: string
@@ -51,6 +55,10 @@ export interface IAgentIntentRepository {
   decide(intentId: string, userId: string, decision: 'approved' | 'rejected', now: number): Promise<boolean>
   /** Atomic `pending` → `expired` for an intent whose `expiresAt <= now`. TRUE when it transitioned. */
   expire(intentId: string, userId: string, now: number): Promise<boolean>
+  /** Atomic `pending` → `expired` for every intent this client stored for this user, whatever its `expiresAt`. Returns how many. */
+  expirePendingForClient(clientId: string, userId: string, now: number): Promise<number>
+  /** Deletes at most `limit` intents of any status with `expiresAt < expiredBefore`, oldest first. Returns how many. */
+  deleteExpiredBefore(expiredBefore: number, limit: number): Promise<number>
   /** `approved` → `executed` | `failed` with the replay outcome. No-op on any other status. */
   recordResult(intentId: string, outcome: 'executed' | 'failed', resultStatus: number, resultBody: string | null): Promise<void>
 }

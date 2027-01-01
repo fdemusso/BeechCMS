@@ -122,6 +122,23 @@ describe("AgentIntentReviewDialog", () => {
     expect(toastMock.success).not.toHaveBeenCalled()
   })
 
+  it("approving an intent whose content changed says nothing was modified", async () => {
+    approveAgentIntentMock.mockResolvedValue({
+      ...approval(409),
+      result: { status: 409, body: { type: "https://beechcms.dev/problems/content-update-conflict" } },
+    })
+    const onOpenChange = renderDialog()
+    const approve = await screen.findByRole("button", { name: "Approve and run" })
+    await waitFor(() => expect(approve).toBeEnabled())
+
+    fireEvent.click(approve)
+
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith(
+      "The content changed after this request, so nothing was modified. Ask the agent to try again.",
+    ))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it("rejecting calls rejectAgentIntent and shows the rejected toast", async () => {
     rejectAgentIntentMock.mockResolvedValue({ ...DESTRUCTIVE, status: "rejected" })
     const onOpenChange = renderDialog()
@@ -157,7 +174,7 @@ describe("AgentIntentReviewDialog", () => {
 
     fireEvent.click(approve)
 
-    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("This request was already approved or rejected."))
+    await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("This request is no longer waiting: it was approved or rejected, or its app was disconnected."))
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 

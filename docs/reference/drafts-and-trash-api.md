@@ -85,10 +85,14 @@ Permission: `content:update`. Applies the saved changes to the live entry, sets 
 
 The first publication checks the fields with `requiredOnCreate`. For an entry that is already published, the check covers the fields with `requiredOnUpdate`, and the draft cannot empty a field with `requiredOnCreate`.
 
+To publish only the version you read, send `If-Match` with the `updated_at` of the draft, or of the entry when it has no saved changes. Without the header, a write that lands while the draft is being published still answers `409`.
+
 | Status | `type` | When |
 | --- | --- | --- |
 | `400` | `content-validation-failed` | A required field would be empty. `errors` names each one, for example `cover.alt`. The draft is kept |
 | `404` | `draft-not-found` | There is nothing to publish |
+| `409` | `draft-save-conflict` | The draft was saved or started after you read it. Nothing is written |
+| `409` | `content-update-conflict` | The entry has no saved changes and was modified after you read it. Nothing is written |
 | `409` | `draft-publish-conflict` | The live entry changed after the draft was created. Nothing is written: discard the draft and edit the current version |
 | `409` | `content-unique-conflict` | A unique value is taken |
 | `422` | `relation-target-not-found` | A related entry is gone or in the Trash |

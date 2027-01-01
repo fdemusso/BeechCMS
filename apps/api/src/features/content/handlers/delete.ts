@@ -13,6 +13,7 @@ import {
   logContentActivity,
   dispatchContentAutomation,
   handleContentDatabaseError,
+  resolveIfMatch,
   restrictedByBackrefsProblem
 } from './helpers'
 import { CONTENT_ERRORS } from '../constants'
@@ -47,7 +48,7 @@ export async function deleteHandler(context: Context<AppEnv, '/:slug/:id', ZodQu
     }
 
     const { row } = forcePurge
-      ? await repository.purge(seed, entryId, { actor })
+      ? await repository.purge(seed, entryId, { actor, ifMatch: resolveIfMatch(context, {}) })
       : await repository.softDelete(seed, entryId, { actor })
 
     const labels = visibleLabels(seed, row)
