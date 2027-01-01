@@ -10,6 +10,7 @@
 import type { Seed, SearchResultRow } from '@beechcms/core'
 import { indexableSearchBranches, activeCondition } from '@beechcms/core'
 import { SEARCH_LIMITS } from '../../../features/search/constants'
+import { unionAll } from '../union-all'
 
 /**
  * Raw database row returned by the UNION ALL FTS query.
@@ -100,7 +101,8 @@ function buildFtsMatchExpression(rawQuery: string): string {
 
 /**
  * Builds a UNION ALL query across all per-seed FTS tables that satisfy
- * {@link isSeedFullTextSearchable}.
+ * {@link isSeedFullTextSearchable}. The sub-selects share numbered parameters: D1 allows 100 per
+ * statement, and one set per seed would run out of them.
  */
 export function buildFtsQuery(params: FtsQueryParams, seeds: Seed[]): FtsQueryResult {
   const { queryText, schemaSlug, statusFilter, pageSize, cursor } = params
@@ -124,10 +126,19 @@ export function buildFtsQuery(params: FtsQueryParams, seeds: Seed[]): FtsQueryRe
 
   const decodedCursor = cursor ? decodeCursor(cursor) : null
 
-  const perSeedQueryParts:  string[]  = []
-  const queryBinds:         unknown[] = []
-  const perSeedCountParts:  string[]  = []
-  const countBinds:         unknown[] = []
+  const perSeedQueryParts: string[] = []
+  const perSeedCountParts: string[] = []
+
+  // Both statements start with these, so a number means the same value in either.
+  const countBinds: unknown[] = [matchExpression]
+  const statusParam = statusFilter ? `?${countBinds.push(statusFilter)}` : null
+
+  const queryBinds: unknown[] = [...countBinds]
+  const cursorParams = decodedCursor
+    ? { rank: `?${queryBinds.push(decodedCursor.rank)}`, entryId: `?${queryBinds.push(decodedCursor.entryId)}` }
+    : null
+  // One extra row detects whether a next page exists (has-more sentinel).
+  const limitParam = `?${queryBinds.push(pageSize + 1)}`
 
   for (const seed of searchableSeeds) {
     const ftsTable     = `fts_${seed.slug}`
@@ -135,26 +146,24 @@ export function buildFtsQuery(params: FtsQueryParams, seeds: Seed[]): FtsQueryRe
     const titleColumn  = seed.displayNameAlias
 
     // ── Main query sub-select ─────────────────────────────────────────────
-    const whereConditions: string[]  = [`${ftsTable} MATCH ?`]
-    const subQueryBinds:   unknown[] = [matchExpression]
+    const countConditions: string[] = [`${ftsTable} MATCH ?1`]
 
     const activeCond = activeCondition(seed, 'active', 'ce')
     if (activeCond) {
-      whereConditions.push(activeCond)
+      countConditions.push(activeCond)
     }
 
-    if (statusFilter) {
-      whereConditions.push('ce.status = ?')
-      subQueryBinds.push(statusFilter)
+    if (statusParam) {
+      countConditions.push(`ce.status = ${statusParam}`)
     }
 
-    if (decodedCursor) {
+    const whereConditions = [...countConditions]
+    if (cursorParams) {
       // Keyset pagination: advance past the last row of the previous page.
       // bm25() values are negative: a higher score has a more-negative value.
       whereConditions.push(
-        `(bm25(${ftsTable}) > ? OR (bm25(${ftsTable}) = ? AND f.entry_id > ?))`,
+        `(bm25(${ftsTable}) > ${cursorParams.rank} OR (bm25(${ftsTable}) = ${cursorParams.rank} AND f.entry_id > ${cursorParams.entryId}))`,
       )
-      subQueryBinds.push(decodedCursor.rank, decodedCursor.rank, decodedCursor.entryId)
     }
 
     perSeedQueryParts.push(
@@ -165,34 +174,16 @@ export function buildFtsQuery(params: FtsQueryParams, seeds: Seed[]): FtsQueryRe
       ` FROM ${ftsTable} f JOIN ${contentTable} ce ON ce.id = f.entry_id` +
       ` WHERE ${whereConditions.join(' AND ')}`,
     )
-    queryBinds.push(...subQueryBinds)
 
     // ── Count sub-select (no cursor, no LIMIT) ────────────────────────────
-    const countConditions: string[]  = [`${ftsTable} MATCH ?`]
-    const subCountBinds:   unknown[] = [matchExpression]
-
-    const activeCountCond = activeCondition(seed, 'active', 'ce')
-    if (activeCountCond) {
-      countConditions.push(activeCountCond)
-    }
-
-    if (statusFilter) {
-      countConditions.push('ce.status = ?')
-      subCountBinds.push(statusFilter)
-    }
-
     perSeedCountParts.push(
       `SELECT COUNT(*) as c FROM ${ftsTable} f JOIN ${contentTable} ce ON ce.id = f.entry_id` +
       ` WHERE ${countConditions.join(' AND ')}`,
     )
-    countBinds.push(...subCountBinds)
   }
 
-  // Fetch one extra row to detect whether a next page exists (has-more sentinel)
-  const sql = `${perSeedQueryParts.join(' UNION ALL ')} ORDER BY rank, entry_id LIMIT ?`
-  queryBinds.push(pageSize + 1)
-
-  const countSql = `SELECT SUM(c) as total FROM (${perSeedCountParts.join(' UNION ALL ')})`
+  const sql = `SELECT * FROM (${unionAll(perSeedQueryParts)}) ORDER BY rank, entry_id LIMIT ${limitParam}`
+  const countSql = `SELECT SUM(c) as total FROM (${unionAll(perSeedCountParts)})`
 
   return { sql, binds: queryBinds, countSql, countBinds }
 }

@@ -16,7 +16,8 @@ import { resolveClassification } from '../privacy/policies.js';
 import { isLocaleCode, isLocalizedBranch } from '../localization/localization.js';
 import { activeCondition } from './active-clause.js';
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js';
-import { normalizeTagValue, TAG_OPTIONS_MAX_COUNT } from '../seeds/tag-value.js';
+import { normalizeTagValue } from '../seeds/tag-value.js';
+import { VALUE_LIST_SQL, valueListParam } from './value-list.js';
 
 /** SQLite GLOB twins of `LOCALE_CODE_RE` (`it`, `ast`, `pt-BR`, `es-419`, …). Keep both in sync. */
 const LOCALE_KEY_GLOBS = [
@@ -113,7 +114,8 @@ function isMultipleChoiceTagsColumn(seed: Seed, alias: string): boolean {
 /**
  * ORDER BY clause for a single-choice tags column: empty values (`NULL`, `[]`) always last, then the option
  * position (a value outside the options ranks after every option) or, without options, the value alphabetically.
- * Option values are pushed to `bindings`.
+ * The option values are one JSON parameter, whose element index is the position. `col` is read inside a
+ * subquery over `json_each`, so it must be qualified: a field may be called `key` or `value`.
  */
 function tagsOrderClause(
   col: string,
@@ -125,9 +127,8 @@ function tagsOrderClause(
   const options = tagOptionValues(branch)
   let rank = head
   if (options.length > 0) {
-    const branches = options.map((_, position) => `WHEN ? THEN ${position}`).join(' ')
-    rank = `CASE ${head} ${branches} ELSE ${options.length} END`
-    bindings.push(...options)
+    rank = `COALESCE((SELECT choice.key FROM json_each(?) AS choice WHERE choice.value = ${head}), ${options.length})`
+    bindings.push(valueListParam(options))
   }
   return ` ORDER BY (${head} IS NULL) ASC, ${rank} ${dir}`
 }
@@ -260,7 +261,7 @@ export function buildSelectQuery(seed: Seed, options: SelectOptions = {}): Param
       const col = columnSql(seed, table, orderBy.column, options.locale)
       const orderedBranch = seed.branches.find((b) => b.alias === orderBy.column)
       sql += orderedBranch && isSingleChoiceTags(orderedBranch)
-        ? tagsOrderClause(col, orderedBranch, dir, bindings)
+        ? tagsOrderClause(col === orderBy.column ? `${table}.${col}` : col, orderedBranch, dir, bindings)
         : ` ORDER BY ${col} ${dir}`
       // Unique final key: tied sort values would otherwise page in an undefined order.
       sql += `, ${table}.id ${dir}`
@@ -409,15 +410,15 @@ function buildFilterCondition(
     if (!Array.isArray(value)) return null
     const normalizedValues = value
       .map((v) => normalizeFilterValue(type, v))
-      .filter((v) => v !== null)
+      // JSON has no infinity: it would reach the list as NULL, and `NOT IN` over a NULL matches nothing.
+      .filter((v) => v !== null && (typeof v !== 'number' || Number.isFinite(v)))
 
     // Membership in an empty set is false, not "no constraint"; dropping it would widen the result set.
     // `not_in` over an empty set is vacuously true, so it adds no clause.
     if (normalizedValues.length === 0) return op === 'in' ? '0' : null
     
-    const placeholders = normalizedValues.map(() => '?').join(', ')
-    bindings.push(...(normalizedValues as (string | number | boolean | null)[]))
-    return `${col} ${op === 'in' ? 'IN' : 'NOT IN'} (${placeholders})`
+    bindings.push(valueListParam(normalizedValues as (string | number | boolean)[]))
+    return `${col} ${op === 'in' ? 'IN' : 'NOT IN'} ${VALUE_LIST_SQL}`
   }
 
   if (op === 'has_tag' || op === 'has_any_tag' || op === 'has_all_tags') {
@@ -425,8 +426,6 @@ function buildFilterCondition(
     const requested = [...new Set((op === 'has_tag' ? [value] : Array.isArray(value) ? value : [value]).map(t => String(t)))]
 
     if (requested.length === 0) return null
-    // One bound parameter per tag and D1 allows 100 per statement: an oversized set is a malformed filter.
-    if (requested.length > TAG_OPTIONS_MAX_COUNT) return null
 
     // A stored `tags` value is always normalized, so the needle is too. One that cannot be normalized
     // (blank, too long, ill-formed) matches nothing, and `has_all_tags` over it can never be satisfied.
@@ -444,15 +443,12 @@ function buildFilterCondition(
     // Tags stored as ["photo"] (array) or {"photo":"#3b82f6"} (object) must both match.
     const tagRef = `CASE json_type(${col}) WHEN 'array' THEN value ELSE key END`
 
-    if (op === 'has_tag' || op === 'has_any_tag') {
-      const placeholders = tags.map(() => '?').join(', ')
-      bindings.push(...tags)
-      return `EXISTS (SELECT 1 FROM json_each(${col}) WHERE ${tagRef} IN (${placeholders}))`
-    }
-
-    const clauses = tags.map(() => `EXISTS (SELECT 1 FROM json_each(${col}) WHERE ${tagRef} = ?)`)
-    bindings.push(...tags)
-    return `(${clauses.join(' AND ')})`
+    bindings.push(valueListParam(tags))
+    const matches = `FROM json_each(${col}) WHERE ${tagRef} IN ${VALUE_LIST_SQL}`
+    // `tags` holds no duplicates, so an entry has them all when it matches as many distinct ones.
+    return op === 'has_all_tags'
+      ? `(SELECT COUNT(DISTINCT ${tagRef}) ${matches}) = ${tags.length}`
+      : `EXISTS (SELECT 1 ${matches})`
   }
 
   const normalized = normalizeFilterValue(type, value)

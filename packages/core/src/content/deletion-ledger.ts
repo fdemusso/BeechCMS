@@ -22,12 +22,17 @@ export interface DeletionLedgerEvent {
 }
 
 /**
- * Append-only erasure log. `append` must be durable before the caller reports success:
+ * Erasure log. `append` must be durable before the caller reports success:
  * a purge whose event was lost is a purge that a restore can silently undo.
  */
 export interface IDeletionLedger {
   /** Records one erasure. Throws if the write did not land. */
   append(event: DeletionLedgerEvent): Promise<void>
+  /**
+   * Removes the event of an erasure that did not happen, because the entry was restored before its row was
+   * deleted. Never for an entry that was erased. Throws if the removal did not land.
+   */
+  withdraw(seedSlug: string, entryId: string): Promise<void>
   /**
    * Streams recorded erasures for one seed, newest-first is NOT guaranteed.
    * `cursor` is opaque and comes from the previous page's `nextCursor`.

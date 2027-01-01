@@ -7,12 +7,12 @@ import type { BeechBucket, DeletionLedgerEvent, IDeletionLedger } from '@beechcm
 /** Reserved key space. Leading underscore keeps it out of any media listing. */
 const LEDGER_PREFIX = '_deletion-ledger'
 
-function eventKey(event: DeletionLedgerEvent): string {
-  return `${LEDGER_PREFIX}/${event.seedSlug}/${event.entryId}.json`
+function eventKey(seedSlug: string, entryId: string): string {
+  return `${LEDGER_PREFIX}/${seedSlug}/${entryId}.json`
 }
 
 /**
- * R2-backed erasure log. One object per erasure, written with `put` and never mutated.
+ * R2-backed erasure log. One object per erasure, written with `put`; only `withdraw` removes one.
  * Survives a D1 Time Travel restore, which is the entire point of the design
  * (feature brief §2: the ledger must not live in D1).
  */
@@ -23,7 +23,11 @@ export class R2DeletionLedger implements IDeletionLedger {
     const body = new TextEncoder().encode(JSON.stringify(event))
     // No catch: a purge that reports success without a durable ledger entry is precisely the
     // failure this feature exists to prevent. The caller surfaces the error to the operator.
-    await this.bucket.put(eventKey(event), body, { contentType: 'application/json' })
+    await this.bucket.put(eventKey(event.seedSlug, event.entryId), body, { contentType: 'application/json' })
+  }
+
+  async withdraw(seedSlug: string, entryId: string): Promise<void> {
+    await this.bucket.delete(eventKey(seedSlug, entryId))
   }
 
   async list(

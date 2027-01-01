@@ -39,8 +39,8 @@ describe('D1ContentRevisionRepository', () => {
     const revisions = await new D1ContentRevisionRepository(db).read(['seed:posts', 'seed:authors'])
 
     expect(prepared).toHaveLength(1)
-    expect(prepared[0].sql).toContain('WHERE scope IN (?, ?)')
-    expect(prepared[0].bound).toEqual(['seed:posts', 'seed:authors'])
+    expect(prepared[0].sql).toContain('WHERE scope IN (SELECT value FROM json_each(?))')
+    expect(prepared[0].bound).toEqual(['["seed:posts","seed:authors"]'])
     expect(revisions).toEqual(new Map([['seed:posts', 7]]))
   })
 

@@ -4,7 +4,7 @@
 
 /// <reference types="@cloudflare/workers-types" />
 import type { AdminGuardedResult, IRoleRepository, RoleRecord, NewRoleInput, IIdGenerator, Permission } from '@beechcms/core'
-import { isPermission, SUPER_ADMIN_ROLE_NAME } from '@beechcms/core'
+import { isPermission, SUPER_ADMIN_ROLE_NAME, VALUE_LIST_SQL, valueListParam } from '@beechcms/core'
 import { otherAdminWithoutRole, roleCarriesManageUsers, roleHasGlobalAssignment } from './global-admin-sql'
 
 type RoleRow = {
@@ -40,19 +40,19 @@ export class D1RoleRepository implements IRoleRepository {
 
   async findByIds(roleIds: readonly string[]): Promise<RoleRecord[]> {
     if (roleIds.length === 0) return []
-    const placeholders = roleIds.map(() => '?').join(', ')
+    const idList = valueListParam(roleIds)
 
     // One round trip: runs on every authorized request, and local D1 serialises round trips.
     const [roleRows, permissionRows] = await this.db.batch<RoleRow | RolePermissionRow>([
       this.db
         .prepare(
           `SELECT id, name, description, icon, is_system, created_at, updated_at
-           FROM roles WHERE id IN (${placeholders}) ORDER BY name`
+           FROM roles WHERE id IN ${VALUE_LIST_SQL} ORDER BY name`
         )
-        .bind(...roleIds),
+        .bind(idList),
       this.db
-        .prepare(`SELECT role_id, permission FROM role_permissions WHERE role_id IN (${placeholders})`)
-        .bind(...roleIds),
+        .prepare(`SELECT role_id, permission FROM role_permissions WHERE role_id IN ${VALUE_LIST_SQL}`)
+        .bind(idList),
     ])
 
     return this.assemble((roleRows.results ?? []) as RoleRow[], (permissionRows.results ?? []) as RolePermissionRow[])

@@ -235,7 +235,7 @@ describe('D1ContentRepository — bulkUpdate', () => {
     expect(result.failed).toEqual([
       { id: 'missing-id', reason: 'not-found' },
       { id: 'fk-id', reason: 'relation-target-not-found:fk-id' },
-      { id: 'err-id', reason: 'error:boom' },
+      { id: 'err-id', reason: 'Database error' },
     ])
   })
 
@@ -258,17 +258,17 @@ describe('D1ContentRepository — findPendingDrafts', () => {
 
   it('maps joined rows into draft summaries, falling back to id for empty titles', async () => {
     const { db, allMock } = makeMockDb()
-    const stmt = { bind: vi.fn(() => ({ all: allMock })) }
+    const stmt = { all: allMock }
     ;(db as any).prepare = vi.fn(() => stmt)
     allMock.mockResolvedValueOnce({
       results: [
-        { seedSlug: 'articles', seedLabel: 'Articles', id: '1', updatedAt: 1000, title: 'My Title', hasChanges: 1, lastName: 'Bob', lastEmail: 'bob@x.com' },
-        { seedSlug: 'articles', seedLabel: 'Articles', id: '2', updatedAt: 2000, title: null, hasChanges: 0, lastName: null, lastEmail: null },
+        { seedSlug: 'articles', id: '1', updatedAt: 1000, title: 'My Title', hasChanges: 1, lastName: 'Bob', lastEmail: 'bob@x.com' },
+        { seedSlug: 'articles', id: '2', updatedAt: 2000, title: null, hasChanges: 0, lastName: null, lastEmail: null },
       ],
     })
 
     const repo = new D1ContentRepository(db)
-    const drafts = await repo.findPendingDrafts([ARTICLE_SEED])
+    const drafts = await repo.findPendingDrafts([{ ...ARTICLE_SEED, labelPlural: 'Articles' }])
 
     expect(drafts).toEqual([
       { id: '1', seedSlug: 'articles', seedLabel: 'Articles', title: 'My Title', updatedAt: 1000, hasPendingChanges: true, lastModifiedBy: { name: 'Bob', email: 'bob@x.com' } },
