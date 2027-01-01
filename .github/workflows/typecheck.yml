@@ -41,6 +41,8 @@ jobs:
         run: node scripts/check-determinism.mjs
       - name: Check that dashboard .tsx files gain no logic
         run: node scripts/check-tsx-logic.mjs
+      - name: Check that coverage exclusions hide no logic
+        run: node scripts/check-coverage-exclusions.mjs
       # type-check depends on the dist/ of the workspace packages it imports (turbo "^build").
       - name: Type check all packages
         run: pnpm type-check
