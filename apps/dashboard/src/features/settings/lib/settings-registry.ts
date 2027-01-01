@@ -84,6 +84,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     keywords: ["profilo", "profile", "account", "avatar", "nome", "name", "email", "password", "sicurezza", "security", "sessioni", "sessions", "attività", "activity", "2fa", "mfa", "totp"],
     sections: [
       section("profile", "settings.sections.profile", "Profile"),
+      section("email", "settings.sections.email", "Email"),
       section("password", "settings.sections.password", "Password"),
       section("two-factor", "settings.sections.twoFactor", "Two-factor authentication"),
       section("sessions", "settings.sections.sessions", "Active sessions"),

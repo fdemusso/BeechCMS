@@ -67,16 +67,17 @@ describe('D1PasswordResetTokenRepository', () => {
       const batchMock = vi.fn().mockResolvedValue([
         { meta: { changes: 1 } },
         { meta: { changes: 2 } },
+        { meta: { changes: 0 } },
         { meta: { changes: burnChanges } },
       ])
       return { db: { prepare: prepareMock, batch: batchMock } as any, batchMock }
     }
 
-    it('sends password update, session revoke and token burn in one batch', async () => {
+    it('sends password update, session revoke, email change drop and token burn in one batch', async () => {
       const { db, batchMock } = makeBatchDb(1)
       await new D1PasswordResetTokenRepository(db, fixedIdGen).redeem(input)
       expect(batchMock).toHaveBeenCalledTimes(1)
-      expect(batchMock.mock.calls[0]![0]).toHaveLength(3)
+      expect(batchMock.mock.calls[0]![0]).toHaveLength(4)
     })
 
     it('returns true when this call burned the token', async () => {

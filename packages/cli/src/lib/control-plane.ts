@@ -36,7 +36,7 @@ export interface McpPlan {
   blockedReasons: string[]
   /** Exactly the DDL apply will run. Displayed, never parsed. */
   statements: string[]
-  /** False ⇒ the stored definition already equals the candidate: applying it changes nothing. The pending criterion. */
+  /** False ⇒ the stored definition already equals the candidate: applying it changes no field. */
   definitionChanged: boolean
   /** Aliases of branches that are new or whose definition differs from the stored one (no DDL needed for most). */
   changedBranches: string[]

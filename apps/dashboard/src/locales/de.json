@@ -719,6 +719,7 @@
     },
     "sections": {
       "profile": "Profil",
+      "email": "E-Mail",
       "password": "Passwort",
       "sessions": "Aktive Sitzungen",
       "activity": "Letzte Aktivität",
@@ -806,7 +807,7 @@
       "info": {
         "title": "Profilinformationen"
       },
-      "infoDesc": "Aktualisieren Sie Ihren Namen, Ihre E-Mail und Ihr Profilfoto.",
+      "infoDesc": "Aktualisieren Sie Ihren Namen und Ihr Profilfoto.",
       "photo": {
         "label": "Foto"
       },
@@ -823,10 +824,6 @@
       "surname": {
         "label": "Nachname",
         "placeholder": "Ihr Nachname"
-      },
-      "email": {
-        "label": "E-Mail",
-        "placeholder": "name@beispiel.de"
       },
       "saveChanges": "Änderungen speichern",
       "password": {
@@ -845,7 +842,6 @@
       },
       "passwordMismatch": "Die neuen Passwörter stimmen nicht überein",
       "passwordSame": "Das neue Passwort muss sich vom aktuellen unterscheiden.",
-      "emailConfirmDesc": "Gib dein Passwort ein, um die E-Mail zu ändern, mit der du dich anmeldest.",
       "mfaDialogTitle": "Zwei-Faktor-Authentifizierung",
       "mfaDialogDesc": "Gib den aktuellen Code deiner Authenticator-App ein, um das Passwort zu ändern.",
       "avatar": {
@@ -1024,7 +1020,10 @@
         "folder_create": "Ordner erstellt",
         "folder_update": "Ordner geändert",
         "folder_delete": "Ordner gelöscht",
-        "login": "Anmeldung"
+        "login": "Anmeldung",
+        "email-change-requested": "E-Mail-Änderung angefordert",
+        "email-changed": "E-Mail geändert",
+        "email-change-cancelled": "E-Mail-Änderung abgebrochen"
       },
       "reasons": {
         "wrong-password": "Falsches Passwort",
@@ -1158,6 +1157,43 @@
       "rows100": "100 Zeilen",
       "langChanged": "Sprache auf {{language}} umgestellt",
       "langSaveFailed": "Die Sprache Ihrer E-Mails konnte nicht gespeichert werden. Wählen Sie sie erneut aus."
+    },
+    "emailChange": {
+      "title": "E-Mail ändern",
+      "desc": "Die neue E-Mail gilt erst, wenn Sie sie über den Link bestätigen, den wir dorthin senden.",
+      "current": "Aktuelle E-Mail",
+      "new": "Neue E-Mail",
+      "placeholder": "name@beispiel.de",
+      "submit": "Bestätigungslink senden",
+      "confirmDesc": "Geben Sie Ihr Passwort ein, um die E-Mail zu ändern, mit der Sie sich anmelden.",
+      "sent": "Bestätigungslink gesendet",
+      "pending": {
+        "title": "Bestätigung ausstehend",
+        "desc": "Öffnen Sie den an {{email}} gesendeten Link bis {{time}}. Bis dahin melden Sie sich mit Ihrer aktuellen E-Mail an.",
+        "notArrived": "Wenn er nicht ankommt, prüfen Sie die Adresse und den Spam-Ordner und senden Sie ihn erneut.",
+        "cancel": "Anfrage abbrechen",
+        "cancelled": "Anfrage abgebrochen"
+      },
+      "off": {
+        "title": "Auf dieser Website kann die E-Mail nicht geändert werden",
+        "desc": "Diese Website kann keine E-Mails senden. Eine neue Adresse lässt sich deshalb nicht bestätigen."
+      },
+      "errors": {
+        "unchanged": "Das ist bereits Ihre E-Mail.",
+        "invalidAddress": "Diese E-Mail ist ungültig.",
+        "generic": "Die E-Mail konnte nicht geändert werden. Versuchen Sie es erneut.",
+        "notConfigured": "Diese Website kann keine E-Mails senden. Die E-Mail lässt sich deshalb nicht ändern.",
+        "invalidLink": "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."
+      },
+      "confirm": {
+        "title": "Bestätigen Sie Ihre neue E-Mail",
+        "desc": "Ab jetzt melden Sie sich mit der neuen E-Mail an. Ihre anderen Sitzungen werden abgemeldet.",
+        "submit": "E-Mail bestätigen",
+        "doneTitle": "E-Mail geändert",
+        "doneDesc": "Sie melden sich jetzt mit {{email}} an. Ihre anderen Sitzungen wurden abgemeldet.",
+        "invalidTitle": "Ungültiger Link",
+        "invalidDesc": "Der Link ist abgelaufen, wurde bereits verwendet oder gehört zu einem anderen Konto. Fordern Sie in Ihren Kontoeinstellungen einen neuen an."
+      }
     }
   },
   "content": {

@@ -3,14 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 import React, { useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
-import { useQuery } from "@tanstack/react-query"
-import type { InferResponseType } from "hono/client"
-import { rpc } from "@/lib/rpc"
-import { problemCode } from "@/lib/http/api-error"
 import { Eye, EyeOff } from '@/components/icons'
-import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -18,33 +13,15 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field
 import { Input } from "@/components/ui/input"
 import { PasswordStrengthIndicator } from "@/components/ui/password-strength-indicator"
 import { GLOBAL_SCOPE } from "@beechcms/core"
-
-const MIN_PASSWORD_LENGTH = 8
-const MAX_PASSWORD_LENGTH = 128
-
-type InvitationPreview = InferResponseType<(typeof rpc.auth.invitations)[":token"]["$get"]>
+import { useAcceptInvite } from "./use-accept-invite"
 
 export function AcceptInvitePage() {
   const { t } = useTranslation()
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const token = searchParams.get("token")
-
-  const [name, setName] = useState("")
-  const [surname, setSurname] = useState("")
-  const [password, setPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
+  const invite = useAcceptInvite(searchParams.get("token"))
+  const { preview, name, surname, password, confirm, error, isSubmitting } = invite
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [isConfirmVisible, setIsConfirmVisible] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const { data: preview, isError, isLoading } = useQuery<InvitationPreview>({
-    queryKey: ["invitation-preview", token],
-    queryFn: async () => (await rpc.auth.invitations[":token"].$get({ param: { token: token ?? "" } })).json(),
-    enabled: !!token,
-    retry: false,
-  })
 
   const invalidCard = (
     <div className="flex min-h-svh w-full flex-col items-center justify-center bg-background p-4">
@@ -64,9 +41,8 @@ export function AcceptInvitePage() {
     </div>
   )
 
-  if (!token) return invalidCard
-  if (isError) return invalidCard
-  if (isLoading || !preview) {
+  if (invite.isInvalid) return invalidCard
+  if (invite.isLoading || !preview) {
     return (
       <div className="flex min-h-svh w-full items-center justify-center bg-background">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
@@ -74,45 +50,9 @@ export function AcceptInvitePage() {
     )
   }
 
-  const isFormValid =
-    password.length >= MIN_PASSWORD_LENGTH &&
-    password.length <= MAX_PASSWORD_LENGTH &&
-    password === confirm
-
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (password !== confirm) {
-      setError(t("acceptInvite.mismatch"))
-      return
-    }
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(t("acceptInvite.tooShort"))
-      return
-    }
-    if (password.length > MAX_PASSWORD_LENGTH) {
-      setError(t("acceptInvite.tooLong"))
-      return
-    }
-    setError(null)
-    setIsSubmitting(true)
-    try {
-      await rpc.auth.invitations.accept.$post({ json: { token, password, name, surname } })
-      toast.success(t("acceptInvite.success"))
-      void navigate("/login", { replace: true })
-    } catch (err) {
-      const code = problemCode(err)
-      if (code === "invitation-invalid" || code === "invitation-revoked") {
-        setError(t("acceptInvite.invalidOrExpired"))
-      } else if (code === "email-taken") {
-        setError(t("acceptInvite.accountExists"))
-      } else if (code === "validation-failed") {
-        setError(t("acceptInvite.tooShort"))
-      } else {
-        setError(t("acceptInvite.generic.error"))
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
+    void invite.submit()
   }
 
   const scopeLabel = preview.scope === GLOBAL_SCOPE ? t("rbac.scope.global", "All seeds (global)") : preview.scope
@@ -136,11 +76,11 @@ export function AcceptInvitePage() {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="ai-name">{t("rbac.users.name", "Name")}</FieldLabel>
-                  <Input id="ai-name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input id="ai-name" value={name} onChange={(e) => invite.setName(e.target.value)} />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="ai-surname">{t("rbac.users.surname", "Surname")}</FieldLabel>
-                  <Input id="ai-surname" value={surname} onChange={(e) => setSurname(e.target.value)} />
+                  <Input id="ai-surname" value={surname} onChange={(e) => invite.setSurname(e.target.value)} />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="ai-password">{t("acceptInvite.password.label")}</FieldLabel>
@@ -152,7 +92,7 @@ export function AcceptInvitePage() {
                       placeholder={t("acceptInvite.password.placeholder", { defaultValue: t("setup.password.placeholder") })}
                       value={password}
                       className={cn("pr-10", error ? "border-destructive" : "")}
-                      onChange={(e) => { setPassword(e.target.value); setError(null) }}
+                      onChange={(e) => invite.setPassword(e.target.value)}
                     />
                     <Button
                       type="button"
@@ -186,7 +126,7 @@ export function AcceptInvitePage() {
                       placeholder={t("acceptInvite.confirm.placeholder", { defaultValue: t("setup.confirm.placeholder") })}
                       value={confirm}
                       className={cn("pr-10", error ? "border-destructive" : "")}
-                      onChange={(e) => { setConfirm(e.target.value); setError(null) }}
+                      onChange={(e) => invite.setConfirm(e.target.value)}
                     />
                     <Button
                       type="button"
@@ -206,7 +146,7 @@ export function AcceptInvitePage() {
                   {error && <FieldError>{error}</FieldError>}
                 </Field>
                 <Field>
-                  <Button type="submit" disabled={!isFormValid || isSubmitting}>
+                  <Button type="submit" disabled={!invite.canSubmit}>
                     {isSubmitting ? t("acceptInvite.submitting") : t("acceptInvite.submit")}
                   </Button>
                 </Field>

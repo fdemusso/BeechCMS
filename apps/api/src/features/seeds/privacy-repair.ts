@@ -55,7 +55,7 @@ const DIGEST_SHAPE = /^[0-9a-f]{64}$/
 export interface PrivacyRepairDependencies {
   repository: IPrivacyRepairRepository
   seedRepository: Pick<ISeedRepository, 'get'>
-  schemaMutator: Pick<ISchemaMutator, 'execDestructive' | 'getColumns' | 'getIndexes' | 'getNotNullColumns'>
+  schemaMutator: Pick<ISchemaMutator, 'execDestructive' | 'getColumns' | 'getIndexes' | 'getNotNullColumns' | 'getTriggers'>
   privacyService: IPrivacyService
   clock: IClock
   idGenerator: IIdGenerator

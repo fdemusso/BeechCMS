@@ -9,6 +9,8 @@ import { buildEmailShell } from './shell'
 export type SecurityNoticeKind =
   | 'password-changed'
   | 'password-reset'
+  | 'email-change-requested'
+  | 'email-changed'
   | 'mfa-enabled'
   | 'mfa-disabled'
   | 'password-locked'
@@ -40,8 +42,11 @@ interface SharedCopy {
   footer: string
 }
 
-/** With an authenticator that is not the owner's, a reset would stop at the code: only an administrator can help. */
-const KINDS_WITHOUT_RESET: ReadonlySet<SecurityNoticeKind> = new Set(['mfa-enabled'])
+/**
+ * Cases where a reset would not help and only an administrator can: with an authenticator that is not the owner's it
+ * would stop at the code, and after a change of email the link would go to the new address.
+ */
+const KINDS_WITHOUT_RESET: ReadonlySet<SecurityNoticeKind> = new Set(['mfa-enabled', 'email-changed'])
 
 const SHARED: Record<EmailLocale, SharedCopy> = {
   en: {
@@ -90,6 +95,18 @@ const COPY: Record<EmailLocale, Record<SecurityNoticeKind, NoticeCopy>> = {
       body: 'The password of your Beech CMS account was reset through the link sent to this address, and all your sessions were signed out. If you did this, no action is needed.',
       warning: 'If it was not you, someone may be able to read your email. Secure your mailbox first, then reset your password and tell your administrator.',
     },
+    'email-change-requested': {
+      subject: 'Someone asked to change the email of your Beech CMS account',
+      title: 'A change of email was requested',
+      body: 'A confirmation link was sent to a new address for your Beech CMS account. Until it is used, you still sign in with this address. If you did this, no action is needed.',
+      warning: 'If it was not you, reset your password now: this also cancels the request. Then tell your administrator: whoever did it knows your password.',
+    },
+    'email-changed': {
+      subject: 'The email of your Beech CMS account has been changed',
+      title: 'Your email has been changed',
+      body: 'Your Beech CMS account now uses another email address, and your other sessions were signed out. This address can no longer be used to sign in or to reset the password. If you did this, no action is needed.',
+      warning: 'If it was not you, tell your administrator immediately: only they can give you back access to the account.',
+    },
     'mfa-enabled': {
       subject: 'Two-factor authentication is on for your Beech CMS account',
       title: 'Two-factor authentication is on',
@@ -127,6 +144,18 @@ const COPY: Record<EmailLocale, Record<SecurityNoticeKind, NoticeCopy>> = {
       title: 'La tua password è stata reimpostata',
       body: 'La password del tuo account Beech CMS è stata reimpostata con il link inviato a questo indirizzo e tutte le tue sessioni sono state chiuse. Se sei stato tu, non devi fare nulla.',
       warning: 'Se non sei stato tu, qualcuno potrebbe leggere le tue email. Metti prima al sicuro la casella di posta, poi reimposta la password e avvisa il tuo amministratore.',
+    },
+    'email-change-requested': {
+      subject: "È stato chiesto di cambiare l'email del tuo account Beech CMS",
+      title: 'È stato chiesto un cambio di email',
+      body: 'È stato inviato un link di conferma a un nuovo indirizzo per il tuo account Beech CMS. Finché non viene usato, accedi ancora con questo indirizzo. Se sei stato tu, non devi fare nulla.',
+      warning: 'Se non sei stato tu, reimposta subito la password: così annulli anche la richiesta. Poi avvisa il tuo amministratore: chi ha fatto la richiesta conosce la tua password.',
+    },
+    'email-changed': {
+      subject: "L'email del tuo account Beech CMS è stata cambiata",
+      title: 'La tua email è stata cambiata',
+      body: 'Il tuo account Beech CMS ora usa un altro indirizzo email e le tue altre sessioni sono state chiuse. Questo indirizzo non serve più per accedere né per reimpostare la password. Se sei stato tu, non devi fare nulla.',
+      warning: "Se non sei stato tu, avvisa subito il tuo amministratore: solo lui può ridarti l'accesso all'account.",
     },
     'mfa-enabled': {
       subject: "L'autenticazione a due fattori è attiva sul tuo account Beech CMS",
@@ -166,6 +195,18 @@ const COPY: Record<EmailLocale, Record<SecurityNoticeKind, NoticeCopy>> = {
       body: 'La contraseña de tu cuenta de Beech CMS se ha restablecido con el enlace enviado a esta dirección y se han cerrado todas tus sesiones. Si has sido tú, no tienes que hacer nada.',
       warning: 'Si no has sido tú, es posible que alguien pueda leer tu correo. Protege primero tu buzón, después restablece tu contraseña y avisa a tu administrador.',
     },
+    'email-change-requested': {
+      subject: 'Se ha pedido cambiar el correo de tu cuenta de Beech CMS',
+      title: 'Se ha pedido un cambio de correo',
+      body: 'Se ha enviado un enlace de confirmación a una nueva dirección para tu cuenta de Beech CMS. Hasta que se use, sigues iniciando sesión con esta dirección. Si has sido tú, no tienes que hacer nada.',
+      warning: 'Si no has sido tú, restablece tu contraseña ahora: así también se cancela la solicitud. Después avisa a tu administrador: quien lo ha pedido conoce tu contraseña.',
+    },
+    'email-changed': {
+      subject: 'Se ha cambiado el correo de tu cuenta de Beech CMS',
+      title: 'Se ha cambiado tu correo',
+      body: 'Tu cuenta de Beech CMS ahora usa otra dirección de correo y se han cerrado tus otras sesiones. Esta dirección ya no sirve para iniciar sesión ni para restablecer la contraseña. Si has sido tú, no tienes que hacer nada.',
+      warning: 'Si no has sido tú, avisa de inmediato a tu administrador: solo esa persona puede devolverte el acceso a la cuenta.',
+    },
     'mfa-enabled': {
       subject: 'La autenticación de dos factores está activada en tu cuenta de Beech CMS',
       title: 'La autenticación de dos factores está activada',
@@ -204,6 +245,18 @@ const COPY: Record<EmailLocale, Record<SecurityNoticeKind, NoticeCopy>> = {
       body: 'Das Passwort Ihres Beech CMS-Kontos wurde über den an diese Adresse gesendeten Link zurückgesetzt, und alle Ihre Sitzungen wurden abgemeldet. Wenn Sie das waren, müssen Sie nichts tun.',
       warning: 'Wenn Sie das nicht waren, kann möglicherweise jemand Ihre E-Mails lesen. Sichern Sie zuerst Ihr Postfach, setzen Sie dann Ihr Passwort zurück und informieren Sie Ihren Administrator.',
     },
+    'email-change-requested': {
+      subject: 'Für Ihr Beech CMS-Konto wurde eine neue E-Mail-Adresse angefordert',
+      title: 'Eine neue E-Mail-Adresse wurde angefordert',
+      body: 'Für Ihr Beech CMS-Konto wurde ein Bestätigungslink an eine neue Adresse gesendet. Bis er verwendet wird, melden Sie sich weiterhin mit dieser Adresse an. Wenn Sie das waren, müssen Sie nichts tun.',
+      warning: 'Wenn Sie das nicht waren, setzen Sie Ihr Passwort jetzt zurück: Damit wird auch die Anfrage abgebrochen. Informieren Sie danach Ihren Administrator: Wer die Anfrage gestellt hat, kennt Ihr Passwort.',
+    },
+    'email-changed': {
+      subject: 'Die E-Mail-Adresse Ihres Beech CMS-Kontos wurde geändert',
+      title: 'Ihre E-Mail-Adresse wurde geändert',
+      body: 'Ihr Beech CMS-Konto verwendet jetzt eine andere E-Mail-Adresse, und Ihre anderen Sitzungen wurden abgemeldet. Mit dieser Adresse können Sie sich nicht mehr anmelden und das Passwort nicht mehr zurücksetzen. Wenn Sie das waren, müssen Sie nichts tun.',
+      warning: 'Wenn Sie das nicht waren, informieren Sie sofort Ihren Administrator: Nur dort kann Ihr Zugang zum Konto wiederhergestellt werden.',
+    },
     'mfa-enabled': {
       subject: 'Die Zwei-Faktor-Authentifizierung ist für Ihr Beech CMS-Konto eingeschaltet',
       title: 'Die Zwei-Faktor-Authentifizierung ist eingeschaltet',
@@ -241,6 +294,18 @@ const COPY: Record<EmailLocale, Record<SecurityNoticeKind, NoticeCopy>> = {
       title: 'Votre mot de passe a été réinitialisé',
       body: "Le mot de passe de votre compte Beech CMS a été réinitialisé avec le lien envoyé à cette adresse et toutes vos sessions ont été déconnectées. Si c'est vous, vous n'avez rien à faire.",
       warning: "Si ce n'est pas vous, quelqu'un peut peut-être lire vos e-mails. Sécurisez d'abord votre messagerie, puis réinitialisez votre mot de passe et prévenez votre administrateur.",
+    },
+    'email-change-requested': {
+      subject: "Un changement d'adresse e-mail a été demandé pour votre compte Beech CMS",
+      title: "Un changement d'adresse e-mail a été demandé",
+      body: "Un lien de confirmation a été envoyé à une nouvelle adresse pour votre compte Beech CMS. Tant qu'il n'est pas utilisé, vous vous connectez toujours avec cette adresse. Si c'est vous, vous n'avez rien à faire.",
+      warning: "Si ce n'est pas vous, réinitialisez votre mot de passe maintenant : cela annule aussi la demande. Prévenez ensuite votre administrateur : la personne qui a fait la demande connaît votre mot de passe.",
+    },
+    'email-changed': {
+      subject: "L'adresse e-mail de votre compte Beech CMS a été modifiée",
+      title: 'Votre adresse e-mail a été modifiée',
+      body: "Votre compte Beech CMS utilise désormais une autre adresse e-mail et vos autres sessions ont été déconnectées. Cette adresse ne permet plus de se connecter ni de réinitialiser le mot de passe. Si c'est vous, vous n'avez rien à faire.",
+      warning: "Si ce n'est pas vous, prévenez immédiatement votre administrateur : lui seul peut vous rendre l'accès au compte.",
     },
     'mfa-enabled': {
       subject: "L'authentification à deux facteurs est activée sur votre compte Beech CMS",

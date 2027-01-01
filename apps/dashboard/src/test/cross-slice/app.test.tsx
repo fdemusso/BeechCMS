@@ -37,6 +37,7 @@ vi.mock("@/pages/test-fields", () => ({ TestFieldsPage: () => <div>TEST_FIELDS</
 vi.mock("@/pages/error-page", () => ({ ErrorPage: () => <div>ERROR_PAGE</div> }))
 vi.mock("@/features/dashboard", () => ({ DashboardPage: () => <div>DASHBOARD_PAGE</div> }))
 vi.mock("@/features/settings", () => ({
+  ConfirmEmailPage: () => <div>CONFIRM_EMAIL</div>,
   SettingsDialogHost: () => null,
   SettingsRedirect: () => <div>SETTINGS_PAGE</div>,
   useSettingsDialog: () => ({ open: false, tab: "profile", openSettings: vi.fn(), setTab: vi.fn(), closeSettings: vi.fn() }),
@@ -65,6 +66,7 @@ describe("App router", () => {
     expect(paths).toEqual(
       expect.arrayContaining([
         "/login",
+        "/confirm-email",
         "/",
         "/content/:slug/create",
         "/content/:slug/entry-templates/:templateId",

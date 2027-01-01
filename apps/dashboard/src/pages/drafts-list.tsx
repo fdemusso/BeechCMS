@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
-import { compareText } from "@/lib/locale"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, Link } from "react-router-dom"
@@ -52,12 +51,12 @@ import {
   usePublishDraft,
   useDiscardDraft,
   DraftDiffSheet,
+  publishFailure,
   type DraftSummary,
 } from "@/features/drafts"
 import { useSchema } from "@/features/schema"
-import { isApiError } from "@/lib/http/api-error"
 import { useGravatarUrl } from "@/hooks/use-gravatar-url"
-import { matchesFilterGroupStrict } from "@/lib/filter-dsl"
+import { selectDraftRows } from "./draft-rows"
 
 function UserCell({ name, email }: Readonly<{ name: string | null; email: string }>) {
   const src = useGravatarUrl(email)
@@ -77,16 +76,6 @@ function UserCell({ name, email }: Readonly<{ name: string | null; email: string
       <span>{displayName}</span>
     </div>
   )
-}
-
-function getDraftFieldValue(draft: DraftSummary, columnId: string): unknown {
-  switch (columnId) {
-    case "seedLabel": return draft.seedLabel
-    case "title": return draft.title
-    case "updatedAt": return new Date(draft.updatedAt * 1000).toISOString().slice(0, 10)
-    case "lastModifiedBy": return draft.lastModifiedBy.name ?? draft.lastModifiedBy.email
-    default: return undefined
-  }
 }
 
 function SeedLabelCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
@@ -161,11 +150,12 @@ function ActionsCell({ row }: Readonly<{ row: { original: DraftSummary } }>) {
                   await publishDraft.mutateAsync({ slug: seedSlug, id })
                   toast.success(t("drafts.published"))
                 } catch (error) {
-                  if (isApiError(error) && (error.data as { type?: string } | null)?.type?.endsWith("draft-publish-conflict")) {
+                  const failure = publishFailure(error)
+                  if (failure.kind === "conflict") {
                     toast.error(t("drafts.conflict"))
                     setShowCompare(true)
-                  } else if (isApiError(error) && error.status === 400 && error.data?.errors?.length) {
-                    toast.error(t("drafts.incomplete", { count: error.data.errors.length }), {
+                  } else if (failure.kind === "incomplete") {
+                    toast.error(t("drafts.incomplete", { count: failure.count }), {
                       action: { label: t("drafts.actions.edit"), onClick: openEditor },
                     })
                   } else {
@@ -326,43 +316,11 @@ export function DraftsListPage() {
     }
   }, [draftSeeds, navigate])
 
-  const filteredData = React.useMemo<DraftSummary[]>(() => {
-    let rows = data ?? []
-
-    if (tableSearch.trim()) {
-      const q = tableSearch.trim().toLowerCase()
-      rows = rows.filter(
-        (d) =>
-          d.title.toLowerCase().includes(q) ||
-          d.seedLabel.toLowerCase().includes(q) ||
-          (d.lastModifiedBy.name ?? "").toLowerCase().includes(q) ||
-          d.lastModifiedBy.email.toLowerCase().includes(q)
-      )
-    }
-
-    for (const [columnId, group] of Object.entries(toolbarFilters)) {
-      if (!group.conditions.length) continue
-      rows = rows.filter((d) => {
-        const value = getDraftFieldValue(d, columnId)
-        return matchesFilterGroupStrict(value, group)
-      })
-    }
-
-    if (sorting.length > 0) {
-      const { id, desc } = sorting[0]
-      rows = [...rows].sort((a, b) => {
-        const av = getDraftFieldValue(a, id)
-        const bv = getDraftFieldValue(b, id)
-        const cmp =
-          typeof av === "number" && typeof bv === "number"
-            ? av - bv
-            : compareText(String(av as string | undefined ?? ""), String(bv as string | undefined ?? ""))
-        return desc ? -cmp : cmp
-      })
-    }
-
-    return rows
-  }, [data, tableSearch, toolbarFilters, sorting, i18n.language])
+  // The language is a dependency because the rows are sorted in it.
+  const filteredData = React.useMemo(
+    () => selectDraftRows(data ?? [], { search: tableSearch, filters: toolbarFilters, sorting }),
+    [data, tableSearch, toolbarFilters, sorting, i18n.language]
+  )
 
   const hasActiveFilters = Boolean(tableSearch.trim()) || Object.keys(toolbarFilters).length > 0
   const isEmptyDrafts = !isLoading && !hasActiveFilters && (data ?? []).length === 0

@@ -725,6 +725,7 @@
     },
     "sections": {
       "profile": "Profil",
+      "email": "E-mail",
       "password": "Mot de passe",
       "sessions": "Sessions actives",
       "activity": "Activité récente",
@@ -813,7 +814,7 @@
       "info": {
         "title": "Informations du profil"
       },
-      "infoDesc": "Mettez à jour votre nom, votre e-mail et votre photo de profil.",
+      "infoDesc": "Mettez à jour votre nom et votre photo de profil.",
       "photo": {
         "label": "Photo"
       },
@@ -830,10 +831,6 @@
       "surname": {
         "label": "Nom",
         "placeholder": "Votre nom"
-      },
-      "email": {
-        "label": "E-mail",
-        "placeholder": "email@exemple.fr"
       },
       "saveChanges": "Enregistrer les modifications",
       "password": {
@@ -852,7 +849,6 @@
       },
       "passwordMismatch": "Les nouveaux mots de passe ne correspondent pas",
       "passwordSame": "Le nouveau mot de passe doit être différent de l'actuel.",
-      "emailConfirmDesc": "Saisissez votre mot de passe pour changer l'e-mail avec lequel vous vous connectez.",
       "mfaDialogTitle": "Authentification à deux facteurs",
       "mfaDialogDesc": "Saisissez le code actuel de votre application d'authentification pour changer le mot de passe.",
       "avatar": {
@@ -1032,7 +1028,10 @@
         "folder_create": "Dossier créé",
         "folder_update": "Dossier modifié",
         "folder_delete": "Dossier supprimé",
-        "login": "Connexion"
+        "login": "Connexion",
+        "email-change-requested": "Changement d’e-mail demandé",
+        "email-changed": "E-mail modifié",
+        "email-change-cancelled": "Changement d’e-mail annulé"
       },
       "reasons": {
         "wrong-password": "Mot de passe incorrect",
@@ -1169,6 +1168,43 @@
       "rows100": "100 lignes",
       "langChanged": "Langue changée en {{language}}",
       "langSaveFailed": "Impossible d’enregistrer la langue de vos e-mails. Choisissez-la de nouveau."
+    },
+    "emailChange": {
+      "title": "Changer l’e-mail",
+      "desc": "Le nouvel e-mail n’est pris en compte qu’après sa confirmation depuis le lien que nous y envoyons.",
+      "current": "E-mail actuel",
+      "new": "Nouvel e-mail",
+      "placeholder": "email@exemple.fr",
+      "submit": "Envoyer le lien de confirmation",
+      "confirmDesc": "Saisissez votre mot de passe pour changer l’e-mail avec lequel vous vous connectez.",
+      "sent": "Lien de confirmation envoyé",
+      "pending": {
+        "title": "En attente de confirmation",
+        "desc": "Ouvrez le lien envoyé à {{email}} avant {{time}}. D’ici là, vous vous connectez avec votre e-mail actuel.",
+        "notArrived": "S’il n’arrive pas, vérifiez l’adresse et le dossier de spam, puis envoyez-le à nouveau.",
+        "cancel": "Annuler la demande",
+        "cancelled": "Demande annulée"
+      },
+      "off": {
+        "title": "Sur ce site, l’e-mail ne peut pas être changé",
+        "desc": "Ce site ne peut pas envoyer d’e-mails : une nouvelle adresse ne peut donc pas être confirmée."
+      },
+      "errors": {
+        "unchanged": "C’est déjà votre e-mail.",
+        "invalidAddress": "Cet e-mail n’est pas valide.",
+        "generic": "L’e-mail n’a pas pu être changé. Réessayez.",
+        "notConfigured": "Ce site ne peut pas envoyer d’e-mails : l’e-mail ne peut donc pas être changé.",
+        "invalidLink": "Ce lien n’est pas valide, a expiré ou a déjà été utilisé."
+      },
+      "confirm": {
+        "title": "Confirmez votre nouvel e-mail",
+        "desc": "Vous vous connecterez désormais avec le nouvel e-mail. Vos autres sessions seront déconnectées.",
+        "submit": "Confirmer l’e-mail",
+        "doneTitle": "E-mail modifié",
+        "doneDesc": "Vous vous connectez maintenant avec {{email}}. Vos autres sessions ont été déconnectées.",
+        "invalidTitle": "Lien invalide",
+        "invalidDesc": "Le lien a expiré, a déjà été utilisé ou appartient à un autre compte. Demandez-en un nouveau depuis les paramètres de votre compte."
+      }
     }
   },
   "content": {

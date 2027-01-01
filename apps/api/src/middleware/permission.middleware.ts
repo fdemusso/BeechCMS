@@ -69,6 +69,10 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   // --- settings: self-service first, then the site-wide ones -------------------
   { method: 'GET',    pattern: /^\/api\/settings\/me$/,                    requirement: AUTHED },
   { method: 'PUT',    pattern: /^\/api\/settings\/profile$/,               requirement: AUTHED },
+  { method: 'GET',    pattern: /^\/api\/settings\/email-change$/,          requirement: AUTHED },
+  { method: 'POST',   pattern: /^\/api\/settings\/email-change$/,          requirement: AUTHED },
+  { method: 'DELETE', pattern: /^\/api\/settings\/email-change$/,          requirement: AUTHED },
+  { method: 'POST',   pattern: /^\/api\/settings\/email-change\/confirm$/, requirement: AUTHED },
   { method: 'PUT',    pattern: /^\/api\/settings\/password$/,              requirement: AUTHED },
   { method: 'POST',   pattern: /^\/api\/settings\/reauth$/,                requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/mfa$/,                   requirement: AUTHED },

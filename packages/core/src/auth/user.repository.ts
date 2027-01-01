@@ -80,15 +80,15 @@ export interface IUserRepository {
    */
   createInitialAdmin(user: NewUserInput, roleGrant: InitialRoleGrant): Promise<boolean>
 
-  /** Updates the user's display name, surname, and/or email address. */
-  updateProfile(userId: string, fields: { name?: string; surname?: string; email?: string }): Promise<void>
+  /** Updates the user's name and/or surname. The email changes only through `IEmailChangeRepository`. */
+  updateProfile(userId: string, fields: { name?: string; surname?: string }): Promise<void>
 
   /** Replaces the user's stored password hash after a successful password change. */
   updatePasswordHash(userId: string, newPasswordHash: string): Promise<void>
 
   /**
    * Stores the new hash and revokes every refresh token of the user except the one whose hash is
-   * `keepSessionTokenHash` (null revokes all), in one atomic batch.
+   * `keepSessionTokenHash` (null revokes all), in one atomic batch. A pending email change is dropped with them.
    */
   changePasswordAndRevokeSessions(userId: string, newPasswordHash: string, nowTimestamp: number, keepSessionTokenHash: string | null): Promise<void>
 
