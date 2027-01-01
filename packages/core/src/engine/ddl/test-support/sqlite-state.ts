@@ -25,7 +25,9 @@ export function readSqliteState(db: DatabaseSync, seed: Seed): SeedPhysicalState
     }
   }
   const content = db.prepare(`PRAGMA table_info(${tableName(seed)})`).all() as { name: string; notnull: number }[]
-  return { ...sorted, indexes, notNullColumns: new Set(content.filter(column => column.notnull === 1).map(column => column.name)) }
+  const triggers = db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`)
+    .all(tableName(seed)) as { name: string; sql: string }[]
+  return { ...sorted, indexes, triggers, notNullColumns: new Set(content.filter(column => column.notnull === 1).map(column => column.name)) }
 }
 
 /** The state of a database that holds exactly what {@link planCreateSeed} makes of `seed`. */

@@ -130,7 +130,7 @@ Stored values outside the options are reported and left in place. A content type
 
 ### schema apply
 
-`npx beech schema apply` (`beech schema:apply`) applies the manifest. It only adds: it never drops, renames or retypes, and it keeps content types that the manifest does not list. It takes `--manifest`, `--api-url` and `-y`/`--yes`. Outside an interactive terminal it needs `--yes`.
+`npx beech schema apply` (`beech schema:apply`) applies the manifest. It only adds: it never drops, renames or retypes, and it keeps content types that the manifest does not list. A content type that did not change is skipped, unless its search index has to be rebuilt. It takes `--manifest`, `--api-url` and `-y`/`--yes`. Outside an interactive terminal it needs `--yes`.
 
 The default API address is `BEECH_API_URL` from the environment, then from `.dev.vars`, then `http://localhost:8789`. The first run opens the browser to authorize the CLI. You can revoke the grant in **Settings** → **Connected apps**.
 

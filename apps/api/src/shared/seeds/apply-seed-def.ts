@@ -39,7 +39,7 @@ export function actorFromContext(context: AppContext) {
  *    Refuses names that a deactivated seed or the database already uses, and slugs that are no longer unique.
  * 3. Plans DDL via `planCreateSeed` (new table) or `planExtendSeed` (additive columns).
  * 4. Applies DDL, definition and registry-version bump in one repository batch.
- * 5. Rebuilds the FTS5 table (destructive) when the searchable branches changed; failure is audit-logged, not fatal.
+ * 5. Rebuilds the FTS5 table (destructive) when the searchable branches changed or an earlier version made it; failure is audit-logged, not fatal.
  * 6. Queues the privacy repair when stored values have to be encrypted, hashed or indexed.
  * 7. Dispatches an audit event to the activity logger.
  *
