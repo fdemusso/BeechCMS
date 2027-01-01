@@ -98,6 +98,17 @@ describe('write rules — executed against SQLite', () => {
     expect(() => db.exec('UPDATE content_people_drafts SET active = 9')).toThrow('CHECK constraint failed: content_people_drafts.active')
   })
 
+  it('leaves the rules of another seed whose table has the name of the draft table', () => {
+    const namesake: Seed = { ...seedOf(title, name), slug: 'people_drafts', allowDrafts: false }
+    const people: Seed = { ...seedOf(title), allowDrafts: false }
+    run(planCreateSeed(people))
+    run(planCreateSeed(namesake))
+
+    save({ ...people, branches: [title, active] }, people)
+
+    expect(() => db.exec(`INSERT INTO content_people_drafts (id, slug) VALUES ('a', 'a')`)).toThrow('NOT NULL constraint failed: content_people_drafts.name')
+  })
+
   it('has no range for a protected boolean, whose value is stored sealed', () => {
     run(planCreateSeed(seedOf(title, { ...active, policies: { classification: 'confidential' } })))
 

@@ -63,7 +63,7 @@ describe('D1ContentRepository purge of a referenced entry', () => {
       { id: 'e1', references: [{ field: 'ticket.customer', total: 2 }] },
       { id: 'e2', references: [{ field: 'ticket.customer', total: 2 }] },
     ])
-    expect(prepare.mock.calls.filter(([sql]) => sql.includes('sqlite_master'))).toHaveLength(1)
+    expect(prepare.mock.calls.filter(([sql]) => sql.includes('foreign_key_list'))).toHaveLength(1)
   })
 
   it('findExpiredByRetention excludes the referenced ids in the query itself', async () => {
