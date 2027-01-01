@@ -2,7 +2,6 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useQueryClient } from "@tanstack/react-query"
 import type { Seed } from "@beechcms/core"
 import { EntryEditorDialog } from "@/features/entry-editor"
 import { ContentDeleteDialog } from "@/features/content-delete-dialog"
@@ -10,7 +9,7 @@ import { BulkEditDialog } from "@/features/bulk-edit"
 import { AutomationPanel } from "@/features/automations"
 import { ImportWizardDialog } from "@/features/content-transfer"
 import type { ViewEntrySavedInfo } from "@/features/shared"
-import { CONTENT_QUERY_KEYS, FACET_QUERY_KEYS } from "../consts/content.keys"
+import { useRefreshAfterImport } from "../hooks/use-refresh-after-import"
 
 export interface ContentListModalsProps {
   seed: Seed
@@ -59,7 +58,7 @@ export function ContentListModals({
   importWizardOpen,
   onOpenChangeImportWizard,
 }: ContentListModalsProps) {
-  const queryClient = useQueryClient()
+  const refreshAfterImport = useRefreshAfterImport(slug)
 
   return (
     <>
@@ -68,13 +67,7 @@ export function ContentListModals({
           open={importWizardOpen}
           onOpenChange={onOpenChangeImportWizard}
           seed={seed}
-          onImportCompleted={() => {
-            // The imported rows are new content entries; the list query must not keep serving the
-            // pre-import page from cache. Invalidated here rather than inside the wizard, because
-            // CONTENT_QUERY_KEYS belongs to this slice and content-transfer must not import it.
-            void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.lists() })
-            void queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.bySlug(slug) })
-          }}
+          onImportCompleted={refreshAfterImport}
         />
       )}
 

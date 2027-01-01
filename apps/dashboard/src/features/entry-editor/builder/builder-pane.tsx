@@ -4,7 +4,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
-import { useQueryClient } from '@tanstack/react-query'
 import { DndContext, DragOverlay } from '@dnd-kit/core'
 import {
   SortableContext,
@@ -12,10 +11,8 @@ import {
   horizontalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { ArrowLeft, Plus, Loader as Loader2 } from '@/components/icons'
-import { toast } from 'sonner'
-import type { Seed, FormLayout, Branch } from '@beechcms/core'
-import { LAYOUT_TAB_LABEL_MAX, generateDefaultLayout, reconcileLayoutWithSeed } from '@beechcms/core'
-import { isApiError } from '@/lib/http/api-error'
+import type { Seed, Branch } from '@beechcms/core'
+import { LAYOUT_TAB_LABEL_MAX } from '@beechcms/core'
 
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
@@ -27,12 +24,8 @@ import { SectionCard } from './section-card'
 import { DragPreview } from './drag-preview'
 import { BuilderDragContext } from '@/components/builder/layout-dnd'
 import { builderCollisionDetection, dragIds, useBuilderDnd } from './use-builder-dnd'
-import { clearLayoutDraft, fingerprintLayout, loadLayoutDraft, saveLayoutDraft } from './layout-draft-storage'
-import { useLayoutBuilder } from './use-layout-builder'
-import { saveLayout, resetLayout } from '../api/layout.api'
-
-/** How long after the last change the draft is written; changes in quick succession share one write. */
-const DRAFT_SAVE_DELAY_MS = 400
+import { useLayoutDraftPersistence } from './use-layout-draft-persistence'
+import { useLayoutSession } from './use-layout-session'
 
 export interface BuilderPaneProps {
   seed: Seed
@@ -44,39 +37,9 @@ export interface BuilderPaneProps {
 
 export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Readonly<BuilderPaneProps>) {
   const { t } = useTranslation()
-  const queryClient = useQueryClient()
-
-  // Unsaved work from a previous visit (or before a reload), if the server layout has not moved on since.
-  const draftLookup = React.useMemo(
-    () => loadLayoutDraft(seed),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seed.slug]
-  )
-  const restored = draftLookup.status === 'ready' ? draftLookup.draft : null
-
-  const initialLayout = React.useMemo(
-    () => {
-      // A restored draft keeps the saved layout it was measured against, so "unsaved" stays accurate.
-      if (restored) return reconcileLayoutWithSeed(restored.saved, seed)
-      const stored = seed.layout as FormLayout | undefined
-      if (stored) {
-        return reconcileLayoutWithSeed(stored, seed)
-      }
-      return generateDefaultLayout(seed)
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seed.slug]
-  )
-  const restoredLayout = React.useMemo(
-    () => (restored ? reconcileLayoutWithSeed(restored.layout, seed) : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seed.slug]
-  )
-
-  const ops = useLayoutBuilder({ seed, initialLayout, restoredDraft: restoredLayout })
+  const { ops, isSaving, save, reset } = useLayoutSession(seed, onClose)
   const { draft, activeTabId, isDirty } = ops
 
-  const [isSaving, setIsSaving] = React.useState(false)
   const [showResetConfirm, setShowResetConfirm] = React.useState(false)
 
   const [renamingTabId, setRenamingTabId] = React.useState<string | null>(null)
@@ -92,41 +55,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
     return () => onDraggingChange?.(false)
   }, [isDragging, onDraggingChange])
 
-  // ── Draft persistence ────────────────────────────────────────────────────
-  // Unsaved work is kept in the tab's session storage so a reload resumes it (the entry editor shell reopens
-  // the builder when a draft is waiting). It is written shortly after each change, but never mid-drag (the
-  // layout does not change while a drag is in flight, so there is nothing new to keep), and straight away
-  // when the page goes away, which a pending timer would not survive.
-  const base = React.useMemo(() => fingerprintLayout(seed.layout as FormLayout | undefined), [seed.layout])
-  const latestRef = React.useRef({ draft, saved: ops.saved, isDirty, isDragging })
-  React.useEffect(() => {
-    latestRef.current = { draft, saved: ops.saved, isDirty, isDragging }
-  })
-
-  const writeDraftNow = React.useCallback(() => {
-    const latest = latestRef.current
-    if (!latest.isDirty || latest.isDragging) return
-    saveLayoutDraft(seed.slug, { base, saved: latest.saved, layout: latest.draft })
-  }, [seed.slug, base])
-
-  React.useEffect(() => {
-    if (isDragging) return
-    if (!isDirty) {
-      clearLayoutDraft(seed.slug)
-      return
-    }
-    const timer = window.setTimeout(writeDraftNow, DRAFT_SAVE_DELAY_MS)
-    return () => window.clearTimeout(timer)
-  }, [draft, isDirty, isDragging, seed.slug, writeDraftNow])
-
-  React.useEffect(() => {
-    window.addEventListener('pagehide', writeDraftNow)
-    return () => window.removeEventListener('pagehide', writeDraftNow)
-  }, [writeDraftNow])
-
-  // Leaving the builder — cancel, closing the dialog, save — is not an interruption: it drops the draft.
-  // A reload never runs this (the page is torn down without unmounting), which is the whole point.
-  React.useEffect(() => () => clearLayoutDraft(seed.slug), [seed.slug])
+  useLayoutDraftPersistence({ seed, draft, saved: ops.saved, isDirty, isDragging })
 
   const activeTab = draft.tabs.find((t) => t.id === activeTabId) ?? draft.tabs[0]
   // Keeps its identity while fields only move around, so the columns' memoised "Add field" lists are not rebuilt.
@@ -135,32 +64,9 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
   const tabDragIds = draft.tabs.map((t) => dragIds.tab(t.id))
   const sectionDragIds = (activeTab?.sections ?? []).map((s) => dragIds.section(activeTab?.id ?? '', s.id))
 
-  async function handleSave() {
-    setIsSaving(true)
-    try {
-      await saveLayout(seed.slug, draft)
-      toast.success(t('layoutBuilder.saved'))
-      void queryClient.invalidateQueries({ queryKey: ['schema'] })
-      onClose()
-    } catch (err) {
-      const body = isApiError(err) ? err.data : null
-      toast.error(body?.detail ?? body?.title ?? t('layoutBuilder.save.error'))
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
   async function handleResetConfirmed() {
-    try {
-      await resetLayout(seed.slug)
-      ops.reset()
-      void queryClient.invalidateQueries({ queryKey: ['schema'] })
-      toast.success(t('layoutBuilder.resetDone'))
-    } catch {
-      toast.error(t('layoutBuilder.save.error'))
-    } finally {
-      setShowResetConfirm(false)
-    }
+    await reset()
+    setShowResetConfirm(false)
   }
 
   function commitTabRename() {
@@ -280,7 +186,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
             <Button type="button" variant="outline" className={`${FOOTER_RADIUS} font-normal`} onClick={() => setShowResetConfirm(true)} disabled={isDragging}>
               {t('layoutBuilder.reset')}
             </Button>
-            <Button type="button" variant="outline" className={`${FOOTER_RADIUS} font-normal`} onClick={handleSave} disabled={!isDirty || isSaving || isDragging}>
+            <Button type="button" variant="outline" className={`${FOOTER_RADIUS} font-normal`} onClick={save} disabled={!isDirty || isSaving || isDragging}>
               {isSaving && <Loader2 className="size-4 animate-spin" />}
               {t('common.action.save')}
             </Button>
