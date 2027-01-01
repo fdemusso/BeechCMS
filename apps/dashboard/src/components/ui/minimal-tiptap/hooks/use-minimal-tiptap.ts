@@ -104,28 +104,10 @@ const createExtensions = ({
       })
     },
     onActionSuccess({ action }) {
-      const mapping: Record<string, string> = Object.assign(Object.create(null), {
-        copyImage: "Copy Image",
-        copyLink: "Copy Link",
-        download: "Download",
-      })
-      const actionName = Object.hasOwn(mapping, action) ? mapping[action] : action
-      toast.success(actionName, {
-        position: "bottom-right",
-        description: "Image action success",
-      })
+      toast.success(i18n.t(`editor.imageAction.${action}.done`), { position: "bottom-right" })
     },
-    onActionError(error, { action }) {
-      const mapping: Record<string, string> = Object.assign(Object.create(null), {
-        copyImage: "Copy Image",
-        copyLink: "Copy Link",
-        download: "Download",
-      })
-      const actionName = Object.hasOwn(mapping, action) ? mapping[action] : action
-      toast.error(`Failed to ${actionName}`, {
-        position: "bottom-right",
-        description: error.message,
-      })
+    onActionError(_error, { action }) {
+      toast.error(i18n.t(`editor.imageAction.${action}.failed`), { position: "bottom-right" })
     },
   }),
   FileHandler,

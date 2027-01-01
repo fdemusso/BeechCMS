@@ -414,7 +414,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
       {/* Single image preview */}
       {!isMultiple && hasImage && showsImage(url) && (
         <div className="group relative h-48 w-full overflow-hidden rounded-lg border bg-muted transition-all">
-          <img src={url} alt="Preview" className="size-full object-cover" />
+          <img src={url} alt={t("gallery.preview")} className="size-full object-cover" />
           <div className="absolute top-2 right-2">
             <Button
               type="button"
@@ -518,7 +518,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
           {assets.map((assetUrl, index) => (
             <div key={assetUrl} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
               {showsImage(assetUrl) ? (
-                <img src={assetUrl} alt="Preview" className="size-full object-cover" />
+                <img src={assetUrl} alt={t("gallery.preview")} className="size-full object-cover" />
               ) : (
                 <FileChip url={assetUrl} className="size-full flex-col justify-center p-2" />
               )}

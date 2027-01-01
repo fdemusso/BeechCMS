@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import type { Seed } from "@beechcms/core"
 import type { FilterOperator } from "@/components/filters/filter-operators"
@@ -38,9 +39,10 @@ export function useToolbarFilters({
   onFiltersChange,
   availableStatusOptions = [],
 }: UseToolbarFiltersOptions) {
+  const { i18n } = useTranslation()
   const filterableColumns = React.useMemo<FilterableColumn[]>(
     () => buildFilterableColumns(seed, availableStatusOptions),
-    [seed, availableStatusOptions]
+    [seed, availableStatusOptions, i18n.language]
   )
 
   const formattableColumns = React.useMemo<FormattableColumn[]>(() => {

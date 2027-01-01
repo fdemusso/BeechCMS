@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { compareText } from "@/lib/locale"
 import { useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -70,7 +71,7 @@ type DialogState =
   | { readonly kind: "deleteFolder"; readonly folder: MediaFolder }
   | { readonly kind: "deleteFiles"; readonly files: readonly MediaLibraryFile[] }
 
-const byFolderName = (a: MediaFolder, b: MediaFolder) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+const byFolderName = (a: MediaFolder, b: MediaFolder) => compareText(a.name, b.name, { sensitivity: "base" })
 const isTypingTarget = (target: EventTarget) =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
 // Chrome adds "Files" when an <img> is dragged, so a library move would read as an upload of its own file.
@@ -83,7 +84,7 @@ const carriesDesktopFiles = (event: DragEvent) =>
  * With `pick` it only chooses files: management, deletion and the details panel are off.
  */
 export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles, pick }: MediaLibraryBrowserProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canGlobally } = usePermissions()
   const organize = !pick && canGlobally("media:organize")
   const access = useMediaDeleteAccess()
@@ -97,7 +98,7 @@ export function MediaLibraryBrowser({ location, onLocationChange, onUploadFiles,
   const files = useMemo(() => filesQuery.data?.pages.flatMap((page) => page.items) ?? [], [filesQuery.data])
   const childFolders = useMemo(
     () => (filtered ? [] : folders.filter((folder) => folder.parentId === location.folderId).sort(byFolderName)),
-    [folders, filtered, location.folderId],
+    [folders, filtered, location.folderId, i18n.language],
   )
   const foldersWithChildren = useMemo(
     () => new Set(folders.flatMap((folder) => (folder.parentId === null ? [] : [folder.parentId]))),

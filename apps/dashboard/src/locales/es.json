@@ -46,6 +46,16 @@
     "breadcrumb": {
       "label": "Ruta de navegación",
       "more": "Más"
+    },
+    "keys": {
+      "delete": "Supr",
+      "enter": "Intro"
+    },
+    "notImplemented": "Esta función aún no está disponible.",
+    "invalidJson": "JSON no válido",
+    "cell": {
+      "expand": "Pasa el cursor o haz clic para expandir",
+      "collapse": "Haz clic para contraer"
     }
   },
   "status": {
@@ -235,6 +245,10 @@
         "deleted": "{{name}} eliminado",
         "inUse": "{{name}} está en uso ahora y no se eliminó.",
         "deleteFailed": "No se pudo eliminar el archivo. Inténtalo de nuevo."
+      },
+      "siteStatus": {
+        "online": "Sitio en línea",
+        "verifiedAt": "Comprobado a las {{time}}"
       }
     },
     "widgetRegistry": {
@@ -541,6 +555,28 @@
         "unknown_column": "{{option}}: \"{{received}}\" no es un campo de este tipo de contenido.",
         "unusable_column": "{{option}}: el campo \"{{received}}\" no se puede usar aquí."
       }
+    },
+    "systemHealth": {
+      "monthlyRequests": "Solicitudes mensuales de D1",
+      "storageUsed": "Almacenamiento R2 usado",
+      "lastCheck": "Última comprobación: {{time}}",
+      "status": {
+        "healthy": "Operativo",
+        "warning": "Atención"
+      }
+    },
+    "quickActions": {
+      "newContent": "Contenido nuevo",
+      "uploadMedia": "Subir multimedia",
+      "manageCollections": "Gestionar colecciones",
+      "configuration": "Configuración"
+    },
+    "aiInsights": {
+      "title": "Beech AI Insights",
+      "observation": "Has creado mucho contenido en la categoría «{{category}}», pero poco tiene una meta descripción optimizada para SEO.",
+      "suggestionLabel": "Sugerencia:",
+      "suggestion": "Puedo generar automáticamente descripciones SEO para tus últimos 5 artículos.",
+      "action": "Optimizar ahora"
     }
   },
   "editor": {
@@ -603,7 +639,50 @@
     },
     "imageUploadFailed": "No se ha subido {{name}}",
     "imageNotUploaded": "La subida ha fallado. Esta imagen no se guardará.",
-    "imageUploading": "Subiendo imagen"
+    "imageUploading": "Subiendo imagen",
+    "linkEdit": "Editar enlace",
+    "linkOpen": "Abrir el enlace en una pestaña nueva",
+    "linkClear": "Quitar enlace",
+    "linkCopy": "Copiar enlace",
+    "imagePreview": "Vista previa de la imagen",
+    "imageLoadFailed": "No se pudo cargar la imagen",
+    "imageAction": {
+      "copyImage": {
+        "done": "Imagen copiada",
+        "failed": "No se pudo copiar la imagen"
+      },
+      "copyLink": {
+        "done": "Enlace de la imagen copiado",
+        "failed": "No se pudo copiar el enlace de la imagen"
+      },
+      "download": {
+        "done": "Imagen descargada",
+        "failed": "No se pudo descargar la imagen"
+      }
+    },
+    "color": {
+      "default": "Predeterminado",
+      "boldBlue": "Azul intenso",
+      "boldTeal": "Verde azulado intenso",
+      "boldGreen": "Verde intenso",
+      "boldOrange": "Naranja intenso",
+      "boldRed": "Rojo intenso",
+      "boldPurple": "Morado intenso",
+      "gray": "Gris",
+      "blue": "Azul",
+      "teal": "Verde azulado",
+      "green": "Verde",
+      "orange": "Naranja",
+      "red": "Rojo",
+      "purple": "Morado",
+      "lightGray": "Gris claro",
+      "subtleBlue": "Azul suave",
+      "subtleTeal": "Verde azulado suave",
+      "subtleGreen": "Verde suave",
+      "subtleYellow": "Amarillo suave",
+      "subtleRed": "Rojo suave",
+      "subtlePurple": "Morado suave"
+    }
   },
   "settings": {
     "title": "Ajustes",
@@ -1055,7 +1134,8 @@
         "title": "Aquí no hay nada"
       },
       "emptyCreateFirst": "Crea tu primer {{label}}",
-      "cellCopied": "Valor copiado"
+      "cellCopied": "Valor copiado",
+      "seedNotFound": "Seed «{{slug}}» no encontrado"
     },
     "views": {
       "add": "Añadir vista",
@@ -1246,7 +1326,8 @@
       "bulkTrashed_one": "{{count}} entrada movida a la Papelera",
       "bulkTrashed_many": "{{count}} de entradas movidas a la Papelera",
       "bulkTrashed_other": "{{count}} entradas movidas a la Papelera",
-      "bulkPartialFailure": "No se pudieron mover {{count}} de {{total}} entradas a la Papelera. Confirma para reintentarlo."
+      "bulkPartialFailure": "No se pudieron mover {{count}} de {{total}} entradas a la Papelera. Confirma para reintentarlo.",
+      "failed": "No se pudo eliminar"
     },
     "undoDelete": {
       "trashed": "Movido a la Papelera",
@@ -1286,7 +1367,9 @@
         "placeholder": "Buscar columna..."
       },
       "noColumns": "No se encontraron columnas",
-      "invertOrder": "Invertir orden"
+      "invertOrder": "Invertir orden",
+      "ascShort": "ASC",
+      "descShort": "DESC"
     },
     "filter": {
       "tooltip": "Filtros",
@@ -1680,7 +1763,12 @@
     "analytics": "Analíticas",
     "studio": "Studio",
     "toggle": "Mostrar/ocultar barra lateral",
-    "mediaLibrary": "Biblioteca multimedia"
+    "mediaLibrary": "Biblioteca multimedia",
+    "toggleSection": "Expandir o contraer",
+    "mobile": {
+      "title": "Barra lateral",
+      "description": "Muestra la barra lateral en pantallas pequeñas."
+    }
   },
   "drafts": {
     "title": "Borradores",
@@ -2222,7 +2310,8 @@
     "warnFullWidthColumns": "Esta sección contiene un campo de ancho completo. No se puede cambiar el número de columnas.",
     "defaultTab": {
       "badge": "Predeterminada"
-    }
+    },
+    "newTab": "Nueva pestaña"
   },
   "fields": {
     "tags": {
@@ -2253,6 +2342,9 @@
       "itemsCount": "{{count}} elemento",
       "itemsCount_many": "{{count}} de elementos",
       "itemsCount_other": "{{count}} elementos"
+    },
+    "rating": {
+      "setValue": "Establecer la valoración en {{value}}"
     }
   },
   "seedBuilder": {
@@ -2754,7 +2846,9 @@
     "board": {
       "loading": "Cargando…",
       "draftsEnabled": "Kanban no está disponible para seeds con borradores activados.",
-      "noCompatibleField": "No se encontró ningún campo compatible con la vista Kanban."
+      "noCompatibleField": "No se encontró ningún campo compatible con la vista Kanban.",
+      "moveFailed": "No se pudo mover la tarjeta. Inténtalo de nuevo.",
+      "entryGone": "Esta entrada ya no está disponible."
     }
   },
   "oauth": {
@@ -3462,6 +3556,20 @@
       "gone_many": "{{count}} archivos ya no existen y se quitaron de la selección",
       "choose": "Elegir",
       "waitUploads": "Espera a que terminen las subidas"
+    }
+  },
+  "analytics": {
+    "description": "El panel de analíticas está en desarrollo.",
+    "empty": {
+      "title": "No hay datos analíticos disponibles",
+      "description": "Esta página mostrará el uso del sistema, las tendencias de contenido y las métricas de la base de datos."
+    }
+  },
+  "scheduled": {
+    "description": "Colas de publicación programada.",
+    "empty": {
+      "title": "No hay contenido programado",
+      "description": "Esta página mostrará las próximas publicaciones, las automatizaciones temporizadas y los lanzamientos programados."
     }
   }
 }

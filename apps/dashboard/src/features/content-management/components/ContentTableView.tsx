@@ -154,7 +154,7 @@ export function ContentTableView({
           >
             <Trash2 className="size-4" />
             {t("common.action.delete")}
-            <ContextMenuShortcut>Del</ContextMenuShortcut>
+            <ContextMenuShortcut>{t("common.keys.delete")}</ContextMenuShortcut>
           </ContextMenuItem>
         ) : (
           <>
@@ -177,7 +177,7 @@ export function ContentTableView({
             <ContextMenuItem onSelect={() => onEdit(entry.id)} disabled={!can("content:update", slug)}>
               <Pencil className="size-4" />
               {t("common.edit")}
-              <ContextMenuShortcut>Enter</ContextMenuShortcut>
+              <ContextMenuShortcut>{t("common.keys.enter")}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem
               variant="destructive"
@@ -186,7 +186,7 @@ export function ContentTableView({
             >
               <Trash2 className="size-4" />
               {t("common.action.delete")}
-              <ContextMenuShortcut>Del</ContextMenuShortcut>
+              <ContextMenuShortcut>{t("common.keys.delete")}</ContextMenuShortcut>
             </ContextMenuItem>
           </>
         )}
@@ -204,7 +204,7 @@ export function ContentTableView({
           buttonText={t("content.list.emptyCreateFirst", { label: seed.label })}
           onButtonClick={onCreate}
           buttonDisabled={!can("content:create", slug)}
-          buttonTooltip="Manca il permesso 'content:create'"
+          buttonTooltip={t("drafts.missingPermission", { permission: "content:create" })}
         />
       ) : (
         <SmallCta

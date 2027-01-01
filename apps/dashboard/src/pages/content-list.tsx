@@ -141,10 +141,10 @@ export function ContentListPage() {
           <div className="content-area-inner">
             <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
               <h2 className="font-heading text-xl font-bold text-status-danger-foreground">
-                Error
+                {t("common.error")}
               </h2>
               <p className="text-sm text-status-danger-foreground/90">
-                {`Seed "${slug}" not found`}
+                {t("content.list.seedNotFound", { slug })}
               </p>
             </div>
           </div>
@@ -156,7 +156,7 @@ export function ContentListPage() {
   // Loading skeleton while the seed is fetching. The views load below the header, so the title (the page's largest
   // paint) does not wait for them.
   if (isSeedLoading || !seed) {
-    return <PageShellLoading message="Loading configuration..." />
+    return <PageShellLoading message={t("common.loading")} />
   }
 
   return (
@@ -176,7 +176,7 @@ export function ContentListPage() {
           />
 
           {viewsQuery.isLoading ? (
-            <div className="flex items-center justify-center py-12 text-muted-foreground">Loading configuration...</div>
+            <div className="flex items-center justify-center py-12 text-muted-foreground">{t("common.loading")}</div>
           ) : viewsQuery.isError || (!activeView && !emptyStateType) ? (
             <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
               <p className="text-sm text-status-danger-foreground">{t("content.views.errors.loadFailed")}</p>

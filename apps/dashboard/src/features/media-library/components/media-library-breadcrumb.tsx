@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { compareText } from "@/lib/locale"
 import { Fragment } from "react"
 import { useTranslation } from "react-i18next"
 import type { MediaFolder } from "@beechcms/core"
@@ -26,7 +27,7 @@ export interface MediaLibraryBreadcrumbProps {
   readonly onDropKeys?: (keys: readonly string[], folderId: string | null) => void
 }
 
-const byName = (a: MediaFolder, b: MediaFolder) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+const byName = (a: MediaFolder, b: MediaFolder) => compareText(a.name, b.name, { sensitivity: "base" })
 
 /** A crumb that leads somewhere: it navigates, and takes files dropped on it. */
 function CrumbLink({

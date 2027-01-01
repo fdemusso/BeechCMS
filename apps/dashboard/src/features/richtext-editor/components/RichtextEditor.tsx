@@ -61,7 +61,7 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
       className="w-full min-h-[400px]"
       editorContentClassName="p-5 flex-1 flex flex-col"
       output="json"
-      placeholder={placeholder || t("content.editor.placeholder", "Scrivi qui il tuo contenuto...")}
+      placeholder={placeholder || t("content.editor.placeholder")}
       autofocus={false}
       editable={true}
       editorClassName="focus:outline-none"

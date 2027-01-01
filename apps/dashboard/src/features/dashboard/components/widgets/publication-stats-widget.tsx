@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { formatDecimal } from "@/lib/locale"
 import { useTranslation } from "react-i18next"
 import { ChartBarTrendUp as TrendingUp } from '@/components/icons'
 import { Skeleton } from "@/components/ui/skeleton"
@@ -89,7 +90,7 @@ export function PublicationStatsWidget({ variant = "single" }: PublicationStatsW
     <DashboardWidgetShell>
       <div className="flex flex-col justify-center h-full gap-1">
         <div className="flex items-end gap-2">
-          <span className="text-4xl font-bold tabular-nums">{total.toLocaleString()}</span>
+          <span className="text-4xl font-bold tabular-nums">{formatDecimal(total)}</span>
           <span className={cn(
             "mb-1 flex items-center gap-0.5 text-sm font-medium",
             isPositive ? "text-status-live-foreground" : "text-muted-foreground"

@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from "react-i18next"
+import { epochToMs, uiLocale } from "@/lib/locale"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
 export interface RelativeTimeProps {
@@ -32,8 +33,8 @@ export function RelativeTime({ value, className }: RelativeTimeProps) {
   const { i18n } = useTranslation()
   if (value == null || value === 0) return <span className="text-muted-foreground">—</span>
   // Normalize unix epoch seconds (e.g. 1786137500) to JS Epoch MS
-  const epochMs = typeof value === "number" && value < 1e11 ? value * 1000 : value
-  const locale = i18n.language || "en"
+  const epochMs = epochToMs(value)
+  const locale = uiLocale(i18n.language)
   const rel = formatRelative(epochMs, locale)
   const abs = new Date(epochMs).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })
   return (

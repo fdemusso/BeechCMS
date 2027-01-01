@@ -3,21 +3,10 @@
 // See LICENSE in the repository root for license terms.
 
 import type { NumberFieldOptions } from "@beechcms/core"
-
-const formatterCache = new Map<string, Intl.NumberFormat>()
-
-function getFormatter(intlOpts: Intl.NumberFormatOptions): Intl.NumberFormat {
-  const key = JSON.stringify(intlOpts)
-  let formatter = formatterCache.get(key)
-  if (!formatter) {
-    formatter = new Intl.NumberFormat("it-IT", intlOpts)
-    formatterCache.set(key, formatter)
-  }
-  return formatter
-}
+import { formatDecimal } from "@/lib/locale"
 
 /**
- * Formats a number for display using the `it-IT` locale, honoring the field's
+ * Formats a number for display in the dashboard language, honoring the field's
  * currency/percentage/compact format, decimals, grouping, and optional prefix/suffix.
  *
  * For `percentage` format, values greater than 1 are assumed to already be in "whole
@@ -51,7 +40,7 @@ export function formatNumber(num: number, options?: NumberFieldOptions): string 
     intlOpts.useGrouping = options.grouping
   }
 
-  let formatted = getFormatter(intlOpts).format(num)
+  let formatted = formatDecimal(num, intlOpts)
 
   // Percent and currency formats handle their own symbols usually, 
   // but if explicit prefix/suffix are provided we append them.

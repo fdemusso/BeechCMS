@@ -2,6 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { compareText } from "@/lib/locale"
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import { useSearchParams } from "react-router-dom"
 import type { SortingState, ColumnFiltersState } from "@tanstack/react-table"
@@ -69,6 +71,7 @@ export function useContentListQuery(
   seed: Seed | null,
   initial?: ContentListQueryInitialState
 ) {
+  const { i18n } = useTranslation()
   const fetchAllLimit = initial?.fetchAllLimit
   const [pageIndex, setPageIndex] = React.useState(0)
   const ROWS_PER_PAGE = 10
@@ -89,7 +92,7 @@ export function useContentListQuery(
       ...base,
       status: {
         columnId: "status",
-        label: "Status",
+        label: i18n.t("content.table.status"),
         type: "select",
         conditions: [{ id: STATUS_PREFILTER_CONDITION_ID, op: "eq", value: prefilterStatus }],
         selectOptions: ["draft", "published"],
@@ -147,8 +150,8 @@ export function useContentListQuery(
       const status = typeof row.status === "string" ? row.status.trim() : ""
       if (status) set.add(status)
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "it"))
-  }, [data])
+    return Array.from(set).sort((a, b) => compareText(a, b))
+  }, [data, i18n.language])
 
   const availableTagsByColumnIdFromData = React.useMemo(() => {
     if (!seed) return {}
@@ -183,7 +186,7 @@ export function useContentListQuery(
       ])
     }
     return result
-  }, [availableTagsByColumnIdFromData, facetsData?.tagsByColumnId, seed])
+  }, [availableTagsByColumnIdFromData, facetsData?.tagsByColumnId, seed, i18n.language])
 
   const effectiveStatusOptions = React.useMemo(() => {
     if (facetsData?.statuses && facetsData.statuses.length > 0) return facetsData.statuses
@@ -192,7 +195,7 @@ export function useContentListQuery(
 
   const filterableColumns = React.useMemo(
     () => (seed ? buildFilterableColumns(seed, effectiveStatusOptions) : []),
-    [seed, effectiveStatusOptions]
+    [seed, effectiveStatusOptions, i18n.language]
   )
 
   const applyCellFilter = React.useCallback(

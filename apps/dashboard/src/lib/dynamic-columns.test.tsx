@@ -499,7 +499,7 @@ describe("dynamic-columns - number decimals", () => {
 
     render(<div>{priceCol.cell({ row: { original: makeEntry("1", { price: 12 }) } })}</div>)
 
-    expect(screen.getByText("12,00")).toBeInTheDocument()
+    expect(screen.getByText("12.00")).toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
+import i18n from 'i18next'
 import { useState, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   type FormLayout,
@@ -175,7 +176,7 @@ export function useLayoutBuilder({ seed, initialLayout, restoredDraft }: UseLayo
   const addTab = useCallback(() => {
     mutate((d) => ({
       ...d,
-      tabs: [...d.tabs, { id: crypto.randomUUID(), label: 'New Tab', sections: [makeSection(2)] } as LayoutTab],
+      tabs: [...d.tabs, { id: crypto.randomUUID(), label: i18n.t('layoutBuilder.newTab'), sections: [makeSection(2)] } as LayoutTab],
     }))
   }, [mutate])
 

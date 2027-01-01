@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { findTagOption, tagOptionValues, type Branch } from "@beechcms/core"
+import { compareText } from "@/lib/locale"
 
 export function parseTagsValue(value: unknown): unknown {
   if (typeof value !== "string") return value
@@ -52,24 +53,24 @@ function tagChoiceRank(options: readonly string[], value: string | null): number
 
 /**
  * Orders two single-choice tags values. With options: declared option position, a value outside the options
- * after every option (ties keep their order). Without options: `localeCompare(…, "it")`. `null` (empty) is last.
+ * after every option (ties keep their order). Without options: the dashboard language's order. `null` (empty) is last.
  */
 export function compareTagChoice(branch: Pick<Branch, "options">, a: string | null, b: string | null): number {
   const options = tagOptionValues(branch)
   const emptyA = a === null || a === ""
   const emptyB = b === null || b === ""
   if (emptyA || emptyB) return Number(emptyA) - Number(emptyB)
-  if (options.length === 0) return a.localeCompare(b, "it")
+  if (options.length === 0) return compareText(a, b)
 
   const rankA = tagChoiceRank(options, a)
   const rankB = tagChoiceRank(options, b)
   return rankA === rankB ? 0 : rankA - rankB
 }
 
-/** Filter values for a `tags` column: option values in declared order when the branch has options, else `observed` deduplicated and sorted ("it"). */
+/** Filter values for a `tags` column: option values in declared order when the branch has options, else `observed` deduplicated and sorted in the dashboard language. */
 export function tagFilterValues(branch: Pick<Branch, "options">, observed: readonly string[]): string[] {
   const options = tagOptionValues(branch)
   if (options.length > 0) return options
 
-  return [...new Set(observed)].sort((a, b) => a.localeCompare(b, "it"))
+  return [...new Set(observed)].sort((a, b) => compareText(a, b))
 }

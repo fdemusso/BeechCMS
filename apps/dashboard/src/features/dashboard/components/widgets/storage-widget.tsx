@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from "react-i18next"
+import { formatFixed } from "@/lib/locale"
 import { HardDrive } from '@/components/icons'
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -19,7 +20,7 @@ export interface StorageWidgetProps {
 const DEFAULT_TOTAL = 10 * 1024 * 1024 * 1024
 
 function formatGb(bytes: number): string {
-  return (bytes / 1024 / 1024 / 1024).toFixed(1)
+  return formatFixed(bytes / 1024 / 1024 / 1024, 1)
 }
 
 function gaugeColor(pct: number): string {

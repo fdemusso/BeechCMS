@@ -45,6 +45,16 @@
     "breadcrumb": {
       "label": "Percorso di navigazione",
       "more": "Altro"
+    },
+    "keys": {
+      "delete": "Canc",
+      "enter": "Invio"
+    },
+    "notImplemented": "Questa funzione non è ancora disponibile.",
+    "invalidJson": "JSON non valido",
+    "cell": {
+      "expand": "Passa il mouse o clicca per espandere",
+      "collapse": "Clicca per comprimere"
     }
   },
   "status": {
@@ -233,6 +243,10 @@
         "deleted": "{{name}} eliminato",
         "inUse": "{{name}} ora è in uso e non è stato eliminato.",
         "deleteFailed": "Impossibile eliminare il file. Riprova."
+      },
+      "siteStatus": {
+        "online": "Sito online",
+        "verifiedAt": "Verificato alle {{time}}"
       }
     },
     "widgetRegistry": {
@@ -536,6 +550,28 @@
         "unknown_column": "{{option}}: \"{{received}}\" non è un campo di questo tipo di contenuto.",
         "unusable_column": "{{option}}: il campo \"{{received}}\" non può essere usato qui."
       }
+    },
+    "systemHealth": {
+      "monthlyRequests": "Richieste mensili D1",
+      "storageUsed": "Storage R2 utilizzato",
+      "lastCheck": "Ultimo controllo: {{time}}",
+      "status": {
+        "healthy": "Operativo",
+        "warning": "Attenzione"
+      }
+    },
+    "quickActions": {
+      "newContent": "Nuovo contenuto",
+      "uploadMedia": "Carica media",
+      "manageCollections": "Gestisci collezioni",
+      "configuration": "Configurazione"
+    },
+    "aiInsights": {
+      "title": "Beech AI Insights",
+      "observation": "Hai creato molti contenuti nella categoria \"{{category}}\", ma pochi hanno una meta description ottimizzata per la SEO.",
+      "suggestionLabel": "Suggerimento:",
+      "suggestion": "Posso generare automaticamente delle descrizioni SEO per i tuoi ultimi 5 articoli.",
+      "action": "Ottimizza ora"
     }
   },
   "editor": {
@@ -597,7 +633,50 @@
     },
     "imageUploadFailed": "{{name}} non è stata caricata",
     "imageNotUploaded": "Caricamento non riuscito. Questa immagine non verrà salvata.",
-    "imageUploading": "Caricamento dell'immagine"
+    "imageUploading": "Caricamento dell'immagine",
+    "linkEdit": "Modifica link",
+    "linkOpen": "Apri il link in una nuova scheda",
+    "linkClear": "Rimuovi link",
+    "linkCopy": "Copia link",
+    "imagePreview": "Anteprima immagine",
+    "imageLoadFailed": "Impossibile caricare l’immagine",
+    "imageAction": {
+      "copyImage": {
+        "done": "Immagine copiata",
+        "failed": "Impossibile copiare l’immagine"
+      },
+      "copyLink": {
+        "done": "Link dell’immagine copiato",
+        "failed": "Impossibile copiare il link dell’immagine"
+      },
+      "download": {
+        "done": "Immagine scaricata",
+        "failed": "Impossibile scaricare l’immagine"
+      }
+    },
+    "color": {
+      "default": "Predefinito",
+      "boldBlue": "Blu intenso",
+      "boldTeal": "Turchese intenso",
+      "boldGreen": "Verde intenso",
+      "boldOrange": "Arancione intenso",
+      "boldRed": "Rosso intenso",
+      "boldPurple": "Viola intenso",
+      "gray": "Grigio",
+      "blue": "Blu",
+      "teal": "Turchese",
+      "green": "Verde",
+      "orange": "Arancione",
+      "red": "Rosso",
+      "purple": "Viola",
+      "lightGray": "Grigio chiaro",
+      "subtleBlue": "Blu tenue",
+      "subtleTeal": "Turchese tenue",
+      "subtleGreen": "Verde tenue",
+      "subtleYellow": "Giallo tenue",
+      "subtleRed": "Rosso tenue",
+      "subtlePurple": "Viola tenue"
+    }
   },
   "settings": {
     "title": "Impostazioni",
@@ -1044,7 +1123,8 @@
         "title": "Qui non c'è nulla"
       },
       "emptyCreateFirst": "Crea il tuo primo {{label}}",
-      "cellCopied": "Valore copiato"
+      "cellCopied": "Valore copiato",
+      "seedNotFound": "Seed \"{{slug}}\" non trovato"
     },
     "views": {
       "add": "Aggiungi vista",
@@ -1230,7 +1310,8 @@
       "showTrashedReferences": "{{field}}: apri il Cestino ({{total}})",
       "bulkTrashed_one": "{{count}} entry spostata nel cestino",
       "bulkTrashed_other": "{{count}} entry spostate nel cestino",
-      "bulkPartialFailure": "{{count}} di {{total}} entry non sono state spostate nel cestino. Conferma per riprovare."
+      "bulkPartialFailure": "{{count}} di {{total}} entry non sono state spostate nel cestino. Conferma per riprovare.",
+      "failed": "Eliminazione non riuscita"
     },
     "undoDelete": {
       "trashed": "Spostato nel cestino",
@@ -1269,7 +1350,9 @@
         "placeholder": "Cerca colonna..."
       },
       "noColumns": "Nessuna colonna trovata",
-      "invertOrder": "Inverti ordine"
+      "invertOrder": "Inverti ordine",
+      "ascShort": "CRESC",
+      "descShort": "DECR"
     },
     "filter": {
       "tooltip": "Filtri",
@@ -1662,7 +1745,12 @@
     "analytics": "Analitiche",
     "studio": "Studio",
     "toggle": "Mostra/nascondi sidebar",
-    "mediaLibrary": "Libreria multimediale"
+    "mediaLibrary": "Libreria multimediale",
+    "toggleSection": "Espandi o riduci",
+    "mobile": {
+      "title": "Barra laterale",
+      "description": "Mostra la barra laterale sugli schermi piccoli."
+    }
   },
   "drafts": {
     "title": "Bozze",
@@ -2199,7 +2287,8 @@
     "warnFullWidthColumns": "Questa sezione contiene un campo a larghezza piena. Il numero di colonne non può essere modificato.",
     "defaultTab": {
       "badge": "Predefinita"
-    }
+    },
+    "newTab": "Nuova scheda"
   },
   "fields": {
     "tags": {
@@ -2229,6 +2318,9 @@
       "item": "Elemento",
       "itemsCount": "{{count}} elemento",
       "itemsCount_other": "{{count}} elementi"
+    },
+    "rating": {
+      "setValue": "Imposta voto {{value}}"
     }
   },
   "seedBuilder": {
@@ -2730,7 +2822,9 @@
     "board": {
       "loading": "Caricamento…",
       "draftsEnabled": "Kanban non disponibile per i seed con bozze abilitate.",
-      "noCompatibleField": "Nessun campo compatibile trovato per la vista Kanban."
+      "noCompatibleField": "Nessun campo compatibile trovato per la vista Kanban.",
+      "moveFailed": "Impossibile spostare la scheda. Riprova.",
+      "entryGone": "Questa voce non è più disponibile."
     }
   },
   "oauth": {
@@ -3416,6 +3510,20 @@
       "gone_other": "{{count}} file non esistono più e sono stati tolti dalla selezione",
       "choose": "Scegli",
       "waitUploads": "Attendi la fine dei caricamenti"
+    }
+  },
+  "analytics": {
+    "description": "La dashboard delle analitiche è in sviluppo.",
+    "empty": {
+      "title": "Nessun dato analitico disponibile",
+      "description": "Questa pagina mostrerà l’utilizzo del sistema, l’andamento dei contenuti e le metriche del database."
+    }
+  },
+  "scheduled": {
+    "description": "Code di pubblicazione programmata.",
+    "empty": {
+      "title": "Nessun contenuto programmato",
+      "description": "Questa pagina mostrerà le prossime pubblicazioni, le automazioni a tempo e i rilasci programmati."
     }
   }
 }

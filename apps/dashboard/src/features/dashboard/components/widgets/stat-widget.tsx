@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale"
 import type { IconComponent } from '@/lib/icon-registry'
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
@@ -36,7 +37,7 @@ export function StatWidget({ config }: { config: StatWidgetConfig & { seedSlug: 
   const label = config.label ?? t("dashboard.widgets.stat.formula.defaultLabel")
   const value = aggregateQuery.isLoading
     ? "..."
-    : (aggregateQuery.data?.value ?? 0).toLocaleString()
+    : formatDecimal(aggregateQuery.data?.value ?? 0)
 
   let trend: { value: number; direction: 'up' | 'down' | 'flat' } | undefined
   if (showTrend && growthQuery.data) {

@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import { Separator } from "@/components/ui/separator"
 import { ToolbarButton } from "../toolbar-button"
@@ -18,7 +19,8 @@ export const LinkPopoverBlock: React.FC<LinkPopoverBlockProps> = ({
   onClear,
   onEdit,
 }) => {
-  const [copyTitle, setCopyTitle] = React.useState<string>("Copy")
+  const { t } = useTranslation()
+  const [copied, setCopied] = React.useState(false)
 
   const handleCopy = React.useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -26,8 +28,8 @@ export const LinkPopoverBlock: React.FC<LinkPopoverBlockProps> = ({
       navigator.clipboard
         .writeText(url)
         .then(() => {
-          setCopyTitle("Copied!")
-          setTimeout(() => setCopyTitle("Copy"), 1000)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 1000)
         })
         .catch(console.error)
     },
@@ -41,23 +43,23 @@ export const LinkPopoverBlock: React.FC<LinkPopoverBlockProps> = ({
   return (
     <div className="bg-background flex overflow-hidden rounded p-2 shadow-lg">
       <div className="inline-flex items-center gap-1">
-        <ToolbarButton tooltip="Edit link" onClick={onEdit}>
-          Edit link
+        <ToolbarButton tooltip={t("editor.linkEdit")} onClick={onEdit}>
+          {t("editor.linkEdit")}
         </ToolbarButton>
         <Separator orientation="vertical" />
         <ToolbarButton
-          tooltip="Open link in a new tab"
+          tooltip={t("editor.linkOpen")}
           onClick={handleOpenLink}
         >
           <ExternalLinkIcon />
         </ToolbarButton>
         <Separator orientation="vertical" />
-        <ToolbarButton tooltip="Clear link" onClick={onClear}>
+        <ToolbarButton tooltip={t("editor.linkClear")} onClick={onClear}>
           <LinkBreak2Icon />
         </ToolbarButton>
         <Separator orientation="vertical" />
         <ToolbarButton
-          tooltip={copyTitle}
+          tooltip={copied ? t("common.copied") : t("editor.linkCopy")}
           onClick={handleCopy}
           tooltipOptions={{
             onPointerDownOutside: (e) => {

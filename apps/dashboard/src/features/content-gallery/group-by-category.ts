@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { GalleryCardDisplayModel } from "./gallery-card-display"
+import { compareText } from "@/lib/locale"
 
 export interface GalleryCategoryGroup {
   /** Chiave stabile per React: categoria normalizzata, `null` per "senza categoria". */
@@ -17,7 +18,7 @@ const MAX_FOLDER_KEY_LENGTH = 100
 
 /** Chiave di confronto di una categoria: ignora maiuscole e spazi ai bordi, troncata al limite delle chiavi di cartella. */
 export function categoryKey(label: string): string {
-  return label.trim().toLocaleLowerCase("it").slice(0, MAX_FOLDER_KEY_LENGTH)
+  return label.trim().toLowerCase().slice(0, MAX_FOLDER_KEY_LENGTH)
 }
 
 /**
@@ -28,7 +29,7 @@ export function categoryKey(label: string): string {
  */
 export function groupByCategory(
   models: GalleryCardDisplayModel[],
-  compareLabels: (a: string, b: string) => number = (a, b) => a.localeCompare(b, "it", { sensitivity: "base" })
+  compareLabels: (a: string, b: string) => number = (a, b) => compareText(a, b, { sensitivity: "base" })
 ): GalleryCategoryGroup[] {
   const groups = new Map<string, GalleryCategoryGroup>()
   const uncategorized: GalleryCardDisplayModel[] = []

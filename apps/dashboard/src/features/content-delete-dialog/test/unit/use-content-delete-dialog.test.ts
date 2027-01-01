@@ -126,7 +126,7 @@ describe("useContentDeleteDialog", () => {
       await result.current.handleConfirm()
     })
 
-    expect(result.current.error).toBe("Error during deletion")
+    expect(result.current.error).toBe("Could not delete")
     expect(result.current.isDeleting).toBe(false)
   })
 })

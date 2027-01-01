@@ -335,7 +335,7 @@ export function SettingsMenu({
                               <span className="truncate">{branch.label}</span>
                               {isSelected && (
                                 <span className="text-muted-foreground text-xs uppercase">
-                                  {sortState?.desc ? "DESC" : "ASC"}
+                                  {sortState?.desc ? t("toolbar.sort.descShort") : t("toolbar.sort.ascShort")}
                                 </span>
                               )}
                             </DropdownMenuRadioItem>

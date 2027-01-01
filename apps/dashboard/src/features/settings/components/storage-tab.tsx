@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { formatFixed } from "@/lib/locale"
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -18,9 +19,9 @@ function formatAllowance(bytes: number): string {
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`
+  if (bytes < 1024 * 1024) return `${formatFixed(bytes / 1024, 1)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${formatFixed(bytes / (1024 * 1024), 1)} MB`
+  return `${formatFixed(bytes / (1024 * 1024 * 1024), 2)} GB`
 }
 
 /**
@@ -79,7 +80,7 @@ export function StorageTab() {
         >
           <div className="flex items-center gap-3">
             <Progress value={usagePercent} className="h-2" aria-label={t('settings.storage.progress.label', { limit: allowance })} />
-            <span className="w-12 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{usagePercent.toFixed(1)}%</span>
+            <span className="w-12 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{formatFixed(usagePercent, 1)}%</span>
           </div>
         </SettingsRow>
       </SettingsSection>

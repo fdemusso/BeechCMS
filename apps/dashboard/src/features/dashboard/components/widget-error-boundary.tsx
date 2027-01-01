@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import i18n from "i18next"
 import { Component } from "react"
 import type { ReactNode } from "react"
 import { AlertTriangle } from '@/components/icons'
@@ -41,7 +42,7 @@ export class WidgetErrorBoundary extends Component<Props, State> {
         <div className="flex h-full min-h-[80px] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-status-danger/40 bg-status-danger-soft p-4 text-center">
           <AlertTriangle className="h-5 w-5 text-status-danger" />
           <p className="text-xs font-medium text-status-danger-foreground">
-            Widget non disponibile
+            {i18n.t("dashboard.builder.widget.locked.label")}
           </p>
           <p className="text-xs text-muted-foreground">
             ID: <span className="font-mono">{this.props.widgetId}</span>

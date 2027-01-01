@@ -10,13 +10,13 @@ export function AnalyticsPage() {
   return (
     <AppShell>
       <PageBody>
-        <PageHeader className="mb-6" title={t("sidebar.analytics")} description="Analytics dashboard under development." />
+        <PageHeader className="mb-6" title={t("sidebar.analytics")} description={t("analytics.description")} />
 
         <div className="flex items-center justify-center h-[400px] border border-dashed rounded-lg border-muted-foreground/30 bg-card p-6 text-center">
           <div className="max-w-md space-y-2">
-            <h3 className="font-heading text-xl font-bold tracking-tight">No analytics data available</h3>
+            <h3 className="font-heading text-xl font-bold tracking-tight">{t("analytics.empty.title")}</h3>
             <p className="text-sm text-muted-foreground">
-              This page will showcase system usage stats, content trends, and database metrics.
+              {t("analytics.empty.description")}
             </p>
           </div>
         </div>

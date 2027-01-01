@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { toDate, uiLocale } from "@/lib/locale"
 import type { TFunction } from "i18next"
 import { coverImageValue, stripTags, type Branch } from "@beechcms/core"
 
@@ -115,15 +116,9 @@ function toExcerpt(value: unknown, maxChars = 50): string {
 
 function formatDate(value: unknown, language: string): string {
   if (value == null || value === "") return ""
-  const rawNum = typeof value === "number" ? value : (typeof value === "string" && !isNaN(Number(value)) ? Number(value) : NaN)
-  const finalVal = !isNaN(rawNum) && rawNum < 1e11 ? rawNum * 1000 : value
-  const date = new Date(finalVal as string | number)
+  const date = toDate(value)
   if (Number.isNaN(date.getTime())) return String(value)
-  return date.toLocaleDateString(language, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  })
+  return date.toLocaleDateString(uiLocale(language), { year: "numeric", month: "short", day: "numeric" })
 }
 
 export function buildGalleryCardDisplayModel(

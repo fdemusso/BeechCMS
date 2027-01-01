@@ -45,6 +45,16 @@
     "breadcrumb": {
       "label": "Brotkrümelnavigation",
       "more": "Mehr"
+    },
+    "keys": {
+      "delete": "Entf",
+      "enter": "Enter"
+    },
+    "notImplemented": "Diese Funktion ist noch nicht verfügbar.",
+    "invalidJson": "Ungültiges JSON",
+    "cell": {
+      "expand": "Zum Ausklappen darüberfahren oder klicken",
+      "collapse": "Zum Einklappen klicken"
     }
   },
   "status": {
@@ -233,6 +243,10 @@
         "deleted": "{{name}} gelöscht",
         "inUse": "{{name}} wird jetzt verwendet und wurde nicht gelöscht.",
         "deleteFailed": "Die Datei konnte nicht gelöscht werden. Versuche es erneut."
+      },
+      "siteStatus": {
+        "online": "Website online",
+        "verifiedAt": "Geprüft um {{time}}"
       }
     },
     "widgetRegistry": {
@@ -536,6 +550,28 @@
         "unknown_column": "{{option}}: „{{received}}“ ist kein Feld dieses Inhaltstyps.",
         "unusable_column": "{{option}}: Das Feld „{{received}}“ kann hier nicht verwendet werden."
       }
+    },
+    "systemHealth": {
+      "monthlyRequests": "Monatliche D1-Anfragen",
+      "storageUsed": "Belegter R2-Speicher",
+      "lastCheck": "Letzte Prüfung: {{time}}",
+      "status": {
+        "healthy": "Betriebsbereit",
+        "warning": "Warnung"
+      }
+    },
+    "quickActions": {
+      "newContent": "Neuer Inhalt",
+      "uploadMedia": "Medien hochladen",
+      "manageCollections": "Sammlungen verwalten",
+      "configuration": "Konfiguration"
+    },
+    "aiInsights": {
+      "title": "Beech AI Insights",
+      "observation": "Sie haben viele Inhalte in der Kategorie „{{category}}“ erstellt, aber nur wenige haben eine für SEO optimierte Meta-Beschreibung.",
+      "suggestionLabel": "Vorschlag:",
+      "suggestion": "Ich kann automatisch SEO-Beschreibungen für Ihre letzten 5 Artikel erstellen.",
+      "action": "Jetzt optimieren"
     }
   },
   "editor": {
@@ -597,7 +633,50 @@
     },
     "imageUploadFailed": "{{name}} wurde nicht hochgeladen",
     "imageNotUploaded": "Upload fehlgeschlagen. Dieses Bild wird nicht gespeichert.",
-    "imageUploading": "Bild wird hochgeladen"
+    "imageUploading": "Bild wird hochgeladen",
+    "linkEdit": "Link bearbeiten",
+    "linkOpen": "Link in neuem Tab öffnen",
+    "linkClear": "Link entfernen",
+    "linkCopy": "Link kopieren",
+    "imagePreview": "Bildvorschau",
+    "imageLoadFailed": "Das Bild konnte nicht geladen werden",
+    "imageAction": {
+      "copyImage": {
+        "done": "Bild kopiert",
+        "failed": "Das Bild konnte nicht kopiert werden"
+      },
+      "copyLink": {
+        "done": "Bildlink kopiert",
+        "failed": "Der Bildlink konnte nicht kopiert werden"
+      },
+      "download": {
+        "done": "Bild heruntergeladen",
+        "failed": "Das Bild konnte nicht heruntergeladen werden"
+      }
+    },
+    "color": {
+      "default": "Standard",
+      "boldBlue": "Kräftiges Blau",
+      "boldTeal": "Kräftiges Petrol",
+      "boldGreen": "Kräftiges Grün",
+      "boldOrange": "Kräftiges Orange",
+      "boldRed": "Kräftiges Rot",
+      "boldPurple": "Kräftiges Violett",
+      "gray": "Grau",
+      "blue": "Blau",
+      "teal": "Petrol",
+      "green": "Grün",
+      "orange": "Orange",
+      "red": "Rot",
+      "purple": "Violett",
+      "lightGray": "Hellgrau",
+      "subtleBlue": "Zartes Blau",
+      "subtleTeal": "Zartes Petrol",
+      "subtleGreen": "Zartes Grün",
+      "subtleYellow": "Zartes Gelb",
+      "subtleRed": "Zartes Rot",
+      "subtlePurple": "Zartes Violett"
+    }
   },
   "settings": {
     "title": "Einstellungen",
@@ -1044,7 +1123,8 @@
         "title": "Hier gibt es nichts"
       },
       "emptyCreateFirst": "Erstellen Sie Ihr erstes {{label}}",
-      "cellCopied": "Wert kopiert"
+      "cellCopied": "Wert kopiert",
+      "seedNotFound": "Seed „{{slug}}“ nicht gefunden"
     },
     "views": {
       "add": "Ansicht hinzufügen",
@@ -1230,7 +1310,8 @@
       "showTrashedReferences": "{{field}}: Papierkorb öffnen ({{total}})",
       "bulkTrashed_one": "{{count}} Eintrag in den Papierkorb verschoben",
       "bulkTrashed_other": "{{count}} Einträge in den Papierkorb verschoben",
-      "bulkPartialFailure": "{{count}} von {{total}} Einträgen konnten nicht in den Papierkorb verschoben werden. Bestätigen Sie, um es erneut zu versuchen."
+      "bulkPartialFailure": "{{count}} von {{total}} Einträgen konnten nicht in den Papierkorb verschoben werden. Bestätigen Sie, um es erneut zu versuchen.",
+      "failed": "Löschen fehlgeschlagen"
     },
     "undoDelete": {
       "trashed": "In den Papierkorb verschoben",
@@ -1269,7 +1350,9 @@
         "placeholder": "Spalte suchen..."
       },
       "noColumns": "Keine Spalten gefunden",
-      "invertOrder": "Reihenfolge umkehren"
+      "invertOrder": "Reihenfolge umkehren",
+      "ascShort": "AUF",
+      "descShort": "AB"
     },
     "filter": {
       "tooltip": "Filter",
@@ -1662,7 +1745,12 @@
     "analytics": "Analysen",
     "studio": "Studio",
     "toggle": "Seitenleiste ein-/ausblenden",
-    "mediaLibrary": "Medienbibliothek"
+    "mediaLibrary": "Medienbibliothek",
+    "toggleSection": "Aus- oder einklappen",
+    "mobile": {
+      "title": "Seitenleiste",
+      "description": "Zeigt die Seitenleiste auf kleinen Bildschirmen an."
+    }
   },
   "drafts": {
     "title": "Entwürfe",
@@ -2199,7 +2287,8 @@
     "warnFullWidthColumns": "Dieser Abschnitt enthält ein Feld in voller Breite. Die Spaltenzahl kann nicht geändert werden.",
     "defaultTab": {
       "badge": "Standard"
-    }
+    },
+    "newTab": "Neuer Tab"
   },
   "fields": {
     "tags": {
@@ -2229,6 +2318,9 @@
       "item": "Element",
       "itemsCount": "{{count}} Element",
       "itemsCount_other": "{{count}} Elemente"
+    },
+    "rating": {
+      "setValue": "Bewertung auf {{value}} setzen"
     }
   },
   "seedBuilder": {
@@ -2730,7 +2822,9 @@
     "board": {
       "loading": "Wird geladen…",
       "draftsEnabled": "Kanban ist für Seeds mit aktivierten Entwürfen nicht verfügbar.",
-      "noCompatibleField": "Kein kompatibles Feld für die Kanban-Ansicht gefunden."
+      "noCompatibleField": "Kein kompatibles Feld für die Kanban-Ansicht gefunden.",
+      "moveFailed": "Die Karte konnte nicht verschoben werden. Versuchen Sie es erneut.",
+      "entryGone": "Dieser Eintrag ist nicht mehr verfügbar."
     }
   },
   "oauth": {
@@ -3416,6 +3510,20 @@
       "gone_other": "{{count}} Dateien existieren nicht mehr und wurden aus der Auswahl entfernt",
       "choose": "Auswählen",
       "waitUploads": "Warte, bis die Uploads abgeschlossen sind"
+    }
+  },
+  "analytics": {
+    "description": "Das Analysen-Dashboard befindet sich in Entwicklung.",
+    "empty": {
+      "title": "Keine Analysedaten verfügbar",
+      "description": "Diese Seite zeigt Systemnutzung, Inhaltstrends und Datenbankmetriken."
+    }
+  },
+  "scheduled": {
+    "description": "Warteschlangen für geplante Veröffentlichungen.",
+    "empty": {
+      "title": "Keine geplanten Inhalte",
+      "description": "Diese Seite zeigt anstehende Veröffentlichungen, zeitgesteuerte Automatisierungen und geplante Releases."
     }
   }
 }

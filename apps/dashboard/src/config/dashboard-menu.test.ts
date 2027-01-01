@@ -79,6 +79,6 @@ describe("NavSection not-implemented rendering", () => {
 
     fireEvent.click(screen.getByText("sidebar.scheduled"))
 
-    expect(toast.info).toHaveBeenCalledExactlyOnceWith("This feature is not implemented yet.")
+    expect(toast.info).toHaveBeenCalledExactlyOnceWith("This feature is not available yet.")
   })
 })

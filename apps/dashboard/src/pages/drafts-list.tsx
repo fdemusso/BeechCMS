@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
+import { compareText } from "@/lib/locale"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { useNavigate, Link } from "react-router-dom"
@@ -364,13 +365,13 @@ export function DraftsListPage() {
         const cmp =
           typeof av === "number" && typeof bv === "number"
             ? av - bv
-            : String(av as string | undefined ?? "").localeCompare(String(bv as string | undefined ?? ""))
+            : compareText(String(av as string | undefined ?? ""), String(bv as string | undefined ?? ""))
         return desc ? -cmp : cmp
       })
     }
 
     return rows
-  }, [data, tableSearch, toolbarFilters, sorting])
+  }, [data, tableSearch, toolbarFilters, sorting, i18n.language])
 
   const hasActiveFilters = Boolean(tableSearch.trim()) || Object.keys(toolbarFilters).length > 0
   const isEmptyDrafts = !isLoading && !hasActiveFilters && (data ?? []).length === 0

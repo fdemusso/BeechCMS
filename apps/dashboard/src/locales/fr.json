@@ -46,6 +46,16 @@
     "breadcrumb": {
       "label": "Fil d'Ariane",
       "more": "Plus"
+    },
+    "keys": {
+      "delete": "Suppr",
+      "enter": "Entrée"
+    },
+    "notImplemented": "Cette fonctionnalité n’est pas encore disponible.",
+    "invalidJson": "JSON non valide",
+    "cell": {
+      "expand": "Survolez ou cliquez pour développer",
+      "collapse": "Cliquez pour réduire"
     }
   },
   "status": {
@@ -235,6 +245,10 @@
         "deleted": "{{name}} supprimé",
         "inUse": "{{name}} est utilisé en ce moment et n'a pas été supprimé.",
         "deleteFailed": "Impossible de supprimer le fichier. Réessayez."
+      },
+      "siteStatus": {
+        "online": "Site en ligne",
+        "verifiedAt": "Vérifié à {{time}}"
       }
     },
     "widgetRegistry": {
@@ -541,6 +555,28 @@
         "unknown_column": "{{option}} : « {{received}} » n’est pas un champ de ce type de contenu.",
         "unusable_column": "{{option}} : le champ « {{received}} » ne peut pas être utilisé ici."
       }
+    },
+    "systemHealth": {
+      "monthlyRequests": "Requêtes mensuelles D1",
+      "storageUsed": "Stockage R2 utilisé",
+      "lastCheck": "Dernière vérification : {{time}}",
+      "status": {
+        "healthy": "Opérationnel",
+        "warning": "Attention"
+      }
+    },
+    "quickActions": {
+      "newContent": "Nouveau contenu",
+      "uploadMedia": "Téléverser des médias",
+      "manageCollections": "Gérer les collections",
+      "configuration": "Configuration"
+    },
+    "aiInsights": {
+      "title": "Beech AI Insights",
+      "observation": "Vous avez créé beaucoup de contenus dans la catégorie « {{category}} », mais peu ont une méta-description optimisée pour le SEO.",
+      "suggestionLabel": "Suggestion :",
+      "suggestion": "Je peux générer automatiquement des descriptions SEO pour vos 5 derniers articles.",
+      "action": "Optimiser maintenant"
     }
   },
   "editor": {
@@ -603,7 +639,50 @@
     },
     "imageUploadFailed": "{{name}} n’a pas été importé",
     "imageNotUploaded": "L’import a échoué. Cette image ne sera pas enregistrée.",
-    "imageUploading": "Import de l’image"
+    "imageUploading": "Import de l’image",
+    "linkEdit": "Modifier le lien",
+    "linkOpen": "Ouvrir le lien dans un nouvel onglet",
+    "linkClear": "Supprimer le lien",
+    "linkCopy": "Copier le lien",
+    "imagePreview": "Aperçu de l’image",
+    "imageLoadFailed": "Impossible de charger l’image",
+    "imageAction": {
+      "copyImage": {
+        "done": "Image copiée",
+        "failed": "Impossible de copier l’image"
+      },
+      "copyLink": {
+        "done": "Lien de l’image copié",
+        "failed": "Impossible de copier le lien de l’image"
+      },
+      "download": {
+        "done": "Image téléchargée",
+        "failed": "Impossible de télécharger l’image"
+      }
+    },
+    "color": {
+      "default": "Par défaut",
+      "boldBlue": "Bleu vif",
+      "boldTeal": "Sarcelle vif",
+      "boldGreen": "Vert vif",
+      "boldOrange": "Orange vif",
+      "boldRed": "Rouge vif",
+      "boldPurple": "Violet vif",
+      "gray": "Gris",
+      "blue": "Bleu",
+      "teal": "Sarcelle",
+      "green": "Vert",
+      "orange": "Orange",
+      "red": "Rouge",
+      "purple": "Violet",
+      "lightGray": "Gris clair",
+      "subtleBlue": "Bleu pâle",
+      "subtleTeal": "Sarcelle pâle",
+      "subtleGreen": "Vert pâle",
+      "subtleYellow": "Jaune pâle",
+      "subtleRed": "Rouge pâle",
+      "subtlePurple": "Violet pâle"
+    }
   },
   "settings": {
     "title": "Paramètres",
@@ -1055,7 +1134,8 @@
         "title": "Il n’y a rien ici"
       },
       "emptyCreateFirst": "Créez votre premier {{label}}",
-      "cellCopied": "Valeur copiée"
+      "cellCopied": "Valeur copiée",
+      "seedNotFound": "Seed « {{slug}} » introuvable"
     },
     "views": {
       "add": "Ajouter une vue",
@@ -1246,7 +1326,8 @@
       "bulkTrashed_one": "{{count}} entrée déplacée dans la Corbeille",
       "bulkTrashed_many": "{{count}} d’entrées déplacées dans la Corbeille",
       "bulkTrashed_other": "{{count}} entrées déplacées dans la Corbeille",
-      "bulkPartialFailure": "{{count}} entrées sur {{total}} n’ont pas pu être déplacées dans la Corbeille. Confirmez pour réessayer."
+      "bulkPartialFailure": "{{count}} entrées sur {{total}} n’ont pas pu être déplacées dans la Corbeille. Confirmez pour réessayer.",
+      "failed": "Échec de la suppression"
     },
     "undoDelete": {
       "trashed": "Déplacé dans la Corbeille",
@@ -1286,7 +1367,9 @@
         "placeholder": "Rechercher une colonne..."
       },
       "noColumns": "Aucune colonne trouvée",
-      "invertOrder": "Inverser l’ordre"
+      "invertOrder": "Inverser l’ordre",
+      "ascShort": "CROIS",
+      "descShort": "DÉCR"
     },
     "filter": {
       "tooltip": "Filtres",
@@ -1680,7 +1763,12 @@
     "analytics": "Analyses",
     "studio": "Studio",
     "toggle": "Afficher/masquer la barre latérale",
-    "mediaLibrary": "Médiathèque"
+    "mediaLibrary": "Médiathèque",
+    "toggleSection": "Développer ou réduire",
+    "mobile": {
+      "title": "Barre latérale",
+      "description": "Affiche la barre latérale sur les petits écrans."
+    }
   },
   "drafts": {
     "title": "Brouillons",
@@ -2222,7 +2310,8 @@
     "warnFullWidthColumns": "Cette section contient un champ pleine largeur. Le nombre de colonnes ne peut pas être modifié.",
     "defaultTab": {
       "badge": "Par défaut"
-    }
+    },
+    "newTab": "Nouvel onglet"
   },
   "fields": {
     "tags": {
@@ -2253,6 +2342,9 @@
       "itemsCount": "{{count}} élément",
       "itemsCount_many": "{{count}} d’éléments",
       "itemsCount_other": "{{count}} éléments"
+    },
+    "rating": {
+      "setValue": "Définir la note sur {{value}}"
     }
   },
   "seedBuilder": {
@@ -2754,7 +2846,9 @@
     "board": {
       "loading": "Chargement…",
       "draftsEnabled": "Kanban n'est pas disponible pour les seeds avec brouillons activés.",
-      "noCompatibleField": "Aucun champ compatible trouvé pour la vue Kanban."
+      "noCompatibleField": "Aucun champ compatible trouvé pour la vue Kanban.",
+      "moveFailed": "Impossible de déplacer la carte. Réessayez.",
+      "entryGone": "Cette entrée n’est plus disponible."
     }
   },
   "oauth": {
@@ -3462,6 +3556,20 @@
       "gone_many": "{{count}} fichiers n'existent plus et ont été retirés de la sélection",
       "choose": "Choisir",
       "waitUploads": "Attendez la fin des imports"
+    }
+  },
+  "analytics": {
+    "description": "Le tableau de bord des analyses est en cours de développement.",
+    "empty": {
+      "title": "Aucune donnée d’analyse disponible",
+      "description": "Cette page affichera l’utilisation du système, les tendances des contenus et les métriques de la base de données."
+    }
+  },
+  "scheduled": {
+    "description": "Files de publication planifiée.",
+    "empty": {
+      "title": "Aucun contenu planifié",
+      "description": "Cette page affichera les publications à venir, les automatisations temporisées et les mises en ligne planifiées."
     }
   }
 }

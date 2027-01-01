@@ -72,7 +72,7 @@ function ContentTableRenderer({ seed, slug, viewId, query, layout, formatElement
   if (query.isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="text-muted-foreground">Loading...</div>
+        <div className="text-muted-foreground">{t("common.loading")}</div>
       </div>
     )
   }

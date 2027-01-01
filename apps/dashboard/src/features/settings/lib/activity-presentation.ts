@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { formatFixed } from "@/lib/locale"
 import type { ActivityEntry } from "../types/settings.types"
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
@@ -227,6 +228,6 @@ export function describeActivity(entry: ActivityEntry, t: Translate): ActivityVi
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024 * 1024) return `${formatFixed(bytes / 1024, 1)} KB`
+  return `${formatFixed(bytes / (1024 * 1024), 1)} MB`
 }

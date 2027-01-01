@@ -122,7 +122,7 @@ export function useContentToolbar({
       [
         { id: "id", label: "ID" },
         { id: "slug", label: "Slug" },
-        { id: "status", label: "Stato" },
+        { id: "status", label: t("content.table.status") },
         ...seed.branches.map((branch: any) => ({
           id: branch.alias,
           label: branch.label,

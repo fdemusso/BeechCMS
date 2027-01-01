@@ -2,7 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import { Wifi, WifiOff } from '@/components/icons'
+import { uiLocale } from "@/lib/locale"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
@@ -15,6 +17,7 @@ export interface SiteStatusWidgetProps {
 }
 
 export function SiteStatusWidget({ variant = "badge" }: SiteStatusWidgetProps) {
+  const { t } = useTranslation()
   const { data: healthData, isLoading, isError, refetch, dataUpdatedAt } = useSystemHealth()
   const { data: cfData } = useCloudflareStats()
   const { data: statsData } = useDashboardStats()
@@ -35,13 +38,13 @@ export function SiteStatusWidget({ variant = "badge" }: SiteStatusWidgetProps) {
 
   const online = isOnline ?? false
   const lastChecked = dataUpdatedAt
-    ? new Date(dataUpdatedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })
+    ? new Date(dataUpdatedAt).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit" })
     : "—"
 
   if (variant === "pill-row") {
     const pills = [
       { label: "API", ok: online },
-      { label: "Storage", ok: !!cfData },
+      { label: t("dashboard.widgets.storage.title"), ok: !!cfData },
       { label: "DB", ok: typeof statsData?.total === "number" && statsData.total >= 0 },
     ]
     return (
@@ -83,8 +86,8 @@ export function SiteStatusWidget({ variant = "badge" }: SiteStatusWidgetProps) {
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium">{online ? "Site online" : "Error"}</p>
-          <p className="text-xs text-muted-foreground">Verified at {lastChecked}</p>
+          <p className="text-sm font-medium">{online ? t("dashboard.widgets.siteStatus.online") : t("common.error")}</p>
+          <p className="text-xs text-muted-foreground">{t("dashboard.widgets.siteStatus.verifiedAt", { time: lastChecked })}</p>
         </div>
         {online
           ? <Wifi className="size-4 text-status-live shrink-0" />
