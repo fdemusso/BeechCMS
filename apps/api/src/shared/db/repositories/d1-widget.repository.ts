@@ -17,7 +17,8 @@ import {
   type WidgetListOptions,
   type WidgetListResult,
   type GrowthResult,
-  type DistributionSlice,
+  type DistributionOptions,
+  type DistributionResult,
   type WidgetFilterScope,
 } from '@beechcms/core'
 import { widgetFilterClause } from './widget-filter-sql'
@@ -180,7 +181,9 @@ export class D1WidgetRepository implements IWidgetRepository {
     formula: AggregateFormula,
     window: WidgetWindow,
     groupColumn: string,
+    scope?: WidgetFilterScope,
   ): Promise<TimeseriesPoint[]> {
+    const filters = widgetFilterClause(seed, scope)
     const groupColumnExpression = this.resolveColumnExpression(seed, groupColumn)
     const aggregateExpression = this.buildAggregateExpression(seed, formula)
     const { sql: timeWindowFilter, bindings: timeBindings } = this.buildTimeWindowFilter(window)
@@ -194,13 +197,13 @@ export class D1WidgetRepository implements IWidgetRepository {
       `SELECT ${dateBucketExpression} as bucket_label,
               ${aggregateExpression.sql} as bucket_value
          FROM ${tableName}
-        WHERE ${timeWindowFilter}${activeClause(seed)}
+        WHERE ${timeWindowFilter}${activeClause(seed)}${filters.sql}
         GROUP BY bucket_label
         ORDER BY bucket_label ASC`
 
     const rows = await this.database
       .prepare(sql)
-      .bind(...aggregateExpression.bindings, ...timeBindings)
+      .bind(...aggregateExpression.bindings, ...timeBindings, ...filters.bindings)
       .all<{ bucket_label: string | null; bucket_value: number | null }>()
 
     return (rows.results ?? []).map(row => ({
@@ -209,41 +212,48 @@ export class D1WidgetRepository implements IWidgetRepository {
     }))
   }
 
-  async distribution(
-    seed: Seed,
-    column: string,
-    window: WidgetWindow,
-    limit: number,
-  ): Promise<DistributionSlice[]> {
+  async distribution(seed: Seed, options: DistributionOptions): Promise<DistributionResult> {
+    const { column, formula, window, limit, scope } = options
+    const filters = widgetFilterClause(seed, scope)
     const columnExpression = this.resolveColumnExpression(seed, column)
-    const { sql: timeWindowFilter, bindings } = this.buildTimeWindowFilter(window)
-    const tableName = `content_${seed.slug}`
+    const amountExpression = formula.op === 'sum' ? `CAST(${this.resolveColumnExpression(seed, formula.column)} AS REAL)` : '1'
+    const { sql: timeWindowFilter, bindings: timeBindings } = this.buildTimeWindowFilter(window)
 
-    // A tags column stores a JSON array: one slice per tag, so an entry counts once for each of its tags.
     const isTagsColumn = seed.branches.some(branch => branch.alias === column && branch.type === 'tags')
-    const sql = isTagsColumn
-      ? `SELECT tag.value as label, COUNT(*) as value
-           FROM ${tableName}, json_each(CASE WHEN json_valid(${columnExpression}) THEN ${columnExpression} ELSE '[]' END) AS tag
-          WHERE ${timeWindowFilter}${activeClause(seed)}
-          GROUP BY tag.value
-          ORDER BY value DESC
-          LIMIT ?`
-      : `SELECT ${columnExpression} as label, COUNT(*) as value
-           FROM ${tableName}
-          WHERE ${timeWindowFilter}${activeClause(seed)}
-          GROUP BY ${columnExpression}
-          ORDER BY value DESC
-          LIMIT ?`
+    const labelExpression = isTagsColumn ? 'tag.value' : 'group_value'
+    const source = isTagsColumn
+      ? `entries, json_each(CASE WHEN json_valid(group_value) THEN group_value ELSE '[]' END) AS tag`
+      : 'entries'
+
+    // The entries are read first, on their own: json_each has columns named `id`, `type` and `value`, which would
+    // clash with the fields of the content type. The window function runs before LIMIT, so the total counts the
+    // values that are cut too. A slice of zero or less cannot be drawn.
+    const sql =
+      `WITH entries AS (
+         SELECT ${columnExpression} as group_value, ${amountExpression} as amount
+           FROM content_${seed.slug}
+          WHERE ${timeWindowFilter}${activeClause(seed)}${filters.sql}
+       )
+       SELECT ${labelExpression} as label, SUM(amount) as value, SUM(SUM(amount)) OVER () as total
+         FROM ${source}
+        GROUP BY ${labelExpression}
+       HAVING SUM(amount) > 0
+        ORDER BY SUM(amount) DESC
+        LIMIT ?`
 
     const rows = await this.database
       .prepare(sql)
-      .bind(...bindings, limit)
-      .all<{ label: string | number | null; value: number | null }>()
+      .bind(...timeBindings, ...filters.bindings, limit)
+      .all<{ label: string | number | null; value: number | null; total: number | null }>()
 
-    return (rows.results ?? []).map(row => ({
-      label: row.label === null ? '∅' : String(row.label),
-      value: row.value ?? 0,
-    }))
+    const results = rows.results ?? []
+    return {
+      slices: results.map(row => ({
+        label: row.label === null ? '∅' : String(row.label),
+        value: row.value ?? 0,
+      })),
+      total: results[0]?.total ?? 0,
+    }
   }
 
   /**

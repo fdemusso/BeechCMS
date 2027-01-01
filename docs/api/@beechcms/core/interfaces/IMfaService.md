@@ -106,7 +106,8 @@ MfaNotConfiguredError before any write when the encryption key is missing.
 > **verifyCode**(`userId`, `code`): `Promise`&lt;[`MfaVerifyResult`](../type-aliases/MfaVerifyResult.md)&gt;
 
 Accepts each code at most once; never reveals why a code was invalid.
-`'locked'` when the account's attempt window is full; the caller answers 429.
+`'newly-locked'` and `'locked'` when the account's attempt window is full; the caller answers 429 to both.
+Only the first refusal of a window is `'newly-locked'`.
 
 #### Parameters
 

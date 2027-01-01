@@ -39,7 +39,7 @@ export interface IPasswordResetTokenRepository {
 
   /**
    * Redeems a token in one atomic unit: burns it, replaces the user's password hash and revokes
-   * every refresh token. Either all three land or none do.
+   * every refresh token and drops a pending email change. Either all of them land or none do.
    * Returns `true` for the single caller that burned the token, `false` (writing nothing) when it
    * was already redeemed by a concurrent request.
    */

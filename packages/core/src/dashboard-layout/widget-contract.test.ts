@@ -19,7 +19,7 @@ describe('widgetCatalog', () => {
   it('leaves out the six switched-off types', () => {
     const types: string[] = widgetCatalog().map((entry) => entry.type)
 
-    expect(types).toHaveLength(15)
+    expect(types).toHaveLength(16)
     for (const off of ['activity-feed', 'ai-insights', 'media-gallery', 'system-health', 'site-status', 'storage']) {
       expect(types).not.toContain(`core/${off}`)
     }

@@ -4,7 +4,7 @@
 
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { MAX_RETENTION_DAYS } from '@beechcms/core'
+import { MAX_RETENTION_DAYS, MIN_ACTIVITY_RETENTION_DAYS } from '@beechcms/core'
 import { Loader as Loader2 } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,9 +17,9 @@ import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } fro
 import { rowDescriptionDomId } from '@/components/ui/settings-section-ids'
 
 /**
- * Site: who owns it, its regional defaults, how long the Trash keeps things, and the languages its content comes in.
+ * Site: who owns it, its regional defaults, how long the Trash and the activity log keep things, and the languages its content comes in.
  *
- * The first three sections are one form with one Save, because the API takes them in one request; the languages
+ * The sections above the languages are one form with one Save, because the API takes them in one request; the languages
  * are a form of their own further down, saved on their own. The form turns the browser's own validation off
  * (`noValidate`) because the page words the refusal itself, next to the field, and moves the focus to it.
  */
@@ -28,12 +28,16 @@ export function SiteTab() {
   const { isLoading, isPending, errors, refusals, state, actions } = useGeneralTabLogic()
   const websiteRef = useRef<HTMLInputElement>(null)
   const retentionRef = useRef<HTMLInputElement>(null)
+  const activityRetentionRef = useRef<HTMLInputElement>(null)
+  const securityRetentionRef = useRef<HTMLInputElement>(null)
 
   // After every refused save the focus goes to the first field that was refused.
   useEffect(() => {
     if (refusals === 0) return
     if (errors.companyWebsite) websiteRef.current?.focus()
     else if (errors.trashRetentionDays) retentionRef.current?.focus()
+    else if (errors.activityRetentionDays) activityRetentionRef.current?.focus()
+    else if (errors.securityActivityRetentionDays) securityRetentionRef.current?.focus()
     // `errors` is read at the moment of the refusal; only a new refusal moves the focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refusals])
@@ -147,6 +151,68 @@ export function SiteTab() {
               />
               {errors.trashRetentionDays && (
                 <SettingsFieldError id="site-trash-retention-error">{errors.trashRetentionDays}</SettingsFieldError>
+              )}
+            </SettingsRow>
+          </SettingsSection>
+
+          <SettingsSection
+            id="activity-log"
+            title={t('settings.general.activity.title')}
+            description={t('settings.general.activityDesc')}
+          >
+            <SettingsRow
+              label={t('settings.general.activityRetention.label')}
+              htmlFor="site-activity-retention"
+              description={t('settings.general.activityRetention.hint', { min: MIN_ACTIVITY_RETENTION_DAYS })}
+            >
+              <Input
+                ref={activityRetentionRef}
+                id="site-activity-retention"
+                name="activity-retention-days"
+                type="number"
+                min={0}
+                max={MAX_RETENTION_DAYS}
+                step={1}
+                inputMode="numeric"
+                autoComplete="off"
+                value={state.activityRetentionDays}
+                onChange={(e) => actions.setActivityRetentionDays(e.target.value)}
+                aria-invalid={errors.activityRetentionDays ? true : undefined}
+                aria-describedby={[
+                  rowDescriptionDomId('site-activity-retention'),
+                  errors.activityRetentionDays ? 'site-activity-retention-error' : null,
+                ].filter(Boolean).join(' ')}
+              />
+              {errors.activityRetentionDays && (
+                <SettingsFieldError id="site-activity-retention-error">{errors.activityRetentionDays}</SettingsFieldError>
+              )}
+            </SettingsRow>
+
+            <SettingsRow
+              label={t('settings.general.securityRetention.label')}
+              htmlFor="site-security-retention"
+              description={t('settings.general.securityRetention.hint', { min: MIN_ACTIVITY_RETENTION_DAYS })}
+            >
+              <Input
+                ref={securityRetentionRef}
+                id="site-security-retention"
+                name="security-retention-days"
+                type="number"
+                min={0}
+                max={MAX_RETENTION_DAYS}
+                step={1}
+                inputMode="numeric"
+                autoComplete="off"
+                value={state.securityActivityRetentionDays}
+                onChange={(e) => actions.setSecurityActivityRetentionDays(e.target.value)}
+                aria-invalid={errors.securityActivityRetentionDays ? true : undefined}
+                aria-describedby={[
+                  rowDescriptionDomId('site-security-retention'),
+                  errors.securityActivityRetentionDays ? 'site-security-retention-error' : null,
+                ].filter(Boolean).join(' ')}
+              />
+              {errors.securityActivityRetentionDays && (
+                <SettingsFieldError id="site-security-retention-error">{errors.securityActivityRetentionDays}</SettingsFieldError>
               )}
             </SettingsRow>
           </SettingsSection>

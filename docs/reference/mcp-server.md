@@ -394,7 +394,7 @@ Computes a dry-run migration plan on the server against the physical D1 table st
 
 ##### Safety classifications
 - `create`: The table does not exist; provisions new tables and indexes.
-- `additive`: Only new branches or harmless metadata changes were added. Definition-only changes (tag options, option colors, `multiple`) produce no DDL and are listed in `changedBranches`; `definitionChanged: false` means applying changes nothing.
+- `additive`: Only new branches or harmless metadata changes were added. Definition-only changes (tag options, option colors, `multiple`) produce no DDL and are listed in `changedBranches`; `definitionChanged: false` means that applying changes no Branch. It can still rebuild the search index, when `ftsRebuildNeeded` is `true`.
 - `destructive`: Dropped branches, alias renames, or type alterations detected. `applicable` is set to `false` and `blockedReasons` explains what was blocked.
 
 #### `beech_schema_apply`
@@ -579,7 +579,7 @@ These dedicated endpoints are catalog operations with risk `destructive` (`seeds
 
 ## FTS5 rebuild
 
-SQLite virtual tables (`fts5`) cannot be modified using standard `ALTER TABLE ADD COLUMN` statements. The index of an existing table is rebuilt when its columns no longer match the searchable Branches: a searchable Branch was added, or a Branch was made private or had search turned off.
+SQLite virtual tables (`fts5`) cannot be modified using standard `ALTER TABLE ADD COLUMN` statements. The index of an existing table is rebuilt when its columns no longer match the searchable Branches: a searchable Branch was added, or a Branch was made private or had search turned off. It is also rebuilt when its triggers are not the ones the Worker creates now.
 
 1. `beech_schema_plan` flags `ftsRebuildNeeded: true`.
 2. The additive DDL and seed upsert commit in the primary atomic batch.

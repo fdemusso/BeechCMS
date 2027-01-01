@@ -6,7 +6,7 @@
 
 # Function: useWidgetTimeseries()
 
-> **useWidgetTimeseries**(`seedSlug`, `formula`, `window`, `groupColumn`): `UseQueryResult`&lt;[`WidgetTimeseriesResponse`](../interfaces/WidgetTimeseriesResponse.md), `Error`&gt;
+> **useWidgetTimeseries**(`seedSlug`, `formula`, `window`, `groupColumn`, `filters?`): `UseQueryResult`&lt;[`WidgetTimeseriesResponse`](../interfaces/WidgetTimeseriesResponse.md), `Error`&gt;
 
 ## Parameters
 
@@ -16,7 +16,7 @@
 
 ### formula
 
-[`TimeseriesFormula`](../type-aliases/TimeseriesFormula.md)
+[`AggregateFormula`](../type-aliases/AggregateFormula.md)
 
 ### window
 
@@ -25,6 +25,10 @@
 ### groupColumn
 
 `string`
+
+### filters?
+
+readonly [`WidgetFilter`](../interfaces/WidgetFilter.md)[]
 
 ## Returns
 

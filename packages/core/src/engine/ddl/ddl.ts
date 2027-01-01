@@ -423,15 +423,23 @@ export function generateDuplicateSlugCount(seed: Seed): string {
 
 
 /**
- * Drops the full-text search triggers of a seed and, when the database has it, its table. The name alone is not
- * enough: `fts_p_data` is also where SQLite keeps the search index of a seed called `p`.
+ * Drops the full-text search triggers of a seed and, when the database has it, its table with the row numbers of
+ * its entries. The name alone is not enough: `fts_p_data` is also where SQLite keeps the search index of a seed
+ * called `p`.
  */
 export function generateDropFts(seed: Seed, state: Pick<SeedPhysicalState, 'tables'>): string[] {
   return [
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_insert;`,
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_update;`,
     `DROP TRIGGER IF EXISTS fts_${seed.slug}_delete;`,
-    ...(state.tables.has(ftsTableName(seed)) ? [`DROP TABLE IF EXISTS ${ftsTableName(seed)};`] : []),
+    ...(state.tables.has(ftsTableName(seed))
+      ? [
+          `DROP TABLE IF EXISTS ${ftsTableName(seed)};`,
+          // An index made by an earlier version has no row numbers, and the table may not exist yet.
+          generateSearchRowTable(),
+          `DELETE FROM ${SEARCH_ROW_TABLE} WHERE seed = '${seed.slug}';`,
+        ]
+      : []),
   ]
 }
 
@@ -584,8 +592,52 @@ export function generateFtsTable(seed: Seed): string | null {
 }
 
 
+/** Gives every indexed entry the number of its row in the full-text table. Shared by all seeds. */
+const SEARCH_ROW_TABLE = 'search_rows'
+
+
 /**
- * Generates FTS5 triggers (insert, update, delete) to keep the FTS virtual table synchronized.
+ * Generates the table that links an entry to its row in `fts_{slug}`. FTS5 finds a row by its text or by its
+ * `rowid`: looking for `entry_id` reads the whole index. The `rowid` of the content table would not do, since
+ * without an `INTEGER PRIMARY KEY` SQLite may renumber it in a `VACUUM` or a dump.
+ *
+ * @returns The CREATE TABLE SQL statement.
+ */
+export function generateSearchRowTable(): string {
+  return [
+    `CREATE TABLE IF NOT EXISTS ${SEARCH_ROW_TABLE} (`,
+    `  id        INTEGER PRIMARY KEY,`,
+    `  seed      TEXT NOT NULL,`,
+    `  entry_id  TEXT NOT NULL,`,
+    `  UNIQUE (seed, entry_id)`,
+    `);`,
+  ].join('\n')
+}
+
+
+/**
+ * Fills the empty full-text table of a seed from its entries.
+ *
+ * @param seed The seed definition. Caller must have verified that it has searchable branches.
+ * @returns The INSERT statements, in order.
+ */
+export function generateFtsBackfill(seed: Seed): string[] {
+  const table = tableName(seed)
+  const cols = indexableSearchBranches(seed).map(b => b.alias)
+  return [
+    // Left behind when the full-text table was dropped by hand, as an export of the database requires.
+    `DELETE FROM ${SEARCH_ROW_TABLE} WHERE seed = '${seed.slug}';`,
+    `INSERT INTO ${SEARCH_ROW_TABLE}(seed, entry_id) SELECT '${seed.slug}', id FROM ${table};`,
+    `INSERT INTO ${ftsTableName(seed)}(${['rowid', 'entry_id', ...cols].join(', ')}) `
+      + `SELECT ${['r.id', 'c.id', ...cols.map(c => `c.${c}`)].join(', ')} FROM ${table} c `
+      + `JOIN ${SEARCH_ROW_TABLE} r ON r.seed = '${seed.slug}' AND r.entry_id = c.id;`,
+  ]
+}
+
+
+/**
+ * Generates FTS5 triggers (insert, update, delete) to keep the FTS virtual table synchronized. They need the
+ * table of {@link generateSearchRowTable}.
  * 
  * @param seed The seed definition.
  * @returns An array of CREATE TRIGGER SQL statements.
@@ -598,27 +650,29 @@ export function generateFtsTriggers(seed: Seed): string[] {
   const ftsTable = ftsTableName(seed)
   const slug = seed.slug
   const cols = rtBranches.map(b => b.alias)
-  const ftsColList = ['entry_id', ...cols].join(', ')
-  const newValList = ['new.id', ...cols.map(c => `new.${c}`)].join(', ')
+  const ftsColList = ['rowid', 'entry_id', ...cols].join(', ')
+  const newValList = ['id', 'new.id', ...cols.map(c => `new.${c}`)].join(', ')
+  const rowOf = (entry: 'new' | 'old') => `${SEARCH_ROW_TABLE} WHERE seed = '${slug}' AND entry_id = ${entry}.id`
 
   return [
     [
       `CREATE TRIGGER IF NOT EXISTS fts_${slug}_insert`,
       `AFTER INSERT ON ${table} BEGIN`,
-      `  INSERT INTO ${ftsTable}(${ftsColList}) VALUES (${newValList});`,
+      `  INSERT INTO ${SEARCH_ROW_TABLE}(seed, entry_id) VALUES ('${slug}', new.id);`,
+      `  INSERT INTO ${ftsTable}(${ftsColList}) SELECT ${newValList} FROM ${rowOf('new')};`,
       `END;`,
     ].join('\n'),
     [
       `CREATE TRIGGER IF NOT EXISTS fts_${slug}_update`,
       `AFTER UPDATE OF ${cols.join(', ')} ON ${table} BEGIN`,
-      `  DELETE FROM ${ftsTable} WHERE entry_id = old.id;`,
-      `  INSERT INTO ${ftsTable}(${ftsColList}) VALUES (${newValList});`,
+      `  UPDATE ${ftsTable} SET ${cols.map(c => `${c} = new.${c}`).join(', ')} WHERE rowid = (SELECT id FROM ${rowOf('old')});`,
       `END;`,
     ].join('\n'),
     [
       `CREATE TRIGGER IF NOT EXISTS fts_${slug}_delete`,
       `AFTER DELETE ON ${table} BEGIN`,
-      `  DELETE FROM ${ftsTable} WHERE entry_id = old.id;`,
+      `  DELETE FROM ${ftsTable} WHERE rowid = (SELECT id FROM ${rowOf('old')});`,
+      `  DELETE FROM ${rowOf('old')};`,
       `END;`,
     ].join('\n'),
   ]

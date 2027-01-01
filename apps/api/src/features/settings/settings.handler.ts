@@ -7,7 +7,7 @@ import { R2_FREE_ALLOWANCE_BYTES } from '../../shared/storage/limits'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { Hono, type Context } from 'hono'
 import type { z } from 'zod'
-import { MAX_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
+import { MAX_RETENTION_DAYS, MIN_ACTIVITY_RETENTION_DAYS, parseStoredUiPreferences, resolveLocaleConfig, sha256hex, UI_PREFERENCES_MAX_BYTES, uiPreferencesSchema, type SiteSettings } from '@beechcms/core'
 import type { Env, Variables } from '../../types'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
 import { manageableScopes, serializeEffectivePermissions } from '../../shared/rbac/scoped-projection'
@@ -15,6 +15,7 @@ import { resolveMailTransport } from '../../shared/email'
 import { probeMediaExposure } from '../../shared/services/media/media-exposure'
 import { zodJson, type ZodJsonRefusal } from '../../shared/utils/zod-json'
 import {
+  EMAIL_NOT_A_PROFILE_FIELD_MESSAGE,
   MAX_LOCALES,
   changePasswordRequestSchema,
   PASSWORDS_REQUIRED_MESSAGE,
@@ -28,6 +29,7 @@ import {
 import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
 import { SECURITY_PROBLEMS, actorOf, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
 import { settingsSecurityApp } from './security.router'
+import { settingsEmailChangeApp } from './email-change.router'
 
 
 const SESSION_LIST_LIMIT = 20
@@ -59,13 +61,16 @@ function rejectInvalidSettings(context: AppContext, error: z.ZodError) {
   if (field === 'trashRetentionDays') {
     return context.json({ type: 'settings-invalid-trash-retention', title: 'Bad Request', status: 400, detail: `trashRetentionDays must be an integer between 0 and ${MAX_RETENTION_DAYS} (0 = never purge)` }, 400)
   }
+  if (field === 'activityRetentionDays' || field === 'securityActivityRetentionDays') {
+    return context.json({ type: 'settings-invalid-activity-retention', title: 'Bad Request', status: 400, detail: `${field} must be 0 (keep forever) or an integer between ${MIN_ACTIVITY_RETENTION_DAYS} and ${MAX_RETENTION_DAYS}` }, 400)
+  }
   return badRequest(context, `Invalid value for '${String(field)}'`)
 }
 
 function rejectInvalidProfile(context: AppContext, error: z.ZodError) {
   if (isNotAnObject(error)) return context.json({ error: 'Invalid JSON body' }, 400)
   const field = error.issues[0].path[0]
-  if (field === 'email') return badRequest(context, 'Invalid email format')
+  if (field === 'email') return badRequest(context, EMAIL_NOT_A_PROFILE_FIELD_MESSAGE)
   if (field === 'name') return badRequest(context, 'Name is too long (maximum 100 characters)')
   if (field === 'surname') return badRequest(context, 'Surname is too long (maximum 100 characters)')
   return badRequest(context, `Invalid value for '${String(field)}'`)
@@ -113,6 +118,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       timezone: s.timezone,
       currency: s.currency,
       trashRetentionDays: s.trashRetentionDays,
+      activityRetentionDays: s.activityRetentionDays,
+      securityActivityRetentionDays: s.securityActivityRetentionDays,
       company: {
         name: s.companyName,
         website: s.companyWebsite,
@@ -165,6 +172,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
     const fieldsToUpdate: Partial<SiteSettings> = {}
     if (payload.trashRetentionDays !== undefined) fieldsToUpdate.trashRetentionDays = payload.trashRetentionDays
+    if (payload.activityRetentionDays !== undefined) fieldsToUpdate.activityRetentionDays = payload.activityRetentionDays
+    if (payload.securityActivityRetentionDays !== undefined) fieldsToUpdate.securityActivityRetentionDays = payload.securityActivityRetentionDays
     if (siteTitle !== undefined) {
       if (siteTitle) {
         fieldsToUpdate.siteTitle = siteTitle
@@ -265,40 +274,11 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   .put('/profile', zodJson(updateProfileRequestSchema, rejectInvalidProfile), async (context) => {
     const { sub: userId } = context.get('jwtPayload')
 
-    const { name: nameInput = null, surname: surnameInput = null, email: emailInput = null, currentPassword, mfaCode } = context.req.valid('json')
-
-    const hasNoFields = nameInput === null && surnameInput === null && emailInput === null
-    if (hasNoFields) {
+    const { name, surname } = context.req.valid('json')
+    const fieldsToUpdate = { ...(name !== undefined && { name }), ...(surname !== undefined && { surname }) }
+    if (Object.keys(fieldsToUpdate).length === 0) {
       return context.json({ error: 'No fields to update' }, 400)
     }
-
-    if (emailInput !== null) {
-      const emailTaken = await context.get('userRepository').emailBelongsToAnotherUser(emailInput, userId)
-      if (emailTaken) {
-        return context.json({ type: 'conflict', title: 'Conflict', status: 409, detail: 'Email address is already in use' }, 409)
-      }
-
-      const userRecord = await context.get('userRepository').findById(userId)
-      if (!userRecord) {
-        return context.json({ error: 'User not found' }, 404)
-      }
-
-      // The Dashboard sends the whole form, so an address that stays the same asks for nothing.
-      if (emailInput !== userRecord.email.trim().toLowerCase()) {
-        const session = await currentSession(context)
-        if (!session) return context.json(SECURITY_PROBLEMS.sessionRequired, 403)
-        if (!hasOpenConfirmationWindow(session, context.get('clock').nowSeconds())) {
-          if (!currentPassword) return context.json(SECURITY_PROBLEMS.reauthRequired, 403)
-          const reauth = await verifyStrongReauth(context, userRecord, { password: currentPassword, code: mfaCode })
-          if (reauth.outcome !== 'ok') return strongReauthFailure(context, reauth)
-        }
-      }
-    }
-
-    const fieldsToUpdate: { name?: string; surname?: string; email?: string } = {}
-    if (nameInput !== null) fieldsToUpdate.name = nameInput
-    if (surnameInput !== null) fieldsToUpdate.surname = surnameInput
-    if (emailInput !== null) fieldsToUpdate.email = emailInput
 
     await context.get('userRepository').updateProfile(userId, fieldsToUpdate)
     logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: 'profile', fields: Object.keys(fieldsToUpdate) } })
@@ -516,5 +496,6 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
   })
 
   .route('/', settingsSecurityApp)
+  .route('/', settingsEmailChangeApp)
 
 export { settingsApp }

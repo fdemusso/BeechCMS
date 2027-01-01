@@ -95,8 +95,8 @@ Each hook returns a TanStack Query result. Data stays fresh for 60 seconds. A ho
 |---|---|---|
 | `useWidgetAggregate` | `(seedSlug, formula: AggregateFormula, window: WidgetWindow, filters?)` | `WidgetAggregateResponse`: `{ value, window }` |
 | `useWidgetGrowth` | `(seedSlug, formula: AggregateFormula, window, filters?)` | `WidgetGrowthResponse`: `{ current, previous, percentageChange, trend }` |
-| `useWidgetTimeseries` | `(seedSlug, formula: TimeseriesFormula, window, groupColumn)` | `WidgetTimeseriesResponse`: `{ points }` |
-| `useWidgetDistribution` | `(seedSlug, column, window, limit)` | `WidgetDistributionResponse`: `{ slices }` |
+| `useWidgetTimeseries` | `(seedSlug, formula: AggregateFormula, window, groupColumn, filters?)` | `WidgetTimeseriesResponse`: `{ points }` |
+| `useWidgetDistribution` | `(seedSlug, column, window, limit, formula?: DistributionFormula, filters?)` | `WidgetDistributionResponse`: `{ slices, total }` |
 | `useWidgetList` | `(seedSlug, params: WidgetListParams)` | `WidgetListResponse`: `{ entries, total }` |
 
 `WidgetListParams` is `limit`, `offset`, `search?`, `orderByColumn?`, `orderDirection?` (`'ASC'` or `'DESC'`) and `filters?`. Each `WidgetListEntry` has `id`, `slug`, `status`, `createdAt`, `updatedAt` and the entry's values.

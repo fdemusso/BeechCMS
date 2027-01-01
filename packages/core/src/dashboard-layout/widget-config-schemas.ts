@@ -16,6 +16,7 @@ export const MAX_TABLE_WIDGET_PAGE_SIZE = 25
 export const MAX_PIE_WIDGET_SLICES = 24
 export const MAX_TABLE_WIDGET_COLUMNS = 20
 const MAX_STAT_LABEL = 80
+const MAX_STAT_AFFIX = 12
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/
 
 const requiredText = () => z.string().min(1)
@@ -44,11 +45,17 @@ export const widgetFormulaSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('percentageOf'), numeratorColumn: requiredText(), denominatorColumn: requiredText() }),
 ])
 
-/** The timeseries route computes only these three. */
+/** A chart over time plots only these three. */
 export const chartFormulaSchema = z.discriminatedUnion('op', [
   z.strictObject({ op: z.literal('count') }),
   z.strictObject({ op: z.literal('sum'), column: requiredText() }),
   z.strictObject({ op: z.literal('avg'), column: requiredText() }),
+])
+
+/** The slices of a whole: only these two add up to it. */
+export const distributionFormulaSchema = z.discriminatedUnion('op', [
+  z.strictObject({ op: z.literal('count') }),
+  z.strictObject({ op: z.literal('sum'), column: requiredText() }),
 ])
 
 export const statWidgetConfigSchema = z.strictObject({
@@ -66,7 +73,12 @@ export const statWidgetConfigSchema = z.strictObject({
   filters: filters('Count only the entries that match every filter. `window` still applies: `all` counts every entry.'),
   label: z.string().max(MAX_STAT_LABEL).optional().describe('Text shown above the number.'),
   icon: z.enum(DASHBOARD_ICON_NAMES).optional().describe('Icon shown on the card.'),
-  showTrend: z.boolean().optional().describe('Show the change against the previous period; `window: all` has none. Default: true.'),
+  showTrend: z.boolean().optional().describe('Show the change against the previous period and the trend line. `window: all` has the line only. Default: true.'),
+  trendStyle: z.enum(['line', 'bar', 'none']).optional().describe('How the trend is drawn; `none` leaves only the change. Default: `line`.'),
+  lowerIsBetter: z.boolean().optional().describe('Color a decrease as good and an increase as bad. Default: false.'),
+  prefix: z.string().min(1).max(MAX_STAT_AFFIX).optional().describe('Text before the number, such as a currency symbol.'),
+  suffix: z.string().min(1).max(MAX_STAT_AFFIX).optional().describe('Text after the number, such as a unit.'),
+  target: z.number().positive().optional().describe('Goal shown under the number, with a bar for how much of it is reached.'),
 })
 
 export const chartWidgetConfigSchema = z.strictObject({
@@ -85,15 +97,27 @@ export const chartWidgetConfigSchema = z.strictObject({
     .describe('Hex color of the series.'),
 })
 
-export const pieChartWidgetConfigSchema = z.strictObject({
+/** The options of the widgets that split a content type into parts of a whole. */
+const sharesOptions = {
   seedSlug,
   column: requiredText().describe(
     'Field whose values make the slices: a system column or a plain field that is not rich text, JSON, repeater, group or file.',
   ),
+  formula: distributionFormulaSchema
+    .optional()
+    .describe('What each slice measures: `count` of the entries, or `sum` of a number field. Default: `count`.'),
   window: timeWindow('all'),
+  filters: filters('Count only the entries that match every filter.'),
+  limit: z.number().int().min(1).max(MAX_PIE_WIDGET_SLICES).optional().describe('Slices drawn by name, largest first; the rest are grouped into one. Only the first five have a color. Default: 5.'),
+}
+
+export const pieChartWidgetConfigSchema = z.strictObject({
+  ...sharesOptions,
   donut: z.boolean().optional().describe('Draw a ring instead of a full circle. Default: true.'),
-  limit: z.number().int().min(1).max(MAX_PIE_WIDGET_SLICES).optional().describe('Maximum number of slices. Default: 8.'),
+  half: z.boolean().optional().describe('Draw only the upper half. Default: false.'),
 })
+
+export const percentageBarWidgetConfigSchema = z.strictObject(sharesOptions)
 
 export const dataTableWidgetConfigSchema = z.strictObject({
   seedSlug,
@@ -141,6 +165,7 @@ export type ChartFormula = z.infer<typeof chartFormulaSchema>
 export type StatWidgetConfig = z.infer<typeof statWidgetConfigSchema>
 export type ChartWidgetConfig = z.infer<typeof chartWidgetConfigSchema>
 export type PieChartWidgetConfig = z.infer<typeof pieChartWidgetConfigSchema>
+export type PercentageBarWidgetConfig = z.infer<typeof percentageBarWidgetConfigSchema>
 export type DataTableWidgetConfig = z.infer<typeof dataTableWidgetConfigSchema>
 export type TextWidgetConfig = z.infer<typeof textWidgetConfigSchema>
 export type RecentContentWidgetConfig = z.infer<typeof recentContentWidgetConfigSchema>

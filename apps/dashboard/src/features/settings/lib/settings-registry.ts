@@ -84,6 +84,7 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
     keywords: ["profilo", "profile", "account", "avatar", "nome", "name", "email", "password", "sicurezza", "security", "sessioni", "sessions", "attività", "activity", "2fa", "mfa", "totp"],
     sections: [
       section("profile", "settings.sections.profile", "Profile"),
+      section("email", "settings.sections.email", "Email"),
       section("password", "settings.sections.password", "Password"),
       section("two-factor", "settings.sections.twoFactor", "Two-factor authentication"),
       section("sessions", "settings.sections.sessions", "Active sessions"),
@@ -123,11 +124,12 @@ export const SETTINGS_ENTRIES: readonly SettingsEntry[] = [
   },
   {
     id: "site", groupId: "workspace", labelKey: "settings.tabs.site", defaultLabel: "Site", icon: Settings,
-    keywords: ["sito", "titolo", "azienda", "company", "fuso orario", "timezone", "valuta", "currency", "cestino", "trash", "retention"],
+    keywords: ["sito", "titolo", "azienda", "company", "fuso orario", "timezone", "valuta", "currency", "cestino", "trash", "retention", "registro", "activity log", "conservazione"],
     sections: [
       section("identity", "settings.sections.identity", "Site identity"),
       section("regional", "settings.sections.regional", "Regional defaults"),
       section("trash", "settings.sections.trash", "Trash"),
+      section("activity-log", "settings.sections.activityLog", "Activity log"),
       section("content-languages", "settings.sections.contentLanguages", "Content languages"),
     ],
     isVisible: (g) => g.canGlobally("manage_users"),

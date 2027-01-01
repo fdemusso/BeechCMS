@@ -22,6 +22,10 @@ export type SecurityEvent =
   | { type: 'password_changed'; actor: ActivityActor }
   /** `locale` is the language of the reset page, for an account with no language recorded. */
   | { type: 'password_reset'; actor: ActivityActor; withMfa: boolean; locale?: unknown }
+  /** A confirmation link was asked for. Recorded and sent the same way whether or not the address is free. */
+  | { type: 'email_change_requested'; actor: ActivityActor }
+  /** `actor.email` is the address before the change: the notice goes there. */
+  | { type: 'email_changed'; actor: ActivityActor }
   | { type: 'mfa_enabled'; actor: ActivityActor }
   | { type: 'mfa_disabled'; actor: ActivityActor }
 
@@ -73,7 +77,22 @@ export function emitSecurityEvent(context: Context<AppEnv>, event: SecurityEvent
         action: 'update', entityType: 'user', entityId: actor.id, actor,
         details: { op: 'password-reset', ...(event.withMfa ? { mfa: true } : {}), sessionsRevoked: true, ...requestOrigin(context) },
       })
-      sendSecurityNotice(context, 'password-reset', actor.id, event.locale)
+      sendSecurityNotice(context, 'password-reset', actor.id, { requestLocale: event.locale })
+      return
+    case 'email_change_requested':
+      // Neither address: the log says that it happened, and the pending request holds the rest.
+      logActivity(context, {
+        action: 'update', entityType: 'user', entityId: actor.id, actor,
+        details: { op: 'email-change-requested', ...requestOrigin(context) },
+      })
+      sendSecurityNotice(context, 'email-change-requested', actor.id, { to: actor.email })
+      return
+    case 'email_changed':
+      logActivity(context, {
+        action: 'update', entityType: 'user', entityId: actor.id, actor,
+        details: { op: 'email-changed', sessionsRevoked: true, ...requestOrigin(context) },
+      })
+      sendSecurityNotice(context, 'email-changed', actor.id, { to: actor.email })
       return
     case 'mfa_enabled':
       logActivity(context, {

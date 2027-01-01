@@ -158,7 +158,7 @@ Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minute
 
 These routes need a Dashboard access token, which identifies its session. OAuth tokens get `403 session-required` where a session is needed. The other account routes are in the [Account and settings API](/reference/account-api).
 
-`POST /api/settings/reauth` opens a confirmation window of 5 minutes on the current session. The window is not extended by use, ends at sign-out and survives a token refresh. Confirming a two-factor enrolment, changing the password and changing the email accept it. Disabling two-factor does not.
+`POST /api/settings/reauth` opens a confirmation window of 5 minutes on the current session. The window is not extended by use, ends at sign-out and survives a token refresh. Confirming a two-factor enrolment, changing the password and requesting a new email accept it. Disabling two-factor does not.
 
 A failed re-authentication answers `403`, `429` or `503`, never `401`. Bodies are `{ type, title, status, detail }`:
 

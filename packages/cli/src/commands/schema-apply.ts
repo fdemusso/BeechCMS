@@ -8,7 +8,7 @@ import type { ManifestSeed } from '@beechcms/core/schema'
 import { CliError, exitWithError } from '../lib/d1-context.js'
 import type { ControlPlane, McpPlan } from '../lib/control-plane.js'
 import { openManifestPlan } from '../lib/manifest-plan.js'
-import { renderPlan } from './schema-plan.js'
+import { hasWork, renderPlan } from './schema-plan.js'
 
 export interface SchemaApplyOptions {
   manifest?: string
@@ -46,7 +46,7 @@ export async function schemaApply(args: SchemaApplyOptions = {}): Promise<void> 
       )
     }
 
-    const pending = ordered.filter(seed => previews.get(seed.slug)?.definitionChanged === true)
+    const pending = ordered.filter(seed => hasWork(previews.get(seed.slug)!))
     if (pending.length === 0) {
       console.log(pc.green('\n  ✓ Nothing to apply — the deployed schema already matches the manifest.\n'))
       return

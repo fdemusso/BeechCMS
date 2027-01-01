@@ -27,6 +27,7 @@ export type RateLimiterName =
   | 'mfaVerifyAccount'
   | 'reauth'
   | 'reauthAccount'
+  | 'emailChangeAccount'
 
 export interface IRateLimiterRegistry {
   getLimiter(name: RateLimiterName): IRateLimiter
@@ -64,6 +65,7 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     mfaVerifyAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 1 / 60 }), // Per user id: 5, 1 token/60s (loginAccount: 5, 1/10s)
     reauth: new TokenBucketRateLimiter({ capacity: 10, refillRatePerSecond: 0.2 }), // Password re-check, IP burst: 10, 1 token/5s (as login)
     reauthAccount: new TokenBucketRateLimiter({ capacity: 5, refillRatePerSecond: 0.1 }), // Password re-check, per user id: 5, 1 token/10s (as loginAccount)
+    emailChangeAccount: new TokenBucketRateLimiter({ capacity: 3, refillRatePerSecond: 0.02 }), // Confirmation emails, per user id: 3, 1 token/50s (as forgotPasswordAccount)
   }
 
   const wrapWithBinding = (
@@ -98,6 +100,7 @@ export function buildDefaultRegistry(env?: Env): IRateLimiterRegistry {
     mfaVerifyAccount: localLimiters.mfaVerifyAccount,
     reauth: localLimiters.reauth,
     reauthAccount: localLimiters.reauthAccount,
+    emailChangeAccount: localLimiters.emailChangeAccount,
   }
 
   return {

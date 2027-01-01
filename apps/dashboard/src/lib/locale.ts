@@ -58,6 +58,11 @@ export function formatDay(date: Date): string {
   return date.toLocaleDateString(uiLocale(), { year: "numeric", month: "short", day: "numeric" })
 }
 
+/** "18:30" or "6:30 PM" in the chosen language. */
+export function formatTime(date: Date): string {
+  return date.toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" })
+}
+
 const BUCKET_LABEL = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
 
 /** A chart bucket as the server names it ("2026-06-04", "2026-06") written for reading; anything else unchanged. */

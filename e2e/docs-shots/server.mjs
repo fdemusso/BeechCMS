@@ -31,6 +31,10 @@ const VARS = {
   CORS_ORIGINS: DASHBOARD,
   APP_URL: DASHBOARD,
   MEDIA_BASE_URL: DASHBOARD,
+  // A site that can send email, so no page shows the notice for one that cannot. Nothing listens on the port.
+  EMAIL_PROVIDER: 'smtp',
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: '1',
 }
 
 async function waitFor(url) {

@@ -148,6 +148,7 @@ Each limiter is a token bucket. The bucket lives in the memory of one Worker iso
 | `mfaVerifyAccount` | 5 | 1/60 | |
 | `reauth` | 10 | 0.2 | |
 | `reauthAccount` | 5 | 0.1 | |
+| `emailChangeAccount` | 3 | 0.02 | |
 
 If a binding call fails, the public API limiters let the request through and the others refuse it. `DISABLE_RATE_LIMITS` turns limiting off only when `ENV=development`.
 
@@ -155,7 +156,7 @@ The Public API limits per client IP, Seed and limiter. It sends `X-RateLimit-Lim
 
 ## Password attempt window
 
-An account has 10 password attempts per 15 minutes, counted in D1 under a SHA-256 hash of the normalized email address. Login and password confirmations (re-authentication, turning off two-factor authentication, changing the password or the email) share the count. The next attempt answers `429` with `Retry-After`, even with the right password. A successful attempt or a completed password reset clears the count.
+An account has 10 password attempts per 15 minutes, counted in D1 under a SHA-256 hash of the normalized email address. Login and password confirmations (re-authentication, turning off two-factor authentication, changing the password or requesting a new email) share the count. The next attempt answers `429` with `Retry-After`, even with the right password. A successful attempt or a completed password reset clears the count.
 
 A cron run deletes elapsed rows.
 

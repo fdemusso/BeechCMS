@@ -180,7 +180,8 @@
       "stat": {
         "total": {
           "title": "Total Contents",
-          "description": "All collections"
+          "description": "All collections",
+          "month": "+{{count}} in the last 30 days"
         },
         "visitors": {
           "title": "Unique Visitors",
@@ -195,6 +196,11 @@
         },
         "formula": {
           "defaultLabel": "Statistic"
+        },
+        "comparison": {
+          "week": "vs prior week",
+          "month": "vs prior month",
+          "year": "vs prior year"
         }
       },
       "chart": {
@@ -202,7 +208,9 @@
           "title": "No data yet",
           "description": "There isn't enough data to plot this chart"
         },
-        "more": "+{{count}} more"
+        "more": "+{{count}} more",
+        "total": "Total",
+        "other": "Other"
       },
       "dateFilter": {
         "label": "Date range",
@@ -311,6 +319,9 @@
         },
         "pieChart": {
           "label": "Pie Chart"
+        },
+        "percentageBar": {
+          "label": "Percentage Bar"
         },
         "dataTable": {
           "label": "Data Table"
@@ -468,11 +479,19 @@
         "denominator": "Denominator column",
         "statKey": "Statistic",
         "showTrend": "Show trend",
+        "trendStyle": "Trend style",
+        "lowerIsBetter": "Lower is better",
+        "prefix": "Prefix",
+        "suffix": "Suffix",
+        "target": "Target",
+        "icon": "Icon",
+        "noIcon": "No icon",
         "group": {
           "column": "Group by column"
         },
         "color": "Color",
         "donut": "Donut style",
+        "half": "Half circle",
         "limit": "Limit",
         "systemColumns": {
           "id": "ID"
@@ -526,7 +545,10 @@
           "asc": "Ascending",
           "desc": "Descending",
           "true": "True",
-          "false": "False"
+          "false": "False",
+          "line": "Line",
+          "bars": "Bars",
+          "changeOnly": "Change only"
         }
       },
       "warnPageLimit": "A dashboard can have at most 8 pages.",
@@ -697,6 +719,7 @@
     },
     "sections": {
       "profile": "Profile",
+      "email": "Email",
       "password": "Password",
       "sessions": "Active sessions",
       "activity": "Recent activity",
@@ -706,6 +729,7 @@
       "regional": "Regional defaults",
       "contentLanguages": "Content languages",
       "trash": "Trash",
+      "activityLog": "Activity log",
       "users": "Users",
       "invitations": "Invitations",
       "roles": "Roles",
@@ -783,7 +807,7 @@
       "info": {
         "title": "Profile information"
       },
-      "infoDesc": "Update your name, email and profile photo.",
+      "infoDesc": "Update your name and profile photo.",
       "photo": {
         "label": "Photo"
       },
@@ -800,10 +824,6 @@
       "surname": {
         "label": "Last name",
         "placeholder": "Your last name"
-      },
-      "email": {
-        "label": "Email",
-        "placeholder": "email@example.com"
       },
       "saveChanges": "Save changes",
       "password": {
@@ -822,7 +842,6 @@
       },
       "passwordMismatch": "New passwords do not match",
       "passwordSame": "The new password must be different from the current one.",
-      "emailConfirmDesc": "Enter your password to change the email you sign in with.",
       "mfaDialogTitle": "Two-factor authentication",
       "mfaDialogDesc": "Enter the current code from your authenticator app to change your password.",
       "avatar": {
@@ -873,7 +892,20 @@
         "label": "Retention (days)",
         "hint": "0 = never erase automatically."
       },
-      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}."
+      "trashRetentionInvalid": "Retention must be a whole number between 0 and {{max}}.",
+      "activity": {
+        "title": "Activity log"
+      },
+      "activityDesc": "How long entries of the activity log are kept. Older ones are erased permanently.",
+      "activityRetention": {
+        "label": "Activity (days)",
+        "hint": "Work on content, media and settings. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "securityRetention": {
+        "label": "Security events (days)",
+        "hint": "Sign-ins, accounts and permissions, including IP address and location. 0 = keep forever, otherwise at least {{min}}."
+      },
+      "activityRetentionInvalid": "Retention must be 0 or a whole number between {{min}} and {{max}}."
     },
     "contentLanguages": {
       "title": "Content languages",
@@ -988,7 +1020,10 @@
         "folder_create": "Folder created",
         "folder_update": "Folder changed",
         "folder_delete": "Folder deleted",
-        "login": "Sign-in"
+        "login": "Sign-in",
+        "email-change-requested": "Email change requested",
+        "email-changed": "Email changed",
+        "email-change-cancelled": "Email change cancelled"
       },
       "reasons": {
         "wrong-password": "Wrong password",
@@ -1122,6 +1157,43 @@
       "rows100": "100 rows",
       "langChanged": "Language changed to {{language}}",
       "langSaveFailed": "Could not save the language for your emails. Choose it again."
+    },
+    "emailChange": {
+      "title": "Change email",
+      "desc": "The new email counts only after you confirm it from the link we send there.",
+      "current": "Current email",
+      "new": "New email",
+      "placeholder": "email@example.com",
+      "submit": "Send confirmation link",
+      "confirmDesc": "Enter your password to change the email you sign in with.",
+      "sent": "Confirmation link sent",
+      "pending": {
+        "title": "Waiting for confirmation",
+        "desc": "Open the link sent to {{email}} by {{time}}. Until then, you sign in with your current email.",
+        "notArrived": "If it does not arrive, check the address and the spam folder, then send it again.",
+        "cancel": "Cancel request",
+        "cancelled": "Request cancelled"
+      },
+      "off": {
+        "title": "The email cannot be changed on this site",
+        "desc": "This site cannot send email, so a new address cannot be confirmed."
+      },
+      "errors": {
+        "unchanged": "This is already your email.",
+        "invalidAddress": "This email is not valid.",
+        "generic": "The email could not be changed. Try again.",
+        "notConfigured": "This site cannot send email, so the email cannot be changed.",
+        "invalidLink": "This link is not valid, has expired or has already been used."
+      },
+      "confirm": {
+        "title": "Confirm your new email",
+        "desc": "From now on you will sign in with the new email. Your other sessions will be signed out.",
+        "submit": "Confirm email",
+        "doneTitle": "Email changed",
+        "doneDesc": "You now sign in with {{email}}. Your other sessions were signed out.",
+        "invalidTitle": "Invalid link",
+        "invalidDesc": "The link has expired, has already been used or belongs to another account. Request a new one from your account settings."
+      }
     }
   },
   "content": {

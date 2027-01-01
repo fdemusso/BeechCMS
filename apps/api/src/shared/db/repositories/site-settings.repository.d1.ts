@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { DEFAULT_TRASH_RETENTION_DAYS, isValidRetentionDays } from '@beechcms/core'
+import { DEFAULT_TRASH_RETENTION_DAYS, isValidActivityRetentionDays, isValidRetentionDays } from '@beechcms/core'
 import type { ISiteSettingsRepository, SiteSettings } from '@beechcms/core'
 
 const DEFAULTS: SiteSettings = {
@@ -17,6 +17,8 @@ const DEFAULTS: SiteSettings = {
   locales: null,
   defaultLocale: null,
   trashRetentionDays: DEFAULT_TRASH_RETENTION_DAYS,
+  activityRetentionDays: 0,
+  securityActivityRetentionDays: 0,
 }
 
 /** A malformed stored value reads as "never configured"; a stored '0' (never purge) is kept. */
@@ -24,6 +26,12 @@ function parseTrashRetentionDays(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === '') return DEFAULTS.trashRetentionDays
   const parsed = Number(raw)
   return isValidRetentionDays(parsed) ? parsed : DEFAULTS.trashRetentionDays
+}
+
+/** A missing or malformed stored value keeps the log forever: nothing is deleted on a guess. */
+function parseActivityRetentionDays(raw: string | undefined): number {
+  const parsed = Number(raw)
+  return isValidActivityRetentionDays(parsed) ? parsed : 0
 }
 
 /** A malformed stored array reads as "never configured" — resolveLocaleConfig then falls back safely. */
@@ -58,6 +66,8 @@ export class D1SiteSettingsRepository implements ISiteSettingsRepository {
       locales: parseLocales(map.get('locales')),
       defaultLocale: map.get('defaultLocale') || null,
       trashRetentionDays: parseTrashRetentionDays(map.get('trashRetentionDays')),
+      activityRetentionDays: parseActivityRetentionDays(map.get('activityRetentionDays')),
+      securityActivityRetentionDays: parseActivityRetentionDays(map.get('securityActivityRetentionDays')),
     }
   }
 

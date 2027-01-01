@@ -66,6 +66,7 @@ const STATIC_CORE_REQUIREMENTS: ReadonlyMap<string, WidgetRequirement> = new Map
   ['core/bar-chart', SEED_READ],
   ['core/area-chart', SEED_READ],
   ['core/pie-chart', SEED_READ],
+  ['core/percentage-bar', SEED_READ],
   ['core/data-table', SEED_READ],
   ['core/recent-content', SEED_READ],
   ['core/pending-drafts', SEED_READ],

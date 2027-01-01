@@ -42,6 +42,7 @@ const DEFAULT_LIST_LIMIT = 25
 const MAXIMUM_LIST_LIMIT = 100
 const DEFAULT_DISTRIBUTION_LIMIT = 8
 const MAXIMUM_DISTRIBUTION_LIMIT = 24
+const COUNT_FORMULA: AggregateFormula = { op: 'count' }
 
 function parseFormula(raw: string | undefined): AggregateFormula | null {
   if (!raw) return null
@@ -56,6 +57,21 @@ function parseFormula(raw: string | undefined): AggregateFormula | null {
   } catch {
     return null
   }
+}
+
+/** The timeseries route also takes a plain word, with the column in its own parameter. */
+function parseTimeseriesFormula(
+  raw: string,
+  valueColumn: string | undefined,
+): { ok: true; formula: AggregateFormula } | { ok: false; detail: string } {
+  if (raw.startsWith('{')) {
+    const formula = parseFormula(raw)
+    return formula ? { ok: true, formula } : { ok: false, detail: 'Invalid formula parameter' }
+  }
+  if (raw === 'count') return { ok: true, formula: { op: 'count' } }
+  if (!valueColumn) return { ok: false, detail: 'valueColumn is required when formula is not count' }
+  if (raw === 'sum' || raw === 'avg') return { ok: true, formula: { op: raw, column: valueColumn } }
+  return { ok: false, detail: 'formula must be sum, avg, or count' }
 }
 
 function parseWindow(raw: string | undefined): TimeWindow {
@@ -346,28 +362,20 @@ const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const seed = context.get('getSeed')(seedSlug)
     if (!seed) return context.json(problem(404, 'Not Found', `Seed '${seedSlug}' not found`), 404)
 
-    const valueColumn = context.req.query('valueColumn')
     const groupColumn = context.req.query('groupColumn') ?? 'created_at'
-    const formulaOp = context.req.query('formula') ?? 'count'
     const window = parseWidgetWindow(context.req.query())
-
-    if (!valueColumn && formulaOp !== 'count') {
-      return context.json(problem(400, 'Bad Request', 'valueColumn is required when formula is not count'), 400)
-    }
-
-    let formula: AggregateFormula
-    if (formulaOp === 'count') formula = { op: 'count' }
-    else if (formulaOp === 'sum' && valueColumn) formula = { op: 'sum', column: valueColumn }
-    else if (formulaOp === 'avg' && valueColumn) formula = { op: 'avg', column: valueColumn }
-    else return context.json(problem(400, 'Bad Request', 'formula must be sum, avg, or count'), 400)
+    const parsed = parseTimeseriesFormula(context.req.query('formula') ?? 'count', context.req.query('valueColumn'))
+    if (!parsed.ok) return context.json(problem(400, 'Bad Request', parsed.detail), 400)
 
     try {
       const actor = resolveActor(context)
       assertColumnExposed(seed, groupColumn, actor)
-      if (valueColumn) assertColumnExposed(seed, valueColumn, actor)
+      assertFormulaColumns(seed, parsed.formula, actor)
+      const filtered = await readFilterScope(context, seed, actor)
+      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
       const points = await context
         .get('widgetRepository')
-        .timeseries(seed, formula, window, groupColumn)
+        .timeseries(seed, parsed.formula, window, groupColumn, filtered.scope)
       return context.json({ points }, 200)
     } catch (error) {
       if (isUnsafeColumnError(error)) return context.json(problem(400, 'Bad Request', 'Invalid column reference'), 400)
@@ -387,12 +395,22 @@ const widgetApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const window = parseWidgetWindow(context.req.query())
     const limit = parseBoundedInt(context.req.query('limit'), DEFAULT_DISTRIBUTION_LIMIT, MAXIMUM_DISTRIBUTION_LIMIT)
 
+    const rawFormula = context.req.query('formula')
+    const formula = rawFormula === undefined ? COUNT_FORMULA : parseFormula(rawFormula)
+    if (formula?.op !== 'count' && formula?.op !== 'sum') {
+      return context.json(problem(400, 'Bad Request', 'formula must be the JSON of a count or a sum'), 400)
+    }
+
     try {
-      assertGroupable(seed, column, resolveActor(context))
-      const slices = await context
+      const actor = resolveActor(context)
+      assertGroupable(seed, column, actor)
+      assertFormulaColumns(seed, formula, actor)
+      const filtered = await readFilterScope(context, seed, actor)
+      if (!filtered.ok) return context.json(problem(400, 'Bad Request', filtered.detail), 400)
+      const distribution = await context
         .get('widgetRepository')
-        .distribution(seed, column, window, limit)
-      return context.json({ slices }, 200)
+        .distribution(seed, { column, formula, window, limit, scope: filtered.scope })
+      return context.json(distribution, 200)
     } catch (error) {
       if (isUnsafeColumnError(error)) return context.json(problem(400, 'Bad Request', 'Invalid column reference'), 400)
       console.error('[widget/distribution] DB error:', error)

@@ -7,6 +7,7 @@ import {
   changePasswordRequestSchema,
   updateAvatarRequestSchema,
   updateNotificationPrefsRequestSchema,
+  requestEmailChangeSchema,
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
@@ -93,6 +94,16 @@ describe('updateSettingsRequestSchema', () => {
     expect(result.error?.issues[0].path[0]).toBe('trashRetentionDays')
   })
 
+  it.each(['activityRetentionDays', 'securityActivityRetentionDays'])('accepts 0 and 30 for %s and refuses 29', (field) => {
+    const forever = updateSettingsRequestSchema.safeParse({ [field]: 0 })
+    const shortest = updateSettingsRequestSchema.safeParse({ [field]: 30 })
+    const tooShort = updateSettingsRequestSchema.safeParse({ [field]: 29 })
+
+    expect(forever.data).toEqual({ [field]: 0 })
+    expect(shortest.data).toEqual({ [field]: 30 })
+    expect(tooShort.error?.issues[0].path[0]).toBe(field)
+  })
+
   it('accepts 0 as trashRetentionDays, meaning never purge', () => {
     const result = updateSettingsRequestSchema.safeParse({ trashRetentionDays: 0 })
 
@@ -112,11 +123,19 @@ describe('updateSettingsRequestSchema', () => {
   })
 })
 
-describe('updateProfileRequestSchema', () => {
-  it('normalises the email to trimmed lowercase', () => {
-    const result = updateProfileRequestSchema.safeParse({ email: '  Test@BeechCMS.com ' })
+describe('requestEmailChangeSchema', () => {
+  it('normalises the new email to trimmed lowercase', () => {
+    const result = requestEmailChangeSchema.safeParse({ newEmail: '  Test@BeechCMS.com ' })
 
-    expect(result.data).toEqual({ email: 'test@beechcms.com' })
+    expect(result.data).toEqual({ newEmail: 'test@beechcms.com' })
+  })
+})
+
+describe('updateProfileRequestSchema', () => {
+  it('refuses an email instead of dropping it, next to a valid name', () => {
+    const result = updateProfileRequestSchema.safeParse({ name: 'Ada', email: 'ada@beechcms.com' })
+
+    expect(result.error?.issues[0].path).toEqual(['email'])
   })
 
   it('keeps an empty name, which is a field to update and not an absent one', () => {

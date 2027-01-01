@@ -20,8 +20,11 @@ export type AggregateFormula =
   | { op: 'countWhere'; column: string; value: unknown }
   | { op: 'percentageOf'; numeratorColumn: string; denominatorColumn: string }
 
-/** The aggregates the timeseries route computes. */
+/** The aggregates a chart over time can plot. */
 export type TimeseriesFormula = Extract<AggregateFormula, { op: 'count' | 'sum' | 'avg' }>
+
+/** The aggregates that split into slices: the parts add up to the whole. */
+export type DistributionFormula = Extract<AggregateFormula, { op: 'count' | 'sum' }>
 
 /**
  * Time range applied as a WHERE filter for widget queries.
@@ -107,6 +110,21 @@ export interface DistributionSlice {
   value: number
 }
 
+export interface DistributionOptions {
+  column: string
+  /** What each slice measures. */
+  formula: DistributionFormula
+  window: WidgetWindow
+  limit: number
+  scope?: WidgetFilterScope
+}
+
+export interface DistributionResult {
+  slices: DistributionSlice[]
+  /** The sum over every value of the column, the ones past the limit included. */
+  total: number
+}
+
 /**
  * Read-only data access contract for widget routes.
  *
@@ -157,15 +175,18 @@ export interface IWidgetRepository {
     seed: Seed,
     formula: AggregateFormula,
     window: WidgetWindow,
-    groupColumn: string
+    groupColumn: string,
+    scope?: WidgetFilterScope,
   ): Promise<TimeseriesPoint[]>
 
   /**
-   * Counts entries grouped by the values of `column` within the window,
-   * descending by count, capped at `limit` slices. Implementations must
-   * validate `column` against the seed (UNSAFE_COLUMN on failure) and must
-   * return [] on empty results. Values beyond `limit` are NOT merged into
-   * an 'other' bucket — the client decides how to present truncation.
+   * Measures the entries grouped by the values of `column`, largest first,
+   * capped at `limit` slices. A slice of zero or less is left out of the slices
+   * and of the total. Implementations must validate the columns against the
+   * seed (UNSAFE_COLUMN on failure) and must return no slices and a total of 0
+   * on empty results. Values beyond `limit`
+   * are NOT merged into an 'other' bucket: `total` counts them, and the client
+   * decides how to present the rest.
    */
-  distribution(seed: Seed, column: string, window: WidgetWindow, limit: number): Promise<DistributionSlice[]>
+  distribution(seed: Seed, options: DistributionOptions): Promise<DistributionResult>
 }

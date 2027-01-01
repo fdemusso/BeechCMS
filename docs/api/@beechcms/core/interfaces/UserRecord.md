@@ -36,6 +36,14 @@ boundary — which is what makes revocation instant despite 15-minute access JWT
 
 ***
 
+### language
+
+> **language**: `"en"` \| `"it"` \| `"es"` \| `"de"` \| `"fr"` \| `null`
+
+Dashboard language the user works in, used for their emails. Null until it was recorded once.
+
+***
+
 ### name
 
 > **name**: `string` \| `null`

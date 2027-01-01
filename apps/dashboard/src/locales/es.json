@@ -182,7 +182,8 @@
       "stat": {
         "total": {
           "title": "Contenidos totales",
-          "description": "Todas las colecciones"
+          "description": "Todas las colecciones",
+          "month": "+{{count}} en los últimos 30 días"
         },
         "visitors": {
           "title": "Visitantes únicos",
@@ -197,6 +198,11 @@
         },
         "formula": {
           "defaultLabel": "Estadística"
+        },
+        "comparison": {
+          "week": "vs. semana anterior",
+          "month": "vs. mes anterior",
+          "year": "vs. año anterior"
         }
       },
       "chart": {
@@ -204,7 +210,9 @@
           "title": "Aún no hay datos",
           "description": "No hay datos suficientes para dibujar este gráfico"
         },
-        "more": "+{{count}} más"
+        "more": "+{{count}} más",
+        "total": "Total",
+        "other": "Otros"
       },
       "dateFilter": {
         "label": "Rango de fechas",
@@ -313,6 +321,9 @@
         },
         "pieChart": {
           "label": "Gráfico circular"
+        },
+        "percentageBar": {
+          "label": "Barra de porcentajes"
         },
         "dataTable": {
           "label": "Tabla de datos"
@@ -472,11 +483,19 @@
         "denominator": "Columna del denominador",
         "statKey": "Estadística",
         "showTrend": "Mostrar tendencia",
+        "trendStyle": "Estilo de la tendencia",
+        "lowerIsBetter": "Cuanto más bajo, mejor",
+        "prefix": "Prefijo",
+        "suffix": "Sufijo",
+        "target": "Objetivo",
+        "icon": "Icono",
+        "noIcon": "Sin icono",
         "group": {
           "column": "Agrupar por columna"
         },
         "color": "Color",
         "donut": "Estilo anillo",
+        "half": "Semicírculo",
         "limit": "Límite",
         "systemColumns": {
           "id": "ID"
@@ -530,7 +549,10 @@
           "asc": "Ascendente",
           "desc": "Descendente",
           "true": "Verdadero",
-          "false": "Falso"
+          "false": "Falso",
+          "line": "Línea",
+          "bars": "Barras",
+          "changeOnly": "Solo la variación"
         }
       },
       "warnPageLimit": "Un panel puede tener como máximo 8 páginas.",
@@ -703,6 +725,7 @@
     },
     "sections": {
       "profile": "Perfil",
+      "email": "Correo",
       "password": "Contraseña",
       "sessions": "Sesiones activas",
       "activity": "Actividad reciente",
@@ -712,6 +735,7 @@
       "regional": "Valores regionales",
       "contentLanguages": "Idiomas del contenido",
       "trash": "Papelera",
+      "activityLog": "Registro de actividad",
       "users": "Usuarios",
       "invitations": "Invitaciones",
       "roles": "Roles",
@@ -790,7 +814,7 @@
       "info": {
         "title": "Información del perfil"
       },
-      "infoDesc": "Actualiza tu nombre, correo y foto de perfil.",
+      "infoDesc": "Actualiza tu nombre y tu foto de perfil.",
       "photo": {
         "label": "Foto"
       },
@@ -807,10 +831,6 @@
       "surname": {
         "label": "Apellidos",
         "placeholder": "Tus apellidos"
-      },
-      "email": {
-        "label": "Correo",
-        "placeholder": "correo@ejemplo.com"
       },
       "saveChanges": "Guardar cambios",
       "password": {
@@ -829,7 +849,6 @@
       },
       "passwordMismatch": "Las nuevas contraseñas no coinciden",
       "passwordSame": "La nueva contraseña debe ser distinta de la actual.",
-      "emailConfirmDesc": "Introduce tu contraseña para cambiar el correo con el que inicias sesión.",
       "mfaDialogTitle": "Autenticación de dos factores",
       "mfaDialogDesc": "Introduce el código actual de tu app de autenticación para cambiar la contraseña.",
       "avatar": {
@@ -880,7 +899,20 @@
         "label": "Retención (días)",
         "hint": "0 = no borrar automáticamente."
       },
-      "trashRetentionInvalid": "La retención debe ser un número entero entre 0 y {{max}}."
+      "trashRetentionInvalid": "La retención debe ser un número entero entre 0 y {{max}}.",
+      "activity": {
+        "title": "Registro de actividad"
+      },
+      "activityDesc": "Cuánto tiempo se conservan las entradas del registro de actividad. Las más antiguas se borran definitivamente.",
+      "activityRetention": {
+        "label": "Actividad (días)",
+        "hint": "Trabajo en contenidos, medios y ajustes. 0 = conservar para siempre; si no, al menos {{min}}."
+      },
+      "securityRetention": {
+        "label": "Eventos de seguridad (días)",
+        "hint": "Inicios de sesión, cuentas y permisos, incluidas la dirección IP y la ubicación. 0 = conservar para siempre; si no, al menos {{min}}."
+      },
+      "activityRetentionInvalid": "La conservación debe ser 0 o un número entero entre {{min}} y {{max}}."
     },
     "contentLanguages": {
       "title": "Idiomas del contenido",
@@ -996,7 +1028,10 @@
         "folder_create": "Carpeta creada",
         "folder_update": "Carpeta modificada",
         "folder_delete": "Carpeta eliminada",
-        "login": "Inicio de sesión"
+        "login": "Inicio de sesión",
+        "email-change-requested": "Cambio de correo solicitado",
+        "email-changed": "Correo cambiado",
+        "email-change-cancelled": "Cambio de correo cancelado"
       },
       "reasons": {
         "wrong-password": "Contraseña incorrecta",
@@ -1133,6 +1168,43 @@
       "rows100": "100 filas",
       "langChanged": "Idioma cambiado a {{language}}",
       "langSaveFailed": "No se ha podido guardar el idioma de tus correos. Elígelo de nuevo."
+    },
+    "emailChange": {
+      "title": "Cambiar correo",
+      "desc": "El nuevo correo solo vale después de confirmarlo desde el enlace que enviamos allí.",
+      "current": "Correo actual",
+      "new": "Nuevo correo",
+      "placeholder": "correo@ejemplo.com",
+      "submit": "Enviar enlace de confirmación",
+      "confirmDesc": "Introduce tu contraseña para cambiar el correo con el que inicias sesión.",
+      "sent": "Enlace de confirmación enviado",
+      "pending": {
+        "title": "Pendiente de confirmación",
+        "desc": "Abre el enlace enviado a {{email}} antes de las {{time}}. Hasta entonces, inicias sesión con tu correo actual.",
+        "notArrived": "Si no llega, revisa la dirección y la carpeta de spam, y envíalo de nuevo.",
+        "cancel": "Cancelar solicitud",
+        "cancelled": "Solicitud cancelada"
+      },
+      "off": {
+        "title": "En este sitio no se puede cambiar el correo",
+        "desc": "Este sitio no puede enviar correos, así que una nueva dirección no se puede confirmar."
+      },
+      "errors": {
+        "unchanged": "Este ya es tu correo.",
+        "invalidAddress": "Este correo no es válido.",
+        "generic": "No se ha podido cambiar el correo. Inténtalo de nuevo.",
+        "notConfigured": "Este sitio no puede enviar correos, así que el correo no se puede cambiar.",
+        "invalidLink": "Este enlace no es válido, ha caducado o ya se ha usado."
+      },
+      "confirm": {
+        "title": "Confirma tu nuevo correo",
+        "desc": "A partir de ahora iniciarás sesión con el nuevo correo. Se cerrarán tus otras sesiones.",
+        "submit": "Confirmar correo",
+        "doneTitle": "Correo cambiado",
+        "doneDesc": "Ahora inicias sesión con {{email}}. Se han cerrado tus otras sesiones.",
+        "invalidTitle": "Enlace no válido",
+        "invalidDesc": "El enlace ha caducado, ya se ha usado o pertenece a otra cuenta. Solicita uno nuevo desde los ajustes de tu cuenta."
+      }
     }
   },
   "content": {

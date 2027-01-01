@@ -50,6 +50,8 @@ describe('loadDisplayLocaleConfig', () => {
       locales: ['it', 'en'],
       defaultLocale: 'en',
       trashRetentionDays: 14,
+      activityRetentionDays: 0,
+      securityActivityRetentionDays: 0,
     })
 
     const result = await loadDisplayLocaleConfig({ getAll }, [SEED_LOCALIZED_NON_DISPLAY, SEED_LOCALIZED_DISPLAY])
