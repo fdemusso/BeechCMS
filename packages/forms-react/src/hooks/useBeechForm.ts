@@ -387,7 +387,7 @@ export function useBeechForm<TValues extends Record<string, unknown> = Record<st
           }
         }
         if (branch.type === 'number' && val !== undefined && val !== null && val !== '') {
-          if (isNaN(Number(val))) {
+          if (Number.isNaN(Number(val))) {
             nextErrors[branch.alias] = translations.invalidNumber
           }
         }

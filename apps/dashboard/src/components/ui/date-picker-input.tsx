@@ -69,8 +69,8 @@ function parseExternalDate(externalValue: string | number | null | undefined): D
   // A bare day is that day here too: `new Date` would read midnight UTC, the day before west of Greenwich.
   const day = typeof externalValue === "string" ? CALENDAR_DAY.exec(externalValue) : null
   if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
-  const rawNum = typeof externalValue === "number" ? externalValue : (typeof externalValue === "string" && !isNaN(Number(externalValue)) && externalValue.trim() !== "" ? Number(externalValue) : NaN)
-  const finalVal = !isNaN(rawNum) ? epochToMs(rawNum) : externalValue
+  const rawNum = typeof externalValue === "number" ? externalValue : (typeof externalValue === "string" && !Number.isNaN(Number(externalValue)) && externalValue.trim() !== "" ? Number(externalValue) : Number.NaN)
+  const finalVal = !Number.isNaN(rawNum) ? epochToMs(rawNum) : externalValue
   const d = new Date(finalVal)
   return isValid(d) ? d : undefined
 }
