@@ -35,7 +35,7 @@ describe('buildMigrationSql', () => {
 
     expect(names(db, 'PRAGMA table_info(content_people)')).toContain('email_bidx')
     expect(names(db, 'PRAGMA index_list(content_people)')).toEqual(
-      expect.arrayContaining(['idx_people_email_bidx', 'uq_people:email']),
+      expect.arrayContaining(['idx_people:email_bidx', 'uq_people:email']),
     )
     expect(sql).toContain('-- Rows already stored have no blind index: run POST /api/seeds/people/privacy-repair.')
   })
@@ -44,7 +44,7 @@ describe('buildMigrationSql', () => {
     const { sql, db } = await migrate(seedWith(), seedWith(protectedEmail))
 
     expect(names(db, 'PRAGMA table_info(content_people)')).toEqual(expect.arrayContaining(['email', 'email_bidx']))
-    expect(names(db, 'PRAGMA index_list(content_people)')).toContain('idx_people_email_bidx')
+    expect(names(db, 'PRAGMA index_list(content_people)')).toContain('idx_people:email_bidx')
     expect(sql).not.toContain('privacy-repair')
   })
 })

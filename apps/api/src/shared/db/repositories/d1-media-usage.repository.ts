@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { D1Database } from '@cloudflare/workers-types'
-import { MEDIA_CARRYING_BRANCH_TYPES, parseStoredEntryTemplateValues, resolveClassification } from '@beechcms/core'
+import { isDraftTable, MEDIA_CARRYING_BRANCH_TYPES, parseStoredEntryTemplateValues, resolveClassification } from '@beechcms/core'
 import type {
   Branch,
   IMediaUsageRepository,
@@ -117,7 +117,10 @@ export class D1MediaUsageRepository implements IMediaUsageRepository {
     }
 
     // A seed that stopped allowing drafts may still hold draft rows, so the table is read either way.
-    const draftRows = await this.readRows(`SELECT entry_id, ${columns} FROM content_${seedSlug}_drafts`)
+    // The name may also belong to a seed called `{slug}_drafts`, whose entries are read as its own.
+    const draftTable = `content_${seedSlug}_drafts`
+    const draftColumns = new Set((await this.readRows(`PRAGMA table_info(${draftTable})`)).map(column => String(column.name)))
+    const draftRows = isDraftTable(draftColumns) ? await this.readRows(`SELECT entry_id, ${columns} FROM ${draftTable}`) : []
     for (const row of draftRows) {
       await this.collectRowKeys(row, branches, holdingsOf(String(row.entry_id)).draftKeys)
     }

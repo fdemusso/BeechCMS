@@ -11,7 +11,7 @@ import type { Branch } from "@beechcms/core"
 import { useCreateSeed, useUpdateSeed, useSeedHasEntries } from "./use-seeds"
 import type { SeedRecordDTO } from "../api/seeds.api"
 import { seedToFormData, formDataToSeed } from "../lib/seed-form-mapping"
-import { branchIssue } from "../lib/field-alias"
+import { branchIssue, type AliasContext } from "../lib/field-alias"
 import { slugifyLabel, uniqueSlug } from "../lib/seed-slug"
 import { EMPTY_DANGER_DRAFT, clearDraft, draftKey, readDraft, writeDraft, type DangerDraft, type SeedDraft } from "../lib/seed-draft"
 
@@ -54,23 +54,23 @@ function isStep(value: string): value is SeedFormStep | "danger" {
 }
 
 /** A field is complete with a valid, unreserved, unique alias (and a target when it is a relation). */
-export function areBranchesComplete(branches: readonly Branch[]): boolean {
-  return branches.length > 0 && branches.every((b) => branchIssue(b, branches) === null)
+export function areBranchesComplete(branches: readonly Branch[], context: AliasContext): boolean {
+  return branches.length > 0 && branches.every((b) => branchIssue(b, branches, context) === null)
 }
 
 interface StepCompletionInput {
   label: string
-  slug: string
+  aliasContext: AliasContext
   slugTaken: boolean
   branches: readonly Branch[]
   displayNameAlias: string
 }
 
 /** Which steps are filled in well enough to move on (and, on the last one, to save). */
-function stepCompletion({ label, slug, slugTaken, branches, displayNameAlias }: StepCompletionInput): Record<SeedFormStep, boolean> {
+function stepCompletion({ label, aliasContext, slugTaken, branches, displayNameAlias }: StepCompletionInput): Record<SeedFormStep, boolean> {
   return {
-    general: label.trim() !== "" && SLUG_RE.test(slug) && !slugTaken,
-    fields: areBranchesComplete(branches) && displayNameAlias !== "",
+    general: label.trim() !== "" && SLUG_RE.test(aliasContext.slug) && !slugTaken,
+    fields: areBranchesComplete(branches, aliasContext) && displayNameAlias !== "",
     dashboard: true,
   }
 }
@@ -320,10 +320,12 @@ export function useSeedForm({ editRecord, takenSlugs, onClose, open }: UseSeedFo
   const displayNameAlias = resolveDisplayNameAlias(branches, String(formData.display_name_alias ?? ""))
 
   const slug = String(formData.slug ?? "")
+  const allowDrafts = Boolean(formData.allow_drafts)
+  const aliasContext = React.useMemo<AliasContext>(() => ({ slug, allowDrafts }), [slug, allowDrafts])
   const isBusy = create.isPending || update.isPending
 
   const slugTaken = isCreate && taken.has(slug)
-  const stepComplete = stepCompletion({ label: String(formData.label ?? ""), slug, slugTaken, branches, displayNameAlias })
+  const stepComplete = stepCompletion({ label: String(formData.label ?? ""), aliasContext, slugTaken, branches, displayNameAlias })
   const stepIndex = (SEED_FORM_STEPS as readonly string[]).indexOf(step)
   const isLastStep = stepIndex === SEED_FORM_STEPS.length - 1
   // Create is a guided process: a step opens only when every step before it is complete. A stored seed is
@@ -366,6 +368,7 @@ export function useSeedForm({ editRecord, takenSlugs, onClose, open }: UseSeedFo
     isCreate,
     formData,
     branches,
+    aliasContext,
     displayNameAlias,
     slugTaken,
     tableEmpty,

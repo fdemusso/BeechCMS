@@ -55,6 +55,19 @@ describe('auditRelationStorage', () => {
     expect(findings).toEqual([])
   })
 
+  it('reports no finding for a single relation next to a multiple one called {alias}_drafts', async () => {
+    const seed = seedWith({ id: 'br_01', alias: 'author', label: 'Author', type: 'relation', targetSeed: 'authors' })
+    const executor = fakeExecutor({
+      ...tableStubs('content_posts', ['id', 'author'], [fk('author', 'content_authors', 'SET NULL')]),
+      ...absent('rel_posts_author'),
+      ...tableStubs('rel_posts_author_drafts', ['parent_id', 'target_id']),
+    })
+
+    const findings = await auditRelationStorage(executor, [seed])
+
+    expect(findings).toEqual([])
+  })
+
   it('reports no finding for a multiple relation with a matching junction FK and a drafts junction', async () => {
     const seed = seedWith({ id: 'br_01', alias: 'tags', label: 'Tags', type: 'relation', targetSeed: 'tags', multiple: true }, true)
     const executor = fakeExecutor({

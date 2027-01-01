@@ -81,7 +81,7 @@ describe('planExtendSeed — executed against SQLite', () => {
     expect(db.prepare('SELECT email_bidx FROM content_articles').get()).toEqual({ email_bidx: 'hash' })
     expect(columnsOf(db, 'content_articles')).not.toContain('mail_bidx')
     expect(columnsOf(db, 'content_articles_drafts')).toContain('email_bidx')
-    expect(indexColumns(db, 'idx_articles_email_bidx')).toEqual(['email_bidx'])
+    expect(indexColumns(db, 'idx_articles:email_bidx')).toEqual(['email_bidx'])
   })
 })
 
@@ -93,7 +93,7 @@ describe('planRenameBranch — executed against SQLite', () => {
     for (const statement of planRenameBranch(seed, 'mail', 'email', readSqliteState(db, seed))) db.exec(statement)
 
     expect(columnsOf(db, 'content_articles')).toEqual(expect.arrayContaining(['email', 'email_bidx']))
-    expect(indexColumns(db, 'idx_articles_email_bidx')).toEqual(['email_bidx'])
+    expect(indexColumns(db, 'idx_articles:email_bidx')).toEqual(['email_bidx'])
   })
 
   it('renames a junction table with its indexes and revision triggers', () => {
@@ -103,7 +103,7 @@ describe('planRenameBranch — executed against SQLite', () => {
 
     for (const statement of planRenameBranch(seed, 'tags', 'topics', readSqliteState(db, seed))) db.exec(statement)
 
-    expect(indexColumns(db, 'idx_rel_articles_topics_parent')).toEqual(['parent_id'])
+    expect(indexColumns(db, 'idx_rel_articles_topics:parent')).toEqual(['parent_id'])
     const triggers = db.prepare(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'rel_articles_topics'`).all() as { name: string }[]
     expect(triggers.some(t => t.name.startsWith('rev_rel_articles_topics_'))).toBe(true)
   })

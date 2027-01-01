@@ -8,6 +8,7 @@ import type { Branch, Seed, SeedRecord } from '@beechcms/core'
 import { nextBranchId, validateSeedDefinitions, hasBlindIndex, isSystemSeedSlug, SLUG_RE, SYSTEM_COLUMNS } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { BODY_NOT_JSON_DETAIL, BODY_NOT_OBJECT_DETAIL } from './seeds.schema'
+import { findNameCollisions } from '../../shared/seeds/name-check'
 import type { ZodJsonRefusal } from '../../shared/utils/zod-json'
 import { actorFromContext, validateAndApplySeedDef, type AppContext } from '../../shared/seeds/apply-seed-def'
 
@@ -212,13 +213,14 @@ export async function applyDestructiveSeedDef(context: AppContext, slug: string,
 
   const activeSeeds = await repo.listActive()
   const candidateSet = [...activeSeeds.filter(s => s.slug !== slug), updatedDef]
-  const fatalIssues = validateSeedDefinitions(candidateSet).filter(i => i.fatal && i.slug === slug)
-  if (fatalIssues.length > 0) {
+  const fatalIssues = validateSeedDefinitions(candidateSet).filter(i => i.fatal && i.slug === slug).flatMap(i => i.messages)
+  const messages = fatalIssues.length > 0 ? fatalIssues : await findNameCollisions(repo, updatedDef)
+  if (messages.length > 0) {
     return publicProblem(context, {
       type: 'validation-failed',
       title: 'Validation failed',
       status: 422,
-      detail: fatalIssues.flatMap(i => i.messages).join('; '),
+      detail: messages.join('; '),
     })
   }
 

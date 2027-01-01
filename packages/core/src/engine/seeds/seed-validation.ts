@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { Seed } from '../types.js'
+import type { Branch, Seed } from '../types.js'
 import { isValidRetentionDays, MAX_RETENTION_DAYS } from '../../content/retention.js'
 import { AUTOMATION_RESERVED_WORDS } from '../../automations/automations-grammar-words.js'
-import { isBranchType, isMultiRelation, ON_DELETE_RULES, SYSTEM_COLUMNS } from '../ddl/ddl.js'
+import {
+  blindIndexOwner,
+  ftsTableName,
+  indexableSearchBranches,
+  isBranchType,
+  isMultiRelation,
+  junctionTableName,
+  ON_DELETE_RULES,
+  SYSTEM_COLUMNS,
+} from '../ddl/ddl.js'
+import { findTableCollisions } from '../ddl/name-collisions.js'
 import { SEED_SLUG_RE } from './seed-slug.js'
 import { LOCALIZABLE_BRANCH_TYPES } from '../localization/localization.js'
 import { resolveClassification } from '../privacy/policies.js'
@@ -29,20 +39,47 @@ export const BRANCH_ALIAS_RE = /^[a-z][a-zA-Z0-9_]*$/
 
 /**
  * Reason a branch alias is reserved, or `null` when free to use.
- * Single source for seed validation and the branch rename route.
+ * Single source for seed validation and the branch rename route. Names that are taken only in some seeds are
+ * {@link branchColumnConflict}'s job. SQLite ignores the case of a column name, and so does this check.
  */
 export function reservedBranchAliasReason(alias: string): string | null {
-  if (SYSTEM_COLUMNS.has(alias)) {
+  const column = alias.toLowerCase()
+  if (SYSTEM_COLUMNS.has(column)) {
     return `branch '${alias}' collides with reserved system column. ` +
-      `System columns (id, slug, status, created_at, updated_at) cannot be used as branch aliases.`
+      `System columns (id, slug, status, created_at, updated_at, deleted_at) cannot be used as branch aliases.`
+  }
+  if (column === 'rowid') {
+    return `branch '${alias}' uses reserved alias. SQLite uses this name for the internal number of a row.`
   }
   if (AUTOMATION_RESERVED_WORDS.has(alias)) {
     return `branch '${alias}' uses reserved alias. ` +
       `This word is used by the automation template grammar.`
   }
-  if (SQL_RESERVED_WORDS.has(alias.toLowerCase())) {
+  if (SQL_RESERVED_WORDS.has(column)) {
     return `branch '${alias}' uses SQL reserved keyword. ` +
       `Please pick a different alias to prevent database errors.`
+  }
+  return null
+}
+
+/**
+ * Reason the column of `branch` would collide with one the engine creates for this seed, or `null`. It depends on
+ * the definition: `rank` is free on a number field and taken on a searchable text.
+ */
+export function branchColumnConflict(branch: Branch, seed: Pick<Seed, 'slug' | 'allowDrafts' | 'branches'>): string | null {
+  const encrypted = blindIndexOwner(seed, branch.alias)
+  if (encrypted) {
+    return `branch '${branch.alias}' has the name of the column that holds the blind index of '${encrypted.alias}'. Rename it.`
+  }
+  if (isMultiRelation(branch)) return null
+
+  const column = branch.alias.toLowerCase()
+  const searchable = indexableSearchBranches({ branches: [branch] }).length > 0
+  if (seed.allowDrafts && (column === 'entry_id' || column === 'live_snapshot_at')) {
+    return `branch '${branch.alias}' has the name of a system column of the drafts table. Rename it, or turn drafts off.`
+  }
+  if (searchable && ['entry_id', 'rank', ftsTableName(seed)].includes(column)) {
+    return `branch '${branch.alias}' has a name the search index reserves. Rename it, or turn its search off.`
   }
   return null
 }
@@ -144,25 +181,19 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
 
-  // ── Fatal 3: junction table name collisions / length ─────────────────────
-  {
-    const junctionNames = new Set<string>()
-    for (const seed of seeds) {
-      const messages: string[] = []
-      for (const branch of seed.branches) {
-        if (!isMultiRelation(branch)) continue
-        const name = `rel_${seed.slug}_${branch.alias}`
-        if (name.length > 256) {
-          messages.push(`Junction table name '${name}' exceeds 256 characters (${name.length})`)
-        }
-        if (junctionNames.has(name)) {
-          messages.push(`Junction table name collision: '${name}' already used by another seed/branch`)
-        }
-        junctionNames.add(name)
+  // ── Fatal 3: table name collisions / length ──────────────────────────────
+  for (const seed of seeds) {
+    const messages: string[] = []
+    for (const branch of seed.branches) {
+      if (!isMultiRelation(branch)) continue
+      const name = junctionTableName(seed.slug, branch.alias)
+      if (name.length > 256) {
+        messages.push(`Junction table name '${name}' exceeds 256 characters (${name.length})`)
       }
-      if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
     }
+    if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
+  for (const [slug, messages] of findTableCollisions(seeds)) result.push({ slug, messages, fatal: true })
 
   // ── Fatal 4: dependency cycles ────────────────────────────────────────────
   const hasUnknownTargets = result.some(e => e.fatal)
@@ -213,7 +244,9 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
   for (const seed of seeds) {
     const messages: string[] = []
     for (const branch of seed.branches) {
-      const reason = reservedBranchAliasReason(branch.alias)
+      // An alias that is not a string is reported by Fatal 5.
+      if (typeof branch.alias !== 'string') continue
+      const reason = reservedBranchAliasReason(branch.alias) ?? branchColumnConflict(branch, seed)
       if (reason) messages.push(reason)
     }
     if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
@@ -277,17 +310,18 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
     }
   }
 
-  // ── Warning 8: duplicate branch alias within a seed ───────────────────────
+  // ── Fatal 8: duplicate branch alias within a seed ─────────────────────────
   for (const seed of seeds) {
     const messages: string[] = []
-    const aliasesSeen = new Set<string>()
-    for (const branch of seed.branches) {
-      if (aliasesSeen.has(branch.alias)) {
-        messages.push(`duplicate branch alias "${branch.alias}"`)
-      }
-      aliasesSeen.add(branch.alias)
+    const aliasesSeen = new Map<string, string>()
+    for (const { alias } of seed.branches) {
+      const column = String(alias).toLowerCase()
+      const first = aliasesSeen.get(column)
+      if (first === undefined) aliasesSeen.set(column, alias)
+      else if (first === alias) messages.push(`duplicate branch alias "${alias}"`)
+      else messages.push(`duplicate branch alias "${alias}": SQLite ignores case, so it names the same column as "${first}"`)
     }
-    if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: false })
+    if (messages.length > 0) result.push({ slug: seed.slug, messages, fatal: true })
   }
 
   // ── Fatal 9: displayNameAlias not in branches ───────────────────────────
@@ -348,7 +382,7 @@ export function validateSeedDefinitions(seeds: Seed[]): SeedValidationIssue[] {
         ],
         fatal: true,
       })
-    } else if (SYSTEM_COLUMNS.has(seed.displayNameAlias)) {
+    } else if (SYSTEM_COLUMNS.has(seed.displayNameAlias.toLowerCase())) {
       result.push({
         slug: seed.slug,
         messages: [

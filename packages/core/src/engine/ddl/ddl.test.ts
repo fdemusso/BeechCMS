@@ -35,6 +35,7 @@ const mockSeed: Seed = {
     { id: 'br_cover', alias: 'cover', type: 'file', label: 'Cover' },
   ]
 }
+import { createdState } from './test-support/sqlite-state.js'
 
 describe('DDL', () => {
   describe('DDL Generation', () => {
@@ -77,9 +78,9 @@ describe('DDL', () => {
 
     it('generates indexes for filterable branches', () => {
       const indexes = generateIndexes(mockSeed)
-      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS idx_articles_status ON content_articles(status);')
-      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS idx_articles_title ON content_articles(title);')
-      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS idx_articles_price ON content_articles(price);')
+      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS "idx_articles:status" ON content_articles(status);')
+      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS "idx_articles:title" ON content_articles(title);')
+      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS "idx_articles:price" ON content_articles(price);')
     })
 
     it('does not generate indexes for restricted branches with default filter policy', () => {
@@ -90,7 +91,7 @@ describe('DDL', () => {
         ],
       }
       const indexes = generateIndexes(seed)
-      expect(indexes).not.toContain('CREATE INDEX IF NOT EXISTS idx_articles_pin ON content_articles(pin);')
+      expect(indexes).not.toContain('CREATE INDEX IF NOT EXISTS "idx_articles:pin" ON content_articles(pin);')
     })
 
     it('generates a valid ALTER TABLE statement for a branch', () => {
@@ -175,7 +176,7 @@ describe('DDL', () => {
     })
 
     it('drops vector table when search branches exist', () => {
-      const stmts = generateDropTable(mockSeed)
+      const stmts = generateDropTable(mockSeed, createdState(mockSeed))
       expect(stmts).toContain('DROP TABLE IF EXISTS vector_articles;')
     })
 
@@ -184,7 +185,7 @@ describe('DDL', () => {
         ...mockSeed,
         branches: [{ id: 'br_price', alias: 'price', type: 'number', label: 'Price' }],
       }
-      const stmts = generateDropTable(noSearchSeed)
+      const stmts = generateDropTable(noSearchSeed, createdState(noSearchSeed))
       expect(stmts).toContain('DROP TABLE IF EXISTS vector_articles;')
     })
 
@@ -272,7 +273,7 @@ describe('DDL', () => {
       }
       const indexes = generateIndexes(seedNoFilter)
       expect(indexes).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_articles_author_id ON content_articles(author_id);',
+        'CREATE INDEX IF NOT EXISTS "idx_articles:author_id" ON content_articles(author_id);',
       )
     })
 
@@ -334,8 +335,8 @@ describe('DDL', () => {
     it('generateJunctionIndexes emits parent + target indexes', () => {
       const indexes = generateJunctionIndexes(multiRelSeed, multiRelSeed.branches[1])
       expect(indexes).toHaveLength(2)
-      expect(indexes[0]).toContain('idx_rel_articles_tags_parent ON rel_articles_tags(parent_id)')
-      expect(indexes[1]).toContain('idx_rel_articles_tags_target ON rel_articles_tags(target_id)')
+      expect(indexes[0]).toContain('idx_rel_articles_tags:parent" ON rel_articles_tags(parent_id)')
+      expect(indexes[1]).toContain('idx_rel_articles_tags:target" ON rel_articles_tags(target_id)')
     })
 
     it('generateCreateTable does NOT include a column for multi-relation branches', () => {
@@ -472,9 +473,9 @@ describe('DDL', () => {
     it('generateIndexes always emits the deleted_at index and the partial unique slug index', () => {
       const indexes = generateIndexes(mockSeed)
 
-      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS idx_articles_deleted_at ON content_articles(deleted_at);')
+      expect(indexes).toContain('CREATE INDEX IF NOT EXISTS "idx_articles:deleted_at" ON content_articles(deleted_at);')
       expect(indexes).toContain(
-        'CREATE UNIQUE INDEX IF NOT EXISTS idx_articles_slug_active ON content_articles(slug) WHERE deleted_at IS NULL;'
+        'CREATE UNIQUE INDEX IF NOT EXISTS "uq_articles:slug" ON content_articles(slug) WHERE deleted_at IS NULL;'
       )
     })
 
@@ -489,8 +490,8 @@ describe('DDL', () => {
 
       expect(stmts).toEqual([
         'ALTER TABLE content_articles ADD COLUMN deleted_at INTEGER;',
-        'CREATE INDEX IF NOT EXISTS idx_articles_deleted_at ON content_articles(deleted_at);',
-        'CREATE UNIQUE INDEX IF NOT EXISTS idx_articles_slug_active ON content_articles(slug) WHERE deleted_at IS NULL;',
+        'CREATE INDEX IF NOT EXISTS "idx_articles:deleted_at" ON content_articles(deleted_at);',
+        'CREATE UNIQUE INDEX IF NOT EXISTS "uq_articles:slug" ON content_articles(slug) WHERE deleted_at IS NULL;',
       ])
     })
   })

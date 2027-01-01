@@ -47,7 +47,7 @@ describe.each(SEED_TEMPLATE_IDS)("template %s", (id) => {
   })
 
   it("is complete: every field has a valid, unique alias", () => {
-    expect(areBranchesComplete(template.branches)).toBe(true)
+    expect(areBranchesComplete(template.branches, { slug: "posts" })).toBe(true)
   })
 
   it("names its display field among its own fields", () => {

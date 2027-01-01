@@ -223,8 +223,8 @@ describe('seeds slice — schema evolution (real D1)', () => {
       const retype = await admin.patch(`/api/seeds/${slug}/branches/${await branchId(slug, 'cost')}/retype`, { newType: 'text', confirm: `${slug}.cost` })
       const drop = await dropBranch(slug, 'cost')
 
-      expect(renamed).toContain(`idx_${slug}_cost`)
-      expect(renamed).not.toContain(`idx_${slug}_price`)
+      expect(renamed).toContain(`idx_${slug}:cost`)
+      expect(renamed).not.toContain(`idx_${slug}:price`)
       expect(retype.status, await retype.clone().text()).toBe(200)
       expect(drop.status, await drop.clone().text()).toBe(200)
       expect(await columns(`content_${slug}`)).not.toContain('cost')
@@ -252,7 +252,7 @@ describe('seeds slice — schema evolution (real D1)', () => {
 
       for (const alias of ['tags', 'topics']) {
         const table = `rel_${slug}_${alias}`
-        expect(await indexes(table)).toEqual([`idx_${table}_parent`, `idx_${table}_target`])
+        expect(await indexes(table)).toEqual([`idx_${table}:parent`, `idx_${table}:target`])
         expect(await triggers(table)).toEqual([`rev_${table}_delete`, `rev_${table}_insert`, `rev_${table}_update`])
       }
     })
@@ -341,9 +341,9 @@ describe('seeds slice — schema evolution (real D1)', () => {
         branches: [...definition.branches, { id: 'br_90', alias: 'price', label: 'Price', type: 'number' }],
       }))
 
-      const rows = await harness.db.prepare(`PRAGMA index_info(idx_${slug}_price)`).all<{ name: string }>()
+      const rows = await harness.db.prepare(`PRAGMA index_info("idx_${slug}:price")`).all<{ name: string }>()
       expect(rows.results.map(row => row.name)).toEqual(['price'])
-      expect(await indexes(`content_${slug}`)).toContain(`idx_${slug}_cost`)
+      expect(await indexes(`content_${slug}`)).toContain(`idx_${slug}:cost`)
     })
   })
 
@@ -403,7 +403,7 @@ describe('seeds slice — schema evolution (real D1)', () => {
     it('does not stop a field it never got from being renamed, retyped and dropped', async () => {
       const slug = uniqueSlug('draft_missing')
       await createSeed(slug, [title, { alias: 'price', label: 'Price', type: 'number' }], { allowDrafts: true })
-      await harness.db.prepare(`DROP INDEX IF EXISTS idx_${slug}_price`).run()
+      await harness.db.prepare(`DROP INDEX "idx_${slug}:price"`).run()
       await harness.db.prepare(`ALTER TABLE content_${slug}_drafts DROP COLUMN price`).run()
 
       await renameBranch(slug, 'price', 'cost')

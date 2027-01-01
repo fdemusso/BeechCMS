@@ -14,9 +14,19 @@
 - **Edits in the same second** (#1196): every write to an entry raises its `updated_at`, so a second save that holds the old version answers `409` even within the same second. It overwrote the first one.
 - **Unsaved changes in the editor** (#1205): closing an entry editor opened from a relation field or a table widget now asks before it drops your edits.
 - **Concurrent draft saves** (#1206): a save based on an older draft answers `409 draft-save-conflict` instead of overwriting it. `GET` and `PUT .../draft` return the draft's `updated_at`; send it as `If-Match`, or send `If-None-Match: *` when there is no draft yet.
+- **Unique slugs** (#1213): a field called `slug_active`, or a content type `post_slug` next to `post`, no longer stops the database from keeping entry slugs unique. Save the affected content type once to restore the check. If entries already share a slug, the save answers `422` and names the slugs to change.
+- **Deleting a content type or a field** (#1215): purging `p` no longer deletes the entries of a content type `p_drafts`, and dropping the relation `b` no longer deletes the links of `b_drafts`. Dropping a field of `p` leaves the same field of `p_drafts` in place.
+- **Colliding names** (#1215): a slug or an alias that would share a table with another content type is refused with the name to change. This covers drafts, relations and search tables, and content types that are deactivated but not purged.
+- **Aliases the database cannot hold** (#1216): an alias that differs from a system column or another field only in case, `rowid`, and the names used by drafts, search and encrypted fields are refused with a message, also in a rename. The save ended in a database error. See [Names that collide](/build/schema-modeling#names-that-collide).
+- **Media usage** (#1215): the media library no longer fails to load its usage when a content type is called like the drafts table of another one.
+- `beech schema diff` accepts any index on a relation column, whatever its name (#1213).
 
 ### Breaking changes
 
+- Two fields of a content type with the same alias are an error. They were a warning (#1216).
+- A content type that already holds a colliding name keeps working, but the next save answers `422` until you rename or remove one of the two (#1215, #1216).
+- The indexes of a content type are named `idx_{slug}:{column}`, and the one on slugs is `uq_{slug}:slug`. Saving a content type replaces the old ones. Change any SQL of yours that names them (#1213).
+- In `@beechcms/core`, `planFtsRebuild()`, `generateDropFts()` and `generateDropTable()` need the state of the database as second argument, and `SeedPhysicalState` has a new `foreignTables`. `seedTables()` replaces `seedTableNames()`, and `generateStaleIndexDrops()` replaces `generateFreeIndexNames()` and `generateDropCiphertextIndexes()` (#1213, #1215).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
 

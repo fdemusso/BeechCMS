@@ -381,7 +381,7 @@ Computes a dry-run migration plan on the server against the physical D1 table st
     "blockedReasons": [],
     "statements": [
       "CREATE TABLE IF NOT EXISTS content_products (...);",
-      "CREATE INDEX IF NOT EXISTS idx_products_sku ON content_products (sku);"
+      "CREATE INDEX IF NOT EXISTS \"idx_products:sku\" ON content_products(sku);"
     ],
     "definitionChanged": true,
     "changedBranches": [],

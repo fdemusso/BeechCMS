@@ -25,7 +25,7 @@ Only `slug`, `label`, `displayNameAlias` and `branches` are required.
 
 | Field | Type | Required | Default | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| `slug` | `string` | Yes | none | Table name is `content_{slug}`. Must match `^[a-z0-9_]+$`. Immutable after creation (renaming means creating a new seed). |
+| `slug` | `string` | Yes | none | Table name is `content_{slug}`. Must match `^[a-z0-9_]+$`. Immutable after creation (renaming means creating a new seed). Some slugs collide with the tables of another Seed: see [Names that collide](#names-that-collide). |
 | `label` | `string` | Yes | none | Singular UI label (e.g. `"Customer"`). |
 | `labelPlural` | `string` | no | `label` | Plural UI label (e.g. `"Customers"`). |
 | `displayNameAlias` | `string` | Yes | none | Alias of the branch shown as the entry's human-readable name in lists/pickers. Must match `^[a-z][a-zA-Z0-9_]*$`, must not be a system column, must not be a SQL reserved keyword. Should point to an existing branch alias. If it doesn't, validation emits a non-fatal warning (`applicable` stays `true`), but the UI will show blank names until fixed. |
@@ -63,7 +63,7 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | Field | Type | Required | Notes |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Yes | Permanent logical handle, format `^br_[A-Za-z0-9]+$` (e.g. `br_01`, `br_title`). Renaming an alias never breaks FTS triggers, drafts, layouts, or automations, which all key off `id`. When calling `beech_schema_plan`/`apply` you may omit `id` on new branches: the server auto-assigns the next sequential `br_NN` (see `normalizeCandidate`), or preserves the existing stored id if the alias already exists. |
-| `alias` | `string` | Yes | SQL column name and JSON payload key. Must match `^[a-z][a-zA-Z0-9_]*$` (lowercase, alphanumeric + underscore). Cannot collide with a system column (`id`, `slug`, `status`, `created_at`, `updated_at`, `deleted_at`), an automation-grammar reserved word, or a SQL reserved keyword: all three are fatal validation errors. |
+| `alias` | `string` | Yes | SQL column name and JSON payload key. Must match `^[a-z][a-zA-Z0-9_]*$` (lowercase, alphanumeric + underscore). Cannot collide with a system column (`id`, `slug`, `status`, `created_at`, `updated_at`, `deleted_at`), `rowid`, an automation-grammar reserved word, or a SQL reserved keyword. Must be unique in the Seed. Case is ignored in these checks, except for the automation words. Each is a fatal validation error, and so is a [name that collides](#names-that-collide). |
 | `label` | `string` | Yes | UI display label. |
 | `type` | `BranchType` | Yes | One of `text`, `number`, `boolean`, `date`, `file`, `relation`, `tags`, `repeater`, `group`, `richtext`, `json`. See [Branch types](#branch-types). |
 | `hint` | `string` | no | Tooltip help text in the entry form. UI-only. |
@@ -208,6 +208,23 @@ This definition is the body an API or MCP client sends. `companies` and `groups`
   ]
 }
 ```
+
+## Names that collide
+
+The Botanical Engine builds table and column names from slugs and aliases. Validation refuses a name that would give two things the same table or column, and the message says what to change.
+
+| You have | The engine uses | Refused |
+| :--- | :--- | :--- |
+| A Seed `posts` with `allowDrafts: true` | `content_posts_drafts` | A Seed `posts_drafts` |
+| A Seed `posts` with a searchable Branch | `fts_posts` and the tables `fts_posts_data`, `_idx`, `_content`, `_docsize` and `_config` | A Seed `posts_data` with a searchable Branch, and the same for the other suffixes |
+| A multiple relation `tags` on a Seed with drafts | `rel_{slug}_tags_drafts` | A multiple relation `tags_drafts` on the same Seed |
+| A `confidential` or `restricted` Branch `email` with `filter` or `unique` | The column `email_bidx` | A Branch `email_bidx` |
+| `allowDrafts: true` | The columns `entry_id` and `live_snapshot_at` | A Branch with either name |
+| A searchable Branch | The search columns `entry_id`, `rank` and `fts_{slug}` | That Branch, when it has one of these names |
+
+- The slugs `event_log` and `revisions` are always refused: the platform has the tables `content_event_log` and `content_revisions`.
+- A Seed you deleted without purging it keeps its tables, so its names stay taken.
+- A slug such as `posts_drafts` is valid while no other Seed needs that table.
 
 ## What a save changes in D1
 

@@ -94,12 +94,16 @@ export async function diffSeed(seed: Seed, executor: SchemaQueryExecutor): Promi
   const relationBranches = seed.branches.filter(b => b.type === 'relation' && b.targetSeed)
   if (relationBranches.length > 0) {
     const fkByColumn = new Map(live.foreignKeys.map(fk => [fk.column, fk]))
-    const indexNames = new Set(live.indexes.map(i => i.name))
+    // By the column it starts with, not by its name: an index made by an earlier version, or by hand, serves as well.
+    const indexedColumns = new Set<string | null>()
+    for (const { name } of live.indexes) {
+      const [first] = await executor.all<{ name: string | null }>(`PRAGMA index_info("${name.replaceAll('"', '""')}")`)
+      if (first) indexedColumns.add(first.name)
+    }
 
     for (const branch of relationBranches) {
       const expectedFkTable = `content_${branch.targetSeed}`
       const expectedOnDelete = (branch.onDelete ?? 'SET NULL').toUpperCase()
-      const expectedIndexName = `idx_${seed.slug}_${branch.alias}`
 
       const colDiff = columns.find(c => c.name === branch.alias)
       if (!colDiff || colDiff.status === 'missing') continue // already flagged
@@ -115,7 +119,7 @@ export async function diffSeed(seed: Seed, executor: SchemaQueryExecutor): Promi
         colDiff.expectedTarget = branch.targetSeed
       }
 
-      if (!indexNames.has(expectedIndexName)) {
+      if (!indexedColumns.has(branch.alias)) {
         // FK status takes precedence; when it already carries one, the missing index is reported
         // as its own row so neither finding is lost.
         if (colDiff.status === 'ok') colDiff.status = 'index_missing'

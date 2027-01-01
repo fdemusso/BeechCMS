@@ -8,6 +8,7 @@ import type { Seed } from '@beechcms/core'
 import { validateSeedDefinitions, planCreateSeed, planExtendSeed, planFtsRebuild, needsPrivacyRepair, privacyDowngradeMessages } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { findUniqueViolations, uniqueViolationProblem } from './unique-check'
+import { duplicateSlugsProblem, findDuplicateSlugs, findNameCollisions } from './name-check'
 import { readSeedState } from './read-seed-state'
 import { queuePrivacyRepair } from './queue-privacy-repair'
 import type { Env, Variables } from '../../types'
@@ -35,6 +36,7 @@ export function actorFromContext(context: AppContext) {
  * @remarks
  * 1. Checks relational constraints, duplicate aliases, and format validity across all active seeds.
  * 2. Compares definition against what the database holds for the seed (see `readSeedState`).
+ *    Refuses names that a deactivated seed or the database already uses, and slugs that are no longer unique.
  * 3. Plans DDL via `planCreateSeed` (new table) or `planExtendSeed` (additive columns).
  * 4. Applies DDL, definition and registry-version bump in one repository batch.
  * 5. Rebuilds the FTS5 table (destructive) when the searchable branches changed; failure is audit-logged, not fatal.
@@ -67,6 +69,13 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
   const schemaMutator = context.get('schemaMutator')
   const state = await readSeedState(schemaMutator, candidate)
   const existingCols = state.tables.get(`content_${slug}`) ?? null
+
+  const collisions = await findNameCollisions(repo, candidate, state)
+  if (collisions.length > 0) {
+    return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: collisions.join('; ') })
+  }
+  const duplicateSlugs = await findDuplicateSlugs(schemaMutator, candidate, state)
+  if (duplicateSlugs.length > 0) return publicProblem(context, duplicateSlugsProblem(duplicateSlugs))
 
   const previous: Seed | undefined = activeSeeds.find((s: Seed) => s.slug === slug)
   const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, previous)
@@ -108,7 +117,7 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
   let ftsRebuildError: string | undefined
   if (ftsRebuildNeeded) {
     try {
-      const ftsStmts = planFtsRebuild(candidate)
+      const ftsStmts = planFtsRebuild(candidate, state)
       if (ftsStmts.length > 0) await schemaMutator.execDestructive(ftsStmts)
     } catch (err) {
       ftsRebuildError = internalErrorDetail(context.env, err)

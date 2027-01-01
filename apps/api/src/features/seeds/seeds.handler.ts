@@ -16,9 +16,10 @@
 /// <reference types="@cloudflare/workers-types" />
 import { Hono } from 'hono'
 import type { Branch, Seed } from '@beechcms/core'
-import { isSystemSeedSlug, planFtsRebuild } from '@beechcms/core'
+import { findPhysicalCollisions, findTableCollisions, isSystemSeedSlug, planFtsRebuild } from '@beechcms/core'
 import { publicProblem } from '../../public/errors/problem-details'
 import { zodJson } from '../../shared/utils/zod-json'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
 import type { Env, Variables } from '../../types'
 import {
   actorFromContext,
@@ -306,10 +307,17 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const existing = await getActiveSeed(context, slug)
     if (existing instanceof Response) return existing
 
-    const stmts = planFtsRebuild(existing.definition)
-    if (stmts.length > 0) {
-      await context.get('schemaMutator').execDestructive(stmts)
+    const definition = existing.definition
+    const schemaMutator = context.get('schemaMutator')
+    const state = await readSeedState(schemaMutator, definition)
+    // The index cannot be built under a name that holds another type's.
+    const others = (await context.get('seedRepository').listActive()).filter(seed => seed.slug !== slug)
+    const collisions = [...(findTableCollisions([...others, definition]).get(slug) ?? []), ...findPhysicalCollisions(definition, state)]
+    if (collisions.length > 0) {
+      return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: collisions.join('; ') })
     }
+    const stmts = planFtsRebuild(definition, state)
+    if (stmts.length > 0) await schemaMutator.execDestructive(stmts)
 
     const actor = actorFromContext(context)
     void context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: { op: 'fts-rebuild' }, actor })

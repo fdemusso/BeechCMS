@@ -11,7 +11,7 @@ function stateOf(seed: Seed, columns: string[], draftColumns?: string[], ftsColu
   const tables = new Map([[`content_${seed.slug}`, new Set(columns)]])
   if (draftColumns) tables.set(`content_${seed.slug}_drafts`, new Set(draftColumns))
   if (ftsColumns) tables.set(`fts_${seed.slug}`, new Set(ftsColumns))
-  return { tables, indexes: [] }
+  return { tables, indexes: [], foreignTables: new Set() }
 }
 
 const fullSeed: Seed = {
@@ -256,8 +256,8 @@ describe('planExtendSeed', () => {
       const { statements } = planExtendSeed(softDeleteSeed, stateOf(softDeleteSeed, ['title']))
       const alters = statements.filter(s => s.includes('ADD COLUMN deleted_at'))
       expect(alters).toHaveLength(1)
-      expect(statements.some(s => s.includes('idx_posts_deleted_at'))).toBe(true)
-      expect(statements.some(s => s.includes('idx_posts_slug_active'))).toBe(true)
+      expect(statements.some(s => s.includes('idx_posts:deleted_at'))).toBe(true)
+      expect(statements.some(s => s.includes('uq_posts:slug'))).toBe(true)
     })
 
     it('emits no ADD COLUMN deleted_at when the column already exists', () => {

@@ -11,6 +11,7 @@ import {
   type IMediaUsageRepository,
   type ISeedMediaPurgeRepository,
 } from '@beechcms/core'
+import { readSeedTables } from '../../shared/seeds/read-seed-state'
 import { withoutReferencedMedia } from '../../shared/storage/referenced-media'
 import { extractMediaKeysFromData } from '../../shared/utils/media-utils'
 
@@ -59,7 +60,9 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
     const mediaAliases = job.definition.branches
       .filter(branch => MEDIA_CARRYING_BRANCH_TYPES.has(branch.type))
       .map(branch => branch.alias)
-    const physicalColumns = mediaAliases.length ? await repository.getColumns(table) : null
+    // `content_{slug}_drafts` may be the table of another seed: its files are not ours to delete.
+    const { tables } = await readSeedTables(repository, job.definition)
+    const physicalColumns = tables.get(table)
     const columns = mediaAliases.filter(alias => physicalColumns?.has(alias))
 
     if (columns.length > 0) {
@@ -74,7 +77,7 @@ export async function runSeedMediaPurgeStep(id: string, deps: SeedMediaPurgeDepe
       await repository.moveToDrafts(id, token, clock.nowSeconds())
     } else {
       try {
-        await repository.dropAndStartPurge(id, token, generateDropTable(job.definition), clock.nowSeconds())
+        await repository.dropAndStartPurge(id, token, generateDropTable(job.definition, { tables }), clock.nowSeconds())
       } catch (error) {
         // D1 rolls the DROP batch back; restore the seed's prior status while all content and media still exist.
         await repository.abortDrop(id, token, clock.nowSeconds())
