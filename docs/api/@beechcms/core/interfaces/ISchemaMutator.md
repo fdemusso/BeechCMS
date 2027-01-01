@@ -135,6 +135,18 @@ Column names currently on a table, or null if the table does not exist.
 
 ***
 
+### getForeignKeys()
+
+> **getForeignKeys**(): `Promise`&lt;[`PhysicalForeignKey`](PhysicalForeignKey.md)[]&gt;
+
+Foreign keys of every content and junction table.
+
+#### Returns
+
+`Promise`&lt;[`PhysicalForeignKey`](PhysicalForeignKey.md)[]&gt;
+
+***
+
 ### getIndexes()
 
 > **getIndexes**(`table`): `Promise`&lt;`object`[]&gt;

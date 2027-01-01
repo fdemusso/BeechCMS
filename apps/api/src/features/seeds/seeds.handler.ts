@@ -16,7 +16,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import { Hono } from 'hono'
 import type { Branch, Seed } from '@beechcms/core'
-import { findPhysicalCollisions, findTableCollisions, isSystemSeedSlug, planFtsRebuild } from '@beechcms/core'
+import { findPhysicalCollisions, findTableCollisions, isSystemSeedSlug, orphanJunctions, planFtsRebuild } from '@beechcms/core'
 import { publicProblem } from '../../public/errors/problem-details'
 import { zodJson } from '../../shared/utils/zod-json'
 import { readSeedState } from '../../shared/seeds/read-seed-state'
@@ -32,6 +32,7 @@ import {
   validateAndApplySeedDef,
   validateIncomingBranches,
   definedColumns,
+  multiRelationAliases,
 } from './seeds.helpers'
 import { destructiveApp } from './seeds.destructive'
 import { mcpApp } from './seeds.mcp'
@@ -271,7 +272,8 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
    *
    * @remarks
    * Compares physical SQLite table columns (`content_<slug>`) against the columns the definition accounts for
-   * (system columns, branch aliases, and the `<alias>_bidx` blind index of encrypted branches).
+   * (system columns, branch aliases, and the `<alias>_bidx` blind index of encrypted branches). A junction table
+   * whose multi-relation is no longer defined is listed under the field's alias.
    *
    * @route GET /api/seeds/:slug/orphans
    * @param slug - Seed slug identifier.
@@ -287,7 +289,9 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     if (!dbCols) return context.json({ orphans: [] as string[] }, 200)
 
     const known = definedColumns(existing.definition)
-    const orphans = [...dbCols].filter((col: string) => !known.has(col))
+    const columns = [...dbCols].filter((col: string) => !known.has(col))
+    const junctions = orphanJunctions(slug, multiRelationAliases(existing.definition), await schemaMutator.getForeignKeys())
+    const orphans = [...new Set([...columns, ...junctions.keys()])]
     return context.json({ orphans }, 200)
   })
 
