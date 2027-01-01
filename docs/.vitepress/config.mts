@@ -34,6 +34,10 @@ export default defineConfig({
       }
     }
   },
+  // Cloudflare rewrites every address in an HTML page to "[email protected]", code samples included. These comments turn
+  // that off for the whole body. They sit outside #app, so Vue does not see them.
+  transformHtml: (html) =>
+    html.replace('<body>', '<body><!--email_off-->').replace(/<\/body>(?![^]*<\/body>)/, '<!--/email_off--></body>'),
   markdown: {
     config: (md) => {
       // Templates such as `{{today}}` in inline code are text to show, not Vue expressions.
