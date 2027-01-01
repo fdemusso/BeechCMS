@@ -140,7 +140,8 @@ describe('diffSeed', () => {
       'PRAGMA foreign_key_list(content_posts)': [
         { id: 0, seq: 0, table: 'content_authors', from: 'author_id', to: 'id', on_update: 'no action', on_delete: 'set null' },
       ],
-      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts_author_id', unique: 0 }],
+      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts:author_id', unique: 0 }],
+      'PRAGMA index_info("idx_posts:author_id")': [{ seqno: 0, cid: 1, name: 'author_id' }],
     })
 
     const diff = await diffSeed(seed, executor)
