@@ -137,8 +137,8 @@ function CardBody({ title, value, isLoading, change, caption, progress, target }
  * from the top of the card, so the numbers of a row line up whatever each card shows under them.
  */
 export function NumberCard(props: NumberCardProps) {
-  const { title, value, isLoading, icon: Icon, trend = [], trendStyle = "line" } = props
-  const hasTrend = !isLoading && value !== null && trend.length > 1
+  const { title, value, isLoading, icon: Icon, trend, trendStyle = "line" } = props
+  const hasTrend = !isLoading && value !== null && trend !== undefined && trend.length > 1
   const Sparkline = trendStyle === "bar" ? SparklineBars : SparklineLine
 
   return (
