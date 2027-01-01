@@ -68,6 +68,18 @@ describe("selectDraftRows", () => {
     expect(titles(drafts)).toEqual(["bee", "Cat", "Ant"])
   })
 
+  it.each([
+    [false, ["Yesterday", "Morning", "Evening"]],
+    [true, ["Evening", "Morning", "Yesterday"]],
+  ])("sorts drafts modified on the same day by time, with desc %s", (desc, expected) => {
+    const at = (day: number, hour: number) => ({ updatedAt: Date.UTC(2026, 0, day, hour) / 1000 })
+    const drafts = [draft("Evening", at(15, 20)), draft("Yesterday", at(14, 23)), draft("Morning", at(15, 8))]
+
+    const rows = selectDraftRows(drafts, { ...ALL, sorting: [{ id: "updatedAt", desc }] })
+
+    expect(titles(rows)).toEqual(expected)
+  })
+
   it("sorts an author without a name by email", () => {
     const drafts = [draft("By Zoe", { lastModifiedBy: { name: "Zoe", email: "a@beech.local" } }), draft("By mail", { lastModifiedBy: { name: null, email: "bob@beech.local" } })]
 
