@@ -58,6 +58,8 @@ export class EntryNotFoundError extends RepositoryError {
 export interface EntryReference {
   field: string
   total: number
+  /** How many of `total` are in the Trash, where the lists do not show them. */
+  trashed: number
 }
 
 /**

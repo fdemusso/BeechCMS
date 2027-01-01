@@ -124,6 +124,30 @@ describe('diffSeed', () => {
     })
   })
 
+  it('accepts a SET NULL foreign key on a required relation, which the API protects as RESTRICT', async () => {
+    const seed: Seed = {
+      slug: 'posts',
+      label: 'Post',
+      displayNameAlias: 'title',
+      branches: [
+        { id: 'br_02', alias: 'author_id', label: 'Author', type: 'relation', targetSeed: 'authors', requiredOnCreate: true, onDelete: 'RESTRICT' },
+      ],
+    }
+    const executor = fakeExecutor({
+      'PRAGMA table_info(content_posts)': [
+        { cid: 0, name: 'author_id', type: 'TEXT', notnull: 1, dflt_value: null, pk: 0 },
+      ],
+      'PRAGMA foreign_key_list(content_posts)': [
+        { id: 0, seq: 0, table: 'content_authors', from: 'author_id', to: 'id', on_update: 'no action', on_delete: 'set null' },
+      ],
+      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts_author_id', unique: 0 }],
+    })
+
+    const diff = await diffSeed(seed, executor)
+
+    expect(diff.columns).toContainEqual({ name: 'author_id', status: 'ok' })
+  })
+
   it('flags a relation column that no index covers as index_missing', async () => {
     const seed: Seed = {
       slug: 'posts',

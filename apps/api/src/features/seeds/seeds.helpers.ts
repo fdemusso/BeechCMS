@@ -5,7 +5,7 @@
 /// <reference types="@cloudflare/workers-types" />
 import type { z } from 'zod'
 import type { Branch, Seed, SeedRecord } from '@beechcms/core'
-import { nextBranchId, validateSeedDefinitions, hasBlindIndex, isSystemSeedSlug, SLUG_RE, SYSTEM_COLUMNS } from '@beechcms/core'
+import { effectiveDeleteRule, nextBranchId, satisfiesDeleteRule, validateSeedDefinitions, hasBlindIndex, isSystemSeedSlug, SLUG_RE, SYSTEM_COLUMNS } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { BODY_NOT_JSON_DETAIL, BODY_NOT_OBJECT_DETAIL } from './seeds.schema'
 import { findNameCollisions } from '../../shared/seeds/name-check'
@@ -277,10 +277,12 @@ export function relationChangeReasons(stored: Branch, incoming: Branch): string[
   if (stored.targetSeed !== incoming.targetSeed) {
     reasons.push(`branch '${stored.id}' (${stored.alias}) relation target change requires a data migration`)
   }
-  const storedOnDelete = stored.onDelete ?? (stored.multiple === true ? 'CASCADE' : 'SET NULL')
-  const incomingOnDelete = incoming.onDelete ?? (incoming.multiple === true ? 'CASCADE' : 'SET NULL')
-  if (storedOnDelete !== incomingOnDelete) {
-    reasons.push(`branch '${stored.id}' (${stored.alias}) relation delete behavior change requires a data migration`)
+  // The existing foreign key carries the stored rule: the change is free only when that key still serves
+  // the incoming one, as when an optional relation becomes required.
+  const storedRule = effectiveDeleteRule(stored)
+  if (!satisfiesDeleteRule(incoming, storedRule)) {
+    const keep = incoming.onDelete ? '' : `; declare onDelete '${storedRule}' to keep the current behavior`
+    reasons.push(`branch '${stored.id}' (${stored.alias}) relation delete behavior change requires a data migration${keep}`)
   }
   return reasons
 }

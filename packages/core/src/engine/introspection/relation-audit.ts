@@ -15,6 +15,7 @@
 
 import type { Branch, Seed } from '../types.js'
 import { isDraftJunction, junctionTableName } from '../ddl/ddl.js'
+import { effectiveDeleteRule, satisfiesDeleteRule } from '../relations/delete-rule.js'
 import {
   assertSafeIdentifier,
   introspectTable,
@@ -52,11 +53,6 @@ interface CountRow extends Record<string, unknown> {
   n: number
 }
 
-/** Default `ON DELETE` rule, per storage shape (mirrors `engine/ddl`). */
-function effectiveOnDelete(branch: Branch): string {
-  return (branch.onDelete ?? (branch.multiple === true ? 'CASCADE' : 'SET NULL')).toUpperCase()
-}
-
 async function countRows(executor: SchemaQueryExecutor, sql: string): Promise<number> {
   const rows = await executor.all<CountRow>(sql)
   return Number(rows[0]?.n ?? 0)
@@ -70,7 +66,7 @@ function fkFindings(
   location: string,
 ): RelationStorageFinding[] {
   const expectedTarget = `content_${branch.targetSeed}`
-  const expectedRule = effectiveOnDelete(branch)
+  const expectedRule = effectiveDeleteRule(branch)
   const base = { seed: seed.slug, alias: branch.alias, strandedRows: 0 }
   const expected = `${location} -> ${expectedTarget}(id) ON DELETE ${expectedRule}`
 
@@ -80,7 +76,7 @@ function fkFindings(
   const actual = `${location} -> ${fk.targetTable}(${fk.targetColumn}) ON DELETE ${fk.onDelete}`
   const findings: RelationStorageFinding[] = []
   if (fk.targetTable !== expectedTarget) findings.push({ ...base, issue: 'fk_target_mismatch', expected, actual })
-  if (fk.onDelete !== expectedRule) findings.push({ ...base, issue: 'fk_on_delete_mismatch', expected, actual })
+  if (!satisfiesDeleteRule(branch, fk.onDelete)) findings.push({ ...base, issue: 'fk_on_delete_mismatch', expected, actual })
   return findings
 }
 

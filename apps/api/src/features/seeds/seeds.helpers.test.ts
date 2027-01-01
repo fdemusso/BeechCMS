@@ -51,6 +51,30 @@ describe('relationChangeReasons', () => {
     expect(reasons).toEqual([])
   })
 
+  const customer = { id: 'br_02', alias: 'customer', label: 'Customer', type: 'relation', targetSeed: 'customers' } as const
+
+  it.each([
+    { name: 'an optional relation becoming required', stored: {}, incoming: { requiredOnCreate: true } },
+    { name: 'an optional SET NULL becoming a required RESTRICT', stored: { onDelete: 'SET NULL' as const }, incoming: { requiredOnCreate: true, onDelete: 'RESTRICT' as const } },
+    { name: 'a required relation spelling out its RESTRICT', stored: { requiredOnCreate: true }, incoming: { requiredOnCreate: true, onDelete: 'RESTRICT' as const } },
+    { name: 'a required relation becoming an optional RESTRICT', stored: { requiredOnCreate: true }, incoming: { onDelete: 'RESTRICT' as const } },
+  ])('accepts $name', ({ stored, incoming }) => {
+    const reasons = relationChangeReasons({ ...customer, ...stored }, { ...customer, ...incoming })
+
+    expect(reasons).toEqual([])
+  })
+
+  it.each([
+    // The foreign key was created as RESTRICT: the definition would promise a SET NULL the database refuses.
+    { name: 'a required relation becoming optional with no rule', stored: { requiredOnCreate: true }, incoming: {} },
+    { name: 'a required relation moving to CASCADE', stored: { requiredOnCreate: true }, incoming: { requiredOnCreate: true, onDelete: 'CASCADE' as const } },
+    { name: 'an optional relation moving to RESTRICT', stored: {}, incoming: { onDelete: 'RESTRICT' as const } },
+  ])('rejects $name', ({ stored, incoming }) => {
+    const reasons = relationChangeReasons({ ...customer, ...stored }, { ...customer, ...incoming })
+
+    expect(reasons).toEqual([expect.stringContaining('br_02')])
+  })
+
   it('accepts explicit false for an implicit single relation', () => {
     const posts = CANONICAL_SEEDS.find(seed => seed.slug === 'posts')
     const stored = posts?.branches.find(branch => branch.alias === 'author_id')

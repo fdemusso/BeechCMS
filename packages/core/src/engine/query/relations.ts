@@ -9,6 +9,7 @@
  * Build this once at app factory time and cache it for the process lifetime.
  */
 import type { Seed } from '../types.js'
+import { effectiveDeleteRule } from '../relations/delete-rule.js'
 
 export interface BackrefSource {
   /** Slug of the seed that owns the relation branch */
@@ -19,7 +20,7 @@ export interface BackrefSource {
   branchLabel: string
   /** 'single' for direct FK, 'multi' for many-to-many join table */
   relationship: 'single' | 'multi'
-  /** True when branch.onDelete === 'RESTRICT' — used to disable Delete button */
+  /** True when the delete rule in force is RESTRICT: the target cannot be deleted while referenced */
   restricts: boolean
 }
 
@@ -45,6 +46,8 @@ export interface IBackrefRepository {
     limit: number,
     offset: number,
   ): Promise<QueryGroupResult>
+  /** Active entries of `source` that point at `targetId`, other than that entry itself. */
+  countActiveReferences(source: BackrefSource, sourceSeed: Seed, targetId: string): Promise<number>
 }
 
 /** Map: targetSlug → every source that points to it */
@@ -67,7 +70,7 @@ export function buildBackrefMap(seeds: Seed[]): BackrefMap {
         branchAlias: branch.alias,
         branchLabel: branch.label,
         relationship: branch.multiple === true ? 'multi' : 'single',
-        restricts: branch.onDelete === 'RESTRICT',
+        restricts: effectiveDeleteRule(branch) === 'RESTRICT',
       })
       map.set(branch.targetSeed, existing)
     }
