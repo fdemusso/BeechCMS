@@ -18,7 +18,8 @@ import { toast } from "sonner"
 import type { Seed } from "@beechcms/core"
 import { CANONICAL_SEEDS } from "@beechcms/testing"
 import { DataTable } from "@/components/ui/data-table"
-import { generateColumns, computeMaxLengths, defaultHiddenColumns } from "@/lib/dynamic-columns"
+import { generateColumns } from "@/components/content-columns"
+import { computeMaxLengths, defaultHiddenColumns } from "@/lib/dynamic-columns"
 import type { ContentEntry } from "@/lib/dynamic-columns"
 
 const posts = CANONICAL_SEEDS.find((seed) => seed.slug === "posts")!
@@ -596,3 +597,18 @@ describe("defaultHiddenColumns", () => {
   })
 })
 
+describe("generateColumns - select all", () => {
+  // Group rows are never selectable: TanStack's own "all page rows selected" stays false while grouping is on.
+  it.each([undefined, ["priority"]])("selects every entry of the page, then none (grouping: %j)", async (grouping) => {
+    const seed: Seed = { ...posts, branches: posts.branches.filter((branch) => branch.alias === "priority") }
+    const entries = [makeEntry("1", { priority: ["high"] }), makeEntry("2", { priority: ["low"] })]
+    render(<DataTable columns={generateColumns(seed, vi.fn(), vi.fn())} data={entries} grouping={grouping} />)
+    const selectAll = () => screen.getByRole("checkbox", { name: "common.selectAll" })
+
+    fireEvent.click(selectAll())
+
+    await waitFor(() => expect(selectAll()).toBeChecked())
+    fireEvent.click(selectAll())
+    await waitFor(() => expect(selectAll()).not.toBeChecked())
+  })
+})

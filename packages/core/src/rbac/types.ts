@@ -56,7 +56,7 @@ export interface PageRequest {
   offset: number
 }
 
-/** Largest page the administration listings serve. Keeps every `IN (...)` fan-out under D1's bound-parameter cap. */
+/** Largest page the administration listings serve. */
 export const MAX_PAGE_SIZE = 100
 
 /**
@@ -132,8 +132,7 @@ export interface IRoleAssignmentRepository {
    * Every assignment of the given users, decay filter NOT applied, in ONE round trip.
    *
    * Exists so the account-list endpoint can resolve the scopes of one page of accounts
-   * without a query per account. Callers pass at most {@link MAX_PAGE_SIZE} ids (D1 caps
-   * bound parameters per statement); an empty list returns an empty list.
+   * without a query per account. An empty list returns an empty list.
    */
   listForUsers(userIds: readonly string[]): Promise<PermissionAssignment[]>
 

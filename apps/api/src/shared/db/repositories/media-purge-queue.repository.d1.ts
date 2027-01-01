@@ -3,24 +3,16 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { IClock, IMediaPurgeQueue, MediaPurgeReason, PendingMediaPurge } from '@beechcms/core'
+import { VALUE_LIST_SQL, valueListParam, type IClock, type IMediaPurgeQueue, type MediaPurgeReason, type PendingMediaPurge } from '@beechcms/core'
 
 /** Seconds a claim keeps its rows away from other drains; a drain that dies frees them when it elapses. */
 const MEDIA_PURGE_LEASE_SECONDS = 300
 const MIN_BACKOFF_SECONDS = 60
 const MAX_BACKOFF_SECONDS = 3600
-/** Keys per statement: well under D1's bound-parameter limit. */
-const CHUNK = 50
 
 /** Seconds to wait after the `attempts`-th failure: a minute, doubling, capped at an hour. */
 export function mediaPurgeBackoffSeconds(attempts: number): number {
   return Math.min(MAX_BACKOFF_SECONDS, MIN_BACKOFF_SECONDS * 2 ** Math.max(0, attempts - 1))
-}
-
-function chunks<T>(items: readonly T[]): T[][] {
-  const result: T[][] = []
-  for (let index = 0; index < items.length; index += CHUNK) result.push(items.slice(index, index + CHUNK))
-  return result
 }
 
 export class D1MediaPurgeQueue implements IMediaPurgeQueue {
@@ -47,10 +39,8 @@ export class D1MediaPurgeQueue implements IMediaPurgeQueue {
   }
 
   async complete(keys: readonly string[]): Promise<void> {
-    const statements = chunks(keys).map((chunk) => this.db
-      .prepare(`DELETE FROM media_purge_pending WHERE object_key IN (${chunk.map(() => '?').join(', ')})`)
-      .bind(...chunk))
-    if (statements.length > 0) await this.db.batch(statements)
+    if (keys.length === 0) return
+    await this.db.prepare(`DELETE FROM media_purge_pending WHERE object_key IN ${VALUE_LIST_SQL}`).bind(valueListParam(keys)).run()
   }
 
   async retry(pending: readonly PendingMediaPurge[]): Promise<void> {

@@ -191,7 +191,7 @@ describe('D1ContentRepository', () => {
       })
 
       expect(hash.mock.calls).toEqual([['100'], ['200']])
-      expect(bindMock.mock.calls[0]).toEqual(expect.arrayContaining(['hash-of-100', 'hash-of-200']))
+      expect(bindMock.mock.calls[0]).toEqual(expect.arrayContaining(['hash-of-100', '["hash-of-200"]']))
     })
   })
 
@@ -364,7 +364,7 @@ describe('D1ContentRepository', () => {
       const updateSql = prepareMock.mock.calls
         .map(c => c[0] as string)
         .find(sql => sql.includes('UPDATE content_posts'))!
-      expect(updateSql).toContain('WHERE id = ? AND updated_at = ?')
+      expect(updateSql).toContain('WHERE id = ? AND deleted_at IS NULL AND updated_at = ?')
     })
 
     it('throws EntryConflictError when ifMatch no longer matches the live row and leaves it untouched', async () => {
@@ -399,7 +399,7 @@ describe('D1ContentRepository', () => {
       const updateSql = prepareMock.mock.calls
         .map(c => c[0] as string)
         .find(sql => sql.includes('UPDATE content_posts'))!
-      expect(updateSql).toContain('WHERE id = ? AND updated_at = ?')
+      expect(updateSql).toContain('WHERE id = ? AND deleted_at IS NULL AND updated_at = ?')
     })
 
     it('throws EntryConflictError, leaving the caller\'s result unresolved as success, when two concurrent tag swaps race: the second writer\'s ifMatch no longer matches the live row', async () => {
@@ -456,23 +456,25 @@ describe('D1ContentRepository', () => {
   describe('restore', () => {
     it('puts back the slug stripped of the _old_ suffix', async () => {
       const trashed = { id: 'e1', slug: 'my-post_old_1700000123456', status: 'published', title: 'T', body: null, deleted_at: 1_700_000_123 }
-      const { db, bindMock } = makeMockDb({ firstResult: trashed })
+      const { db, bindMock } = makeMockDb({ firstResult: trashed, runChanges: 1 })
+      const clock = new FixedClock(1_700_000_200_000)
 
-      const result = await new D1ContentRepository(db).restore(SEED, 'e1')
+      const result = await new D1ContentRepository(db, undefined, undefined, undefined, undefined, clock).restore(SEED, 'e1')
 
-      expect(bindMock).toHaveBeenCalledWith('my-post', 'e1')
+      expect(bindMock).toHaveBeenCalledWith('my-post', 1_700_000_200, 'e1')
       expect(result.row.slug).toBe('my-post')
     })
 
     it('falls back to <original>-restored-<id8>, built from the stripped slug, when the original slug is taken', async () => {
       const id = 'abcdef12-0000-4000-8000-000000000000'
       const trashed = { id, slug: 'my-post_old_1700000123456', status: 'published', title: 'T', body: null, deleted_at: 1_700_000_123 }
-      const { db, bindMock, runMock } = makeMockDb({ firstResult: trashed })
+      const { db, bindMock, runMock } = makeMockDb({ firstResult: trashed, runChanges: 1 })
       runMock.mockRejectedValueOnce(new Error('D1_ERROR: UNIQUE constraint failed: content_posts.slug'))
+      const clock = new FixedClock(1_700_000_200_000)
 
-      const result = await new D1ContentRepository(db).restore(SEED, id)
+      const result = await new D1ContentRepository(db, undefined, undefined, undefined, undefined, clock).restore(SEED, id)
 
-      expect(bindMock).toHaveBeenLastCalledWith('my-post-restored-abcdef12', id)
+      expect(bindMock).toHaveBeenLastCalledWith('my-post-restored-abcdef12', 1_700_000_200, id)
       expect(result.row.slug).toBe('my-post-restored-abcdef12')
     })
 
@@ -492,6 +494,7 @@ describe('D1ContentRepository', () => {
       const appendOrder: string[] = []
       const ledger: IDeletionLedger = {
         append: vi.fn(async () => { appendOrder.push('append') }),
+        withdraw: vi.fn(),
         list: vi.fn(),
       }
       const clock = new FixedClock(5000)
@@ -517,6 +520,7 @@ describe('D1ContentRepository', () => {
       const { db, prepareMock } = makeMockDb({ firstResult: row })
       const ledger: IDeletionLedger = {
         append: vi.fn().mockRejectedValue(new Error('R2 quota exceeded')),
+        withdraw: vi.fn(),
         list: vi.fn(),
       }
 
@@ -751,7 +755,7 @@ describe('D1ContentRepository', () => {
       const claimSql: string | undefined = prepareMock.mock.calls
         .map((c: unknown[]) => c[0] as string)
         .find((s: string) => s.startsWith('UPDATE content_posts_drafts'))
-      expect(claimSql).toContain('WHERE id = ? AND (? IS NULL OR updated_at = ?)')
+      expect(claimSql).toContain('WHERE id = ? AND (? IS NULL OR updated_at = ?) AND deleted_at IS NULL')
     })
 
     it('publishes a legacy draft whose live_snapshot_at is null', async () => {
@@ -805,7 +809,7 @@ describe('D1ContentRepository', () => {
       expect(result).toEqual(['p1', 'p2'])
       const sql = prepareMock.mock.calls[0][0] as string
       expect(sql).toContain('rel_articles_tags')
-      expect(bindMock).toHaveBeenCalledWith('tag-1', 500)
+      expect(bindMock).toHaveBeenCalledWith('["tag-1"]', 500)
     })
 
     it('returns an empty array without querying when targetIds is empty', async () => {
@@ -860,9 +864,9 @@ describe('D1ContentRepository', () => {
     it('update: replaces junction rows (DELETE + INSERT) in batch', async () => {
       const { db, prepareMock, batchMock } = makeMockDb({ runChanges: 1 })
       batchMock.mockResolvedValue([
+        { success: true },
+        { success: true },
         { meta: { changes: 1 } },
-        { success: true },
-        { success: true },
       ])
 
       await new D1ContentRepository(db).update(
@@ -877,7 +881,7 @@ describe('D1ContentRepository', () => {
 
     it('update: empty array deletes all junction rows', async () => {
       const { db, prepareMock, batchMock } = makeMockDb({ runChanges: 1 })
-      batchMock.mockResolvedValue([{ meta: { changes: 1 } }, { success: true }])
+      batchMock.mockResolvedValue([{ success: true }, { meta: { changes: 1 } }])
 
       await new D1ContentRepository(db).update(M2M_SEED, 'e1', { tags: [] })
 
@@ -1228,16 +1232,17 @@ describe('D1ContentRepository', () => {
     it('applies multiple "set" field updates in correct order to avoid silent data corruption', async () => {
       const { db, batchMock, prepareMock, bindMock } = makeMockDb()
       batchMock.mockResolvedValue([{ meta: { changes: 1 } }])
+      const clock = new FixedClock(1_700_000_200_000)
 
-      const result = await new D1ContentRepository(db).bulkUpdate(SEED, ['e1'], {
+      const result = await new D1ContentRepository(db, undefined, undefined, undefined, undefined, clock).bulkUpdate(SEED, ['e1'], {
         title: { kind: 'set', value: 'New title' },
         body: { kind: 'set', value: 'New body' },
       })
 
       expect(result.updated).toBe(1)
       expect(result.failed).toEqual([])
-      expect(prepareMock).toHaveBeenCalledWith('UPDATE content_posts SET updated_at = MAX(unixepoch(), updated_at + 1), title = ?, body = ? WHERE id = ? AND deleted_at IS NULL')
-      expect(bindMock).toHaveBeenCalledWith('New title', 'New body', 'e1')
+      expect(prepareMock).toHaveBeenCalledWith('UPDATE content_posts SET updated_at = MAX(?, updated_at + 1), title = ?, body = ? WHERE id = ? AND deleted_at IS NULL')
+      expect(bindMock).toHaveBeenCalledWith(1_700_000_200, 'New title', 'New body', 'e1')
     })
 
     // The bulk route refuses protected fields, so only the statement can show that the rule holds here too.
@@ -1295,14 +1300,17 @@ describe('D1ContentRepository', () => {
       expect(result.failed).toEqual([{ id: 'e1', reason: 'relation-target-not-found:e1' }])
     })
 
-    it('reports a generic error reason for unexpected failures', async () => {
+    it('logs an unexpected failure and reports it without the text of the database', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
       const { db, batchMock } = makeMockDb()
-      batchMock.mockRejectedValue(new Error('something else'))
+      batchMock.mockRejectedValue(new Error('D1_ERROR: no such column: secret_col'))
 
       const result = await new D1ContentRepository(db).bulkUpdate(SEED, ['e1'], { title: { kind: 'set', value: 'X' } })
 
       expect(result.updated).toBe(0)
-      expect(result.failed).toEqual([{ id: 'e1', reason: 'error:something else' }])
+      expect(result.failed).toEqual([{ id: 'e1', reason: 'Database error' }])
+      expect(JSON.stringify(logged.mock.calls.map(([context]) => context))).toContain('bulkUpdate(posts, e1)')
+      logged.mockRestore()
     })
 
     it('processes ids in chunks of 50', async () => {
@@ -1331,12 +1339,12 @@ describe('D1ContentRepository', () => {
       const { db, allMock } = makeMockDb()
       allMock.mockResolvedValue({
         results: [
-          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e1', updatedAt: 1000, title: 'Hello', hasChanges: 1, lastName: 'Jane', lastEmail: 'jane@test.com' },
-          { seedSlug: 'posts', seedLabel: 'Posts', id: 'e2', updatedAt: 900, title: null, hasChanges: 0, lastName: null, lastEmail: null },
+          { seedSlug: 'posts', id: 'e1', updatedAt: 1000, title: 'Hello', hasChanges: 1, lastName: 'Jane', lastEmail: 'jane@test.com' },
+          { seedSlug: 'posts', id: 'e2', updatedAt: 900, title: null, hasChanges: 0, lastName: null, lastEmail: null },
         ],
       })
 
-      const result = await new D1ContentRepository(db).findPendingDrafts([SEED])
+      const result = await new D1ContentRepository(db).findPendingDrafts([{ ...SEED, labelPlural: 'Posts' }])
 
       expect(result).toHaveLength(2)
       expect(result[0]).toEqual({

@@ -2,9 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { ColumnDef, GroupingColumnDef } from "@tanstack/react-table"
-import type { InferResponseType } from "hono/client"
-import { isSingleChoiceTags, type Seed } from "@beechcms/core"
+import type { ColumnDef } from "@tanstack/react-table"
+import type { Seed } from "@beechcms/core"
 import { More as MoreHorizontal, Text as Type, Hashtag as Hash, ToggleOff as ToggleLeft, Calendar, Code, FileText, File, Link as LinkIcon } from '@/components/icons'
 import { toast } from "sonner"
 
@@ -12,7 +11,6 @@ import { FieldDisplay } from "@/components/fields"
 import { IndicatorIcon } from "@/components/ui/indicator-icon"
 import { RelativeTime } from "@/components/ui/relative-time"
 import { getStatusTone, STATUS_TONE_DOT_CLASS } from "@/lib/status-tone"
-import { extractTagNames } from "@/lib/tags-utils"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -27,71 +25,28 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { ALIGN_JUSTIFY_CLASS, getBranchAlign, type ColumnAlign } from "@/lib/column-alignment"
-import type { rpc } from "@/lib/rpc"
 import { pendingDraftBadgeClass, shouldShowPendingDraftBadge } from "@/lib/pending-draft"
 
 import {
-  type DateGroupPrecision,
+  arePageRowsSelected,
+  branchColumnBehavior,
+  branchDisplay,
   DEFAULT_DATE_GROUP_PRECISION,
-  getDateGroupValue,
-  booleanAggFn,
-  formatBooleanAggregated,
-  formatSum,
-} from "./dynamic-columns-aggregation"
+  togglePageRows,
+  type ContentEntry,
+  type DateGroupPrecision,
+} from "@/lib/dynamic-columns"
+import { formatBooleanAggregated, formatSum } from "@/lib/dynamic-columns-aggregation"
 
-// Re-export utility functions and types for full compatibility with consumers
-export { computeMaxLengths } from "./dynamic-columns-lengths"
-export { DEFAULT_DATE_GROUP_PRECISION } from "./dynamic-columns-aggregation"
-export type { DateGroupPrecision } from "./dynamic-columns-aggregation"
-
-/**
- * A CMS content entry as `GET /content/:slug/:id` (and the list items) send it: the system columns
- * at top level, the seed's fields inside `data`. `data` is widened from the serialized JSON type
- * because its keys are the seed's aliases, decided at runtime, and the dashboard derives new
- * entries from it (localization, optimistic updates). `has_pending_draft` is optional because the
- * client also builds entries itself (relation label stubs) that no server read produced.
- */
-type ContentEntryResponse = InferResponseType<(typeof rpc.api.content)[":slug"][":id"]["$get"]>
-
-export type ContentEntry = Omit<ContentEntryResponse, "data" | "has_pending_draft"> & {
-  data: Record<string, unknown>
-  /** Flag showing if a newer draft exists that has not been published yet. */
-  has_pending_draft?: boolean
-}
-
-/**
- * Maps a schema branch type string to its corresponding icon component.
- *
- * @param type - The branch type string.
- * @returns The IconComponent React component.
- */
-function getIconForType(type: string) {
-  switch (type) {
-    case "text":
-      return Type
-    case "number":
-      return Hash
-    case "boolean":
-      return ToggleLeft
-    case "date":
-      return Calendar
-    case "json":
-      return Code
-    case "richtext":
-      return FileText
-    case "file":
-      return File
-    case "relation":
-      return LinkIcon
-    default:
-      return File
-  }
-}
-
-/** Plain decimal numbers without an explicit `decimals`: the only case where the column picks its own. */
-function usesPlainDecimals(branch: Seed["branches"][number]) {
-  const options = branch.numberOptions
-  return options?.decimals == null && options?.control !== "rating" && (options?.format ?? "decimal") === "decimal"
+/** The header icon of each branch type; any other type shows a file. */
+const TYPE_ICONS: Partial<Record<string, typeof File>> = {
+  text: Type,
+  number: Hash,
+  boolean: ToggleLeft,
+  date: Calendar,
+  json: Code,
+  richtext: FileText,
+  relation: LinkIcon,
 }
 
 /** Wraps a header or cell so it follows the column alignment; left is the default and stays unwrapped. */
@@ -117,23 +72,6 @@ function alignContent(align: ColumnAlign, content: React.ReactNode) {
  * @param onBulkEdit - Callback to trigger bulk edit dialog.
  * @returns Column definitions list for TanStack Table.
  */
-
-/**
- * Columns hidden until the user decides otherwise: id, slug, created_at, status (only meaningful
- * when the seed has drafts) and json branches named like metadata.
- */
-export function defaultHiddenColumns(seed: Seed): string[] {
-  const hidden = ["id", "slug", "created_at", ...(seed.allowDrafts ? [] : ["status"])]
-  const metaAliases = seed.branches
-    .filter(
-      (b) =>
-        b.type === "json" &&
-        (b.alias.toLowerCase().includes("metadata") || b.alias.toLowerCase().includes("metadati"))
-    )
-    .map((b) => b.alias)
-  return [...hidden, ...metaAliases]
-}
-
 export function generateColumns(
   seed: Seed,
   onEdit: (id: string) => void,
@@ -151,36 +89,13 @@ export function generateColumns(
       id: "select",
       enableResizing: false,
       size: 40,
-      header: ({ table }) => {
-        // Leaf rows of the current page only: group rows are never selectable, so TanStack's
-        // getIsAllPageRowsSelected() stays false when grouping is on.
-        const getPageRows = () =>
-          table.getRowModel().flatRows.filter((r) => !r.getIsGrouped() && r.getCanSelect())
-        const areAllSelected = () => {
-          const rows = getPageRows()
-          return rows.length > 0 && rows.every((r) => r.getIsSelected())
-        }
-        return (
-          <Checkbox
-            checked={areAllSelected()}
-            onCheckedChange={() => {
-              // Read live state at click time and apply a single update: separate toggleSelected
-              // calls in one tick overwrite each other.
-              const rows = getPageRows()
-              const deselect = areAllSelected()
-              table.setRowSelection((old) => {
-                const next = { ...old }
-                for (const r of rows) {
-                  if (deselect) delete next[r.id]
-                  else next[r.id] = true
-                }
-                return next
-              })
-            }}
-            aria-label={translate("common.selectAll")}
-          />
-        )
-      },
+      header: ({ table }) => (
+        <Checkbox
+          checked={arePageRowsSelected(table)}
+          onCheckedChange={() => togglePageRows(table)}
+          aria-label={translate("common.selectAll")}
+        />
+      ),
       cell: ({ row }) => (
         <Checkbox
           checked={row.getIsSelected()}
@@ -286,9 +201,10 @@ export function generateColumns(
 
   // Colonne dinamiche: solo da seed.branches, cella = solo FieldDisplay
   const dynamicColumns: ColumnDef<ContentEntry>[] = seed.branches.map((branch) => {
-    const IconComponent = getIconForType(branch.type)
+    const IconComponent = TYPE_ICONS[branch.type] ?? File
     const align = getBranchAlign(branch)
-    const baseColumn: ColumnDef<ContentEntry> & GroupingColumnDef<ContentEntry, unknown> = {
+    const baseColumn: ColumnDef<ContentEntry> = {
+      ...branchColumnBehavior(branch, datePrecision),
       accessorFn: (row) => row.data[branch.alias],
       id: branch.alias,
       size: 170,
@@ -302,20 +218,8 @@ export function generateColumns(
       ),
     }
 
-    if (branch.type === "tags") {
-      if (!isSingleChoiceTags(branch)) {
-        baseColumn.enableSorting = false
-      } else {
-        // Without it TanStack groups an array by identity: one group per row.
-        baseColumn.getGroupingValue = (row) => extractTagNames(row.data[branch.alias])[0] ?? ""
-      }
-    }
-
-    // Configurazione grouping/aggregation per tipo
+    // What a group row shows for the column
     if (branch.type === "date") {
-      baseColumn.getGroupingValue = (row) =>
-        getDateGroupValue(row.data[branch.alias], datePrecision)
-      baseColumn.aggregationFn = "count"
       baseColumn.aggregatedCell = ({ getValue, row }) => {
         const count = row.subRows?.length ?? 0
         const label = getValue<string>()
@@ -327,7 +231,6 @@ export function generateColumns(
         )
       }
     } else if (branch.type === "boolean") {
-      baseColumn.aggregationFn = booleanAggFn
       baseColumn.aggregatedCell = ({ getValue }) => {
         const formatted = formatBooleanAggregated(getValue())
         return formatted ? (
@@ -335,7 +238,6 @@ export function generateColumns(
         ) : null
       }
     } else if (branch.type === "number") {
-      baseColumn.aggregationFn = "sum"
       baseColumn.aggregatedCell = ({ getValue, row }) => {
         const count = row.subRows?.length ?? 0
         return (
@@ -346,7 +248,6 @@ export function generateColumns(
       }
     } else {
       // text, richtext, file, json e altri → solo conteggio
-      baseColumn.aggregationFn = "count"
       baseColumn.aggregatedCell = ({ row }) => {
         const count = row.subRows?.length ?? 0
         return (
@@ -357,24 +258,16 @@ export function generateColumns(
       }
     }
 
-    const maxLength = maxLengths?.[branch.alias]
-    const isNumber = branch.type === "number"
-    const displayOptions = !isNumber && typeof maxLength === "number" ? { maxLength } : undefined
-    // For number branches `maxLengths` carries the fraction digits found in the data, so every
-    // value in the column shows the same decimals (e.g. 12,50 next to 3,25).
-    const displayBranch =
-      isNumber && typeof maxLength === "number" && usesPlainDecimals(branch)
-        ? { ...branch, numberOptions: { ...branch.numberOptions, decimals: maxLength } }
-        : branch
+    const display = branchDisplay(branch, maxLengths?.[branch.alias])
     return {
       ...baseColumn,
       cell: ({ row }) =>
         alignContent(
           align,
           <FieldDisplay
-            branch={displayBranch}
+            branch={display.branch}
             value={row.original.data[branch.alias]}
-            options={displayOptions}
+            options={display.options}
           />
         ),
     }

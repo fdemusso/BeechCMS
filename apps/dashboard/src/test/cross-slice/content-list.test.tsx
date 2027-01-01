@@ -167,10 +167,11 @@ vi.mock("@/features/navigation", () => ({
   AppSidebar: () => <div>APP_SIDEBAR</div>,
 }))
 
+vi.mock("@/components/content-columns", () => ({ generateColumns: () => [] }))
+
 vi.mock("@/lib/dynamic-columns", () => ({
   DEFAULT_DATE_GROUP_PRECISION: { year: true, month: true, day: false },
   computeMaxLengths: () => ({}),
-  generateColumns: () => [],
   defaultHiddenColumns: () => ["id", "slug", "created_at"],
 }))
 

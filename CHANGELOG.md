@@ -28,6 +28,12 @@
 - **Publishing a draft** (#1197): a save that lands while the draft is being published answers `409 draft-save-conflict` instead of being lost. `POST .../draft/publish` and `DELETE ...?purge=true` accept `If-Match`.
 - **Disconnected apps** (#1199): disconnecting an app expires the requests it left waiting. They could still be approved for up to 10 minutes.
 - **Old agent requests** (#1199): requests are deleted 30 days after they expire, with their body and result. They were kept until the user was deleted.
+- **Search and pending drafts with more than five content types** (#1196): both answered `500` from the sixth content type on. They now work with any number.
+- **Filters with many values** (#1194): a relation filter, `in`, `not_in` and the tag filters work with more than 100 values. The request answered `500`, and a filter with more than 50 tags was ignored.
+- **Bulk removal of relations** (#1196): removing about 100 relations or more in one bulk edit no longer fails.
+- **Purging a content type with many files** (#1196): the background job no longer stops when one page of entries holds more than 50 files.
+- **Requests on the same entry at the same time** (#1196): an entry restored during its purge is kept, and a later reconcile does not erase it. Saving or publishing an entry that someone moves to the Trash meanwhile answers `404` and writes nothing. Of two simultaneous deletions, one answers `404`, and `afterDelete` runs once.
+- **Bulk failures** (#1196): an unexpected failure reports `Database error`. The text of the database is only in the Worker log.
 
 ### After you update
 
@@ -50,6 +56,7 @@
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
 - `ISchemaMutator` requires `getForeignKeys()` (#1214).
+- `IDeletionLedger` in `@beechcms/core` has a new method, `withdraw()`, which removes the event of an erasure that did not happen (#1196).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
 
 ## 0.13.3 — unreleased

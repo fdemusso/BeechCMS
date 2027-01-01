@@ -5,7 +5,8 @@
 import { lazy, Suspense, useEffect } from "react"
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useLocation, useNavigate, type LoaderFunction } from "react-router-dom"
 import { LoginForm } from "@/features/auth"
-import { AuthProvider, useAuth } from "@/lib/auth-context"
+import { AuthProvider } from "@/components/auth-provider"
+import { useAuth } from "@/lib/auth-context"
 import { ContentListPage } from "@/pages/content-list"
 import {
   AnalyticsPage,

@@ -15,6 +15,7 @@ import {
   DraftConflictError,
   DraftIncompleteError,
   DraftSaveConflictError,
+  HookValidationError,
   type SaveDraftOptions,
   type VersionedDraft,
   EntryConflictError,
@@ -52,9 +53,12 @@ import {
   UnconfiguredPrivacyService,
   toTrashedSlug,
   fromTrashedSlug,
+  VALUE_LIST_SQL,
+  valueListParam,
 } from '@beechcms/core'
 import { BaseD1Repository } from './base.repository.d1'
 import { findBlockingPaths, findReferences, heldIdsSql, type BlockingPath } from './purge-references.d1'
+import { unionAll } from '../union-all'
 
 // ── Private helpers ───────────────────────────────────────────────────────────
 
@@ -160,10 +164,14 @@ interface WriteGuard {
 }
 
 /**
- * Moves a row's `updated_at`, the version `ifMatch` compares, strictly forward. `unixepoch()` counts whole
- * seconds: on its own it can write the value already there, and a writer still holding it would match again.
+ * Moves a row's `updated_at`, the version `ifMatch` compares, strictly forward. Its parameter is the clock's
+ * `nowSeconds()`, which counts whole seconds: on its own it can write the value already there, and a writer
+ * still holding it would match again.
  */
-const BUMP_VERSION_SQL = 'updated_at = MAX(unixepoch(), updated_at + 1)'
+const BUMP_VERSION_SQL = 'updated_at = MAX(?, updated_at + 1)'
+
+/** The `reason` of a bulk failure nobody can act on, shown as it is; the error itself is only logged. */
+const UNEXPECTED_FAILURE = 'Database error'
 
 /** A caller-supplied timestamp (epoch seconds or date string) as epoch seconds, `fallback` when absent. */
 function toEpochSeconds(value: unknown, fallback: number): number {
@@ -540,18 +548,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const table = junctionTableName(seed.slug, branchAlias)
     const parentTable = this.getTableName(seed.slug)
-    const placeholders = targetIds.map(() => '?').join(', ')
     // A trashed parent's junction row must not resolve — otherwise a Public API relation
     // subquery would return a trashed parent's id and the caller would fetch it by id.
     const { results } = await this.database
       .prepare(
         `SELECT DISTINCT j.parent_id FROM ${table} j ` +
         `INNER JOIN ${parentTable} p ON p.id = j.parent_id ` +
-        `WHERE j.target_id IN (${placeholders})` +
+        `WHERE j.target_id IN ${VALUE_LIST_SQL}` +
         activeClause(seed, 'active', 'p') +
         ` LIMIT ?`,
       )
-      .bind(...targetIds, limit)
+      .bind(valueListParam(targetIds), limit)
       .all<{ parent_id: string }>()
 
     return (results ?? []).map(r => r.parent_id)
@@ -678,7 +685,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
   /**
    * Builds the `UPDATE` statement for an entry's main table row from whichever branch
-   * aliases are present in `data` (partial update — absent keys are left untouched).
+   * aliases are present in `data` (partial update — absent keys are left untouched). It never
+   * writes an entry in the Trash.
    * Multi-relation branches present in `data` are returned as `junctionUpdates` instead
    * of being included in the SQL, since they require separate delete+insert statements.
    *
@@ -724,8 +732,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     updateClauses.push(BUMP_VERSION_SQL)
+    queryBindings.push(this.clock.nowSeconds())
 
-    let whereSql = 'WHERE id = ?'
+    // The entry may have been trashed since the caller read it.
+    let whereSql = `WHERE id = ?${activeClause(seed)}`
     queryBindings.push(id)
 
     if (ifMatch !== undefined) {
@@ -744,11 +754,17 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /**
    * Distinguishes "no such row" from "row exists but ifMatch was stale" after a zero-change
    * UPDATE, matching the shape `publishDraft`'s claim uses for the same ambiguity.
+   * @param trashed Rows that count as existing. An entry in the Trash is "not found" by default.
    */
-  private async notFoundOrConflict(seed: Seed, id: string, ifMatch?: number): Promise<EntryNotFoundError | EntryConflictError> {
+  private async notFoundOrConflict(
+    seed: Seed,
+    id: string,
+    ifMatch?: number,
+    trashed: 'active' | 'any' = 'active',
+  ): Promise<EntryNotFoundError | EntryConflictError> {
     if (ifMatch !== undefined) {
       const row = await this.database
-        .prepare(`SELECT updated_at FROM ${this.getTableName(seed.slug)} WHERE id = ?`)
+        .prepare(`SELECT updated_at FROM ${this.getTableName(seed.slug)} WHERE id = ?${activeClause(seed, trashed)}`)
         .bind(id)
         .first<{ updated_at: number }>()
       if (row) {
@@ -818,11 +834,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     ]
   }
 
-  /** Holds only while the live row is still at `updatedAt`. */
-  private liveVersionGuard(seed: Seed, id: string, updatedAt: number): WriteGuard {
+  /** Holds only while the entry is outside the Trash and, when `updatedAt` is given, still at that version. */
+  private liveGuard(seed: Seed, id: string, updatedAt?: number): WriteGuard {
+    const isVersioned = updatedAt !== undefined
     return {
-      sql: `EXISTS (SELECT 1 FROM ${this.getTableName(seed.slug)} WHERE id = ? AND updated_at = ?)`,
-      bindings: [id, updatedAt],
+      sql: `EXISTS (SELECT 1 FROM ${this.getTableName(seed.slug)} WHERE id = ?${activeClause(seed)}${isVersioned ? ' AND updated_at = ?' : ''})`,
+      bindings: isVersioned ? [id, updatedAt] : [id],
     }
   }
 
@@ -931,11 +948,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         )
       }
     } else if (update.kind === 'array_remove' && update.value.length > 0) {
-      const placeholders = update.value.map(() => '?').join(', ')
       stmts.push(
         this.database
-          .prepare(`DELETE FROM ${jt} WHERE parent_id = ? AND target_id IN (${placeholders})${deleteGuard}`)
-          .bind(id, ...update.value, ...guardBind),
+          .prepare(`DELETE FROM ${jt} WHERE parent_id = ? AND target_id IN ${VALUE_LIST_SQL}${deleteGuard}`)
+          .bind(id, valueListParam(update.value), ...guardBind),
       )
     }
     return stmts
@@ -944,7 +960,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /**
    * Applies a bulk field update to a single entry as one batch: a main-table `UPDATE` for
    * `set`-kind fields plus any junction statements for array-kind fields.
-   * @throws Error('not-found') if the main `UPDATE` affects zero rows (id doesn't exist).
+   * @throws EntryNotFoundError if the main `UPDATE` affects zero rows (id doesn't exist or is in the Trash).
    */
   private async processBulkUpdateSingle(
     seed: Seed,
@@ -955,7 +971,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     const stmts: D1PreparedStatement[] = []
 
     const setClauses: string[] = [BUMP_VERSION_SQL]
-    const setBindings: unknown[] = []
+    const setBindings: unknown[] = [this.clock.nowSeconds()]
 
     for (const [alias, update] of Object.entries(fields)) {
       if (update.kind === 'set') {
@@ -981,7 +997,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
     const results = await this.database.batch(stmts)
     if ((results[0].meta?.changes ?? 0) === 0) {
-      throw new Error('not-found')
+      throw new EntryNotFoundError(`Entry ${id} not found in ${seed.slug}`)
     }
   }
 
@@ -1037,7 +1053,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * junction-table changes as a batch, then runs `afterUpdate`. A no-op payload (no scalar
    * fields, no multi-relation fields, no status change) returns without touching the database.
    *
-   * @throws EntryNotFoundError if the main-row `UPDATE` affects zero rows.
+   * @throws EntryNotFoundError if the entry does not exist or is in the Trash, also when it was trashed
+   *   while this ran.
    * @throws EntryConflictError if `options.ifMatch` is set and the live row's `updated_at`
    *   no longer matches it.
    * @throws RepositoryError on any other database failure.
@@ -1078,7 +1095,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       // Past the early return there is always a main statement: a relation change also stamps `updated_at`.
       const mainStmt = stmt!
-      const guard = options?.ifMatch !== undefined ? this.liveVersionGuard(seed, id, options.ifMatch) : undefined
+      const guard = this.liveGuard(seed, id, options?.ifMatch)
       const junctionStmts = this.buildJunctionReplacements(seed.slug, id, junctionUpdates, payload, guard)
 
       if (junctionStmts.length === 0) {
@@ -1087,8 +1104,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           throw await this.notFoundOrConflict(seed, id, options?.ifMatch)
         }
       } else {
-        const results = await this.database.batch(guard ? [...junctionStmts, mainStmt] : [mainStmt, ...junctionStmts])
-        const mainResult = results[guard ? results.length - 1 : 0]
+        // The entry goes last: it moves the version the relation statements check.
+        const results = await this.database.batch([...junctionStmts, mainStmt])
+        const mainResult = results[results.length - 1]
         if ((mainResult.meta?.changes ?? 0) === 0) {
           throw await this.notFoundOrConflict(seed, id, options?.ifMatch)
         }
@@ -1126,10 +1144,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       if (!entryRow) throw new EntryNotFoundError(`Entry ${id} not found in ${seed.slug}`)
 
       const deletedAtMs = this.clock.now()
-      await this.database
+      const trashed = await this.database
         .prepare(`UPDATE ${tableName} SET deleted_at = ?, slug = ? WHERE id = ? AND deleted_at IS NULL`)
         .bind(Math.floor(deletedAtMs / 1000), toTrashedSlug(entryRow.slug as string, deletedAtMs), id)
         .run()
+      // Another request trashed it first: that one runs the hooks and reports the deletion.
+      if (trashed.meta.changes === 0) throw new EntryNotFoundError(`Entry ${id} not found in ${seed.slug}`)
 
       row = await this.rowToData(seed, entryRow, { tolerateUnreadable: true })
     } catch (error) {
@@ -1160,31 +1180,33 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     if (!entryRow) throw new EntryNotFoundError(`Trashed entry ${id} not found in ${seed.slug}`)
 
     const originalSlug = fromTrashedSlug(entryRow.slug as string)
+    const leaveTrash = async (slug: string): Promise<void> => {
+      const restored = await this.database
+        .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, ${BUMP_VERSION_SQL} WHERE id = ? AND deleted_at IS NOT NULL`)
+        .bind(slug, this.clock.nowSeconds(), id)
+        .run()
+      // Purged, or already restored, since the read above.
+      if (restored.meta.changes === 0) throw new EntryNotFoundError(`Trashed entry ${id} not found in ${seed.slug}`)
+      entryRow.slug = slug
+    }
 
     try {
-      await this.database
-        .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, ${BUMP_VERSION_SQL} WHERE id = ?`)
-        .bind(originalSlug, id)
-        .run()
-      entryRow.slug = originalSlug
+      await leaveTrash(originalSlug)
     } catch (error) {
+      if (error instanceof EntryNotFoundError) throw error
       // The slug was reassigned to a live entry while this one sat in the Trash. The slug is a
       // system detail, not a decision to hand back to the user (feature brief §5): rename and
       // continue rather than answering 409.
       const conflict = this.mapError(error, `restore(${seed.slug}, ${id})`)
       if (!(conflict instanceof SlugConflictError)) throw conflict
 
-      const renamed = `${originalSlug}-restored-${id.slice(0, 8)}`
       try {
-        await this.database
-          .prepare(`UPDATE ${tableName} SET deleted_at = NULL, slug = ?, ${BUMP_VERSION_SQL} WHERE id = ?`)
-          .bind(renamed, id)
-          .run()
+        await leaveTrash(`${originalSlug}-restored-${id.slice(0, 8)}`)
       } catch (retryError) {
+        if (retryError instanceof EntryNotFoundError) throw retryError
         // SQLite reports one violated index at a time: a unique field may still collide after the rename.
         throw this.mapError(retryError, `restore(${seed.slug}, ${id})`)
       }
-      entryRow.slug = renamed
     }
 
     entryRow.deleted_at = null
@@ -1201,6 +1223,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * could silently bring back with nothing recorded to reconcile it (#470). If the ledger write
    * lands but the delete then fails, the row survives with its erasure already recorded — a
    * retry (or `reconcilePurgesHandler`) finishes the job, since the ledger is the source of truth.
+   *
+   * An entry restored while this ran is kept, and its ledger event withdrawn: nothing was erased, and
+   * reconciliation would otherwise erase it later.
    */
   async purge(seed: Seed, id: string, options?: PurgeOptions): Promise<PurgeResult> {
     return this.purgeEntry(seed, id, () => findBlockingPaths(this.database, this.getTableName(seed.slug)), options)
@@ -1217,12 +1242,13 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     const tableName = this.getTableName(seed.slug)
+    // Trashed-only by default; 'any' lets reconciliation re-erase a row a DB restore made live.
+    const purgeable = `id = ?${activeClause(seed, options?.trashed ?? 'trashed')}`
 
     let row: Record<string, any>
     try {
-      // Trashed-only by default; 'any' lets reconciliation re-erase a row a DB restore made live.
       const entryRow = await this.database
-        .prepare(`SELECT * FROM ${tableName} WHERE id = ?${activeClause(seed, options?.trashed ?? 'trashed')}`)
+        .prepare(`SELECT * FROM ${tableName} WHERE ${purgeable}`)
         .bind(id)
         .first()
 
@@ -1235,7 +1261,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       // Checked before the ledger only: once the erasure is recorded the delete must follow, or reconciliation
       // would later erase an entry that was kept.
       if (options?.ifMatch !== undefined && entryRow.updated_at !== options.ifMatch) {
-        throw await this.notFoundOrConflict(seed, id, options.ifMatch)
+        throw await this.notFoundOrConflict(seed, id, options.ifMatch, 'any')
       }
 
       row = await this.rowToData(seed, entryRow, { tolerateUnreadable: true })
@@ -1267,11 +1293,25 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       ledgerWritten = true
     }
 
+    let erased: boolean
     try {
       // Junction rows and the _drafts row follow via ON DELETE CASCADE (ddl.ts).
-      await this.database.prepare(`DELETE FROM ${tableName} WHERE id = ?`).bind(id).run()
+      const isVersioned = options?.ifMatch !== undefined
+      const deleted = await this.database
+        .prepare(`DELETE FROM ${tableName} WHERE ${purgeable}${isVersioned ? ' AND updated_at = ?' : ''}`)
+        .bind(id, ...(isVersioned ? [options.ifMatch] : []))
+        .run()
+      erased = deleted.meta.changes > 0
     } catch (error) {
       throw this.mapError(error, `purge(${seed.slug}, ${id})`)
+    }
+
+    if (!erased) {
+      // A row still there was restored meanwhile. One that is gone was erased by another purge, whose event stays.
+      if (this.deletionLedger && (await this.exists(seed, id, { trashed: 'any' }))) {
+        await this.deletionLedger.withdraw(seed.slug, id)
+      }
+      throw await this.notFoundOrConflict(seed, id, options?.ifMatch, 'any')
     }
 
     if (this.hooks?.afterDelete) {
@@ -1279,6 +1319,24 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     return { row, ledgerWritten }
+  }
+
+  /**
+   * What a bulk operation reports for an id it could not write. The text of a database error names tables and
+   * columns, so it goes to the log only; the errors kept as they are were written for the caller.
+   */
+  private bulkFailureReason(error: unknown, context: string): string {
+    if (error instanceof EntryNotFoundError) return 'not-found'
+    if (error instanceof UniqueConflictError) return `unique-conflict:${error.field}`
+    if (
+      error instanceof HookValidationError ||
+      error instanceof EntryReferencedError ||
+      error instanceof UnreadableFieldError
+    ) {
+      return error.message
+    }
+    console.error(`${context} failed:`, error)
+    return UNEXPECTED_FAILURE
   }
 
   /** `restore` applied per id. Never partially fails the batch: each id reports its own outcome. */
@@ -1291,9 +1349,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         await this.restore(seed, id, options)
         succeeded.push(id)
       } catch (error) {
-        let reason = error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message)
-        if (error instanceof UniqueConflictError) reason = `unique-conflict:${error.field}`
-        failed.push({ id, reason })
+        failed.push({ id, reason: this.bulkFailureReason(error, `bulkRestore(${seed.slug}, ${id})`) })
       }
     }
 
@@ -1317,7 +1373,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       } catch (error) {
         failed.push({
           id,
-          reason: error instanceof EntryNotFoundError ? 'not-found' : String((error as Error).message),
+          reason: this.bulkFailureReason(error, `bulkPurge(${seed.slug}, ${id})`),
           ...(error instanceof EntryReferencedError ? { references: error.references } : {}),
         })
       }
@@ -1364,8 +1420,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
 
     const delta = operation.type === 'increment' ? operation.value : -operation.value
-    let sql = `UPDATE ${this.getTableName(seed.slug)} SET ${fieldName} = ${fieldName} + ?, ${BUMP_VERSION_SQL} WHERE id = ?`
-    const params: Array<string | number> = [delta, id]
+    let sql = `UPDATE ${this.getTableName(seed.slug)} SET ${fieldName} = ${fieldName} + ?, ${BUMP_VERSION_SQL} WHERE id = ?${activeClause(seed)}`
+    const params: Array<string | number> = [delta, this.clock.nowSeconds(), id]
     if (bounds?.min !== undefined) { sql += ` AND ${fieldName} + ? >= ?`; params.push(delta, bounds.min) }
     if (bounds?.max !== undefined) { sql += ` AND ${fieldName} + ? <= ?`; params.push(delta, bounds.max) }
     return this.database.prepare(sql).bind(...params)
@@ -1404,6 +1460,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * Executes a heterogeneous list of {@link BatchWrite} operations (create/update/mutateField)
    * as a single atomic `database.batch` call. Does not invoke lifecycle hooks — callers needing
    * hook side effects should use {@link create}/{@link update}/{@link mutateField} instead.
+   * An update of an entry that does not exist or is in the Trash writes nothing, relations included.
    *
    * @throws RepositoryError if any operation references a non-numeric field for `mutateField`,
    *   or on any other database failure.
@@ -1420,7 +1477,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         } else if (op.kind === 'update') {
           const { stmt, junctionUpdates } = await this.buildUpdateMainStmt(op.seed, op.id, op.data, op.status)
           if (stmt) stmts.push(stmt)
-          stmts.push(...this.buildJunctionReplacements(op.seed.slug, op.id, junctionUpdates, op.data))
+          stmts.push(...this.buildJunctionReplacements(op.seed.slug, op.id, junctionUpdates, op.data, this.liveGuard(op.seed, op.id)))
         } else if (op.kind === 'mutateField') {
           stmts.push(this.buildMutateFieldStmt(op.seed, op.id, op.fieldName, op.operation, op.options, 'runBatch'))
         }
@@ -1510,8 +1567,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       updateClauses.push('live_snapshot_at = COALESCE(live_snapshot_at, excluded.live_snapshot_at)')
 
       columnNames.push('updated_at')
-      placeholders.push('MAX(unixepoch(), COALESCE(live.version, 0) + 1)')
-      updateClauses.push(BUMP_VERSION_SQL)
+      placeholders.push('MAX(?, COALESCE(live.version, 0) + 1)')
+      queryBindings.push(this.clock.nowSeconds())
+      updateClauses.push('updated_at = MAX(excluded.updated_at, updated_at + 1)')
 
       // A caller that read the draft's `updated_at` before computing `data` wants this write to no-op
       // (rather than silently overwrite) if another writer got there first. The insert needs the row to
@@ -1716,7 +1774,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       if (!draftRow) {
         const liveRow = await this.database
-          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ? AND status = 'draft'`)
+          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ? AND status = 'draft'${activeClause(seed)}`)
           .bind(entryId)
           .first<{ updated_at: number }>()
 
@@ -1732,8 +1790,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         // Same version and still no draft: what the check approved is what goes live.
         const published = await this.database
           .prepare(`UPDATE ${liveTableName} SET status = 'published', ${BUMP_VERSION_SQL}
-            WHERE id = ? AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`)
-          .bind(entryId, liveVersion, entryId)
+            WHERE id = ?${activeClause(seed)} AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`)
+          .bind(this.clock.nowSeconds(), entryId, liveVersion, entryId)
           .run()
         if ((published.meta?.changes ?? 0) === 0) {
           const conflict = await this.draftSaveConflict(seed, entryId, null)
@@ -1764,7 +1822,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       // requires the claimed draft, so the live row can move and the draft go without invalidating the rest.
       const claim = this.database
         .prepare(`UPDATE ${draftTableName} SET updated_at = -updated_at WHERE entry_id = ? AND updated_at = ?
-          AND EXISTS (SELECT 1 FROM ${liveTableName} WHERE id = ? AND (? IS NULL OR updated_at = ?))`)
+          AND EXISTS (SELECT 1 FROM ${liveTableName} WHERE id = ? AND (? IS NULL OR updated_at = ?)${activeClause(seed)})`)
         .bind(entryId, draftVersion, entryId, snapshotAt, snapshotAt)
       const guard: WriteGuard = {
         sql: `EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ? AND updated_at = ?)`,
@@ -1790,7 +1848,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       updateClauses.push("status = 'published'", BUMP_VERSION_SQL)
       const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ? AND ${guard.sql}`
-      queryBindings.push(entryId, ...guard.bindings)
+      queryBindings.push(this.clock.nowSeconds(), entryId, ...guard.bindings)
 
       const batchStmts: D1PreparedStatement[] = [claim]
 
@@ -1817,7 +1875,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       if ((results[results.length - 1].meta?.changes ?? 0) === 0) {
         const live = await this.database
-          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ?`)
+          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ?${activeClause(seed)}`)
           .bind(entryId)
           .first<{ updated_at: number }>()
 
@@ -1862,13 +1920,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         await this.processBulkUpdateSingle(seed, id, fields, tableName)
         updated++
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err)
-        const mapped = this.mapError(err, `bulkUpdate(${seed.slug}, ${id})`)
-        let reason = `error:${msg}`
-        if (msg === 'not-found') reason = 'not-found'
-        else if (mapped instanceof UniqueConflictError) reason = `unique-conflict:${mapped.field}`
-        else if (/FOREIGN KEY constraint failed/i.test(msg)) reason = `relation-target-not-found:${id}`
-        failed.push({ id, reason })
+        const context = `bulkUpdate(${seed.slug}, ${id})`
+        const isMissingTarget = err instanceof Error && /FOREIGN KEY constraint failed/i.test(err.message)
+        const error = err instanceof EntryNotFoundError ? err : this.mapError(err, context)
+        failed.push({ id, reason: isMissingTarget ? `relation-target-not-found:${id}` : this.bulkFailureReason(error, context) })
       }
     }
 
@@ -1916,7 +1971,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       if (seeds.length === 0) return []
 
       const unionSelects: string[] = []
-      const bindings: (string | number)[] = []
+      // Nothing is bound per seed: D1 allows 100 parameters per statement, however many seeds there are.
+      const labels = new Map(seeds.map((seed) => [seed.slug, seed.labelPlural ?? seed.label]))
 
       for (const seed of seeds) {
         const draftTable = `content_${seed.slug}_drafts`
@@ -1926,12 +1982,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         const titleExpr = isScalar
           ? `COALESCE(d.${titleCol}, l.${titleCol}, l.slug, d.entry_id, l.id)`
           : `COALESCE(l.slug, d.entry_id, l.id)`
-        const seedLabel = seed.labelPlural ?? seed.label
 
         unionSelects.push(`
           SELECT
-            ? AS seed_slug,
-            ? AS seed_label,
+            '${seed.slug}' AS seed_slug,
             COALESCE(d.entry_id, l.id) AS id,
             COALESCE(d.updated_at, l.updated_at) AS updated_at,
             ${titleExpr} AS title,
@@ -1940,16 +1994,14 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
           LEFT JOIN ${draftTable} d ON d.entry_id = l.id
           WHERE (l.status = 'draft' OR d.entry_id IS NOT NULL)${activeClause(seed, 'active', 'l')}
         `)
-        bindings.push(seed.slug, seedLabel)
       }
 
       const sql = `
         WITH all_drafts AS (
-          ${unionSelects.join('\nUNION ALL\n')}
+          ${unionAll(unionSelects)}
         )
         SELECT
           ad.seed_slug   AS seedSlug,
-          ad.seed_label  AS seedLabel,
           ad.id          AS id,
           ad.updated_at  AS updatedAt,
           ad.title       AS title,
@@ -1969,12 +2021,12 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         ORDER BY ad.updated_at DESC
       `
 
-      const { results } = await this.database.prepare(sql).bind(...bindings).all()
+      const { results } = await this.database.prepare(sql).all()
 
       return (results ?? []).map((row: any): DraftSummary => ({
         id: String(row.id),
         seedSlug: String(row.seedSlug),
-        seedLabel: String(row.seedLabel),
+        seedLabel: labels.get(String(row.seedSlug)) ?? String(row.seedSlug),
         title: row.title != null && String(row.title).trim() ? String(row.title) : String(row.id),
         updatedAt: Number(row.updatedAt),
         hasPendingChanges: Boolean(row.hasChanges),
@@ -2018,23 +2070,23 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       const update = patch ? await this.buildUpdateMainStmt(seed, id, patch, undefined, ctx.ifMatch) : null
       const mainStmt = update?.stmt ?? null
       // Without an entry write there is no version to check: the move only reorders the card.
-      const guard = mainStmt && ctx.ifMatch !== undefined ? this.liveVersionGuard(seed, id, ctx.ifMatch) : undefined
+      const guard = mainStmt ? this.liveGuard(seed, id, ctx.ifMatch) : undefined
 
       const relatedStmts = [
         ...(update ? this.buildJunctionReplacements(seed.slug, id, update.junctionUpdates, patch!, guard) : []),
         this.database.prepare(`
           INSERT INTO kanban_positions (seed_slug, entry_id, axis_branch_id, position, updated_at)
-          ${guard ? `SELECT ?, ?, ?, ?, unixepoch() WHERE ${guard.sql}` : 'VALUES (?, ?, ?, ?, unixepoch())'}
+          ${guard ? `SELECT ?, ?, ?, ?, ? WHERE ${guard.sql}` : 'VALUES (?, ?, ?, ?, ?)'}
           ON CONFLICT(seed_slug, entry_id, axis_branch_id)
             DO UPDATE SET position = excluded.position, updated_at = excluded.updated_at
-        `).bind(seed.slug, id, axisBranchId, position, ...(guard?.bindings ?? [])),
+        `).bind(seed.slug, id, axisBranchId, position, this.clock.nowSeconds(), ...(guard?.bindings ?? [])),
       ]
 
       if (!mainStmt) {
         await this.database.batch(relatedStmts)
       } else {
-        const results = await this.database.batch(guard ? [...relatedStmts, mainStmt] : [mainStmt, ...relatedStmts])
-        const mainResult = results[guard ? results.length - 1 : 0]
+        const results = await this.database.batch([...relatedStmts, mainStmt])
+        const mainResult = results[results.length - 1]
         if ((mainResult.meta?.changes ?? 0) === 0) {
           throw await this.notFoundOrConflict(seed, id, ctx.ifMatch)
         }

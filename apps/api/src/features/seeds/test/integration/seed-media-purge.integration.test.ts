@@ -134,6 +134,24 @@ describe('seeds slice — media purge (real D1 and R2)', () => {
     expect(media?.n).toBe(0)
   })
 
+  it('purges the files of 60 entries read in one page, more than D1 can bind two parameters each', async () => {
+    const keys = Array.from({ length: 60 }, (_, index) => `many-${index}.png`)
+    await Promise.all(keys.map(key => env.MEDIA_BUCKET.put(key, key)))
+    const insert = env.DB.prepare(`INSERT INTO content_purge_articles (id, slug, status, title, image) VALUES (?, ?, 'published', 'Many', ?)`)
+    await env.DB.batch(keys.map(key => insert.bind(crypto.randomUUID(), key, `http://localhost/api/media/${key}`)))
+    const accepted = await admin.delete('/api/seeds/purge_articles/hard', {
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'purge_articles' }),
+    })
+    if (accepted.status !== 202) throw new Error(`seed purge returned ${accepted.status}: ${await accepted.text()}`)
+    const { jobId } = await accepted.json<{ jobId: string }>()
+
+    const more = await drainPurge(jobId)
+
+    expect(more).toBe(false)
+    expect((await repository.get(jobId))?.purgedCount).toBe(keys.length)
+    expect((await env.MEDIA_BUCKET.list({ prefix: 'many-' })).objects).toEqual([])
+  })
+
   it('removes the seed layout and views with the seed while keeping other seeds\' rows', async () => {
     await arrangeMedia()
     await env.DB.prepare('DELETE FROM seed_layouts').run()

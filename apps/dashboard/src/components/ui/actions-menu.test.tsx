@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest"
 import { render, screen, fireEvent } from "@testing-library/react"
 
 import { DataTable } from "@/components/ui/data-table"
-import { generateColumns, type ContentEntry } from "@/lib/dynamic-columns"
+import { generateColumns } from "@/components/content-columns"
+import type { ContentEntry } from "@/lib/dynamic-columns"
 
 vi.mock("@/features/shared/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, canAnywhere: () => true, effective: {} }) }))
 

@@ -6,6 +6,7 @@ import type { TFunction } from "i18next"
 import { Check, Copy, Send, Trash2, Undo } from "@/components/icons"
 // Module path, not the barrel: suites mock the barrel with a fixed object.
 import type { PageAction, PageActionDeclaration } from "@/features/shared/hooks/use-page-actions"
+import { submitLabelKey } from "./editor-labels"
 
 /** Stable entry points into the editor's own handlers (brief rule 1); never re-created per render. */
 export interface EntryPageActionHandlers {
@@ -40,11 +41,6 @@ export interface EntryPageActionsInput {
 
 export const ENTRY_EDITOR_HOST_ID = "entry-editor"
 
-function saveLabelKey({ effectiveDraftContext, isDraftContext, isCreate }: EntryPageActionsInput): string {
-  if (effectiveDraftContext || (isDraftContext && isCreate)) return "content.editor.saveDraft"
-  return isCreate ? "common.create" : "common.action.save"
-}
-
 /** What the editor offers the palette right now; null while the form is not on screen. Pure. */
 export function buildEntryPageActions(input: EntryPageActionsInput): PageActionDeclaration | null {
   if (!input.ready) return null
@@ -58,7 +54,7 @@ export function buildEntryPageActions(input: EntryPageActionsInput): PageActionD
   if (canMutate) {
     actions.push({
       id: "save",
-      label: t(saveLabelKey(input)),
+      label: t(submitLabelKey(input)),
       icon: Check,
       requires: { permission: isCreate ? "content:create" : "content:update", scope: schemaSlug },
       unavailableReason: busyReason,

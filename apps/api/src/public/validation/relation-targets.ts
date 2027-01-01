@@ -4,9 +4,6 @@
 
 import type { ContentRepository, Seed } from '@beechcms/core'
 
-/** Ids per lookup, leaving room under D1's limit of 100 bound parameters for the other conditions. */
-const LOOKUP_CHUNK = 90
-
 /**
  * Whether every relation id in `data` names an entry an anonymous reader can reach: published, not in the trash,
  * of a Seed with `allowPublicRead`. Relation sub-fields do not exist, so only top-level Branches are read.
@@ -25,17 +22,14 @@ export async function namesOnlyPublicTargets(
     const target = branch.targetSeed ? getSeed(branch.targetSeed) : null
     if (!target?.allowPublicRead) return false
 
-    for (let start = 0; start < ids.length; start += LOOKUP_CHUNK) {
-      const chunk = ids.slice(start, start + LOOKUP_CHUNK)
-      const { items } = await repository.findMany(target, {
-        filters: [{ column: 'id', type: 'system', conditions: [{ op: 'in', value: chunk }] }],
-        status: 'published',
-        // The id alone: no stored value is loaded or decrypted.
-        fields: ['id'],
-        pagination: { limit: chunk.length, offset: 0 },
-      })
-      if (items.length < chunk.length) return false
-    }
+    const { items } = await repository.findMany(target, {
+      filters: [{ column: 'id', type: 'system', conditions: [{ op: 'in', value: ids }] }],
+      status: 'published',
+      // The id alone: no stored value is loaded or decrypted.
+      fields: ['id'],
+      pagination: { limit: ids.length, offset: 0 },
+    })
+    if (items.length < ids.length) return false
   }
   return true
 }
