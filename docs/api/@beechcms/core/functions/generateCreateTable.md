@@ -9,7 +9,8 @@
 > **generateCreateTable**(`seed`): `string`
 
 Generates the SQL `CREATE TABLE IF NOT EXISTS content_{slug}` statement
-with system columns and one column per branch.
+with system columns and one column per branch. A column takes any value: what a field
+requires is enforced by `generateWriteRules`.
 
 ## Parameters
 

@@ -197,6 +197,22 @@ export function rejectManifestOwned(context: AppContext, record: SeedRecord) {
   })
 }
 
+/** Answers 422 `validation-failed` if the registry would be invalid with this definition of the seed, otherwise null. */
+export async function rejectInvalidDefinition(context: AppContext, definition: Seed) {
+  const repo = context.get('seedRepository')
+  const activeSeeds = await repo.listActive()
+  const candidateSet = [...activeSeeds.filter(s => s.slug !== definition.slug), definition]
+  const fatalIssues = validateSeedDefinitions(candidateSet).filter(i => i.fatal && i.slug === definition.slug).flatMap(i => i.messages)
+  const messages = fatalIssues.length > 0 ? fatalIssues : await findNameCollisions(repo, definition)
+  if (messages.length === 0) return null
+  return publicProblem(context, {
+    type: 'validation-failed',
+    title: 'Validation failed',
+    status: 422,
+    detail: messages.join('; '),
+  })
+}
+
 /**
  * Executes destructive DDL statements and persists the updated seed definition.
  *
@@ -216,18 +232,8 @@ export async function applyDestructiveSeedDef(context: AppContext, slug: string,
   const repo = context.get('seedRepository')
   const expectedVersion = await repo.getRegistryVersion()
 
-  const activeSeeds = await repo.listActive()
-  const candidateSet = [...activeSeeds.filter(s => s.slug !== slug), updatedDef]
-  const fatalIssues = validateSeedDefinitions(candidateSet).filter(i => i.fatal && i.slug === slug).flatMap(i => i.messages)
-  const messages = fatalIssues.length > 0 ? fatalIssues : await findNameCollisions(repo, updatedDef)
-  if (messages.length > 0) {
-    return publicProblem(context, {
-      type: 'validation-failed',
-      title: 'Validation failed',
-      status: 422,
-      detail: messages.join('; '),
-    })
-  }
+  const invalid = await rejectInvalidDefinition(context, updatedDef)
+  if (invalid) return invalid
 
   let applyResult
   try {

@@ -11,7 +11,10 @@
 Additive extension: given what the database holds for an existing content_\{slug\}
 ([SeedPhysicalState](../interfaces/SeedPhysicalState.md), read by the caller), return ONLY the statements
 needed to add new branches — ADD COLUMN + indexes, plus junction tables for
-new multi-relation branches. Never drops or renames a column.
+new multi-relation branches. Never loses a value: a column is replaced only to lift a `NOT NULL` that an earlier
+version gave it ([generateRelaxedColumns](generateRelaxedColumns.md)).
+
+Write rules are replaced as a whole, so they follow a field that becomes required, optional or protected.
 
 FTS: SQLite cannot ALTER an fts5 table's columns. When the indexed columns are not the searchable branches
 any more (a field was added, made private, or had search turned off), ftsRebuildNeeded=true signals the

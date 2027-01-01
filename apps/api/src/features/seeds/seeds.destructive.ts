@@ -7,13 +7,13 @@ import { Hono } from 'hono'
 import type { Branch, Seed } from '@beechcms/core'
 import {
   fieldConstraintIssues,
-  generateDropColumn,
-  generateDropOrphanColumn,
   orphanJunctions,
+  generateRetypeBlockers,
   tableName,
+  planDropBranch,
+  planDropOrphanColumn,
   planRenameBranch,
-  generateRetypeColumn,
-  generateRetypeIncompatibleCount,
+  planRetypeBranch,
   planFtsRebuild,
   BRANCH_ALIAS_RE,
   blindIndexOwner,
@@ -29,6 +29,7 @@ import {
   getActiveSeed,
   getSeedAnyStatus,
   rejectManifestOwned,
+  rejectInvalidDefinition,
   applyDestructiveSeedDef,
   actorFromContext,
   externalReferencers,
@@ -38,6 +39,7 @@ import {
   multiRelationAliases,
 } from './seeds.helpers'
 import { SEED_MEDIA_PURGE_JOB } from './seed-media-purge'
+import { retypeBlockedProblem } from './retype-blocked-problem'
 import { confirmBodySchema, renameBranchBodySchema, retypeBranchBodySchema } from './seeds.schema'
 
 /**
@@ -135,7 +137,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
    * @remarks
    * Irreversible destructive operation.
    * - Requires body `{ confirm: "<slug>.<alias>" }`.
-   * - Generates destructive DDL (`generateDropColumn`) from what the database holds for the seed, and rebuilds FTS.
+   * - Generates destructive DDL (`planDropBranch`) from what the database holds for the seed, and rebuilds FTS.
    * - Updates the seed definition in `SeedRepository` and bumps the registry version.
    *
    * @route DELETE /api/seeds/:slug/branches/:branchId
@@ -175,8 +177,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     }
 
     const state = await readSeedState(context.get('schemaMutator'), existing.definition)
-    // The drop takes the full-text table with it when the column is indexed: rebuild it over the fields that stay.
-    const stmts = [...generateDropColumn(existing.definition, branch.alias, state), ...planFtsRebuild(updatedDef, state)]
+    const stmts = planDropBranch(existing.definition, branch.alias, state)
     const error = await applyDestructiveSeedDef(context, slug, updatedDef, stmts, { op: 'drop-branch', branchId, alias: branch.alias })
     if (error) return error
     await refillSharedBlindIndex(context, existing.definition, branch.alias)
@@ -224,7 +225,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     const state = await readSeedState(mutator, definition)
     const stmts = [
       ...junctions.map(table => `DROP TABLE IF EXISTS ${table};`),
-      ...(isColumn ? [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition, state)] : []),
+      ...(isColumn ? planDropOrphanColumn(definition, column, state) : []),
     ]
     const error = await applyDestructiveSeedDef(context, slug, definition, stmts, { op: 'drop-orphan', alias: column })
     if (error) return error
@@ -307,7 +308,8 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
    * - Rejects retyping to or from `'repeater'` or `'group'`, and retyping a multi-relation (it has no column).
    * - Retyping to `'relation'` is rejected by seed validation: a retype carries no `targetSeed`.
    * - Requires body `{ newType: string, confirm: "<slug>.<alias>" }`.
-   * - Rejects with 422 if any existing value would be zeroed or truncated by the conversion.
+   * - Rejects with 422 `retype-data-incompatible`, naming the entries, if the new type cannot hold an existing value
+   *   unchanged or if two values of a unique field would become equal.
    * - Generates column retyping DDL and rebuilds FTS.
    *
    * @route PATCH /api/seeds/:slug/branches/:branchId/retype
@@ -375,25 +377,21 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
       })
     }
 
-    const state = await readSeedState(context.get('schemaMutator'), existing.definition)
-    const incompatible = await context.get('schemaMutator').sumCounts(generateRetypeIncompatibleCount(existing.definition, retypedBranch, state))
-    if (incompatible > 0) {
-      return publicProblem(context, {
-        type: 'retype-data-incompatible',
-        title: 'Retype would lose data',
-        status: 422,
-        detail: `${incompatible} existing value(s) in '${branch.alias}' cannot be converted to '${newType}' without data loss. Fix or clear them first.`,
-      })
-    }
     const retypedDef: Seed = {
       ...existing.definition,
       branches: existing.definition.branches.map((b: Branch) => b.id === branchId ? retypedBranch : b),
     }
 
-    const retypeStmts = generateRetypeColumn(existing.definition, retypedBranch, state)
-    const ftsStmts = planFtsRebuild(retypedDef, state)
+    // Before the stored values: the query for a type with a missing setting, such as a relation target, cannot run.
+    const invalid = await rejectInvalidDefinition(context, retypedDef)
+    if (invalid) return invalid
 
-    const error = await applyDestructiveSeedDef(context, slug, retypedDef, [...retypeStmts, ...ftsStmts], { op: 'retype-branch', branchId, from: branch.type, to: newType })
+    const state = await readSeedState(context.get('schemaMutator'), existing.definition)
+    const blockers = await context.get('schemaMutator').findRetypeBlockers(generateRetypeBlockers(existing.definition, retypedBranch, state))
+    if (blockers.length > 0) return publicProblem(context, retypeBlockedProblem(branch, newType, blockers))
+
+    const stmts = planRetypeBranch(existing.definition, retypedBranch, state)
+    const error = await applyDestructiveSeedDef(context, slug, retypedDef, stmts, { op: 'retype-branch', branchId, from: branch.type, to: newType })
     if (error) return error
 
     return context.json({ success: true }, 200)

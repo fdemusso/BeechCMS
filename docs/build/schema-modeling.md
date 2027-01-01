@@ -70,12 +70,12 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | `format` | `'plain' \| 'markdown' \| 'html' \| 'date' \| 'datetime' \| 'asset-list'` | no | Semantic variant. `date`/`datetime` apply to `date` branches; `asset-list` on a `multiple: true` `file` branch enables gallery management. |
 | `multiple` | `boolean` | no | On `file`: single URL vs `string[]` of URLs. On `relation`: single FK column vs many-to-many junction table, which takes at most 1000 ids per write. On `tags`: omitted/`true` = multiple choice, `false` = at most one value (the stored value is always an array). Kanban axis, sort and group-by require `multiple: false` (kanban also requires `options`). |
 | `options` | `{ value: string, color: string }[]` | no | Closed vocabulary, valid **only** on `tags` (any other type is a fatal seed error). Non-empty, at most 50 entries, unique `value`s, `color` as `#RRGGBB`. Each `value` must already be in canonical tag form (see [Tag values](#tag-values)) and at most 25 characters, otherwise the seed is rejected with the corrected value in the message. Written values must be one of the option values (exact, case-sensitive match); duplicates and values outside the list are rejected with `400`. Static seed metadata, never persisted in entries; generates a TS union in generated types. |
-| `requiredOnCreate` | `boolean` | no | Generates `NOT NULL` in the physical column. On a single relation it also changes the default of `onDelete`. |
+| `requiredOnCreate` | `boolean` | no | The API refuses a create without a value, and the database refuses a write without one. You can turn it on or off at any time. An entry already stored without a value keeps it empty and can still be edited. On a single relation it also changes the default of `onDelete`. |
 | `requiredOnUpdate` | `boolean` | no | Enforced at the API validation layer on update payloads. A masked, hidden or `restricted` Branch [can be left out](/build/field-policies#choose-a-classification). |
 | `localized` | `boolean` | no | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. `text`, `richtext` and `json` only, at top level or as a sub-field of a repeater or group; the field, or the container of a sub-field, needs `plain` storage, so never `confidential`/`restricted` (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
 | `policies` | `object` | no | Access/handling policy: see [Protect fields with policies](/build/field-policies). All sub-fields are optional. |
 | `default` | `string \| number \| boolean \| string[]` | no | Value stored when a create (API, public form, import, automation) does not send the field. A sent value, `null` included, is kept; updates never apply it. Top-level `text`, `number`, `boolean`, `date`, `tags` only, and not together with `policies.unique`. Must be valid for the field. |
-| `textOptions` | `{ pattern?, minLength?, maxLength? }` | no | `text` only, sub-fields included. `pattern` (at most 200 characters, `u` flag) must match the whole value, as the HTML `pattern` attribute does. An empty value is not checked: use `requiredOnCreate`. A `pattern` without `maxLength` caps values at 1000 characters. Stored values are checked only when written again. |
+| `textOptions` | `{ pattern?, minLength?, maxLength? }` | no | `text` only, sub-fields included. `pattern` (at most 200 characters, `u` flag) must match the whole value, as the HTML `pattern` attribute does. Lengths count characters, so an emoji counts once. An empty value is not checked: use `requiredOnCreate`. A pattern with nested quantifiers, such as `(a+)+b`, can take very long on a short value that does not match, so avoid them. A `pattern` without `maxLength` caps values at 1000 characters. Stored values are checked only when written again. |
 | `numberOptions` | `NumberFieldOptions` | no | Only meaningful when `type: 'number'`. Ignored otherwise. |
 | `fileOptions` | `FileFieldOptions` | no | Only meaningful when `type: 'file'`. Ignored otherwise. |
 | `targetSeed` | `string` | required for `relation` | Slug of the referenced seed (no `content_` prefix). Must reference an existing active seed slug: unknown targets are a fatal validation error. |
@@ -89,15 +89,15 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | :--- | :--- | :--- | :--- |
 | `text` | `TEXT` | Titles, slugs, summaries, single-line text, emails | `textOptions: { pattern, minLength, maxLength }` |
 | `number` | `REAL` | Prices, ratings, inventory, metrics | `numberOptions: { format: 'currency' \| 'decimal' \| 'percentage' \| 'compact', currency: 'EUR', min: 0, max: 100, step: 1, decimals: 2, grouping: true, control: 'input' \| 'slider' \| 'rating' \| 'stepper', prefix: '€', suffix: '/mo' }` |
-| `boolean` | `INTEGER (0/1)` with CHECK constraint, none when the Branch is `confidential` or `restricted` | Featured toggles, active statuses | `policies: { filter: true }` |
-| `date` | `INTEGER (Unix timestamp in seconds)` | Event dates, deadlines, publication times (API accepts & returns ISO strings) | `format: 'date'` (YYYY-MM-DD) or `format: 'datetime'` (ISO 8601 string) |
-| `file` | `TEXT (URL or JSON Array)` | Images, PDF documents, avatar photos | `fileOptions: { accept: 'image' \| 'document' \| 'any', maxSize: 5242880 }`, plus branch options `multiple: true`, `format: 'asset-list'` |
+| `boolean` | `INTEGER (0/1)`. The database refuses any other value, except when the Branch is `confidential` or `restricted` | Featured toggles, active statuses | `policies: { filter: true }` |
+| `date` | `INTEGER (Unix timestamp in seconds)` | Event dates, deadlines, publication times (API accepts & returns ISO strings) | `format: 'date'` (YYYY-MM-DD, stored as the written day) or `format: 'datetime'` (ISO 8601 string) |
+| `file` | `TEXT (URL or JSON Array)` | Images, PDF documents, avatar photos | `fileOptions: { accept: 'image' \| 'document' \| 'any', maxSize: 5242880 }`, URLs of at most 8192 characters, plus branch options `multiple: true`, `format: 'asset-list'` |
 | `relation` | `TEXT (FK)` or Junction Table (`multiple: true`) | Author links, category references, many-to-many links | `targetSeed: 'authors'`, `onDelete: 'SET NULL' \| 'CASCADE' \| 'RESTRICT'` (defaults and limits under `onDelete` above). Junction table is named `rel_{seed}_{alias}` and must stay under 256 chars and unique across the whole registry. |
 | `tags` | `TEXT (JSON Array)` | Controlled tag arrays, category badges (up to 10 tags of 25 characters each, see [Tag values](#tag-values)) | `options: [{ value: 'news', color: '#3b82f6' }, { value: 'tech', color: '#10b981' }]` (closed vocabulary & TS union types), `multiple: false` for a single choice; kanban axis, sort and group-by require `multiple: false` (kanban also requires `options`) |
 | `repeater` | `TEXT (JSON Array)` | Structured repeatable blocks, feature lists | `fields: [...]` (nesting repeater, group or relation is disallowed; `file` is allowed), `minItems: 1, maxItems: 5` |
 | `group` | `TEXT (JSON Object)` | A single object with named keys (image + alt text, SEO block) | `fields: [{ image: file }, { alt: text }]` (at least one sub-field; nesting repeater, group or relation is disallowed) |
 | `richtext` | `TEXT (TipTap JSON Document)` | Long-form blog posts, articles, documentation | TipTap document format (HTML rendering is provided client-side by `@beechcms/client`) |
-| `json` | `TEXT (JSON String)` | Metadata dictionaries, custom payload configurations | Raw JSON payload (validated, max depth 50) |
+| `json` | `TEXT (JSON String)` | Metadata dictionaries, custom payload configurations | Raw JSON payload (validated, max depth 50, no `__proto__` key) |
 
 For what each type is best at and when to avoid it, see [Choose the right field type](/build/choosing-field-structure).
 
@@ -107,7 +107,7 @@ There is no `password` or `secret` type. A plain `text` Branch is searchable, fi
 
 To decide when a group is the right type, and for the ready-made ones, see [Choose the right field type](/build/choosing-field-structure).
 
-A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object, except its [localized sub-fields](/features/localization#localized-sub-fields), which are merged per language. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the Dashboard, the content type editor creates a group with the "Group" type and its sub-fields in the field panel, and the entry editor shows it as one block of labelled sub-fields with each error at its own sub-field.
+A `group` holds one object, never an array. Its value is `null` when the group is absent, and a group whose declared sub-fields are all empty (a switched-off boolean counts as empty when the group also has other sub-fields) is treated as absent and stored as `null`. A sub-field's `requiredOnCreate`/`requiredOnUpdate` is enforced only when the group is present; a required group that arrives empty is rejected as a missing required field, and a sub-field error reports the sub-field path (`cover.alt`). Updating a group replaces the whole stored object, except its [localized sub-fields](/features/localization#localized-sub-fields), which are merged per language. Sub-fields cannot be filtered or sorted on, are not indexed by full-text search, and the seed cannot be exported as CSV (use NDJSON). In the Dashboard, the content type editor creates a group with the "Group" type and its sub-fields in the field panel, and the entry editor shows it as one block of labelled sub-fields with each error at its own sub-field.
 
 ### Row identity
 
@@ -273,6 +273,29 @@ Because physical storage maps to permanent branch IDs (`br_XX`), the engine exec
     "confirm": "<slug>.<alias>"
   }
   ```
+Every stored value, pending drafts included, is converted to the form the new type stores:
+
+| From | To | Result |
+| :--- | :--- | :--- |
+| `number` | `text` | The shortest form of the number: `5`, `0.1` |
+| `boolean` | `text` | `true` or `false` |
+| `date` | `text` | The ISO 8601 date |
+| `json`, `tags`, `richtext` | `text` | The stored JSON, as text |
+| `text` | `number` | The number. Text that is not exactly one number is refused, and so is one with more digits than a `number` field holds |
+| `text`, `number` | `boolean` | Only `1`, `0`, `true` and `false` |
+| `text` | `date` | Only ISO 8601 dates, without fractions of a second |
+| `number` | `date` | Whole Unix seconds between the years 0000 and 9999 |
+| `text` | `json` | Only a JSON object or array |
+| `text` | `tags` | A JSON array of distinct tags, or one tag |
+| `text` | `file` | Only an `http` or `https` URL |
+
+If a value cannot be converted without changing what it says, the endpoint returns `422 retype-data-incompatible` and changes nothing. `detail` names up to 20 entries by id. Correct or clear those values, then send the request again.
+
+The same error is returned in two more cases:
+
+- Two entries of a `unique` Branch would end up with the same value, such as `1.5` and `1.50` converted to numbers.
+- The Branch is `confidential` or `restricted` and holds values. Only `text`, `number` and the types stored as text can be converted, and only to `text`.
+
 (Retyping to or from `'repeater'` or `'group'` is strictly disallowed and returns `422` because the nested JSON structures are incompatible.)
 (A `localized: true` branch cannot be retyped either: the endpoint returns `422 retype-localized-not-supported`. Disable localization on the branch first.)
 

@@ -23,8 +23,10 @@ describe('executeCreateEntry', () => {
   const idGenerator = { uuid: vi.fn().mockReturnValue('new-id-123') } as unknown as IIdGenerator
   const getSeed = (slug: string) => (slug === 'comments' ? targetSeed : null)
 
+  const siteSettings = { getAll: vi.fn().mockResolvedValue({ locales: ['it', 'en'], defaultLocale: 'it', defaultLanguage: 'it' }) }
+
   function run(action: CreateEntryAction, entry: Record<string, unknown>) {
-    return executeCreateEntry(action, entry, repository, getSeed, idGenerator)
+    return executeCreateEntry(action, entry, repository, getSeed, idGenerator, siteSettings)
   }
 
   beforeEach(() => vi.clearAllMocks())
@@ -62,6 +64,15 @@ describe('executeCreateEntry', () => {
     await run({ type: 'create_entry', seed_slug: 'comments', field_map: { title: 'author' } }, entry)
 
     expect(create).toHaveBeenCalledWith(targetSeed, 'new-id-123', 'new-id-123', 'draft', { title: 'Alice' })
+  })
+
+  it('writes a locale dictionary into a localized field', async () => {
+    const localized = { ...targetSeed, branches: [{ id: 'br_title', alias: 'title', label: 'Title', type: 'text', localized: true }] } as unknown as Seed
+    const entry = { id: 'e1', names: { it: 'Scarpa', en: 'Shoe' } }
+
+    await executeCreateEntry({ type: 'create_entry', seed_slug: 'comments', field_map: { title: 'names' } }, entry, repository, () => localized, idGenerator, siteSettings)
+
+    expect(create).toHaveBeenCalledWith(localized, 'new-id-123', 'new-id-123', 'draft', { title: { it: 'Scarpa', en: 'Shoe' } })
   })
 
   // `slug` is a system column, not a branch: validation rejects it before the repository is reached.

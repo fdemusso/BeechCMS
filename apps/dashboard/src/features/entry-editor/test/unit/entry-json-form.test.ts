@@ -163,3 +163,24 @@ describe("prepareSubmissionPayload with json sub-fields", () => {
     expect(payload.cover).toEqual({ meta: '{"a":' })
   })
 })
+
+describe("prepareSubmissionPayload with empty fields", () => {
+  const branches: EditorBranch[] = [
+    { alias: "author", label: "Author", type: "relation", targetSeed: "team" },
+    { alias: "coauthors", label: "Co-authors", type: "relation", targetSeed: "team", multiple: true },
+    { alias: "price", label: "Price", type: "number" },
+    { alias: "box", label: "Box", type: "group", fields: [{ alias: "width", label: "Width", type: "number" }] },
+    { alias: "rows", label: "Rows", type: "repeater", fields: [{ alias: "qty", label: "Qty", type: "number" }] },
+  ]
+
+  it('sends a cleared single relation and number as "", sub-fields of a group and a repeater included', () => {
+    const payload = prepareSubmissionPayload({
+      branches,
+      formData: { author: null, coauthors: [], price: null, box: { width: null }, rows: [{ qty: null }] },
+      slug: "",
+      status: "draft",
+    })
+
+    expect(payload).toMatchObject({ author: "", coauthors: [], price: "", box: { width: "" }, rows: [{ qty: "" }] })
+  })
+})

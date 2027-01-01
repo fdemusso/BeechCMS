@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Empty relation or number in the editor**: creating an entry with an optional single relation left empty, or a number field you had cleared, also inside a group or a repeater, failed with a validation error. The entry is now saved with the field empty.
 - **Bulk edit of JSON** (#1198): a `json` field, or a `json` sub-field of a group or a repeater, is sent as the parsed value. Every such edit was refused. **Next** stays disabled while the text is not valid JSON.
 - **Bulk edit results** (#1199): a refused edit shows the reasons and lets you go back with the value kept. When the server does not confirm, the Dashboard says that some entries may have changed, and reloads the list.
 - **Bulk edit values** (#1199): a checkbox or a slider you leave untouched writes the value it shows. It cleared the field. A file still uploading blocks **Next**, and never lands in another field.
@@ -38,6 +39,19 @@
 - **Purging a content type with many files** (#1196): the background job no longer stops when one page of entries holds more than 50 files.
 - **Requests on the same entry at the same time** (#1196): an entry restored during its purge is kept, and a later reconcile does not erase it. Saving or publishing an entry that someone moves to the Trash meanwhile answers `404` and writes nothing. Of two simultaneous deletions, one answers `404`, and `afterDelete` runs once.
 - **Bulk failures** (#1196): an unexpected failure reports `Database error`. The text of the database is only in the Worker log.
+- **Field type changes** (#1217): a stored value keeps what it says, or the change is refused before anything is written. A number becomes `5` and not `5.0`, a boolean becomes `true`, a date becomes its ISO form. Numbers a field cannot hold, dates out of range, booleans other than 0 and 1, and text that is not valid JSON, tags or a file URL stop the change. The error names the entries.
+- **Database rules** (#1218): a required field and a boolean are checked the same way whether the field was created with the content type, added later, changed or converted. A field that stops being required can be left empty. Stored values are not changed, and an entry that breaks a rule can still be edited.
+- **Numbers with a decimal step** (#1228): `0.3` passes a `step` of `0.1`. It was refused because of floating point rounding.
+- **Dates** (#1228): `T24:00` and offsets such as `+23:00` are refused, years below 100 are kept, and a `format: 'date'` field stores the day as written, whatever the offset.
+- **Text values** (#1228): plain text that contains `javascript:` is accepted. Link and image addresses with that scheme are still refused in rich text.
+- **Lengths** (#1228): `minLength` and `maxLength` count characters, so an emoji counts once.
+- **Markdown** (#1228): leading indentation is kept, so a code block at the start of a value survives.
+- **Groups** (#1228): a group with only switches keeps a switched-off value. A sub-field called `constructor` is checked like any other.
+- **Public forms** (#1228): `null` is accepted on an optional field. A honeypot submission without a valid time-trap token gets the time-trap error and writes no activity log row.
+- **Create entry automation** (#1228): localized fields are stored with their language, as the API does.
+- **Search on encrypted fields** (#1228): an encrypted or hashed field with `search: true` stays out of the search index. The index held its encrypted value, which matched nothing. The next apply rebuilds the index of the content type.
+- **Sorting by a multi-relation** (#1228): the list uses the default order. It answered with a database error.
+- **One error per field** (#1228): a `richtext` or `json` value that is refused reports one detail instead of two or more.
 
 ### After you update
 
@@ -45,6 +59,8 @@
    - `0063` expires the agent requests that are waiting for an approval, because they were stored without a version. Ask the agent to repeat them.
    - `0064` changes `SET NULL` to `RESTRICT` on the required single relations of your content types. No content table is rebuilt.
 2. If `beech.schema.ts` declares `onDelete: 'SET NULL'` on a required relation, change it to `RESTRICT` or `CASCADE` before the next apply.
+
+Then save each content type once from the Dashboard. This brings the database rules of its tables up to date (#1218).
 
 ### Breaking changes
 
@@ -57,11 +73,17 @@
 - Making a required relation optional through the API needs an explicit `onDelete: 'RESTRICT'`, or answers `422 relation-change-not-supported`: the foreign key keeps its rule (#1233).
 - `IBackrefRepository` gains `countActiveReferences()`, and `EntryReference` gains `trashed` (#1233).
 - `ContentRepository` has two new methods, `getEntryVersion()` and `getPublishVersion()`, and `IAgentIntentRepository` has `expirePendingForClient()` and `deleteExpiredBefore()`. A custom implementation must add them. `AgentIntentRecord` and `NewAgentIntentInput` carry `ifMatch` and `ifNoneMatch` (#1197, #1199).
+- Changing a field type answers `422 retype-data-incompatible` for conversions that passed before, and the error carries `errors`. A `confidential` or `restricted` field that holds values can only become `text` (#1217).
+- Required fields and booleans are enforced by triggers named `rule_content_<slug>_*`, not by `NOT NULL` and `CHECK` on the column. A boolean out of range is now refused with `CHECK constraint failed: content_<slug>.<field>` (#1218).
+- In `@beechcms/core`, `SeedPhysicalState` needs `notNullColumns`, and `ISchemaMutator` needs `getNotNullColumns()`, `getTriggers()` and `findRetypeBlockers()`. `generateRetypeBlockers()` replaces `generateRetypeIncompatibleCount()` (#1217, #1218).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
 - `ISchemaMutator` requires `getForeignKeys()` (#1214).
 - `IDeletionLedger` in `@beechcms/core` has a new method, `withdraw()`, which removes the event of an erasure that did not happen (#1196).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
+- A `file` URL longer than 8192 characters is refused (#1228).
+- A `json` value, or an object, with a `__proto__` key is refused. The key was silently lost (#1228).
+- `generateEntrySlug()` is removed from `@beechcms/core` and nothing replaces it. Use `slugify()` (#1228).
 
 ## 0.13.3 — unreleased
 

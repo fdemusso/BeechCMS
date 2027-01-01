@@ -168,28 +168,6 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     }
   }
 
-  // Camouflage Honeypot check
-  for (const decoy of decoys) {
-    const inBody = body[decoy]
-    const inRaw = rawData && rawData[decoy]
-    const val = inBody !== undefined ? inBody : inRaw
-    if (val !== undefined && val !== null && val !== '') {
-      void context.get('activityLogger').log({
-        action: 'security_alert',
-        entityType: 'content',
-        entityId: 'honeypot_trap',
-        details: { decoy, ip: context.req.header('cf-connecting-ip') || 'unknown' },
-        actor: { id: 'public', email: 'bot@honeypot.local', name: 'Bot Trap' },
-      })
-      return publicProblem(context, {
-        type: 'honeypot-triggered',
-        title: 'Unprocessable Entity',
-        status: 422,
-        detail: 'Bot submission detected.',
-      })
-    }
-  }
-
   // Time Trap verification (Mandatory for public submissions, bypassed for authenticated API key requests)
   const timeTrapToken = (typeof body._timeTrapToken === 'string' ? body._timeTrapToken : null) || context.req.header('x-time-trap')
   if (!isApiKeyAuthenticated && !timeTrapToken) {
@@ -226,6 +204,28 @@ export async function publicAddHandler(context: Context<AppEnv>) {
           detail: verification.reason || 'Invalid submission timing.',
         })
       }
+    }
+  }
+
+  // Camouflage honeypot, after the time trap: a request without a valid token writes no activity-log row.
+  for (const decoy of decoys) {
+    const inBody = body[decoy]
+    const inRaw = rawData && rawData[decoy]
+    const val = inBody !== undefined ? inBody : inRaw
+    if (val !== undefined && val !== null && val !== '') {
+      void context.get('activityLogger').log({
+        action: 'security_alert',
+        entityType: 'content',
+        entityId: 'honeypot_trap',
+        details: { decoy, ip: context.req.header('cf-connecting-ip') || 'unknown' },
+        actor: { id: 'public', email: 'bot@honeypot.local', name: 'Bot Trap' },
+      })
+      return publicProblem(context, {
+        type: 'honeypot-triggered',
+        title: 'Unprocessable Entity',
+        status: 422,
+        detail: 'Bot submission detected.',
+      })
     }
   }
 
@@ -289,7 +289,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     },
     isValid: (value: unknown): value is string => ids.isValid(value),
   }
-  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: false, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: rowIds })
+  const sanitized = sanitizePublicPayload(seed, rawData, { operation: 'create', allowNull: true, requireAtLeastOneValidField: true, enforceRequiredFields: true, localeConfig, idGenerator: rowIds })
   if (!sanitized.ok) {
     if (sanitized.status === 422) {
       return publicProblem(context, { type: sanitized.code, title: 'Unprocessable Entity', status: 422, detail: sanitized.message })

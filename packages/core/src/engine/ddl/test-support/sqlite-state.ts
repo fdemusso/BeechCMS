@@ -5,6 +5,7 @@
 
 import { DatabaseSync } from 'node:sqlite'
 import type { Seed } from '../../types.js'
+import { tableName } from '../ddl.js'
 import { seedTables, sortSeedTables, type SeedPhysicalState } from '../physical-state.js'
 import { planCreateSeed } from '../seed-ddl.js'
 
@@ -23,7 +24,8 @@ export function readSqliteState(db: DatabaseSync, seed: Seed): SeedPhysicalState
       indexes.push({ name, table, columns: info.map(column => column.name) })
     }
   }
-  return { ...sorted, indexes }
+  const content = db.prepare(`PRAGMA table_info(${tableName(seed)})`).all() as { name: string; notnull: number }[]
+  return { ...sorted, indexes, notNullColumns: new Set(content.filter(column => column.notnull === 1).map(column => column.name)) }
 }
 
 /** The state of a database that holds exactly what {@link planCreateSeed} makes of `seed`. */

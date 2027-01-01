@@ -10,7 +10,7 @@ import type {
   SelectLocale,
   ParameterizedQuery,
 } from '../types.js';
-import { tableName, ftsTableName, isValidColumn, SYSTEM_COLUMNS } from '../ddl/ddl.js'
+import { tableName, ftsTableName, isValidColumn, isMultiRelation, SYSTEM_COLUMNS } from '../ddl/ddl.js'
 import { resolveSearchSupport } from './search-support.js';
 import { resolveClassification } from '../privacy/policies.js';
 import { isLocaleCode, isLocalizedBranch } from '../localization/localization.js';
@@ -103,6 +103,12 @@ export function buildColumnCondition(
   })
   if (clauses.length === 0) throw new TypeError(`Invalid filter: no condition on '${filter.column}'`)
   return clauses.length > 1 ? `(${clauses.join(' AND ')})` : clauses[0]
+}
+
+/** Whether the list can be ordered by `column`: a multi-relation has none, and several tags have no order. */
+function isSortableColumn(seed: Seed, column: string): boolean {
+  if (!isValidColumn(seed, column) || isMultipleChoiceTagsColumn(seed, column)) return false
+  return !seed.branches.some(branch => branch.alias === column && isMultiRelation(branch))
 }
 
 /** A multiple-choice `tags` column has no meaningful order, so `orderBy` on it is ignored. */
@@ -256,7 +262,7 @@ export function buildSelectQuery(seed: Seed, options: SelectOptions = {}): Param
   if (!options.isCount) {
     if (kanbanOrderClause) {
       sql += kanbanOrderClause
-    } else if (orderBy && isValidColumn(seed, orderBy.column) && !isMultipleChoiceTagsColumn(seed, orderBy.column)) {
+    } else if (orderBy && isSortableColumn(seed, orderBy.column)) {
       const dir = orderBy.dir === 'DESC' ? 'DESC' : 'ASC'
       const col = columnSql(seed, table, orderBy.column, options.locale)
       const orderedBranch = seed.branches.find((b) => b.alias === orderBy.column)

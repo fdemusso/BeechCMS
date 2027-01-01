@@ -72,6 +72,7 @@ function makeDeps(overrides: Partial<CronRunnerDeps> = {}): CronRunnerDeps & {
     getSeed: (slug: string) => slug === 'posts' ? SEED : null,
     env: {},
     idGenerator: STUB_ID_GENERATOR,
+    siteSettings: { getAll: vi.fn() },
     listSpy,
     findActiveSpy,
     ...overrides,

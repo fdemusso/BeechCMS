@@ -7,19 +7,22 @@ import {
   generateDropReferences,
   isDraftTable,
   referencesToSeed,
+  storedWriteRules,
   type ISchemaMutator,
   type ISeedRegistry,
   type PhysicalForeignKey,
   type ReferenceColumnState,
+  type WriteRule,
 } from '@beechcms/core'
 
-/** Reads the tables and indexes behind the columns that `keys` name, for {@link generateDropReferences}. */
+/** Reads the tables, indexes and write rules behind the columns that `keys` name, for {@link generateDropReferences}. */
 export async function readReferenceColumns(
   schemaMutator: ISchemaMutator,
   keys: readonly PhysicalForeignKey[],
 ): Promise<ReferenceColumnState> {
   const tables = new Map<string, Set<string>>()
   const indexes: ReferenceColumnState['indexes'][number][] = []
+  const rules = new Map<string, WriteRule[]>()
   const contentTables = new Set(keys.map(key => key.table).filter(table => table.startsWith('content_')))
   for (const table of [...contentTables].flatMap(name => [name, `${name}_drafts`])) {
     const columns = await schemaMutator.getColumns(table)
@@ -27,8 +30,9 @@ export async function readReferenceColumns(
     if (!columns || (!contentTables.has(table) && !isDraftTable(columns))) continue
     tables.set(table, columns)
     for (const index of await schemaMutator.getIndexes(table)) indexes.push({ ...index, table })
+    rules.set(table, storedWriteRules(table, await schemaMutator.getTriggers(table)))
   }
-  return { tables, indexes }
+  return { tables, indexes, rules }
 }
 
 /**

@@ -38,8 +38,9 @@ export function hasOnlyUnknownKeys(value: unknown, fields: readonly Branch[]): b
 
 /**
  * True when a `group` value carries nothing: null, undefined, '' or a plain object whose every DECLARED sub-field
- * is effectively empty. A boolean sub-field counts as empty when it is `false`, so a form left blank with a
- * switched-off toggle does not make an optional group "present". A localized sub-field holding a locale
+ * is effectively empty. Next to other sub-fields, a boolean counts as empty when it is `false`, so a form left
+ * blank with a switched-off toggle does not make an optional group "present"; in a group of booleans only, `false`
+ * is a value. A localized sub-field holding a locale
  * dictionary is empty when every translation in it is.
  *
  * Anything that is not a plain object (array, number, non-empty string, boolean) is NOT empty, so the schema can
@@ -52,11 +53,12 @@ export function hasOnlyUnknownKeys(value: unknown, fields: readonly Branch[]): b
 export function isGroupValueEmpty(value: unknown, fields: readonly Branch[]): boolean {
   if (value === null || value === undefined || value === '') return true
   if (!isPlainObject(value)) return false
+  const falseIsBlank = fields.some((sub) => sub.type !== 'boolean')
   return fields.every((sub) => {
-    const subValue = value[sub.alias]
+    const subValue = Object.hasOwn(value, sub.alias) ? value[sub.alias] : undefined
     if (isLocalizedBranch(sub) && isLocaleDictionary(subValue)) {
       return Object.values(subValue).every((translation) => isEffectivelyEmpty(translation, sub.type))
     }
-    return isEffectivelyEmpty(subValue, sub.type) || (sub.type === 'boolean' && subValue === false)
+    return isEffectivelyEmpty(subValue, sub.type) || (falseIsBlank && sub.type === 'boolean' && subValue === false)
   })
 }

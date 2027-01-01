@@ -8,4 +8,4 @@
 
 > `const` **MAX\_PAGE\_SIZE**: `100` = `100`
 
-Largest page the administration listings serve. Keeps every `IN (...)` fan-out under D1's bound-parameter cap.
+Largest page the administration listings serve.

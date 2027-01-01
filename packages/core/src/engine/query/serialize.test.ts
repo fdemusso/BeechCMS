@@ -182,3 +182,15 @@ describe('Serialize', () => {
     })
   })
 })
+describe('serializeForDb — calendar date', () => {
+  const day: Branch = { id: 'br_d', alias: 'd', type: 'date', label: 'D', format: 'date' }
+
+  it.each(['2024-03-10T00:00:00+02:00', '2024-03-10T23:00:00-05:00', '0050-03-10'])(
+    'stores the day written in %s',
+    (written) => {
+      const stored = serializeForDb(day, written)
+
+      expect(deserializeFromDb(day, stored)).toBe(written.slice(0, 10))
+    },
+  )
+})

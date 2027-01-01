@@ -9,6 +9,7 @@ import type {
   ContentRepository,
   Seed,
   IIdGenerator,
+  ISiteSettingsRepository,
   IClock,
 } from '@beechcms/core'
 import { resolveAutomationContext, withVariables } from '../evaluator/context-resolver'
@@ -22,6 +23,7 @@ export interface AutomationRunnerDeps {
   contentRepository: ContentRepository
   getSeed: (slug: string) => Seed | null
   idGenerator: IIdGenerator
+  siteSettings: Pick<ISiteSettingsRepository, 'getAll'>
   clock?: IClock
   env: Record<string, string | undefined>
   grantMedia?: DeliveryMediaGrantor
@@ -60,6 +62,7 @@ export class AutomationRunner implements IAutomationRunner {
             getSeed: this.deps.getSeed,
             seed,
             idGenerator: this.deps.idGenerator,
+            siteSettings: this.deps.siteSettings,
             clock: this.deps.clock,
             grantMedia: this.deps.grantMedia,
             context: withVariables(resolved, variables),

@@ -13,6 +13,7 @@ import { resolvePolicies, resolveClassification } from '../privacy/policies.js'
 import { SEED_SLUG_RE } from '../seeds/seed-slug.js'
 import { effectiveDeleteRule } from '../relations/delete-rule.js'
 import type { PhysicalIndex, SeedPhysicalState } from './physical-state.js'
+import { retypeExpression } from './retype-conversion.js'
 
 
 /**
@@ -83,13 +84,6 @@ export function isBranchType(type: unknown): type is BranchType {
 function sqlTypeOf(branch: Branch): BranchSqlDef['sqlType'] {
   if (!isBranchType(branch.type)) throw new Error(`Branch "${branch.alias}" has an unknown type`)
   return BRANCH_TYPE_SQL[branch.type].sqlType
-}
-
-
-/** The value check of a boolean column. Sealed values are stored as text, which it would refuse. */
-function booleanCheck(branch: Branch): string {
-  if (branch.type !== 'boolean' || resolveClassification(branch).storage !== 'plain') return ''
-  return ` CHECK (${branch.alias} IN (0, 1))`
 }
 
 
@@ -185,8 +179,9 @@ export function isValidColumn(seed: Seed, col: string): boolean {
 export function indexableSearchBranches(seed: Pick<Seed, 'branches'>): Branch[] {
   return seed.branches.filter(b => {
     if (b.type !== 'text' && b.type !== 'richtext') return false
-    const { search, public: isPublic } = resolvePolicies(b)
-    return search && isPublic
+    // The column of a sealed field holds ciphertext or a hash: there is no text in it to match.
+    const { search, public: isPublic, privacy } = resolvePolicies(b)
+    return search && isPublic && privacy === 'plain'
   })
 }
 
@@ -207,9 +202,16 @@ function buildForeignKeyClause(branch: Branch): string {
 }
 
 
+/** Type and foreign key of a branch column, the same whether the table is created, extended or retyped. */
+function columnDefinition(branch: Branch): string {
+  return `${sqlTypeOf(branch)}${buildForeignKeyClause(branch)}`
+}
+
+
 /**
  * Generates the SQL `CREATE TABLE IF NOT EXISTS content_{slug}` statement
- * with system columns and one column per branch.
+ * with system columns and one column per branch. A column takes any value: what a field
+ * requires is enforced by `generateWriteRules`.
  * 
  * @param seed The seed definition.
  * @returns The CREATE TABLE SQL statement.
@@ -227,11 +229,7 @@ export function generateCreateTable(seed: Seed): string {
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) continue
-    let col = `  ${branch.alias}  ${sqlTypeOf(branch)}`
-    if (branch.requiredOnCreate) col += ' NOT NULL'
-    col += booleanCheck(branch)
-    col += buildForeignKeyClause(branch)
-    lines.push(col + ',')
+    lines.push(`  ${branch.alias}  ${columnDefinition(branch)},`)
     if (hasBlindIndex(branch)) {
       lines.push(`  ${branch.alias}_bidx  TEXT,`)
     }
@@ -246,11 +244,11 @@ export function generateCreateTable(seed: Seed): string {
 }
 
 
-/** The columns a draft table holds for the branches: no NOT NULL and no foreign key, a draft may be incomplete. */
+/** The columns a draft table holds for the branches: no foreign key, the target may be gone before the draft is published. */
 function draftBranchColumns(seed: Seed): { name: string; definition: string }[] {
   return seed.branches.flatMap(branch => {
     if (isMultiRelation(branch)) return []
-    const column = { name: branch.alias, definition: `${sqlTypeOf(branch)}${booleanCheck(branch)}` }
+    const column = { name: branch.alias, definition: sqlTypeOf(branch) }
     return hasBlindIndex(branch) ? [column, { name: `${branch.alias}_bidx`, definition: 'TEXT' }] : [column]
   })
 }
@@ -312,8 +310,7 @@ export function generateDraftTable(seed: Seed): string | null {
  * @returns The ALTER TABLE SQL statement.
  */
 export function generateAddColumn(seed: Seed, branch: Branch): string {
-  const sqlType = sqlTypeOf(branch)
-  return `ALTER TABLE ${tableName(seed)} ADD COLUMN ${branch.alias} ${sqlType}${buildForeignKeyClause(branch)};`
+  return `ALTER TABLE ${tableName(seed)} ADD COLUMN ${branch.alias} ${columnDefinition(branch)};`
 }
 
 /**
@@ -677,7 +674,8 @@ export function getExpectedColumns(seed: Seed): SchemaColumn[] {
     branchCols.push({
       name:    b.alias,
       sqlType: sqlTypeOf(b),
-      notNull: b.requiredOnCreate ?? false,
+      // A required field is enforced by a trigger, see `generateWriteRules`.
+      notNull: false,
       isPk:    false,
     })
     if (hasBlindIndex(b)) {
@@ -953,67 +951,124 @@ export function generateRenameColumn(seed: Seed, from: string, to: string, state
 
 
 /**
- * Returns the statements that change a column's SQL type in place using CAST, bypassing SQLite rebuild limitations.
+ * Replaces a column with one of another definition, holding `value` for every row. The only way to change a column
+ * on D1: dropping the table to rebuild it would cascade into the rows that reference it.
+ * The caller detaches the column first (`generateColumnTeardown`).
+ */
+function generateColumnRebuild(table: string, alias: string, definition: string, value: string): string[] {
+  const tmp = `__retype_${alias}`
+  return [
+    `ALTER TABLE ${table} ADD COLUMN ${tmp} ${definition};`,
+    `UPDATE ${table} SET ${tmp} = ${value};`,
+    `ALTER TABLE ${table} DROP COLUMN ${alias};`,
+    `ALTER TABLE ${table} RENAME COLUMN ${tmp} TO ${alias};`,
+  ]
+}
+
+
+/**
+ * Frees the columns an earlier version created `NOT NULL` once their field is not required, or not defined, any
+ * more: a create that leaves the value out would fail. Every stored value is copied as it is.
+ *
+ * @param seed The seed definition being applied.
+ * @param state What the database holds for the seed.
+ * @param previous The stored definition, which still tells the type of a field being removed.
+ * @returns The statements, and whether they removed the full-text table. The indexes have to be created again.
+ */
+export function generateRelaxedColumns(seed: Seed, state: SeedPhysicalState, previous?: Seed | null): { statements: string[]; droppedFts: boolean } {
+  const defined = new Set(seed.branches.map(branch => branch.alias))
+  const removed = (previous?.branches ?? []).filter(branch => !defined.has(branch.alias))
+  const relaxed = [...seed.branches.filter(branch => !branch.requiredOnCreate), ...removed]
+    .filter(branch => !isMultiRelation(branch) && state.notNullColumns.has(branch.alias))
+  const indexed = state.tables.get(ftsTableName(seed))
+  return {
+    statements: relaxed.flatMap(branch => [
+      ...generateColumnTeardown(seed, [branch.alias], state),
+      ...generateColumnRebuild(tableName(seed), branch.alias, columnDefinition(branch), branch.alias),
+    ]),
+    droppedFts: relaxed.some(branch => indexed?.has(branch.alias)),
+  }
+}
+
+
+/** The stored branch a retype starts from. */
+function retypeSource(seed: Seed, target: Branch): Branch {
+  if (isMultiRelation(target)) {
+    throw new Error(`Branch "${target.alias}" is a multi-relation and has no column to retype`)
+  }
+  const source = seed.branches.find(branch => branch.alias === target.alias)
+  if (!source) throw new Error(`Branch "${target.alias}" is not in seed "${seed.slug}"`)
+  return source
+}
+
+
+/**
+ * Returns the statements that change a column's SQL type in place, converting every value with `retypeExpression`.
  * 
- * @param seed The seed definition.
+ * A value that cannot be converted makes the batch fail: {@link generateRetypeBlockers} finds them beforehand, but
+ * an entry can still be written between that check and this change.
+ *
+ * @param seed The seed definition, still carrying the old type.
  * @param branch The target branch definition (carrying the new type).
  * @param state What the database holds for the seed.
  * @throws {Error} If called on a multi-relation branch.
  * @returns An array of SQL statements.
  */
 export function generateRetypeColumn(seed: Seed, branch: Branch, state: SeedPhysicalState): string[] {
-  if (isMultiRelation(branch)) {
-    throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
-  }
-  const sqlType = sqlTypeOf(branch)
+  const source = retypeSource(seed, branch)
   const alias = branch.alias
-  const tmp = `__retype_${alias}`
-
-  const rebuild = (table: string): string[] => [
-    `ALTER TABLE ${table} ADD COLUMN ${tmp} ${sqlType};`,
-    `UPDATE ${table} SET ${tmp} = CAST(${alias} AS ${sqlType});`,
-    `ALTER TABLE ${table} DROP COLUMN ${alias};`,
-    `ALTER TABLE ${table} RENAME COLUMN ${tmp} TO ${alias};`,
-  ]
+  // json('') is malformed: outside a trigger it is how a statement can refuse a row.
+  const value = `CASE WHEN ${alias} IS NOT NULL THEN ifnull(${retypeExpression(source, branch, alias)}, json('')) END`
 
   const stmts = generateColumnTeardown(seed, fieldColumns(seed, alias), state)
-  stmts.push(...tablesWithColumn(seed, alias, state).flatMap(rebuild))
+  for (const table of tablesWithColumn(seed, alias, state)) {
+    const definition = table === tableName(seed) ? columnDefinition(branch) : sqlTypeOf(branch)
+    stmts.push(...generateColumnRebuild(table, alias, definition, value))
+  }
   stmts.push(...generateBranchIndexes(seed, branch, new Set(state.tables.get(tableName(seed)))))
   return stmts
 }
 
 
+/** A query for the entries that stop a retype. Rows are `{ id, total }`: at most {@link RETYPE_BLOCKER_LIMIT}, out of `total`. */
+export interface RetypeBlockerQuery {
+  /** `value`: the new type cannot hold it. `duplicate`: it would equal the value of another entry of a unique field. */
+  reason: 'value' | 'duplicate'
+  table: 'live' | 'drafts'
+  sql: string
+}
+
+/** Entries a {@link RetypeBlockerQuery} names. */
+export const RETYPE_BLOCKER_LIMIT = 20
+
 /**
- * Returns `SELECT COUNT(*)` statements counting rows whose current value would be silently altered
- * (zeroed or truncated) by the `CAST` in {@link generateRetypeColumn}. Empty when the target type
- * is lossless for any input (`TEXT`).
+ * Queries for the entries whose value keeps {@link generateRetypeColumn} from running. Nothing is written when one
+ * of them returns a row.
  *
- * A text value is convertible only if it is a complete JSON number; `CAST` alone accepts trailing garbage.
- *
- * @param seed The seed definition.
+ * @param seed The seed definition, still carrying the old type.
  * @param branch The target branch definition (carrying the new type).
  * @param state What the database holds for the seed.
  * @throws {Error} If called on a multi-relation branch.
- * @returns An array of SQL statements, each yielding a single `count` column.
  */
-export function generateRetypeIncompatibleCount(seed: Seed, branch: Branch, state: SeedPhysicalState): string[] {
-  if (isMultiRelation(branch)) {
-    throw new Error(`Branch "${branch.alias}" is a multi-relation and has no column to retype`)
+export function generateRetypeBlockers(seed: Seed, branch: Branch, state: SeedPhysicalState): RetypeBlockerQuery[] {
+  const alias = branch.alias
+  const converted = retypeExpression(retypeSource(seed, branch), branch, alias)
+  const live = tableName(seed)
+  const query = (table: string, where: string): string =>
+    `SELECT ${table === live ? 'id' : 'entry_id'} AS id, COUNT(*) OVER () AS total FROM ${table} WHERE ${where} ORDER BY 1 LIMIT ${RETYPE_BLOCKER_LIMIT};`
+
+  const queries = tablesWithColumn(seed, alias, state).map((table): RetypeBlockerQuery => ({
+    reason: 'value',
+    table: table === live ? 'live' : 'drafts',
+    sql: query(table, `${alias} IS NOT NULL AND ${converted} IS NULL`),
+  }))
+  // `1.5` and `1.50` are two texts and one number. A blind index is not rebuilt, so it cannot start to collide.
+  if (isUniqueBranch(branch) && !hasBlindIndex(branch) && state.tables.get(live)?.has('deleted_at')) {
+    const active = `SELECT ${converted} AS value FROM ${live} WHERE deleted_at IS NULL`
+    const shared = `SELECT value FROM (${active}) WHERE value IS NOT NULL AND value <> '' GROUP BY value HAVING COUNT(*) > 1`
+    queries.push({ reason: 'duplicate', table: 'live', sql: query(live, `deleted_at IS NULL AND ${converted} IN (${shared})`) })
   }
-  const sqlType = sqlTypeOf(branch)
-  if (sqlType === 'TEXT') return []
-
-  const col = branch.alias
-  const jsonNumber = (types: string): string =>
-    `(typeof(${col}) = 'text' AND CASE WHEN json_valid(${col}) THEN json_type(${col}) IN (${types}) ELSE 0 END)`
-  const convertible = sqlType === 'REAL'
-    ? `typeof(${col}) IN ('integer', 'real') OR ${jsonNumber("'integer', 'real'")}`
-    : `typeof(${col}) = 'integer' OR (typeof(${col}) = 'real' AND ${col} = CAST(${col} AS INTEGER)) OR ${jsonNumber("'integer'")}`
-
-  const count = (table: string): string =>
-    `SELECT COUNT(*) AS count FROM ${table} WHERE ${col} IS NOT NULL AND NOT (${convertible});`
-
-  return tablesWithColumn(seed, col, state).map(count)
+  return queries
 }
 
 

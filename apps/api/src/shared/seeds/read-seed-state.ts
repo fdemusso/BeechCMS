@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { seedTables, sortSeedTables, type ISchemaMutator, type Seed, type SeedPhysicalState } from '@beechcms/core'
+import { seedTables, sortSeedTables, tableName, type ISchemaMutator, type Seed, type SeedPhysicalState } from '@beechcms/core'
 
 /** The tables of `seed` that exist, apart from those that only share a name with them. */
 export async function readSeedTables(
@@ -18,11 +18,11 @@ export async function readSeedTables(
 }
 
 /** Reads what the database holds for `seed`: the input of every DDL plan on a seed that already exists. */
-export async function readSeedState(schemaMutator: Pick<ISchemaMutator, 'getColumns' | 'getIndexes'>, seed: Seed): Promise<SeedPhysicalState> {
+export async function readSeedState(schemaMutator: Pick<ISchemaMutator, 'getColumns' | 'getIndexes' | 'getNotNullColumns'>, seed: Seed): Promise<SeedPhysicalState> {
   const { tables, foreignTables } = await readSeedTables(schemaMutator, seed)
   const indexes: SeedPhysicalState['indexes'][number][] = []
   for (const table of tables.keys()) {
     for (const index of await schemaMutator.getIndexes(table)) indexes.push({ ...index, table })
   }
-  return { tables, foreignTables, indexes }
+  return { tables, foreignTables, indexes, notNullColumns: await schemaMutator.getNotNullColumns(tableName(seed)) }
 }

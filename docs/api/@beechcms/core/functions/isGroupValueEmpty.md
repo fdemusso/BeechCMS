@@ -9,7 +9,7 @@
 > **isGroupValueEmpty**(`value`, `fields`): `boolean`
 
 True when a `group` value carries nothing: null, undefined, '' or a plain object whose every DECLARED sub-field
-is effectively empty. A boolean sub-field counts as empty when it is `false`, so a form left blank with a
+is effectively empty. In a group that also has other kinds of sub-field, a boolean counts as empty when it is `false`, so a form left blank with a
 switched-off toggle does not make an optional group "present". A localized sub-field holding a locale
 dictionary is empty when every translation in it is.
 

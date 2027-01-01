@@ -3,12 +3,15 @@
 // See LICENSE in the repository root for license terms.
 
 import {
+  mergeLocalizedFields,
   validateAndSanitizeSeedPayload,
   type AutomationAction,
   type ContentRepository,
   type IIdGenerator,
+  type ISiteSettingsRepository,
   type Seed,
 } from '@beechcms/core'
+import { loadLocaleConfig } from '../../../shared/localization/locale-config'
 
 type CreateEntryAction = Extract<AutomationAction, { type: 'create_entry' }>
 type SeedResolver = (slug: string) => Seed | null
@@ -19,6 +22,7 @@ export async function executeCreateEntry(
   repository: ContentRepository,
   getSeed: SeedResolver,
   idGenerator: IIdGenerator,
+  siteSettings: Pick<ISiteSettingsRepository, 'getAll'>,
 ): Promise<void> {
   const targetSeed = getSeed(action.seed_slug)
   if (!targetSeed) throw new Error(`create_entry: unknown seed ${action.seed_slug}`)
@@ -28,6 +32,7 @@ export async function executeCreateEntry(
     payload[targetField] = Object.hasOwn(entry, sourceField) ? entry[sourceField] : sourceField
   }
 
+  const localeConfig = await loadLocaleConfig(siteSettings, targetSeed)
   const validation = validateAndSanitizeSeedPayload(targetSeed, payload, {
     operation: 'create',
     allowNull: true,
@@ -35,6 +40,7 @@ export async function executeCreateEntry(
     enforceRequiredFields: false,
     idGenerator,
     applyDefaults: true,
+    localeConfig,
   })
   if (validation.dangerousFields.length > 0) {
     throw new Error(`create_entry: seed '${action.seed_slug}' received dangerous content and was rejected`)
@@ -44,5 +50,6 @@ export async function executeCreateEntry(
   }
 
   const newId = idGenerator.uuid()
-  await repository.create(targetSeed, newId, newId, 'draft', validation.data)
+  const data = mergeLocalizedFields(targetSeed, null, validation.data, localeConfig)
+  await repository.create(targetSeed, newId, newId, 'draft', data)
 }

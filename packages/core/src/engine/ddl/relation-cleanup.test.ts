@@ -15,6 +15,7 @@ import {
 } from './relation-cleanup.js'
 import { sortSeedTables } from './physical-state.js'
 import { planCreateSeed } from './seed-ddl.js'
+import { storedWriteRules, type WriteRule } from './write-rules.js'
 
 const TITLE = { id: 'br_01', alias: 'title', label: 'Title', type: 'text' } as const
 
@@ -52,7 +53,10 @@ function columnsOf(db: DatabaseSync, table: string): string[] {
 function columnState(db: DatabaseSync): ReferenceColumnState {
   const tables = new Map<string, Set<string>>()
   const indexes: ReferenceColumnState['indexes'][number][] = []
+  const rules = new Map<string, WriteRule[]>()
   for (const table of tableNames(db)) {
+    const triggers = db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`).all(table)
+    rules.set(table, storedWriteRules(table, triggers as { name: string; sql: string }[]))
     tables.set(table, new Set(columnsOf(db, table)))
     for (const { name, origin } of db.prepare(`PRAGMA index_list(${table})`).all() as { name: string; origin: string }[]) {
       if (origin !== 'c') continue
@@ -60,7 +64,7 @@ function columnState(db: DatabaseSync): ReferenceColumnState {
       indexes.push({ name, table, columns })
     }
   }
-  return { tables, indexes }
+  return { tables, indexes, rules }
 }
 
 function ownTables(db: DatabaseSync, seed: Seed) {
@@ -81,6 +85,18 @@ describe('referencesToSeed', () => {
     for (const statement of generateDropTable(node, ownTables(db, node))) db.exec(statement)
 
     expect(tableNames(db)).not.toContain('content_node')
+  })
+
+  it('takes a required relation out of the write rules of another type and keeps the other rules', () => {
+    const flag = { id: 'br_03', alias: 'flag', label: 'Flag', type: 'boolean', requiredOnCreate: true } as const
+    const db = database(seedOf('target'), seedOf('owner', { ...relation('br_02', 'one', 'target'), requiredOnCreate: true }, flag))
+
+    drop(db, referencesToSeed('target', foreignKeys(db)))
+
+    const insert = (flagValue: string) => () => db.exec(`INSERT INTO content_owner (id, slug, flag) VALUES ('o', 'o', ${flagValue})`)
+    expect(insert('NULL')).toThrow('NOT NULL constraint failed: content_owner.flag')
+    expect(insert('9')).toThrow('CHECK constraint failed: content_owner.flag')
+    expect(insert('1')).not.toThrow()
   })
 
   it('leaves the relations of the type whose table carries the drafts name', () => {

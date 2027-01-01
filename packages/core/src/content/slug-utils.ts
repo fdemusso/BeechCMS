@@ -82,17 +82,3 @@ export function toTrashedSlug(slug: string, deletedAtMs: number): string {
 export function fromTrashedSlug(slug: string): string {
   return slug.replace(TRASHED_SLUG_SUFFIX, '')
 }
-
-/**
- * Genera uno slug da un input (es. titolo o nome) o un fallback UUID.
- */
-export function generateEntrySlug(input: { slug?: string; title?: unknown; name?: unknown }): string {
-  const candidate =
-    (typeof input.slug === 'string' && input.slug) ||
-    (typeof input.title === 'string' && input.title) ||
-    (typeof input.name === 'string' && input.name) ||
-    Math.random().toString(36).slice(2, 10) // Fallback compatto se crypto non disponibile (o slice 8)
-
-  const normalized = slugify(candidate)
-  return normalized || Math.random().toString(36).slice(2, 10)
-}

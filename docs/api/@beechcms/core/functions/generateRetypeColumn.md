@@ -8,7 +8,10 @@
 
 > **generateRetypeColumn**(`seed`, `branch`, `state`): `string`[]
 
-Returns the statements that change a column's SQL type in place using CAST, bypassing SQLite rebuild limitations.
+Returns the statements that change a column's SQL type in place, converting every value with `retypeExpression`.
+
+A value that cannot be converted makes the batch fail: [generateRetypeBlockers](generateRetypeBlockers.md) finds them beforehand, but
+an entry can still be written between that check and this change.
 
 ## Parameters
 
@@ -16,7 +19,7 @@ Returns the statements that change a column's SQL type in place using CAST, bypa
 
 [`Seed`](../interfaces/Seed.md)
 
-The seed definition.
+The seed definition, still carrying the old type.
 
 ### branch
 

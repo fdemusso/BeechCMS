@@ -27,6 +27,14 @@ Indexes created on those tables; the ones SQLite makes for a primary key are lef
 
 ***
 
+### notNullColumns
+
+> **notNullColumns**: `ReadonlySet`&lt;`string`&gt;
+
+Columns of the content table declared `NOT NULL`. Only the system ones are, unless an earlier version made the table.
+
+***
+
 ### tables
 
 > **tables**: `ReadonlyMap`&lt;`string`, `ReadonlySet`&lt;`string`&gt;&gt;
