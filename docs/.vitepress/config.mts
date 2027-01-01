@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { writeLlmsFiles } from './llms'
 
 /**
  * Public documentation base URL for AI prompts and external references.
@@ -35,6 +36,11 @@ export default defineConfig({
         target: 'esnext'
       }
     }
+  },
+  buildEnd: (siteConfig) => writeLlmsFiles(siteConfig, DOCS_BASE_URL),
+  transformHead: ({ page }) => {
+    if (page === '404.md') return []
+    return [['link', { rel: 'alternate', type: 'text/markdown', href: new URL(page, DOCS_BASE_URL).href }]]
   },
   // Cloudflare rewrites every address in an HTML page to "[email protected]", code samples included. These comments turn
   // that off for the whole body. They sit outside #app, so Vue does not see them.
