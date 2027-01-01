@@ -11,7 +11,7 @@
   ],
   "name": "BeechCMS",
   "out": "docs/api",
-  "plugin": ["typedoc-plugin-markdown"],
+  "plugin": ["typedoc-plugin-markdown", "./scripts/typedoc-api-pages.mjs"],
   "excludeInternal": true,
   "excludePrivate": true,
   "excludeProtected": true,

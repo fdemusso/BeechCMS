@@ -6,9 +6,8 @@ import * as p from '@clack/prompts'
 import pc from 'picocolors'
 import type { ManifestSeed } from '@beechcms/core/schema'
 import { CliError, exitWithError } from '../lib/d1-context.js'
-import { DEFAULT_MANIFEST_PATH, loadManifest } from '../lib/manifest-loader.js'
-import { createControlPlane, type ControlPlane, type McpPlan } from '../lib/control-plane.js'
-import { orderSeedsForApply } from '../lib/manifest-order.js'
+import type { ControlPlane, McpPlan } from '../lib/control-plane.js'
+import { openManifestPlan } from '../lib/manifest-plan.js'
 import { renderPlan } from './schema-plan.js'
 
 export interface SchemaApplyOptions {
@@ -28,19 +27,7 @@ export interface SchemaApplyOptions {
  */
 export async function schemaApply(args: SchemaApplyOptions = {}): Promise<void> {
   try {
-    const manifestPath = args.manifest ?? DEFAULT_MANIFEST_PATH
-    const manifest = await loadManifest(manifestPath)
-    const { ordered, cycles } = orderSeedsForApply(manifest.seeds)
-
-    if (cycles.length > 0) {
-      throw new CliError(
-        `Relation cycle in ${manifestPath}: ${cycles.map(cycle => cycle.join(' → ')).join('; ')}.`,
-        'Apply one of these seeds without its relation branch first, then add the branch and apply again.',
-      )
-    }
-
-    const controlPlane = createControlPlane({ apiUrl: args.apiUrl })
-    console.log(pc.cyan(`\n  Plan for ${manifestPath} against ${controlPlane.baseUrl}\n`))
+    const { ordered, controlPlane } = await openManifestPlan(args)
 
     const previews = new Map<string, McpPlan>()
     for (const seed of ordered) {

@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig } from 'vitepress'
+import { writeLlmsFiles } from './llms'
 
 /**
  * Public documentation base URL for AI prompts and external references.
@@ -8,16 +10,41 @@ import { defineConfig } from 'vitepress'
 export const DOCS_BASE_URL = process.env.DOCS_BASE_URL || 'https://docs.beechcms.com/'
 export const DOCS_BASE_PATH = process.env.DOCS_BASE_PATH || '/'
 
+/** Date of the commit that is being built. */
+const commitDate = () => execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf-8' }).trim()
+
 export default defineConfig({
   title: "BeechCMS",
   base: DOCS_BASE_PATH,
-  sitemap: { hostname: DOCS_BASE_URL },
+  // GitHub Pages serves /page from page.html, so old links with .html still open the same file.
+  cleanUrls: true,
+  // Dates come from Git: a build needs the full history (`fetch-depth: 0` in the workflows).
+  lastUpdated: true,
+  sitemap: {
+    hostname: DOCS_BASE_URL,
+    // The build regenerates docs/api, so a page can exist before it is committed. Its source is the commit being built.
+    transformItems: (items) => {
+      const fallback = items.some((item) => !item.lastmod) ? commitDate() : undefined
+      return items.map((item) => ({ ...item, lastmod: item.lastmod ?? fallback }))
+    },
+  },
+  transformPageData: (pageData) => {
+    // No commit, no date: the theme cannot format NaN.
+    if (Number.isNaN(pageData.lastUpdated)) pageData.lastUpdated = undefined
+    const packageName = pageData.relativePath.match(/^api\/(@beechcms\/[\w-]+)\/[\w-]+\//)?.[1]
+    if (packageName) {
+      const symbol = pageData.title.replaceAll('~', '').replace(/(<|&lt;).*$/, '')
+      pageData.description = `${symbol}. Signature and description from the source of ${packageName}.`
+    }
+  },
   description: "Documentation of BeechCMS, a headless CMS for Cloudflare Workers, D1 and R2",
   lang: 'en-US',
   srcExclude: ['Sprints/**', 'personal/**', 'examples/**', 'ci/**'],
   ignoreDeadLinks: [
     /^https?:\/\/localhost/,
   ],
+  // The page hash map and the site data go in one cached script instead of inside every page.
+  metaChunk: true,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${DOCS_BASE_PATH.endsWith('/') ? DOCS_BASE_PATH : `${DOCS_BASE_PATH}/`}images/BeechLogo.svg` }]
   ],
@@ -34,6 +61,19 @@ export default defineConfig({
       }
     }
   },
+  buildEnd: (siteConfig) => writeLlmsFiles(siteConfig, DOCS_BASE_URL),
+  transformHead: ({ page }) => {
+    if (page === '404.md') return []
+    const path = page.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    return [
+      ['link', { rel: 'canonical', href: new URL(path, DOCS_BASE_URL).href }],
+      ['link', { rel: 'alternate', type: 'text/markdown', href: new URL(page, DOCS_BASE_URL).href }],
+    ]
+  },
+  // Cloudflare rewrites every address in an HTML page to "[email protected]", code samples included. These comments turn
+  // that off for the whole body. They sit outside #app, so Vue does not see them.
+  transformHtml: (html) =>
+    html.replace('<body>', '<body><!--email_off-->').replace(/<\/body>(?![^]*<\/body>)/, '<!--/email_off--></body>'),
   markdown: {
     config: (md) => {
       // Templates such as `{{today}}` in inline code are text to show, not Vue expressions.

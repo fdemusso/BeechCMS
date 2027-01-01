@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/search-client
+description: Browser client that downloads the search index of a Seed and searches it locally.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/search-client
 
 # @beechcms/search-client
+
+Browser client that downloads the search index of a Seed and searches it locally. Guide: [Search client](/reference/search-client).
 
 ## Classes
 
