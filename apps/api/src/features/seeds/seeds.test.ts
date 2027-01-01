@@ -56,6 +56,7 @@ function makeMutator(overrides: Partial<ISchemaMutator> = {}): ISchemaMutator {
     getColumns: vi.fn().mockResolvedValue(null),
     getIndexes: vi.fn().mockResolvedValue([]),
     getForeignKeys: vi.fn().mockResolvedValue([]),
+    getTriggers: vi.fn().mockResolvedValue([]),
     getNotNullColumns: vi.fn().mockResolvedValue(new Set()),
     findRetypeBlockers: vi.fn().mockResolvedValue([]),
     fetchRows: vi.fn().mockResolvedValue([]),

@@ -353,6 +353,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [WidgetFilterScope](interfaces/WidgetFilterScope.md)
 - [WidgetListOptions](interfaces/WidgetListOptions.md)
 - [WidgetListResult](interfaces/WidgetListResult.md)
+- [WriteRule](interfaces/WriteRule.md)
 
 ## Type Aliases
 
@@ -866,6 +867,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [generateRevisionTable](functions/generateRevisionTable.md)
 - [generateRevisionTriggerDrops](functions/generateRevisionTriggerDrops.md)
 - [generateRevisionTriggers](functions/generateRevisionTriggers.md)
+- [generateRuleRemoval](functions/generateRuleRemoval.md)
 - [generateSeedPurgeGuards](functions/generateSeedPurgeGuards.md)
 - [generateSeedTypes](functions/generateSeedTypes.md)
 - [generateStaleIndexDrops](functions/generateStaleIndexDrops.md)
@@ -1008,8 +1010,6 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [reconcileLockedWidgets](functions/reconcileLockedWidgets.md)
 - [referencesToSeed](functions/referencesToSeed.md)
 - [registerSeeds](functions/registerSeeds.md)
-- [requiredColumnsOf](functions/requiredColumnsOf.md)
-- [requiredRuleTriggerName](functions/requiredRuleTriggerName.md)
 - [requiresConfirmation](functions/requiresConfirmation.md)
 - [reservedBranchAliasReason](functions/reservedBranchAliasReason.md)
 - [resolveAuthorizedViews](functions/resolveAuthorizedViews.md)
@@ -1041,6 +1041,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [slugSourceBranches](functions/slugSourceBranches.md)
 - [sortSeedsByDependencies](functions/sortSeedsByDependencies.md)
 - [sortSeedTables](functions/sortSeedTables.md)
+- [storedWriteRules](functions/storedWriteRules.md)
 - [stripConfidentialPrefix](functions/stripConfidentialPrefix.md)
 - [stripTags](functions/stripTags.md)
 - [tableName](functions/tableName.md)

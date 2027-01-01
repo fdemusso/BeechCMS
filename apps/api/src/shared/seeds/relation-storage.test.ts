@@ -17,6 +17,7 @@ function makeMutator(keys: PhysicalForeignKey[]) {
     getColumns: vi.fn(async (table: string) => (table === 'content_posts' || table === 'content_posts_drafts'
       ? new Set(['id', 'slug', 'author']) : null)),
     getIndexes: vi.fn().mockResolvedValue([{ name: 'idx_posts_author', columns: ['author'] }]),
+    getTriggers: vi.fn().mockResolvedValue([]),
     execDestructive: vi.fn().mockResolvedValue(undefined),
   }
 }

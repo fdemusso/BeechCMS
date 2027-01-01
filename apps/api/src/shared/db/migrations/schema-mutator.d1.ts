@@ -31,6 +31,12 @@ export class D1SchemaMutator implements ISchemaMutator {
     return indexes
   }
 
+  async getTriggers(table: string): Promise<{ name: string; sql: string }[]> {
+    const { results } = await this.db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?`)
+      .bind(table).all<{ name: string; sql: string }>()
+    return results ?? []
+  }
+
   async getForeignKeys(): Promise<PhysicalForeignKey[]> {
     // The documented PRAGMA in one batch: D1 does not document its table-valued form.
     const { results } = await this.db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`)

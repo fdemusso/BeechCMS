@@ -201,6 +201,24 @@ Columns of a table declared `NOT NULL`; empty when the table does not exist.
 
 ***
 
+### getTriggers()
+
+> **getTriggers**(`table`): `Promise`&lt;`object`[]&gt;
+
+Triggers of a table, with the statement that created each one.
+
+#### Parameters
+
+##### table
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`object`[]&gt;
+
+***
+
 ### renameColumn()
 
 > **renameColumn**(`table`, `from`, `to`): `Promise`&lt;`void`&gt;

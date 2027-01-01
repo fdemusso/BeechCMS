@@ -35,7 +35,7 @@
 - **Requests on the same entry at the same time** (#1196): an entry restored during its purge is kept, and a later reconcile does not erase it. Saving or publishing an entry that someone moves to the Trash meanwhile answers `404` and writes nothing. Of two simultaneous deletions, one answers `404`, and `afterDelete` runs once.
 - **Bulk failures** (#1196): an unexpected failure reports `Database error`. The text of the database is only in the Worker log.
 - **Field type changes** (#1217): a stored value keeps what it says, or the change is refused before anything is written. A number becomes `5` and not `5.0`, a boolean becomes `true`, a date becomes its ISO form. Numbers a field cannot hold, dates out of range, booleans other than 0 and 1, and text that is not valid JSON, tags or a file URL stop the change. The error names the entries.
-- **Database rules** (#1218): a required field and a boolean are checked the same way whether the field was created with the content type, added later, changed or converted. A field that stops being required can be left empty. Save a content type once to bring its tables up to date. Stored values are not changed, and an entry that breaks a rule can still be edited.
+- **Database rules** (#1218): a required field and a boolean are checked the same way whether the field was created with the content type, added later, changed or converted. A field that stops being required can be left empty. Stored values are not changed, and an entry that breaks a rule can still be edited.
 
 ### After you update
 
@@ -43,6 +43,8 @@
    - `0063` expires the agent requests that are waiting for an approval, because they were stored without a version. Ask the agent to repeat them.
    - `0064` changes `SET NULL` to `RESTRICT` on the required single relations of your content types. No content table is rebuilt.
 2. If `beech.schema.ts` declares `onDelete: 'SET NULL'` on a required relation, change it to `RESTRICT` or `CASCADE` before the next apply.
+
+Then save each content type once from the Dashboard. This brings the database rules of its tables up to date (#1218).
 
 ### Breaking changes
 
@@ -57,7 +59,7 @@
 - `ContentRepository` has two new methods, `getEntryVersion()` and `getPublishVersion()`, and `IAgentIntentRepository` has `expirePendingForClient()` and `deleteExpiredBefore()`. A custom implementation must add them. `AgentIntentRecord` and `NewAgentIntentInput` carry `ifMatch` and `ifNoneMatch` (#1197, #1199).
 - Changing a field type answers `422 retype-data-incompatible` for conversions that passed before, and the error carries `errors`. A `confidential` or `restricted` field that holds values can only become `text` (#1217).
 - Required fields and booleans are enforced by triggers named `rule_content_<slug>_*`, not by `NOT NULL` and `CHECK` on the column. A boolean out of range is now refused with `CHECK constraint failed: content_<slug>.<field>` (#1218).
-- In `@beechcms/core`, `SeedPhysicalState` needs `notNullColumns`, and `ISchemaMutator` needs `getNotNullColumns()` and `findRetypeBlockers()`. `generateRetypeBlockers()` replaces `generateRetypeIncompatibleCount()` (#1217, #1218).
+- In `@beechcms/core`, `SeedPhysicalState` needs `notNullColumns`, and `ISchemaMutator` needs `getNotNullColumns()`, `getTriggers()` and `findRetypeBlockers()`. `generateRetypeBlockers()` replaces `generateRetypeIncompatibleCount()` (#1217, #1218).
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
 - `ISchemaMutator` requires `getForeignKeys()` (#1214).

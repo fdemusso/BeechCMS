@@ -20,6 +20,8 @@ export interface ISchemaMutator {
   getColumns(table: string): Promise<Set<string> | null>
   /** Indexes created on a table with `CREATE INDEX`, each with the columns it covers in index order. */
   getIndexes(table: string): Promise<{ name: string; columns: string[] }[]>
+  /** Triggers of a table, with the statement that created each one. */
+  getTriggers(table: string): Promise<{ name: string; sql: string }[]>
   /** Foreign keys of every content and junction table. */
   getForeignKeys(): Promise<PhysicalForeignKey[]>
   /** Columns of a table declared `NOT NULL`; empty when the table does not exist. */

@@ -19,12 +19,12 @@ import type { SeedPhysicalState } from './physical-state.js'
 const EVENTS = ['insert', 'update'] as const
 type WriteEvent = (typeof EVENTS)[number]
 
-interface WriteRule {
+/** SQL condition that a written value must not meet, by the name SQLite gives the constraint the rule stands for. */
+const VIOLATIONS = { 'NOT NULL': 'IS NULL', CHECK: 'NOT IN (0, 1)' } as const
+
+export interface WriteRule {
   column: string
-  /** Name SQLite gives the constraint the rule stands for, used in the error. */
-  constraint: 'NOT NULL' | 'CHECK'
-  /** SQL condition on `NEW` that a write must not meet. */
-  violation: string
+  constraint: keyof typeof VIOLATIONS
 }
 
 const triggerName = (table: string, event: WriteEvent): string => `rule_${table}_${event}`
@@ -32,12 +32,12 @@ const triggerName = (table: string, event: WriteEvent): string => `rule_${table}
 /** Sealed values are stored as text, so a protected boolean has no range to respect. */
 function rangeRules(branch: Branch): WriteRule[] {
   if (branch.type !== 'boolean' || resolveClassification(branch).storage !== 'plain') return []
-  return [{ column: branch.alias, constraint: 'CHECK', violation: `NEW.${branch.alias} NOT IN (0, 1)` }]
+  return [{ column: branch.alias, constraint: 'CHECK' }]
 }
 
 function requiredRules(branch: Branch): WriteRule[] {
   if (!branch.requiredOnCreate) return []
-  return [{ column: branch.alias, constraint: 'NOT NULL', violation: `NEW.${branch.alias} IS NULL` }]
+  return [{ column: branch.alias, constraint: 'NOT NULL' }]
 }
 
 const columnBranches = (seed: Seed): Branch[] => seed.branches.filter(branch => !isMultiRelation(branch))
@@ -48,9 +48,9 @@ function triggersOn(table: string, rules: WriteRule[]): string[] {
   return EVENTS.map(event => [
     `CREATE TRIGGER IF NOT EXISTS ${triggerName(table, event)}`,
     event === 'insert' ? `BEFORE INSERT ON ${table} BEGIN` : `BEFORE UPDATE OF ${columns.join(', ')} ON ${table} BEGIN`,
-    ...rules.map(({ column, constraint, violation }) => {
+    ...rules.map(({ column, constraint }) => {
       const unchanged = event === 'update' ? ` AND NEW.${column} IS NOT OLD.${column}` : ''
-      return `  SELECT RAISE(ABORT, '${constraint} constraint failed: ${table}.${column}') WHERE ${violation}${unchanged};`
+      return `  SELECT RAISE(ABORT, '${constraint} constraint failed: ${table}.${column}') WHERE NEW.${column} ${VIOLATIONS[constraint]}${unchanged};`
     }),
     `END;`,
   ].join('\n'))
@@ -81,12 +81,17 @@ export function generateWriteRules(seed: Seed, state?: Pick<SeedPhysicalState, '
   ]
 }
 
-/** The trigger to read, in the schema the database holds, for the columns an update of `table` cannot empty. */
-export const requiredRuleTriggerName = (table: string): string => triggerName(table, 'update')
+/** The rules the database holds for `table`, read back from its triggers. */
+export function storedWriteRules(table: string, triggers: readonly { name: string; sql: string }[]): WriteRule[] {
+  const sql = triggers.find(trigger => trigger.name === triggerName(table, 'update'))?.sql ?? ''
+  return [...sql.matchAll(/'(NOT NULL|CHECK) constraint failed: \w+\.(\w+)'/g)]
+    .map(match => ({ column: match[2]!, constraint: match[1] as WriteRule['constraint'] }))
+}
 
-/** The columns that a stored {@link requiredRuleTriggerName} trigger keeps from being NULL. */
-export function requiredColumnsOf(triggerSql: string): string[] {
-  return [...triggerSql.matchAll(/'NOT NULL constraint failed: \w+\.(\w+)'/g)].map(match => match[1]!)
+/** Takes `columns` out of the rules of `table`, whose stored rules are `rules`. SQLite refuses to drop a column they name. */
+export function generateRuleRemoval(table: string, rules: readonly WriteRule[], columns: ReadonlySet<string>): string[] {
+  const kept = rules.filter(rule => !columns.has(rule.column))
+  return kept.length === rules.length ? [] : [...dropTriggersOn(table), ...triggersOn(table, kept)]
 }
 
 /**

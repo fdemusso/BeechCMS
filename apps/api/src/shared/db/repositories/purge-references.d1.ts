@@ -8,7 +8,7 @@
  * comes from the definition, because a table not saved since an earlier version may lack the rule.
  */
 
-import { requiredColumnsOf, requiredRuleTriggerName, type EntryReference } from '@beechcms/core'
+import { storedWriteRules, type EntryReference } from '@beechcms/core'
 
 interface ForeignKey {
   source: string
@@ -64,8 +64,9 @@ async function readRequiredByRule(database: D1Database, tables: string[]): Promi
   const { results } = await database
     .prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rule!_%' ESCAPE '!'`)
     .all<{ name: string; sql: string }>()
-  const rules = new Map((results ?? []).map(({ name, sql }) => [name, sql]))
-  return new Map(tables.map((table) => [table, requiredColumnsOf(rules.get(requiredRuleTriggerName(table)) ?? '')]))
+  const requiredIn = (table: string) =>
+    storedWriteRules(table, results ?? []).filter((rule) => rule.constraint === 'NOT NULL').map((rule) => rule.column)
+  return new Map(tables.map((table) => [table, requiredIn(table)]))
 }
 
 /**
