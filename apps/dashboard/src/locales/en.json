@@ -822,6 +822,7 @@
       },
       "passwordMismatch": "New passwords do not match",
       "passwordSame": "The new password must be different from the current one.",
+      "emailConfirmDesc": "Enter your password to change the email you sign in with.",
       "mfaDialogTitle": "Two-factor authentication",
       "mfaDialogDesc": "Enter the current code from your authenticator app to change your password.",
       "avatar": {

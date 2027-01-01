@@ -255,12 +255,13 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * PUT /api/settings/profile
-   * Updates the user's name and email address.
+   * Updates the user's name and email address. A new email needs an open confirmation window or strong
+   * re-auth, like the password.
    */
   .put('/profile', zodJson(updateProfileRequestSchema, rejectInvalidProfile), async (context) => {
     const { sub: userId } = context.get('jwtPayload')
 
-    const { name: nameInput = null, surname: surnameInput = null, email: emailInput = null } = context.req.valid('json')
+    const { name: nameInput = null, surname: surnameInput = null, email: emailInput = null, currentPassword, mfaCode } = context.req.valid('json')
 
     const hasNoFields = nameInput === null && surnameInput === null && emailInput === null
     if (hasNoFields) {
@@ -271,6 +272,22 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       const emailTaken = await context.get('userRepository').emailBelongsToAnotherUser(emailInput, userId)
       if (emailTaken) {
         return context.json({ type: 'conflict', title: 'Conflict', status: 409, detail: 'Email address is already in use' }, 409)
+      }
+
+      const userRecord = await context.get('userRepository').findById(userId)
+      if (!userRecord) {
+        return context.json({ error: 'User not found' }, 404)
+      }
+
+      // The Dashboard sends the whole form, so an address that stays the same asks for nothing.
+      if (emailInput !== userRecord.email.trim().toLowerCase()) {
+        const session = await currentSession(context)
+        if (!session) return context.json(SECURITY_PROBLEMS.sessionRequired, 403)
+        if (!hasOpenConfirmationWindow(session, context.get('clock').nowSeconds())) {
+          if (!currentPassword) return context.json(SECURITY_PROBLEMS.reauthRequired, 403)
+          const reauth = await verifyStrongReauth(context, userRecord, { password: currentPassword, code: mfaCode })
+          if (reauth.outcome !== 'ok') return strongReauthFailure(context, reauth)
+        }
       }
     }
 

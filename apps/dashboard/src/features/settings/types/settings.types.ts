@@ -24,6 +24,15 @@ export interface StrongReauthPayload {
   code?: string
 }
 
+/** Body of `PUT /api/settings/profile`. The credentials are needed only when `email` changes. */
+export interface UpdateProfilePayload {
+  name?: string
+  surname?: string
+  email?: string
+  currentPassword?: string
+  mfaCode?: string
+}
+
 /** The one-time answer of `POST /api/settings/mfa/enrolment`. Lives only in component state, never in a query. */
 export interface MfaEnrolment {
   secret: string

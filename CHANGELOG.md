@@ -5,6 +5,7 @@
 ### Security
 
 - Search excerpts, card texts and template placeholders are now read in time proportional to their length.
+- Changing your own email asks for your password, and for a code when two-factor authentication is on, as changing the password does.
 
 ### Fixed
 
@@ -70,6 +71,7 @@ Then save each content type once from the Dashboard. This brings the database ru
 
 ### Breaking changes
 
+- `PUT /api/settings/profile` with a new `email` needs a Dashboard session and `currentPassword`, plus `mfaCode` when two-factor authentication is active, or an open confirmation window. Without them it answers `403`. Changing only the name is as before.
 - Two fields of a content type with the same alias are an error. They were a warning (#1216).
 - A content type that already holds a colliding name keeps working, but the next save answers `422` until you rename or remove one of the two (#1215, #1216).
 - The indexes of a content type are named `idx_{slug}:{column}`, and the one on slugs is `uq_{slug}:slug`. Saving a content type replaces the old ones. Change any SQL of yours that names them (#1213).
