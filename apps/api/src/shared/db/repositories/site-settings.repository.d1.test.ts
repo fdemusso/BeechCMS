@@ -33,6 +33,8 @@ describe('D1SiteSettingsRepository', () => {
         locales: null,
         defaultLocale: null,
         trashRetentionDays: 14,
+        activityRetentionDays: 0,
+        securityActivityRetentionDays: 0,
       })
     })
 

@@ -48,13 +48,15 @@ number; implementations must return 0 when the query produces no rows.
 
 ### distribution()
 
-> **distribution**(`seed`, `column`, `window`, `limit`): `Promise`&lt;[`DistributionSlice`](DistributionSlice.md)[]&gt;
+> **distribution**(`seed`, `options`): `Promise`&lt;[`DistributionResult`](DistributionResult.md)&gt;
 
-Counts entries grouped by the values of `column` within the window,
-descending by count, capped at `limit` slices. Implementations must
-validate `column` against the seed (UNSAFE_COLUMN on failure) and must
-return [] on empty results. Values beyond `limit` are NOT merged into
-an 'other' bucket — the client decides how to present truncation.
+Measures the entries grouped by the values of `column`, largest first,
+capped at `limit` slices. A slice of zero or less is left out of the slices
+and of the total. Implementations must validate the columns against the
+seed (UNSAFE_COLUMN on failure) and must return no slices and a total of 0
+on empty results. Values beyond `limit`
+are NOT merged into an 'other' bucket: `total` counts them, and the client
+decides how to present the rest.
 
 #### Parameters
 
@@ -62,21 +64,13 @@ an 'other' bucket — the client decides how to present truncation.
 
 [`Seed`](Seed.md)
 
-##### column
+##### options
 
-`string`
-
-##### window
-
-[`WidgetWindow`](../type-aliases/WidgetWindow.md)
-
-##### limit
-
-`number`
+[`DistributionOptions`](DistributionOptions.md)
 
 #### Returns
 
-`Promise`&lt;[`DistributionSlice`](DistributionSlice.md)[]&gt;
+`Promise`&lt;[`DistributionResult`](DistributionResult.md)&gt;
 
 ***
 
@@ -162,7 +156,7 @@ from the raw Record.
 
 ### timeseries()
 
-> **timeseries**(`seed`, `formula`, `window`, `groupColumn`): `Promise`&lt;[`TimeseriesPoint`](TimeseriesPoint.md)[]&gt;
+> **timeseries**(`seed`, `formula`, `window`, `groupColumn`, `scope?`): `Promise`&lt;[`TimeseriesPoint`](TimeseriesPoint.md)[]&gt;
 
 Groups entries by a date bucket derived from groupColumn and aggregates
 the formula. Days with no entries are omitted (no zero-fill). Points are
@@ -185,6 +179,10 @@ ordered ascending by label.
 ##### groupColumn
 
 `string`
+
+##### scope?
+
+[`WidgetFilterScope`](WidgetFilterScope.md)
 
 #### Returns
 

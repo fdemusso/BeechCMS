@@ -33,12 +33,15 @@ export interface WidgetSdkClient {
   growth: { ':seed': WidgetRoute<{ formula: string } & WidgetWindowQuery, WidgetGrowthResponse> }
   timeseries: {
     ':seed': WidgetRoute<
-      { formula: string; valueColumn?: string; groupColumn: string } & WidgetWindowQuery,
+      { formula: string; groupColumn: string; filters?: string } & WidgetWindowQuery,
       WidgetTimeseriesResponse
     >
   }
   distribution: {
-    ':seed': WidgetRoute<{ column: string; limit: string } & WidgetWindowQuery, WidgetDistributionResponse>
+    ':seed': WidgetRoute<
+      { column: string; limit: string; formula: string; filters?: string } & WidgetWindowQuery,
+      WidgetDistributionResponse
+    >
   }
   list: {
     ':seed': WidgetRoute<

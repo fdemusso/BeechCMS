@@ -182,7 +182,8 @@
       "stat": {
         "total": {
           "title": "Contenus totaux",
-          "description": "Toutes les collections"
+          "description": "Toutes les collections",
+          "month": "+{{count}} sur les 30 derniers jours"
         },
         "visitors": {
           "title": "Visiteurs uniques",
@@ -197,6 +198,11 @@
         },
         "formula": {
           "defaultLabel": "Statistique"
+        },
+        "comparison": {
+          "week": "vs semaine précédente",
+          "month": "vs mois précédent",
+          "year": "vs année précédente"
         }
       },
       "chart": {
@@ -204,7 +210,9 @@
           "title": "Pas encore de données",
           "description": "Il n’y a pas assez de données pour tracer ce graphique"
         },
-        "more": "+{{count}} de plus"
+        "more": "+{{count}} de plus",
+        "total": "Total",
+        "other": "Autres"
       },
       "dateFilter": {
         "label": "Période",
@@ -313,6 +321,9 @@
         },
         "pieChart": {
           "label": "Graphique circulaire"
+        },
+        "percentageBar": {
+          "label": "Barre de pourcentages"
         },
         "dataTable": {
           "label": "Tableau de données"
@@ -472,11 +483,19 @@
         "denominator": "Colonne du dénominateur",
         "statKey": "Statistique",
         "showTrend": "Afficher la tendance",
+        "trendStyle": "Style de la tendance",
+        "lowerIsBetter": "Plus bas, c’est mieux",
+        "prefix": "Préfixe",
+        "suffix": "Suffixe",
+        "target": "Objectif",
+        "icon": "Icône",
+        "noIcon": "Aucune icône",
         "group": {
           "column": "Regrouper par colonne"
         },
         "color": "Couleur",
         "donut": "Style anneau",
+        "half": "Demi-cercle",
         "limit": "Limite",
         "systemColumns": {
           "id": "ID"
@@ -530,7 +549,10 @@
           "asc": "Croissant",
           "desc": "Décroissant",
           "true": "Vrai",
-          "false": "Faux"
+          "false": "Faux",
+          "line": "Ligne",
+          "bars": "Barres",
+          "changeOnly": "Variation seule"
         }
       },
       "warnPageLimit": "Un tableau de bord peut avoir au maximum 8 pages.",
@@ -712,6 +734,7 @@
       "regional": "Valeurs régionales",
       "contentLanguages": "Langues du contenu",
       "trash": "Corbeille",
+      "activityLog": "Journal d’activité",
       "users": "Utilisateurs",
       "invitations": "Invitations",
       "roles": "Rôles",
@@ -880,7 +903,20 @@
         "label": "Rétention (jours)",
         "hint": "0 = ne jamais effacer automatiquement."
       },
-      "trashRetentionInvalid": "La rétention doit être un nombre entier compris entre 0 et {{max}}."
+      "trashRetentionInvalid": "La rétention doit être un nombre entier compris entre 0 et {{max}}.",
+      "activity": {
+        "title": "Journal d’activité"
+      },
+      "activityDesc": "Durée de conservation des entrées du journal d’activité. Les plus anciennes sont effacées définitivement.",
+      "activityRetention": {
+        "label": "Activité (jours)",
+        "hint": "Travail sur les contenus, les médias et les réglages. 0 = conserver indéfiniment, sinon au moins {{min}}."
+      },
+      "securityRetention": {
+        "label": "Événements de sécurité (jours)",
+        "hint": "Connexions, comptes et autorisations, y compris l’adresse IP et la localisation. 0 = conserver indéfiniment, sinon au moins {{min}}."
+      },
+      "activityRetentionInvalid": "La conservation doit être 0 ou un nombre entier entre {{min}} et {{max}}."
     },
     "contentLanguages": {
       "title": "Langues du contenu",

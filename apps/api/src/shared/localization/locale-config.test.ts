@@ -25,6 +25,8 @@ const SETTINGS: SiteSettings = {
   locales: ['it', 'en'],
   defaultLocale: 'en',
   trashRetentionDays: 14,
+  activityRetentionDays: 0,
+  securityActivityRetentionDays: 0,
 }
 
 describe('loadLocaleConfig', () => {

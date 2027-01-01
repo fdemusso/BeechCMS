@@ -93,6 +93,16 @@ describe('updateSettingsRequestSchema', () => {
     expect(result.error?.issues[0].path[0]).toBe('trashRetentionDays')
   })
 
+  it.each(['activityRetentionDays', 'securityActivityRetentionDays'])('accepts 0 and 30 for %s and refuses 29', (field) => {
+    const forever = updateSettingsRequestSchema.safeParse({ [field]: 0 })
+    const shortest = updateSettingsRequestSchema.safeParse({ [field]: 30 })
+    const tooShort = updateSettingsRequestSchema.safeParse({ [field]: 29 })
+
+    expect(forever.data).toEqual({ [field]: 0 })
+    expect(shortest.data).toEqual({ [field]: 30 })
+    expect(tooShort.error?.issues[0].path[0]).toBe(field)
+  })
+
   it('accepts 0 as trashRetentionDays, meaning never purge', () => {
     const result = updateSettingsRequestSchema.safeParse({ trashRetentionDays: 0 })
 

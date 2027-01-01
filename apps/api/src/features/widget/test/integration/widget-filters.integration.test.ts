@@ -3,8 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Widget slice — integration tier. The `filters` of `/list`, `/aggregate` and `/growth` against real D1:
- * what each operator selects, how days are read, and what is refused.
+ * Widget slice — integration tier. The `filters` of `/list`, `/aggregate`, `/growth`, `/timeseries` and
+ * `/distribution` against real D1: what each operator selects, how days are read, and what is refused. Also what the
+ * slices of `/distribution` measure.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -32,6 +33,8 @@ const stockSeed = defineSeed({
     { id: 'br_09', alias: 'code', label: 'Code', type: 'text' },
     { id: 'br_10', alias: 'sku', label: 'Sku', type: 'text' },
     { id: 'br_11', alias: 'margin', label: 'Margin', type: 'number', policies: { visibility: 'hidden' } },
+    // Also the name of a json_each column.
+    { id: 'br_12', alias: 'type', label: 'Type', type: 'text' },
   ],
 })
 
@@ -233,12 +236,46 @@ describe('widget slice — filters (real D1)', () => {
 
     const statuses: number[] = []
     for (const filters of refused) {
-      for (const route of ['list', 'aggregate', 'growth']) {
-        const search = new URLSearchParams({ formula: JSON.stringify({ op: 'count' }), filters }).toString()
+      for (const route of ['list', 'aggregate', 'growth', 'timeseries', 'distribution']) {
+        const search = new URLSearchParams({ column: 'name', formula: JSON.stringify({ op: 'count' }), filters }).toString()
         statuses.push((await admin.get(`/api/widget/${route}/wf_items?${search}`)).status)
       }
     }
 
-    expect(statuses).toEqual(Array.from({ length: 12 }, () => 400))
+    expect(statuses).toEqual(Array.from({ length: 20 }, () => 400))
+  })
+
+  it('timeseries plots only the entries the filters select', async () => {
+    const formula = JSON.stringify({ op: 'max', column: 'stock' })
+
+    const response = await admin.get(
+      `/api/widget/timeseries/wf_items?${query([value('stock', 'lt', 9)], { formula, window: 'all' })}`,
+    )
+
+    expect(response.status).toBe(200)
+    const { points } = await response.json<{ points: Array<{ value: number }> }>()
+    expect(points.map((point) => point.value)).toEqual([5])
+  })
+
+  it('distribution counts the values past the limit in its total', async () => {
+    const [plain, tags] = await Promise.all([
+      admin.get('/api/widget/distribution/wf_items?column=name&limit=1'),
+      admin.get('/api/widget/distribution/wf_items?column=labels&limit=1'),
+    ])
+
+    expect(await plain.json()).toMatchObject({ slices: [{ value: 1 }], total: 4 })
+    expect(await tags.json()).toEqual({ slices: [{ label: 'metal', value: 2 }], total: 3 })
+  })
+
+  it('distribution sums a field over the entries the filters select, and drops the slices worth zero', async () => {
+    const formula = JSON.stringify({ op: 'sum', column: 'stock' })
+
+    const [byLabel, byName] = await Promise.all([
+      admin.get(`/api/widget/distribution/wf_items?${query([{ column: 'type', op: 'is_empty' }], { formula, column: 'labels' })}`),
+      admin.get(`/api/widget/distribution/wf_items?${query([value('name', 'contains', 't')], { formula, column: 'name' })}`),
+    ])
+
+    expect(await byLabel.json()).toEqual({ slices: [{ label: 'metal', value: 7 }, { label: 'small', value: 5 }], total: 12 })
+    expect(await byName.json()).toEqual({ slices: [{ label: 'nut', value: 5 }, { label: 'bolt', value: 2 }], total: 7 })
   })
 })

@@ -48,7 +48,7 @@ describe("pie ghost", () => {
     const arcs = Array.from(container.querySelectorAll("circle[data-share]"))
     const lengths = arcs.map((arc) => Number(arc.getAttribute("stroke-dasharray")?.split(" ")[0]))
     const shares = arcs.map((arc) => Number(arc.getAttribute("data-share")))
-    const circumference = 2 * Math.PI * (40 * 0.775)
+    const circumference = 2 * Math.PI * 38.5
 
     // Each dash is its share of the ring minus the same small gap.
     arcs.forEach((_, i) => expect(lengths[i] + 1.2).toBeCloseTo((shares[i] / 100) * circumference, 1))

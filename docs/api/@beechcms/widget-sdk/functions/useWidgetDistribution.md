@@ -6,7 +6,9 @@
 
 # Function: useWidgetDistribution()
 
-> **useWidgetDistribution**(`seedSlug`, `column`, `window`, `limit`): `UseQueryResult`&lt;[`WidgetDistributionResponse`](../interfaces/WidgetDistributionResponse.md), `Error`&gt;
+> **useWidgetDistribution**(`seedSlug`, `column`, `window`, `limit`, `formula?`, `filters?`): `UseQueryResult`&lt;[`WidgetDistributionResponse`](../interfaces/WidgetDistributionResponse.md), `Error`&gt;
+
+`formula` is what each slice measures: the number of entries, unless you sum a field.
 
 ## Parameters
 
@@ -25,6 +27,14 @@
 ### limit
 
 `number`
+
+### formula?
+
+[`DistributionFormula`](../type-aliases/DistributionFormula.md) = `...`
+
+### filters?
+
+readonly [`WidgetFilter`](../interfaces/WidgetFilter.md)[]
 
 ## Returns
 

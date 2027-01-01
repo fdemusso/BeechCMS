@@ -8,4 +8,4 @@
 
 > **TimeseriesFormula** = `Extract`&lt;[`AggregateFormula`](AggregateFormula.md), \{ `op`: `"count"` \| `"sum"` \| `"avg"`; \}&gt;
 
-The aggregates the timeseries route computes.
+The aggregates a chart over time can plot.
