@@ -131,7 +131,7 @@ setup('provisions the canonical world and stores an authenticated state', async 
   await page.waitForURL(/\/admin\/?$/)
 
   // The dashboard keeps the access token in memory and re-derives the session from the HttpOnly
-  // refresh cookie on mount (lib/auth-context.tsx). Cookies are therefore the whole state; a
+  // refresh cookie on mount (lib/auth-context.ts). Cookies are therefore the whole state; a
   // localStorage-only snapshot would resume logged out.
   await page.context().storageState({ path: ADMIN_STATE })
 })

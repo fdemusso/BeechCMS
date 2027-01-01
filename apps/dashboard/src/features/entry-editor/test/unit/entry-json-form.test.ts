@@ -8,7 +8,7 @@ import {
   prepareSubmissionPayload,
   validateEntryJsonFields,
   type EditorBranch,
-} from "@/features/entry-editor/hooks/use-entry-editor-dialog"
+} from "@/features/entry-editor/lib/entry-payload"
 
 describe("entry-json-form contract", () => {
   const branches: EditorBranch[] = [

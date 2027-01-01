@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { setAccessToken, clearAccessToken, refreshToken, decodeJwtPayload } from './api'
 import { rpc } from './rpc'
 import { queryCachePersistence } from './query-cache-persistence'
@@ -28,7 +28,8 @@ interface AuthState {
   recheckSetup: () => Promise<void>
 }
 
-const AuthContext = createContext<AuthState | null>(null)
+/** Provided by `components/auth-provider.tsx`. */
+export const AuthContext = createContext<AuthState | null>(null)
 
 function decodeUser(token: string): { email: string; name?: string; surname?: string } | null {
   try {
@@ -39,7 +40,8 @@ function decodeUser(token: string): { email: string; name?: string; surname?: st
   }
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+/** The session of this tab: restored from the refresh cookie on mount, then changed by sign-in and sign-out. */
+export function useAuthSession(): AuthState {
   const [status, setStatus] = useState<AuthStatus>('loading')
   const [user, setUser] = useState<{ email: string; name?: string; surname?: string } | null>(null)
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null)
@@ -91,11 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return (
-    <AuthContext.Provider value={{ status, user, needsSetup, setToken, clearToken, recheckSetup }}>
-      {children}
-    </AuthContext.Provider>
-  )
+  return { status, user, needsSetup, setToken, clearToken, recheckSetup }
 }
 
 export function useAuth(): AuthState {

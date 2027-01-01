@@ -22,10 +22,9 @@ the match scoped.
   `TABLE_VIEW_DEFINITION` pattern as above. (The file's other `only-export-components` warning,
   on the `toTableRowStyles` helper, was a real instance and has been fixed by moving it to
   `table-row-styles.ts`.)
-- `apps/dashboard/src/lib/dynamic-columns.tsx` — this file exports zero React components (only
-  `generateColumns`, `defaultHiddenColumns`, and re-exported types/utils); it uses `.tsx` only
-  because column `header`/`cell` definitions contain inline JSX. There is no component state for
-  Fast Refresh to preserve here, so the warning does not apply.
+- `apps/dashboard/src/components/content-columns.tsx` — this file exports zero React components (only
+  `generateColumns`); it uses `.tsx` only because column `header`/`cell` definitions contain inline
+  JSX. There is no component state for Fast Refresh to preserve here, so the warning does not apply.
 
 ## react-doctor/js-set-map-lookups
 

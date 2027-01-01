@@ -8,8 +8,8 @@ import type {
   GroupingState,
 } from "@tanstack/react-table"
 import { isSingleChoiceTags, type Seed } from "@beechcms/core"
+import { generateColumns } from "@/components/content-columns"
 import {
-  generateColumns,
   computeMaxLengths,
   defaultHiddenColumns,
   type ContentEntry,

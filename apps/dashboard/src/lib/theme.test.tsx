@@ -4,7 +4,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
-import { ThemeProvider, useTheme } from './theme'
+import { ThemeProvider } from '@/components/theme-provider'
+import { useTheme } from './theme'
 
 let systemDark = false
 let mediaListener: (() => void) | null = null
@@ -108,5 +109,18 @@ describe('ThemeProvider', () => {
     })
 
     expect(screen.getByTestId('theme').textContent).toBe('dark')
+  })
+
+  it('applies the choice for the session when storage is unavailable', () => {
+    vi.stubGlobal('localStorage', {
+      getItem: () => { throw new Error('denied') },
+      setItem: () => { throw new Error('denied') },
+    })
+    render(<ThemeProvider><Probe /></ThemeProvider>)
+
+    act(() => screen.getByText('dark').click())
+
+    expect(screen.getByTestId('theme').textContent).toBe('dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 })

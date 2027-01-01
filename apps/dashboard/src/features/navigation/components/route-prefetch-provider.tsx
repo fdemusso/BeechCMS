@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import type { ReactNode } from "react"
-import { RoutePrefetchContext, type Prefetch } from "./route-prefetch"
+import { RoutePrefetchContext, type Prefetch } from "../lib/route-prefetch"
 
 /**
  * Lets the composition root hand navigation a way to warm a route (its code and first requests) without this slice

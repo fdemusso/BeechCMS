@@ -402,6 +402,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
 
                 <ButtonGroup>
                   <Button type="submit" variant="outline" className={`${FOOTER_RADIUS} font-normal`} disabled={isBusy}>
+                    {isBusy && <Loader2 className="mr-2 size-4 animate-spin" />}
                     {saveLabel}
                   </Button>
                   {capabilities.drafts && hasSaveDropdown && (
