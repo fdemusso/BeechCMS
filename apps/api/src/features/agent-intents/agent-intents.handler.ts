@@ -65,7 +65,7 @@ const agentIntentsApp = new Hono<AppEnv>()
     }
     return c.json({ intent: toIntentDetailView(record, c.get('clock').nowSeconds()) }, 200)
   })
-  /** POST /intents/:id/approve: runs the stored request once, as its owner. The request body is ignored. */
+  /** POST /intents/:id/approve: runs the stored request once, as its owner. The request body is ignored. Content that changed since the request is a `409` result. */
   .post('/intents/:id/approve', async (c) => {
     const intentId = c.req.param('id')
     const userId = c.get('jwtPayload').sub
@@ -80,6 +80,10 @@ const agentIntentsApp = new Hono<AppEnv>()
       await repository.expire(intentId, userId, now)
       return publicProblem(c, { type: AGENT_INTENT_ERRORS.EXPIRED, title: 'Conflict', status: 409, detail: 'Intent has expired.' })
     }
+    // Disconnecting the app expires its intents; this catches one stored while that was happening.
+    if (intent.status === 'pending' && !(await c.get('oauthConsentRepository').findActive(intent.clientId, userId))) {
+      await repository.expirePendingForClient(intent.clientId, userId, now)
+    }
     if (!(await repository.decide(intentId, userId, 'approved', now))) {
       return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_PENDING, title: 'Conflict', status: 409, detail: 'Intent is not pending.' })
     }
@@ -88,9 +92,13 @@ const agentIntentsApp = new Hono<AppEnv>()
     let resultStatus = OPERATION_GONE_STATUS
     let resultBody: string | null = null
     if (operation?.exposure === 'agent') {
+      const headers = new Headers()
+      if (intent.body) headers.set('Content-Type', 'application/json')
+      if (intent.ifMatch !== null) headers.set('If-Match', intent.ifMatch)
+      if (intent.ifNoneMatch !== null) headers.set('If-None-Match', intent.ifNoneMatch)
       const request = new Request(new URL(intent.path, c.req.url), {
         method: intent.method,
-        headers: intent.body ? { 'Content-Type': 'application/json' } : {},
+        headers,
         body: intent.body ?? undefined,
       })
       const replayEnv = withIntentReplay(c.env, {

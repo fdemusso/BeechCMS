@@ -92,7 +92,7 @@ const DESCRIBERS: Readonly<Record<string, Describer>> = Object.freeze({
 })
 
 /** Values of the `:param` segments of `pattern` read from `pathname`. */
-function pathParams(pattern: string, pathname: string): Record<string, string> {
+export function pathParams(pattern: string, pathname: string): Record<string, string> {
   const values = pathname.split('/')
   const params: Record<string, string> = Object.create(null)
   pattern.split('/').forEach((segment, index) => {

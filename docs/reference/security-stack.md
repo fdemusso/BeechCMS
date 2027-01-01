@@ -123,7 +123,7 @@ Custom routes under `/api/custom` require a signed-in, active account and no per
 
 ## Agent intents
 
-A change planned by an agent is stored as an intent that expires after 600 seconds. A request body over 262144 bytes answers `413` `intent_body_too_large`. See [approval lifecycle](/reference/mcp-server#approval-lifecycle-beech-confirm).
+A change planned by an agent is stored as an intent that expires after 600 seconds, or as soon as the app is disconnected. It keeps the version of the entry or draft it acts on, so an approval never overwrites a later edit. A request body over 262144 bytes answers `413` `intent_body_too_large`. See [approval lifecycle](/reference/mcp-server#approval-lifecycle-beech-confirm).
 
 ## Rate limits
 

@@ -15,6 +15,7 @@ import type { AppEnv } from '../types'
 import { insufficientScopeResponse } from './oauth-scope.middleware'
 import { logActivity } from '../shared/services/activity-log/log-activity'
 import { intentPayloadHash, readIntentReplay, type IntentDispatcher } from '../shared/agent-intents/replay'
+import { buildIntentPreconditions, readPreconditions } from '../shared/agent-intents/preconditions'
 import { buildIntentSummary } from '../shared/agent-intents/summary'
 
 /** Lifetime of a pending intent (ROADMAP §5: 10 minutes). */
@@ -59,7 +60,7 @@ function parseJsonOrUndefined(text: string | null): unknown {
  * and before the routes. JWT requests (`oauthGrant === null`) pass untouched. For OAuth requests:
  * - an in-process replay of an approved intent is admitted only when user, payload hash and intent status match;
  * - otherwise the operation's risk is resolved; when {@link requiresConfirmation} holds for the deployment
- *   environment the request is stored and answered `202` with {@link AgentIntentPendingResponse}, never run.
+ *   environment the request is stored, with the version of the content it acts on, and answered `202` with {@link AgentIntentPendingResponse}, never run.
  *
  * @param options - The in-process dispatcher the approve handler replays through.
  * @returns A Hono middleware handler.
@@ -85,7 +86,7 @@ export function agentIntentGate(options: AgentIntentGateOptions) {
       const admitted =
         replay.userId === grant.userId &&
         intent?.status === 'approved' &&
-        (await intentPayloadHash(method, pathWithQuery, bodyText)) === replay.payloadHash
+        (await intentPayloadHash(method, pathWithQuery, bodyText, readPreconditions(c))) === replay.payloadHash
       if (!admitted) {
         return errorResponse(409, AGENT_INTENT_GATE_ERRORS.REPLAY_MISMATCH, 'The replayed request does not match the approved intent.')
       }
@@ -115,6 +116,7 @@ export function agentIntentGate(options: AgentIntentGateOptions) {
 
     const now = c.get('clock').nowSeconds()
     const summary = await buildIntentSummary(c, operation, { method, pathname: url.pathname, pathWithQuery, body })
+    const preconditions = await buildIntentPreconditions(c, operation, { pathname: url.pathname, body })
     const expiresAt = now + AGENT_INTENT_TTL_SECONDS
     const id = await c.get('agentIntentRepository').create({
       userId: grant.userId,
@@ -123,7 +125,8 @@ export function agentIntentGate(options: AgentIntentGateOptions) {
       method: operation.method,
       path: pathWithQuery,
       body: bodyText,
-      bodyHash: await intentPayloadHash(method, pathWithQuery, bodyText),
+      ...preconditions,
+      bodyHash: await intentPayloadHash(method, pathWithQuery, bodyText, preconditions),
       risk,
       summary,
       createdAt: now,

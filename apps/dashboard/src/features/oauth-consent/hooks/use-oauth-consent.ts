@@ -41,7 +41,11 @@ export function useRevokeConnectedApp() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: oauthApi.revokeConnectedApp,
-    onSuccess: () => qc.invalidateQueries({ queryKey: OAUTH_QUERY_KEYS.connectedApps() }),
+    // Disconnecting an app also expires the actions it left waiting.
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: OAUTH_QUERY_KEYS.connectedApps() }),
+      qc.invalidateQueries({ queryKey: OAUTH_QUERY_KEYS.agentIntents() }),
+    ]),
   })
 }
 

@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { ISchemaMutator } from '@beechcms/core'
+import type { ISchemaMutator, PhysicalForeignKey } from '@beechcms/core'
 
 export class D1SchemaMutator implements ISchemaMutator {
   constructor(private readonly db: D1Database) {}
@@ -29,6 +29,27 @@ export class D1SchemaMutator implements ISchemaMutator {
       indexes.push({ name, columns: (info.results ?? []).flatMap(column => column.name ?? []) })
     }
     return indexes
+  }
+
+  async getForeignKeys(): Promise<PhysicalForeignKey[]> {
+    // The documented PRAGMA in one batch: D1 does not document its table-valued form.
+    const { results } = await this.db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'table'`)
+      .all<{ name: string; sql: string | null }>()
+    const names = new Set((results ?? []).map(row => row.name))
+    // Only tables that declare a reference are read, which also keeps the PRAGMA away from D1's own tables.
+    const tables = (results ?? [])
+      .filter(row => /^(content|rel)_[A-Za-z0-9_]+$/.test(row.name) && row.sql?.includes('REFERENCES'))
+      .map(row => row.name)
+    if (tables.length === 0) return []
+    const pragmas = await this.db.batch<{ from: string; table: string }>(
+      tables.map(table => this.db.prepare(`PRAGMA foreign_key_list(${table})`)),
+    )
+    return tables.flatMap((table, index) => (pragmas[index]?.results ?? []).map(key => ({
+      table,
+      column: key.from,
+      referencedTable: key.table,
+      referencedTableExists: names.has(key.table),
+    })))
   }
 
   async execDdl(statements: string[]): Promise<void> {

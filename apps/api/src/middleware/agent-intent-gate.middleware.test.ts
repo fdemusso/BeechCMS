@@ -19,12 +19,16 @@ import type { Env, OAuthGrantContext, Variables } from '../types'
 const NOW_MS = 1_700_000_000_000
 const OAUTH_GRANT: OAuthGrantContext = { clientId: 'beech-mcp-cli', userId: 'user-1', scope: ['content:write', 'content:delete', 'schema:write'] }
 const TEST_ENV: Env = { ...BASE_TEST_ENV, DB: {} as D1Database }
+const NO_PRECONDITIONS = { ifMatch: null, ifNoneMatch: null }
 const PRODUCTION_ENV: Env = { ...TEST_ENV, ENV: 'production' }
+
+const ENTRY_VERSION = 1_699_999_000
+const PUBLISH_VERSION = 1_699_999_500
 
 function approvedIntent(overrides: Partial<AgentIntentRecord> = {}): AgentIntentRecord {
   return {
     id: 'intent-1', userId: 'user-1', clientId: 'beech-mcp-cli', operationId: 'seeds.delete', method: 'DELETE',
-    path: '/api/seeds/articles', body: null, bodyHash: 'x', risk: 'destructive', summary: 's', status: 'approved',
+    path: '/api/seeds/articles', body: null, ifMatch: null, ifNoneMatch: null, bodyHash: 'x', risk: 'destructive', summary: 's', status: 'approved',
     resultStatus: null, resultBody: null, createdAt: 0, expiresAt: 1, decidedAt: 0, ...overrides,
   }
 }
@@ -33,12 +37,16 @@ function buildApp(options: { grant: OAuthGrantContext | null; stored?: AgentInte
   const create = vi.fn().mockResolvedValue('intent-1')
   const findForUser = vi.fn().mockResolvedValue(options.stored ?? null)
   const log = vi.fn()
+  const getEntryVersion = vi.fn().mockResolvedValue(ENTRY_VERSION)
+  const getPublishVersion = vi.fn().mockResolvedValue(PUBLISH_VERSION)
   const handlerReached = vi.fn()
   const app = new Hono<{ Bindings: Env; Variables: Variables }>()
   app.use('*', async (c, next) => {
     c.set('oauthGrant', options.grant)
     c.set('clock', new FixedClock(NOW_MS))
     c.set('agentIntentRepository', { create, findForUser } as never)
+    c.set('getSeed', () => ({ slug: 'posts' }) as never)
+    c.set('repository', { getEntryVersion, getPublishVersion } as never)
     c.set('activityLogger', { log } as never)
     c.set('jwtPayload', { sub: 'user-1', email: 'a@b.com' })
     await next()
@@ -102,6 +110,37 @@ describe('agentIntentGate', () => {
     expect(handlerReached).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['content.update', 'PUT', '/api/content/posts/e1', '{"status":"published"}', ENTRY_VERSION],
+    ['content.delete', 'DELETE', '/api/content/posts/e1?purge=true', undefined, ENTRY_VERSION],
+    ['drafts.publish', 'POST', '/api/content/posts/e1/draft/publish', undefined, PUBLISH_VERSION],
+  ] as const)('stores the current version of the content with a %s that names none', async (_operation, method, path, body, version) => {
+    const { app, create } = buildApp({ grant: OAUTH_GRANT })
+
+    await app.request(path, { method, body }, PRODUCTION_ENV)
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ ifMatch: `"${version}"`, ifNoneMatch: null }))
+  })
+
+  it.each([
+    ['an If-Match header', { 'If-Match': 'W/"5"' }, '{"status":"published"}', 'W/"5"'],
+    ['updated_at in the body', {}, '{"status":"published","updated_at":5}', null],
+  ] as const)('keeps the version the request sent as %s', async (_label, headers, body, ifMatch) => {
+    const { app, create } = buildApp({ grant: OAUTH_GRANT })
+
+    await app.request('/api/content/posts/e1', { method: 'PUT', headers, body }, PRODUCTION_ENV)
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ ifMatch }))
+  })
+
+  it('stores the conditional headers of other operations as received', async () => {
+    const { app, create } = buildApp({ grant: OAUTH_GRANT })
+
+    await app.request('/api/seeds/articles', { method: 'DELETE', headers: { 'If-None-Match': '*' } }, TEST_ENV)
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ ifMatch: null, ifNoneMatch: '*' }))
+  })
+
   it('runs a publish immediately in development and stores it in production', async () => {
     const development = buildApp({ grant: OAUTH_GRANT })
     const production = buildApp({ grant: OAUTH_GRANT })
@@ -155,7 +194,7 @@ describe('agentIntentGate', () => {
   })
 
   it('admits a matching replay of an approved intent without storing a new one', async () => {
-    const payloadHash = await intentPayloadHash('DELETE', '/api/seeds/articles', null)
+    const payloadHash = await intentPayloadHash('DELETE', '/api/seeds/articles', null, NO_PRECONDITIONS)
     const { app, create } = buildApp({ grant: OAUTH_GRANT, stored: approvedIntent() })
     const env = withIntentReplay(TEST_ENV, { intentId: 'intent-1', userId: 'user-1', clientId: 'beech-mcp-cli', scope: ['schema:write'], payloadHash })
 
@@ -169,12 +208,13 @@ describe('agentIntentGate', () => {
     ['another body', 'user-1', 'approved', '{"x":1}'],
     ['another user', 'user-2', 'approved', null],
     ['an already executed intent', 'user-1', 'executed', null],
-  ] as const)('refuses a replay with %s', async (_label, replayUserId, storedStatus, requestBody) => {
-    const payloadHash = await intentPayloadHash('DELETE', '/api/seeds/articles', null)
+    ['another version', 'user-1', 'approved', null, { 'If-Match': '"2"' }],
+  ] as const)('refuses a replay with %s', async (_label, replayUserId, storedStatus, requestBody, headers?: Record<string, string>) => {
+    const payloadHash = await intentPayloadHash('DELETE', '/api/seeds/articles', null, NO_PRECONDITIONS)
     const { app, handlerReached } = buildApp({ grant: OAUTH_GRANT, stored: approvedIntent({ status: storedStatus }) })
     const env = withIntentReplay(TEST_ENV, { intentId: 'intent-1', userId: replayUserId, clientId: 'beech-mcp-cli', scope: ['schema:write'], payloadHash })
 
-    const response = await app.request('/api/seeds/articles', { method: 'DELETE', body: requestBody }, env)
+    const response = await app.request('/api/seeds/articles', { method: 'DELETE', body: requestBody, headers }, env)
 
     expect(response.status).toBe(409)
     expect(await response.json()).toMatchObject({ error: 'intent_replay_mismatch' })

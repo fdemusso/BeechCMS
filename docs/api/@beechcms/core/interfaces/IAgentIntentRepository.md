@@ -59,6 +59,28 @@ TRUE only when THIS call performed the transition (single-use under concurrency)
 
 ***
 
+### deleteExpiredBefore()
+
+> **deleteExpiredBefore**(`expiredBefore`, `limit`): `Promise`&lt;`number`&gt;
+
+Deletes at most `limit` intents of any status with `expiresAt < expiredBefore`, oldest first. Returns how many.
+
+#### Parameters
+
+##### expiredBefore
+
+`number`
+
+##### limit
+
+`number`
+
+#### Returns
+
+`Promise`&lt;`number`&gt;
+
+***
+
 ### expire()
 
 > **expire**(`intentId`, `userId`, `now`): `Promise`&lt;`boolean`&gt;
@@ -82,6 +104,32 @@ Atomic `pending` → `expired` for an intent whose `expiresAt <= now`. TRUE when
 #### Returns
 
 `Promise`&lt;`boolean`&gt;
+
+***
+
+### expirePendingForClient()
+
+> **expirePendingForClient**(`clientId`, `userId`, `now`): `Promise`&lt;`number`&gt;
+
+Atomic `pending` → `expired` for every intent this client stored for this user, whatever its `expiresAt`. Returns how many.
+
+#### Parameters
+
+##### clientId
+
+`string`
+
+##### userId
+
+`string`
+
+##### now
+
+`number`
+
+#### Returns
+
+`Promise`&lt;`number`&gt;
 
 ***
 

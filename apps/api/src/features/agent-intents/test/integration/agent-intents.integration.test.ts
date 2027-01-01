@@ -58,15 +58,23 @@ describe('agent-intents slice — integration (real D1)', () => {
     ).bind(CLIENT_ID).run()
   })
 
-  /** A client holding an OAuth access token of the admin with exactly these scopes. */
-  async function oauthClient(scope: string): Promise<TestClient> {
+  /** A client holding an OAuth access token of the admin with exactly these scopes, and the consent behind it. */
+  async function oauthClient(scope: string, base: TestClient = harness.anonymous()): Promise<TestClient> {
+    await env.DB.prepare(
+      `INSERT INTO oauth_consents (id, client_id, user_id, scopes) VALUES (?, ?, ?, ?)
+       ON CONFLICT(client_id, user_id) DO UPDATE SET scopes = excluded.scopes`,
+    ).bind(crypto.randomUUID(), CLIENT_ID, CANONICAL_USERS.admin.id, scope).run()
     const token = String(++tokenCounter).padStart(64, '0')
     await env.DB.prepare(
       `INSERT INTO oauth_tokens (id, token_hash, token_type, client_id, user_id, scope, authorization_code_hash, expires_at)
        VALUES (?, ?, 'access', ?, ?, ?, 'code-hash', ?)`,
     ).bind(`tok-${tokenCounter}`, await sha256hex(token), CLIENT_ID, CANONICAL_USERS.admin.id, scope, harness.clock.nowSeconds() + 3600).run()
-    return harness.anonymous().withHeaders({ Authorization: `Bearer ${token}` })
+    return base.withHeaders({ Authorization: `Bearer ${token}` })
   }
+
+  /** {@link oauthClient} against a production deployment, the only one where publishing waits for approval. */
+  const productionAgent = async (scope: string): Promise<TestClient> =>
+    oauthClient(scope, await harness.asUser('admin', { env: { ENV: 'production' } }))
 
   /** A trashed entry: the only kind `?purge=true` erases, so an approved purge can be seen to run. */
   async function createTrashedEntry(): Promise<string> {
@@ -315,6 +323,216 @@ describe('agent-intents slice — integration (real D1)', () => {
       expect((await response.json<ProblemBody>()).type).toBe('https://beechcms.dev/problems/intent_not_pending')
       expect((await intentRow(intentId))?.status).toBe('rejected')
       expect(await entryCount(entryId)).toBe(1)
+    })
+  })
+
+  describe('approving after the content changed', () => {
+    type Entry = { status: string; updated_at: number; data: { title: string } }
+
+    async function createEntry(status: 'draft' | 'published' = 'draft'): Promise<string> {
+      const response = await admin.post('/api/content/posts', { title: 'Original', status })
+      expect(response.status).toBe(201)
+      return (await response.json<{ id: string }>()).id
+    }
+
+    const readEntry = async (entryId: string): Promise<Entry> => (await admin.get(`/api/content/posts/${entryId}`)).json<Entry>()
+
+    const readDraft = async (entryId: string) =>
+      (await admin.get(`/api/content/posts/${entryId}/draft`)).json<{ data: { title: string }; updated_at: number }>()
+
+    async function intentOf(response: Response): Promise<string> {
+      expect(response.status).toBe(202)
+      return (await response.json<IntentBody>()).intent.id
+    }
+
+    async function requestPublish(entryId: string, headers: Record<string, string> = {}): Promise<string> {
+      const agent = (await productionAgent('content:write')).withHeaders(headers)
+      return intentOf(await agent.put(`/api/content/posts/${entryId}`, { title: 'By the agent', status: 'published' }))
+    }
+
+    async function requestDraftPublish(entryId: string): Promise<string> {
+      return intentOf(await (await productionAgent('content:write')).post(`/api/content/posts/${entryId}/draft/publish`))
+    }
+
+    const approve = (intentId: string) => admin.post(`/api/agent/intents/${intentId}/approve`)
+
+    async function expectConflict(response: Response, intentId: string, problem: string): Promise<void> {
+      expect(response.status).toBe(200)
+      const { result } = await response.json<{ result: { status: number; body: ProblemBody } }>()
+      expect(result.status).toBe(409)
+      expect(result.body.type).toBe(`https://beechcms.dev/problems/${problem}`)
+      expect(await intentRow(intentId)).toMatchObject({ status: 'failed', result_status: 409 })
+    }
+
+    it('runs a dashboard layout reset requested with If-Match', async () => {
+      const layout = { version: 1, tabs: [], widgets: [] }
+      await harness.db.prepare(
+        "INSERT OR REPLACE INTO dashboard_layouts (scope, layout, updated_by, updated_at) VALUES ('default', ?, 'someone', 1700000000)",
+      ).bind(JSON.stringify(layout)).run()
+      const agent = (await oauthClient('settings:write')).withHeaders({ 'If-Match': '"1700000000"' })
+      const intentId = await intentOf(await agent.delete('/api/dashboard-layout'))
+
+      const response = await approve(intentId)
+
+      expect(response.status).toBe(200)
+      expect((await response.json<ApproveBody>()).result).toEqual({ status: 200, body: { ok: true } })
+      expect((await intentRow(intentId))?.status).toBe('executed')
+      const stored = await harness.db.prepare('SELECT COUNT(*) AS n FROM dashboard_layouts').first<{ n: number }>()
+      expect(stored?.n).toBe(0)
+    })
+
+    it('publishes an entry nobody touched since the request', async () => {
+      const entryId = await createEntry()
+      const intentId = await requestPublish(entryId)
+
+      const response = await approve(intentId)
+
+      expect((await response.json<ApproveBody>()).result.status).toBe(200)
+      expect(await readEntry(entryId)).toMatchObject({ status: 'published', data: { title: 'By the agent' } })
+    })
+
+    it('refuses an update whose If-Match is stale and keeps the later edit', async () => {
+      const entryId = await createEntry()
+      const intentId = await requestPublish(entryId, { 'If-Match': `"${(await readEntry(entryId)).updated_at}"` })
+      await admin.put(`/api/content/posts/${entryId}`, { title: 'By a person' })
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'content-update-conflict')
+      expect(await readEntry(entryId)).toMatchObject({ status: 'draft', data: { title: 'By a person' } })
+    })
+
+    it.each([
+      ['carried no version', {}],
+      // The handler reads no version from this value: trusting it would leave the write unguarded.
+      ['carried If-Match: *', { 'If-Match': '*' }],
+    ])('refuses an update that %s when the entry was edited after the request', async (_label, headers) => {
+      const entryId = await createEntry()
+      const intentId = await requestPublish(entryId, headers)
+      await admin.put(`/api/content/posts/${entryId}`, { title: 'By a person' })
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'content-update-conflict')
+      expect(await readEntry(entryId)).toMatchObject({ status: 'draft', data: { title: 'By a person' } })
+    })
+
+    it('lets only one of an approval and a simultaneous edit of the same version win', async () => {
+      const entryId = await createEntry()
+      const { updated_at: version } = await readEntry(entryId)
+      const intentId = await requestPublish(entryId)
+      const editor = admin.withHeaders({ 'If-Match': `"${version}"` })
+
+      const [approval, edit] = await Promise.all([
+        approve(intentId),
+        editor.put(`/api/content/posts/${entryId}`, { title: 'By a person' }),
+      ])
+
+      const outcomes = [(await approval.json<ApproveBody>()).result.status, edit.status]
+      expect([...outcomes].sort()).toEqual([200, 409])
+      expect((await readEntry(entryId)).data.title).toBe(outcomes[0] === 200 ? 'By the agent' : 'By a person')
+    })
+
+    it('refuses to publish a draft saved again after the request and keeps both versions', async () => {
+      const entryId = await createEntry('published')
+      await admin.put(`/api/content/posts/${entryId}/draft`, { title: 'Draft the agent saw' })
+      const intentId = await requestDraftPublish(entryId)
+      await admin.put(`/api/content/posts/${entryId}/draft`, { title: 'Draft edited later' })
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'draft-save-conflict')
+      expect((await readEntry(entryId)).data.title).toBe('Original')
+      expect((await readDraft(entryId)).data.title).toBe('Draft edited later')
+    })
+
+    it('refuses to publish an unpublished entry that gained a draft after the request', async () => {
+      const entryId = await createEntry()
+      const intentId = await requestDraftPublish(entryId)
+      await admin.put(`/api/content/posts/${entryId}/draft`, { title: 'Draft started later' })
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'draft-save-conflict')
+      expect(await readEntry(entryId)).toMatchObject({ status: 'draft', data: { title: 'Original' } })
+      expect((await readDraft(entryId)).data.title).toBe('Draft started later')
+    })
+
+    it('refuses to publish an unpublished entry edited after the request', async () => {
+      const entryId = await createEntry()
+      const intentId = await requestDraftPublish(entryId)
+      await admin.put(`/api/content/posts/${entryId}`, { title: 'By a person' })
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'content-update-conflict')
+      expect(await readEntry(entryId)).toMatchObject({ status: 'draft', data: { title: 'By a person' } })
+    })
+
+    it('refuses to purge an entry restored, edited and trashed again after the request', async () => {
+      const entryId = await createTrashedEntry()
+      const intentId = await requestPurge(entryId)
+      await admin.post(`/api/content/posts/${entryId}/restore`)
+      await admin.put(`/api/content/posts/${entryId}`, { title: 'Rescued' })
+      await admin.delete(`/api/content/posts/${entryId}`)
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'content-update-conflict')
+      expect(await entryCount(entryId)).toBe(1)
+    })
+
+    it('refuses to purge an entry restored after the request', async () => {
+      const entryId = await createTrashedEntry()
+      const intentId = await requestPurge(entryId)
+      await admin.post(`/api/content/posts/${entryId}/restore`)
+
+      const response = await approve(intentId)
+
+      await expectConflict(response, intentId, 'content-update-conflict')
+      expect((await readEntry(entryId)).data.title).toBe('Keep me')
+    })
+  })
+
+  describe('approving after the app was disconnected', () => {
+    it('disconnecting the app expires its pending intents, so an approval runs nothing', async () => {
+      const entryId = await createTrashedEntry()
+      const intentId = await requestPurge(entryId)
+      expect((await admin.delete(`/oauth/consents/${CLIENT_ID}`)).status).toBe(200)
+
+      const response = await admin.post(`/api/agent/intents/${intentId}/approve`)
+
+      expect(response.status).toBe(409)
+      expect((await response.json<ProblemBody>()).type).toBe('https://beechcms.dev/problems/intent_not_pending')
+      expect(await intentRow(intentId)).toMatchObject({ status: 'expired', decided_at: harness.clock.nowSeconds() })
+      expect(await entryCount(entryId)).toBe(1)
+    })
+
+    it('an intent stored while the app was being disconnected cannot be approved either', async () => {
+      const entryId = await createTrashedEntry()
+      const intentId = await requestPurge(entryId)
+      // The request passed authentication before the revocation and was stored after it.
+      await env.DB.prepare('UPDATE oauth_consents SET revoked_at = 1 WHERE client_id = ?').bind(CLIENT_ID).run()
+
+      const response = await admin.post(`/api/agent/intents/${intentId}/approve`)
+
+      expect(response.status).toBe(409)
+      expect((await response.json<ProblemBody>()).type).toBe('https://beechcms.dev/problems/intent_not_pending')
+      expect((await intentRow(intentId))?.status).toBe('expired')
+      expect(await entryCount(entryId)).toBe(1)
+    })
+
+    it('disconnecting one app leaves the pending intents of another app approvable', async () => {
+      const entryId = await createTrashedEntry()
+      const intentId = await requestPurge(entryId)
+      await env.DB.prepare("INSERT INTO oauth_consents (id, client_id, user_id, scopes) VALUES ('other', 'beech-mcp', ?, 'agent:read')")
+        .bind(CANONICAL_USERS.admin.id).run()
+      expect((await admin.delete('/oauth/consents/beech-mcp')).status).toBe(200)
+
+      const response = await admin.post(`/api/agent/intents/${intentId}/approve`)
+
+      expect((await response.json<ApproveBody>()).result.status).toBe(200)
+      expect(await entryCount(entryId)).toBe(0)
     })
   })
 

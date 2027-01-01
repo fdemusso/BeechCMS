@@ -189,6 +189,8 @@ Permission: `content:delete`. Without parameters the entry moves to the [Trash](
 
 With `?purge=true` the entry must already be in the Trash. The purge erases the row, its relation and draft rows, and the R2 files referenced by its `file`, `json`, `repeater` and `group` fields. A file that something else still references, such as an entry template, is kept. Removing files is best-effort. Images inside rich text are not removed.
 
+To purge only the version you read, send its `updated_at` as `If-Match`. Restoring an entry changes its version. The header is ignored without `purge=true`.
+
 Both forms run the `beforeDelete` and `afterDelete` hooks and the `delete` automations.
 
 Response `200`: `{ "success": true, "softDeleted": true }`. `softDeleted` is `false` after a purge.
@@ -196,6 +198,7 @@ Response `200`: `{ "success": true, "softDeleted": true }`. `softDeleted` is `fa
 | Status | `type` | When |
 | --- | --- | --- |
 | `404` | `content-not-found` | No entry, or `purge=true` on an entry that is not in the Trash |
+| `409` | `content-update-conflict` | `purge=true` with an `If-Match` that is not the current version |
 | `409` | `relation-in-use` | Another entry points here through a relation that restricts deletion, or `purge=true` on an entry that is still [referenced](/reference/drafts-and-trash-api#referenced-entries) |
 
 ```json
