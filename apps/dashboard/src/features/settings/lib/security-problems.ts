@@ -17,6 +17,9 @@ export const SECURITY_PROBLEM_MESSAGES = {
   "mfa-no-pending-enrolment": "settings.security.twoFactor.errors.stale",
   "mfa-not-enrolled": "settings.security.twoFactor.errors.stale",
   "mfa-invalid-code": "settings.security.twoFactor.errors.invalidCode",
+  "email-not-configured": "settings.emailChange.errors.notConfigured",
+  "email-unchanged": "settings.emailChange.errors.unchanged",
+  "email-change-invalid": "settings.emailChange.errors.invalidLink",
 } as const
 
 export type SecurityProblem = keyof typeof SECURITY_PROBLEM_MESSAGES

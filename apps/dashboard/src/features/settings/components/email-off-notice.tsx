@@ -6,8 +6,14 @@ import { useTranslation } from 'react-i18next'
 import { CONFIGURE_EMAIL_DOCS_URL } from '@/lib/docs-links'
 import { useGeneralSettings } from '../hooks/use-settings'
 
-/** On a site that cannot send email: which security messages never arrive, and where to read how to set it up. */
-export function EmailOffNotice() {
+interface EmailOffNoticeProps {
+  /** What does not work here because of it, already translated. */
+  readonly title: string
+  readonly description: string
+}
+
+/** On a site that cannot send email: what does not work because of it, and where to read how to set it up. */
+export function EmailOffNotice({ title, description }: EmailOffNoticeProps) {
   const { t } = useTranslation()
   const { data: settings } = useGeneralSettings()
   // While loading, or if loading failed, nothing is known: only a confirmed "no" is worth a warning.
@@ -15,8 +21,8 @@ export function EmailOffNotice() {
 
   return (
     <div role="note" className="space-y-1.5 rounded-lg bg-status-warning-soft px-4 py-3 text-sm text-status-warning-foreground">
-      <p className="font-medium">{t('settings.security.emailOff.title')}</p>
-      <p>{t('settings.security.emailOff.desc')}</p>
+      <p className="font-medium">{title}</p>
+      <p>{description}</p>
       <p>
         {t('settings.security.emailOff.remedy')}{' '}
         <a href={CONFIGURE_EMAIL_DOCS_URL} target="_blank" rel="noreferrer" className="font-medium underline underline-offset-4">

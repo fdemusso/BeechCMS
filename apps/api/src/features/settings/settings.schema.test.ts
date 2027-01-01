@@ -7,6 +7,7 @@ import {
   changePasswordRequestSchema,
   updateAvatarRequestSchema,
   updateNotificationPrefsRequestSchema,
+  requestEmailChangeSchema,
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
@@ -122,11 +123,19 @@ describe('updateSettingsRequestSchema', () => {
   })
 })
 
-describe('updateProfileRequestSchema', () => {
-  it('normalises the email to trimmed lowercase', () => {
-    const result = updateProfileRequestSchema.safeParse({ email: '  Test@BeechCMS.com ' })
+describe('requestEmailChangeSchema', () => {
+  it('normalises the new email to trimmed lowercase', () => {
+    const result = requestEmailChangeSchema.safeParse({ newEmail: '  Test@BeechCMS.com ' })
 
-    expect(result.data).toEqual({ email: 'test@beechcms.com' })
+    expect(result.data).toEqual({ newEmail: 'test@beechcms.com' })
+  })
+})
+
+describe('updateProfileRequestSchema', () => {
+  it('refuses an email instead of dropping it, next to a valid name', () => {
+    const result = updateProfileRequestSchema.safeParse({ name: 'Ada', email: 'ada@beechcms.com' })
+
+    expect(result.error?.issues[0].path).toEqual(['email'])
   })
 
   it('keeps an empty name, which is a field to update and not an absent one', () => {

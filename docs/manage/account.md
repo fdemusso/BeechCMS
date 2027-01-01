@@ -1,6 +1,6 @@
 ---
 title: Manage your account and preferences
-description: Change your profile, password, sessions, notifications, appearance and language, and use the command palette.
+description: Change your profile, email, password, sessions, notifications, appearance and language, and use the command palette.
 type: how-to
 ---
 
@@ -13,9 +13,25 @@ Click **Settings** at the bottom of the sidebar. The search box at the top of th
 In **My account**, under **Profile**:
 
 - Click the picture to upload a photo. The trash button on it removes a photo you uploaded.
-- Edit **Name**, **Last name** or **Email**, then click **Save changes**. You sign in with this email, so changing it asks for your password, and for a code with two-factor authentication on.
+- Edit **Name** or **Last name**, then click **Save changes**.
 
 <Shot name="account-profile" alt="The My account page with the profile fields" />
+
+## Change your email
+
+You sign in with this email, so the new one counts only after you confirm it.
+
+1. Under **Change email**, enter the address in **New email** and click **Send confirmation link**. Confirm with your password, and with a code if two-factor authentication is on.
+2. Open the link in the message sent to the new address. If you are asked to sign in, use your current email.
+3. Click **Confirm email**. Your other sessions are signed out.
+
+The link works for one hour and only for your account. Until you use it, the section shows the address that is waiting, and **Cancel request** drops it. Sending a new link, changing your password or resetting it makes the link stop working.
+
+Your current address gets a message when the change is requested and another when it is done. If you did not ask for it, reset your password and tell your administrator.
+
+If nothing arrives at the new address, check its spelling and the spam folder. The Dashboard does not say when an address already belongs to another account, and no link is sent to it.
+
+On a site that cannot send email, the section is turned off. Whoever runs the site has to [configure email](/build/configure-email) first.
 
 ## Change your password
 

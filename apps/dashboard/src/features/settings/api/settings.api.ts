@@ -17,6 +17,8 @@ import type {
   MfaEnrolment,
   StrongReauthPayload,
   UpdateProfilePayload,
+  PendingEmailChange,
+  RequestEmailChangePayload,
 } from '../types/settings.types'
 
 export const settingsApi = {
@@ -27,6 +29,25 @@ export const settingsApi = {
 
   updateProfile: async (payload: UpdateProfilePayload): Promise<void> => {
     await rpc.api.settings.profile.$put({ json: payload })
+  },
+
+  getPendingEmailChange: async (): Promise<PendingEmailChange | null> => {
+    const response = await rpc.api.settings['email-change'].$get()
+    return (await response.json()).pending
+  },
+
+  requestEmailChange: async (payload: RequestEmailChangePayload): Promise<void> => {
+    await rpc.api.settings['email-change'].$post({ json: payload })
+  },
+
+  cancelEmailChange: async (): Promise<void> => {
+    await rpc.api.settings['email-change'].$delete()
+  },
+
+  /** Returns the address the account has now. */
+  confirmEmailChange: async (token: string): Promise<string> => {
+    const response = await rpc.api.settings['email-change'].confirm.$post({ json: { token } })
+    return (await response.json()).email
   },
 
   changePassword: async (payload: { currentPassword: string; newPassword: string; mfaCode?: string }): Promise<void> => {

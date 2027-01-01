@@ -7,7 +7,9 @@ import { ACCOUNT_LANGUAGES } from '@beechcms/core'
 import { buildSecurityNoticeEmail, type SecurityNotice, type SecurityNoticeKind } from './security-notice'
 
 const FORGOT_PASSWORD_URL = 'https://cms.test/admin/forgot-password'
-const KINDS: SecurityNoticeKind[] = ['password-changed', 'password-reset', 'mfa-enabled', 'mfa-disabled', 'password-locked', 'code-locked']
+const KINDS: SecurityNoticeKind[] = ['password-changed', 'password-reset', 'email-change-requested', 'email-changed', 'mfa-enabled', 'mfa-disabled', 'password-locked', 'code-locked']
+// A reset would stop at the unknown code, or go to the new address.
+const WITHOUT_RESET: SecurityNoticeKind[] = ['mfa-enabled', 'email-changed']
 
 function noticeOf(overrides: Partial<SecurityNotice> = {}): SecurityNotice {
   return {
@@ -52,14 +54,14 @@ describe('buildSecurityNoticeEmail', () => {
     expect(email.html).toContain('&lt;img src=x&gt;')
   })
 
-  it.each(KINDS.filter((kind) => kind !== 'mfa-enabled'))('%s links only to the page that asks for a reset link', (kind) => {
+  it.each(KINDS.filter((kind) => !WITHOUT_RESET.includes(kind)))('%s links only to the page that asks for a reset link', (kind) => {
     const email = buildSecurityNoticeEmail(noticeOf({ kind }), 'en')
 
     expect(email.html.match(/href="[^"]*"/g)).toEqual([`href="${FORGOT_PASSWORD_URL}"`])
   })
 
-  it('mfa-enabled carries no link, because a reset would ask for the unknown code', () => {
-    const email = buildSecurityNoticeEmail(noticeOf({ kind: 'mfa-enabled' }), 'en')
+  it.each(WITHOUT_RESET)('%s carries no link', (kind) => {
+    const email = buildSecurityNoticeEmail(noticeOf({ kind }), 'en')
 
     expect(email.html).not.toContain('href=')
   })

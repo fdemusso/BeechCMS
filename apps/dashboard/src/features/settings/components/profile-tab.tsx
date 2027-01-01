@@ -12,10 +12,9 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { PasswordStrengthIndicator } from '@/components/ui/password-strength-indicator'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { isApiError } from '@/lib/http/api-error'
-import { useProfile, useUpdateProfile, useChangePassword, useUpdateAvatar, useRemoveAvatar, useMfaStatus } from '../hooks/use-settings'
+import { useProfile, useUpdateProfile, useChangePassword, useUpdateAvatar, useRemoveAvatar } from '../hooks/use-settings'
 import { securityProblem, securityProblemMessageKey } from '../lib/security-problems'
-import type { StrongReauthPayload } from '../types/settings.types'
-import { ConfirmCredentialsDialog } from './confirm-credentials-dialog'
+import { EmailSection } from './email-section'
 import { MfaCodeDialog } from './mfa-code-dialog'
 import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } from '@/components/ui/settings-section'
 import { sectionDescriptionDomId } from '@/components/ui/settings-section-ids'
@@ -31,13 +30,10 @@ function getInitials(name: string | null, surname: string | null, email: string)
 }
 
 /**
- * Photo, name, last name and email: one row each.
+ * Photo, name and last name: one row each.
  *
- * The fields name what they hold (`given-name`, `family-name`, `email`) so the browser's autofill offers the right
+ * The fields name what they hold (`given-name`, `family-name`) so the browser's autofill offers the right
  * thing in the right place, and the form has no password field, so a password manager leaves it alone.
- *
- * The form is sent without credentials first. The server decides whether the email changes, and only then asks for
- * them, which opens the confirmation popup.
  */
 function ProfileSection() {
   const { t } = useTranslation()
@@ -45,48 +41,25 @@ function ProfileSection() {
   const updateProfile = useUpdateProfile()
   const updateAvatar = useUpdateAvatar()
   const removeAvatar = useRemoveAvatar()
-  const { data: mfaStatus } = useMfaStatus()
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const [name, setName] = React.useState('')
   const [surname, setSurname] = React.useState('')
-  const [email, setEmail] = React.useState('')
-  const [confirmOpen, setConfirmOpen] = React.useState(false)
 
   React.useEffect(() => {
     if (profile) {
       setName(profile.name ?? '')
       setSurname(profile.surname ?? '')
-      setEmail(profile.email)
     }
   }, [profile])
-
-  const saveProfile = async (credentials?: StrongReauthPayload) => {
-    await updateProfile.mutateAsync({
-      name,
-      surname,
-      email: email || undefined,
-      ...(credentials ? { currentPassword: credentials.password, mfaCode: credentials.code } : {}),
-    })
-    toast.success(t('settings.profile.saved.success'))
-  }
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await saveProfile()
+      await updateProfile.mutateAsync({ name, surname })
+      toast.success(t('settings.profile.saved.success'))
     } catch (err) {
-      const problem = securityProblem(err)
-      if (problem === 'reauth-required') {
-        setConfirmOpen(true)
-        return
-      }
-      if (problem) {
-        toast.error(t(securityProblemMessageKey(err)))
-        return
-      }
-      const detail = (isApiError(err) ? err.data?.detail : undefined) ?? t('settings.profile.saved.error')
-      toast.error(detail)
+      toast.error((isApiError(err) ? err.data?.detail : undefined) ?? t('settings.profile.saved.error'))
     }
   }
 
@@ -197,19 +170,6 @@ function ProfileSection() {
             />
           </SettingsRow>
 
-          <SettingsRow label={t('settings.profile.email.label')} htmlFor="profile-email">
-            <Input
-              id="profile-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder={t('settings.profile.email.placeholder')}
-            />
-          </SettingsRow>
-
           <SettingsActions>
             <Button type="submit" disabled={updateProfile.isPending}>
               {updateProfile.isPending && <Loader2 aria-hidden className="mr-2 size-4 animate-spin" />}
@@ -218,15 +178,6 @@ function ProfileSection() {
           </SettingsActions>
         </form>
       )}
-      <ConfirmCredentialsDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('settings.security.twoFactor.reauth.title')}
-        description={t('settings.profile.emailConfirmDesc')}
-        submitLabel={t('settings.profile.saveChanges')}
-        codeExpected={mfaStatus === 'active'}
-        onSubmit={saveProfile}
-      />
     </SettingsSection>
   )
 }
@@ -374,11 +325,12 @@ function PasswordSection() {
   )
 }
 
-/** Profile and password, in page order. */
+/** Profile, email and password, in page order. */
 export function ProfileTab() {
   return (
     <>
       <ProfileSection />
+      <EmailSection />
       <PasswordSection />
     </>
   )

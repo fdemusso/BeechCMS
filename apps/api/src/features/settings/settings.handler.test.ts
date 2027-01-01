@@ -368,16 +368,16 @@ describe('Settings Handler', () => {
       expect(res.status).toBe(400)
     })
 
-    it('returns 400 for invalid email format', async () => {
+    it('returns 400 for an email, which changes elsewhere', async () => {
       const app = buildApp()
       const res = await app.request('/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'invalid-email' }),
+        body: JSON.stringify({ name: 'NewName', email: 'new@beechcms.com' }),
       })
       expect(res.status).toBe(400)
       const body = await res.json() as any
-      expect(body.detail).toBe('Invalid email format')
+      expect(body.detail).toBe('The email changes with POST /api/settings/email-change')
     })
 
     it('returns 400 if name is too long', async () => {
@@ -416,81 +416,16 @@ describe('Settings Handler', () => {
       expect(body.error).toBe('No fields to update')
     })
 
-    it('returns 409 if email is already in use by another user', async () => {
-      const app = buildApp({
-        userRepository: {
-          emailBelongsToAnotherUser: vi.fn().mockResolvedValue(true),
-        },
-      })
-      const res = await app.request('/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'taken@beechcms.com' }),
-      })
-      expect(res.status).toBe(409)
-      const body = await res.json() as any
-      expect(body.detail).toBe('Email address is already in use')
-    })
-
     it('updates user profile successfully', async () => {
       const updateProfileSpy = vi.fn().mockResolvedValue(undefined)
-      const app = buildApp({
-        sessionRepository: {
-          findActiveById: vi.fn().mockResolvedValue({ id: 'sess-1', tokenHash: 'hash-sess-1', confirmedUntil: 1700000100 }),
-        },
-        userRepository: {
-          findById: vi.fn().mockResolvedValue({ id: 'u1', email: 'test@beechcms.com', passwordHash: 'hashed-pwd' }),
-          emailBelongsToAnotherUser: vi.fn().mockResolvedValue(false),
-          updateProfile: updateProfileSpy,
-        },
-      })
+      const app = buildApp({ userRepository: { updateProfile: updateProfileSpy } })
       const res = await app.request('/profile', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'NewName', surname: 'NewSurname', email: 'new@beechcms.com' }),
+        body: JSON.stringify({ name: 'NewName', surname: 'NewSurname' }),
       })
       expect(res.status).toBe(200)
-      expect(updateProfileSpy).toHaveBeenCalledWith('u1', {
-        name: 'NewName',
-        surname: 'NewSurname',
-        email: 'new@beechcms.com',
-      })
-    })
-  })
-
-  describe('PUT /profile with a new email', () => {
-    it('answers 404 when the account no longer exists and updates nothing', async () => {
-      const updateProfileSpy = vi.fn().mockResolvedValue(undefined)
-      const app = buildApp({
-        userRepository: {
-          findById: vi.fn().mockResolvedValue(null),
-          emailBelongsToAnotherUser: vi.fn().mockResolvedValue(false),
-          updateProfile: updateProfileSpy,
-        },
-      })
-
-      const res = await app.request('/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'new@beechcms.com', currentPassword: 'pwd' }),
-      })
-
-      expect(res.status).toBe(404)
-      expect(updateProfileSpy).not.toHaveBeenCalled()
-    })
-
-    it('an oversized currentPassword is refused at validation and never verified', async () => {
-      const verify = vi.fn().mockResolvedValue(true)
-      const app = buildApp({ hashProvider: { verify, hash: vi.fn() } })
-
-      const res = await app.request('/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: 'new@beechcms.com', currentPassword: 'x'.repeat(LOGIN_PASSWORD_MAX_LENGTH + 1) }),
-      })
-
-      expect(res.status).toBe(400)
-      expect(verify).not.toHaveBeenCalled()
+      expect(updateProfileSpy).toHaveBeenCalledWith('u1', { name: 'NewName', surname: 'NewSurname' })
     })
   })
 

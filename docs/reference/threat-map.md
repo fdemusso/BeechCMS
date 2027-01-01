@@ -86,7 +86,22 @@ Operator action. Deploy with `ENV=production`: with `ENV=development` no token i
 
 Operator action. Set `APP_URL`. Without it the reset link is built from the request origin.
 
-### 4. Invitation redeem
+### 4. Change of email
+
+`/api/settings/email-change` (`features/settings/email-change.router.ts`). Any signed-in account, on itself. Rating: Medium.
+
+| Threat | Defense in code |
+| :--- | :--- |
+| Taking over an account from an open session | The request needs the password, and a code with two-factor active. The current address is told at once, and resetting the password drops the request. |
+| A mistyped address | The account keeps its email until the link is used, and the link works only from a session of the account that asked. |
+| Account enumeration | An address in use gets the same response, pending request and notice as a free one. Whether it is in use is checked after the response, and no link is sent then. |
+| Mail bombing | `emailChangeAccount` limiter per account (3, refill 1 every 50 s). |
+| Token guessing or reuse | Random 256-bit token, stored as SHA-256, one-hour lifetime, single use, one pending request per account. |
+| Access kept through the old address | The change signs out every other session and cancels the pending password reset links in the same transaction. |
+
+Operator action. Set `APP_URL`. Without it the link is built from the request origin.
+
+### 5. Invitation redeem
 
 `GET /auth/invitations/:token`, `POST /auth/invitations/accept` (`features/rbac/invitations.public.ts`). Anonymous with a token. Rating: Medium.
 
@@ -96,7 +111,7 @@ Operator action. Set `APP_URL`. Without it the reset link is built from the requ
 | Privilege escalation through a stale invitation | At redeem time the issuer must still be active and still hold `manage_users` on the scope and be able to grant every permission of the role; otherwise `409`. |
 | Partial writes | Account, assignment and invitation consumption are one atomic write. |
 
-### 5. OAuth authorization server
+### 6. OAuth authorization server
 
 `GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`, plus the consent APIs behind the admin JWT (`features/oauth/`). Used by `@beechcms/mcp` and the CLI. Rating: Medium.
 
