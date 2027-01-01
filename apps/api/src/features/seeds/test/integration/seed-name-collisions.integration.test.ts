@@ -13,6 +13,7 @@ import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/
 import { SystemIdGenerator, UnconfiguredPrivacyService } from '@beechcms/core'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
+import { D1SchemaMutator } from '../../../../shared/db/migrations/schema-mutator.d1'
 import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
 import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
@@ -105,7 +106,7 @@ describe('seeds slice — colliding names (real D1)', () => {
         repository: new D1SeedMediaPurgeRepository(env.DB),
         bucket: new R2BucketAdapter(MEDIA_BUCKET, 'http://localhost'),
         clock: harness.clock,
-        idGenerator: SystemIdGenerator,
+        idGenerator: SystemIdGenerator, schemaMutator: new D1SchemaMutator(env.DB),
         mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()),
       })
     }

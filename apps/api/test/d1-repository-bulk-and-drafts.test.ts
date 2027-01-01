@@ -135,7 +135,7 @@ describe('D1ContentRepository — facets, slugs, drafts, relations', () => {
     const { db, firstMock, batchMock, prepareMock } = makeMockDb()
     firstMock.mockResolvedValueOnce({ title: 'New Title', category: null, related_tags: null }) // draft row
     batchMock.mockResolvedValueOnce([{ results: [{ target_id: 'tagA', found: 1 }, { target_id: 'tagB', found: 1 }] }])
-    // D1 answers a batch with one result per statement; publishDraft reads the live UPDATE's, which is last.
+    // D1 answers a batch with one result per statement; publishDraft reads the draft DELETE's, which is last.
     batchMock.mockImplementationOnce(async (statements: unknown[]) => statements.map(() => ({ meta: { changes: 1 } })))
 
     const repo = new D1ContentRepository(db)

@@ -2891,7 +2891,8 @@
         "failed": "La acción se ejecutó pero falló (HTTP {{status}})",
         "rejected": "Acción rechazada",
         "expired": "Esta solicitud ha caducado. Pide al agente que lo intente de nuevo.",
-        "notPending": "Esta solicitud ya fue aprobada o rechazada.",
+        "notPending": "Esta solicitud ya no está pendiente: fue aprobada o rechazada, o su app fue desconectada.",
+        "contentChanged": "El contenido cambió después de esta solicitud, así que no se modificó nada. Pide al agente que lo intente de nuevo.",
         "notFound": "Esta solicitud ya no existe.",
         "error": "No se pudo completar la acción"
       }

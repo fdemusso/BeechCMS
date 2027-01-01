@@ -34,6 +34,8 @@ function intentInput(overrides: Partial<NewAgentIntentInput> = {}): NewAgentInte
     method: 'DELETE',
     path: '/api/seeds/articles',
     body: null,
+    ifMatch: null,
+    ifNoneMatch: null,
     bodyHash: 'hash',
     risk: 'destructive',
     summary: 'Delete a seed: DELETE /api/seeds/articles',
@@ -57,6 +59,28 @@ describe('D1AgentIntentRepository', () => {
 
     expect(found).toMatchObject({ id, userId: OWNER_ID, status: 'pending', body: '{"a":1}', resultStatus: null, decidedAt: null })
     expect(foundByOther).toBeNull()
+  })
+
+  it('stores the conditional headers', async () => {
+    const id = await repo.create(intentInput({ ifMatch: '"5"', ifNoneMatch: '*' }))
+
+    const found = await repo.findForUser(id, OWNER_ID)
+
+    expect(found).toMatchObject({ ifMatch: '"5"', ifNoneMatch: '*' })
+  })
+
+  it('expires only the pending intents of one client and user', async () => {
+    const pending = await repo.create(intentInput())
+    const rejected = await repo.create(intentInput())
+    await repo.decide(rejected, OWNER_ID, 'rejected', NOW + 1)
+    const otherClient = await repo.create(intentInput({ clientId: 'another-app' }))
+    const otherUser = await repo.create(intentInput({ userId: OTHER_ID }))
+
+    const expired = await repo.expirePendingForClient('beech-mcp', OWNER_ID, NOW + 5)
+
+    expect(expired).toBe(1)
+    expect(await repo.findForUser(pending, OWNER_ID)).toMatchObject({ status: 'expired', decidedAt: NOW + 5 })
+    expect(await Promise.all([rejected, otherClient, otherUser].map(statusOf))).toEqual(['rejected', 'pending', 'pending'])
   })
 
   it('lists only pending unexpired intents of the user, newest first, capped', async () => {

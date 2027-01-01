@@ -2868,7 +2868,8 @@
         "failed": "The action ran but failed (HTTP {{status}})",
         "rejected": "Action rejected",
         "expired": "This request has expired. Ask the agent to try again.",
-        "notPending": "This request was already approved or rejected.",
+        "notPending": "This request is no longer waiting: it was approved or rejected, or its app was disconnected.",
+        "contentChanged": "The content changed after this request, so nothing was modified. Ask the agent to try again.",
         "notFound": "This request no longer exists.",
         "error": "Could not complete the action"
       }

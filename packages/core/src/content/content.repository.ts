@@ -264,6 +264,8 @@ export interface VersionedDraft {
 
 /** Options for `purge`. */
 export interface PurgeOptions extends RepositoryOptions {
+  /** The `updated_at` the caller last read; `purge` throws {@link EntryConflictError} when the entry moved past it, restored included. */
+  ifMatch?: number
   /**
    * Which rows the purge may erase. Default `'trashed'`: an ordinary purge only ever erases an entry
    * already in the Trash. `'any'` is reserved for ledger reconciliation, which must re-erase a row a
@@ -302,6 +304,11 @@ export interface BulkDeleteResult {
 
 /** Options of `publishDraft`. */
 export interface PublishDraftOptions {
+  /**
+   * The version the caller last read, as {@link ContentRepository.getPublishVersion} returns it. When it is no longer
+   * current, `publishDraft` throws {@link DraftSaveConflictError} (a draft is pending) or {@link EntryConflictError}.
+   */
+  ifMatch?: number
   /**
    * Judges the drafted values the repository read and is about to publish; `null` when the entry itself is the
    * draft. A rejection, usually a {@link DraftIncompleteError}, leaves the draft and the live entry untouched.
@@ -439,8 +446,19 @@ export interface ContentRepository {
    * Atomic promotion of a draft to the live table.
    * Must use a transaction (db.batch) to update live and delete draft.
    * Must call `options.check` with the values it is about to publish, before writing anything.
+   * @throws DraftSaveConflictError if the draft was saved, started or discarded since it was read.
+   * @throws EntryConflictError if the entry itself is the draft and was written since it was read.
    */
   publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void>
+
+  /** `updated_at` of an entry, in the Trash or not. Null when it does not exist. */
+  getEntryVersion(seed: Seed, id: string): Promise<number | null>
+
+  /**
+   * The version `publishDraft` checks: `updated_at` of the pending draft, else of the entry. Starting a draft always
+   * changes it. Null when the entry does not exist.
+   */
+  getPublishVersion(seed: Seed, entryId: string): Promise<number | null>
 
   /**
    * Discards the pending draft. Never touches the live entry.
@@ -503,6 +521,7 @@ export interface ContentRepository {
    * R2 media deletion is NOT performed here — the caller owns it (VSA: no external I/O in the
    * repository beyond the ledger port).
    * @throws EntryNotFoundError if no row matching the `PurgeOptions.trashed` mode with `id` exists.
+   * @throws EntryConflictError if `options.ifMatch` is set and is not the entry's `updated_at`.
    * @throws EntryReferencedError if the schema would refuse the delete because of rows that point
    * to the entry, trashed ones included.
    */

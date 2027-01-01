@@ -2868,7 +2868,8 @@
         "failed": "Die Aktion wurde ausgeführt, ist aber fehlgeschlagen (HTTP {{status}})",
         "rejected": "Aktion abgelehnt",
         "expired": "Diese Anfrage ist abgelaufen. Bitten Sie den Agenten, es erneut zu versuchen.",
-        "notPending": "Diese Anfrage wurde bereits genehmigt oder abgelehnt.",
+        "notPending": "Diese Anfrage wartet nicht mehr: Sie wurde genehmigt oder abgelehnt, oder ihre App wurde getrennt.",
+        "contentChanged": "Der Inhalt wurde nach dieser Anfrage geändert, daher wurde nichts verändert. Bitten Sie den Agenten, es erneut zu versuchen.",
         "notFound": "Diese Anfrage existiert nicht mehr.",
         "error": "Die Aktion konnte nicht abgeschlossen werden"
       }

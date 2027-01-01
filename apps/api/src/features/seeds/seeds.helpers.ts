@@ -166,6 +166,11 @@ export function definedColumns(definition: Seed): Set<string> {
   return columns
 }
 
+/** Aliases of the multi-relations a definition declares: the ones that own a junction table. */
+export function multiRelationAliases(definition: Seed): Set<string> {
+  return new Set(definition.branches.filter(b => b.type === 'relation' && b.multiple === true).map(b => b.alias))
+}
+
 /**
  * Refuses interactive mutation of a seed the platform or the manifest owns.
  *
@@ -292,7 +297,8 @@ export function relationChangeReasons(stored: Branch, incoming: Branch): string[
  *
  * @remarks
  * Compares incoming branches against stored definitions by ID. Alias renames and branch type changes
- * point callers to dedicated PATCH endpoints; relation storage changes require a data migration.
+ * point callers to dedicated PATCH endpoints; relation storage changes require a data migration, and a relation is
+ * removed only through the confirmed branch deletion: left out here, its foreign key would stay in the database.
  * Allocates ids for newly appended branches lacking one via {@link assignMissingBranchIds}.
  *
  * @param incomingBranches - Branch definitions provided in the update payload.
@@ -334,6 +340,16 @@ export function validateIncomingBranches(incomingBranches: Branch[], storedBranc
         })
       }
     }
+  }
+  const incomingIds = new Set(incomingBranches.map((b: Branch) => b.id))
+  const removed = storedBranches.find((b: Branch) => b.type === 'relation' && !incomingIds.has(b.id))
+  if (removed) {
+    return publicProblem(context, {
+      type: 'relation-removal-not-supported',
+      title: 'Relation removal not supported',
+      status: 422,
+      detail: `Branch '${removed.id}' (${removed.alias}) is a relation and cannot be left out of an update. Use DELETE /api/seeds/${slug}/branches/${removed.id} with a typed confirmation.`,
+    })
   }
   return null
 }

@@ -22,7 +22,7 @@ Raw request body text; `null` when the request had none.
 
 > **bodyHash**: `string`
 
-`intentPayloadHash(method, path, body)`.
+`intentPayloadHash(method, path, body, preconditions)`.
 
 ***
 
@@ -55,6 +55,22 @@ Unix seconds.
 ### id
 
 > **id**: `string`
+
+***
+
+### ifMatch
+
+> **ifMatch**: `string` \| `null`
+
+`If-Match` the replay sends: the one received, or the version the content had when the request was stored.
+
+***
+
+### ifNoneMatch
+
+> **ifNoneMatch**: `string` \| `null`
+
+`If-None-Match` the replay sends, exactly as received.
 
 ***
 

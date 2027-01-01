@@ -73,7 +73,7 @@ Errors: `400` for a malformed body or slug, `409 slug-conflict`, `409 seed-purge
 
 `PUT /api/seeds/:slug`
 
-Takes the whole definition and applies additions: new fields and changed settings. Send existing fields with their `id`. Fields without one get an id. A field you leave out keeps its column, which becomes an [orphan](#orphan-columns).
+Takes the whole definition and applies additions: new fields and changed settings. Send existing fields with their `id`. Fields without one get an id. A field you leave out keeps its column, which becomes an [orphan](#orphan-columns). A relation cannot be left out: [drop it](#drop-a-field) instead.
 
 Response `200`: `{ "slug": "books" }`.
 
@@ -83,6 +83,7 @@ Response `200`: `{ "slug": "books" }`.
 | `422` | `alias-rename-not-supported` | Use [rename](#rename-a-field) |
 | `422` | `branch-type-change-not-supported` | Use [retype](#change-a-field-type) |
 | `422` | `relation-change-not-supported` | `multiple`, `targetSeed` or the [delete rule in force](/features/backrefs#what-ondelete-does) of a relation changed. It needs a data migration. To make a required relation optional, declare `onDelete: 'RESTRICT'` |
+| `422` | `relation-removal-not-supported` | A relation is missing from the definition. Use [drop](#drop-a-field) |
 | `422` | `validation-failed` | Invalid definition, a [name that collides](/build/schema-modeling#names-that-collide), or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
 | `422` | `unique-violates-existing-data` | Active entries share a value of a `unique` Branch, or a slug. The message names the slugs |
 
@@ -185,7 +186,7 @@ Irreversible. Works on active and deleted Seeds, and refuses with `409 seed-refe
 { "jobId": "...", "status": "pending" }
 ```
 
-A background job collects the media files, drops the tables and removes the files.
+A background job collects the media files, drops the tables and removes the files. With the tables it drops every foreign key that points at the Seed: its relations to itself, and the columns and junction tables that removed relations left in other Seeds.
 
 `GET /api/seeds/purges/:id` returns `{ id, slug, phase, stagedCount, purgedCount }`, where `phase` is `live`, `drafts`, `purging`, `done` or `failed`. Files that another Seed's entry template references are kept. If dropping the tables fails, the Seed returns to its previous status. Creating the slug again while cleanup is pending answers `409 seed-purge-pending`. An unknown job answers `404 seed-purge-not-found`.
 
@@ -193,7 +194,7 @@ A background job collects the media files, drops the tables and removes the file
 
 `DELETE /api/seeds/:slug/branches/:branchId`
 
-Drops the column and its data. Response `200`: `{ "success": true }`.
+Drops the column and its data, or the junction table of a multi-relation. Response `200`: `{ "success": true }`.
 
 ### Rename a field
 
@@ -217,7 +218,9 @@ Converts the column values. Changing to or from `repeater` or `group` answers `4
 
 ### Orphan columns
 
-`GET /api/seeds/:slug/orphans` returns `{ "orphans": ["old_isbn"] }`, the columns that no field defines.
+`GET /api/seeds/:slug/orphans` returns `{ "orphans": ["old_isbn"] }`, the columns and multi-relation junction tables that no field defines. A junction table is listed under the alias of its field.
+
+While an orphan relation has `onDelete: "RESTRICT"`, the entries it links to cannot be deleted permanently. Drop the orphan to free them.
 
 `DELETE /api/seeds/:slug/orphans/:column` drops one of them. Response `200`: `{ "success": true }`. A column that is not an orphan answers `404 orphan-not-found`.
 

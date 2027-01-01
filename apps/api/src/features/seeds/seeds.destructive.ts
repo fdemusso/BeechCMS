@@ -9,6 +9,7 @@ import {
   fieldConstraintIssues,
   generateDropColumn,
   generateDropOrphanColumn,
+  orphanJunctions,
   tableName,
   planRenameBranch,
   generateRetypeColumn,
@@ -34,6 +35,7 @@ import {
   automationReferencesAlias,
   definedColumns,
   type AppContext,
+  multiRelationAliases,
 } from './seeds.helpers'
 import { SEED_MEDIA_PURGE_JOB } from './seed-media-purge'
 import { confirmBodySchema, renameBranchBodySchema, retypeBranchBodySchema } from './seeds.schema'
@@ -183,13 +185,14 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
   })
 
   /**
-   * Drops an orphan column: a physical column left behind after its branch was removed from the definition.
+   * Drops an orphan field: a physical column, or the junction table of a multi-relation, left behind after its
+   * branch was removed from the definition.
    *
    * @remarks
    * Irreversible destructive operation.
    * - Requires body `{ confirm: "<slug>.<column>" }`.
    * - Rejects system columns and defined branches; only columns reported by `GET /:slug/orphans` qualify.
-   * - The seed definition is unchanged; only the physical column (and its draft-table twin) is dropped.
+   * - The seed definition is unchanged; only the physical storage (and its draft-table twin) is dropped.
    *
    * @route DELETE /api/seeds/:slug/orphans/:column
    * @param slug - Seed slug identifier.
@@ -208,10 +211,10 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     const definition = existing.definition
     const mutator = context.get('schemaMutator')
     const columns = await mutator.getColumns(tableName(definition))
-    const isOrphan = BRANCH_ALIAS_RE.test(column)
-      && !definedColumns(definition).has(column)
-      && columns?.has(column) === true
-    if (!isOrphan) {
+    const isColumn = !definedColumns(definition).has(column) && columns?.has(column) === true
+    const junctions = orphanJunctions(definition.slug, multiRelationAliases(definition), await mutator.getForeignKeys())
+      .get(column) ?? []
+    if (!BRANCH_ALIAS_RE.test(column) || (!isColumn && junctions.length === 0)) {
       return publicProblem(context, { type: 'orphan-not-found', title: 'Orphan column not found', status: 404, detail: `Seed '${slug}' has no orphan column '${column}'.` })
     }
 
@@ -219,7 +222,10 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (confirmErr) return confirmErr
 
     const state = await readSeedState(mutator, definition)
-    const stmts = [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition, state)]
+    const stmts = [
+      ...junctions.map(table => `DROP TABLE IF EXISTS ${table};`),
+      ...(isColumn ? [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition, state)] : []),
+    ]
     const error = await applyDestructiveSeedDef(context, slug, definition, stmts, { op: 'drop-orphan', alias: column })
     if (error) return error
 

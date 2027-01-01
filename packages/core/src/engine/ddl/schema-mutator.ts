@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
+import type { PhysicalForeignKey } from './relation-cleanup.js'
+
 /** Executes additive schema DDL against the live database and introspects columns.
  *  Implemented by D1SchemaMutator in apps/api/src/shared/schema-mutator.d1.ts.
  *  This is the ONLY sanctioned channel for runtime DDL — handlers never touch env.DB. */
@@ -9,6 +11,8 @@ export interface ISchemaMutator {
   getColumns(table: string): Promise<Set<string> | null>
   /** Indexes created on a table with `CREATE INDEX`, each with the columns it covers in index order. */
   getIndexes(table: string): Promise<{ name: string; columns: string[] }[]>
+  /** Foreign keys of every content and junction table. */
+  getForeignKeys(): Promise<PhysicalForeignKey[]>
   /** Runs the given DDL statements in order as a single D1 batch.
    *  No statement may lose data (CREATE … IF NOT EXISTS / ALTER … ADD COLUMN / CREATE INDEX IF NOT EXISTS,
    *  and the drop, rename or backfill of an object derived from the definition). Throws on the first failing

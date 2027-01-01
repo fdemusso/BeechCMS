@@ -13,6 +13,7 @@ import { D1ContentRepository } from './shared/db/repositories/content.repository
 import { D1SeedRepository } from './shared/db/repositories/seed.repository.d1'
 import { warnQuarantinedSeeds } from './shared/services/cache/seed-registry-cache'
 import { D1MediaUsageRepository } from './shared/db/repositories/d1-media-usage.repository'
+import { D1SchemaMutator } from './shared/db/migrations/schema-mutator.d1'
 import { D1SeedMediaPurgeRepository } from './shared/db/repositories/seed-media-purge.repository.d1'
 import { dispatchQueueBatch } from './shared/jobs/queue-consumer'
 import { privacyServiceFor } from './shared/services/privacy/privacy-service-for'
@@ -24,6 +25,7 @@ import { privacyRepairQueueJob, resumePrivacyRepairs } from './features/seeds/pr
 import { isRetentionSweepTick, runRetentionSweep } from './features/content/jobs/retention-sweep'
 import { isPasswordAttemptPruneTick, prunePasswordAttempts } from './auth/jobs/password-attempt-prune'
 import { isSubmissionRecordPruneTick, pruneSubmissionRecords } from './public/jobs/submission-record-prune'
+import { isAgentIntentPruneTick, pruneAgentIntents } from './features/agent-intents/jobs/agent-intent-prune'
 import { isNotificationPruneTick, pruneReadNotifications } from './features/notifications/jobs/notification-prune'
 import { D1MediaRepository } from './shared/db/repositories/media.repository.d1'
 import { D1MediaReferenceRepository } from './shared/db/repositories/media-reference.repository.d1'
@@ -93,6 +95,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         if (!payload || typeof payload.jobId !== 'string') throw new Error('Invalid seed purge job payload')
         const more = await runSeedMediaPurgeStep(payload.jobId, {
           repository: new D1SeedMediaPurgeRepository(env.DB),
+          schemaMutator: new D1SchemaMutator(env.DB),
           bucket: context.bucket,
           clock: context.clock,
           idGenerator: context.idGenerator,
@@ -120,6 +123,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
       const getSeed = (slug: string) => registry.get(slug) ?? null
 
       const purgeRepository = new D1SeedMediaPurgeRepository(env.DB)
+      const schemaMutator = new D1SchemaMutator(env.DB)
       // Fresh on every guard call, so no cache wraps it in these contexts.
       const mediaUsageRepository = new D1MediaUsageRepository(env.DB, seedRepository, privacyServiceFor(env))
       const pendingPurges = await purgeRepository.listPendingIds(10)
@@ -134,7 +138,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
           try {
             const more = await runSeedMediaPurgeStep(jobId, {
               repository: purgeRepository, bucket, clock: SystemClock,
-              idGenerator: SystemIdGenerator, mediaUsageRepository,
+              idGenerator: SystemIdGenerator, mediaUsageRepository, schemaMutator,
             })
             if (more) await purgeQueue?.enqueue(SEED_MEDIA_PURGE_JOB, { jobId })
           } catch (error) {
@@ -202,6 +206,14 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
         ctx.waitUntil(
           pruneReadNotifications(env.DB, SystemClock).catch((error) => {
             console.error('[notifications] prune failed; next prune tick retries', error)
+          }),
+        )
+      }
+
+      if (isAgentIntentPruneTick(scheduledTime)) {
+        ctx.waitUntil(
+          pruneAgentIntents(env.DB, SystemClock).catch((error) => {
+            console.error('[agent-intents] prune failed; next prune tick retries', error)
           }),
         )
       }

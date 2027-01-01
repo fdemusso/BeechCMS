@@ -17,6 +17,7 @@ import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { D1MediaUsageRepository } from '../../../../shared/db/repositories/d1-media-usage.repository'
 import { D1SeedRepository } from '../../../../shared/db/repositories/seed.repository.d1'
+import { D1SchemaMutator } from '../../../../shared/db/migrations/schema-mutator.d1'
 import { D1SeedMediaPurgeRepository } from '../../../../shared/db/repositories/seed-media-purge.repository.d1'
 import { R2BucketAdapter } from '../../../../shared/storage/r2-bucket'
 import { runSeedMediaPurgeStep } from '../../seed-media-purge'
@@ -139,7 +140,7 @@ describe('seeds slice — repeater, group and json media purge (real D1 and R2)'
         bucket,
         mediaUsageRepository: new D1MediaUsageRepository(env.DB, new D1SeedRepository(env.DB), new UnconfiguredPrivacyService()),
         clock: harness.clock,
-        idGenerator: SystemIdGenerator,
+        idGenerator: SystemIdGenerator, schemaMutator: new D1SchemaMutator(env.DB),
       })
     }
     return more

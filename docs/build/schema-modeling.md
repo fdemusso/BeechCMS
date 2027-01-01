@@ -235,7 +235,7 @@ The Botanical Engine builds table and column names from slugs and aliases. Valid
 
 ## Change a schema
 
-Ordinary updates are additive: you can add Branches and change metadata. This holds for `PUT /api/seeds/:slug` and for every MCP change. A request that renames an alias, drops a Branch or changes a type is rejected with `422 Unprocessable Entity`, or listed in `blockedReasons` by `beech_schema_plan`. Columns you leave out of the payload are not dropped.
+Ordinary updates are additive: you can add Branches and change metadata. This holds for `PUT /api/seeds/:slug` and for every MCP change. A request that renames an alias, drops a Branch or changes a type is rejected with `422 Unprocessable Entity`, or listed in `blockedReasons` by `beech_schema_plan`. Columns you leave out of the payload are not dropped. A `relation` Branch cannot be left out: `PUT` answers `422 relation-removal-not-supported`, and you delete it from the **Danger zone**.
 
 ## Danger zone operations
 
@@ -243,7 +243,7 @@ These changes have their own endpoints and need a confirmation in the body. The 
 
 ### Delete a Seed
 - Soft delete (`DELETE /api/seeds/:slug`): Marks the seed as deleted in D1 without dropping physical tables, preserving historic data.
-- Hard delete (`DELETE /api/seeds/:slug/hard`): Works on an active or a soft-deleted seed. Permanently drops the physical `content_{slug}` table, staging table, FTS5 indexes, and purges all associated R2 media assets.
+- Hard delete (`DELETE /api/seeds/:slug/hard`): Works on an active or a soft-deleted seed. Permanently drops the physical `content_{slug}` table, staging table, FTS5 indexes, and purges all associated R2 media assets. It also removes the columns and junction tables of removed relations that still point at this Seed.
 - Back-reference check: Both deletion endpoints verify if other Seeds reference the target seed via `relation` branches. If references exist, the API returns `409 Conflict`.
 - Confirmation: Hard deletion requires explicit confirmation:
   ```json

@@ -1,4 +1,4 @@
--- 0063_required_relation_delete_rule.sql
+-- 0064_required_relation_delete_rule.sql
 -- A required single relation cannot be emptied, so `SET NULL` is no longer a rule it may declare:
 -- the stored definitions that do are moved to `RESTRICT`. Content tables are left as they are. Their
 -- foreign key may still say SET NULL, and the API refuses the delete before it gets there.

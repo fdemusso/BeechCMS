@@ -113,6 +113,7 @@ describe('rbac invitations — integration (real D1)', () => {
 
     beforeEach(async () => {
       await env.DB.prepare('DELETE FROM oauth_tokens').run()
+      await env.DB.prepare('DELETE FROM oauth_consents').run()
       await env.DB.prepare('DELETE FROM oauth_clients').run()
       await env.DB.prepare(
         `INSERT INTO oauth_clients (client_id, name, redirect_uris, allowed_scopes) VALUES ('agent-client', 'Agent', '[]', 'users:write')`,
@@ -121,6 +122,9 @@ describe('rbac invitations — integration (real D1)', () => {
         `INSERT INTO oauth_tokens (id, token_hash, token_type, client_id, user_id, scope, authorization_code_hash, expires_at)
          VALUES ('tok-1', ?, 'access', 'agent-client', ?, 'users:write', 'code-hash', ?)`,
       ).bind(await sha256hex(OAUTH_TOKEN), CANONICAL_USERS.admin.id, harness.clock.nowSeconds() + 3600).run()
+      await env.DB.prepare(
+        "INSERT INTO oauth_consents (id, client_id, user_id, scopes) VALUES ('consent-1', 'agent-client', ?, 'users:write')",
+      ).bind(CANONICAL_USERS.admin.id).run()
       agent = harness.anonymous().withHeaders({ Authorization: `Bearer ${OAUTH_TOKEN}` })
     })
 
