@@ -1121,9 +1121,8 @@
         }
       },
       "emailOff": {
-        "title": "This site cannot send email",
-        "desc": "You get no message when your password or two-factor authentication changes, or when someone tries too many wrong passwords. A forgotten password cannot be reset from the sign-in page.",
-        "remedy": "Whoever runs the site can set up an email provider.",
+        "title": "Security notices are off",
+        "desc": "Without the email service you get no message about your password or sign-ins.",
         "link": "How to configure email"
       }
     },
@@ -1175,14 +1174,14 @@
         "cancelled": "Request cancelled"
       },
       "off": {
-        "title": "The email cannot be changed on this site",
-        "desc": "This site cannot send email, so a new address cannot be confirmed."
+        "title": "Email service not configured",
+        "desc": "For security, changing your email needs the email service."
       },
       "errors": {
         "unchanged": "This is already your email.",
         "invalidAddress": "This email is not valid.",
         "generic": "The email could not be changed. Try again.",
-        "notConfigured": "This site cannot send email, so the email cannot be changed.",
+        "notConfigured": "The email service is not configured, so the email cannot be changed.",
         "invalidLink": "This link is not valid, has expired or has already been used."
       },
       "confirm": {
@@ -1912,7 +1911,7 @@
       "connection": "Connection error. Please check your internet connection.",
       "startOver": "Start over"
     },
-    "resetUnavailable": "Forgot your password? This site cannot send email, so ask whoever runs it to set a new one.",
+    "resetUnavailable": "Forgot your password? The email service is not configured: ask whoever runs the site to set a new one.",
     "tooManyAttemptsWait": "Too many sign-in attempts. Wait up to 15 minutes, then try again."
   },
   "forgotPassword": {
@@ -2051,7 +2050,7 @@
         "webhookPrivateHostBlocked": "Private, loopback, and link-local hosts are not allowed"
       },
       "removeTrigger": "Remove trigger",
-      "emailOff": "“Send email” is off because this site cannot send email."
+      "emailOff": "“Send email” needs the email service, which is not configured."
     },
     "triggers": {
       "create": "Entry created",

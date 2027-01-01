@@ -4,7 +4,7 @@
 
 import type { Context } from 'hono'
 import type { AppEnv } from '../../../types'
-import { resolveEmailLocale, resolveMailTransport, sendSecurityNoticeEmail, type SecurityNoticeKind } from '../../email'
+import { resolveEmailLocale, mailTransportOf, sendSecurityNoticeEmail, type SecurityNoticeKind } from '../../email'
 import { runInBackground } from '../../utils/run-in-background'
 import { requestOrigin } from '../activity-log/log-activity'
 
@@ -20,7 +20,7 @@ interface SecurityNoticeOptions {
  * sent, and a failure is only logged: the operation being reported has already happened.
  */
 export function sendSecurityNotice(context: Context<AppEnv>, kind: SecurityNoticeKind, userId: string, options: SecurityNoticeOptions = {}): void {
-  const transport = resolveMailTransport(context.env ?? {})
+  const transport = mailTransportOf(context)
   if (!transport) return
 
   const occurredAt = context.get('clock').now()

@@ -19,7 +19,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
-import { resolveColumnSpans } from '../renderer/dashboard-section'
+import { resolveColumnSpans } from '../lib/column-spans'
 import { lockedColumnFloor } from './locked-widgets'
 import { ColumnCard } from './column-card'
 import type { ConfigureTarget } from './widget-block'

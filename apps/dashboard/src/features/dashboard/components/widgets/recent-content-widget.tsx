@@ -2,18 +2,17 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { formatDistanceToNow } from "date-fns"
 import { dateFnsLocaleFor } from "@/lib/date-locale"
 import { Clock, Image as FileImage } from '@/components/icons'
-import { rpc } from "@/lib/rpc"
 import { Badge } from "@/components/ui/badge"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { isStatus } from "@/components/ui/status"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
-import type { ContentEntry } from "@/lib/dynamic-columns"
+import { useRecentContent } from "../../hooks/use-widget-entries"
+import { entryImageUrl, entryTitle } from "../../lib/entry-preview"
 import { WidgetEmpty } from "./_parts/widget-empty"
 import { WidgetError } from "./_parts/widget-error"
 import { Link } from "react-router-dom"
@@ -32,29 +31,6 @@ function EntryStatus({ status }: { readonly status: string }) {
   return <Badge variant="outline" className="shrink-0 text-xs">{status}</Badge>
 }
 
-function entryTitle(entry: ContentEntry): string {
-  const data = entry.data
-  for (const key of Object.keys(data)) {
-    const val = data[key]
-    if (typeof val === "string" && val.trim()) return val
-  }
-  return entry.id
-}
-
-const IMAGE_EXTENSIONS = /\.(jpg|jpeg|png|webp|gif|avif|svg)(\?.*)?$/i
-
-function entryImageUrl(entry: ContentEntry): string | null {
-  for (const val of Object.values(entry.data)) {
-    if (
-      typeof val === "string" &&
-      (val.startsWith("http") || IMAGE_EXTENSIONS.test(val))
-    ) {
-      return val
-    }
-  }
-  return null
-}
-
 export function RecentContentWidget({ seedSlug, variant = "list", title }: RecentContentWidgetProps) {
   const { t, i18n } = useTranslation()
   const dateFnsLocale = dateFnsLocaleFor(i18n.language)
@@ -65,19 +41,7 @@ export function RecentContentWidget({ seedSlug, variant = "list", title }: Recen
     return formatDistanceToNow(new Date(ts * 1000), { addSuffix: true, locale: dateFnsLocale })
   }
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["widget", "recent-content", seedSlug],
-    queryFn: async (): Promise<ContentEntry[]> => {
-      const res = await rpc.api.content[":slug"].$get({
-        param: { slug: seedSlug },
-        query: { limit: "5", sortBy: "updated_at", sortDir: "desc" },
-      })
-      const d = await res.json()
-      return Array.isArray(d) ? d : d.items
-    },
-    enabled: !!seedSlug,
-    staleTime: 3 * 60 * 1000,
-  })
+  const { data, isLoading, isError, refetch } = useRecentContent(seedSlug)
 
   const viewAllAction = (
     <Link

@@ -1132,9 +1132,8 @@
         }
       },
       "emailOff": {
-        "title": "Este sitio no puede enviar correos",
-        "desc": "No recibes ningún mensaje cuando cambian tu contraseña o la autenticación de dos factores, ni cuando alguien prueba demasiadas contraseñas incorrectas. Una contraseña olvidada no se puede restablecer desde la página de inicio de sesión.",
-        "remedy": "Quien gestiona el sitio puede configurar un proveedor de correo.",
+        "title": "Los avisos de seguridad no están activos",
+        "desc": "Sin el servicio de correo no recibes mensajes sobre tu contraseña ni tus inicios de sesión.",
         "link": "Cómo configurar el correo"
       }
     },
@@ -1186,14 +1185,14 @@
         "cancelled": "Solicitud cancelada"
       },
       "off": {
-        "title": "En este sitio no se puede cambiar el correo",
-        "desc": "Este sitio no puede enviar correos, así que una nueva dirección no se puede confirmar."
+        "title": "Servicio de correo no configurado",
+        "desc": "Por motivos de seguridad, para cambiar el correo es necesario el servicio de correo."
       },
       "errors": {
         "unchanged": "Este ya es tu correo.",
         "invalidAddress": "Este correo no es válido.",
         "generic": "No se ha podido cambiar el correo. Inténtalo de nuevo.",
-        "notConfigured": "Este sitio no puede enviar correos, así que el correo no se puede cambiar.",
+        "notConfigured": "El servicio de correo no está configurado, así que el correo no se puede cambiar.",
         "invalidLink": "Este enlace no es válido, ha caducado o ya se ha usado."
       },
       "confirm": {
@@ -1931,7 +1930,7 @@
       "connection": "Error de conexión. Comprueba tu conexión a internet.",
       "startOver": "Empezar otra vez"
     },
-    "resetUnavailable": "¿Has olvidado tu contraseña? Este sitio no puede enviar correos: pide a quien lo gestiona que establezca una nueva.",
+    "resetUnavailable": "¿Has olvidado tu contraseña? El servicio de correo no está configurado: pide a quien gestiona el sitio que establezca una nueva.",
     "tooManyAttemptsWait": "Demasiados intentos de inicio de sesión. Espera hasta 15 minutos e inténtalo de nuevo."
   },
   "forgotPassword": {
@@ -2070,7 +2069,7 @@
         "webhookPrivateHostBlocked": "No se permiten hosts privados, de loopback ni de enlace local"
       },
       "removeTrigger": "Quitar disparador",
-      "emailOff": "«Enviar correo» no está disponible porque este sitio no puede enviar correos."
+      "emailOff": "«Enviar correo» necesita el servicio de correo, que no está configurado."
     },
     "triggers": {
       "create": "Entrada creada",

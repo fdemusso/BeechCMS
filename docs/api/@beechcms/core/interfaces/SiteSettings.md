@@ -8,6 +8,14 @@
 
 ## Properties
 
+### activityRetentionDays
+
+> **activityRetentionDays**: `number`
+
+Days routine activity log entries are kept. `0` = forever (default).
+
+***
+
 ### companyAbbreviation
 
 > **companyAbbreviation**: `string` \| `null`
@@ -53,6 +61,14 @@ Default content locale. `null` = never configured.
 Content locales for field-level localization, in display order. `null` = never configured
 (resolveLocaleConfig then falls back to `[defaultLanguage]`). Distinct from `defaultLanguage`,
 which is the dashboard UI language.
+
+***
+
+### securityActivityRetentionDays
+
+> **securityActivityRetentionDays**: `number`
+
+Days sign-in, account and access-control entries are kept (`SECURITY_ENTITY_TYPES`). `0` = forever (default).
 
 ***
 

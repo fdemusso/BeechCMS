@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { useTranslation } from "react-i18next"
 import { Collapsible as CollapsiblePrimitive } from "radix-ui"
@@ -13,6 +13,7 @@ import { Progress } from "@/components/ui/progress"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import type { MediaUploadItem, MediaUploadQueue } from "../hooks/use-media-upload-queue"
+import { useToastsAbove } from "../hooks/use-toasts-above"
 
 export interface MediaUploadPanelProps {
   readonly queue: MediaUploadQueue
@@ -30,9 +31,6 @@ const FAILURE_KEYS = {
   storage: "storage",
   unknown: "unknown",
 } as const
-
-/** Distance between the panel and the window's edge, and between the panel and the toasts above it. */
-const PAGE_GAP_PX = 16
 
 const isFinished = (item: MediaUploadItem) => item.status === "done" || item.status === "failed"
 
@@ -77,28 +75,6 @@ function UploadRow({ item, onDismiss }: { readonly item: MediaUploadItem; readon
       )}
     </li>
   )
-}
-
-/** While the panel holds the window's corner, toasts stack above it instead of covering it. */
-function useToastsAbove(enabled: boolean) {
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const panel = ref.current
-    if (!enabled || !panel || typeof ResizeObserver === "undefined") return
-    const root = document.documentElement
-    const observer = new ResizeObserver(() => {
-      if (panel.offsetHeight === 0) root.style.removeProperty("--toaster-bottom")
-      else root.style.setProperty("--toaster-bottom", `${panel.offsetHeight + 2 * PAGE_GAP_PX}px`)
-    })
-    observer.observe(panel)
-    return () => {
-      observer.disconnect()
-      root.style.removeProperty("--toaster-bottom")
-    }
-  }, [enabled])
-
-  return ref
 }
 
 /** The uploads of this session, docked at the bottom right: it slides in with the first file and leaves when the list is cleared. */

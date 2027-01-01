@@ -12,6 +12,7 @@ import { syntaxHighlighting } from "@codemirror/language"
 import { oneDarkHighlightStyle } from "@codemirror/theme-one-dark"
 import { useTheme } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import { jsonEditorText } from "./json-editor-text"
 
 export interface JsonCodeEditorProps {
   readonly id?: string
@@ -19,16 +20,6 @@ export interface JsonCodeEditorProps {
   readonly onChange: (value: string) => void
   readonly readOnly?: boolean
   readonly className?: string
-}
-
-function formatInitialValue(value: unknown): string {
-  if (typeof value === "string") return value
-  if (value == null) return ""
-  try {
-    return JSON.stringify(value, null, 2)
-  } catch {
-    return String(value)
-  }
 }
 
 /**
@@ -110,7 +101,7 @@ export function JsonCodeEditor({
 
   const [themeCompartment] = React.useState(() => new Compartment())
   const [readOnlyCompartment] = React.useState(() => new Compartment())
-  const [initialDoc] = React.useState(() => formatInitialValue(value))
+  const [initialDoc] = React.useState(() => jsonEditorText(value))
 
   const onChangeRef = React.useRef(onChange)
   React.useEffect(() => {
@@ -201,7 +192,7 @@ export function JsonCodeEditor({
     if (!view) return
 
     const currentDoc = view.state.doc.toString()
-    const nextString = typeof value === "string" ? value : formatInitialValue(value)
+    const nextString = jsonEditorText(value)
 
     if (nextString !== currentDoc) {
       view.dispatch({

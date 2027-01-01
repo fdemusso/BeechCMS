@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import type { FileSelection } from "../hooks/use-file-selection"
 import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
+import { useFolderPathLabel } from "../hooks/use-folder-path-label"
 import { useMediaKeysDropTarget } from "../hooks/use-media-keys-drop-target"
 import { MediaItemContextMenu, MediaItemMenu } from "./media-item-menu"
 
@@ -39,13 +40,6 @@ export interface MediaContentViewProps {
 /** The dragged file carries the whole selection when it is part of it, else only itself. */
 export function draggedKeysFor(file: Pick<MediaLibraryFile, "key">, selection: FileSelection): string[] {
   return selection.selected.has(file.key) ? [...selection.selected] : [file.key]
-}
-
-/** Folder path of a file found by search, as one line: the library root reads as the root label. */
-export function useFolderPathLabel() {
-  const { t } = useTranslation()
-  return (file: Pick<MediaLibraryFile, "folderPath">) =>
-    file.folderPath.length === 0 ? t("mediaLibrary.tree.root") : file.folderPath.map((segment) => segment.name).join(" / ")
 }
 
 function FolderTile({

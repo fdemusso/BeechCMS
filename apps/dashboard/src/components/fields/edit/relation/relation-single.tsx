@@ -3,14 +3,12 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { Check, SortV as ChevronsUpDown, X } from '@/components/icons'
 
 import { useFieldsConfig } from "../../context"
 import { useRelationLabel } from "../../relation-label"
 import { useRelationIdentity } from "../../display/relation-identity"
-import { useDebounce } from "@/hooks/use-debounce"
 import { Button } from "@/components/ui/button"
 import {
   Command,
@@ -26,11 +24,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-
-/** Debounce time for server-side autocomplete search (250ms). */
-const SEARCH_DEBOUNCE_MS = 250
-/** Maximum number of search results to fetch in one search query. */
-const LIST_LIMIT = 20
+import { relationEntryLabel, useRelationSearch, type RelationEntry } from "./use-relation-search"
 
 /** Minimal shape of a relation-type schema branch consumed by this component. */
 type BranchLike = {
@@ -59,33 +53,7 @@ interface SingleRelationEditProps {
   onInlineCreate?: () => void
 }
 
-type FieldsConfig = ReturnType<typeof useFieldsConfig>
-type RelationEntry = Awaited<ReturnType<FieldsConfig["searchRelations"]>>[number]
 type RelationLabelOf = ReturnType<typeof useRelationLabel>
-
-/** Runs the debounced server-side autocomplete search while the popover is open. */
-function useRelationSearch(
-  targetSlug: string | undefined,
-  open: boolean,
-  search: string,
-): { entries: RelationEntry[]; isFetching: boolean } {
-  const { searchRelations, queryKeys } = useFieldsConfig()
-  const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_MS)
-
-  const { data: entriesData, isFetching } = useQuery({
-    queryKey: [...queryKeys.lists(), targetSlug, "relation-search", debouncedSearch],
-    queryFn: () =>
-      searchRelations(targetSlug!, {
-        search: debouncedSearch || undefined,
-        limit: LIST_LIMIT,
-      }),
-    enabled: Boolean(targetSlug && open),
-    staleTime: 10 * 1000,
-    placeholderData: (prev) => prev,
-  })
-
-  return { entries: entriesData ?? [], isFetching }
-}
 
 interface RelationEntryListProps {
   /** Entries returned by the current search. */
@@ -113,13 +81,6 @@ function RelationEntryList({
 }: RelationEntryListProps) {
   const { t: translate } = useTranslation()
 
-  const resolveLabel = (item: RelationEntry): string => {
-    const raw = labelOf(item.data, labelAlias)
-    if (raw != null && raw !== "") return String(raw)
-    const slug = (item as { slug?: unknown }).slug
-    return typeof slug === "string" ? slug : item.id
-  }
-
   if (isFetching && entries.length === 0) {
     return <CommandEmpty>{translate("content.editor.relation.loading")}</CommandEmpty>
   }
@@ -129,7 +90,7 @@ function RelationEntryList({
   return (
     <CommandGroup>
       {entries.map((item) => {
-        const label = resolveLabel(item)
+        const label = relationEntryLabel(item, labelOf, labelAlias)
         const isSelected = item.id === selectedId
         return (
           <CommandItem
@@ -187,7 +148,7 @@ export function SingleRelationEdit({
   const showClear = !isRequired && selectedId !== null
 
   const selectedLabel = useRelationIdentity(targetSlug ?? "", selectedId, labelAlias).label
-  const { entries, isFetching: isListFetching } = useRelationSearch(targetSlug, open, search)
+  const { entries, isFetching: isListFetching } = useRelationSearch({ targetSlug, open, search })
 
   const handleSelect = React.useCallback(
     (entryId: string) => {

@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { resolveMailTransport } from './mail-transport'
 
 describe('resolveMailTransport', () => {
@@ -30,5 +30,28 @@ describe('resolveMailTransport', () => {
     const transport = resolveMailTransport(env)
 
     expect(transport).toBeNull()
+  })
+
+  it('with a service of the project, uses it instead of Resend', () => {
+    const service = { send: async () => {} }
+    const env = { RESEND_API_KEY: 'resend', EMAIL_FROM: 'Site <a@example.com>' }
+    const emailProvider = vi.fn(() => service)
+
+    const transport = resolveMailTransport(env, emailProvider)
+
+    expect(transport).toEqual({ provider: service, apiKey: '', from: 'Site <a@example.com>' })
+    expect(emailProvider).toHaveBeenCalledWith(env)
+  })
+
+  it('when the service of the project cannot send, does not fall back to Resend', () => {
+    const transport = resolveMailTransport({ RESEND_API_KEY: 'resend' }, () => null)
+
+    expect(transport).toBeNull()
+  })
+
+  it('with the smtp provider, prefers Mailpit to the service of the project', () => {
+    const transport = resolveMailTransport({ EMAIL_PROVIDER: 'smtp', SMTP_HOST: 'localhost' }, () => ({ send: async () => {} }))
+
+    expect(transport).toMatchObject({ provider: 'smtp' })
   })
 })

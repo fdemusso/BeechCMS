@@ -16,61 +16,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import type { AutomationFormValues } from '../../schema/automation.schema'
-
-type CronPreset = 'hourly' | 'daily' | 'weekly' | 'monthly' | 'advanced'
-
-function parseCronToState(cron: string) {
-  if (!cron.trim()) {
-    return { preset: 'advanced' as CronPreset, hour: '09', minute: '00', dayOfWeek: '1', dayOfMonth: '1' }
-  }
-  const parts = cron.trim().split(/\s+/)
-  if (parts.length !== 5) {
-    return { preset: 'advanced' as CronPreset, hour: '09', minute: '00', dayOfWeek: '1', dayOfMonth: '1' }
-  }
-  const [min, hr, dom, mon, dow] = parts
-
-  if (min === '0' && hr === '*' && dom === '*' && mon === '*' && dow === '*') {
-    return { preset: 'hourly' as CronPreset, hour: '00', minute: '00', dayOfWeek: '1', dayOfMonth: '1' }
-  }
-
-  const isNumericMin = /^\d+$/.test(min)
-  const isNumericHr = /^\d+$/.test(hr)
-  const paddedMin = isNumericMin ? min.padStart(2, '0') : '00'
-  const paddedHr = isNumericHr ? hr.padStart(2, '0') : '09'
-
-  if (isNumericMin && isNumericHr && dom === '*' && mon === '*' && dow === '*') {
-    return { preset: 'daily' as CronPreset, hour: paddedHr, minute: paddedMin, dayOfWeek: '1', dayOfMonth: '1' }
-  }
-
-  if (isNumericMin && isNumericHr && dom === '*' && mon === '*' && /^\d+$/.test(dow)) {
-    return { preset: 'weekly' as CronPreset, hour: paddedHr, minute: paddedMin, dayOfWeek: dow, dayOfMonth: '1' }
-  }
-
-  if (isNumericMin && isNumericHr && /^\d+$/.test(dom) && mon === '*' && dow === '*') {
-    return { preset: 'monthly' as CronPreset, hour: paddedHr, minute: paddedMin, dayOfWeek: '1', dayOfMonth: dom }
-  }
-
-  return { preset: 'advanced' as CronPreset, hour: paddedHr, minute: paddedMin, dayOfWeek: '1', dayOfMonth: '1' }
-}
-
-type CronState = ReturnType<typeof parseCronToState>
-
-/** Cron expression of a preset; `null` for the advanced mode, where the user writes it. */
-function buildCron({ preset, hour, minute, dayOfWeek, dayOfMonth }: CronState): string | null {
-  const time = `${Number(minute)} ${Number(hour)}`
-  switch (preset) {
-    case 'hourly':
-      return '0 * * * *'
-    case 'daily':
-      return `${time} * * *`
-    case 'weekly':
-      return `${time} * * ${dayOfWeek}`
-    case 'monthly':
-      return `${time} ${dayOfMonth} * *`
-    case 'advanced':
-      return null
-  }
-}
+import { buildCron, parseCronToState, type CronPreset, type CronState } from './cron-schedule'
 
 interface CronSchedulerUiProps {
   triggerIndex: number

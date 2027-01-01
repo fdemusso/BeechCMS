@@ -2,9 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { MEDIA_LIBRARY_ERRORS, type MediaLibraryFile } from "@beechcms/core"
 import { Copy, DocumentDownload, Edit, FolderMove, Trash2 } from "@/components/icons"
@@ -13,12 +12,12 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { MEDIA_LIBRARY_QUERY_KEYS } from "../consts/media-library.keys"
+import { useFolderPathLabel } from "../hooks/use-folder-path-label"
 import { useMediaDeleteAccess } from "../hooks/use-media-delete-access"
 import { useMediaFileUsage } from "../hooks/use-media-library"
+import { useRefreshWhenFileGone } from "../hooks/use-refresh-when-file-gone"
 import { formatMediaBytes } from "../lib/media-file-display"
 import { mediaErrorCode } from "../lib/media-error"
-import { useFolderPathLabel } from "./media-file-grid"
 import { MediaFilePreview } from "./media-file-preview"
 import { MediaUsageList } from "./media-usage-list"
 
@@ -119,7 +118,6 @@ function UsedBy({ file, onClose }: { readonly file: MediaLibraryFile; readonly o
 
 function DetailsBody({ file, onClose, onOpenFolder, onRename, onMove, onDelete }: DetailsBodyProps) {
   const { t, i18n } = useTranslation()
-  const queryClient = useQueryClient()
   const { viewerId } = useMediaDeleteAccess()
   const folderPathLabel = useFolderPathLabel()
   const usage = useMediaFileUsage(file.key)
@@ -127,10 +125,7 @@ function DetailsBody({ file, onClose, onOpenFolder, onRename, onMove, onDelete }
   // Read from the loaded image or video; keyed so the size of the previous file never shows on the next one.
   const [measured, setMeasured] = useState<{ key: string; width: number; height: number } | null>(null)
 
-  // The listing still holds the file: refresh it once so it drops the file.
-  useEffect(() => {
-    if (fileGone) void queryClient.invalidateQueries({ queryKey: MEDIA_LIBRARY_QUERY_KEYS.all })
-  }, [file.key, fileGone, queryClient])
+  useRefreshWhenFileGone(file.key, fileGone)
 
   const copyLink = async () => {
     try {

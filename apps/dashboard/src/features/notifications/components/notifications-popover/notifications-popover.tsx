@@ -32,6 +32,7 @@ import {
 import { ButtonGroup } from "@/components/ui/button-group"
 import { cn } from "@/lib/utils"
 
+import { dispatchCloseContextMenu } from "./close-context-menu"
 import { useNotificationsPopover } from "./use-notifications-popover"
 import type { Notification, NotificationFilter } from "./types"
 
@@ -157,17 +158,6 @@ function NotificationCard({
       </ContextMenuContent>
     </ContextMenu>
   )
-}
-
-function dispatchCloseContextMenu(container: HTMLElement) {
-  const event = new PointerEvent("pointerdown", {
-    bubbles: true,
-    cancelable: true,
-    view: globalThis as unknown as Window,
-    clientX: 0,
-    clientY: 0,
-  })
-  container.dispatchEvent(event)
 }
 
 interface NotificationsPopoverProps {

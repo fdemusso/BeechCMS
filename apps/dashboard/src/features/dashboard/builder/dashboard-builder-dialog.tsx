@@ -1,41 +1,18 @@
-﻿// SPDX-License-Identifier: BUSL-1.1
-// Copyright (c) 2024â€“2026 Flavio De Musso. All rights reserved.
+// SPDX-License-Identifier: BUSL-1.1
+// Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
+// See LICENSE in the repository root for license terms.
 
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  checkDashboardWidgets,
-  validateDashboardLayout,
-  generateDefaultDashboardLayout,
-  GLOBAL_SCOPE,
-  hasPermission,
-  type DashboardLayout,
-  type EffectivePermissions,
-  type WidgetConfigIssue,
-} from '@beechcms/core'
-import { toast } from 'sonner'
-import { isApiError, problemCode } from '@/lib/http/api-error'
+import type { DashboardLayout, EffectivePermissions } from '@beechcms/core'
 
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSchema } from '@/features/shared'
-import { DASHBOARD_QUERY_KEYS } from '@/features/shared'
-import { usePermissions } from '@/features/shared/hooks/use-permissions'
 import { BuilderPane } from './builder-pane'
 import { builderDialogWidth } from './builder-size'
-import { useDashboardBuilder } from './use-dashboard-builder'
-import { useLayoutRoles } from './use-layout-roles'
-import { dashboardBuilderApi } from './api/dashboard-layout.api'
-import {
-  DASHBOARD_DRAFT_KEY,
-  clearAllDashboardDrafts,
-  clearDashboardDraft,
-  loadDashboardDraft,
-} from './dashboard-draft-storage'
-import { getWidgetDefinition, knownWidgetTypes } from '../registry/widget-registry'
-import { widgetIssueText } from '../lib/widget-config-messages'
+import { useBuilderSession } from './use-builder-session'
+import { useStoredLayout } from './use-stored-layout'
 
 export interface DashboardBuilderDialogProps {
   readonly open: boolean
@@ -76,63 +53,11 @@ export function DashboardBuilderDialog({
   recovering = false,
 }: Readonly<DashboardBuilderDialogProps>) {
   const { t } = useTranslation()
-  const { data: seeds = [] } = useSchema()
   const [isDragging, setIsDragging] = React.useState(false)
-  // Each opening checks once whether a reload left a draft behind (reset while closed).
-  const recoveryChecked = React.useRef(false)
-
-  const { effective, isLoading: permissionsLoading } = usePermissions()
-
-  const generatedDefault = React.useMemo(() => generateDefaultDashboardLayout(seeds, effective), [seeds, effective])
-
-  const queryClient = useQueryClient()
-  const [conflictOpen, setConflictOpen] = React.useState(false)
-
-  // Always fetch the current version: it is echoed as `If-Match`. Focus/reconnect refetches would drop the draft.
-  const { data, isFetching, refetch } = useQuery({
-    queryKey: ['dashboard-builder-layout'],
-    queryFn: dashboardBuilderApi.getLayout,
-    enabled: open,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  })
-
-  function handleConflictReload() {
-    setConflictOpen(false)
-    void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
-    void refetch()
-  }
-
-  const draftSource: DashboardLayout = data?.layout ?? generatedDefault ?? initialLayout
-  // Only while open: Save refetches the layout as the dialog closes, and a skeleton swapped in then would replace
-  // the builder in the middle of its exit fade.
-  const isLoadingDraft = open && (isFetching || permissionsLoading)
-
-  // Reopened after a reload for a draft: if that draft no longer applies (the server moved on, or it was
-  // already gone) there is nothing to resume, so the dialog steps aside instead of showing an unasked builder.
-  React.useEffect(() => {
-    if (!open) {
-      recoveryChecked.current = false
-      return
-    }
-    if (!recovering || recoveryChecked.current || isLoadingDraft) return
-    recoveryChecked.current = true
-    if (loadDashboardDraft(DASHBOARD_DRAFT_KEY, data?.layout ?? null).status !== 'ready') {
-      clearAllDashboardDrafts()
-      onOpenChange(false)
-    }
-  }, [open, recovering, isLoadingDraft, data, onOpenChange])
-
-  // Leaving the builder (Back, Esc, Save, a click outside) is not an interruption: it drops the draft.
-  // A reload never runs this, which is the whole point.
-  function handleOpenChange(next: boolean) {
-    if (!next) clearAllDashboardDrafts()
-    onOpenChange(next)
-  }
+  const stored = useStoredLayout({ open, recovering, initialLayout, onOpenChange })
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={stored.handleOpenChange}>
       <DialogContent
         // The overlay fades as long as the content (its default is 100ms against the content's 200ms), so the
         // blurred backdrop does not snap away while the dialog is still half visible.
@@ -146,29 +71,29 @@ export function DashboardBuilderDialog({
         <DialogHeader className="px-6 pb-2 pt-6">
           <DialogTitle className="text-xl font-bold leading-tight">{t('dashboard.builder.title')}</DialogTitle>
         </DialogHeader>
-        {isLoadingDraft ? (
+        {stored.isLoading ? (
           <BuilderSkeleton />
         ) : (
           <div className="flex min-h-0 flex-1 animate-in flex-col duration-(--duration-enter) fade-in-0">
             <BuilderPaneController
-              serverLayout={data?.layout ?? null}
-              initialLayout={draftSource}
-              updatedAt={data?.updatedAt ?? null}
-              permissions={effective}
+              serverLayout={stored.serverLayout}
+              initialLayout={stored.draftSource}
+              updatedAt={stored.updatedAt}
+              permissions={stored.permissions}
               onDraggingChange={setIsDragging}
-              onClose={() => handleOpenChange(false)}
-              onMutated={() => { void refetch() }}
-              onConflict={() => setConflictOpen(true)}
+              onClose={() => stored.handleOpenChange(false)}
+              onMutated={stored.refetch}
+              onConflict={() => stored.setConflictOpen(true)}
             />
           </div>
         )}
       </DialogContent>
       <ConfirmDialog
-        open={conflictOpen}
-        onOpenChange={setConflictOpen}
+        open={stored.conflictOpen}
+        onOpenChange={stored.setConflictOpen}
         title={t('dashboard.builder.conflict.title')}
         description={t('dashboard.builder.conflictDesc')}
-        onConfirm={handleConflictReload}
+        onConfirm={stored.reloadAfterConflict}
       />
     </Dialog>
   )
@@ -196,103 +121,15 @@ function BuilderPaneController({
   onMutated,
   onConflict,
 }: Readonly<BuilderPaneControllerProps>) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const { data: seeds = [] } = useSchema()
-
-  const { data: roles } = useLayoutRoles(hasPermission(permissions, 'manage_roles', GLOBAL_SCOPE))
-
-  // Unsaved work from before a reload, if the server layout has not moved on since.
-  const recovered = React.useMemo(() => {
-    const lookup = loadDashboardDraft(DASHBOARD_DRAFT_KEY, serverLayout)
-    return lookup.status === 'ready' ? lookup.draft : null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  const ops = useDashboardBuilder({
-    initialLayout: recovered?.saved ?? initialLayout,
-    restoredDraft: recovered?.layout,
-  })
-  const [isSaving, setIsSaving] = React.useState(false)
-
-  /** Names the first broken widget and its reason, and counts the others. */
-  function invalidWidgetsMessage(layout: DashboardLayout, issues: readonly WidgetConfigIssue[]): string {
-    const first = issues[0]
-    const widget = layout.pages
-      .flatMap((page) => page.sections.flatMap((section) => section.columns.flatMap((column) => column.widgets)))
-      .find((candidate) => candidate.id === first.widgetId)
-    const def = getWidgetDefinition(first.widgetType)
-    const message = t('dashboard.builder.save.invalidWidget', {
-      title: widget?.title || (def ? t(def.labelKey) : first.widgetType),
-      reason: widgetIssueText(first, t),
-    })
-    const others = new Set(issues.map((issue) => issue.widgetId)).size - 1
-    return others > 0 ? `${message} ${t('dashboard.builder.save.moreWidgets', { count: others })}` : message
-  }
-
-  async function handleSave() {
-    const seedSlugs = new Set(seeds.map((s) => s.slug))
-    // Without a loaded list the server decides (422 on an unknown role id).
-    const roleIds = roles ? new Set(roles.map((r) => r.id)) : undefined
-    const result = validateDashboardLayout(ops.draft, {
-      seedSlugs,
-      knownWidgetTypes: knownWidgetTypes(),
-      ...(roleIds ? { roleIds } : {}),
-    })
-    if (!result.ok) {
-      toast.error(result.errors[0] ?? t('dashboard.builder.save.error'))
-      return
-    }
-    const { issues } = checkDashboardWidgets(result.cleaned, seeds)
-    if (issues.length > 0) {
-      toast.error(invalidWidgetsMessage(result.cleaned, issues))
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      await dashboardBuilderApi.saveLayout(result.cleaned, updatedAt)
-      clearDashboardDraft(DASHBOARD_DRAFT_KEY)
-      toast.success(t('dashboard.builder.saved'))
-      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
-      onMutated()
-      onClose()
-    } catch (err) {
-      if (problemCode(err) === 'layout-conflict') {
-        onConflict()
-        return
-      }
-      const body = isApiError(err) ? err.data : null
-      toast.error(body?.detail ?? body?.title ?? t('dashboard.builder.save.error'))
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  async function handleReset() {
-    try {
-      await dashboardBuilderApi.resetLayout(updatedAt)
-      clearDashboardDraft(DASHBOARD_DRAFT_KEY)
-      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
-      onMutated()
-      toast.success(t('dashboard.builder.resetDone'))
-      onClose()
-    } catch (err) {
-      if (problemCode(err) === 'layout-conflict') {
-        onConflict()
-        return
-      }
-      toast.error(t('dashboard.builder.save.error'))
-    }
-  }
+  const session = useBuilderSession({ serverLayout, initialLayout, updatedAt, permissions, onClose, onMutated, onConflict })
 
   return (
     <BuilderPane
       serverLayout={serverLayout}
-      ops={ops}
-      isSaving={isSaving}
-      onSave={handleSave}
-      onReset={handleReset}
+      ops={session.ops}
+      isSaving={session.isSaving}
+      onSave={session.save}
+      onReset={session.reset}
       onClose={onClose}
       onDraggingChange={onDraggingChange}
       permissions={permissions}

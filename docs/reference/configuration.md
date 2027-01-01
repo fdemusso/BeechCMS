@@ -91,7 +91,7 @@ Any value other than `development` requires the setup token and refuses `beech_s
 | :--- | :--- | :--- | :--- |
 | `RESEND_API_KEY` | Secret | unset | Sends through Resend. |
 | `EMAIL_FROM` | Variable | `Beech CMS <onboarding@resend.dev>` | Sender. |
-| `EMAIL_PROVIDER` | Variable | unset (Resend) | `smtp` sends to a local [Mailpit](/build/configure-email#test-on-your-machine) instead. It is for testing, not for SMTP servers. |
+| `EMAIL_PROVIDER` | Variable | unset (Resend) | `smtp` sends to a local [Mailpit](/build/configure-email#test-on-your-machine) instead. It is for testing, not for SMTP servers. To use another service, see [`emailProvider`](/reference/app-config#emailprovider). |
 | `SMTP_HOST`, `SMTP_PORT` | Variables | port `8025` | Host and HTTP API port of Mailpit. |
 | `EMAIL_API_KEY` | Secret | unset | Same as `RESEND_API_KEY`, and wins when both are set. |
 

@@ -3,7 +3,6 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
-import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import {
   DndContext,
@@ -31,7 +30,6 @@ import { FieldLabelAside } from "../../field-label-row"
 import { useRelationLabel } from "../../relation-label"
 import { useRelationIdentity } from "../../display/relation-identity"
 import { RelationAvatarMark } from "./relation-avatar-mark"
-import { useDebounce } from "@/hooks/use-debounce"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -49,11 +47,8 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { RELATION_PAGE_SIZE, relationEntryLabel, useRelationSearch } from "./use-relation-search"
 
-/** Debounce time for server-side autocomplete search (250ms). */
-const SEARCH_DEBOUNCE_MS = 250
-/** Results fetched per page of the picker; "load more" grows the window by this much. */
-const LIST_LIMIT = 20
 /** Static reference for empty array to prevent unnecessary re-renders. */
 const EMPTY_IDS: string[] = []
 
@@ -196,11 +191,10 @@ export function MultiRelationEdit({
   isCreate,
 }: MultiRelationEditProps) {
   const { t: translate } = useTranslation()
-  const { useSchema, searchRelations, queryKeys } = useFieldsConfig()
+  const { useSchema } = useFieldsConfig()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
-  const [limit, setLimit] = React.useState(LIST_LIMIT)
-  const debouncedSearch = useDebounce(search, SEARCH_DEBOUNCE_MS)
+  const [limit, setLimit] = React.useState(RELATION_PAGE_SIZE)
 
   const targetSlug = branch.targetSeed
   const selectedIds = Array.isArray(value) ? value : EMPTY_IDS
@@ -214,30 +208,11 @@ export function MultiRelationEdit({
   )?.alias
   const labelOf = useRelationLabel(targetSlug)
 
-  const { data: entriesData, isFetching } = useQuery({
-    queryKey: [...queryKeys.lists(), targetSlug, "relation-multi-search", debouncedSearch, limit],
-    queryFn: () =>
-      searchRelations(targetSlug!, {
-        search: debouncedSearch || undefined,
-        limit,
-      }),
-    enabled: Boolean(targetSlug && open),
-    staleTime: 10 * 1000,
-    placeholderData: (prev) => prev,
-  })
-
-  const entries = entriesData ?? []
+  const { entries, isFetching } = useRelationSearch({ targetSlug, open, search, limit })
   const hasMore = entries.length >= limit
 
-  const resolveLabel = (item: (typeof entries)[0]): string => {
-    const raw = labelOf(item.data, labelAlias)
-    if (raw != null && raw !== "") return String(raw)
-    const slug = (item as { slug?: unknown }).slug
-    return typeof slug === "string" ? slug : item.id
-  }
-
   // Two entries with the same name are told apart by the tail of their id; unique names stay clean.
-  const labels = entries.map(resolveLabel)
+  const labels = entries.map((entry) => relationEntryLabel(entry, labelOf, labelAlias))
   const duplicateLabels = new Set(labels.filter((label, index) => labels.indexOf(label) !== index))
 
   const selectedSet = new Set(selectedIds)
@@ -278,7 +253,7 @@ export function MultiRelationEdit({
     setOpen(next)
     if (!next) {
       setSearch("")
-      setLimit(LIST_LIMIT)
+      setLimit(RELATION_PAGE_SIZE)
     }
   }
 
@@ -343,7 +318,7 @@ export function MultiRelationEdit({
               value={search}
               onValueChange={(next) => {
                 setSearch(next)
-                setLimit(LIST_LIMIT)
+                setLimit(RELATION_PAGE_SIZE)
               }}
               aria-label={translate("content.editor.relation.search")}
             />
@@ -385,7 +360,7 @@ export function MultiRelationEdit({
                     size="sm"
                     className="w-full"
                     disabled={isFetching}
-                    onClick={() => setLimit((current) => current + LIST_LIMIT)}
+                    onClick={() => setLimit((current) => current + RELATION_PAGE_SIZE)}
                   >
                     {translate("content.editor.relationMulti.loadMore")}
                   </Button>

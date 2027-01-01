@@ -1121,9 +1121,8 @@
         }
       },
       "emailOff": {
-        "title": "Diese Website kann keine E-Mails senden",
-        "desc": "Sie erhalten keine Nachricht, wenn sich Ihr Passwort oder die Zwei-Faktor-Authentifizierung ändert oder wenn jemand zu viele falsche Passwörter eingibt. Ein vergessenes Passwort lässt sich nicht über die Anmeldeseite zurücksetzen.",
-        "remedy": "Wer die Website betreibt, kann einen E-Mail-Anbieter einrichten.",
+        "title": "Sicherheitshinweise sind nicht aktiv",
+        "desc": "Ohne den E-Mail-Dienst erhalten Sie keine Nachrichten zu Passwort und Anmeldungen.",
         "link": "So konfigurieren Sie E-Mail"
       }
     },
@@ -1175,14 +1174,14 @@
         "cancelled": "Anfrage abgebrochen"
       },
       "off": {
-        "title": "Auf dieser Website kann die E-Mail nicht geändert werden",
-        "desc": "Diese Website kann keine E-Mails senden. Eine neue Adresse lässt sich deshalb nicht bestätigen."
+        "title": "E-Mail-Dienst nicht konfiguriert",
+        "desc": "Aus Sicherheitsgründen ist zum Ändern der E-Mail der E-Mail-Dienst erforderlich."
       },
       "errors": {
         "unchanged": "Das ist bereits Ihre E-Mail.",
         "invalidAddress": "Diese E-Mail ist ungültig.",
         "generic": "Die E-Mail konnte nicht geändert werden. Versuchen Sie es erneut.",
-        "notConfigured": "Diese Website kann keine E-Mails senden. Die E-Mail lässt sich deshalb nicht ändern.",
+        "notConfigured": "Der E-Mail-Dienst ist nicht konfiguriert. Die E-Mail lässt sich deshalb nicht ändern.",
         "invalidLink": "Dieser Link ist ungültig, abgelaufen oder wurde bereits verwendet."
       },
       "confirm": {
@@ -1912,7 +1911,7 @@
       "connection": "Verbindungsfehler. Bitte prüfe deine Internetverbindung.",
       "startOver": "Von vorn beginnen"
     },
-    "resetUnavailable": "Passwort vergessen? Diese Website kann keine E-Mails senden. Bitten Sie die Person, die sie betreibt, ein neues festzulegen.",
+    "resetUnavailable": "Passwort vergessen? Der E-Mail-Dienst ist nicht konfiguriert. Bitten Sie die Person, die die Website betreibt, ein neues festzulegen.",
     "tooManyAttemptsWait": "Zu viele Anmeldeversuche. Warten Sie bis zu 15 Minuten und versuchen Sie es dann erneut."
   },
   "forgotPassword": {
@@ -2051,7 +2050,7 @@
         "webhookPrivateHostBlocked": "Private, Loopback- und Link-Local-Hosts sind nicht erlaubt"
       },
       "removeTrigger": "Trigger entfernen",
-      "emailOff": "„E-Mail senden“ ist nicht verfügbar, weil diese Website keine E-Mails senden kann."
+      "emailOff": "„E-Mail senden“ benötigt den E-Mail-Dienst, der nicht konfiguriert ist."
     },
     "triggers": {
       "create": "Eintrag erstellt",

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Your own email service**: `createBeechWorker` takes `emailProvider`, which sends every email of a project through a service other than Resend. The [reference of `EmailProvider`](https://docs.beechcms.com/api/@beechcms/core/interfaces/EmailProvider) has a complete example. Nothing changes for a project that uses Resend.
 - **Activity log retention** (#953): **Settings** → **Site** → **Activity log** sets how long entries are kept, with one period for routine work and one for sign-ins, accounts and permissions. Both keep everything forever unless you change them, and the shortest period is 30 days. `GET` and `PUT /api/settings` carry them as `activityRetentionDays` and `securityActivityRetentionDays`.
 
 ### Security
