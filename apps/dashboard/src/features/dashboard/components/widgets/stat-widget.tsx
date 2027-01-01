@@ -5,48 +5,41 @@
 import { useTranslation } from "react-i18next"
 import type { StatWidgetConfig } from "@beechcms/core"
 import { resolveIcon } from "@/lib/icon-registry"
-import { formatDecimal } from "@/lib/locale"
 import { useWidgetAggregate, useWidgetGrowth, useWidgetTimeseries } from "../../hooks/use-widget-data"
 import { numberChange } from "../../lib/number-change"
 import { trendValues } from "../../lib/sparkline"
+import { statOptions, targetProgress } from "../../lib/stat-options"
 import { NumberCard } from "../number-card"
 import { WidgetError } from "./_parts/widget-error"
 
 /** Formula-driven KPI card: value from `aggregate`, change from `growth`, trend line from `timeseries`. */
 export function StatWidget({ config }: { config: StatWidgetConfig & { seedSlug: string } }) {
   const { t } = useTranslation()
-  const formula = config.formula ?? { op: "count" }
-  const window = config.window ?? "month"
-  const showTrend = config.showTrend ?? true
-  // "All time" has no earlier period to compare with.
-  const showChange = showTrend && window !== "all"
-  const trendStyle = showTrend ? (config.trendStyle ?? "line") : "none"
-  const withAffixes = (number: string) => `${config.prefix ?? ""}${number}${config.suffix ?? ""}`
+  const { seedSlug, filters, target } = config
+  const { formula, window, showChange, trendStyle, lowerIsBetter, write } = statOptions(config)
 
   // A hook with no content type sends nothing.
-  const aggregateQuery = useWidgetAggregate(config.seedSlug, formula, window, config.filters)
-  const growthQuery = useWidgetGrowth(showChange ? config.seedSlug : "", formula, window, config.filters)
-  const trendQuery = useWidgetTimeseries(trendStyle !== "none" ? config.seedSlug : "", formula, window, "created_at", config.filters)
+  const aggregateQuery = useWidgetAggregate(seedSlug, formula, window, filters)
+  const { data: growth } = useWidgetGrowth(showChange ? seedSlug : "", formula, window, filters)
+  const { data: series } = useWidgetTimeseries(trendStyle !== "none" ? seedSlug : "", formula, window, "created_at", filters)
 
   if (aggregateQuery.isError) {
     return <WidgetError onRetry={() => aggregateQuery.refetch()} />
   }
 
-  const growth = showChange ? growthQuery.data : undefined
   const value = aggregateQuery.data?.value ?? 0
   return (
     <NumberCard
       title={config.label ?? t("dashboard.widgets.stat.formula.defaultLabel")}
-      icon={config.icon ? resolveIcon(config.icon) : undefined}
+      icon={config.icon && resolveIcon(config.icon)}
       isLoading={aggregateQuery.isLoading}
-      value={withAffixes(formatDecimal(value))}
-      {...(config.target !== undefined && {
-        target: withAffixes(formatDecimal(config.target)),
-        progress: (value / config.target) * 100,
+      value={write(value)}
+      {...targetProgress(value, target, write)}
+      {...(showChange && {
+        change: growth && numberChange(growth, lowerIsBetter),
+        caption: t(`dashboard.widgets.stat.comparison.${window}`),
       })}
-      change={growth && numberChange(growth, config.lowerIsBetter ?? false)}
-      caption={showChange ? t(`dashboard.widgets.stat.comparison.${window}`) : undefined}
-      {...(trendStyle !== "none" && { trendStyle, trend: trendValues(trendQuery.data?.points ?? [], formula.op, window) })}
+      {...(trendStyle !== "none" && { trendStyle, trend: trendValues(series?.points ?? [], formula.op, window) })}
     />
   )
 }

@@ -72,55 +72,84 @@ function SparklineBars({ values }: { values: readonly number[] }) {
   )
 }
 
+function ChangeLabel({ change }: { change: NumberChange }) {
+  const Arrow = CHANGE_ARROWS[change.direction]
+  return (
+    <span className={cn("flex shrink-0 items-center gap-0.5 font-medium tabular-nums", CHANGE_TONES[change.tone])}>
+      {Arrow && <Arrow aria-hidden="true" className="size-4" />}
+      {change.direction !== "flat" && <span className="sr-only">{change.direction === "up" ? "+" : "−"}</span>}
+      {formatDecimal(change.percent / 100, { style: "percent", maximumFractionDigits: 1 })}
+    </span>
+  )
+}
+
+/** The line under the number. Nothing at all when there is nothing to say. */
+function CardNote({ change, note }: { change?: NumberChange; note?: string }) {
+  if (!change && !note) return null
+  return (
+    <p className="flex min-w-0 items-center gap-1 text-sm">
+      {change && <ChangeLabel change={change} />}
+      {note && <span className="truncate text-muted-foreground" title={note}>{note}</span>}
+    </p>
+  )
+}
+
+function CardProgress({ label, progress, target }: { label: string; progress: number; target?: string }) {
+  return (
+    <div className="mt-1.5 flex items-center gap-2">
+      <Progress value={Math.max(0, Math.min(progress, 100))} aria-label={label} className="min-w-0 flex-1 bg-muted-strong" />
+      {target && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{target}</span>}
+    </div>
+  )
+}
+
+const VALUE_CLASS = "truncate font-heading text-5xl font-bold tabular-nums"
+
+function CardBody({ title, value, isLoading, change, caption, progress, target }: NumberCardProps) {
+  const { t } = useTranslation()
+  if (isLoading) {
+    return (
+      <>
+        <Skeleton className="my-1 h-8 w-28" />
+        <Skeleton className="h-4 w-32" />
+      </>
+    )
+  }
+  if (value === null) {
+    return (
+      <>
+        <p className={cn(VALUE_CLASS, "text-muted-foreground")}>—</p>
+        <CardNote note={t("dashboard.widgets.chart.empty.title")} />
+      </>
+    )
+  }
+  return (
+    <>
+      <p className={cn(VALUE_CLASS, "text-foreground")}>{value}</p>
+      <CardNote change={change} note={caption} />
+      {progress !== undefined && <CardProgress label={title} progress={progress} target={target} />}
+    </>
+  )
+}
+
 /**
  * One number, how it changed and its trend. The layout follows the NumberCard of Frappe UI (MIT): everything hangs
  * from the top of the card, so the numbers of a row line up whatever each card shows under them.
  */
-export function NumberCard({ title, value, isLoading = false, icon: Icon, change, caption, trend = [], trendStyle = "line", progress, target }: NumberCardProps) {
-  const { t } = useTranslation()
-  const isEmpty = !isLoading && value === null
-  const hasTrend = !isLoading && !isEmpty && trend.length > 1
-  const note = isEmpty ? t("dashboard.widgets.chart.empty.title") : caption
-  const Arrow = CHANGE_ARROWS[change?.direction ?? "flat"]
+export function NumberCard(props: NumberCardProps) {
+  const { title, value, isLoading, icon: Icon, trend = [], trendStyle = "line" } = props
+  const hasTrend = !isLoading && value !== null && trend.length > 1
+  const Sparkline = trendStyle === "bar" ? SparklineBars : SparklineLine
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-lg border border-border bg-card px-5 py-4 transition-colors hover:border-border/80">
-      {hasTrend && (trendStyle === "bar" ? <SparklineBars values={trend} /> : <SparklineLine values={trend} />)}
+      {hasTrend && <Sparkline values={trend} />}
       <div className={cn("relative flex min-w-0 flex-col gap-1", hasTrend && "pb-10")}>
         <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
           {Icon && <Icon className="size-4 shrink-0" />}
           <span className="truncate" title={title}>{title}</span>
         </p>
-        {isLoading ? (
-          <>
-            <Skeleton className="my-1 h-8 w-28" />
-            <Skeleton className="h-4 w-32" />
-          </>
-        ) : (
-          <>
-            <p className={cn("truncate font-heading text-5xl font-bold tabular-nums", isEmpty ? "text-muted-foreground" : "text-foreground")}>
-              {value ?? "—"}
-            </p>
-            {(change || note) && (
-              <p className="flex min-w-0 items-center gap-1 text-sm">
-                {change && !isEmpty && (
-                  <span className={cn("flex shrink-0 items-center gap-0.5 font-medium tabular-nums", CHANGE_TONES[change.tone])}>
-                    {Arrow && <Arrow aria-hidden="true" className="size-4" />}
-                    {change.direction !== "flat" && <span className="sr-only">{change.direction === "up" ? "+" : "−"}</span>}
-                    {formatDecimal(change.percent / 100, { style: "percent", maximumFractionDigits: 1 })}
-                  </span>
-                )}
-                {note && <span className="truncate text-muted-foreground" title={note}>{note}</span>}
-              </p>
-            )}
-            {progress !== undefined && !isEmpty && (
-              <div className="mt-1.5 flex items-center gap-2">
-                <Progress value={Math.max(0, Math.min(progress, 100))} aria-label={title} className="min-w-0 flex-1 bg-muted-strong" />
-                {target && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{target}</span>}
-              </div>
-            )}
-          </>
-        )}
+        <CardBody {...props} />
       </div>
     </div>
   )

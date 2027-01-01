@@ -1,7 +1,8 @@
+import type { ComponentType } from "react"
 import { formatDecimal } from "@/lib/locale"
 import { useTranslation } from "react-i18next"
 import type { StatWidgetConfig } from "@beechcms/core"
-import { resolveIcon } from "@/lib/icon-registry"
+import { resolveIcon, type IconComponent } from "@/lib/icon-registry"
 import { NumberCard } from "../../components/number-card"
 import { StatWidget } from "../../components/widgets/stat-widget"
 import { useDashboardStats, useCloudflareStats } from "../../hooks/use-dashboard-stats"
@@ -26,65 +27,83 @@ const TREND_STYLE_OPTIONS = [
 ]
 const MAX_AFFIX_LENGTH = 12
 
-/** The site-wide number shown while no content type is set. */
-function SiteStat({ statKey, title, icon: iconName }: Pick<StatWidgetConfig, "icon"> & { statKey: NonNullable<StatWidgetConfig["statKey"]>; title?: string }) {
+interface SiteStatProps {
+  title?: string
+  icon?: IconComponent
+}
+
+function TotalStat({ title, icon }: SiteStatProps) {
   const { t } = useTranslation()
-  const stats = useDashboardStats()
-  const edge = useCloudflareStats()
-  const icon = iconName && resolveIcon(iconName)
+  const { data, isLoading } = useDashboardStats()
+  const month = data?.month ?? 0
+  return (
+    <NumberCard
+      icon={icon}
+      title={title || t("dashboard.widgets.stat.total.title")}
+      value={data ? formatDecimal(data.total) : null}
+      isLoading={isLoading}
+      caption={month > 0 ? t("dashboard.widgets.stat.total.month", { count: month }) : t("dashboard.widgets.stat.total.description")}
+    />
+  )
+}
 
-  if (statKey === "total") {
-    const month = stats.data?.month ?? 0
-    return (
-      <NumberCard
-        icon={icon}
-        title={title || t("dashboard.widgets.stat.total.title")}
-        value={stats.data ? formatDecimal(stats.data.total) : null}
-        isLoading={stats.isLoading}
-        caption={month > 0 ? t("dashboard.widgets.stat.total.month", { count: month }) : t("dashboard.widgets.stat.total.description")}
-      />
-    )
-  }
+function VisitorsStat({ title, icon }: SiteStatProps) {
+  const { t } = useTranslation()
+  const { data, isLoading } = useCloudflareStats()
+  return (
+    <NumberCard
+      icon={icon}
+      title={title || t("dashboard.widgets.stat.visitors.title")}
+      value={data ? formatDecimal(data.visitors.value) : null}
+      isLoading={isLoading}
+      caption={t("dashboard.widgets.stat.visitors.description")}
+    />
+  )
+}
 
-  if (statKey === "visitors") {
-    return (
-      <NumberCard
-        icon={icon}
-        title={title || t("dashboard.widgets.stat.visitors.title")}
-        value={edge.data ? formatDecimal(edge.data.visitors.value) : null}
-        isLoading={edge.isLoading}
-        caption={t("dashboard.widgets.stat.visitors.description")}
-      />
-    )
-  }
+function TrafficStat({ title, icon }: SiteStatProps) {
+  const { t } = useTranslation()
+  const { data, isLoading } = useCloudflareStats()
+  return (
+    <NumberCard
+      icon={icon}
+      title={title || t("dashboard.widgets.stat.traffic.title")}
+      value={data ? `${formatDecimal(data.bandwidth.value)} ${data.bandwidth.unit}` : null}
+      isLoading={isLoading}
+      caption={t("dashboard.widgets.stat.traffic.description")}
+    />
+  )
+}
 
-  if (statKey === "traffic") {
-    return (
-      <NumberCard
-        icon={icon}
-        title={title || t("dashboard.widgets.stat.traffic.title")}
-        value={edge.data ? `${formatDecimal(edge.data.bandwidth.value)} ${edge.data.bandwidth.unit}` : null}
-        isLoading={edge.isLoading}
-        caption={t("dashboard.widgets.stat.traffic.description")}
-      />
-    )
-  }
-
-  const storage = edge.data?.storage
+function StorageStat({ title, icon }: SiteStatProps) {
+  const { t } = useTranslation()
+  const { data, isLoading } = useCloudflareStats()
+  const storage = data?.storage
   return (
     <NumberCard
       icon={icon}
       title={title || t("dashboard.widgets.storage.title")}
       value={storage ? `${formatDecimal(storage.used)} ${storage.unit}` : null}
-      isLoading={edge.isLoading}
+      isLoading={isLoading}
       caption={storage && t("dashboard.widgets.stat.storage.description", { percentage: storage.percentage, total: Math.round(storage.limit / 1024) })}
       progress={storage?.percentage}
     />
   )
 }
 
+/** The site-wide numbers, shown while no content type is set. */
+const SITE_STATS: Record<NonNullable<StatWidgetConfig["statKey"]>, ComponentType<SiteStatProps>> = {
+  total: TotalStat,
+  visitors: VisitorsStat,
+  traffic: TrafficStat,
+  storage: StorageStat,
+}
+
 export function StatWidgetAdapter({ instance, config }: DashboardWidgetProps<StatWidgetConfig>) {
-  if (!config.seedSlug) return <SiteStat statKey={config.statKey ?? "total"} title={instance.title} icon={config.icon} />
+  if (!config.seedSlug) {
+    const SiteStat = SITE_STATS[config.statKey ?? "total"]
+    return <SiteStat title={instance.title} icon={config.icon && resolveIcon(config.icon)} />
+  }
   return <StatWidget config={{ ...config, seedSlug: config.seedSlug, label: instance.title || config.label }} />
 }
 
