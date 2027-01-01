@@ -40,7 +40,7 @@ export default defineConfig({
         "**/*.d.ts",
         // Components only render: their logic lives in .ts files (_config/architecture.md §8, `pnpm lint:tsx`)
         "src/**/*.tsx",
-        // Vendored editor
+        // coverage-ok: vendored editor
         "src/components/ui/minimal-tiptap/**",
       ],
       // Thresholds calibrated to the actually testable surface of this project

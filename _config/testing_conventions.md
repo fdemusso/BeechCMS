@@ -442,11 +442,13 @@ Quote style follows the workspace: single quotes in `apps/api` and `packages/*`,
 
 ## 10. What coverage measures
 
-`coverage.exclude` in each `vitest.config.ts` is the only list. SonarQube (`pnpm beech sonar`) and `--diff` read it.
+`coverage.exclude` in each `vitest.config.ts` is the only list. SonarQube (`pnpm beech sonar`) and `--diff` read it. `pnpm lint:coverage` (pre-commit and CI) fails on a pattern that hides a `.ts` with logic or matches no file.
 
 **Rule 10.1 (MUST)** — A file is excluded only when it has nothing to test: tests and test doubles, fixture data,
 `.d.ts`, vendored code, a process entry point that only wires, and dashboard `.tsx` (they only render,
 `architecture.md` §8). "No test yet", "needs D1" and "covered by e2e" are not reasons: the integration tier is measured.
+When such a file still contains functions (vendored code, an entry point, fixtures), the line above its pattern says
+why: `// coverage-ok: <reason>`.
 
 **Rule 10.2 (MUST)** — Do not exclude `index.ts`, `types.ts` or `*.interface.ts` by name. A barrel or a type file has
 no executable line, so it weighs nothing; the pattern only hides the ones that do contain logic.
