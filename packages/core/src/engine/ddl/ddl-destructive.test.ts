@@ -8,6 +8,7 @@ import {
   generateRenameColumn,
   generateRetypeColumn,
   generateRetypeBlockers,
+  generateSearchRowTable,
 } from './ddl.js'
 import { planFtsRebuild } from './seed-ddl.js'
 import type { Seed } from '../types.js'
@@ -166,7 +167,7 @@ describe('planFtsRebuild', () => {
   it('backfill SELECTs id + the searchable columns', () => {
     const stmts = planFtsRebuild(fullSeed, createdState(fullSeed))
     const backfill = stmts.find(s => s.startsWith('INSERT INTO fts_posts'))
-    expect(backfill).toContain('SELECT id, title, body FROM content_posts')
+    expect(backfill).toContain('SELECT r.id, c.id, c.title, c.body FROM content_posts c')
   })
 
   it('only drops the index for a seed with no searchable branches', () => {
@@ -180,6 +181,8 @@ describe('planFtsRebuild', () => {
       'DROP TRIGGER IF EXISTS fts_logs_update;',
       'DROP TRIGGER IF EXISTS fts_logs_delete;',
       'DROP TABLE IF EXISTS fts_logs;',
+      generateSearchRowTable(),
+      "DELETE FROM search_rows WHERE seed = 'logs';",
     ])
   })
 })

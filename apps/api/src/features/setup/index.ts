@@ -16,7 +16,7 @@ import { validateAndApplySeedDef } from '../../shared/seeds/apply-seed-def'
 import { readSeedState } from '../../shared/seeds/read-seed-state'
 import { queuePrivacyRepair } from '../../shared/seeds/queue-privacy-repair'
 import { getHydratedRegistry } from '../../shared/services/cache/seed-registry-cache'
-import { resolveMailTransport } from '../../shared/email'
+import { mailTransportOf } from '../../shared/email'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { zodJson } from '../../shared/utils/zod-json'
 import { setupBodySchema } from './setup.schema'
@@ -117,7 +117,7 @@ const setupApp = new Hono<AppEnv>()
     }
 
     const isDeveloper = context.env.ENV === 'development'
-    const mail = resolveMailTransport(context.env) !== null
+    const mail = mailTransportOf(context) !== null
     const qstash = !!context.env.QSTASH_TOKEN
 
     return context.json({

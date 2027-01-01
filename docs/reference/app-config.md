@@ -25,7 +25,7 @@ export default createBeechWorker({ seeds: [] })
 
 Environment values are not part of this object. See [Configuration](/reference/configuration).
 
-The package also exports the types `BeechConfig`, `BeechWorker`, `AppEnv`, `Env` and `Variables`.
+The package also exports the types `BeechConfig`, `BeechWorker`, `EmailProviderFactory`, `AppEnv`, `Env` and `Variables`.
 
 ## Run the cron handler on your machine
 
@@ -118,6 +118,25 @@ export default createBeechWorker({
   },
 })
 ```
+
+### emailProvider
+
+`(env: Env) => EmailProvider | null`. Default: Resend.
+
+Sends every email of the project, those of automations included, through a service of your own. Return `null` when the service cannot send, for example because its key is missing: email is then off. `EMAIL_PROVIDER=smtp` wins over this field.
+
+```ts
+import { createBeechWorker } from '@beechcms/api'
+import { PostmarkEmailProvider } from './email'
+
+export default createBeechWorker({
+  seeds: [],
+  emailProvider: ({ EMAIL_API_KEY }) =>
+    EMAIL_API_KEY ? new PostmarkEmailProvider(EMAIL_API_KEY) : null,
+})
+```
+
+The code of `PostmarkEmailProvider` is in the [reference of `EmailProvider`](/api/@beechcms/core/interfaces/EmailProvider).
 
 ## Replacement fields
 

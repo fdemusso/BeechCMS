@@ -6,7 +6,7 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { GLOBAL_SCOPE, canGrant, hasPermission } from '@beechcms/core'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { sendInvitationEmail, resolveEmailLocale, resolveMailTransport, type EmailLocale } from '../../shared/email'
+import { sendInvitationEmail, resolveEmailLocale, mailTransportOf, type EmailLocale } from '../../shared/email'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
 import { sha256hex } from '@beechcms/core'
 import { RBAC_ERRORS } from './constants'
@@ -59,7 +59,7 @@ function dispatchInvitationEmail(
   args: { to: string; inviteUrl: string; roleName: string; scope: string; locale: EmailLocale },
 ): boolean {
   const { env } = context
-  const transport = resolveMailTransport(env)
+  const transport = mailTransportOf(context)
   if (!transport) return false
 
   const send = async () => {

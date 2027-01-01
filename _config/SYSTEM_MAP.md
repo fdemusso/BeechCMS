@@ -74,7 +74,7 @@ This high-level system map is designed for onboarding new contributors and for A
 - **Backend / API**
   - **Runtime**: Cloudflare Workers
   - **HTTP Framework**: `hono` `^4.11.9`
-  - **Authentication**: `jose` `^6.1.3` (JWT), `bcryptjs` `^2.4.3` (password hashing), [Resend](https://resend.com) REST API (password reset emails — optional, activated by `RESEND_API_KEY`)
+  - **Authentication**: `jose` `^6.1.3` (JWT), `bcryptjs` `^2.4.3` (password hashing), [Resend](https://resend.com) REST API (password reset emails — optional, activated by `RESEND_API_KEY`, replaced by `BeechConfig.emailProvider`)
   - **Media / Storage**: `@aws-sdk/client-s3` `^3.995.0` + `@aws-sdk/s3-request-presigner` `^3.995.0` for S3-compatible interaction with Cloudflare R2 (presigned upload URLs)
   - **Background tasks**: `@upstash/qstash` `^2.11.0` — `QStashNotificationService` dispatches background notifications via Upstash QStash (opt-in alternative to `BackgroundNotificationService`)
   - **Infra & DX**: `wrangler` `^4.4.0`, `@cloudflare/workers-types` `^4.20260213.0`

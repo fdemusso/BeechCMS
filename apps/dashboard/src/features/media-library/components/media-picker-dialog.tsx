@@ -4,15 +4,12 @@
 
 import { useCallback, useMemo, useState, type ReactElement } from "react"
 import { useTranslation } from "react-i18next"
-import { useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 import { Loader } from "@/components/icons"
 import type { MediaPickerProps } from "@/components/fields/types"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { usePermissions } from "@/features/shared"
-import { lookupMediaFiles } from "../api/media-library.api"
-import { MEDIA_LIBRARY_QUERY_KEYS } from "../consts/media-library.keys"
+import { useConfirmPickedFiles } from "../hooks/use-confirm-picked-files"
 import { useMediaUploadQueue } from "../hooks/use-media-upload-queue"
 import { formatMediaBytes } from "../lib/media-file-display"
 import { DEFAULT_MEDIA_LIBRARY_LOCATION, type MediaLibraryLocation } from "../lib/media-library-location"
@@ -36,12 +33,11 @@ export function MediaPickerDialog({
   onPick,
 }: MediaPickerProps): ReactElement {
   const { t, i18n } = useTranslation()
-  const queryClient = useQueryClient()
   const { canGlobally } = usePermissions()
   const canUpload = canGlobally("media:upload")
   const [location, setLocation] = useState<MediaLibraryLocation>(PICKER_START_LOCATION)
   const [picked, setPicked] = useState<readonly MediaPickedFile[]>([])
-  const [isLookingUp, setIsLookingUp] = useState(false)
+  const { confirm, isLookingUp } = useConfirmPickedFiles({ picked, setPicked, onPick, onClose: () => onOpenChange(false) })
   const constraint = useMemo<MediaLibraryConstraint>(() => ({ accept, maxBytes: maxSize }), [accept, maxSize])
 
   const handleUploaded = useCallback(
@@ -55,25 +51,6 @@ export function MediaPickerDialog({
   const isUploading = queue.items.some((item) => item.status === "queued" || item.status === "uploading")
   const hasTooMany = picked.length > maxFiles
   const canConfirm = picked.length > 0 && !hasTooMany && !isUploading && !isLookingUp
-
-  const confirm = async () => {
-    setIsLookingUp(true)
-    try {
-      const { files, missingKeys } = await lookupMediaFiles(picked.map((file) => file.key))
-      if (missingKeys.length === 0) {
-        onPick(files.map((file) => file.url))
-        onOpenChange(false)
-        return
-      }
-      setPicked((current) => current.filter((file) => !missingKeys.includes(file.key)))
-      toast.error(t("mediaLibrary.picker.gone", { count: missingKeys.length }))
-      void queryClient.invalidateQueries({ queryKey: MEDIA_LIBRARY_QUERY_KEYS.all })
-    } catch {
-      toast.error(t("mediaLibrary.errors.failed"))
-    } finally {
-      setIsLookingUp(false)
-    }
-  }
 
   const blockedReason = hasTooMany
     ? t("mediaLibrary.picker.tooMany", { count: maxFiles })

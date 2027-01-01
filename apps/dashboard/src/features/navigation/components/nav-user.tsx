@@ -9,6 +9,7 @@ import { More, Logout as LogOut, Settings } from '@/components/icons'
 import { useSettingsDialog } from "@/features/settings"
 
 import { cn } from "@/lib/utils"
+import { userInitials } from "../lib/user-initials"
 
 import {
   Avatar,
@@ -29,16 +30,6 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
-function getInitials(name: string, email: string): string {
-  if (name && name.length >= 2) {
-    return name.slice(0, 2).toUpperCase()
-  }
-  if (email && email.length >= 2) {
-    return email.slice(0, 2).toUpperCase()
-  }
-  return "??"
-}
-
 type NavUserUser = {
   readonly name: string
   readonly email: string
@@ -56,7 +47,7 @@ export function NavUser({
 }: NavUserProps) {
   const { t } = useTranslation()
   const { openSettings } = useSettingsDialog()
-  const initials = getInitials(user.name, user.email)
+  const initials = userInitials(user.name, user.email)
 
   return (
     <SidebarMenu>

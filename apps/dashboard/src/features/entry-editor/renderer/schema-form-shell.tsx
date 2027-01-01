@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 
-import { useState, useEffect, useLayoutEffect, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import type { ReactNode } from "react"
 import { ChevronDown, Loader as Loader2, Edit as Pencil, Trash2, Layout as LayoutTemplate } from '@/components/icons'
 import type { Seed } from "@beechcms/core"
@@ -36,7 +36,7 @@ import { BuilderPane } from "../builder/builder-pane"
 import { FOOTER_RADIUS } from "../builder/footer-style"
 import { ButtonGroup } from "@/components/ui/button-group"
 import { useAnimatedModeHeight } from "./use-animated-mode-height"
-import { clearLayoutDraft, loadLayoutDraft } from "../builder/layout-draft-storage"
+import { useResumedLayoutWork } from "../builder/use-resumed-layout-work"
 import { ReferencedByPanel } from "@/features/backrefs"
 import {
   Tooltip,
@@ -204,18 +204,12 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
   const { can } = usePermissions()
   const canUpdate = can('content:update', seed?.slug ?? vm.schemaSlug)
 
-  // A reload cuts layout work short and leaves its draft in session storage (leaving the builder on purpose
-  // removes it). Pick the work up where it stopped: reopen the builder, which restores the draft. Once per
-  // dialog, before paint, so the form never flashes. A draft the server layout has outgrown is dropped.
-  const resumedLayoutRef = useRef(false)
-  useLayoutEffect(() => {
-    if (resumedLayoutRef.current || !seed || builderMode) return
-    if (!capabilities.layoutBuilder || !canEditLayoutFlag) return
-    resumedLayoutRef.current = true
-    const { status } = loadLayoutDraft(seed as Seed)
-    if (status === "ready") setBuilderMode(true)
-    else if (status === "stale") clearLayoutDraft(seed.slug)
-  }, [seed, builderMode, capabilities.layoutBuilder, canEditLayoutFlag, setBuilderMode])
+  useResumedLayoutWork({
+    seed: seed as Seed | null,
+    builderMode,
+    canEditLayout: capabilities.layoutBuilder && canEditLayoutFlag,
+    openBuilder: () => setBuilderMode(true),
+  })
 
   // Lives outside the animated content wrapper: that wrapper carries a transform while it fades in, which would
   // make it the containing block of this absolutely positioned bar and park it below the header until the end.

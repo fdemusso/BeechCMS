@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useOptionalAuth } from '@/lib/auth-context'
 import { useSubmitConsent } from '../hooks/use-oauth-consent'
+import { buildConsentBody } from '../lib/consent-body'
 import {
   CONSENT_TEMPLATES,
   defaultTemplate,
@@ -29,7 +30,7 @@ import {
   type ConsentActionKind,
   type ConsentTemplateId,
 } from '../lib/consent-templates'
-import type { AuthorizationRequestMetadata, ConsentDecisionBody } from '../types/oauth.types'
+import type { AuthorizationRequestMetadata } from '../types/oauth.types'
 
 type ActionIcon = ComponentType<{ size?: number | string; className?: string }>
 
@@ -42,25 +43,6 @@ const ACTION_ICONS: Record<StandardSlot, ActionIcon> = {
 }
 
 const STANDARD_SLOTS: readonly StandardSlot[] = ['read', 'write', 'delete']
-
-/** Reads one OAuth request parameter, defaulting to '' when the query string lacks it. */
-function readParam(params: URLSearchParams, key: string): string {
-  return params.get(key) ?? ''
-}
-
-/** Builds the consent POST body; `scope` overrides the URL scope string (the granted scopes on Allow). */
-function buildConsentBody(params: URLSearchParams, approved: boolean, scope = readParam(params, 'scope')): ConsentDecisionBody {
-  return {
-    response_type: readParam(params, 'response_type'),
-    client_id: readParam(params, 'client_id'),
-    redirect_uri: readParam(params, 'redirect_uri'),
-    scope,
-    state: readParam(params, 'state'),
-    code_challenge: readParam(params, 'code_challenge'),
-    code_challenge_method: readParam(params, 'code_challenge_method'),
-    approved,
-  }
-}
 
 export interface ConsentScreenProps {
   readonly metadata: AuthorizationRequestMetadata

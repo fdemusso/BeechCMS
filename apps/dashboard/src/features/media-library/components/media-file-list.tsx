@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useMemo, type DragEvent, type HTMLAttributes, type ReactNode } from "react"
+import { useMemo, type HTMLAttributes, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import type { ColumnDef, VisibilityState } from "@tanstack/react-table"
 import type { MediaFolder, MediaLibraryFile } from "@beechcms/core"
@@ -11,8 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DataTable } from "@/components/ui/data-table"
 import { RelativeTime } from "@/components/ui/relative-time"
 import { cn } from "@/lib/utils"
-import { formatMediaBytes, hasDraggedMediaKeys, readDraggedMediaKeys, startMediaKeysDrag } from "../lib/media-file-display"
-import { draggedKeysFor, useFolderPathLabel, type MediaContentViewProps } from "./media-file-grid"
+import { useFolderPathLabel } from "../hooks/use-folder-path-label"
+import { folderDropProps } from "../lib/folder-drop-props"
+import { formatMediaBytes, startMediaKeysDrag } from "../lib/media-file-display"
+import { draggedKeysFor, type MediaContentViewProps } from "./media-file-grid"
 import { MediaFileThumbnail } from "./media-file-thumbnail"
 import { MediaItemContextItems, MediaItemMenu } from "./media-item-menu"
 
@@ -22,29 +24,8 @@ type MediaListRow =
   | { readonly kind: "file"; readonly id: string; readonly file: MediaLibraryFile }
 
 const CELL_TEXT_CLASS = "block truncate text-sm text-muted-foreground"
-// Set by the drop handlers on the row itself, so highlighting a target never re-renders the table.
+// Set by folderDropProps on the row itself.
 const DROP_OVER_CLASS = "data-[drop-over=true]:bg-muted-strong"
-
-function folderDropProps(onDropKeys: (keys: readonly string[]) => void): HTMLAttributes<HTMLTableRowElement> {
-  return {
-    onDragOver: (event: DragEvent<HTMLTableRowElement>) => {
-      if (!hasDraggedMediaKeys(event.dataTransfer)) return
-      event.preventDefault()
-      event.dataTransfer.dropEffect = "move"
-      event.currentTarget.dataset.dropOver = "true"
-    },
-    onDragLeave: (event: DragEvent<HTMLTableRowElement>) => {
-      delete event.currentTarget.dataset.dropOver
-    },
-    onDrop: (event: DragEvent<HTMLTableRowElement>) => {
-      if (!hasDraggedMediaKeys(event.dataTransfer)) return
-      event.preventDefault()
-      delete event.currentTarget.dataset.dropOver
-      const keys = readDraggedMediaKeys(event.dataTransfer)
-      if (keys.length > 0) onDropKeys(keys)
-    },
-  }
-}
 
 /** The library as a DataTable: the same frame, header, density and row menus as the content table. */
 export function MediaFileList({

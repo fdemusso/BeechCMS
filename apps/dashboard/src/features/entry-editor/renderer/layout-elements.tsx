@@ -17,37 +17,15 @@ import {
   RequiredMark,
   errorsUnder,
 } from "@/components/fields"
+import { readFieldDisplayText } from "../lib/field-display-text"
 import type { RendererBranchMap, RendererLocalization } from "./layout-renderer"
 
-/**
- * Returns Tailwind grid column classes based on the number of requested layout columns.
- *
- * @param columnCount - The number of columns in the grid section.
- * @returns Tailwind CSS grid column class string.
- */
-function gridClassFor(columnCount: number): string {
-  switch (columnCount) {
-    case 1:
-      return "grid-cols-1"
-    case 2:
-      return "grid-cols-1 sm:grid-cols-2"
-    case 3:
-      return "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
-    case 4:
-      return "grid-cols-1 sm:grid-cols-2 md:grid-cols-4"
-    default:
-      return "grid-cols-1"
-  }
-}
-
-/** Text a read-only field shows: input/textarea/select value when it is a native control, else the rendered text. */
-function readFieldDisplayText(container: HTMLElement): string {
-  const control = container.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
-    "input:not([type=hidden]), textarea, select"
-  )
-  if (control instanceof HTMLSelectElement) return (control.selectedOptions[0]?.textContent ?? "").trim()
-  if (control && control.type !== "checkbox" && control.type !== "radio") return control.value.trim()
-  return (container.innerText ?? container.textContent ?? "").trim()
+/** Grid of a section by its number of columns; a count that is not listed gets one column. */
+const GRID_CLASSES: Readonly<Record<number, string>> = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 md:grid-cols-4",
 }
 
 /** Properties for the {@link ColumnRenderer} helper component. */
@@ -232,7 +210,7 @@ function SectionRenderer({
         </header>
       )}
       {!isCollapsed && (
-        <div className={`grid gap-4 ${gridClassFor(section.columns.length)}`}>
+        <div className={`grid gap-4 ${GRID_CLASSES[section.columns.length] ?? GRID_CLASSES[1]}`}>
           {section.columns.map((column) => (
             <ColumnRenderer
               key={column.id}

@@ -117,7 +117,7 @@ describe("EmailSection", () => {
 
     const notice = await screen.findByRole("note")
 
-    expect(notice).toHaveTextContent("The email cannot be changed on this site")
+    expect(notice).toHaveTextContent("Email service not configured")
     expect(within(notice).getByRole("link", { name: "How to configure email" })).toBeInTheDocument()
     expect(screen.getByLabelText("New email")).toBeDisabled()
     expect(screen.getByRole("button", { name: "Send confirmation link" })).toBeDisabled()

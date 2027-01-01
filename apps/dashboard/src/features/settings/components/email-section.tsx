@@ -25,7 +25,7 @@ interface PendingNoticeProps {
 function PendingNotice({ pending, isCancelling, onCancel }: PendingNoticeProps) {
   const { t } = useTranslation()
   return (
-    <div role="status" className="space-y-1.5 rounded-lg bg-status-info-soft px-4 py-3 text-sm text-status-info-foreground">
+    <div role="status" className="mt-4 space-y-1.5 rounded-lg bg-status-info-soft px-4 py-3 text-sm text-status-info-foreground">
       <p className="font-medium">{t('settings.emailChange.pending.title')}</p>
       <p className="break-words">
         {t('settings.emailChange.pending.desc', { email: pending.newEmail, time: formatTime(toDate(pending.expiresAt)) })}
@@ -48,7 +48,7 @@ export function EmailSection() {
 
   return (
     <SettingsSection id="email" title={t('settings.emailChange.title')} description={t('settings.emailChange.desc')}>
-      <EmailOffNotice title={t('settings.emailChange.off.title')} description={t('settings.emailChange.off.desc')} />
+      <EmailOffNotice className="mt-4" title={t('settings.emailChange.off.title')} description={t('settings.emailChange.off.desc')} />
       {change.pending && <PendingNotice pending={change.pending} isCancelling={change.isCancelling} onCancel={change.cancel} />}
 
       <form noValidate onSubmit={change.submit} aria-describedby={sectionDescriptionDomId('email')} aria-busy={change.isSending}>

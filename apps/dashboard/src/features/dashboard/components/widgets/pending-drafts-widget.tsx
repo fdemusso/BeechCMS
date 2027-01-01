@@ -2,19 +2,17 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { formatDistanceToNow } from "date-fns"
 import { dateFnsLocaleFor } from "@/lib/date-locale"
 import { ClipboardList, Send } from '@/components/icons'
-import { rpc } from "@/lib/rpc"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
-import { DASHBOARD_QUERY_KEYS } from "../../hooks/use-dashboard-stats"
-import type { ContentEntry } from "@/lib/dynamic-columns"
+import { usePendingDrafts, usePublishPendingDraft } from "../../hooks/use-widget-entries"
+import { entryTitle } from "../../lib/entry-preview"
 import { WidgetEmpty } from "./_parts/widget-empty"
 import { WidgetError } from "./_parts/widget-error"
 import { Link } from "react-router-dom"
@@ -27,44 +25,12 @@ export interface PendingDraftsWidgetProps {
   title?: string
 }
 
-function entryTitle(entry: ContentEntry): string {
-  for (const val of Object.values(entry.data)) {
-    if (typeof val === "string" && val.trim()) return val
-  }
-  return entry.id
-}
-
 export function PendingDraftsWidget({ seedSlug, variant = "list", onPublish, title }: PendingDraftsWidgetProps) {
   const { t, i18n } = useTranslation()
   const dateFnsLocale = dateFnsLocaleFor(i18n.language)
   const widgetTitle = title || t("dashboard.widgets.pendingDrafts.title")
-  const queryClient = useQueryClient()
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["widget", "pending-drafts", seedSlug],
-    queryFn: async (): Promise<ContentEntry[]> => {
-      const res = await rpc.api.content[":slug"].$get({
-        param: { slug: seedSlug },
-        query: { has_pending_draft: "1", limit: "10" },
-      })
-      const d = await res.json()
-      return Array.isArray(d) ? d : d.items
-    },
-    enabled: !!seedSlug,
-    staleTime: 3 * 60 * 1000,
-  })
-
-  const publishMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await rpc.api.content[":slug"][":id"].draft.publish.$post({ param: { slug: seedSlug, id } })
-      return id
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
-      void queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
-      // Invalidate recent-activity so the dashboard feed reflects the publication immediately
-      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
-    },
-  })
+  const { data, isLoading, isError, refetch } = usePendingDrafts(seedSlug)
+  const publishMutation = usePublishPendingDraft(seedSlug)
 
   const countBadge = data?.length ? (
     <Badge className="text-xs tabular-nums" variant="signal">

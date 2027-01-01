@@ -1,4 +1,5 @@
 import { useReducer, useCallback } from 'react'
+import type { PendingMove } from './kanban-pending-cards'
 
 export interface DragSnapshot {
   entryId: string
@@ -7,14 +8,8 @@ export interface DragSnapshot {
   sourceAxisValue: string | null
 }
 
-interface PendingEntry {
-  destColValue: string | null
-  position: string
-  axisValue: string | null
-}
-
 interface KanbanBoardState {
-  pending: Map<string, PendingEntry>
+  pending: Map<string, PendingMove>
   snapshots: Map<string, DragSnapshot>
 }
 

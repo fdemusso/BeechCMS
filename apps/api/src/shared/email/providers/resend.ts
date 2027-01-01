@@ -13,17 +13,9 @@ const RESEND_API_URL = 'https://api.resend.com/emails'
  *
  * This is the ONLY file in the email module that knows about Resend.
  * Every other file is completely unaware of which provider is active.
- *
- * ─── HOW TO REPLACE THIS PROVIDER ──────────────────────────────────────────
- *  1. Create a new file in `providers/` (e.g., `providers/sendgrid.ts`).
- *  2. Export a class that implements `EmailProvider` (a single method: `send`).
- *  3. In `email.service.ts`, replace `new ResendEmailProvider(...)` with
- *     your new class in the `createProvider()` function.
- *  4. Update the environment variables in `types.ts` and `wrangler.jsonc`.
- *  5. No other file in the project needs to be modified.
+ * A project replaces it from outside, with `BeechConfig.emailProvider`.
  *
  * Resend API Documentation: https://resend.com/docs/api-reference/emails/send-email
- * ─────────────────────────────────────────────────────────────────────────────
  */
 export class ResendEmailProvider implements EmailProvider {
   private readonly apiKey: string

@@ -113,11 +113,11 @@ Returns false and revokes nothing when the user has no enrolment.
 
 ### reserveAttempt()
 
-> **reserveAttempt**(`userId`, `nowSeconds`, `limit`): `Promise`&lt;`boolean`&gt;
+> **reserveAttempt**(`userId`, `nowSeconds`, `limit`): `Promise`&lt;[`MfaAttemptReservation`](../type-aliases/MfaAttemptReservation.md)&gt;
 
-Counts one verification attempt against an ACTIVE enrolment and returns true, or returns false and
-changes nothing when the current window already holds `limit.maxAttempts` attempts or the enrolment
-is not active. A window that started `limit.windowSeconds` or more ago restarts at this attempt.
+Counts one verification attempt against an ACTIVE enrolment in one atomic write. The attempt is refused
+when the current window already holds `limit.maxAttempts` attempts or the enrolment is not active.
+A window that started `limit.windowSeconds` or more ago restarts at this attempt.
 
 #### Parameters
 
@@ -135,7 +135,7 @@ is not active. A window that started `limit.windowSeconds` or more ago restarts 
 
 #### Returns
 
-`Promise`&lt;`boolean`&gt;
+`Promise`&lt;[`MfaAttemptReservation`](../type-aliases/MfaAttemptReservation.md)&gt;
 
 ***
 

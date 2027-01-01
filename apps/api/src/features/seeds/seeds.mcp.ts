@@ -102,7 +102,7 @@ export const mcpApp = new Hono<{ Bindings: Env; Variables: Variables }>()
  * - Performs full-set cross-seed validation (relation integrity, reserved aliases, slug format).
  * - Diffs candidate against stored definition to classify changes as `'create'`, `'additive'`, or `'destructive'`.
  * - Inspects the physical SQLite schema of the seed to compute the exact SQL statements that would execute.
- * - Detects whether changes to text/searchable branches require rebuilding the FTS5 index.
+ * - Detects whether the FTS5 index has to be rebuilt: the searchable branches changed, or an earlier version made it.
  * - Reports `definitionChanged` and `changedBranches`: definition-only changes (tag options, colors) produce no DDL.
  * - Returns the current schema registry version to feed into optimistic concurrency control (OCC) checks on apply.
  *
@@ -183,7 +183,7 @@ mcpApp.post('/:slug/mcp-plan', async (context) => {
     applicable: blockedReasons.length === 0 && !issues.some(i => i.fatal),
     blockedReasons,                                   // non-empty ⇒ mcp-apply will refuse
     statements,                                       // exactly the DDL mcp-apply will run
-    definitionChanged: definitionDiff.changed,        // false ⇒ applying the candidate changes nothing
+    definitionChanged: definitionDiff.changed,        // false ⇒ applying the candidate changes no field
     changedBranches: definitionDiff.changedBranches,  // aliases of new or changed branches, candidate order
     ftsRebuildNeeded,
     expectedVersion: currentVersion,                  // feed this straight back into mcp-apply

@@ -9,6 +9,7 @@ import type { Seed, ContentRepository, IdempotencyRepository, BeechBucket, Media
 import type { Env, Variables, AppEnv } from './types'
 
 export type { Env, Variables, AppEnv } from './types'
+export type { EmailProviderFactory } from './shared/email'
 import type { IRateLimiterRegistry } from './middleware/rate-limit.middleware'
 
 // Imports delle rotte e middleware
@@ -35,6 +36,7 @@ import { authProvidersMiddleware } from './middleware/auth-providers.middleware'
 import { rateLimiterMiddleware } from './middleware/rate-limit.middleware'
 import { observabilityMiddleware } from './middleware/observability.middleware'
 import { queueMiddleware } from './middleware/queue.middleware'
+import type { EmailProviderFactory } from './shared/email'
 import type { AuthProviderOverrides } from './middleware/auth-providers.middleware'
 
 export interface BeechConfig {
@@ -70,6 +72,17 @@ export interface BeechConfig {
    * export. Handlers receive an engine-mediated JobContext — never raw D1.
    */
   jobs?: JobRegistry
+  /**
+   * Sends every email of the project through a service of your own instead of Resend. Receives the bindings of the
+   * Worker and returns an `EmailProvider`, or `null` when the service cannot send: email is then off, as it is
+   * without a key for Resend. `EMAIL_PROVIDER=smtp` still wins, so Mailpit works on a local project.
+   *
+   * @example
+   * ```ts
+   * emailProvider: (env) => (env.EMAIL_API_KEY ? new PostmarkEmailProvider(env.EMAIL_API_KEY) : null)
+   * ```
+   */
+  emailProvider?: EmailProviderFactory
   /**
    * Optional rate limiter registry override. When provided, replaces the default
    * in-memory TokenBucket registry for all requests. Useful in tests to inject
@@ -130,6 +143,7 @@ export function createBeechApp(config: BeechConfig): Hono<{ Bindings: Env; Varia
     seedRepository,
     automationRepository: config.automationRepository,
     automationRunner: config.automationRunner,
+    emailProvider: config.emailProvider,
     hooks: config.hooks,
     roleGuard: config.roleGuard,
     scheduler: config.scheduler,

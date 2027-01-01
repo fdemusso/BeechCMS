@@ -5,7 +5,7 @@
 import { Hono, type Context } from 'hono'
 import { sha256hex } from '@beechcms/core'
 import type { AppEnv } from '../../types'
-import { resolveEmailLocale, resolveMailTransport, sendEmailChangeEmail, type MailTransport } from '../../shared/email'
+import { resolveEmailLocale, mailTransportOf, sendEmailChangeEmail, type MailTransport } from '../../shared/email'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
@@ -68,7 +68,7 @@ const settingsEmailChangeApp = new Hono<AppEnv>()
     const { sub: userId } = context.get('jwtPayload')
     const { newEmail, currentPassword, mfaCode } = context.req.valid('json')
 
-    const transport = resolveMailTransport(context.env ?? {})
+    const transport = mailTransportOf(context)
     if (!transport) return context.json(SECURITY_PROBLEMS.emailNotConfigured, 503)
 
     const user = await context.get('userRepository').findById(userId)
