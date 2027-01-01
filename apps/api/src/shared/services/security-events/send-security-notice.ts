@@ -8,13 +8,18 @@ import { resolveEmailLocale, resolveMailTransport, sendSecurityNoticeEmail, type
 import { runInBackground } from '../../utils/run-in-background'
 import { requestOrigin } from '../activity-log/log-activity'
 
+interface SecurityNoticeOptions {
+  /** Language of the page the request came from, for an account with no language recorded. */
+  requestLocale?: unknown
+  /** Where to write, when it is not the address the account has now: the old one, after a change of address. */
+  to?: string
+}
+
 /**
  * Emails the owner of `userId` about a security event, after the response. Without a mail transport nothing is
  * sent, and a failure is only logged: the operation being reported has already happened.
- *
- * @param requestLocale - Language of the page the request came from, for an account with no language recorded.
  */
-export function sendSecurityNotice(context: Context<AppEnv>, kind: SecurityNoticeKind, userId: string, requestLocale?: unknown): void {
+export function sendSecurityNotice(context: Context<AppEnv>, kind: SecurityNoticeKind, userId: string, options: SecurityNoticeOptions = {}): void {
   const transport = resolveMailTransport(context.env ?? {})
   if (!transport) return
 
@@ -30,8 +35,8 @@ export function sendSecurityNotice(context: Context<AppEnv>, kind: SecurityNotic
 
       const site = await context.get('siteSettingsRepository').getAll()
       await sendSecurityNoticeEmail({
-        to: user.email,
-        locale: resolveEmailLocale(user.language, requestLocale, site.defaultLanguage),
+        to: options.to ?? user.email,
+        locale: resolveEmailLocale(user.language, options.requestLocale, site.defaultLanguage),
         notice: { kind, occurredAt, timezone: site.timezone, origin: { ip, country, city }, forgotPasswordUrl: `${baseUrl}/admin/forgot-password` },
         ...transport,
       })

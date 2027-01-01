@@ -1,17 +1,18 @@
 ---
 title: Configure email
-description: Set up the emails for password reset, security notices, invitations and automations, locally and in production.
+description: Set up the emails for password reset, email changes, security notices, invitations and automations, locally and in production.
 type: how-to
 ---
 
 # Configure email
 
-BeechCMS sends email for password reset, for [security notices](/features/email-module#security-notices), for invitations and for the email action of automations. In production it sends through [Resend](https://resend.com/). On your machine it can hand the messages to Mailpit, which catches them.
+BeechCMS sends email for password reset, to confirm a new account email, for [security notices](/features/email-module#security-notices), for invitations and for the email action of automations. In production it sends through [Resend](https://resend.com/). On your machine it can hand the messages to Mailpit, which catches them.
 
 Without a provider, everyone can still sign in and change their password or two-factor authentication, but:
 
 - Nobody is told by email when a password or two-factor authentication changes, or when sign-in is paused after too many wrong attempts. The events stay in **Recent activity**.
 - The password reset routes answer `503`, and the sign-in page says why there is no reset link.
+- Nobody can change the email of their account, because the new address cannot be confirmed. The route answers `503`, and the account page says why.
 - Invitations are not emailed. In **Settings** → **Users & roles**, use **Copy invite link** and send the link yourself.
 - **Send email** cannot be added to an automation.
 
@@ -71,4 +72,4 @@ Do not set `EMAIL_PROVIDER` in production.
 
 Request a password reset for your own account. The page reports success whether or not the message left, and a reset link lasts 30 minutes.
 
-If nothing arrives, look in the list of sent emails in Resend. The Worker logs a security notice that was not sent as `[security-notice] Failed to send`. It does not log send failures of reset and invitation emails in production.
+If nothing arrives, look in the list of sent emails in Resend. The Worker logs a security notice that was not sent as `[security-notice] Failed to send`, and a confirmation link for a new email as `[email-change] Failed to send`. It does not log send failures of reset and invitation emails in production.

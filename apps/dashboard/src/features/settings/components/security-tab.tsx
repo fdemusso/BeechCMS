@@ -185,9 +185,10 @@ export function ActivitySection() {
 
 /** Two-factor authentication, sessions and activity, in page order. */
 export function SecurityTab() {
+  const { t } = useTranslation()
   return (
     <>
-      <EmailOffNotice />
+      <EmailOffNotice title={t('settings.security.emailOff.title')} description={t('settings.security.emailOff.desc')} />
       <TwoFactorSection />
       <SessionsSection />
       <ActivitySection />

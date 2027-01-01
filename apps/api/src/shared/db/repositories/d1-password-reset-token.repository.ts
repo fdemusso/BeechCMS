@@ -50,15 +50,19 @@ export class D1PasswordResetTokenRepository implements IPasswordResetTokenReposi
   async redeem(input: RedeemPasswordResetInput): Promise<boolean> {
     const { tokenId, userId, newPasswordHash, nowTimestamp } = input
     const tokenStillUnused = 'EXISTS (SELECT 1 FROM password_reset_tokens WHERE id = ? AND used_at IS NULL)'
-    // db.batch runs as one implicit transaction. The token is burned last so the two guarded
+    // db.batch runs as one implicit transaction. The token is burned last so the guarded
     // writes still see it unused; a concurrent redeem then finds it used and writes nothing.
-    const [, , burnToken] = await this.db.batch([
+    const [, , , burnToken] = await this.db.batch([
       this.db
         .prepare(`UPDATE users SET password_hash = ? WHERE id = ? AND ${tokenStillUnused}`)
         .bind(newPasswordHash, userId, tokenId),
       this.db
         .prepare(`UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND ${tokenStillUnused}`)
         .bind(nowTimestamp, userId, tokenId),
+      // Whoever asked for the new address may be the reason the password is being reset.
+      this.db
+        .prepare(`DELETE FROM email_change_requests WHERE user_id = ? AND ${tokenStillUnused}`)
+        .bind(userId, tokenId),
       this.db
         .prepare('UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL')
         .bind(nowTimestamp, tokenId),

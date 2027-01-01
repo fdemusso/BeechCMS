@@ -82,6 +82,16 @@ export interface SecurityNoticeEmailParams extends BaseEmailParams {
   smtpBaseUrl?: string
 }
 
+/** Parameters for the confirmation of a new account address. */
+export interface EmailChangeEmailParams extends BaseEmailParams {
+  /** Complete confirmation URL, `?token=<opaque hex>`. */
+  confirmUrl: string
+  /** How long the link works, as the email states it. */
+  lifetimeSeconds: number
+  provider?: 'smtp' | 'resend'
+  smtpBaseUrl?: string
+}
+
 /** Parameters for the invitation email — adds the activation URL and what it grants. */
 export interface InvitationEmailParams extends BaseEmailParams {
   /** Complete activation URL, `?token=<opaque hex>`. */

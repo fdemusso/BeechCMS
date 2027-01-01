@@ -5,12 +5,14 @@
 import { ResendEmailProvider } from './providers/resend'
 import { SmtpEmailProvider } from './providers/smtp'
 import { buildPasswordResetEmail } from './templates/password-reset'
+import { buildEmailChangeEmail } from './templates/email-change'
 import { buildSecurityNoticeEmail } from './templates/security-notice'
 import { buildAutomationEmail } from './templates/automation-mail'
 import { buildInvitationEmail } from './templates/invitation'
 import type { EmailProvider } from '@beechcms/core'
 import type {
   PasswordResetEmailParams,
+  EmailChangeEmailParams,
   SecurityNoticeEmailParams,
   AutomationMailParams,
   InvitationEmailParams,
@@ -64,6 +66,22 @@ export async function sendSecurityNoticeEmail(
     isDev: params.isDev ?? false,
   })
   const { subject, html } = buildSecurityNoticeEmail(params.notice, params.locale)
+  await provider.send({
+    from: params.from ?? DEFAULT_FROM,
+    to: [params.to],
+    subject,
+    html,
+  })
+}
+
+export async function sendEmailChangeEmail(params: EmailChangeEmailParams): Promise<void> {
+  const provider = createProvider({
+    provider: params.provider,
+    apiKey: params.apiKey,
+    smtpBaseUrl: params.smtpBaseUrl,
+    isDev: params.isDev ?? false,
+  })
+  const { subject, html } = buildEmailChangeEmail(params.confirmUrl, params.lifetimeSeconds, params.locale)
   await provider.send({
     from: params.from ?? DEFAULT_FROM,
     to: [params.to],

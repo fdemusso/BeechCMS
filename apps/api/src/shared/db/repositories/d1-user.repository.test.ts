@@ -170,16 +170,16 @@ describe('D1UserRepository', () => {
       const { db, prepareMock } = makeMockDb()
       await new D1UserRepository(db).updateProfile('u1', { name: 'New Name' })
       const sql: string = prepareMock.mock.calls[0][0]
-      expect(sql).toContain('name = ?')
-      expect(sql).not.toContain('email = ?')
+      expect(sql).toContain('SET name = ?')
+      expect(sql).not.toContain('surname = ?')
     })
 
-    it('includes both fields when both name and email are provided', async () => {
+    it('includes both fields when both name and surname are provided', async () => {
       const { db, prepareMock } = makeMockDb()
-      await new D1UserRepository(db).updateProfile('u1', { name: 'N', email: 'e@e.com' })
+      await new D1UserRepository(db).updateProfile('u1', { name: 'N', surname: 'S' })
       const sql: string = prepareMock.mock.calls[0][0]
       expect(sql).toContain('name = ?')
-      expect(sql).toContain('email = ?')
+      expect(sql).toContain('surname = ?')
     })
   })
 
