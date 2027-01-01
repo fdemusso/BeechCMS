@@ -30,6 +30,8 @@ const GENERAL_SETTINGS: GeneralSettings = {
   company: { name: "Acme", website: null, abbreviation: null },
   dateFormat: "dd/MM/yyyy",
   trashRetentionDays: 21,
+  activityRetentionDays: 90,
+  securityActivityRetentionDays: 365,
   features: { drafts: true, media: true, search: true, activityLog: true, email: false },
 }
 
@@ -112,6 +114,34 @@ describe("useGeneralTabLogic", () => {
     act(() => result.current.actions.setTrashRetentionDays("30"))
 
     expect(result.current.errors.trashRetentionDays).toBeUndefined()
+  })
+
+  it("loads both activity periods and saves them as numbers", async () => {
+    const { result } = await renderLoadedHook()
+    act(() => result.current.actions.setActivityRetentionDays("0"))
+
+    await act(async () => {
+      await result.current.actions.handleSave({ preventDefault: vi.fn() } as unknown as React.FormEvent)
+    })
+
+    expect(mocked.putSettings).toHaveBeenCalledWith({
+      json: expect.objectContaining({ activityRetentionDays: 0, securityActivityRetentionDays: 365 }),
+    })
+  })
+
+  it("refuses an activity period that is empty or under 30 days and sends nothing", async () => {
+    const { result } = await renderLoadedHook()
+    act(() => result.current.actions.setActivityRetentionDays(""))
+    act(() => result.current.actions.setSecurityActivityRetentionDays("29"))
+
+    await act(async () => {
+      await result.current.actions.handleSave({ preventDefault: vi.fn() } as unknown as React.FormEvent)
+    })
+
+    const refusal = `Retention must be 0 or a whole number between 30 and ${MAX_RETENTION_DAYS}.`
+    expect(result.current.errors.activityRetentionDays).toBe(refusal)
+    expect(result.current.errors.securityActivityRetentionDays).toBe(refusal)
+    expect(mocked.putSettings).not.toHaveBeenCalled()
   })
 
   it("refuses a website that is not a URL, and says so for that field only", async () => {

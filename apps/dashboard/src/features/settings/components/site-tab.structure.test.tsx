@@ -18,6 +18,8 @@ const settings: GeneralSettings = {
   company: { name: "Acme", website: "https://acme.com", abbreviation: "ACM" },
   dateFormat: "dd/MM/yyyy",
   trashRetentionDays: 21,
+  activityRetentionDays: 0,
+  securityActivityRetentionDays: 0,
   features: { drafts: true, media: true, search: true, activityLog: true, email: false },
 }
 
@@ -29,8 +31,8 @@ vi.mock("../hooks/use-settings", () => ({
 import { SiteTab } from "./site-tab"
 
 /**
- * The shape of Site, written down as tests: the sections are the sidebar's bookmarks in the same order, the first
- * three share one form, the languages have their own, and every field is named, typed and described for the browser
+ * The shape of Site, written down as tests: the sections are the sidebar's bookmarks in the same order, the ones
+ * above the languages share one form, the languages have their own, and every field is named, typed and described for the browser
  * and for assistive technology.
  */
 describe("Site markup", () => {
@@ -44,7 +46,7 @@ describe("Site markup", () => {
     expect(sectionIds).toEqual(bookmarks)
 
     const headings = screen.getAllByRole("heading").map((heading) => heading.textContent)
-    expect(headings).toEqual(["Company Info", "Site Defaults", "Trash", "Content languages"])
+    expect(headings).toEqual(["Company Info", "Site Defaults", "Trash", "Activity log", "Content languages"])
   })
 
   it("never repeats an id", () => {
@@ -52,7 +54,7 @@ describe("Site markup", () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
-  it("saves the first three sections together and the languages on their own, with no form inside a form", () => {
+  it("saves the sections above the languages together and the languages on their own, with no form inside a form", () => {
     const forms = Array.from(document.querySelectorAll("form"))
     expect(forms).toHaveLength(2)
     expect(forms.some((form) => form.querySelector("form"))).toBe(false)

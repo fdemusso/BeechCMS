@@ -12,7 +12,9 @@ import type {
   EntityType,
   CountSinceOptions,
   ContentLastWriter,
+  DeleteActivityOptions,
 } from '@beechcms/core'
+import { SECURITY_ENTITY_TYPES } from '@beechcms/core'
 
 interface ActivityLogRow {
   id: string
@@ -83,6 +85,25 @@ export class D1ActivityLogRepository implements IActivityLogRepository {
 
     const queryResult = await this.database.prepare(sql).bind(...bindings).all<ActivityLogRow>()
     return (queryResult.results ?? []).map(mapRowToRecord)
+  }
+
+  async deleteOlderThan({ category, createdBefore, limit }: DeleteActivityOptions): Promise<number> {
+    const membership = category === 'security' ? 'IN' : 'NOT IN'
+
+    const result = await this.database
+      .prepare(
+        `DELETE FROM activity_logs
+          WHERE id IN (
+            SELECT id FROM activity_logs
+             WHERE created_at < ?
+               AND entity_type ${membership} (SELECT value FROM json_each(?))
+             ORDER BY created_at ASC
+             LIMIT ?
+          )`
+      )
+      .bind(createdBefore, JSON.stringify(SECURITY_ENTITY_TYPES), limit)
+      .run()
+    return result.meta.changes ?? 0
   }
 
   async countSince(options: CountSinceOptions): Promise<number> {
