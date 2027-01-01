@@ -53,7 +53,7 @@ export interface SchemaFormViewModel {
   handleInputChange: (alias: string, value: unknown) => void
   handleSubmit: (e: React.SyntheticEvent<HTMLFormElement>) => void | Promise<void>
   isBusy: boolean
-  saveLabel: React.ReactNode      // hook decides "Create" / "Save" / "Save draft"
+  saveLabel: string               // hook decides "Create" / "Save" / "Save draft" / "Saving..."
 
   // navigation / dirty guard
   goBack: () => void
