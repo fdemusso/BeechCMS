@@ -6,6 +6,8 @@ import type { AttemptLimit } from './attempt-limit.js'
 export interface PasswordAttemptReservation {
   /** False when the window already held `limit.maxAttempts` attempts before this one. */
   allowed: boolean
+  /** True only for the one attempt that found the window just filled, whatever runs in parallel. */
+  isFirstRefusal: boolean
   /** Unix seconds when the current window opened. */
   windowStartedAt: number
 }

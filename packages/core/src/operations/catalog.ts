@@ -136,6 +136,7 @@ export const OPERATION_CATALOG: readonly OperationSpec[] = [
   excluded('settings.mfaEnrolmentConfirm', 'POST', '/api/settings/mfa/enrolment/confirm', 'SECOND_FACTOR', 'Activate a two-factor enrolment with its first code', DOCS_AUTH),
   excluded('settings.mfaDisable', 'POST', '/api/settings/mfa/disable', 'SECOND_FACTOR', 'Disable two-factor authentication', DOCS_AUTH),
   agent('settings.avatarUpdate', 'PUT', '/api/settings/avatar', 'settings:write', 'write', 'Set the current user avatar'),
+  excluded('settings.languageUpdate', 'PUT', '/api/settings/language', 'SESSION', 'Record the Dashboard language of the current user'),
   agent('settings.sessionsList', 'GET', '/api/settings/sessions', 'settings:read', 'read', 'List the current user active sessions'),
   excluded('settings.sessionRevoke', 'DELETE', '/api/settings/sessions/:id', 'IDENTITY', 'Revoke one of the current user sessions'),
   agent('settings.activity', 'GET', '/api/settings/activity', 'settings:read', 'read', 'List the current user recent activity'),

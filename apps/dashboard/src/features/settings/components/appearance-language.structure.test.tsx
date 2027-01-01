@@ -10,6 +10,8 @@ import { SETTINGS_ENTRIES } from "../lib/settings-registry"
 
 const setTheme = vi.fn()
 vi.mock("@/lib/theme", () => ({ useTheme: () => ({ theme: "dark", setTheme }) }))
+vi.mock("@/lib/auth-context", () => ({ useAuth: () => ({ status: "authenticated" }) }))
+vi.mock("../hooks/use-account-language", () => ({ useSaveAccountLanguage: () => ({ mutate: vi.fn() }) }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { AppearanceTab } from "./appearance-tab"

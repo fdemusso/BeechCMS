@@ -995,12 +995,15 @@
         "bulk_delete": "Fichiers supprimés",
         "folder_create": "Dossier créé",
         "folder_update": "Dossier modifié",
-        "folder_delete": "Dossier supprimé"
+        "folder_delete": "Dossier supprimé",
+        "login": "Connexion"
       },
       "reasons": {
         "wrong-password": "Mot de passe incorrect",
         "inactive": "Compte désactivé",
-        "wrong-code": "Code à deux facteurs incorrect"
+        "wrong-code": "Code à deux facteurs incorrect",
+        "password-locked": "Trop de mots de passe incorrects : connexion suspendue",
+        "code-locked": "Trop de codes à deux facteurs incorrects : connexion suspendue"
       },
       "entries": "{{count}} entrées",
       "orphans": "{{count}} fichiers orphelins",
@@ -1092,6 +1095,12 @@
           "invalidCode": "Le code est incorrect. Essayez le code actuel.",
           "generic": "Une erreur s'est produite. Veuillez réessayer."
         }
+      },
+      "emailOff": {
+        "title": "Ce site ne peut pas envoyer d’e-mails",
+        "desc": "Vous ne recevez aucun message lorsque votre mot de passe ou l’authentification à deux facteurs change, ni lorsque quelqu’un essaie trop de mots de passe incorrects. Un mot de passe oublié ne peut pas être réinitialisé depuis la page de connexion.",
+        "remedy": "La personne qui gère le site peut configurer un fournisseur d’e-mail.",
+        "link": "Comment configurer l’e-mail"
       }
     },
     "interface": {
@@ -1122,7 +1131,8 @@
       "rows20": "20 lignes",
       "rows50": "50 lignes",
       "rows100": "100 lignes",
-      "langChanged": "Langue changée en {{language}}"
+      "langChanged": "Langue changée en {{language}}",
+      "langSaveFailed": "Impossible d’enregistrer la langue de vos e-mails. Choisissez-la de nouveau."
     }
   },
   "content": {
@@ -1848,7 +1858,9 @@
       "error": "La vérification a échoué. Veuillez réessayer plus tard.",
       "connection": "Erreur de connexion. Vérifiez votre connexion internet.",
       "startOver": "Recommencer"
-    }
+    },
+    "resetUnavailable": "Mot de passe oublié ? Ce site ne peut pas envoyer d’e-mails : demandez à la personne qui le gère d’en définir un nouveau.",
+    "tooManyAttemptsWait": "Trop de tentatives de connexion. Patientez jusqu’à 15 minutes, puis réessayez."
   },
   "forgotPassword": {
     "title": "Mot de passe oublié",
@@ -1985,7 +1997,8 @@
         "webhookHttpsRequired": "Seules les URL HTTPS sont autorisées",
         "webhookPrivateHostBlocked": "Les hôtes privés, loopback et link-local ne sont pas autorisés"
       },
-      "removeTrigger": "Retirer le déclencheur"
+      "removeTrigger": "Retirer le déclencheur",
+      "emailOff": "« Envoyer un e-mail » n’est pas disponible, car ce site ne peut pas envoyer d’e-mails."
     },
     "triggers": {
       "create": "Entrée créée",

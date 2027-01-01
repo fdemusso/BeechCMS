@@ -40,7 +40,12 @@ export function safeReturnTo(raw: string | null): string {
   return raw
 }
 
-export function useLoginForm() {
+interface LoginFormOptions {
+  /** The site cannot email a reset link, so no message may send the user to one. */
+  readonly isPasswordResetOff?: boolean
+}
+
+export function useLoginForm({ isPasswordResetOff = false }: LoginFormOptions = {}) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { setToken } = useAuth()
@@ -131,7 +136,7 @@ export function useLoginForm() {
           setPasswordError(ERROR_MESSAGES.CREDENTIALS_INVALID)
         } else if (error.status === 429) {
           // Retrying cannot help: the account's attempt window reopens only with time or a password reset.
-          setPasswordError(t("login.tooManyAttempts"))
+          setPasswordError(t(isPasswordResetOff ? "login.tooManyAttemptsWait" : "login.tooManyAttempts"))
         } else {
           // Handle other errors (network, 500, etc.)
           setPasswordError('Login error. Please try again later.')

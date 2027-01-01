@@ -69,7 +69,6 @@ export async function requestPasswordReset(
   }
 
   const normalizedEmail = normalizeAccountKey(emailInput)
-  const emailLocale = resolveEmailLocale(payload.locale)
 
   // Always return 200 even when the user is not found to prevent user enumeration. A deactivated
   // account gets the same answer and no token: it cannot log in, so a reset would only plant a
@@ -98,7 +97,7 @@ export async function requestPasswordReset(
       await sendPasswordResetEmail({
         to: normalizedEmail,
         resetUrl: `${baseUrl}/admin/reset-password?token=${resetToken}`,
-        locale: emailLocale,
+        locale: resolveEmailLocale(registeredUser.language, payload.locale),
         isDev: env.ENV !== 'production',
         ...transport,
       })

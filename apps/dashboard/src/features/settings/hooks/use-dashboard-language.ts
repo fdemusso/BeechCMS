@@ -5,6 +5,8 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuth } from '@/lib/auth-context'
+import { useSaveAccountLanguage } from './use-account-language'
 
 /** Dashboard UI languages, each named in itself; `value` is the locale code of its file in `src/locales`. */
 export const DASHBOARD_LANGUAGES = [
@@ -20,13 +22,15 @@ export type DashboardLanguage = (typeof DASHBOARD_LANGUAGES)[number]['value']
 export interface DashboardLanguageControl {
   /** `i18n.resolvedLanguage`, else `i18n.language`. */
   readonly language: string
-  /** The Language tab's path: switches i18next, then shows the tab's confirmation toast. */
+  /** Switches i18next, confirms with a toast and, for a signed-in user, records the language for their emails. */
   readonly setLanguage: (language: DashboardLanguage) => void
 }
 
 /** The dashboard language and its setter, shared by the Language tab and the command palette. */
 export function useDashboardLanguage(): DashboardLanguageControl {
   const { t, i18n } = useTranslation()
+  const isSignedIn = useAuth().status === 'authenticated'
+  const { mutate: saveLanguage } = useSaveAccountLanguage()
 
   const setLanguage = useCallback(
     (lang: DashboardLanguage) => {
@@ -34,8 +38,10 @@ export function useDashboardLanguage(): DashboardLanguageControl {
       const { label } = DASHBOARD_LANGUAGES.find((candidate) => candidate.value === lang)!
       // `lng` words the toast in the language just chosen: `t` is still bound to the one being left.
       toast.success(t('settings.interface.langChanged', { lng: lang, language: label }))
+      if (!isSignedIn) return
+      saveLanguage(lang, { onError: () => toast.error(t('settings.interface.langSaveFailed', { lng: lang })) })
     },
-    [i18n, t],
+    [i18n, t, isSignedIn, saveLanguage],
   )
 
   return { language: i18n.resolvedLanguage ?? i18n.language, setLanguage }

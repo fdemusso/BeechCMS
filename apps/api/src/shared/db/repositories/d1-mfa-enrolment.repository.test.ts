@@ -211,16 +211,16 @@ describe('D1MfaEnrolmentRepository', () => {
   })
 
   describe('reserveAttempt', () => {
-    it('accepts exactly maxAttempts attempts inside one window and refuses the next', async () => {
+    it('accepts exactly maxAttempts attempts inside one window, then refuses and marks the first refusal', async () => {
       await activeEnrolment()
 
       const results = []
-      for (let attempt = 0; attempt <= ATTEMPT_LIMIT.maxAttempts; attempt++) {
+      for (let attempt = 0; attempt < ATTEMPT_LIMIT.maxAttempts + 3; attempt++) {
         results.push(await repository.reserveAttempt(USER_ID, NOW + attempt, ATTEMPT_LIMIT))
       }
 
-      expect(results).toEqual([true, true, true, false])
-      expect(await readAttempts()).toEqual({ attempt_count: 3, attempt_window_started_at: NOW })
+      expect(results).toEqual(['reserved', 'reserved', 'reserved', 'first-refusal', 'refused', 'refused'])
+      expect(await readAttempts()).toEqual({ attempt_count: 4, attempt_window_started_at: NOW })
     })
 
     it('restarts the window at count 1 once windowSeconds have elapsed', async () => {
@@ -232,7 +232,7 @@ describe('D1MfaEnrolmentRepository', () => {
 
       const reserved = await repository.reserveAttempt(USER_ID, windowEnd, ATTEMPT_LIMIT)
 
-      expect(reserved).toBe(true)
+      expect(reserved).toBe('reserved')
       expect(await readAttempts()).toEqual({ attempt_count: 1, attempt_window_started_at: windowEnd })
     })
 
@@ -242,12 +242,12 @@ describe('D1MfaEnrolmentRepository', () => {
       const pending = await repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)
       const absent = await repository.reserveAttempt(OTHER_USER_ID, NOW, ATTEMPT_LIMIT)
 
-      expect([pending, absent]).toEqual([false, false])
+      expect([pending, absent]).toEqual(['refused', 'refused'])
       expect(await readAttempts()).toEqual({ attempt_count: 0, attempt_window_started_at: null })
       expect(await readEnrolment(OTHER_USER_ID)).toBeNull()
     })
 
-    it('lets exactly maxAttempts of parallel reservations succeed', async () => {
+    it('lets exactly maxAttempts of parallel reservations succeed and marks one first refusal', async () => {
       await activeEnrolment()
 
       // Regression guard: the limit must be enforced inside the single UPDATE, not by a read before it.
@@ -255,8 +255,9 @@ describe('D1MfaEnrolmentRepository', () => {
         Array.from({ length: ATTEMPT_LIMIT.maxAttempts + 3 }, () => repository.reserveAttempt(USER_ID, NOW, ATTEMPT_LIMIT)),
       )
 
-      expect(results.filter(Boolean)).toHaveLength(ATTEMPT_LIMIT.maxAttempts)
-      expect((await readAttempts())?.attempt_count).toBe(ATTEMPT_LIMIT.maxAttempts)
+      expect(results.filter((result) => result === 'reserved')).toHaveLength(ATTEMPT_LIMIT.maxAttempts)
+      expect(results.filter((result) => result === 'first-refusal')).toHaveLength(1)
+      expect((await readAttempts())?.attempt_count).toBe(ATTEMPT_LIMIT.maxAttempts + 1)
     })
 
     it('is cleared by a successful consumeStep', async () => {

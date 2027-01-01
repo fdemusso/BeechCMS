@@ -18,6 +18,9 @@ export interface MfaEnrolmentRecord {
 
 export type MfaAttemptLimit = AttemptLimit
 
+/** `first-refusal` is returned to exactly one attempt per full window; every later one gets `refused`. */
+export type MfaAttemptReservation = 'reserved' | 'first-refusal' | 'refused'
+
 export interface IMfaEnrolmentRepository {
   findByUserId(userId: string): Promise<MfaEnrolmentRecord | null>
 
@@ -36,11 +39,11 @@ export interface IMfaEnrolmentRepository {
   activate(userId: string, expectedCiphertext: string, step: number, nowSeconds: number, keepSessionTokenHash: string | null): Promise<boolean>
 
   /**
-   * Counts one verification attempt against an ACTIVE enrolment and returns true, or returns false and
-   * changes nothing when the current window already holds `limit.maxAttempts` attempts or the enrolment
-   * is not active. A window that started `limit.windowSeconds` or more ago restarts at this attempt.
+   * Counts one verification attempt against an ACTIVE enrolment in one atomic write. The attempt is refused
+   * when the current window already holds `limit.maxAttempts` attempts or the enrolment is not active.
+   * A window that started `limit.windowSeconds` or more ago restarts at this attempt.
    */
-  reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<boolean>
+  reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<MfaAttemptReservation>
 
   /**
    * Records `step` for an ACTIVE enrolment only when it is strictly greater than the last used step.

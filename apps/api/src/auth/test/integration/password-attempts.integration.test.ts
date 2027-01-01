@@ -155,7 +155,7 @@ describe('auth slice — durable password attempt window (real D1)', () => {
       expect(statuses.filter((status) => status === 401)).toHaveLength(PASSWORD_ATTEMPT_LIMIT.maxAttempts)
       expect(statuses.filter((status) => status === 429)).toHaveLength(5)
       const row = await harness.db.prepare('SELECT attempt_count FROM password_attempts').first<{ attempt_count: number }>()
-      expect(row!.attempt_count).toBe(PASSWORD_ATTEMPT_LIMIT.maxAttempts + 1)
+      expect(row!.attempt_count).toBe(PASSWORD_ATTEMPT_LIMIT.maxAttempts + 2)
     }, SEQUENTIAL_BCRYPT_TIMEOUT_MS)
   })
 })

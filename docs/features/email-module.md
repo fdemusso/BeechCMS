@@ -6,7 +6,7 @@ type: explanation
 
 # Email
 
-BeechCMS sends four kinds of message: a password reset link, a notice that a password changed, an invitation, and whatever an automation's **Send email** action renders. To set up delivery, follow [Configure email](/build/configure-email).
+BeechCMS sends four kinds of message: a password reset link, a security notice, an invitation, and whatever an automation's **Send email** action renders. To set up delivery, follow [Configure email](/build/configure-email).
 
 ## Providers
 
@@ -25,13 +25,29 @@ Email is sent after the response. A password reset request takes the same path w
 
 The cost is that the user never sees a delivery error. An invitation is still created when no provider is configured, and the Dashboard gives you the link to pass on yourself. Failed messages are not retried.
 
+## Security notices
+
+The owner of an account gets an email when:
+
+- the password is changed, or reset from a link;
+- two-factor authentication is turned on or off;
+- sign-in is paused because of too many wrong passwords, or too many wrong two-factor codes.
+
+Each message says when it happened, in the timezone of the site, and the address and place the request came from. It never holds a password, a code or a link that signs someone in. Its only link opens the page that asks for a password reset.
+
+A pause sends one message, at the first attempt refused in the 15-minute window. Without that limit, whoever tries the passwords could also fill the inbox. An address without an account gets the same answer and no email, so the answer does not reveal who is registered.
+
+The notices have no on and off switch. They exist for the case in which someone else is using the account, and that person could turn them off.
+
 ## Links point at `APP_URL`
 
 Reset and invitation links are built as `APP_URL` followed by `/admin/...`. Set `APP_URL` to the origin of your Worker, without `/admin`. When it is unset, the Worker uses the origin of the request.
 
 ## Multilingual support
 
-The templates exist in English and Italian. The Dashboard sends the user's interface language, a regional tag such as `it-IT` is reduced to `it`, and any other language gets English. That includes Spanish, German and French, which the Dashboard itself supports.
+The templates exist in the languages of the Dashboard: English, Italian, Spanish, German and French. A regional tag such as `it-IT` is reduced to `it`.
+
+Security notices use the language stored with the account. The Dashboard stores it the first time the user signs in, and again each time they choose a language in **Settings** → **Language**. A notice can be triggered by a request that is not the owner's, so the language of that request comes second, then the default language of the site, then English. Reset and invitation emails use the language of the page they are requested from.
 
 Automation messages are not translated: they contain what you wrote in the template.
 

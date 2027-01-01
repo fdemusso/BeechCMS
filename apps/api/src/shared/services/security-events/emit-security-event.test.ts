@@ -58,8 +58,37 @@ describe('emitSecurityEvent', () => {
     })
   })
 
-  it('password_reset_with_mfa records update on user with op password-reset, mfa and sessionsRevoked', async () => {
-    const response = await emit({ type: 'password_reset_with_mfa', actor: ACTOR })
+  it.each([
+    ['password_locked', 'password-locked'],
+    ['mfa_locked', 'code-locked'],
+  ] as const)('%s records security_alert with reason %s and the flow as op', async (type, reason) => {
+    const response = await emit({ type, actor: ACTOR, flow: 'login' })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'security_alert',
+      entityType: 'auth',
+      entityId: ACTOR.id,
+      details: { ip: CLIENT_IP, reason, op: 'login' },
+    })
+  })
+
+  it('password_changed records update on user with op password and sessionsRevoked', async () => {
+    const response = await emit({ type: 'password_changed', actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({
+      action: 'update',
+      entityType: 'user',
+      entityId: ACTOR.id,
+      details: { op: 'password', sessionsRevoked: true, ip: CLIENT_IP },
+    })
+  })
+
+  it('password_reset with a second factor records update on user with op password-reset, mfa and sessionsRevoked', async () => {
+    const response = await emit({ type: 'password_reset', actor: ACTOR, withMfa: true })
 
     expect(response.status).toBe(200)
     expect(recorded).toHaveLength(1)

@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { LOGIN_PASSWORD_MAX_LENGTH } from '@beechcms/core'
 import { settingsApp } from './settings.handler'
@@ -110,7 +110,7 @@ function buildApp(mocks: any = {}) {
       hash: vi.fn().mockResolvedValue('new-hashed-pwd'),
     })
 
-    c.set('clock', mocks.clock ?? { nowSeconds: () => 1700000000 })
+    c.set('clock', mocks.clock ?? { now: () => 1700000000000, nowSeconds: () => 1700000000 })
     c.set('jwtPayload', mocks.jwtPayload ?? { sub: 'u1', sid: 'sess-1' })
     c.set('effectivePermissions', mocks.effectivePermissions ?? {
       global: new Set(['content:read']),
@@ -495,6 +495,14 @@ describe('Settings Handler', () => {
   })
 
   describe('PUT /password', () => {
+    // A successful change emails the owner: no test may reach a mail server.
+    beforeEach(() => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
     it('returns 400 if currentPassword or newPassword is missing', async () => {
       const app = buildApp()
       const res = await app.request('/password', {

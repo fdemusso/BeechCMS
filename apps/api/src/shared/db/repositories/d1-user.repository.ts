@@ -3,7 +3,8 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { AdminGuardedResult, PageRequest, IUserRepository, UserRecord, NewUserInput, AccountSummary, InitialRoleGrant } from '@beechcms/core'
+import { parseAccountLanguage } from '@beechcms/core'
+import type { AccountLanguage, AdminGuardedResult, PageRequest, IUserRepository, UserRecord, NewUserInput, AccountSummary, InitialRoleGrant } from '@beechcms/core'
 import { holdsGlobalManageUsers, otherAdminWithoutUser } from './global-admin-sql'
 
 type AccountRow = {
@@ -34,6 +35,7 @@ type UserRow = {
   password_hash: string
   avatar_url: string | null
   notification_prefs: string
+  language: string | null
   is_active: number
 }
 
@@ -46,6 +48,7 @@ function rowToRecord(row: UserRow): UserRecord {
     passwordHash: row.password_hash,
     avatarUrl: row.avatar_url,
     notificationPreferences: row.notification_prefs,
+    language: parseAccountLanguage(row.language),
     isActive: row.is_active === 1,
   }
 }
@@ -62,7 +65,7 @@ export class D1UserRepository implements IUserRepository {
 
   async findById(userId: string): Promise<UserRecord | null> {
     const row = await this.db
-      .prepare('SELECT id, email, name, surname, password_hash, avatar_url, notification_prefs, is_active FROM users WHERE id = ? LIMIT 1')
+      .prepare('SELECT id, email, name, surname, password_hash, avatar_url, notification_prefs, language, is_active FROM users WHERE id = ? LIMIT 1')
       .bind(userId)
       .first<UserRow>()
     return row ? rowToRecord(row) : null
@@ -70,7 +73,7 @@ export class D1UserRepository implements IUserRepository {
 
   async findByEmail(email: string): Promise<UserRecord | null> {
     const row = await this.db
-      .prepare('SELECT id, email, name, surname, password_hash, avatar_url, notification_prefs, is_active FROM users WHERE email = ? LIMIT 1')
+      .prepare('SELECT id, email, name, surname, password_hash, avatar_url, notification_prefs, language, is_active FROM users WHERE email = ? LIMIT 1')
       .bind(email)
       .first<UserRow>()
     return row ? rowToRecord(row) : null
@@ -154,6 +157,13 @@ export class D1UserRepository implements IUserRepository {
     await this.db
       .prepare('UPDATE users SET avatar_url = ? WHERE id = ?')
       .bind(avatarUrl, userId)
+      .run()
+  }
+
+  async updateLanguage(userId: string, language: AccountLanguage): Promise<void> {
+    await this.db
+      .prepare('UPDATE users SET language = ? WHERE id = ?')
+      .bind(language, userId)
       .run()
   }
 

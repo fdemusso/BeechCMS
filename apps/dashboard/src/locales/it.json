@@ -987,12 +987,15 @@
         "bulk_delete": "File eliminati",
         "folder_create": "Cartella creata",
         "folder_update": "Cartella modificata",
-        "folder_delete": "Cartella eliminata"
+        "folder_delete": "Cartella eliminata",
+        "login": "Accesso"
       },
       "reasons": {
         "wrong-password": "Password errata",
         "inactive": "Account disattivato",
-        "wrong-code": "Codice a due fattori errato"
+        "wrong-code": "Codice a due fattori errato",
+        "password-locked": "Troppe password errate: accesso sospeso",
+        "code-locked": "Troppi codici a due fattori errati: accesso sospeso"
       },
       "entries": "{{count}} voci",
       "orphans": "{{count}} file orfani",
@@ -1081,6 +1084,12 @@
           "invalidCode": "Il codice non è corretto. Prova con quello attuale.",
           "generic": "Qualcosa è andato storto. Riprova."
         }
+      },
+      "emailOff": {
+        "title": "Questo sito non può inviare email",
+        "desc": "Non ricevi alcun messaggio quando cambiano la password o l'autenticazione a due fattori, né quando qualcuno prova troppe password errate. Una password dimenticata non si può reimpostare dalla pagina di accesso.",
+        "remedy": "Chi gestisce il sito può configurare un servizio di invio email.",
+        "link": "Come configurare l'email"
       }
     },
     "interface": {
@@ -1111,7 +1120,8 @@
       "rows20": "20 righe",
       "rows50": "50 righe",
       "rows100": "100 righe",
-      "langChanged": "Lingua cambiata in {{language}}"
+      "langChanged": "Lingua cambiata in {{language}}",
+      "langSaveFailed": "Impossibile salvare la lingua delle tue email. Sceglila di nuovo."
     }
   },
   "content": {
@@ -1829,7 +1839,9 @@
       "error": "Verifica non riuscita. Riprova più tardi.",
       "connection": "Errore di connessione. Controlla la tua connessione a internet.",
       "startOver": "Ricomincia"
-    }
+    },
+    "resetUnavailable": "Password dimenticata? Questo sito non può inviare email: chiedi a chi lo gestisce di impostarne una nuova.",
+    "tooManyAttemptsWait": "Troppi tentativi di accesso. Attendi fino a 15 minuti, poi riprova."
   },
   "forgotPassword": {
     "title": "Password dimenticata",
@@ -1966,7 +1978,8 @@
         "webhookHttpsRequired": "Sono consentiti solo URL HTTPS",
         "webhookPrivateHostBlocked": "Gli host privati, di loopback e link-local non sono consentiti"
       },
-      "removeTrigger": "Rimuovi trigger"
+      "removeTrigger": "Rimuovi trigger",
+      "emailOff": "«Invia email» non è disponibile perché questo sito non può inviare email."
     },
     "triggers": {
       "create": "Creazione contenuto",

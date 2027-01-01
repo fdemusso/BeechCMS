@@ -987,12 +987,15 @@
         "bulk_delete": "Dateien gelöscht",
         "folder_create": "Ordner erstellt",
         "folder_update": "Ordner geändert",
-        "folder_delete": "Ordner gelöscht"
+        "folder_delete": "Ordner gelöscht",
+        "login": "Anmeldung"
       },
       "reasons": {
         "wrong-password": "Falsches Passwort",
         "inactive": "Konto deaktiviert",
-        "wrong-code": "Falscher Zwei-Faktor-Code"
+        "wrong-code": "Falscher Zwei-Faktor-Code",
+        "password-locked": "Zu viele falsche Passwörter: Anmeldung pausiert",
+        "code-locked": "Zu viele falsche Zwei-Faktor-Codes: Anmeldung pausiert"
       },
       "entries": "{{count}} Einträge",
       "orphans": "{{count}} verwaiste Dateien",
@@ -1081,6 +1084,12 @@
           "invalidCode": "Der Code ist falsch. Versuche den aktuellen.",
           "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
         }
+      },
+      "emailOff": {
+        "title": "Diese Website kann keine E-Mails senden",
+        "desc": "Sie erhalten keine Nachricht, wenn sich Ihr Passwort oder die Zwei-Faktor-Authentifizierung ändert oder wenn jemand zu viele falsche Passwörter eingibt. Ein vergessenes Passwort lässt sich nicht über die Anmeldeseite zurücksetzen.",
+        "remedy": "Wer die Website betreibt, kann einen E-Mail-Anbieter einrichten.",
+        "link": "So konfigurieren Sie E-Mail"
       }
     },
     "interface": {
@@ -1111,7 +1120,8 @@
       "rows20": "20 Zeilen",
       "rows50": "50 Zeilen",
       "rows100": "100 Zeilen",
-      "langChanged": "Sprache auf {{language}} umgestellt"
+      "langChanged": "Sprache auf {{language}} umgestellt",
+      "langSaveFailed": "Die Sprache Ihrer E-Mails konnte nicht gespeichert werden. Wählen Sie sie erneut aus."
     }
   },
   "content": {
@@ -1829,7 +1839,9 @@
       "error": "Die Prüfung ist fehlgeschlagen. Bitte versuche es später erneut.",
       "connection": "Verbindungsfehler. Bitte prüfe deine Internetverbindung.",
       "startOver": "Von vorn beginnen"
-    }
+    },
+    "resetUnavailable": "Passwort vergessen? Diese Website kann keine E-Mails senden. Bitten Sie die Person, die sie betreibt, ein neues festzulegen.",
+    "tooManyAttemptsWait": "Zu viele Anmeldeversuche. Warten Sie bis zu 15 Minuten und versuchen Sie es dann erneut."
   },
   "forgotPassword": {
     "title": "Passwort vergessen",
@@ -1966,7 +1978,8 @@
         "webhookHttpsRequired": "Nur HTTPS-URLs sind erlaubt",
         "webhookPrivateHostBlocked": "Private, Loopback- und Link-Local-Hosts sind nicht erlaubt"
       },
-      "removeTrigger": "Trigger entfernen"
+      "removeTrigger": "Trigger entfernen",
+      "emailOff": "„E-Mail senden“ ist nicht verfügbar, weil diese Website keine E-Mails senden kann."
     },
     "triggers": {
       "create": "Eintrag erstellt",
