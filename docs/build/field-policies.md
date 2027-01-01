@@ -83,7 +83,7 @@ The overrides have these limits:
 - `public: true` does not make an `internal`, `confidential` or `restricted` value readable by anonymous callers. It does let an anonymous or publishable-key create write an `internal` or `restricted` Branch.
 - `visibility` cannot reveal a `restricted` value. API responses omit it.
 - `filter: true` on a hidden or masked Branch lets a caller learn about the value from match counts.
-- The full-text index holds only `text` and `richtext` Branches whose `search` and `public` are both `true`.
+- The full-text index holds only `text` and `richtext` Branches whose `search` and `public` are both `true` and that are stored in plain text. `search: true` on an encrypted or hashed Branch has no effect.
 
 ## Know what public writes accept
 

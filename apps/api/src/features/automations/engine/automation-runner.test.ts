@@ -33,6 +33,7 @@ function makeDeps(overrides: Partial<AutomationRunnerDeps> = {}): AutomationRunn
     contentRepository: {} as ContentRepository,
     getSeed: vi.fn().mockReturnValue({ slug: 'posts', branches: [] } as unknown as Seed),
     idGenerator: { uuid: vi.fn().mockReturnValue('new-id') } as unknown as IIdGenerator,
+    siteSettings: { getAll: vi.fn() },
     env: {},
     ...overrides,
   }

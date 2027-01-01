@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
+import { planCreateSeed } from '../ddl/seed-ddl.js'
 import type { Seed, Branch, SelectLocale, FilterOperator } from '../types.js'
 import { buildSelectQuery, findUnappliedFilters } from './query.js'
 
@@ -638,5 +640,25 @@ describe('Query', () => {
 
       expect(findUnappliedFilters(mockSeed, filters)).toEqual([])
     })
+  })
+})
+
+const RELATED_POSTS: Seed = {
+  slug: 'posts', label: 'Posts', displayNameAlias: 'title',
+  branches: [
+    { id: 'br_title', alias: 'title', type: 'text', label: 'Title' },
+    { id: 'br_related', alias: 'related', type: 'relation', label: 'Related', targetSeed: 'posts', multiple: true },
+  ],
+}
+
+describe('buildSelectQuery — multi-relation sort', () => {
+  it('falls back to the default order, because the relation has no column', () => {
+    const db = new DatabaseSync(':memory:')
+    for (const statement of planCreateSeed(RELATED_POSTS)) db.exec(statement)
+
+    const { sql, bindings } = buildSelectQuery(RELATED_POSTS, { orderBy: { column: 'related', dir: 'ASC' } })
+
+    expect(() => db.prepare(sql).all(...(bindings as string[]))).not.toThrow()
+    expect(sql).toContain('ORDER BY content_posts.created_at DESC')
   })
 })

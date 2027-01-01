@@ -67,6 +67,22 @@ describe('public slice — honeypot names that are fields (real D1)', () => {
     expect(await storedMiddleNames()).toEqual(['King'])
   })
 
+  it('writes no activity log row for a honeypot submission that carries no time-trap token', async () => {
+    const response = await visitor.post(ADD_PATH, { data: { title: 'Ada' }, website_url: 'http://bot.example' })
+
+    expect(response.status).toBe(422)
+    expect((await response.json<{ type: string }>()).type).toContain('time-trap-missing')
+    const logged = await harness.db.prepare("SELECT COUNT(*) AS n FROM activity_logs WHERE entity_id = 'honeypot_trap'").first<{ n: number }>()
+    expect(logged?.n).toBe(0)
+  })
+
+  it('accepts null on an optional field', async () => {
+    const response = await visitor.post(ADD_PATH, { data: { title: 'Ada', middle_name: null }, _timeTrapToken: token })
+
+    expect(response.status).toBe(201)
+    expect(await storedMiddleNames()).toEqual([null])
+  })
+
   it('still answers 422 honeypot-triggered for a honeypot name the content type does not declare', async () => {
     const response = await visitor.post(ADD_PATH, { data: { title: 'Ada' }, website_url: 'http://bot.example', _timeTrapToken: token })
 

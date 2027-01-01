@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { SystemIdGenerator, isValidContentStatus, validateAndSanitizeSeedPayload } from '@beechcms/core'
 import {
   sanitizePublicPayload,
-  generateEntrySlug,
   slugify,
   parseLatestCount,
   parsePublicPagination,
@@ -128,11 +127,6 @@ describe('public sanitize adapter', () => {
 describe('public slug utils', () => {
   it('slugify normalizza in modo stabile', () => {
     expect(slugify('  Caffè & CMS 2026  ')).toBe('caffe-cms-2026')
-  })
-
-  it('generateEntrySlug usa fallback quando input non valido', () => {
-    const slug = generateEntrySlug({ title: '   ' })
-    expect(slug.length).toBeGreaterThan(0)
   })
 })
 

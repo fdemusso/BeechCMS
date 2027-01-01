@@ -30,8 +30,10 @@ export function textConstraintViolation(value: string, options: TextFieldOptions
   if (value === '') return null
   const { pattern, minLength } = options
   const maxLength = options.maxLength ?? (pattern === undefined ? undefined : PATTERN_DEFAULT_MAX_LENGTH)
-  if (minLength !== undefined && value.length < minLength) return `string(min:${minLength})`
-  if (maxLength !== undefined && value.length > maxLength) return `string(max:${maxLength})`
+  // Characters, not UTF-16 units: an emoji counts once, as it does for SQLite's `length()`.
+  const length = minLength === undefined && maxLength === undefined ? 0 : [...value].length
+  if (minLength !== undefined && length < minLength) return `string(min:${minLength})`
+  if (maxLength !== undefined && length > maxLength) return `string(max:${maxLength})`
   if (pattern !== undefined && !compileTextPattern(pattern).test(value)) return `string(pattern:${pattern})`
   return null
 }

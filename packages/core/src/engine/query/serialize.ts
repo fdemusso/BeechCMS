@@ -112,7 +112,12 @@ export function serializeForDb(branch: Branch, value: unknown): string | number 
         const d = new Date(value)
         if (Number.isNaN(d.getTime())) return null
         if (branch.format === 'date') {
-          const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+          // A calendar date keeps the day as written: converting an offset to UTC would move it.
+          const written = /^(\d{4})-(\d{2})-(\d{2})/.exec(value)
+          // `Date.UTC` reads a year below 100 as 19xx.
+          const midnight = written
+            ? new Date(0).setUTCFullYear(Number(written[1]), Number(written[2]) - 1, Number(written[3]))
+            : Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
           return Math.floor(midnight / 1000)
         }
         return Math.floor(d.getTime() / 1000)

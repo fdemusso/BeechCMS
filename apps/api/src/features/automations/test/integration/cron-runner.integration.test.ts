@@ -16,6 +16,7 @@ import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/
 import { createBeechApp } from '../../../../factory'
 import { D1AutomationRepository } from '../../../../shared/db/repositories/automations.repository.d1'
 import { D1ContentRepository } from '../../../../shared/db/repositories/content.repository.d1'
+import { D1SiteSettingsRepository } from '../../../../shared/db/repositories/site-settings.repository.d1'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { runCronAutomations } from '../../engine/cron-runner'
 
@@ -65,6 +66,7 @@ describe('runCronAutomations — integration (real D1)', () => {
         getSeed: (slug: string): Seed | null => (slug === ordersSeed.slug ? ordersSeed : null),
         env: {},
         idGenerator: SystemIdGenerator,
+        siteSettings: new D1SiteSettingsRepository(env.DB),
       },
       TICK,
     )

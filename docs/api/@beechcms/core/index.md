@@ -850,7 +850,6 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [generateDropUniqueIndex](functions/generateDropUniqueIndex.md)
 - [generateDuplicateSlugCount](functions/generateDuplicateSlugCount.md)
 - [generateEnableSoftDelete](functions/generateEnableSoftDelete.md)
-- [generateEntrySlug](functions/generateEntrySlug.md)
 - [generateFtsTable](functions/generateFtsTable.md)
 - [generateFtsTriggers](functions/generateFtsTriggers.md)
 - [generateIndexes](functions/generateIndexes.md)
