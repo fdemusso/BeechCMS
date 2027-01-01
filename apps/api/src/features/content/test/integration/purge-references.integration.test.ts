@@ -88,8 +88,6 @@ describe('content slice — purge of a referenced entry (real D1)', () => {
       env: { MEDIA_BUCKET: mediaBucket() },
       createApp: (authProviders) => createBeechApp({ seeds: [], authProviders }),
     })
-    // The harness clears tables in seed order and swallows the foreign key error, so referencing rows go first here.
-    for (const seed of [...SEEDS].reverse()) await harness.db.prepare(`DELETE FROM content_${seed.slug}`).run()
     admin = await harness.asUser('admin')
   })
 
