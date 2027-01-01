@@ -17,7 +17,7 @@ export type SecondFactorResult =
 
 /**
  * Verifies a second-factor code for `actor` under the MFA token-bucket limiters and the durable
- * per-account attempt window, and records a failed code as a security event.
+ * per-account attempt window, and records a failed code and a window that just filled up as security events.
  * Shared by the login and password-reset slices so both enforce identical semantics.
  */
 export async function verifySecondFactor(
@@ -45,6 +45,9 @@ export async function verifySecondFactor(
         return { outcome: 'invalid' }
       case 'not-active':
         return { outcome: 'invalid' }
+      case 'newly-locked':
+        emitSecurityEvent(context, { type: 'mfa_locked', actor, flow })
+        return { outcome: 'rate-limited', retryAfterSeconds: MFA_VERIFY_ATTEMPT_LIMIT.windowSeconds }
       case 'locked':
         // Upper bound: the window start is not exposed, and over-stating the wait is safe.
         return { outcome: 'rate-limited', retryAfterSeconds: MFA_VERIFY_ATTEMPT_LIMIT.windowSeconds }

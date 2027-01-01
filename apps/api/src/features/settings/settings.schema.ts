@@ -4,7 +4,7 @@
 
 import { z } from 'zod'
 import type { Context } from 'hono'
-import { LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidActivityRetentionDays, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
+import { ACCOUNT_LANGUAGES, LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidActivityRetentionDays, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 
 /** Upper bound on content locales: each localized value holds one validated value per locale. */
@@ -58,11 +58,16 @@ export const updateSettingsRequestSchema = z.object({
   securityActivityRetentionDays: z.number().refine(isValidActivityRetentionDays).optional(),
 })
 
-/** Body of `PUT /settings/profile`. At least one field must be present: the handler checks that. */
+/**
+ * Body of `PUT /settings/profile`. At least one profile field must be present: the handler checks that.
+ * The credentials are read only when the email changes and no confirmation window is open.
+ */
 export const updateProfileRequestSchema = z.object({
   email: z.string().trim().toLowerCase().refine(isValidAccountEmail).optional(),
   name: z.string().trim().max(MAX_NAME_LENGTH).optional(),
   surname: z.string().trim().max(MAX_NAME_LENGTH).optional(),
+  currentPassword: z.string().max(LOGIN_PASSWORD_MAX_LENGTH).optional(),
+  mfaCode: totpCodeSchema.optional(),
 })
 
 const requiredPassword = z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).min(1, PASSWORDS_REQUIRED_MESSAGE)
@@ -101,6 +106,9 @@ export function rejectInvalidBody(context: Context<AppEnv>, error: z.ZodError) {
 export const updateAvatarRequestSchema = z.object({
   avatarUrl: z.string().trim().nullable(),
 })
+
+/** Body of `PUT /settings/language`. */
+export const updateLanguageRequestSchema = z.object({ language: z.enum(ACCOUNT_LANGUAGES) })
 
 /** Body of `PUT /settings/notifications`. A preference left out is switched off. */
 export const updateNotificationPrefsRequestSchema = z.object({

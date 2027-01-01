@@ -155,7 +155,7 @@ The Public API limits per client IP, Seed and limiter. It sends `X-RateLimit-Lim
 
 ## Password attempt window
 
-An account has 10 password attempts per 15 minutes, counted in D1 under a SHA-256 hash of the normalized email address. Login and password confirmations (re-authentication, turning off two-factor authentication, changing the password) share the count. The next attempt answers `429` with `Retry-After`, even with the right password. A successful attempt or a completed password reset clears the count.
+An account has 10 password attempts per 15 minutes, counted in D1 under a SHA-256 hash of the normalized email address. Login and password confirmations (re-authentication, turning off two-factor authentication, changing the password or the email) share the count. The next attempt answers `429` with `Retry-After`, even with the right password. A successful attempt or a completed password reset clears the count.
 
 A cron run deletes elapsed rows.
 

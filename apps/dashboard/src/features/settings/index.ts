@@ -4,6 +4,7 @@
 
 export { SettingsDialog } from './components/settings-dialog'
 export { SettingsDialogHost } from './components/settings-dialog-host'
+export { AccountLanguageRecorder } from './components/account-language-recorder'
 export { SettingsRedirect } from './components/settings-redirect'
 export { getVisibleSettingsEntries, getVisibleSections, matchSettings, resolveSettingsTab, SETTINGS_GROUP_LABELS, SETTINGS_GROUP_ORDER } from './lib/settings-registry'
 export type { SettingsEntry } from './lib/settings-registry'

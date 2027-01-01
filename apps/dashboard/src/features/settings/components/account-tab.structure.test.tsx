@@ -26,6 +26,7 @@ vi.mock("../hooks/use-settings", () => ({
   useSessions: () => ({ data: sessions, isLoading: false }),
   useRevokeSession: () => ({ mutateAsync: vi.fn() }),
   useSettingsActivity: () => ({ data: activity, isLoading: false }),
+  useGeneralSettings: () => ({ data: { features: { email: true } } }),
   useMfaStatus: () => ({ data: "none", isLoading: false, refetch: vi.fn() }),
   useStartMfaEnrolment: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useConfirmMfaEnrolment: () => ({ mutateAsync: vi.fn(), isPending: false }),

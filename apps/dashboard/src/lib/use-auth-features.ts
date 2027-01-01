@@ -18,5 +18,9 @@ export function useAuthFeatures() {
     retry: false,
   })
 
-  return { passwordReset: data?.passwordReset ?? false }
+  return {
+    passwordReset: data?.passwordReset ?? false,
+    /** The server said it cannot send the reset email; false while unknown. */
+    isPasswordResetOff: data?.passwordReset === false,
+  }
 }

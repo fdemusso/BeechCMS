@@ -9,10 +9,11 @@ import userEvent from "@testing-library/user-event"
 const mocked = vi.hoisted(() => ({
   step: "password" as "password" | "code",
   handleCodeSubmit: vi.fn(),
+  features: { passwordReset: false, isPasswordResetOff: false },
 }))
 
 vi.mock("@/lib/use-auth-features", () => ({
-  useAuthFeatures: () => ({ passwordReset: false }),
+  useAuthFeatures: () => mocked.features,
 }))
 
 vi.mock("@/features/auth/components/login-form/use-login-form", async () => {
@@ -49,6 +50,17 @@ describe("LoginForm", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mocked.step = "password"
+    mocked.features = { passwordReset: false, isPasswordResetOff: false }
+  })
+
+  it("explains a missing reset link only once the server said it cannot send email", () => {
+    const { rerender } = render(<LoginForm />)
+    expect(screen.queryByText(/This site cannot send email/)).not.toBeInTheDocument()
+
+    mocked.features = { passwordReset: false, isPasswordResetOff: true }
+    rerender(<LoginForm />)
+
+    expect(screen.getByText(/This site cannot send email/)).toBeInTheDocument()
   })
 
   it("renderizza titolo, campi e bottone login abilitato", () => {

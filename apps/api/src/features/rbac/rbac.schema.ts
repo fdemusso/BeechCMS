@@ -54,7 +54,7 @@ export const createInvitationSchema = z.object({
   roleId: z.string().min(1),
   /** `'*'` or a seeds.slug; existence is checked against the live registry in the handler. */
   scope: z.string().trim().min(1),
-  /** Email language. Anything unknown falls back to 'en' via resolveEmailLocale. */
+  /** Email language. Left out or unknown, the inviting user's own language applies. */
   locale: z.string().trim().max(8).optional(),
 })
 

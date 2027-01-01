@@ -1,14 +1,19 @@
 ---
 title: Configure email
-description: Set up the emails for password reset, invitations and automations, locally and in production.
+description: Set up the emails for password reset, security notices, invitations and automations, locally and in production.
 type: how-to
 ---
 
 # Configure email
 
-BeechCMS sends email for password reset, for invitations and for the email action of automations. In production it sends through [Resend](https://resend.com/). On your machine it can hand the messages to Mailpit, which catches them.
+BeechCMS sends email for password reset, for [security notices](/features/email-module#security-notices), for invitations and for the email action of automations. In production it sends through [Resend](https://resend.com/). On your machine it can hand the messages to Mailpit, which catches them.
 
-Without a provider, the reset routes answer `503` and invitations are not emailed. You can still send an invitation by hand: in **Settings** → **Users & roles**, use **Copy invite link**.
+Without a provider, everyone can still sign in and change their password or two-factor authentication, but:
+
+- Nobody is told by email when a password or two-factor authentication changes, or when sign-in is paused after too many wrong attempts. The events stay in **Recent activity**.
+- The password reset routes answer `503`, and the sign-in page says why there is no reset link.
+- Invitations are not emailed. In **Settings** → **Users & roles**, use **Copy invite link** and send the link yourself.
+- **Send email** cannot be added to an automation.
 
 ## Test on your machine
 
@@ -50,7 +55,7 @@ Despite its name, `EMAIL_PROVIDER=smtp` does not speak SMTP: it calls the HTTP A
    }
    ```
 
-   Keep the other entries of `vars`. Without `EMAIL_FROM` the sender is `Beech CMS <onboarding@resend.dev>`.
+   Keep the other entries of `vars`. Without `EMAIL_FROM` the sender is `Beech CMS <onboarding@resend.dev>`, the test address of Resend. It delivers only to your own address, so the other users of the project receive nothing.
 
 4. Deploy:
 
@@ -64,6 +69,6 @@ Do not set `EMAIL_PROVIDER` in production.
 
 ## Check it
 
-Request a password reset for your own account. The page reports success whether or not the message left, and a reset link lasts 30 minutes. Invitation and reset emails are written in English or Italian.
+Request a password reset for your own account. The page reports success whether or not the message left, and a reset link lasts 30 minutes.
 
-If nothing arrives, look in the list of sent emails in Resend. The Worker does not log send failures of reset and invitation emails in production.
+If nothing arrives, look in the list of sent emails in Resend. The Worker logs a security notice that was not sent as `[security-notice] Failed to send`. It does not log send failures of reset and invitation emails in production.

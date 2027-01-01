@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { Hono } from 'hono'
 import { LOGIN_PASSWORD_MAX_LENGTH } from '@beechcms/core'
 import { settingsApp } from './settings.handler'
@@ -110,7 +110,7 @@ function buildApp(mocks: any = {}) {
       hash: vi.fn().mockResolvedValue('new-hashed-pwd'),
     })
 
-    c.set('clock', mocks.clock ?? { nowSeconds: () => 1700000000 })
+    c.set('clock', mocks.clock ?? { now: () => 1700000000000, nowSeconds: () => 1700000000 })
     c.set('jwtPayload', mocks.jwtPayload ?? { sub: 'u1', sid: 'sess-1' })
     c.set('effectivePermissions', mocks.effectivePermissions ?? {
       global: new Set(['content:read']),
@@ -435,7 +435,11 @@ describe('Settings Handler', () => {
     it('updates user profile successfully', async () => {
       const updateProfileSpy = vi.fn().mockResolvedValue(undefined)
       const app = buildApp({
+        sessionRepository: {
+          findActiveById: vi.fn().mockResolvedValue({ id: 'sess-1', tokenHash: 'hash-sess-1', confirmedUntil: 1700000100 }),
+        },
         userRepository: {
+          findById: vi.fn().mockResolvedValue({ id: 'u1', email: 'test@beechcms.com', passwordHash: 'hashed-pwd' }),
           emailBelongsToAnotherUser: vi.fn().mockResolvedValue(false),
           updateProfile: updateProfileSpy,
         },
@@ -454,7 +458,51 @@ describe('Settings Handler', () => {
     })
   })
 
+  describe('PUT /profile with a new email', () => {
+    it('answers 404 when the account no longer exists and updates nothing', async () => {
+      const updateProfileSpy = vi.fn().mockResolvedValue(undefined)
+      const app = buildApp({
+        userRepository: {
+          findById: vi.fn().mockResolvedValue(null),
+          emailBelongsToAnotherUser: vi.fn().mockResolvedValue(false),
+          updateProfile: updateProfileSpy,
+        },
+      })
+
+      const res = await app.request('/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'new@beechcms.com', currentPassword: 'pwd' }),
+      })
+
+      expect(res.status).toBe(404)
+      expect(updateProfileSpy).not.toHaveBeenCalled()
+    })
+
+    it('an oversized currentPassword is refused at validation and never verified', async () => {
+      const verify = vi.fn().mockResolvedValue(true)
+      const app = buildApp({ hashProvider: { verify, hash: vi.fn() } })
+
+      const res = await app.request('/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'new@beechcms.com', currentPassword: 'x'.repeat(LOGIN_PASSWORD_MAX_LENGTH + 1) }),
+      })
+
+      expect(res.status).toBe(400)
+      expect(verify).not.toHaveBeenCalled()
+    })
+  })
+
   describe('PUT /password', () => {
+    // A successful change emails the owner: no test may reach a mail server.
+    beforeEach(() => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
     it('returns 400 if currentPassword or newPassword is missing', async () => {
       const app = buildApp()
       const res = await app.request('/password', {

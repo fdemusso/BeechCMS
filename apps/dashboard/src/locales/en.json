@@ -823,6 +823,7 @@
       },
       "passwordMismatch": "New passwords do not match",
       "passwordSame": "The new password must be different from the current one.",
+      "emailConfirmDesc": "Enter your password to change the email you sign in with.",
       "mfaDialogTitle": "Two-factor authentication",
       "mfaDialogDesc": "Enter the current code from your authenticator app to change your password.",
       "avatar": {
@@ -1000,12 +1001,15 @@
         "bulk_delete": "Files deleted",
         "folder_create": "Folder created",
         "folder_update": "Folder changed",
-        "folder_delete": "Folder deleted"
+        "folder_delete": "Folder deleted",
+        "login": "Sign-in"
       },
       "reasons": {
         "wrong-password": "Wrong password",
         "inactive": "Account disabled",
-        "wrong-code": "Wrong two-factor code"
+        "wrong-code": "Wrong two-factor code",
+        "password-locked": "Too many wrong passwords: sign-in paused",
+        "code-locked": "Too many wrong two-factor codes: sign-in paused"
       },
       "entries": "{{count}} entries",
       "orphans": "{{count}} orphan files",
@@ -1094,6 +1098,12 @@
           "invalidCode": "That code is wrong. Try the current one.",
           "generic": "Something went wrong. Please try again."
         }
+      },
+      "emailOff": {
+        "title": "This site cannot send email",
+        "desc": "You get no message when your password or two-factor authentication changes, or when someone tries too many wrong passwords. A forgotten password cannot be reset from the sign-in page.",
+        "remedy": "Whoever runs the site can set up an email provider.",
+        "link": "How to configure email"
       }
     },
     "interface": {
@@ -1124,7 +1134,8 @@
       "rows20": "20 rows",
       "rows50": "50 rows",
       "rows100": "100 rows",
-      "langChanged": "Language changed to {{language}}"
+      "langChanged": "Language changed to {{language}}",
+      "langSaveFailed": "Could not save the language for your emails. Choose it again."
     }
   },
   "content": {
@@ -1842,7 +1853,9 @@
       "error": "Verification failed. Please try again later.",
       "connection": "Connection error. Please check your internet connection.",
       "startOver": "Start over"
-    }
+    },
+    "resetUnavailable": "Forgot your password? This site cannot send email, so ask whoever runs it to set a new one.",
+    "tooManyAttemptsWait": "Too many sign-in attempts. Wait up to 15 minutes, then try again."
   },
   "forgotPassword": {
     "title": "Forgot password",
@@ -1979,7 +1992,8 @@
         "webhookHttpsRequired": "Only HTTPS URLs are allowed",
         "webhookPrivateHostBlocked": "Private, loopback, and link-local hosts are not allowed"
       },
-      "removeTrigger": "Remove trigger"
+      "removeTrigger": "Remove trigger",
+      "emailOff": "“Send email” is off because this site cannot send email."
     },
     "triggers": {
       "create": "Entry created",

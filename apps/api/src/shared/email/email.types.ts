@@ -2,6 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { parseAccountLanguage, type AccountLanguage } from '@beechcms/core'
+import type { SecurityNotice } from './templates/security-notice'
+
 /**
  * Shared types for the Beech CMS email module.
  *
@@ -12,30 +15,21 @@
 // ── Locale ────────────────────────────────────────────────────────────────────
 
 /**
- * Supported languages for the email template system.
- *
- * To add a new language:
- *  1. Add the ISO code here (e.g., `'fr'`).
- *  2. Add the corresponding translation in the `COPY` object of every
- *     file in `templates/`. TypeScript will flag missing keys.
+ * Languages of the email templates: the ones a user can choose for the Dashboard. A language added to
+ * `ACCOUNT_LANGUAGES` fails the build until every `COPY` object in `templates/` has it.
  */
-export const SUPPORTED_EMAIL_LOCALES = ['en', 'it'] as const
-export type EmailLocale = (typeof SUPPORTED_EMAIL_LOCALES)[number]
+export type EmailLocale = AccountLanguage
 
 /**
- * Resolves an unverified locale string (e.g., from a request body)
- * to a supported `EmailLocale` value. A regional or oddly cased tag
- * (`it-IT`, `de_AT`, `FR`) is reduced to its base language first, and any
- * language without a template (today `es`, `de`, `fr`) or any non-string
- * safely falls back to `'en'`.
- *
- * @param raw - Raw value from the client (can be anything).
- * @returns A valid `EmailLocale`, always.
+ * The language of an email, from the candidates in order of preference (the account's own language, the one of
+ * the request, the site's default). The first one with a template wins; English when none has.
  */
-export function resolveEmailLocale(raw: unknown): EmailLocale {
-  if (typeof raw !== 'string') return 'en'
-  const base = raw.trim().toLowerCase().split(/[-_]/)[0]
-  return (SUPPORTED_EMAIL_LOCALES as readonly string[]).includes(base) ? (base as EmailLocale) : 'en'
+export function resolveEmailLocale(...candidates: unknown[]): EmailLocale {
+  for (const candidate of candidates) {
+    const language = parseAccountLanguage(candidate)
+    if (language) return language
+  }
+  return 'en'
 }
 
 // ── Service function parameters ───────────────────────────────────────────────
@@ -81,8 +75,9 @@ export interface PasswordResetEmailParams extends BaseEmailParams {
   smtpBaseUrl?: string
 }
 
-/** Parameters for the "password changed" notification. No additional fields. */
-export interface PasswordChangedEmailParams extends BaseEmailParams {
+/** Parameters for the security notices — adds what happened, when and from where. */
+export interface SecurityNoticeEmailParams extends BaseEmailParams {
+  notice: SecurityNotice
   provider?: 'smtp' | 'resend'
   smtpBaseUrl?: string
 }
@@ -93,8 +88,8 @@ export interface InvitationEmailParams extends BaseEmailParams {
   inviteUrl: string
   /** `roles.name` of the pre-assigned role. */
   roleName: string
-  /** Seed slug, or the localized label for the global scope. */
-  scopeLabel: string
+  /** Seed slug, or `'*'` for all content. */
+  scope: string
   provider?: 'smtp' | 'resend'
   smtpBaseUrl?: string
 }

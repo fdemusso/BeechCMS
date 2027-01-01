@@ -5,13 +5,13 @@
 import { ResendEmailProvider } from './providers/resend'
 import { SmtpEmailProvider } from './providers/smtp'
 import { buildPasswordResetEmail } from './templates/password-reset'
-import { buildPasswordChangedEmail } from './templates/password-changed'
+import { buildSecurityNoticeEmail } from './templates/security-notice'
 import { buildAutomationEmail } from './templates/automation-mail'
 import { buildInvitationEmail } from './templates/invitation'
 import type { EmailProvider } from '@beechcms/core'
 import type {
   PasswordResetEmailParams,
-  PasswordChangedEmailParams,
+  SecurityNoticeEmailParams,
   AutomationMailParams,
   InvitationEmailParams,
 } from './email.types'
@@ -54,8 +54,8 @@ export async function sendPasswordResetEmail(
   })
 }
 
-export async function sendPasswordChangedEmail(
-  params: PasswordChangedEmailParams,
+export async function sendSecurityNoticeEmail(
+  params: SecurityNoticeEmailParams,
 ): Promise<void> {
   const provider = createProvider({
     provider: params.provider,
@@ -63,7 +63,7 @@ export async function sendPasswordChangedEmail(
     smtpBaseUrl: params.smtpBaseUrl,
     isDev: params.isDev ?? false,
   })
-  const { subject, html } = buildPasswordChangedEmail(params.locale)
+  const { subject, html } = buildSecurityNoticeEmail(params.notice, params.locale)
   await provider.send({
     from: params.from ?? DEFAULT_FROM,
     to: [params.to],
@@ -82,7 +82,7 @@ export async function sendInvitationEmail(params: InvitationEmailParams): Promis
   const { subject, html } = buildInvitationEmail(
     params.inviteUrl,
     params.roleName,
-    params.scopeLabel,
+    params.scope,
     params.locale,
   )
   await provider.send({

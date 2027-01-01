@@ -284,7 +284,7 @@ describe('authApp', () => {
     })
 
     it('answers 429 with the window Retry-After when the password attempt window is full, before any user lookup', async () => {
-      passwordAttemptGuard.reserve.mockResolvedValue({ allowed: false, retryAfterSeconds: 480 })
+      passwordAttemptGuard.reserve.mockResolvedValue({ allowed: false, retryAfterSeconds: 480, isFirstRefusal: false })
 
       const response = await login(buildApp(), { email: user.email, password: 'password123' })
 

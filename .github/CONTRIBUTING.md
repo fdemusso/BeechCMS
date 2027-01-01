@@ -302,7 +302,7 @@ The languages of your *content* (entry fields marked `localized`) are a project 
 
 ### Email languages
 
-`resolveEmailLocale()` in `apps/api/src/shared/email/email.types.ts` reduces a regional tag (`it-IT`, `de_AT`) to its base language and falls back to `en` for a language without a template. Adding a dashboard language does **not** add emails in it. To add one, follow *Adding Languages* in [`docs/features/email-module.md`](../docs/features/email-module.md), including the glossary rules.
+`resolveEmailLocale()` in `apps/api/src/shared/email/email.types.ts` reduces a regional tag (`it-IT`, `de_AT`) to its base language and falls back to `en` when no candidate is supported. Emails exist in the languages of `ACCOUNT_LANGUAGES` (`packages/core/src/auth/account-language.ts`), which match the dashboard's. To add one, add it there: the type check then names every template in `apps/api/src/shared/email/templates` that misses it. Follow `apps/dashboard/src/locales/glossary.json` for the terms.
 
 ---
 

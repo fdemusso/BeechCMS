@@ -11,27 +11,25 @@
  *
  * ─── FUNZIONI ESPORTATE ───────────────────────────────────────────────────────
  *   sendPasswordResetEmail    — invia l'email con il link di reset
- *   sendPasswordChangedEmail  — invia la notifica "password modificata"
+ *   sendSecurityNoticeEmail   — avvisa il titolare di un evento di sicurezza sul suo account
  *
  * ─── TIPI E UTILITY ESPORTATI ────────────────────────────────────────────────
- *   EmailLocale               — 'en' | 'it'  (aggiungere lingue in email.types.ts)
+ *   EmailLocale               — le lingue del dashboard (ACCOUNT_LANGUAGES in @beechcms/core)
  *   resolveMailTransport      — provider, chiave e mittente dall'ambiente, o null se l'email non è configurata
- *   resolveEmailLocale        — resolver sicuro per locale da input non verificato
+ *   resolveEmailLocale        — prima lingua disponibile tra i candidati, altrimenti inglese
  *   PasswordResetEmailParams  — shape dei parametri per sendPasswordResetEmail
- *   PasswordChangedEmailParams — shape dei parametri per sendPasswordChangedEmail
+ *   SecurityNoticeEmailParams — shape dei parametri per sendSecurityNoticeEmail
  */
 
-export { sendPasswordResetEmail, sendPasswordChangedEmail, sendAutomationMail, sendInvitationEmail } from './email.service'
+export { sendPasswordResetEmail, sendSecurityNoticeEmail, sendAutomationMail, sendInvitationEmail } from './email.service'
 export { resolveMailTransport } from './mail-transport'
 export { escapeHtml } from './templates/shell'
-export {
-  resolveEmailLocale,
-  SUPPORTED_EMAIL_LOCALES,
-} from './email.types'
+export { resolveEmailLocale } from './email.types'
+export type { SecurityNotice, SecurityNoticeKind } from './templates/security-notice'
 export type {
   EmailLocale,
   PasswordResetEmailParams,
-  PasswordChangedEmailParams,
+  SecurityNoticeEmailParams,
   AutomationMailParams,
   InvitationEmailParams,
 } from './email.types'

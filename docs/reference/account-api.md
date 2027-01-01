@@ -80,13 +80,14 @@ Changing the company name without `siteTitle` also sets the site title. Removing
   "surname": "Lovelace",
   "avatarUrl": "https://gravatar.com/avatar/<sha256>?d=404",
   "hasCustomAvatar": false,
+  "language": "en",
   "notificationPrefs": { "contentCreate": true, "contentUpdate": true, "contentDelete": true, "mediaUpload": false },
   "permissions": { "global": [], "byScope": { "posts": ["content:read"] } },
   "manageableScopes": []
 }
 ```
 
-`permissions` is the account's effective [permissions](/manage/roles-permissions). `manageableScopes` lists the scopes where the account can assign roles. Without a custom avatar, `avatarUrl` is a Gravatar address that answers `404` when the email has no Gravatar.
+`permissions` is the account's effective [permissions](/manage/roles-permissions). `manageableScopes` lists the scopes where the account can assign roles. Without a custom avatar, `avatarUrl` is a Gravatar address that answers `404` when the email has no Gravatar. `language` is `null` until one is set.
 
 ### Update the profile
 
@@ -98,18 +99,35 @@ Changing the company name without `siteTitle` also sets the site title. Removing
 
 All keys are optional. Names have at most 100 characters.
 
+A new `email` needs a Dashboard session. Outside the [confirmation window](/reference/auth-endpoints#account-security-api-settings), also send `currentPassword`, and `mfaCode` if two-factor authentication is active:
+
+```json
+{ "email": "ada@example.com", "currentPassword": "a-long-password" }
+```
+
 | Status | Body | When |
 | --- | --- | --- |
 | `200` | `{ "success": true }` | Saved |
 | `400` | `error: "No fields to update"` | Empty body |
 | `400` | `type: "bad-request"` | Invalid email or name too long |
+| `403` | `type: "reauth-required"` | New email without `currentPassword` and without an open window |
+| `403` | `type: "invalid-credentials"` or `"mfa-code-required"` | Wrong password or code, or missing code |
+| `403` | `type: "session-required"` | New email, and the token carries no session |
 | `409` | `type: "conflict"` | The email is in use |
+| `429` | `type: "rate-limited"` | Too many attempts |
+| `503` | `type: "mfa-unavailable"` | The two-factor secret cannot be read |
 
 ### Set the avatar
 
 `PUT /api/settings/avatar`
 
 Body `{ "avatarUrl": "..." }`, or `null` to remove it. Response `200`: `{ "success": true }`.
+
+### Set the language
+
+`PUT /api/settings/language`
+
+Body `{ "language": "it" }`: `en`, `it`, `es`, `de` or `fr`. It is the language of the [security notices](/features/email-module#security-notices) sent to the account. Response `200`: `{ "language": "it" }`. Any other value answers `400`.
 
 ## Password
 
@@ -121,7 +139,7 @@ Needs a Dashboard session. After [`POST /api/settings/reauth`](/reference/auth-e
 { "currentPassword": "old-password", "newPassword": "new-password" }
 ```
 
-The new password has 8 to 128 characters and at most 72 bytes in UTF-8. The change signs out every other session. Response `200`: `{ "success": true }`.
+The new password has 8 to 128 characters and at most 72 bytes in UTF-8. The change signs out every other session and emails a security notice. Response `200`: `{ "success": true }`.
 
 | Status | Body | When |
 | --- | --- | --- |

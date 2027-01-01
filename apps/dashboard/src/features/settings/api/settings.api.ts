@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import type { AccountLanguage } from '@beechcms/core'
 import { rpc } from '@/lib/rpc'
 import { uploadFile } from '@/lib/upload'
 import type {
@@ -15,6 +16,7 @@ import type {
   MfaStatus,
   MfaEnrolment,
   StrongReauthPayload,
+  UpdateProfilePayload,
 } from '../types/settings.types'
 
 export const settingsApi = {
@@ -23,7 +25,7 @@ export const settingsApi = {
     return response.json()
   },
 
-  updateProfile: async (payload: { name?: string; surname?: string; email?: string }): Promise<void> => {
+  updateProfile: async (payload: UpdateProfilePayload): Promise<void> => {
     await rpc.api.settings.profile.$put({ json: payload })
   },
 
@@ -33,6 +35,10 @@ export const settingsApi = {
 
   updateAvatar: async (avatarUrl: string | null): Promise<void> => {
     await rpc.api.settings.avatar.$put({ json: { avatarUrl } })
+  },
+
+  updateLanguage: async (language: AccountLanguage): Promise<void> => {
+    await rpc.api.settings.language.$put({ json: { language } })
   },
 
   uploadAvatar: async (file: File): Promise<string> => {

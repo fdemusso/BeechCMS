@@ -15,7 +15,7 @@ export interface MfaEnrolmentStart {
 }
 
 export type MfaConfirmResult = 'activated' | 'invalid-code' | 'no-pending'
-export type MfaVerifyResult = 'ok' | 'invalid' | 'not-active' | 'locked'
+export type MfaVerifyResult = 'ok' | 'invalid' | 'not-active' | 'newly-locked' | 'locked'
 
 /** Cross-isolate bound on second-factor guesses per account (brief §4 known risk). */
 export const MFA_VERIFY_ATTEMPT_LIMIT: MfaAttemptLimit = { maxAttempts: 5, windowSeconds: 900 }
@@ -45,7 +45,8 @@ export interface IMfaService {
   confirmEnrolment(userId: string, code: string, keepSessionTokenHash: string | null): Promise<MfaConfirmResult>
   /**
    * Accepts each code at most once; never reveals why a code was invalid.
-   * `'locked'` when the account's attempt window is full; the caller answers 429.
+   * `'newly-locked'` and `'locked'` when the account's attempt window is full; the caller answers 429 to both.
+   * Only the first refusal of a window is `'newly-locked'`.
    */
   verifyCode(userId: string, code: string): Promise<MfaVerifyResult>
   /** The caller enforces fresh strong re-auth. Needs no encryption key. */
@@ -102,8 +103,8 @@ export class MfaService implements IMfaService {
     if (!record || record.status !== 'active') return 'not-active'
 
     const now = this.clock.nowSeconds()
-    const reserved = await this.repository.reserveAttempt(userId, now, MFA_VERIFY_ATTEMPT_LIMIT)
-    if (!reserved) return 'locked'
+    const reservation = await this.repository.reserveAttempt(userId, now, MFA_VERIFY_ATTEMPT_LIMIT)
+    if (reservation !== 'reserved') return reservation === 'first-refusal' ? 'newly-locked' : 'locked'
 
     const secret = await this.cipher.decrypt(record.secretCiphertext, userId)
     const step = await this.totp.verify(secret, code, now)

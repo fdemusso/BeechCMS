@@ -9,7 +9,7 @@ import {
   MfaNotConfiguredError,
   UnconfiguredMfaSecretCipher,
 } from './mfa-secret-cipher.js'
-import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaEnrolmentRecord } from './mfa-enrolment.repository.js'
+import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaAttemptReservation, MfaEnrolmentRecord } from './mfa-enrolment.repository.js'
 import { MFA_VERIFY_ATTEMPT_LIMIT, MfaService } from './mfa.service.js'
 import { generateTotpCode, totpStepAt, WebCryptoTotpProvider } from './totp.js'
 
@@ -40,7 +40,7 @@ describe('MfaService', () => {
   let activateCalls: Array<{ userId: string; keepSessionTokenHash: string | null }>
   let removeCalls: Array<{ userId: string; keepSessionTokenHash: string | null }>
   let reserveAttemptCalls: Array<{ userId: string; nowSeconds: number; limit: MfaAttemptLimit }>
-  let attemptsAllowed: boolean
+  let attemptReservation: MfaAttemptReservation
   let service: MfaService
 
   function createFakeRepository(): IMfaEnrolmentRepository {
@@ -71,7 +71,7 @@ describe('MfaService', () => {
       },
       reserveAttempt: async (userId, nowSeconds, limit) => {
         reserveAttemptCalls.push({ userId, nowSeconds, limit })
-        return attemptsAllowed
+        return attemptReservation
       },
       consumeStep: async (userId, step) => {
         const existing = records.get(userId)
@@ -117,7 +117,7 @@ describe('MfaService', () => {
     activateCalls = []
     removeCalls = []
     reserveAttemptCalls = []
-    attemptsAllowed = true
+    attemptReservation = 'reserved'
     service = createService([FIRST_SECRET, SECOND_SECRET])
   })
 
@@ -206,14 +206,17 @@ describe('MfaService', () => {
     expect(result).toBe('not-active')
   })
 
-  it('returns locked when the attempt window refuses, even for a correct code', async () => {
+  it.each([
+    ['first-refusal', 'newly-locked'],
+    ['refused', 'locked'],
+  ] as const)('a %s of the attempt window returns %s, even for a correct code', async (reservation, expected) => {
     await activateEnrolment()
     advanceOneStep()
-    attemptsAllowed = false
+    attemptReservation = reservation
 
     const result = await service.verifyCode(USER_ID, await codeForStep(FIRST_SECRET))
 
-    expect(result).toBe('locked')
+    expect(result).toBe(expected)
     expect(records.get(USER_ID)?.lastUsedStep).toBe(totpStepAt(START_SECONDS))
   })
 

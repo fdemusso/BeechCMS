@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaEnrolmentRecord, MfaEnrolmentStatus } from '@beechcms/core'
+import type { IMfaEnrolmentRepository, MfaAttemptLimit, MfaAttemptReservation, MfaEnrolmentRecord, MfaEnrolmentStatus } from '@beechcms/core'
 
 type MfaEnrolmentRow = {
   user_id: string
@@ -88,10 +88,11 @@ export class D1MfaEnrolmentRepository implements IMfaEnrolmentRepository {
     return changesOf(activation) === 1
   }
 
-  async reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<boolean> {
+  async reserveAttempt(userId: string, nowSeconds: number, limit: MfaAttemptLimit): Promise<MfaAttemptReservation> {
     const windowExpiredAtOrBefore = nowSeconds - limit.windowSeconds
-    // One statement: the limit check and the increment cannot interleave with a parallel request.
-    const result = await this.db
+    // One statement: the limit check and the increment cannot interleave with a parallel request. The count moves
+    // past the limit once, for the first refusal; afterwards no row matches until the window restarts.
+    const row = await this.db
       .prepare(
         `UPDATE user_mfa SET
            attempt_count = CASE
@@ -101,11 +102,13 @@ export class D1MfaEnrolmentRepository implements IMfaEnrolmentRepository {
              WHEN attempt_window_started_at IS NULL OR attempt_window_started_at <= ? THEN ?
              ELSE attempt_window_started_at END
          WHERE user_id = ? AND status = 'active'
-           AND (attempt_window_started_at IS NULL OR attempt_window_started_at <= ? OR attempt_count < ?)`
+           AND (attempt_window_started_at IS NULL OR attempt_window_started_at <= ? OR attempt_count <= ?)
+         RETURNING attempt_count`
       )
       .bind(windowExpiredAtOrBefore, windowExpiredAtOrBefore, nowSeconds, userId, windowExpiredAtOrBefore, limit.maxAttempts)
-      .run()
-    return changesOf(result) === 1
+      .first<{ attempt_count: number }>()
+    if (!row) return 'refused'
+    return row.attempt_count <= limit.maxAttempts ? 'reserved' : 'first-refusal'
   }
 
   async consumeStep(userId: string, step: number): Promise<boolean> {

@@ -30,6 +30,8 @@ After your password, enter the code and click **Verify**.
 - If the code is refused, try again or click **Start over**.
 - After too many attempts, wait and sign in again from the password.
 
+If your site can send email, you get a message when two-factor authentication is turned on or off, and when too many wrong codes pause your sign-in.
+
 To [reset a forgotten password](/manage/content-editor#sign-in), you also need a current code.
 
 ## Turn it off
@@ -52,7 +54,7 @@ For a local database, use `--local` instead of `--remote`. The person then signs
 
 ### Attempt limits and the lockout trade-off
 
-Five code checks are allowed per account in 15 minutes. Someone who knows the password can use them up and block the real user. Repeated **Wrong two-factor code** entries in **Recent activity** from an unknown source mean the password is known. Clear the block, keeping two-factor authentication on:
+Five code checks are allowed per account in 15 minutes. Someone who knows the password can use them up and block the real user. **Too many wrong two-factor codes: sign-in paused**, or repeated **Wrong two-factor code** entries, in **Recent activity** from an unknown source mean the password is known. Clear the block, keeping two-factor authentication on:
 
 ```bash
 npx wrangler d1 execute DB --remote --command "UPDATE user_mfa SET attempt_count = 0, attempt_window_started_at = NULL WHERE user_id = (SELECT id FROM users WHERE lower(email) = lower('user@example.com'));"

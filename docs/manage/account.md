@@ -13,13 +13,15 @@ Click **Settings** at the bottom of the sidebar. The search box at the top of th
 In **My account**, under **Profile**:
 
 - Click the picture to upload a photo. The trash button on it removes a photo you uploaded.
-- Edit **Name**, **Last name** or **Email**, then click **Save changes**. You sign in with this email.
+- Edit **Name**, **Last name** or **Email**, then click **Save changes**. You sign in with this email, so changing it asks for your password, and for a code with two-factor authentication on.
 
 <Shot name="account-profile" alt="The My account page with the profile fields" />
 
 ## Change your password
 
-Under **Password**, enter your **Current password**, then the new one in **New password** and **Confirm password**, and click **Update password**. With two-factor authentication on, you are also asked for a code.
+Under **Password**, enter your **Current password**, then the new one in **New password** and **Confirm password**, and click **Update password**. With two-factor authentication on, you are also asked for a code. Your other sessions are signed out.
+
+If your site can send email, you get a message each time your password or two-factor authentication changes, and when sign-in is paused after too many wrong attempts. If you did not make the change, use the link in the message to reset your password, and tell your administrator.
 
 To turn two-factor authentication on or off, see [Two-factor authentication](/manage/two-factor-authentication).
 
@@ -41,7 +43,7 @@ To read notifications, click **Notifications** in the sidebar. **All** and **New
 
 - **Appearance**, **Theme**: **Light**, **Dark** or **System**.
 - **Appearance**, **Contents per page**: 10, 20, 50 or 100 rows in lists. It applies the next time a list loads and is kept in this browser.
-- **Language**: the language of the Dashboard itself. It does not translate your content.
+- **Language**: the language of the Dashboard itself, and of the emails about your account. It does not translate your content.
 
 ## Use the command palette
 

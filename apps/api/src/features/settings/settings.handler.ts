@@ -20,11 +20,13 @@ import {
   PASSWORDS_REQUIRED_MESSAGE,
   rejectInvalidBody,
   updateAvatarRequestSchema,
+  updateLanguageRequestSchema,
   updateNotificationPrefsRequestSchema,
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
-import { SECURITY_PROBLEMS, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
+import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
+import { SECURITY_PROBLEMS, actorOf, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
 import { settingsSecurityApp } from './security.router'
 
 
@@ -244,6 +246,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       avatarUrl,
       /** True when `avatarUrl` is a photo the user set, not the Gravatar fallback: only then can it be removed. */
       hasCustomAvatar,
+      /** Language recorded for the caller's emails; `null` until the Dashboard sends one. */
+      language: currentUser.language,
       notificationPrefs: {
         contentCreate: notificationPreferences.contentCreate ?? true,
         contentUpdate: notificationPreferences.contentUpdate ?? true,
@@ -262,12 +266,13 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
 
   /**
    * PUT /api/settings/profile
-   * Updates the user's name and email address.
+   * Updates the user's name and email address. A new email needs an open confirmation window or strong
+   * re-auth, like the password.
    */
   .put('/profile', zodJson(updateProfileRequestSchema, rejectInvalidProfile), async (context) => {
     const { sub: userId } = context.get('jwtPayload')
 
-    const { name: nameInput = null, surname: surnameInput = null, email: emailInput = null } = context.req.valid('json')
+    const { name: nameInput = null, surname: surnameInput = null, email: emailInput = null, currentPassword, mfaCode } = context.req.valid('json')
 
     const hasNoFields = nameInput === null && surnameInput === null && emailInput === null
     if (hasNoFields) {
@@ -278,6 +283,22 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       const emailTaken = await context.get('userRepository').emailBelongsToAnotherUser(emailInput, userId)
       if (emailTaken) {
         return context.json({ type: 'conflict', title: 'Conflict', status: 409, detail: 'Email address is already in use' }, 409)
+      }
+
+      const userRecord = await context.get('userRepository').findById(userId)
+      if (!userRecord) {
+        return context.json({ error: 'User not found' }, 404)
+      }
+
+      // The Dashboard sends the whole form, so an address that stays the same asks for nothing.
+      if (emailInput !== userRecord.email.trim().toLowerCase()) {
+        const session = await currentSession(context)
+        if (!session) return context.json(SECURITY_PROBLEMS.sessionRequired, 403)
+        if (!hasOpenConfirmationWindow(session, context.get('clock').nowSeconds())) {
+          if (!currentPassword) return context.json(SECURITY_PROBLEMS.reauthRequired, 403)
+          const reauth = await verifyStrongReauth(context, userRecord, { password: currentPassword, code: mfaCode })
+          if (reauth.outcome !== 'ok') return strongReauthFailure(context, reauth)
+        }
       }
     }
 
@@ -319,8 +340,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const hashProvider = context.get('hashProvider')
     const hashedNewPassword = await hashProvider.hash(newPassword)
     await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds(), session.tokenHash)
-    // Never the password itself: only that it changed, and that the other sessions were signed out.
-    logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: 'password', sessionsRevoked: true } })
+    emitSecurityEvent(context, { type: 'password_changed', actor: actorOf(userRecord) })
     return context.json({ success: true }, 200)
   })
 
@@ -335,6 +355,19 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     await context.get('userRepository').updateAvatarUrl(userId, avatarUrl)
     logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: avatarUrl ? 'avatar-set' : 'avatar-removed' } })
     return context.json({ success: true }, 200)
+  })
+
+  /**
+   * PUT /api/settings/language
+   * Records the Dashboard language the caller works in, which their emails are written in.
+   */
+  .put('/language', zodJson(updateLanguageRequestSchema, rejectInvalidBody), async (context) => {
+    const { sub: userId } = context.get('jwtPayload')
+
+    const { language } = context.req.valid('json')
+    await context.get('userRepository').updateLanguage(userId, language)
+    // No logActivity: cosmetic, and the Dashboard also sends it on its own the first time.
+    return context.json({ language }, 200)
   })
 
   /**

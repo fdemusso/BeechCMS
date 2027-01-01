@@ -16,9 +16,8 @@ overrides:
   react: ^19.2.7
   react-dom: ^19.2.7
   qs: ^6.16.0
-  ws: ^8.23.0
-  miniflare>ws: ^8.23.0
-  jsdom>ws: ^8.23.0
+  ws: ^8.23.4
+  parse5: ^8.1.1
   undici: ^7.29.0
   fast-uri: ^3.1.9
   fast-xml-parser: ^5.12.0

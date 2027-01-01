@@ -9,6 +9,14 @@
 ### Security
 
 - Search excerpts, card texts and template placeholders are now read in time proportional to their length.
+- Changing your own email asks for your password, and for a code when two-factor authentication is on, as changing the password does.
+- **Security emails** (#1068): the owner of an account gets an email when two-factor authentication is turned on or off, as for a password change or reset. The message says when it happened and where the request came from, and holds no code or access link. If the email cannot be sent, the change still goes through.
+- **Too many wrong attempts** (#1118): when sign-in is paused after too many wrong passwords or codes, **Recent activity** shows it once per pause, and the owner gets one email. An address without an account gets the same answer as before, and no email.
+- **Sites without email**: the account page, the sign-in page and the automation editor say what does not work without an email provider, and link to [Configure email](https://docs.beechcms.com/build/configure-email). On such a site, the message for too many sign-in attempts no longer suggests a reset link that is not there.
+
+### Added
+
+- **Emails in five languages** (#1068): password reset, invitation and security emails are written in English, Italian, Spanish, German and French. They were in English or Italian. The Dashboard stores your language with your account; `GET /api/settings/me` returns it as `language`, and `PUT /api/settings/language` changes it.
 
 ### Fixed
 
@@ -65,15 +73,17 @@
 
 ### After you update
 
-1. Apply migrations `0063` and `0064`.
+1. Apply migrations `0063`, `0064` and `0065`.
    - `0063` expires the agent requests that are waiting for an approval, because they were stored without a version. Ask the agent to repeat them.
    - `0064` changes `SET NULL` to `RESTRICT` on the required single relations of your content types. No content table is rebuilt.
+   - `0065` adds the language of each user. It stays empty until the user opens the Dashboard.
 2. If `beech.schema.ts` declares `onDelete: 'SET NULL'` on a required relation, change it to `RESTRICT` or `CASCADE` before the next apply.
 
 Then save each content type once from the Dashboard. This brings the database rules of its tables up to date (#1218).
 
 ### Breaking changes
 
+- `PUT /api/settings/profile` with a new `email` needs a Dashboard session and `currentPassword`, plus `mfaCode` when two-factor authentication is active, or an open confirmation window. Without them it answers `403`. Changing only the name is as before.
 - Two fields of a content type with the same alias are an error. They were a warning (#1216).
 - A content type that already holds a colliding name keeps working, but the next save answers `422` until you rename or remove one of the two (#1215, #1216).
 - The indexes of a content type are named `idx_{slug}:{column}`, and the one on slugs is `uq_{slug}:slug`. Saving a content type replaces the old ones. Change any SQL of yours that names them (#1213).

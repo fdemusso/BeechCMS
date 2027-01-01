@@ -102,7 +102,7 @@ function LoginCodeStep({
  */
 export function LoginForm(props: Readonly<LoginFormProps>) {
   const { t } = useTranslation()
-  const { passwordReset } = useAuthFeatures()
+  const { passwordReset, isPasswordResetOff } = useAuthFeatures()
   const { className, ...divProps } = props
   const {
     emailValue,
@@ -122,7 +122,7 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
     handleCodeChange,
     handleCodeSubmit,
     startOver,
-  } = useLoginForm()
+  } = useLoginForm({ isPasswordResetOff })
 
   const emailRef = React.useRef<HTMLInputElement>(null)
   const passwordRef = React.useRef<HTMLInputElement>(null)
@@ -235,6 +235,9 @@ export function LoginForm(props: Readonly<LoginFormProps>) {
                       <FieldError>
                         {emailError || passwordError}
                       </FieldError>
+                    )}
+                    {isPasswordResetOff && (
+                      <p className="text-sm text-muted-foreground">{t("login.resetUnavailable")}</p>
                     )}
                   </Field>
                   <Field>

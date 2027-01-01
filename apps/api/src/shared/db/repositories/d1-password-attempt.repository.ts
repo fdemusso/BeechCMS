@@ -16,7 +16,8 @@ export class D1PasswordAttemptRepository implements IPasswordAttemptRepository {
   async reserve(accountKey: string, nowSeconds: number, limit: AttemptLimit): Promise<PasswordAttemptReservation> {
     const windowExpiredAtOrBefore = nowSeconds - limit.windowSeconds
     // One statement: the restart, the increment and the read cannot interleave with a parallel request.
-    // SET expressions all read the pre-update row. The count stops at limit + 1, enough to say "full".
+    // SET expressions all read the pre-update row. The count stops at limit + 2: limit + 1 is the first
+    // refusal and limit + 2 every later one, so a single attempt per window reads the former.
     const row = await this.db
       .prepare(
         `INSERT INTO password_attempts (account_key, attempt_count, window_started_at)
@@ -30,10 +31,14 @@ export class D1PasswordAttemptRepository implements IPasswordAttemptRepository {
              ELSE window_started_at END
          RETURNING attempt_count, window_started_at`
       )
-      .bind(accountKey, nowSeconds, windowExpiredAtOrBefore, limit.maxAttempts + 1, windowExpiredAtOrBefore)
+      .bind(accountKey, nowSeconds, windowExpiredAtOrBefore, limit.maxAttempts + 2, windowExpiredAtOrBefore)
       .first<{ attempt_count: number; window_started_at: number }>()
     if (!row) throw new Error('password_attempts upsert returned no row')
-    return { allowed: row.attempt_count <= limit.maxAttempts, windowStartedAt: row.window_started_at }
+    return {
+      allowed: row.attempt_count <= limit.maxAttempts,
+      isFirstRefusal: row.attempt_count === limit.maxAttempts + 1,
+      windowStartedAt: row.window_started_at,
+    }
   }
 
   async clear(accountKey: string): Promise<void> {
