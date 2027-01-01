@@ -43,6 +43,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
+import { PendingValuesContext } from "@/components/fields/hooks/use-pending-values"
 import { LayoutRenderer } from "./layout-renderer"
 import type { SchemaFormViewModel } from "./schema-form-view-model"
 
@@ -134,6 +135,8 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
     handleDelete,
     handleSubmit,
     isBusy,
+    hasPendingValues,
+    reportPendingValue,
     saveLabel,
     hasSaveDropdown,
     capabilities,
@@ -337,19 +340,22 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
             )}
 
             {layout != null && (
-              <LayoutRenderer
-                layout={layout}
-                branchById={branchById}
-                formData={formData}
-                fieldErrors={fieldErrors}
-                onChange={handleInputChange}
-                dangerZoneSlot={capabilities.dangerZone && !isCreate ? dangerZoneSlot : undefined}
-                dangerZoneLabel={t("content.editor.tabs.dangerZone")}
-                activeTabId={activeTabId}
-                onActiveTabChange={setActiveTabId}
-                isReadOnly={vm.isReadOnly}
-                localization={localization}
-              />
+              <PendingValuesContext value={reportPendingValue}>
+                <LayoutRenderer
+                  layout={layout}
+                  branchById={branchById}
+                  formData={formData}
+                  fieldErrors={fieldErrors}
+                  onChange={handleInputChange}
+                  dangerZoneSlot={capabilities.dangerZone && !isCreate ? dangerZoneSlot : undefined}
+                  dangerZoneLabel={t("content.editor.tabs.dangerZone")}
+                  activeTabId={activeTabId}
+                  onActiveTabChange={setActiveTabId}
+                  isReadOnly={vm.isReadOnly}
+                  localization={localization}
+                  keepTabsMounted={hasPendingValues}
+                />
+              </PendingValuesContext>
             )}
 
             {capabilities.backrefs && !isCreate && schemaSlug && entryId && (
@@ -401,14 +407,14 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
                 )}
 
                 <ButtonGroup>
-                  <Button type="submit" variant="outline" className={`${FOOTER_RADIUS} font-normal`} disabled={isBusy}>
-                    {isBusy && <Loader2 className="mr-2 size-4 animate-spin" />}
+                  <Button type="submit" variant="outline" className={`${FOOTER_RADIUS} font-normal`} disabled={isBusy || hasPendingValues}>
+                    {(isBusy || hasPendingValues) && <Loader2 className="mr-2 size-4 animate-spin" />}
                     {saveLabel}
                   </Button>
                   {capabilities.drafts && hasSaveDropdown && (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button type="button" variant="outline" size="icon" className={FOOTER_RADIUS} disabled={isBusy}>
+                        <Button type="button" variant="outline" size="icon" className={FOOTER_RADIUS} disabled={isBusy || hasPendingValues}>
                           <ChevronDown />
                           <span className="sr-only">{t("common.openMenu")}</span>
                         </Button>

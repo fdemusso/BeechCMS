@@ -117,6 +117,20 @@ describe("useEntryEditorDialog", () => {
     expect(mocked.canGlobally).toHaveBeenCalledWith("manage_seeds")
   })
 
+  it.each(["save", "publish"])("draft %s writes nothing while a field is still uploading, then works", async (operation) => {
+    const { result } = await editor()
+    const run = async () => operation === "save" ? result.current.handleSubmit({ preventDefault() {} } as SyntheticEvent<HTMLFormElement>) : result.current.handlePublishDraft()
+    draftWriteMock(operation).mockResolvedValue({ json: async () => ({ updated_at: 6 }) })
+    act(() => result.current.reportPendingValue(1))
+
+    await act(run)
+
+    expect(draftWriteMock(operation)).not.toHaveBeenCalled()
+    act(() => result.current.reportPendingValue(-1))
+    await act(run)
+    expect(draftWriteMock(operation)).toHaveBeenCalledTimes(1)
+  })
+
   it.each(["save", "publish"])("highlights fields when draft %s returns validation errors", async (operation) => {
     const rejection = new ApiError(400, { type: "https://beechcms.dev/problems/content-validation-failed", errors: [{ field: "title", message: "Invalid title" }] })
     draftWriteMock(operation).mockRejectedValueOnce(rejection)

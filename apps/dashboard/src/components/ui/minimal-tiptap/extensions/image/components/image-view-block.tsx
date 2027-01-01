@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react"
 import type { ElementDimensions } from "../hooks/use-drag-resize"
 import { useDragResize } from "../hooks/use-drag-resize"
@@ -11,42 +12,52 @@ import { cn } from "@/lib/utils"
 import { ImageLightbox } from "./image-lightbox"
 import { ActionButton, ActionWrapper, ImageActions } from "./image-actions"
 import { useImageActions } from "../hooks/use-image-actions"
-import { InfoCircle as InfoCircledIcon, Trash as TrashIcon } from '@/components/icons'
+import { InfoCircle as InfoCircledIcon, Refresh as RefreshIcon, Trash as TrashIcon } from '@/components/icons'
 import { AltTextDialog } from "./alt-text-dialog"
 import { ImageOverlay } from "./image-overlay"
 import { Spinner } from "../../../components/spinner"
-import { useBlobImageUpload, type ImageState } from "../hooks/use-blob-image-upload"
+import { fitImage } from "../fit-image"
+import { useImageUpload } from "../hooks/use-image-upload"
+
+interface ImageState {
+  imageLoaded: boolean
+  isZoomed: boolean
+  /** The address that failed to load: a new one gets its own try. */
+  unreadableSrc: string | null
+  naturalSize: ElementDimensions
+}
 
 const MAX_HEIGHT = 600
 const MIN_HEIGHT = 120
 const MIN_WIDTH = 120
 
 interface ImageStatusProps {
-  isServerUploading: boolean
-  error: boolean
+  isUploading: boolean
+  error: "load" | "upload" | null
 }
 
-const ImageStatus: React.FC<ImageStatusProps> = ({
-  isServerUploading,
-  error,
-}) => (
-  <>
-    {isServerUploading && !error && (
-      <div className="absolute inset-0 flex items-center justify-center">
-        <Spinner className="size-7" />
-      </div>
-    )}
+const ImageStatus: React.FC<ImageStatusProps> = ({ isUploading, error }) => {
+  const { t } = useTranslation()
+  return (
+    <>
+      {isUploading && (
+        <div role="status" className="absolute inset-0 flex items-center justify-center">
+          <Spinner className="size-7" />
+          <span className="sr-only">{t("editor.imageUploading")}</span>
+        </div>
+      )}
 
-    {error && (
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <InfoCircledIcon className="text-destructive size-8" />
-        <p className="text-muted-foreground mt-2 text-sm">
-          Failed to load image
-        </p>
-      </div>
-    )}
-  </>
-)
+      {error && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
+          <InfoCircledIcon className="text-destructive size-8" />
+          <p className="text-muted-foreground mt-2 text-sm">
+            {error === "upload" ? t("editor.imageNotUploaded") : "Failed to load image"}
+          </p>
+        </div>
+      )}
+    </>
+  )
+}
 
 interface ImageResizeHandlesProps {
   isResizing: boolean
@@ -80,8 +91,8 @@ const ImageResizeHandles: React.FC<ImageResizeHandlesProps> = ({
 )
 
 interface ImageToolbarProps {
-  error: boolean
-  isServerUploading: boolean
+  error: "load" | "upload" | null
+  isUploading: boolean
   isResizing: boolean
   shouldMerge: boolean
   isLink: boolean
@@ -91,11 +102,12 @@ interface ImageToolbarProps {
   onCopy: () => void
   onCopyLink: () => void
   onRemoveImg: () => void
+  onRetry: () => void
 }
 
 const ImageToolbar: React.FC<ImageToolbarProps> = ({
   error,
-  isServerUploading,
+  isUploading,
   isResizing,
   shouldMerge,
   isLink,
@@ -105,34 +117,44 @@ const ImageToolbar: React.FC<ImageToolbarProps> = ({
   onCopy,
   onCopyLink,
   onRemoveImg,
-}) => (
-  <>
-    {error && (
-      <ActionWrapper>
-        <ActionButton
-          icon={<TrashIcon />}
-          tooltip="Remove image"
-          onClick={onRemoveImg}
+  onRetry,
+}) => {
+  const { t } = useTranslation()
+  return (
+    <>
+      {error && (
+        <ActionWrapper className="opacity-100">
+          {error === "upload" && (
+            <ActionButton
+              icon={<RefreshIcon />}
+              tooltip={t("common.retry")}
+              aria-label={t("common.retry")}
+              onClick={onRetry}
+            />
+          )}
+          <ActionButton
+            icon={<TrashIcon />}
+            tooltip={t("media.removeImage")}
+            aria-label={t("media.removeImage")}
+            onClick={onRemoveImg}
+          />
+        </ActionWrapper>
+      )}
+
+      {!isResizing && !error && !isUploading && (
+        <ImageActions
+          shouldMerge={shouldMerge}
+          isLink={isLink}
+          onEditAlt={onEditAlt}
+          onView={onView}
+          onDownload={onDownload}
+          onCopy={onCopy}
+          onCopyLink={onCopyLink}
         />
-      </ActionWrapper>
-    )}
-
-    {!isResizing && !error && !isServerUploading && (
-      <ImageActions
-        shouldMerge={shouldMerge}
-        isLink={isLink}
-        onEditAlt={onEditAlt}
-        onView={onView}
-        onDownload={onDownload}
-        onCopy={onCopy}
-        onCopyLink={onCopyLink}
-      />
-    )}
-  </>
-)
-
-const getInitSrc = (src: string | { src: string }) =>
-  typeof src === "string" ? src : src.src
+      )}
+    </>
+  )
+}
 
 const getContainerMaxWidth = (container: HTMLElement | null) =>
   container
@@ -144,24 +166,26 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
   node,
   selected,
   updateAttributes,
+  deleteNode,
 }) => {
   const {
-    src: initialSrc,
+    src,
     width: initialWidth,
     height: initialHeight,
-    fileName,
   } = node.attrs
 
-  const initSrc = React.useMemo(() => getInitSrc(initialSrc), [initialSrc])
+  const { uploadStatus, retryUpload } = useImageUpload(editor, src)
+  const isUploading = uploadStatus === "waiting" || uploadStatus === "uploading"
 
   const [imageState, setImageState] = React.useState<ImageState>({
-    src: initSrc,
-    isServerUploading: false,
     imageLoaded: false,
     isZoomed: false,
-    error: false,
+    unreadableSrc: null,
     naturalSize: { width: initialWidth, height: initialHeight },
   })
+
+  const loadError = imageState.unreadableSrc === src ? "load" : null
+  const error = uploadStatus === "failed" ? "upload" : loadError
 
   const [isEditingAlt, setIsEditingAlt] = React.useState(false)
 
@@ -182,11 +206,11 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
   const maxWidth = MAX_HEIGHT * aspectRatio
   const containerMaxWidth = getContainerMaxWidth(containerRef.current)
 
-  const { isLink, onView, onDownload, onCopy, onCopyLink, onRemoveImg } =
+  const { isLink, onView, onDownload, onCopy, onCopyLink } =
     useImageActions({
       editor,
       node,
-      src: imageState.src,
+      src,
       onViewClick: (isZoomed) =>
         setImageState((prev) => ({ ...prev, isZoomed })),
     })
@@ -223,21 +247,19 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
         naturalSize: newNaturalSize,
         imageLoaded: true,
       }))
-      updateAttributes({
-        width: img.width || newNaturalSize.width,
-        height: img.height || newNaturalSize.height,
-      })
+      if (initialWidth) return
 
-      if (!initialWidth) {
-        updateDimensions((state) => ({ ...state, width: newNaturalSize.width }))
-      }
+      // From the file, not from the page: until its first load the image is drawn at the minimum size.
+      const size = fitImage(newNaturalSize, getContainerMaxWidth(containerRef.current), MAX_HEIGHT)
+      updateAttributes(size)
+      updateDimensions(size)
     },
     [initialWidth, updateAttributes, updateDimensions]
   )
 
   const handleImageError = React.useCallback(() => {
-    setImageState((prev) => ({ ...prev, error: true, imageLoaded: true }))
-  }, [])
+    setImageState((prev) => ({ ...prev, unreadableSrc: src, imageLoaded: true }))
+  }, [src])
 
   const handleResizeStart = React.useCallback(
     (direction: "left" | "right") =>
@@ -251,14 +273,6 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
   if (!isResizing && activeResizeHandle !== null) {
     setActiveResizeHandle(null)
   }
-
-  useBlobImageUpload({
-    editor,
-    initSrc,
-    fileName,
-    updateAttributes,
-    setImageState,
-  })
 
   return (
     <NodeViewWrapper
@@ -287,15 +301,15 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
           <div className="h-full contain-paint">
             <div className="relative h-full">
               <ImageStatus
-                isServerUploading={imageState.isServerUploading}
-                error={imageState.error}
+                isUploading={isUploading}
+                error={error}
               />
 
                 <img
                   className={cn(
                     "h-auto rounded object-contain transition-shadow",
                     {
-                      "opacity-0": !imageState.imageLoaded || imageState.error,
+                      "opacity-0": !imageState.imageLoaded || error,
                     }
                   )}
                   style={{
@@ -305,7 +319,7 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
                   }}
                   width={currentWidth}
                   height={currentHeight}
-                  src={imageState.src}
+                  src={src}
                   onError={handleImageError}
                   onLoad={handleImageLoad}
                   alt={node.attrs.alt || ""}
@@ -317,18 +331,18 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
                 onOpenChange={(open) =>
                   setImageState((prev) => ({ ...prev, isZoomed: open }))
                 }
-                src={imageState.src}
+                src={src}
                 alt={node.attrs.alt}
                 title={node.attrs.title}
               />
             </div>
 
-            {imageState.isServerUploading && <ImageOverlay />}
+            {isUploading && <ImageOverlay />}
 
             {editor.isEditable &&
               imageState.imageLoaded &&
-              !imageState.error &&
-              !imageState.isServerUploading && (
+              !error &&
+              !isUploading && (
                 <ImageResizeHandles
                   isResizing={isResizing}
                   activeResizeHandle={activeResizeHandle}
@@ -338,8 +352,8 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
           </div>
 
           <ImageToolbar
-            error={imageState.error}
-            isServerUploading={imageState.isServerUploading}
+            error={error}
+            isUploading={isUploading}
             isResizing={isResizing}
             shouldMerge={shouldMerge}
             isLink={isLink}
@@ -348,7 +362,8 @@ export const ImageViewBlock: React.FC<NodeViewProps> = ({
             onDownload={onDownload}
             onCopy={onCopy}
             onCopyLink={onCopyLink}
-            onRemoveImg={onRemoveImg}
+            onRemoveImg={deleteNode}
+            onRetry={retryUpload}
           />
 
           {isEditingAlt && (

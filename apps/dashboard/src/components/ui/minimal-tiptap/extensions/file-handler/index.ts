@@ -2,122 +2,45 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { type Editor, Extension } from "@tiptap/react"
+import { Extension } from "@tiptap/react"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
-import type { FileError, FileValidationOptions } from "../../utils"
-import { filterFiles } from "../../utils"
+import type { Slice } from "@tiptap/pm/model"
+import { adoptSlice, prefersHtml } from "../image/image-nodes"
 
-type FileHandlePluginOptions = {
-  key?: PluginKey
-  editor: Editor
-  onPaste?: (editor: Editor, files: File[], pasteContent?: string) => void
-  onDrop?: (editor: Editor, files: File[], pos: number) => void
-  onValidationError?: (errors: FileError[]) => void
-} & FileValidationOptions
-
-const FileHandlePlugin = (options: FileHandlePluginOptions) => {
-  const {
-    key,
-    editor,
-    onPaste,
-    onDrop,
-    onValidationError,
-    allowedMimeTypes,
-    maxFileSize,
-  } = options
-
-  return new Plugin({
-    key: key || new PluginKey("fileHandler"),
-
-    props: {
-      handleDrop(view, event) {
-        const { dataTransfer } = event
-
-        if (!dataTransfer?.files.length) {
-          return false
-        }
-
-        event.preventDefault()
-        event.stopPropagation()
-
-        const pos = view.posAtCoords({
-          left: event.clientX,
-          top: event.clientY,
-        })
-
-        const [validFiles, errors] = filterFiles(
-          Array.from(dataTransfer.files),
-          {
-            allowedMimeTypes,
-            maxFileSize,
-            allowBase64: options.allowBase64,
-          }
-        )
-
-        if (errors.length > 0 && onValidationError) {
-          onValidationError(errors)
-        }
-
-        if (validFiles.length > 0 && onDrop) {
-          onDrop(editor, validFiles, pos?.pos ?? 0)
-        }
-
-        return true
-      },
-
-      handlePaste(_, event) {
-        const { clipboardData } = event
-
-        if (!clipboardData?.files.length) {
-          return false
-        }
-
-        event.preventDefault()
-        event.stopPropagation()
-
-        const [validFiles, errors] = filterFiles(
-          Array.from(clipboardData.files),
-          {
-            allowedMimeTypes,
-            maxFileSize,
-            allowBase64: options.allowBase64,
-          }
-        )
-        const html = clipboardData.getData("text/html")
-
-        if (errors.length > 0 && onValidationError) {
-          onValidationError(errors)
-        }
-
-        if (validFiles.length > 0 && onPaste) {
-          onPaste(editor, validFiles, html)
-        }
-
-        return true
-      },
-    },
-  })
-}
-
-export const FileHandler = Extension.create<
-  Omit<FileHandlePluginOptions, "key" | "editor">
->({
+/** Images that arrive by paste or drop: files, and the ones inside the HTML of a page or a document. */
+export const FileHandler = Extension.create({
   name: "fileHandler",
-
-  addOptions() {
-    return {
-      allowBase64: false,
-      allowedMimeTypes: [],
-      maxFileSize: 0,
-    }
-  },
+  // Before the handlers that act on the text of the same paste.
+  priority: 1000,
 
   addProseMirrorPlugins() {
+    const { editor } = this
+    const { uploads } = editor.storage.image
+
+    const insertTransfer = (data: DataTransfer | null, slice: Slice, pos?: number): boolean => {
+      const files = Array.from(data?.files ?? [])
+      const html = data?.getData("text/html") ?? ""
+      if (files.length > 0 && !prefersHtml(html, slice, files, uploads)) {
+        uploads.forgetProblems()
+        editor.commands.insertImageFiles(files, pos)
+        return true
+      }
+      // With nothing left to insert, the default would only delete the selected text.
+      return uploads.reportProblems() && slice.size === 0
+    }
+
     return [
-      FileHandlePlugin({
+      new Plugin({
         key: new PluginKey(this.name),
-        editor: this.editor,
-        ...this.options,
+        props: {
+          transformPasted: (slice) => adoptSlice(slice, uploads),
+          handlePaste: (_view, event, slice) => insertTransfer(event.clipboardData, slice),
+          handleDrop: (view, event, slice) => {
+            if (view.dragging) return false
+            const target = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            return insertTransfer(event.dataTransfer, slice, target?.pos)
+          },
+        },
       }),
     ]
   },

@@ -5,12 +5,8 @@
 import { describe, it, expect } from "vitest"
 
 /**
- * Tests for pure utility functions extracted from minimal-tiptap into shared.ts
- * during Sprint 01 Phase C1.
- *
- * Editor-coupled functions (getOutput, blobUrlToBase64, fileToBase64, filterFiles)
- * that require a TipTap Editor instance or FileReader/fetch are excluded here and
- * are covered implicitly by the editor's smoke tests.
+ * Pure helpers of the rich text editor. What needs a live editor, such as `getOutput`, is covered by
+ * the tests of `features/richtext-editor`.
  */
 import {
   isClient,
@@ -111,14 +107,9 @@ describe("isUrl", () => {
     expect(isUrl("https://example.com\nhttps://evil.com")).toBe(false)
   })
 
-  it("rifiuta data: URL quando allowBase64 è false (default)", () => {
+  it("rifiuta data: URL", () => {
     const base64 = "data:image/png;base64,iVBORw0KGgo="
     expect(isUrl(base64)).toBe(false)
-  })
-
-  it("accetta data: URL quando allowBase64 è true e il pattern è valido", () => {
-    const base64 = "data:image/png;base64,iVBORw0KGgo="
-    expect(isUrl(base64, { requireHostname: false, allowBase64: true })).toBe(true)
   })
 })
 

@@ -6,7 +6,9 @@ import * as React from "react"
 import type { Editor } from "@tiptap/react"
 import type { Content, UseEditorOptions } from "@tiptap/react"
 import { StarterKit } from "@tiptap/starter-kit"
-import { useEditor } from "@tiptap/react"
+import { useEditor, useEditorState } from "@tiptap/react"
+import i18n from "i18next"
+import { IMAGE_MIME_TYPES, resolveFileOptions } from "@beechcms/core"
 import { Typography } from "@tiptap/extension-typography"
 import { TextStyle } from "@tiptap/extension-text-style"
 import { Placeholder, Selection } from "@tiptap/extensions"
@@ -22,7 +24,9 @@ import { ResetMarksOnEnter } from "../extensions/reset-marks-on-enter/reset-mark
 import { FileHandler } from "../extensions/file-handler"
 import { MarkdownPaste } from "../extensions/markdown-paste/markdown-paste"
 import { cn } from "@/lib/utils"
-import { fileToBase64, getOutput, normalizeContent, randomId } from "../shared"
+import { hasPendingUploads } from "../extensions/image/image-nodes"
+import { describeImageProblems } from "../extensions/image/image-problems"
+import { getOutput, normalizeContent } from "../shared"
 import { useThrottle } from "../hooks/use-throttle"
 import { toast } from "sonner"
 
@@ -35,19 +39,12 @@ export interface UseMinimalTiptapEditorProps extends UseEditorOptions {
   onUpdate?: (content: Content) => void
   onBlur?: (content: Content) => void
   uploader?: (file: File) => Promise<string>
+  /** True while an image of the document is uploading. The value leaves it out until it is stored. */
+  onUploadingChange?: (isUploading: boolean) => void
 }
 
-async function fakeuploader(file: File): Promise<string> {
-  // NOTE: This is a fake upload function. Replace this with your own upload logic.
-  // This function should return the uploaded image URL.
-
-  // wait 3s to simulate upload
-  await new Promise((resolve) => setTimeout(resolve, 3000))
-
-  const src = await fileToBase64(file)
-
-  return src
-}
+// The limits of an image field that sets none.
+const { maxSize: MAX_IMAGE_SIZE } = resolveFileOptions({ id: "", alias: "", label: "", type: "file", fileOptions: { accept: "image" } })
 
 const createExtensions = ({
   placeholder,
@@ -90,41 +87,20 @@ const createExtensions = ({
   }),
   
   Image.configure({
-    allowedMimeTypes: ["image/*"],
-    maxFileSize: 5 * 1024 * 1024,
+    allowedMimeTypes: IMAGE_MIME_TYPES,
+    maxFileSize: MAX_IMAGE_SIZE,
+    // Parsed so that a paste can upload it: see `adoptImages`.
     allowBase64: true,
-    uploadFn: async (file) => {
-      return uploader ? await uploader(file) : await fakeuploader(file)
+    uploadFn: (file) => uploader ? uploader(file) : Promise.reject(new Error("No uploader")),
+    onProblems(problems) {
+      toast.error(i18n.t("editor.imagesNotAdded", { count: problems.length }), {
+        description: describeImageProblems(problems, i18n.t, MAX_IMAGE_SIZE),
+        className: "whitespace-pre-line",
+      })
     },
-    onToggle(editor, files, pos) {
-      editor.commands.insertContentAt(
-        pos,
-        files.map((image) => {
-          const blobUrl = URL.createObjectURL(image)
-          const id = randomId()
-
-          return {
-            type: "image",
-            attrs: {
-              id,
-              src: blobUrl,
-              alt: image.name,
-              title: image.name,
-              fileName: image.name,
-            },
-          }
-        })
-      )
-    },
-    onImageRemoved({ id, src }) {
-      console.log("Image removed", { id, src })
-    },
-    onValidationError(errors) {
-      errors.forEach((error) => {
-        toast.error("Image validation error", {
-          position: "bottom-right",
-          description: error.reason,
-        })
+    onUploadError(file, error) {
+      toast.error(i18n.t("editor.imageUploadFailed", { name: file.name }), {
+        description: error instanceof Error ? error.message : undefined,
       })
     },
     onActionSuccess({ action }) {
@@ -152,41 +128,7 @@ const createExtensions = ({
       })
     },
   }),
-  FileHandler.configure({
-    allowBase64: true,
-    allowedMimeTypes: ["image/*"],
-    maxFileSize: 5 * 1024 * 1024,
-    onDrop: (editor, files, pos) => {
-      Promise.all(
-        files.map(async (file) => {
-          const src = await fileToBase64(file)
-          editor.commands.insertContentAt(pos, {
-            type: "image",
-            attrs: { src },
-          })
-        })
-      )
-    },
-    onPaste: (editor, files) => {
-      Promise.all(
-        files.map(async (file) => {
-          const src = await fileToBase64(file)
-          editor.commands.insertContent({
-            type: "image",
-            attrs: { src },
-          })
-        })
-      )
-    },
-    onValidationError: (errors) => {
-      errors.forEach((error) => {
-        toast.error("Image validation error", {
-          position: "bottom-right",
-          description: error.reason,
-        })
-      })
-    },
-  }),
+  FileHandler,
   Color,
   TextStyle,
   Selection,
@@ -231,6 +173,7 @@ export const useMinimalTiptapEditor = ({
   onUpdate,
   onBlur,
   uploader,
+  onUploadingChange,
   ...props
 }: UseMinimalTiptapEditorProps) => {
   const throttledSetValue = useThrottle(
@@ -303,6 +246,15 @@ export const useMinimalTiptapEditor = ({
       }
     }
   }, [editor, value, output])
+
+  const isUploading = useEditorState({
+    editor,
+    selector: ({ editor }) => editor !== null && hasPendingUploads(editor.state.doc, editor.storage.image.uploads),
+  }) ?? false
+
+  React.useEffect(() => {
+    onUploadingChange?.(isUploading)
+  }, [isUploading, onUploadingChange])
 
   return editor
 }

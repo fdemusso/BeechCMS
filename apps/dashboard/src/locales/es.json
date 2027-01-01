@@ -591,7 +591,19 @@
     "viewImage": "Ver imagen",
     "downloadImage": "Descargar imagen",
     "copyImage": "Copiar imagen",
-    "copyImageLink": "Copiar enlace de la imagen"
+    "copyImageLink": "Copiar enlace de la imagen",
+    "imagesNotAdded_one": "{{count}} imagen no añadida",
+    "imagesNotAdded_other": "{{count}} imágenes no añadidas",
+    "imagesNotAdded_many": "{{count}} imágenes no añadidas",
+    "imageProblem": {
+      "type": "Tipo de archivo no permitido",
+      "size": "Supera {{max}} MB",
+      "empty": "Archivo vacío",
+      "unreadable": "El contenido copiado no incluye la imagen. Cópiala por separado o sube el archivo."
+    },
+    "imageUploadFailed": "No se ha subido {{name}}",
+    "imageNotUploaded": "La subida ha fallado. Esta imagen no se guardará.",
+    "imageUploading": "Subiendo imagen"
   },
   "settings": {
     "title": "Ajustes",
@@ -1109,6 +1121,7 @@
       },
       "publishConfirmDesc": "El borrador sustituye a la versión publicada de esta entrada.",
       "busy": "Espera a que termine la operación actual",
+      "waitingForFiles": "Esperando los archivos...",
       "discardDraft": {
         "label": "Descartar borrador",
         "title": "Descartar borrador pendiente"

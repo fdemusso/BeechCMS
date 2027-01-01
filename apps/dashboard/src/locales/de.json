@@ -586,7 +586,18 @@
     "viewImage": "Bild anzeigen",
     "downloadImage": "Bild herunterladen",
     "copyImage": "Bild kopieren",
-    "copyImageLink": "Bildlink kopieren"
+    "copyImageLink": "Bildlink kopieren",
+    "imagesNotAdded_one": "{{count}} Bild nicht hinzugefügt",
+    "imagesNotAdded_other": "{{count}} Bilder nicht hinzugefügt",
+    "imageProblem": {
+      "type": "Dateityp nicht erlaubt",
+      "size": "Größer als {{max}} MB",
+      "empty": "Leere Datei",
+      "unreadable": "Der kopierte Inhalt enthält das Bild nicht. Kopieren Sie es einzeln oder laden Sie die Datei hoch."
+    },
+    "imageUploadFailed": "{{name}} wurde nicht hochgeladen",
+    "imageNotUploaded": "Upload fehlgeschlagen. Dieses Bild wird nicht gespeichert.",
+    "imageUploading": "Bild wird hochgeladen"
   },
   "settings": {
     "title": "Einstellungen",
@@ -1099,6 +1110,7 @@
       },
       "publishConfirmDesc": "Der Entwurf ersetzt die Live-Version dieses Eintrags.",
       "busy": "Warten Sie, bis der aktuelle Vorgang abgeschlossen ist",
+      "waitingForFiles": "Warten auf Dateien...",
       "discardDraft": {
         "label": "Entwurf verwerfen",
         "title": "Ausstehenden Entwurf verwerfen"

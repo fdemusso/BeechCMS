@@ -21,6 +21,7 @@ export interface LocaleSwitcherProps {
   readonly completion: Readonly<Record<string, LocaleCompletion>>
   /** Fired with the picked locale. */
   readonly onLocaleChange: (locale: string) => void
+  readonly disabled?: boolean
 }
 
 /**
@@ -28,12 +29,12 @@ export interface LocaleSwitcherProps {
  * Displayed as a globe icon button aligned with the editor tools, opening a dropdown
  * where options are colored by translation status (normal if translated, amber if partial, red if untranslated).
  */
-export function LocaleSwitcher({ locales, defaultLocale, activeLocale, completion, onLocaleChange }: LocaleSwitcherProps) {
+export function LocaleSwitcher({ locales, defaultLocale, activeLocale, completion, onLocaleChange, disabled }: LocaleSwitcherProps) {
   const { t } = useTranslation()
   const switcherLabel = t("content.editor.localization.switcher.label")
 
   return (
-    <Select value={activeLocale} onValueChange={onLocaleChange}>
+    <Select value={activeLocale} onValueChange={onLocaleChange} disabled={disabled}>
       <Tooltip>
         <TooltipTrigger asChild>
           <SelectTrigger
