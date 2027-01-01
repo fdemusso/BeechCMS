@@ -17,6 +17,39 @@ const UPSERT_SEED_SQL = `
     updated_at = excluded.updated_at
 `
 
+/** Runs `sql` on `table`, doing nothing when the seed never had that table. */
+async function runIfTableExists(db: D1Database, table: string, sql: string): Promise<void> {
+  try {
+    await db.prepare(sql).run()
+  } catch (error) {
+    // Only this table may be missing. One that a foreign key or a trigger names is reported under
+    // another name, and is a failure like any other.
+    if (!new RegExp(`no such table: ${table}\\b`).test(String(error))) throw error
+  }
+}
+
+/**
+ * Removes the links a `RESTRICT` rule would hold against any deletion order: a multi-relation to its
+ * own seed, and an optional relation closing a loop (a tree of folders is the common case).
+ */
+async function unlinkRestrictedCycles(db: D1Database, seeds: readonly Seed[]): Promise<void> {
+  const slugs = new Set(seeds.map((seed) => seed.slug))
+
+  for (const seed of seeds) {
+    for (const branch of seed.branches) {
+      if (branch.type !== 'relation' || branch.onDelete !== 'RESTRICT' || !branch.targetSeed || !slugs.has(branch.targetSeed)) continue
+
+      if (branch.multiple) {
+        const junction = `rel_${seed.slug}_${branch.alias}`
+        await runIfTableExists(db, junction, `DELETE FROM ${junction}`)
+      } else if (!branch.requiredOnCreate) {
+        const table = `content_${seed.slug}`
+        await runIfTableExists(db, table, `UPDATE ${table} SET ${branch.alias} = NULL`)
+      }
+    }
+  }
+}
+
 /**
  * Clears content rows left behind by a prior test. `@cloudflare/vitest-plugin`'s
  * pool architecture (checked on 1.10.2) isolates D1 storage per test *file*, not per test — with no
@@ -24,16 +57,33 @@ const UPSERT_SEED_SQL = `
  * same file collide on `content_{slug}.slug`'s UNIQUE constraint. Physical table names
  * (`content_{slug}`, `content_{slug}_drafts`) are the documented convention (see
  * `_config/database_workflow.md`), not a hand-invented schema detail.
+ *
+ * A table that another one still references is retried once that one is empty, so the order of
+ * `seeds` does not matter.
+ *
+ * @throws {Error} When rows cannot be deleted, as when a seed outside `seeds` references them.
  */
 export async function resetContentTables(db: D1Database, seeds: readonly Seed[]): Promise<void> {
-  for (const seed of seeds) {
-    for (const table of [`content_${seed.slug}`, `content_${seed.slug}_drafts`]) {
+  await unlinkRestrictedCycles(db, seeds)
+  let pending = seeds.flatMap((seed) => [`content_${seed.slug}_drafts`, `content_${seed.slug}`])
+
+  while (pending.length > 0) {
+    const blocked: string[] = []
+    let failure: unknown
+
+    for (const table of pending) {
       try {
-        await db.prepare(`DELETE FROM ${table}`).run()
-      } catch {
-        // Table doesn't exist for this seed (e.g. allowDrafts: false) — nothing to clear.
+        await runIfTableExists(db, table, `DELETE FROM ${table}`)
+      } catch (error) {
+        blocked.push(table)
+        failure = error
       }
     }
+
+    if (blocked.length === pending.length) {
+      throw new Error(`resetContentTables: cannot clear ${blocked.join(', ')}: ${String(failure)}`, { cause: failure })
+    }
+    pending = blocked
   }
 }
 
