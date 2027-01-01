@@ -20,30 +20,9 @@ import { cn } from "@/lib/utils"
 import { useDropBranch, useDropOrphan, useOrphans, useRebuildFts, useRenameBranch, useRetypeBranch } from "../hooks/use-seeds"
 import type { SeedRecordDTO } from "../api/seeds.api"
 import { fieldBadges } from "../lib/field-badges"
+import { asOperation, blockedReasons, OPERATIONS, RETYPE_TARGETS, type Operation } from "../lib/field-operations"
 import type { DangerDraft } from "../lib/seed-draft"
 import { FIELD_TYPE_ICONS } from "../lib/field-types"
-
-/** What a retype can target: a relation needs a target seed and a repeater or group needs sub-fields, neither of which a retype carries. */
-const RETYPE_TARGETS: BranchType[] = ["text", "richtext", "number", "boolean", "date", "json", "tags", "file"]
-
-type Operation = "rename" | "retype" | "drop"
-const OPERATIONS: Operation[] = ["rename", "retype", "drop"]
-
-/** The stored operation, or the first one when the draft names something that no longer exists. */
-function asOperation(value: string): Operation {
-  return OPERATIONS.find((operation) => operation === value) ?? "rename"
-}
-
-/** Mirrors the server's refusals, so an operation that would fail is disabled with the reason instead. */
-function blockedReasons(branch: Branch, displayNameAlias: string, t: (key: string) => string) {
-  const reasons: Partial<Record<Operation, string>> = {}
-  if (branch.alias === displayNameAlias) reasons.drop = t("seedBuilder.dangerZone.blocked.displayName")
-  if (branch.type === "repeater") reasons.retype = t("seedBuilder.dangerZone.blocked.repeater")
-  else if (branch.type === "group") reasons.retype = t("seedBuilder.dangerZone.blocked.group")
-  else if (branch.type === "relation" && branch.multiple === true) reasons.retype = t("seedBuilder.dangerZone.blocked.multiRelation")
-  else if (branch.localized === true) reasons.retype = t("seedBuilder.dangerZone.blocked.localized")
-  return reasons
-}
 
 // ─── Maintenance ──────────────────────────────────────────────────────────────
 
