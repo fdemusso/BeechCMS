@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Delete key on a selection across pages**: **Delete** and **Backspace** on a table now include the rows you selected on other pages, as the **Delete** item of the row menu does. Only the rows of the page on screen were proposed for deletion.
 - **Dashboard language** (#1244): dates, numbers, currencies, percentages and alphabetical order follow the language you choose for the Dashboard. Many were fixed to Italian or to English, or followed the browser. Messages, buttons and tooltips written in Italian or English in the code are now translated into all five languages. A change of language applies without reloading the page.
 - **Empty relation or number in the editor**: creating an entry with an optional single relation left empty, or a number field you had cleared, also inside a group or a repeater, failed with a validation error. The entry is now saved with the field empty.
 - **Search index and browser storage** (#1245): `@beechcms/search-client` loads the index when the browser refuses its cache, for example because the storage quota is full or storage is blocked. It failed and semantic search did not start. A cached copy of an older index is downloaded again instead of being revalidated as the current one.

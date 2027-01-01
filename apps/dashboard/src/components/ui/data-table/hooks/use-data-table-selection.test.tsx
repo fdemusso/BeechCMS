@@ -38,7 +38,7 @@ const data: Row[] = ["1", "2", "3", "4", "5"].map((n) => ({ id: `r${n}`, name: `
 interface HarnessProps {
   initial?: string[]
   pageSize?: number
-  onDeleteRows?: (rows: Row[]) => void
+  onDeleteRows?: (rowIds: string[]) => void
   onActivate?: (row: Row) => void
 }
 
@@ -60,6 +60,28 @@ function Harness({ initial = [], pageSize, onDeleteRows, onActivate }: HarnessPr
         renderRowContextMenuContent={(row) => <div>menu of {row.name}</div>}
       />
       <output data-testid="selection">{Object.keys(rowSelection).filter((id) => rowSelection[id]).map((id) => id.slice(1)).sort().join(",")}</output>
+    </>
+  )
+}
+
+/** One row per page, as a server-paginated list hands them to the table. */
+function ServerPaged({ onDeleteRows }: { onDeleteRows: (rowIds: string[]) => void }) {
+  const [pageIndex, setPageIndex] = React.useState(0)
+  const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({})
+  return (
+    <>
+      <button type="button" onClick={() => setPageIndex(1)}>next page</button>
+      <DataTable
+        columns={columns}
+        data={[data[pageIndex]]}
+        manualPagination
+        pageCount={data.length}
+        pageIndex={pageIndex}
+        getRowId={(row) => row.id}
+        rowSelection={rowSelection}
+        onRowSelectionChange={setRowSelection}
+        onDeleteRows={onDeleteRows}
+      />
     </>
   )
 }
@@ -207,7 +229,20 @@ describe("useDataTableSelection", () => {
 
       press(key)
 
-      expect(onDeleteRows.mock.calls).toEqual([[[data[1], data[3]]]])
+      expect(onDeleteRows.mock.calls).toEqual([[["r2", "r4"]]])
+    })
+
+    // Server pagination: the table only holds the rows of the page on screen.
+    it("Delete includes the rows selected on the pages that are not loaded", () => {
+      const onDeleteRows = vi.fn()
+      render(<ServerPaged onDeleteRows={onDeleteRows} />)
+      clickRow("1", { ctrlKey: true })
+      fireEvent.click(screen.getByText("next page"))
+      clickRow("2", { ctrlKey: true })
+
+      press("Delete")
+
+      expect(onDeleteRows.mock.calls).toEqual([[["r1", "r2"]]])
     })
 
     it.each([
