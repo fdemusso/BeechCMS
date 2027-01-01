@@ -34,6 +34,8 @@ export const ACTION_TYPES = ['set_variable', 'webhook', 'send_mail', 'edit_field
 /** `storedForUrl`: the webhook URL the API holds a value for. The value itself is never answered. */
 type HeaderPair = { key: string; value: string; storedForUrl?: string }
 export type FieldMapPair = { targetAlias: string; sourceAlias: string }
+/** The sort of a stored `set_variable`, which the editor has no control for. `seedSlug` is the source it belongs to. */
+type StoredSort = { seedSlug: string; order_by?: string; order?: 'asc' | 'desc' }
 
 // Flat action shape for RHF (all fields present, validated by type via superRefine)
 export type ActionFormItem = {
@@ -54,6 +56,10 @@ export type ActionFormItem = {
   // edit_field fields
   field: string
   value: string
+  /** `edit_field`: the stored value and its field; the form shows it as text. */
+  stored?: { field: string; value: unknown }
+  /** `set_variable`: the stored sort. */
+  sort?: StoredSort
   // create_entry / set_variable shared
   seed_slug: string
   field_map: FieldMapPair[]
@@ -63,6 +69,7 @@ type TriggerConditionForm = {
   field: string
   op: TriggerCondition['op']
   value: string
+  storedValue?: unknown
 }
 
 // ---------------------------------------------------------------------------
@@ -75,10 +82,12 @@ export type WhenPredicateForm = {
   left_kind: 'ref' | 'literal'
   left_ref: string     // e.g. "this.status", "orders:all:sum:total"
   left_literal: string
+  left_stored?: unknown
   op: WhenOp
   right_kind: 'ref' | 'literal'
   right_ref: string
   right_literal: string
+  right_stored?: unknown
 }
 
 export type WhenGroupForm = {
@@ -103,7 +112,11 @@ const actionFormItemSchema = z
     name: z.string(),
     fixed_id: z.string(),
     column: z.string(),
-    filters: z.array(z.object({ field: z.string(), op: z.enum(TRIGGER_OPS), value: z.string() })),
+    filters: z.array(z.object({ field: z.string(), op: z.enum(TRIGGER_OPS), value: z.string(), storedValue: z.unknown().optional() })),
+    stored: z.object({ field: z.string(), value: z.unknown() }).optional(),
+    sort: z
+      .object({ seedSlug: z.string(), order_by: z.string().optional(), order: z.enum(['asc', 'desc']).optional() })
+      .optional(),
     url: z.string(),
     method: z.enum(['POST', 'GET', 'PUT']),
     headers: z.array(z.object({ key: z.string(), value: z.string(), storedForUrl: z.string().optional() })),
