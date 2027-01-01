@@ -14,6 +14,7 @@ import {
   type Seed,
 } from "@beechcms/core"
 import { isInvalidJsonText, parseJsonFieldValue } from "@/lib/json-field-value"
+import { toSentEmptyValue } from "./empty-values"
 import { buildCompositePatch } from "./localized-composites"
 import { buildLocalizedPatch, findInvalidLocalizedJson, type TouchedLocales } from "./localized-form"
 import { omitUntouchedMaskedFields } from "./masked-fields"
@@ -87,12 +88,10 @@ export function prepareSubmissionPayload({
   for (const branch of branches) {
     if (!Object.hasOwn(formData, branch.alias)) continue
     const value = formData[branch.alias]
-    if (branch.type === "relation" && value === "") {
-      processed[branch.alias] = branch.multiple ? [] : null
-    } else if (value !== undefined || branch.type === "json") {
-      // An entry stores an object for a blank json field, never null.
-      processed[branch.alias] = parseJsonFieldValue(branch as unknown as Branch, value, {})
-    }
+    if (value === undefined && branch.type !== "json") continue
+    // An entry stores an object for a blank json field, never null.
+    const parsed = parseJsonFieldValue(branch as unknown as Branch, value, {})
+    processed[branch.alias] = toSentEmptyValue(branch as unknown as Branch, parsed)
   }
 
   return {
