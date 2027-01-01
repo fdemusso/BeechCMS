@@ -40,13 +40,13 @@ export function useDeleteContent() {
       contentApi.delete(slug, id, purge ? { purge: true } : undefined),
     onSuccess: () => {
       // Invalidate all content lists to trigger a refetch
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
       // A soft delete creates a Trash row; a purge removes one. Either way the Trash is stale.
-      queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEYS.all })
       // Invalidate recent-activity so the dashboard feed reflects the deletion immediately
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
       // Invalidate back-refs — deleted entry may have been a source
-      queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
+      void queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
     },
   })
 }

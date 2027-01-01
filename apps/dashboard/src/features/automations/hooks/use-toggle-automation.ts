@@ -16,7 +16,7 @@ export function useToggleAutomation(seedSlug: string) {
     mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
       automationsApi.toggle(id, enabled),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
+      void queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
       toast.success(t('automations.toast.toggled'))
     },
     onError: () => {

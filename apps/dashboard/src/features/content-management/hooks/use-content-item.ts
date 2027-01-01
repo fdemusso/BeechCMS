@@ -58,10 +58,10 @@ export function useSaveDraft() {
     mutationFn: ({ slug, id, data, version }: { slug: string; id: string; data: Record<string, unknown>; version: number | null }) =>
       contentApi.saveDraft(slug, id, data, version),
     onSuccess: (_, { slug, id }) => {
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
     },
   })
 }
@@ -73,12 +73,12 @@ export function usePublishDraft() {
     mutationFn: ({ slug, id }: { slug: string; id: string }) =>
       contentApi.publishDraft(slug, id),
     onSuccess: (_, { slug, id }) => {
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.stats() })
-      queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.stats() })
+      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
     },
   })
 }
@@ -90,10 +90,10 @@ export function useDiscardDraft() {
     mutationFn: ({ slug, id }: { slug: string; id: string }) =>
       contentApi.discardDraft(slug, id),
     onSuccess: (_, { slug, id }) => {
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
     },
   })
 }
@@ -124,29 +124,29 @@ export function useSaveContent() {
     },
     onSuccess: (_, variables) => {
       // Invalidate all content lists for this slug
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
       
       // Invalidate facets (statuses, tags) which might have changed
-      queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.all })
       
       // Invalidate the specific detail query if it was an update
       if (variables.id) {
-        queryClient.invalidateQueries({ 
+        void queryClient.invalidateQueries({ 
           queryKey: CONTENT_QUERY_KEYS.detail(variables.slug, variables.id) 
         })
       }
       
       // Invalidate recent-activity so the dashboard feed reflects the change immediately
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
 
       // Invalidate stats as status change might affect counts
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.stats() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.stats() })
 
       // Invalidate back-refs — saved entry may point to new/different targets
-      queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
+      void queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
 
       // Invalidate global drafts list
-      queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
     },
   })
 }

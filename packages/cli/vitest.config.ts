@@ -10,17 +10,10 @@ export default defineConfig({
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.ts'],
       exclude: [
+        // Only code with nothing to test: _config/testing_conventions.md §10.
         'src/test/**',
         'src/**/*.test.ts',
-        'src/**/index.ts',
-        'src/commands/deploy.ts',
-        'src/commands/init.ts',
-        'src/commands/onboard.ts',
-        'src/commands/seed-create.ts',
-        'src/commands/seed-load.ts',
-        'src/commands/update.ts',
-        'src/lib/wrangler.ts',
-        'src/lib/schema-diff.ts',
+        '**/*.d.ts',
       ],
       thresholds: {
         statements: 50,

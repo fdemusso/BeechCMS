@@ -105,7 +105,7 @@ export function ResetPasswordPage() {
         json: { token, password, locale: i18n.language, ...(codeRequired ? { mfaCode } : {}) },
       })
       toast.success(t("resetPassword.success"))
-      navigate("/login", { replace: true })
+      void navigate("/login", { replace: true })
     } catch (err) {
       const failure = describeResetFailure(err, t)
       if (failure.needsCode) setCodeRequired(true)

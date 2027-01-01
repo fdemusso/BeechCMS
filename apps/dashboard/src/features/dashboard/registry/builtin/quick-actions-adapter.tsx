@@ -13,7 +13,7 @@ export function QuickActionsAdapter() {
     <QuickActions
       onAction={(action) => {
         if (action === "new-entry") openCreatePalette()
-        else if (action === "settings" || action === "media" || action === "collections") navigate("/settings")
+        else if (action === "settings" || action === "media" || action === "collections") void navigate("/settings")
       }}
     />
   )

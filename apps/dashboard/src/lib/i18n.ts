@@ -12,7 +12,7 @@ import de from "@/locales/de.json"
 import fr from "@/locales/fr.json"
 
 // lookupLocalStorage must match the language the Language tab of the settings writes (it goes through i18n itself).
-i18n
+void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({

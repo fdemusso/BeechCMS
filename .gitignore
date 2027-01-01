@@ -52,6 +52,7 @@ apps/api/worker-configuration.d.ts
 
 # Test coverage & E2E
 coverage/
+coverage-integration/
 .vitest/
 e2e/.auth/
 e2e/.wrangler-e2e/

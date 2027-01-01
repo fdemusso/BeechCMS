@@ -98,7 +98,7 @@ export function AcceptInvitePage() {
     try {
       await rpc.auth.invitations.accept.$post({ json: { token, password, name, surname } })
       toast.success(t("acceptInvite.success"))
-      navigate("/login", { replace: true })
+      void navigate("/login", { replace: true })
     } catch (err) {
       const code = problemCode(err)
       if (code === "invitation-invalid" || code === "invitation-revoked") {

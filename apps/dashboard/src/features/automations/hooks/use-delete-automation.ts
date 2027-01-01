@@ -15,7 +15,7 @@ export function useDeleteAutomation(seedSlug: string) {
   return useMutation({
     mutationFn: (id: string) => automationsApi.remove(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
+      void queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
       toast.success(t('automations.toast.deleted'))
     },
     onError: () => {

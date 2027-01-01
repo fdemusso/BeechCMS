@@ -37,6 +37,7 @@ const COMMANDS = {
   lint: async () => (await load('lint')).lint(),
   doctor: async () => (await load('doctor')).doctor(),
   reset: runReset,
+  sonar: runSonar,
 }
 
 let tsxRegistered = false
@@ -64,6 +65,12 @@ async function runTest(rest) {
 /** k6 load suite (tests/k6). Not a Vitest tier: it needs k6 or Docker and boots its own Worker. */
 async function runPerf(rest) {
   const run = spawnSync(process.execPath, [resolve(ROOT, 'tests/k6/run.mjs'), ...rest], { stdio: 'inherit' })
+  process.exit(run.status ?? 1)
+}
+
+/** Local SonarQube Community Build (docker/sonar). */
+async function runSonar(rest) {
+  const run = spawnSync(process.execPath, [resolve(ROOT, 'scripts/sonar.mjs'), ...rest], { stdio: 'inherit' })
   process.exit(run.status ?? 1)
 }
 
@@ -101,6 +108,8 @@ function contributorHelp() {
       --keep          Keep the throwaway D1 under tests/k6/.wrangler-perf
     ${pc.cyan('lint')}            Run ESLint quality checks
     ${pc.cyan('doctor')}          Execute React diagnostics check on Dashboard
+    ${pc.cyan('sonar [action]')}  Local SonarQube: scan (default), up, mcp, stop, reset --yes
+      --coverage      Run the tests first and include their coverage in the scan
 `)
 }
 

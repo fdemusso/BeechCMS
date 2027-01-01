@@ -16,7 +16,7 @@ export function useCreateAutomation(seedSlug: string) {
   return useMutation({
     mutationFn: (body: CreateAutomationDto) => automationsApi.create(body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
+      void queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
       toast.success(t('automations.toast.created'))
     },
     onError: (error) => {

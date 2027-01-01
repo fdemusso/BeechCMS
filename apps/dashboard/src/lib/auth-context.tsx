@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   useEffect(() => {
-    recheckSetup()
+    void recheckSetup()
     const intervalId = window.setInterval(recheckSetup, SETUP_POLL_INTERVAL_MS)
     window.addEventListener('focus', recheckSetup)
 

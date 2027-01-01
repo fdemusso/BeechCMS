@@ -169,7 +169,7 @@ export const uploadRoutes = new Hono<AppEnv>()
 
     const jwtPayload = c.get('jwtPayload')
     if (jwtPayload) {
-      c.get('activityLogger').log({
+      void c.get('activityLogger').log({
         action: 'upload',
         entityType: 'media',
         entityId: key,
@@ -268,7 +268,7 @@ export const uploadRoutes = new Hono<AppEnv>()
 
     const jwtPayload = c.get('jwtPayload')
     if (jwtPayload) {
-      c.get('activityLogger').log({
+      void c.get('activityLogger').log({
         action: 'upload',
         entityType: 'media',
         entityId: sanitizedKey,

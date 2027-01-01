@@ -32,7 +32,7 @@ export function useUpdateGeneralSettings() {
   return useMutation({
     mutationFn: settingsApi.updateGeneralSettings,
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.general() })
+      void qc.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.general() })
     },
   })
 }

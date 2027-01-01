@@ -17,8 +17,8 @@ export function useUpdateAutomation(seedSlug: string) {
     mutationFn: ({ id, body }: { id: string; body: UpdateAutomationDto }) =>
       automationsApi.update(id, body),
     onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
-      queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.item(id) })
+      void queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.list(seedSlug) })
+      void queryClient.invalidateQueries({ queryKey: AUTOMATION_QUERY_KEYS.item(id) })
       toast.success(t('automations.toast.updated'))
     },
     onError: (error) => {

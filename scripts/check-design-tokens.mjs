@@ -118,10 +118,15 @@ const nonColorFor = (prefix) => {
 }
 const GLOBAL_COLOR = new Set(['transparent', 'current', 'inherit', 'initial', 'unset', 'none', 'auto'])
 
-/** color-mix() / hsl(var(--x)) built only from tokens follows the theme, so it is not a literal. */
-const derivedColor = (value) => /var\(--/.test(value) && !/#[0-9a-fA-F]{3,8}|rgba?\(\s*\d/.test(value)
+// In a class `_` stands for a space, and \b does not see it as the edge of a word.
+const COLOR_FUNCTION = String.raw`(?<![A-Za-z0-9-])(?:rgba?|hsla?|oklch|oklab|lab|lch)\(`
+const HEX_COLOR = '#[0-9a-fA-F]{3,8}(?![A-Za-z0-9-])'
 
-const COLOR_LITERAL = /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|\boklch\(|\boklab\(|\blab\(|\blch\(|\bcolor-mix\(/
+/** color-mix() / hsl(var(--x)) built only from tokens follows the theme, so it is not a literal. */
+const FIXED_COLOR = new RegExp(String.raw`${HEX_COLOR}|${COLOR_FUNCTION}[\s_]*[\d.]`)
+const derivedColor = (value) => /var\(--/.test(value) && !FIXED_COLOR.test(value)
+
+const COLOR_LITERAL = new RegExp(String.raw`${HEX_COLOR}|${COLOR_FUNCTION}|(?<![A-Za-z0-9-])color-mix\(`)
 
 // ─── declared tokens (read from the app's CSS) ───────────────────────────────────────────────────
 

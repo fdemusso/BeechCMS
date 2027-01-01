@@ -50,7 +50,7 @@ export const privacyRepairApp = new Hono<{ Bindings: Env; Variables: Variables }
     const queued = await context.get('queue').enqueue(PRIVACY_REPAIR_JOB, { jobId })
     if (!queued) console.warn(`Privacy repair '${jobId}' will resume from the scheduled worker.`)
 
-    context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: { op: 'privacy-repair', jobId, dryRun }, actor })
+    void context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: { op: 'privacy-repair', jobId, dryRun }, actor })
 
     // A literal the client can discriminate on: inside the object it would widen to `string`.
     const status: 'pending' = 'pending'

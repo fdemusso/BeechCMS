@@ -256,7 +256,7 @@ export async function publicEditHandler(context: PublicCtx) {
       : undefined
     await repository.update(seed, id, updateData, statusResult.value, { ifMatch })
 
-    context.get('notificationService').notify({
+    void context.get('notificationService').notify({
       title: `${seed.label}: Update`,
       message: `The entry "${slugResult.value.nextSlug}" has been modified via the public API.`,
       type: 'info',
@@ -268,7 +268,7 @@ export async function publicEditHandler(context: PublicCtx) {
     const labels = visibleLabels(seed, displayEntry)
     const title = String(labels.title || labels.name || slugResult.value.nextSlug)
 
-    context.get('activityLogger').log({
+    void context.get('activityLogger').log({
       action: 'update',
       entityType: 'content',
       entityId: id,

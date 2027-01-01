@@ -14,11 +14,11 @@ export function useBulkUpdate(slug: string) {
     mutationFn: (body: BulkUpdateBody) => contentApi.bulkUpdate(slug, body),
     // Also after a failure: a request that timed out may still have written some of the entries.
     onSettled: (_data, _error, variables) => {
-      queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+      void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
       for (const id of variables.ids) {
-        queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
+        void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })
       }
-      queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
+      void queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
     },
   })
 }

@@ -12,10 +12,10 @@ export type ContentListSnapshot = Array<[queryKey: readonly unknown[], data: Con
 
 /** Invalidates content lists, Trash, activity feed and back-refs — a delete or restore moves a row between them. */
 export function invalidateTrashSurfaces(queryClient: QueryClient): void {
-  queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEYS.all })
-  queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
-  queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
-  queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
+  void queryClient.invalidateQueries({ queryKey: TRASH_QUERY_KEYS.all })
+  void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.all })
+  void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+  void queryClient.invalidateQueries({ queryKey: [BACKREF_QUERY_KEY] })
 }
 
 /**

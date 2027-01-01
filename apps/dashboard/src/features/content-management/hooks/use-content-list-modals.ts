@@ -74,7 +74,7 @@ export function useContentListModals(slug: string | undefined) {
 
   const handleEdit = React.useCallback(
     (id: string) => {
-      if (slug) navigate(`/content/${slug}/${id}${location.search}`)
+      if (slug) void navigate(`/content/${slug}/${id}${location.search}`)
     },
     [slug, navigate, location.search]
   )
@@ -117,11 +117,11 @@ export function useContentListModals(slug: string | undefined) {
             ("nativeEvent" in defaultValues || "preventDefault" in defaultValues)))
 
       if (defaultValues && !isEvent) {
-        navigate(`/content/${slug}/create${location.search}`, {
+        void navigate(`/content/${slug}/create${location.search}`, {
           state: { defaultValues: defaultValues as Record<string, unknown> },
         })
       } else {
-        navigate(`/content/${slug}/create${location.search}`)
+        void navigate(`/content/${slug}/create${location.search}`)
       }
     },
     [slug, navigate, location.search],
@@ -130,7 +130,7 @@ export function useContentListModals(slug: string | undefined) {
   const handleCreatePrefilled = React.useCallback(
     (prefill: CreatePrefill) => {
       if (!slug) return
-      navigate(`/content/${slug}/create${location.search}`, {
+      void navigate(`/content/${slug}/create${location.search}`, {
         state: { defaultValues: prefill.defaultValues, fieldErrors: prefill.fieldErrors },
       })
     },

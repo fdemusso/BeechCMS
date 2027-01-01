@@ -174,7 +174,7 @@ export async function publicAddHandler(context: Context<AppEnv>) {
     const inRaw = rawData && rawData[decoy]
     const val = inBody !== undefined ? inBody : inRaw
     if (val !== undefined && val !== null && val !== '') {
-      context.get('activityLogger').log({
+      void context.get('activityLogger').log({
         action: 'security_alert',
         entityType: 'content',
         entityId: 'honeypot_trap',

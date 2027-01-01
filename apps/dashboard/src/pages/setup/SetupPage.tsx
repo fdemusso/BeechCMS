@@ -249,7 +249,7 @@ export function SetupPage() {
       // Stale needsSetup=true from the last poll would otherwise bounce us
       // straight back here via the RootLayout gate — refresh it first.
       await recheckSetup()
-      navigate('/login', { replace: true })
+      void navigate('/login', { replace: true })
     } catch (err: unknown) {
       setSubmitting(false)
       if (problemCode(err) === 'setup-token-invalid') {

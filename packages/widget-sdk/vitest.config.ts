@@ -13,7 +13,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.test.{ts,tsx}', 'src/**/index.ts', '**/*.types.ts'],
+      exclude: ['src/**/*.test.{ts,tsx}', '**/*.d.ts'],
     },
   },
 })

@@ -331,7 +331,7 @@ export function useEntryEditorDialog({
 
   const goBack = React.useCallback(() => {
     if (effectiveDraftContext || (isDraftContext && isCreate)) {
-      navigate("/drafts")
+      void navigate("/drafts")
     } else {
       onClose()
     }

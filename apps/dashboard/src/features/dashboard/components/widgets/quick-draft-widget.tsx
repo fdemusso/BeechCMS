@@ -71,15 +71,15 @@ export function QuickDraftWidget({
       return { id, seedSlug: effectiveSeed }
     },
     onSuccess: ({ id, seedSlug }) => {
-      queryClient.invalidateQueries({ queryKey: ["content"] })
-      queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
-      queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
-      queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
+      void queryClient.invalidateQueries({ queryKey: ["content"] })
+      void queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
+      void queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
       onCreated?.(id, seedSlug)
       setSuccess(true)
       setTimeout(() => {
-        navigate(`/content/${seedSlug}/${id}`)
+        void navigate(`/content/${seedSlug}/${id}`)
       }, 800)
     },
     onError: (err: Error) => {

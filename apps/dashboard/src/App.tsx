@@ -145,7 +145,7 @@ function RootLayout() {
   // to /setup regardless of which route or auth state they were sitting on.
   useEffect(() => {
     if (needsSetup && pathname !== '/setup') {
-      navigate('/setup', { replace: true })
+      void navigate('/setup', { replace: true })
     }
   }, [needsSetup, pathname, navigate])
 
