@@ -6,7 +6,7 @@
 
 # Interface: IDeletionLedger
 
-Append-only erasure log. `append` must be durable before the caller reports success:
+Erasure log. `append` must be durable before the caller reports success:
 a purge whose event was lost is a purge that a restore can silently undo.
 
 ## Methods
@@ -55,3 +55,26 @@ Streams recorded erasures for one seed, newest-first is NOT guaranteed.
 #### Returns
 
 `Promise`&lt;\{ `events`: [`DeletionLedgerEvent`](DeletionLedgerEvent.md)[]; `nextCursor?`: `string`; \}&gt;
+
+***
+
+### withdraw()
+
+> **withdraw**(`seedSlug`, `entryId`): `Promise`&lt;`void`&gt;
+
+Removes the event of an erasure that did not happen, because the entry was restored before its row was
+deleted. Never for an entry that was erased. Throws if the removal did not land.
+
+#### Parameters
+
+##### seedSlug
+
+`string`
+
+##### entryId
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`void`&gt;
