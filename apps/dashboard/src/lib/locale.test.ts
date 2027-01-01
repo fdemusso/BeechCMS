@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it } from "vitest"
 import i18n from "i18next"
-import { compareText, epochToMs, formatDay, formatDecimal, toDate, uiLocale } from "@/lib/locale"
+import { compareText, epochToMs, formatBucketLabel, formatDay, formatDecimal, toDate, uiLocale } from "@/lib/locale"
 
 afterEach(async () => {
   await i18n.changeLanguage("en")
@@ -56,5 +56,18 @@ describe("epochToMs", () => {
     const result = toDate("1786137500")
 
     expect(result.getTime()).toBe(1786137500000)
+  })
+})
+
+describe("formatBucketLabel", () => {
+  it.each([
+    ["en", ["Jun 4", "Jun 2026", "enterprise"]],
+    ["it", ["4 giu", "giu 2026", "enterprise"]],
+  ])("writes day and month buckets in the chosen language and leaves other labels (%s)", async (language, expected) => {
+    await i18n.changeLanguage(language)
+
+    const result = ["2026-06-04", "2026-06", "enterprise"].map(formatBucketLabel)
+
+    expect(result).toEqual(expected)
   })
 })

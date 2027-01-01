@@ -57,3 +57,14 @@ export function toDate(value: unknown): Date {
 export function formatDay(date: Date): string {
   return date.toLocaleDateString(uiLocale(), { year: "numeric", month: "short", day: "numeric" })
 }
+
+const BUCKET_LABEL = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/
+
+/** A chart bucket as the server names it ("2026-06-04", "2026-06") written for reading; anything else unchanged. */
+export function formatBucketLabel(label: string): string {
+  const match = BUCKET_LABEL.exec(label)
+  if (!match) return label
+  const [, year, month, day] = match
+  const date = new Date(Number(year), Number(month) - 1, Number(day ?? 1))
+  return date.toLocaleDateString(uiLocale(), day ? { day: "numeric", month: "short" } : { month: "short", year: "numeric" })
+}
