@@ -591,7 +591,19 @@
     "viewImage": "Afficher l’image",
     "downloadImage": "Télécharger l’image",
     "copyImage": "Copier l’image",
-    "copyImageLink": "Copier le lien de l’image"
+    "copyImageLink": "Copier le lien de l’image",
+    "imagesNotAdded_one": "{{count}} image non ajoutée",
+    "imagesNotAdded_other": "{{count}} images non ajoutées",
+    "imagesNotAdded_many": "{{count}} images non ajoutées",
+    "imageProblem": {
+      "type": "Type de fichier non autorisé",
+      "size": "Dépasse {{max}} Mo",
+      "empty": "Fichier vide",
+      "unreadable": "Le contenu copié n’inclut pas l’image. Copiez-la seule ou importez le fichier."
+    },
+    "imageUploadFailed": "{{name}} n’a pas été importé",
+    "imageNotUploaded": "L’import a échoué. Cette image ne sera pas enregistrée.",
+    "imageUploading": "Import de l’image"
   },
   "settings": {
     "title": "Paramètres",
@@ -1109,6 +1121,7 @@
       },
       "publishConfirmDesc": "Le brouillon remplace la version en ligne de cette entrée.",
       "busy": "Attendez la fin de l’opération en cours",
+      "waitingForFiles": "En attente des fichiers...",
       "discardDraft": {
         "label": "Abandonner le brouillon",
         "title": "Abandonner le brouillon en attente"

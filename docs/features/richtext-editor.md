@@ -38,7 +38,17 @@ If you render with TipTap instead, load extensions for everything the editor can
 
 ## Images
 
-Images you add in the editor are uploaded to storage at once, before you save. If you remove one or cancel, the editor deletes the uploads made in that session that the content no longer uses. See [Media engine](/features/media-engine).
+You can add images from the toolbar, drop them on the text or paste them. They go to storage at once, before you save, and **Save** waits until they are there. If you remove one or cancel, the editor deletes the uploads made in that session that the content no longer uses. See [Media engine](/features/media-engine).
+
+The editor takes the image types the Media library accepts, up to 5 MiB each. An image that fails to upload stays in the text with a retry, and the saved content leaves it out.
+
+Content pasted from a page or a document keeps its text, and each image depends on its address:
+
+| Address of the image | Result |
+| --- | --- |
+| `http` or `https` | Stays a link to the other site. It disappears from your content if that site removes it. |
+| Embedded in the HTML (`data:`) | Uploaded to your storage. |
+| Any other, such as `file:` from a word processor | Left out, with a message. Copy the image on its own or upload the file. |
 
 An image node carries its description in `attrs`:
 

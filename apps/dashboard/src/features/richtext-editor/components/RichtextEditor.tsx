@@ -2,10 +2,12 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useEffect, useRef } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { MinimalTiptapEditor } from "@/components/ui/minimal-tiptap"
-import { deleteUpload, uploadFile } from "@/lib/upload"
+import { useReportPendingValue } from "@/components/fields/hooks/use-pending-values"
+import { uploadFile } from "@/lib/upload"
+import { deleteSessionImage } from "../lib/session-images"
 import type { Content } from "@tiptap/react"
 
 interface RichtextEditorProps {
@@ -18,21 +20,28 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
   const { t } = useTranslation()
   const sessionImages = useRef<string[]>([])
   const lastValue = useRef(value)
+  const isClosed = useRef(false)
+  const [isUploading, setIsUploading] = useState(false)
+  useReportPendingValue(isUploading)
 
   // Keep track of the latest value to use it during cleanup
   useEffect(() => {
     lastValue.current = value
   }, [value])
 
-  const handleUpload = async (file: File) => {
+  const handleUpload = useCallback(async (file: File) => {
     const url = await uploadFile(file)
-    sessionImages.current.push(url)
+    // Nothing can refer to a file that arrives after the editor has closed.
+    if (isClosed.current) void deleteSessionImage(url)
+    else sessionImages.current.push(url)
     return url
-  }
+  }, [])
 
   // Session cleanup: delete images that were uploaded but not kept in the final text
   useEffect(() => {
+    isClosed.current = false
     return () => {
+      isClosed.current = true
       const finalContent = typeof lastValue.current === "string"
         ? lastValue.current
         : JSON.stringify(lastValue.current || "")
@@ -41,20 +50,7 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
       const finalUrls = new Set<string>(finalContent.match(/https?:\/\/[^\s"'\\]+/g) || [])
       const orphaned = sessionImages.current.filter((url) => !finalUrls.has(url))
 
-      void Promise.allSettled(
-        orphaned.map(async (url) => {
-          try {
-            // Extract the key from the URL path (e.g. /api/media/123-img.jpg?exp=…&sig=… -> 123-img.jpg):
-            // the API adds a read grant to the URLs of private files.
-            const key = new URL(url, window.location.origin).pathname.split('/').pop()
-            if (key) {
-              await deleteUpload(decodeURIComponent(key))
-            }
-          } catch (e) {
-            console.error("Session image cleanup failed for:", url, e)
-          }
-        })
-      )
+      void Promise.allSettled(orphaned.map(deleteSessionImage))
     }
   }, [])
 
@@ -70,6 +66,7 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
       editable={true}
       editorClassName="focus:outline-none"
       uploader={handleUpload}
+      onUploadingChange={setIsUploading}
     />
   )
 }

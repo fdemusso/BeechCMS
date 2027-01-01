@@ -115,6 +115,8 @@ function buildViewModel(overrides: Partial<SchemaFormViewModel> = {}): SchemaFor
     handleInputChange: vi.fn(),
     handleSubmit: vi.fn(),
     isBusy: false,
+    hasPendingValues: false,
+    reportPendingValue: () => {},
     saveLabel: "Save",
     goBack: vi.fn(),
     closeGuard: {
@@ -155,6 +157,33 @@ describe("SchemaFormShell", () => {
     render(<SchemaFormShell vm={buildViewModel()} open />)
 
     expect(screen.getByLabelText("field-title")).toBeInTheDocument()
+  })
+
+  describe("while a field is still uploading", () => {
+    const secondTab = { ...layout.tabs[0], id: "tab-2", label: "Second", sections: [{ id: "sec-2", label: "More", columns: [{ id: "col-2", fields: [{ branchId: "br_body" }] }] }] }
+    const twoTabs = {
+      layout: { ...layout, tabs: [layout.tabs[0], secondTab] },
+      branchById: { br_title: branchTitle, br_body: { ...branchTitle, id: "br_body", alias: "body" } },
+    }
+
+    it("the save button is disabled", () => {
+      render(<SchemaFormShell vm={buildViewModel({ hasPendingValues: true })} open />)
+
+      const save = screen.getByRole("button", { name: "Save" })
+
+      expect(save).toBeDisabled()
+    })
+
+    // A tab normally unmounts the fields of the others, and an upload ends with its field.
+    it.each([[true, 1], [false, 0]])("pending %s: changing tab leaves %i field of the first one alive", async (hasPendingValues, alive) => {
+      const user = userEvent.setup()
+      render(<SchemaFormShell vm={buildViewModel({ ...twoTabs, hasPendingValues })} open />)
+
+      await user.click(screen.getByRole("tab", { name: "Second" }))
+
+      expect(screen.getByLabelText("field-body")).toBeInTheDocument()
+      expect(screen.queryAllByLabelText("field-title")).toHaveLength(alive)
+    })
   })
 
   it("hides the delete button when capabilities.delete is false", () => {

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
+import { fileInputAccept } from "@/lib/file-accept"
 import { AltTextFields, EMPTY_ALT_TEXT, toAltAttributes, type AltText } from "./alt-text-fields"
 
 interface ImageEditBlockProps {
@@ -99,7 +100,7 @@ export const ImageEditBlock: React.FC<ImageEditBlockProps> = ({
       </Button>
       <input
         type="file"
-        accept="image/*"
+        accept={fileInputAccept("image")}
         ref={fileInputRef}
         multiple
         className="hidden"

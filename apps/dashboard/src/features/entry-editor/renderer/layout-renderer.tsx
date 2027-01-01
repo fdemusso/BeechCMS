@@ -52,6 +52,8 @@ export interface RendererProps {
   readonly isReadOnly?: boolean
   /** Content-localization context; see {@link RendererLocalization}. */
   readonly localization?: RendererLocalization
+  /** Keeps the fields of the other tabs alive, for work that ends with the field: an upload in progress. */
+  readonly keepTabsMounted?: boolean
 }
 
 /** Static ID representing the injected Danger Zone tab structure. */
@@ -76,6 +78,7 @@ export function LayoutRenderer({
   onActiveTabChange,
   isReadOnly,
   localization,
+  keepTabsMounted = false,
 }: RendererProps) {
   const [internalActiveTabId, setInternalActiveTabId] = React.useState(
     () => layout.tabs[0]?.id ?? ""
@@ -118,7 +121,12 @@ export function LayoutRenderer({
         </TabsList>
       </div>
       {layout.tabs.map((tab) => (
-        <TabsContent key={tab.id} value={tab.id} className="mt-0 outline-none">
+        <TabsContent
+          key={tab.id}
+          value={tab.id}
+          forceMount={keepTabsMounted || undefined}
+          className="mt-0 outline-none data-[state=inactive]:hidden"
+        >
           <fieldset disabled={isReadOnly} className="contents">
             <TabSections
               tab={tab}

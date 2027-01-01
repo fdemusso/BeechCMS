@@ -53,7 +53,10 @@ export interface SchemaFormViewModel {
   handleInputChange: (alias: string, value: unknown) => void
   handleSubmit: (e: React.SyntheticEvent<HTMLFormElement>) => void | Promise<void>
   isBusy: boolean
-  saveLabel: string               // hook decides "Create" / "Save" / "Save draft" / "Saving..."
+  /** A field is still uploading or checking a file: saving waits for it. */
+  hasPendingValues: boolean
+  reportPendingValue: (change: 1 | -1) => void
+  saveLabel: string               // hook decides "Create" / "Save" / "Save draft" / "Saving..." / "Waiting for files..."
 
   // navigation / dirty guard
   goBack: () => void

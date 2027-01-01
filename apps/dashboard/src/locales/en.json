@@ -586,7 +586,18 @@
     "viewImage": "View image",
     "downloadImage": "Download image",
     "copyImage": "Copy image",
-    "copyImageLink": "Copy image link"
+    "copyImageLink": "Copy image link",
+    "imagesNotAdded_one": "{{count}} image not added",
+    "imagesNotAdded_other": "{{count}} images not added",
+    "imageProblem": {
+      "type": "File type not allowed",
+      "size": "Larger than {{max}} MB",
+      "empty": "Empty file",
+      "unreadable": "The copied content does not include the image. Copy it on its own, or upload the file."
+    },
+    "imageUploadFailed": "{{name}} was not uploaded",
+    "imageNotUploaded": "Upload failed. This image will not be saved.",
+    "imageUploading": "Uploading image"
   },
   "settings": {
     "title": "Settings",
@@ -1099,6 +1110,7 @@
       },
       "publishConfirmDesc": "The draft replaces the live version of this entry.",
       "busy": "Wait for the current operation to finish",
+      "waitingForFiles": "Waiting for files...",
       "discardDraft": {
         "label": "Discard draft",
         "title": "Discard pending draft"

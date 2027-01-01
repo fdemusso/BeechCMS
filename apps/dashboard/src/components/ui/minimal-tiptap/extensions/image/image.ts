@@ -4,20 +4,14 @@
 
 import type { ImageOptions } from "@tiptap/extension-image"
 import { Image as TiptapImage } from "@tiptap/extension-image"
-import type { Editor } from "@tiptap/react"
 import { ReactNodeViewRenderer } from "@tiptap/react"
 import { ImageViewBlock } from "./components/image-view-block"
-import {
-  filterFiles,
-  randomId,
-  type FileError,
-  type FileValidationOptions,
-} from "../../utils"
-import { ReplaceStep } from "@tiptap/pm/transform"
-import type { Attrs } from "@tiptap/pm/model"
-import type { UploadReturnType } from "./shared"
-
-export type { UploadReturnType }
+import { randomId, sanitizeUrl } from "../../shared"
+import { Fragment } from "@tiptap/pm/model"
+import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { dataUrlToBlob } from "./data-url"
+import { adoptImages, moveCursorAfterImage, settleImages, startUploads } from "./image-nodes"
+import { ImageUploads, type ImageProblem } from "./image-uploads"
 
 type ImageAction = "download" | "copyImage" | "copyLink"
 
@@ -30,10 +24,12 @@ interface ImageActionProps extends DownloadImageCommandProps {
   action: ImageAction
 }
 
-interface CustomImageOptions
-  extends ImageOptions, Omit<FileValidationOptions, "allowBase64"> {
-  uploadFn?: (file: File, editor: Editor) => Promise<UploadReturnType>
-  onImageRemoved?: (props: Attrs) => void
+interface CustomImageOptions extends ImageOptions {
+  allowedMimeTypes: readonly string[]
+  maxFileSize: number
+  uploadFn: (file: File) => Promise<string>
+  onProblems?: (problems: ImageProblem[]) => void
+  onUploadError?: (file: File, error: unknown) => void
   onActionSuccess?: (props: ImageActionProps) => void
   onActionError?: (error: Error, props: ImageActionProps) => void
   downloadImage?: (
@@ -48,11 +44,16 @@ interface CustomImageOptions
     props: ImageActionProps,
     options: CustomImageOptions
   ) => Promise<void>
-  onValidationError?: (errors: FileError[]) => void
-  onToggle?: (editor: Editor, files: File[], pos: number) => void
+}
+
+interface ImageStorage {
+  uploads: ImageUploads
 }
 
 declare module "@tiptap/react" {
+  interface Storage {
+    image: ImageStorage
+  }
   interface Commands<ReturnType> {
     setImages: {
       setImages: (
@@ -68,8 +69,9 @@ declare module "@tiptap/react" {
     copyLink: {
       copyLink: (attrs: DownloadImageCommandProps) => ReturnType
     }
-    toggleImage: {
-      toggleImage: () => ReturnType
+    insertImageFiles: {
+      /** Uploads the files and inserts their images at `pos`, or at the selection. Reports the files it refuses. */
+      insertImageFiles: (files: readonly File[], pos?: number) => ReturnType
     }
   }
 }
@@ -81,22 +83,6 @@ const handleError = (
 ): void => {
   const typedError = error instanceof Error ? error : new Error("Unknown error")
   errorHandler?.(typedError, props)
-}
-
-const handleDataUrl = (src: string): { blob: Blob; extension: string } => {
-  const [header, base64Data] = src.split(",")
-  const mimeType = header?.split(":")[1]?.split(";")[0]
-  const extension = mimeType?.split("/")[1]
-  if (!mimeType || !extension || base64Data === undefined) {
-    throw new Error("Invalid data URL")
-  }
-  const byteCharacters = atob(base64Data)
-  const byteArray = new Uint8Array(byteCharacters.length)
-  for (let i = 0; i < byteCharacters.length; i++) {
-    byteArray[i] = byteCharacters.charCodeAt(i)
-  }
-  const blob = new Blob([byteArray], { type: mimeType })
-  return { blob, extension }
 }
 
 const handleImageUrl = async (
@@ -112,7 +98,9 @@ const handleImageUrl = async (
 const fetchImageBlob = async (
   src: string
 ): Promise<{ blob: Blob; extension: string }> => {
-  return src.startsWith("data:") ? handleDataUrl(src) : handleImageUrl(src)
+  if (!src.startsWith("data:")) return handleImageUrl(src)
+  const blob = dataUrlToBlob(src)
+  return { blob, extension: blob.type.split(/\/|\+/)[1] }
 }
 
 const saveImage = async (
@@ -175,7 +163,7 @@ const copyLink = async (
   }
 }
 
-export const Image = TiptapImage.extend<CustomImageOptions>({
+export const Image = TiptapImage.extend<CustomImageOptions, ImageStorage>({
   atom: true,
 
   addOptions() {
@@ -189,12 +177,52 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
 
       allowedMimeTypes: [],
       maxFileSize: 0,
-      uploadFn: undefined,
-      onToggle: undefined,
+      uploadFn: () => Promise.reject(new Error("No upload function")),
       downloadImage: undefined,
       copyImage: undefined,
       copyLink: undefined,
     }
+  },
+
+  addStorage() {
+    return { uploads: undefined as unknown as ImageUploads }
+  },
+
+  // The uploads belong to one editor, and the storage is filled before there is one.
+  onBeforeCreate() {
+    const { editor, options } = this
+    this.storage.uploads = new ImageUploads({
+      allowedMimeTypes: options.allowedMimeTypes,
+      maxFileSize: options.maxFileSize,
+      upload: options.uploadFn,
+      onSettled: () => {
+        if (editor.isDestroyed) return
+        const tr = settleImages(editor.state, this.storage.uploads) ?? editor.state.tr.setMeta("addToHistory", false)
+        editor.view.dispatch(tr)
+      },
+      onFailure: (file, error) => options.onUploadError?.(file, error),
+      onProblems: (problems) => options.onProblems?.(problems),
+    })
+  },
+
+  onDestroy() {
+    this.storage.uploads.dispose()
+  },
+
+  addProseMirrorPlugins() {
+    const { uploads } = this.storage
+    return [
+      new Plugin({
+        key: new PluginKey("imageUploads"),
+        appendTransaction: (transactions, _oldState, newState) =>
+          transactions.some(({ docChanged }) => docChanged) ? settleImages(newState, uploads) : null,
+        view: () => ({
+          update: (view, previous) => {
+            if (!view.state.doc.eq(previous.doc)) startUploads(view.state.doc, uploads)
+          },
+        }),
+      }),
+    ]
   },
 
   addAttributes() {
@@ -232,54 +260,38 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
   addCommands() {
     return {
       setImages:
-        (attrs) =>
-        ({ commands }) => {
-          const [validImages, errors] = filterFiles(attrs, {
-            allowedMimeTypes: this.options.allowedMimeTypes,
-            maxFileSize: this.options.maxFileSize,
-            allowBase64: this.options.allowBase64,
+        (images) =>
+        ({ commands, tr }) => {
+          const { uploads } = this.storage
+          const nodes = images.flatMap(({ src, alt, decorative, title }) => {
+            const attrs = { id: randomId(), alt, decorative: decorative ?? false, title }
+            if (src instanceof File) {
+              const uploadSrc = uploads.add(src)
+              return uploadSrc ? [this.type.create({ ...attrs, src: uploadSrc, fileName: src.name })] : []
+            }
+            // A link typed without its protocol gets one; embedded data keeps its own and is uploaded.
+            const link = src.startsWith("data:") ? src : sanitizeUrl(src)
+            return adoptImages(Fragment.from(this.type.create({ ...attrs, src: link })), uploads).content
           })
+          uploads.reportProblems()
+          if (nodes.length === 0 || !commands.insertContent(nodes.map((node) => node.toJSON()))) return false
+          moveCursorAfterImage(tr)
+          return true
+        },
 
-          if (errors.length > 0 && this.options.onValidationError) {
-            this.options.onValidationError(errors)
-          }
-
-          if (validImages.length > 0) {
-            return commands.insertContent(
-              validImages.map((image) => {
-                if (image.src instanceof File) {
-                  const blobUrl = URL.createObjectURL(image.src)
-                  const id = randomId()
-
-                  return {
-                    type: this.type.name,
-                    attrs: {
-                      id,
-                      src: blobUrl,
-                      alt: image.alt,
-                      decorative: image.decorative ?? false,
-                      title: image.title,
-                      fileName: image.src.name,
-                    },
-                  }
-                } else {
-                  return {
-                    type: this.type.name,
-                    attrs: {
-                      id: randomId(),
-                      src: image.src,
-                      alt: image.alt,
-                      decorative: image.decorative ?? false,
-                      title: image.title,
-                      fileName: null,
-                    },
-                  }
-                }
-              })
-            )
-          }
-
-          return false
+      insertImageFiles:
+        (files, pos) =>
+        ({ commands, tr }) => {
+          const { uploads } = this.storage
+          const nodes = files.flatMap((file) => {
+            const src = uploads.add(file)
+            return src ? [{ type: this.name, attrs: { id: randomId(), src, fileName: file.name } }] : []
+          })
+          uploads.reportProblems()
+          if (nodes.length === 0) return false
+          const inserted = pos === undefined ? commands.insertContent(nodes) : commands.insertContentAt(pos, nodes)
+          if (inserted) moveCursorAfterImage(tr)
+          return inserted
         },
 
       downloadImage: (attrs) => () => {
@@ -299,65 +311,7 @@ export const Image = TiptapImage.extend<CustomImageOptions>({
         void copyLinkFunc({ ...attrs, action: "copyLink" }, this.options)
         return true
       },
-
-      toggleImage:
-        () =>
-        ({ editor }) => {
-          const input = document.createElement("input")
-          input.type = "file"
-          input.accept = this.options.allowedMimeTypes.join(",")
-          input.onchange = () => {
-            const files = input.files
-            if (!files) return
-
-            const [validImages, errors] = filterFiles(Array.from(files), {
-              allowedMimeTypes: this.options.allowedMimeTypes,
-              maxFileSize: this.options.maxFileSize,
-              allowBase64: this.options.allowBase64,
-            })
-
-            if (errors.length > 0 && this.options.onValidationError) {
-              this.options.onValidationError(errors)
-              return false
-            }
-
-            if (validImages.length === 0) return false
-
-            if (this.options.onToggle) {
-              this.options.onToggle(
-                editor,
-                validImages,
-                editor.state.selection.from
-              )
-            }
-
-            return false
-          }
-
-          input.click()
-          return true
-        },
     }
-  },
-
-  onTransaction({ transaction }) {
-    transaction.steps.forEach((step) => {
-      if (step instanceof ReplaceStep && step.slice.size === 0) {
-        const deletedPages = transaction.before.content.cut(step.from, step.to)
-
-        deletedPages.forEach((node) => {
-          if (node.type.name === "image") {
-            const attrs = node.attrs
-
-            if (attrs.src.startsWith("blob:")) {
-              URL.revokeObjectURL(attrs.src)
-            }
-
-            this.options.onImageRemoved?.(attrs)
-          }
-        })
-      }
-    })
   },
 
   addNodeView() {

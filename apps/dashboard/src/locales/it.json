@@ -586,7 +586,18 @@
     "viewImage": "Visualizza immagine",
     "downloadImage": "Scarica immagine",
     "copyImage": "Copia immagine",
-    "copyImageLink": "Copia link dell'immagine"
+    "copyImageLink": "Copia link dell'immagine",
+    "imagesNotAdded_one": "{{count}} immagine non aggiunta",
+    "imagesNotAdded_other": "{{count}} immagini non aggiunte",
+    "imageProblem": {
+      "type": "Tipo di file non consentito",
+      "size": "Supera {{max}} MB",
+      "empty": "File vuoto",
+      "unreadable": "Il contenuto copiato non include l'immagine. Copiala da sola o carica il file."
+    },
+    "imageUploadFailed": "{{name}} non è stata caricata",
+    "imageNotUploaded": "Caricamento non riuscito. Questa immagine non verrà salvata.",
+    "imageUploading": "Caricamento dell'immagine"
   },
   "settings": {
     "title": "Impostazioni",
@@ -1099,6 +1110,7 @@
       },
       "publishConfirmDesc": "La bozza sostituisce la versione pubblicata di questo contenuto.",
       "busy": "Attendi la fine dell'operazione in corso",
+      "waitingForFiles": "In attesa dei file...",
       "discardDraft": {
         "label": "Scarta bozza",
         "title": "Scarta bozza in sospeso"

@@ -25,6 +25,7 @@ import {
 } from "@/features/content-management"
 import { useActiveSeed } from "@/features/shared"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
+import { usePendingValues } from "@/components/fields/hooks/use-pending-values"
 import type { RendererBranchMap, RendererLocalization } from "../renderer/layout-renderer"
 import type { LocaleSwitcherProps } from "../renderer/locale-switcher"
 import type { TemplateNameFieldProps } from "../renderer/template-name-field"
@@ -155,6 +156,9 @@ export function useEntryEditorDialog({
 
   const { canGlobally } = usePermissions()
   const canEditLayoutFlag = canGlobally("manage_seeds")
+
+  // A file still uploading is not in the form yet: a save now would leave it out.
+  const { hasPending: hasPendingValues, report: reportPendingValue } = usePendingValues()
 
   const closeGuard = useUnsavedChangesGuard(isDirty)
   const { arm: armCloseGuard, release: releaseCloseGuard } = closeGuard
@@ -441,7 +445,7 @@ export function useEntryEditorDialog({
   }
 
   const handlePublishDraft = async () => {
-    if (!schemaSlug || !entryId) return
+    if (!schemaSlug || !entryId || hasPendingValues) return
     // Publishing takes the stored draft: what is only in the form has to be saved to it first.
     if (isDirty && hasInvalidJson()) return
     setFieldErrors({})
@@ -500,6 +504,7 @@ export function useEntryEditorDialog({
 
   /** The submit button's path, shared with the palette's save action. */
   const handleSave = async () => {
+    if (hasPendingValues) return
     if (isTemplateMode) {
       await handleSaveTemplate()
     } else if (effectiveDraftContext) {
@@ -523,7 +528,8 @@ export function useEntryEditorDialog({
   const submitKey = isTemplateMode
     ? "content.editor.templateMode.save"
     : submitLabelKey({ isCreate, isDraftContext, effectiveDraftContext })
-  const saveLabel = t(isBusy ? "content.editor.saving" : submitKey)
+  const waitKey = hasPendingValues ? "content.editor.waitingForFiles" : submitKey
+  const saveLabel = t(isBusy ? "content.editor.saving" : waitKey)
 
   const localization: RendererLocalization | undefined = localeConfig && activeLocale
     ? {
@@ -564,7 +570,7 @@ export function useEntryEditorDialog({
     hasPendingDraftNotice,
     hasRestrictedRefs,
     isReadOnly,
-    isWorking: isBusy || isDeleting || isDiscarding,
+    isWorking: isBusy || hasPendingValues || isDeleting || isDiscarding,
     handlers: {
       save: handleSave,
       publishDraft: handlePublishDraft,
@@ -608,6 +614,8 @@ export function useEntryEditorDialog({
     handleDelete,
     handleSubmit,
     isBusy,
+    hasPendingValues,
+    reportPendingValue,
     saveLabel,
     hasSaveDropdown,
     capabilities,
@@ -615,7 +623,8 @@ export function useEntryEditorDialog({
     entryId,
     isReadOnly,
     setIsReadOnly,
-    localeSwitcher,
+    // Another language replaces the fields, and with them the uploads in progress.
+    localeSwitcher: localeSwitcher && { ...localeSwitcher, disabled: hasPendingValues },
     localization,
     templateNameField,
   }

@@ -4,17 +4,18 @@
 
 import { Extension } from "@tiptap/react"
 import { Plugin, PluginKey } from "@tiptap/pm/state"
+import { adoptImages } from "../image/image-nodes"
 
 /**
  * Simple heuristic to check if text looks like Markdown.
  * Based on the official tiptap documentation.
  */
-function looksLikeMarkdown(text: string): boolean {
+export function looksLikeMarkdown(text: string): boolean {
   return (
     /^#{1,6}\s/.test(text) || // Headings
     /\*\*[^*]+\*\*/.test(text) || // Bold
     /\*[^*]+\*/.test(text) || // Italic
-    /\[.+\]\(.+\)/.test(text) || // Links
+    /\[[^[\]]+\]\([^()]+[()]/.test(text) || // Links: no bracket inside the match, or a long line takes quadratic time
     /^[-*+]\s/.test(text) || // Unordered lists
     /^\d+\.\s/.test(text) || // Ordered lists
     /^>\s/.test(text) || // Blockquotes
@@ -63,8 +64,10 @@ export const MarkdownPaste = Extension.create({
             }
 
             try {
-              // Use insertContent with contentType: 'markdown' to let tiptap handle parsing and schema validation
-              editor.commands.insertContent(text, { contentType: 'markdown' })
+              const { uploads } = editor.storage.image
+              const pasted = editor.schema.nodeFromJSON(editor.markdown.parse(text))
+              editor.commands.insertContent(adoptImages(pasted.content, uploads).toJSON())
+              uploads.reportProblems()
 
               // Only prevent default if insertion succeeded
               event.preventDefault()

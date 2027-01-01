@@ -34,7 +34,7 @@ export interface EntryPageActionsInput {
   readonly hasPendingDraftNotice: boolean
   readonly hasRestrictedRefs: boolean
   readonly isReadOnly: boolean
-  /** isBusy || isDeleting || isDiscarding: a mutation is in flight. */
+  /** isBusy || hasPendingValues || isDeleting || isDiscarding: a mutation or an upload is in flight. */
   readonly isWorking: boolean
   readonly handlers: EntryPageActionHandlers
 }
