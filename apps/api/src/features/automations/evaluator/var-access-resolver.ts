@@ -21,7 +21,7 @@ function toNumeric(v: unknown): number {
     const d = Date.parse(v)
     if (!Number.isNaN(d)) return d / 1000
   }
-  return NaN
+  return Number.NaN
 }
 
 function numericCoerce(a: unknown, b: unknown): { left: unknown; right: unknown } {

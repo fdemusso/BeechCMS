@@ -1,12 +1,10 @@
-import { useTranslation } from "react-i18next"
-import type { ReactNode } from "react"
-import type { IconComponent } from '@/lib/icon-registry'
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-"use client"
-
+import { useTranslation } from "react-i18next"
+import type { ReactNode } from "react"
+import type { IconComponent } from '@/lib/icon-registry'
 import { useRef, useState } from "react"
 import type { ComponentProps } from "react"
 import { ChevronRight } from '@/components/icons'

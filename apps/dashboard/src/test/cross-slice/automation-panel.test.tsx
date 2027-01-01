@@ -32,7 +32,7 @@ const queryClient = new QueryClient({
 })
 
 describe("AutomationPanel rendering", () => {
-  it("renders empty state without crashing when open is true", () => {
+  it("shows the empty state when the content type has no automations", () => {
     mockUseAutomations.mockReturnValue({ data: [], isLoading: false })
     render(
       <QueryClientProvider client={queryClient}>
@@ -45,6 +45,9 @@ describe("AutomationPanel rendering", () => {
         />
       </QueryClientProvider>
     )
+
+    expect(screen.getByRole("heading", { name: "No automations" })).toBeInTheDocument()
+    expect(screen.getByText("Create the first automation for this content type")).toBeInTheDocument()
   })
 
   it("renders automations list without crashing when open is true and there are automations", () => {

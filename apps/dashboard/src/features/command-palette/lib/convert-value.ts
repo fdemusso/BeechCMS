@@ -91,7 +91,7 @@ function convertColor(input: string): Conversion | null {
 
   const digits = match[1].toLowerCase()
   const full = digits.length === 3 ? [...digits].map((digit) => digit + digit).join("") : digits
-  const [red, green, blue] = [0, 2, 4].map((offset) => parseInt(full.slice(offset, offset + 2), 16))
+  const [red, green, blue] = [0, 2, 4].map((offset) => Number.parseInt(full.slice(offset, offset + 2), 16))
   // design-ok: color conversion utility output string, not a styled colour literal
   return { kind: "color", from: `#${digits}`, to: `rgb(${red}, ${green}, ${blue})` }
 }

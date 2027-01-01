@@ -3127,6 +3127,7 @@
     "strengthFair": "Fair",
     "strengthStrong": "Strong",
     "submit": "Activate account",
+    "submitting": "Accepting...",
     "success": "Account activated. You can now log in.",
     "accountExists": "An account with this email already exists. Sign in instead.",
     "generic": {

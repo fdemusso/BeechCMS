@@ -39,9 +39,9 @@ function isValidIsoDate(value: string): boolean {
   const ts = Date.parse(value)
   if (Number.isNaN(ts)) return false
 
-  const y = parseInt(value.slice(0, 4), 10)
-  const m = parseInt(value.slice(5, 7), 10)
-  const d = parseInt(value.slice(8, 10), 10)
+  const y = Number.parseInt(value.slice(0, 4), 10)
+  const m = Number.parseInt(value.slice(5, 7), 10)
+  const d = Number.parseInt(value.slice(8, 10), 10)
 
   // `Date.UTC` reads a year below 100 as 19xx.
   const date = new Date(0)

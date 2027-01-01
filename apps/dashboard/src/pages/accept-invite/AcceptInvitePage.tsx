@@ -207,7 +207,7 @@ export function AcceptInvitePage() {
                 </Field>
                 <Field>
                   <Button type="submit" disabled={!isFormValid || isSubmitting}>
-                    {isSubmitting ? t("acceptInvite.submit") : t("acceptInvite.submit")}
+                    {isSubmitting ? t("acceptInvite.submitting") : t("acceptInvite.submit")}
                   </Button>
                 </Field>
                 <div className="text-center">

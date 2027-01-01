@@ -3151,6 +3151,7 @@
     "strengthFair": "Aceptable",
     "strengthStrong": "Fuerte",
     "submit": "Activar cuenta",
+    "submitting": "Aceptando...",
     "success": "Cuenta activada. Ya puedes iniciar sesión.",
     "accountExists": "Ya existe una cuenta con este correo. Inicia sesión.",
     "generic": {

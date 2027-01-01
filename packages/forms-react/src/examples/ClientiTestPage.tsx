@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import React, { useState } from 'react'
+import React, { useId, useState } from 'react'
 import { BeechForm, Honeypot, useBeechForm } from '../index.js'
 import type { Locale } from '../types.js'
 
@@ -63,6 +63,9 @@ function HeadlessCustomClientiForm({
     onError,
   })
 
+  const nameId = useId()
+  const emailId = useId()
+
   if (form.isSuccess) {
     return (
       <div style={{ padding: 16, background: '#f0fdf4', color: '#166534', borderRadius: 6 }}>
@@ -81,24 +84,26 @@ function HeadlessCustomClientiForm({
       ) : (
         <>
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Nome Azienda / Ragione Sociale *</label>
+            <label htmlFor={nameId} style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Nome Azienda / Ragione Sociale *</label>
             <input
               {...form.register('name')}
+              id={nameId}
               placeholder="es. Acme Corporation"
               style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db' }}
             />
-            {form.errors.name && <span style={{ color: '#dc2626', fontSize: 12 }}>{form.errors.name}</span>}
+            {form.errors.name && <span id="name-error" style={{ color: '#dc2626', fontSize: 12 }}>{form.errors.name}</span>}
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Email Aziendale *</label>
+            <label htmlFor={emailId} style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4 }}>Email Aziendale *</label>
             <input
               {...form.register('email')}
+              id={emailId}
               type="email"
               placeholder="contatto@acme.com"
               style={{ width: '100%', padding: '8px 10px', borderRadius: 6, border: '1px solid #d1d5db' }}
             />
-            {form.errors.email && <span style={{ color: '#dc2626', fontSize: 12 }}>{form.errors.email}</span>}
+            {form.errors.email && <span id="email-error" style={{ color: '#dc2626', fontSize: 12 }}>{form.errors.email}</span>}
           </div>
 
           <button

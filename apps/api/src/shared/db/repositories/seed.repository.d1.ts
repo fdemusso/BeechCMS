@@ -93,14 +93,14 @@ export class D1SeedRepository implements ISeedRepository {
     const r = await this.db
       .prepare(`SELECT value FROM seed_meta WHERE id = 'registry_version' LIMIT 1`)
       .first<{ value: string }>()
-    return r ? parseInt(r.value, 10) || 1 : 1
+    return r ? Number.parseInt(r.value, 10) || 1 : 1
   }
 
   async bumpRegistryVersion(): Promise<number> {
     const r = await this.db
       .prepare(`UPDATE seed_meta SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT) WHERE id = 'registry_version' RETURNING value`)
       .first<{ value: string }>()
-    return r ? parseInt(r.value, 10) : 1
+    return r ? Number.parseInt(r.value, 10) : 1
   }
 
   async applyAtomic(input: SeedApplyInput): Promise<SeedApplyResult> {
