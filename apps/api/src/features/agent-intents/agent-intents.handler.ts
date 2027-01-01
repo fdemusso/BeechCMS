@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { Hono, type ExecutionContext } from 'hono'
+import { Hono, type Context, type ExecutionContext } from 'hono'
 import { OPERATION_CATALOG, agentEnvironment, requiresConfirmation } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 import { publicProblem } from '../../public/errors/problem-details'
@@ -21,6 +21,44 @@ import {
 
 /** Status answered as the replay result when the intent's operation left the catalog. */
 const OPERATION_GONE_STATUS = 410
+
+function intentNotFound(c: Context<AppEnv>) {
+  return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
+}
+
+/**
+ * Records the caller's decision on one of their intents, once: only a pending, unexpired intent takes one.
+ *
+ * @returns The intent as it was before the decision, or the problem response to answer with.
+ */
+async function decideIntent(c: Context<AppEnv>, intentId: string, decision: 'approved' | 'rejected') {
+  const userId = c.get('jwtPayload').sub
+  const repository = c.get('agentIntentRepository')
+  const now = c.get('clock').nowSeconds()
+
+  const intent = await repository.findForUser(intentId, userId)
+  if (!intent) return { ok: false as const, response: intentNotFound(c) }
+
+  const isPending = intent.status === 'pending'
+  if (isPending && intent.expiresAt <= now) {
+    await repository.expire(intentId, userId, now)
+    return {
+      ok: false as const,
+      response: publicProblem(c, { type: AGENT_INTENT_ERRORS.EXPIRED, title: 'Conflict', status: 409, detail: 'Intent has expired.' }),
+    }
+  }
+  // Disconnecting the app expires its intents; this catches one stored while that was happening.
+  if (decision === 'approved' && isPending && !(await c.get('oauthConsentRepository').findActive(intent.clientId, userId))) {
+    await repository.expirePendingForClient(intent.clientId, userId, now)
+  }
+  if (!(await repository.decide(intentId, userId, decision, now))) {
+    return {
+      ok: false as const,
+      response: publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_PENDING, title: 'Conflict', status: 409, detail: 'Intent is not pending.' }),
+    }
+  }
+  return { ok: true as const, intent }
+}
 
 /**
  * Agent intents feature handler.
@@ -61,7 +99,7 @@ const agentIntentsApp = new Hono<AppEnv>()
   .get('/intents/:id', async (c) => {
     const record = await c.get('agentIntentRepository').findForUser(c.req.param('id'), c.get('jwtPayload').sub)
     if (!record) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
+      return intentNotFound(c)
     }
     return c.json({ intent: toIntentDetailView(record, c.get('clock').nowSeconds()) }, 200)
   })
@@ -70,23 +108,10 @@ const agentIntentsApp = new Hono<AppEnv>()
     const intentId = c.req.param('id')
     const userId = c.get('jwtPayload').sub
     const repository = c.get('agentIntentRepository')
-    const now = c.get('clock').nowSeconds()
 
-    const intent = await repository.findForUser(intentId, userId)
-    if (!intent) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
-    }
-    if (intent.status === 'pending' && intent.expiresAt <= now) {
-      await repository.expire(intentId, userId, now)
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.EXPIRED, title: 'Conflict', status: 409, detail: 'Intent has expired.' })
-    }
-    // Disconnecting the app expires its intents; this catches one stored while that was happening.
-    if (intent.status === 'pending' && !(await c.get('oauthConsentRepository').findActive(intent.clientId, userId))) {
-      await repository.expirePendingForClient(intent.clientId, userId, now)
-    }
-    if (!(await repository.decide(intentId, userId, 'approved', now))) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_PENDING, title: 'Conflict', status: 409, detail: 'Intent is not pending.' })
-    }
+    const decided = await decideIntent(c, intentId, 'approved')
+    if (!decided.ok) return decided.response
+    const { intent } = decided
 
     const operation = OPERATION_CATALOG.find(candidate => candidate.id === intent.operationId)
     let resultStatus = OPERATION_GONE_STATUS
@@ -126,7 +151,7 @@ const agentIntentsApp = new Hono<AppEnv>()
 
     const updated = await repository.findForUser(intentId, userId)
     if (!updated) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
+      return intentNotFound(c)
     }
     const view = toIntentView(updated)
     return c.json({ intent: view, result: view.result ?? { status: resultStatus, body: null } }, 200)
@@ -136,19 +161,10 @@ const agentIntentsApp = new Hono<AppEnv>()
     const intentId = c.req.param('id')
     const userId = c.get('jwtPayload').sub
     const repository = c.get('agentIntentRepository')
-    const now = c.get('clock').nowSeconds()
 
-    const intent = await repository.findForUser(intentId, userId)
-    if (!intent) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
-    }
-    if (intent.status === 'pending' && intent.expiresAt <= now) {
-      await repository.expire(intentId, userId, now)
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.EXPIRED, title: 'Conflict', status: 409, detail: 'Intent has expired.' })
-    }
-    if (!(await repository.decide(intentId, userId, 'rejected', now))) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_PENDING, title: 'Conflict', status: 409, detail: 'Intent is not pending.' })
-    }
+    const decided = await decideIntent(c, intentId, 'rejected')
+    if (!decided.ok) return decided.response
+    const { intent } = decided
 
     logActivity(c, {
       action: 'revoke',
@@ -159,7 +175,7 @@ const agentIntentsApp = new Hono<AppEnv>()
 
     const updated = await repository.findForUser(intentId, userId)
     if (!updated) {
-      return publicProblem(c, { type: AGENT_INTENT_ERRORS.NOT_FOUND, title: 'Not Found', status: 404, detail: 'Intent not found.' })
+      return intentNotFound(c)
     }
     return c.json({ intent: toIntentView(updated) }, 200)
   })
