@@ -18,11 +18,17 @@ export async function readSeedTables(
 }
 
 /** Reads what the database holds for `seed`: the input of every DDL plan on a seed that already exists. */
-export async function readSeedState(schemaMutator: Pick<ISchemaMutator, 'getColumns' | 'getIndexes' | 'getNotNullColumns'>, seed: Seed): Promise<SeedPhysicalState> {
+export async function readSeedState(schemaMutator: Pick<ISchemaMutator, 'getColumns' | 'getIndexes' | 'getNotNullColumns' | 'getTriggers'>, seed: Seed): Promise<SeedPhysicalState> {
   const { tables, foreignTables } = await readSeedTables(schemaMutator, seed)
   const indexes: SeedPhysicalState['indexes'][number][] = []
   for (const table of tables.keys()) {
     for (const index of await schemaMutator.getIndexes(table)) indexes.push({ ...index, table })
   }
-  return { tables, foreignTables, indexes, notNullColumns: await schemaMutator.getNotNullColumns(tableName(seed)) }
+  return {
+    tables,
+    foreignTables,
+    indexes,
+    notNullColumns: await schemaMutator.getNotNullColumns(tableName(seed)),
+    triggers: await schemaMutator.getTriggers(tableName(seed)),
+  }
 }

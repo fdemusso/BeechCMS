@@ -231,7 +231,7 @@ The Botanical Engine builds table and column names from slugs and aliases. Valid
 - A new Seed creates `content_{slug}` with the columns `id`, `slug`, `status`, `created_at`, `updated_at` and `deleted_at`. The slug is unique among entries that are not in the Trash.
 - `allowDrafts: true` also creates `content_{slug}_drafts`.
 - A new Branch adds a column with `ALTER TABLE ... ADD COLUMN`.
-- Filterable Branches get an index, and `text` and `richtext` Branches that are searchable and public join the `fts_{slug}` full-text table.
+- Filterable Branches get an index, and `text` and `richtext` Branches that are searchable and public join the `fts_{slug}` full-text table. The shared table `search_rows` links each entry to its row there.
 
 ## Change a schema
 

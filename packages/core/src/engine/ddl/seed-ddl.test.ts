@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
+import { generateFtsTriggers } from './ddl.js'
 import { planCreateSeed, planExtendSeed } from './seed-ddl.js'
 import type { Seed } from '../types.js'
 import type { SeedPhysicalState } from './physical-state.js'
@@ -11,7 +12,10 @@ function stateOf(seed: Seed, columns: string[], draftColumns?: string[], ftsColu
   const tables = new Map([[`content_${seed.slug}`, new Set(columns)]])
   if (draftColumns) tables.set(`content_${seed.slug}_drafts`, new Set(draftColumns))
   if (ftsColumns) tables.set(`fts_${seed.slug}`, new Set(ftsColumns))
-  return { tables, indexes: [], foreignTables: new Set(), notNullColumns: new Set() }
+  const triggers = ftsColumns
+    ? generateFtsTriggers(seed).map(sql => ({ name: '', sql: sql.replace('IF NOT EXISTS ', '').replace(/;$/, '') }))
+    : []
+  return { tables, indexes: [], foreignTables: new Set(), notNullColumns: new Set(), triggers }
 }
 
 const fullSeed: Seed = {

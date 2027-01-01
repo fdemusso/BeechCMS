@@ -36,6 +36,8 @@ export interface SeedPhysicalState {
   foreignTables: ReadonlySet<string>
   /** Columns of the content table declared `NOT NULL`. Only the system ones are, unless an earlier version made the table. */
   notNullColumns: ReadonlySet<string>
+  /** Triggers of the content table, each with its statement as SQLite stores it. */
+  triggers: readonly { name: string; sql: string }[]
 }
 
 /** One table the engine may have created for a seed. */

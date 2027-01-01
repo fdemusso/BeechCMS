@@ -64,6 +64,8 @@
 - **Public forms** (#1228): `null` is accepted on an optional field. A honeypot submission without a valid time-trap token gets the time-trap error and writes no activity log row.
 - **Create entry automation** (#1228): localized fields are stored with their language, as the API does.
 - **Search on encrypted fields** (#1228): an encrypted or hashed field with `search: true` stays out of the search index. The index held its encrypted value, which matched nothing. The next apply rebuilds the index of the content type.
+- **Cost of saving a searchable entry** (#1228): changing a searchable field, or erasing an entry, reads the same few D1 rows whatever the number of entries. It read the whole search index: about 10,000 rows per entry in a content type of 10,000. Search results do not change.
+- **`beech schema apply` and the search index** (#1228): a content type whose index has to be rebuilt is applied even when its definition did not change. It was skipped.
 - **Sorting by a multi-relation** (#1228): the list uses the default order. It answered with a database error.
 - **One error per field** (#1228): a `richtext` or `json` value that is refused reports one detail instead of two or more.
 
@@ -75,7 +77,7 @@
    - `0065` adds the language of each user. It stays empty until the user opens the Dashboard.
 2. If `beech.schema.ts` declares `onDelete: 'SET NULL'` on a required relation, change it to `RESTRICT` or `CASCADE` before the next apply.
 
-Then save each content type once from the Dashboard. This brings the database rules of its tables up to date (#1218).
+Then save each content type once from the Dashboard. This brings the database rules of its tables up to date (#1218) and rebuilds its search index in one step, so search keeps working (#1228). Until then the old index works as before, at the old cost. For the content types of `beech.schema.ts`, run `npx beech schema apply`, which rebuilds the index of the searchable ones.
 
 ### Breaking changes
 
@@ -95,6 +97,7 @@ Then save each content type once from the Dashboard. This brings the database ru
 - `PUT /api/content/:slug/:id/draft` answers `409 draft-save-conflict` when it carries `If-Match` or `updated_at` and the entry has no pending draft. The version was ignored before. Send the `updated_at` of the draft, not the one of the entry (#1206).
 - `PUT /api/seeds/:slug` answers `422 relation-removal-not-supported` when a relation is missing from the definition. Delete it with `DELETE /api/seeds/:slug/branches/:branchId` (#1214).
 - `ISchemaMutator` requires `getForeignKeys()` (#1214).
+- In `@beechcms/core`, `SeedPhysicalState` needs `triggers`, and the triggers of `generateFtsTriggers()` need the table of `generateSearchRowTable()` (#1228).
 - `IDeletionLedger` in `@beechcms/core` has a new method, `withdraw()`, which removes the event of an erasure that did not happen (#1196).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
 - A `file` URL longer than 8192 characters is refused (#1228).

@@ -40,7 +40,7 @@ export async function schemaPlan(args: SchemaPlanOptions = {}): Promise<void> {
       console.log(pc.yellow(`  ⚠ ${blocked.length} seed(s) cannot be applied: ${blocked.map(p => p.slug).join(', ')}\n`))
       process.exit(1)
     }
-    const changing = plans.filter(plan => plan.definitionChanged)
+    const changing = plans.filter(hasWork)
     if (changing.length === 0) {
       console.log(pc.green('  ✓ Nothing to apply — the deployed schema already matches the manifest.\n'))
       return
@@ -50,6 +50,9 @@ export async function schemaPlan(args: SchemaPlanOptions = {}): Promise<void> {
     exitWithError(error)
   }
 }
+
+/** Whether applying the plan does anything: the definition changed, or the full-text index has to be made again. */
+export const hasWork = (plan: McpPlan): boolean => plan.definitionChanged || plan.ftsRebuildNeeded
 
 /** Renders one plan. Pure output — no exit codes, no decisions. */
 export function renderPlan(plan: McpPlan): void {
@@ -71,7 +74,7 @@ export function renderPlan(plan: McpPlan): void {
     }
   }
   for (const reason of plan.blockedReasons) console.log(pc.red(`    ✗ ${reason}`))
-  if (plan.applicable && !plan.definitionChanged) {
+  if (plan.applicable && !hasWork(plan)) {
     // Apply skips this seed, so its idempotent index statements are not worth showing.
     console.log(pc.dim('    (no change)'))
   } else {
