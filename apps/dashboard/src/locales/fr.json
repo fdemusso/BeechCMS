@@ -1227,6 +1227,9 @@
       "purgeWarning": "Cette action est irréversible. Les médias joints sont supprimés et la suppression est enregistrée de façon permanente : l’entrée reste supprimée même après une restauration de la base de données.",
       "purgeConfirm": "Supprimer définitivement",
       "relationInUse": "D’autres entrées pointent encore ici : {{references}}. Rattachez-les à un autre élément ou supprimez-les définitivement (celles de la Corbeille comptent aussi), puis réessayez.",
+      "relationInUseTrash": "D’autres entrées pointent encore ici : {{references}}. Rattachez-les à un autre élément ou déplacez-les d’abord dans la Corbeille, puis réessayez.",
+      "showReferences": "{{field}} : afficher les entrées ({{total}})",
+      "showTrashedReferences": "{{field}} : ouvrir la Corbeille ({{total}})",
       "bulkTrashed_one": "{{count}} entrée déplacée dans la Corbeille",
       "bulkTrashed_many": "{{count}} d’entrées déplacées dans la Corbeille",
       "bulkTrashed_other": "{{count}} entrées déplacées dans la Corbeille",
@@ -1236,6 +1239,7 @@
       "trashed": "Déplacé dans la Corbeille",
       "undo": "Annuler",
       "deleteFailed": "Impossible de supprimer l’entrée",
+      "showReferences": "Afficher les entrées",
       "restoreFailed": "Impossible d’annuler : l’entrée est toujours dans la Corbeille"
     },
     "actions": {
@@ -2026,7 +2030,7 @@
     "summary_many": "{{count}} d’entrées y font référence",
     "summary_other": "{{count}} entrées y font référence",
     "showAll": "Afficher les {{count}}",
-    "deleteBlocked": "Suppression impossible : {{count}} entrées dépendent de cet enregistrement"
+    "deleteBlocked": "Suppression impossible : d’autres entrées dépendent de cet enregistrement. Rattachez-les à un autre élément ou déplacez-les d’abord dans la Corbeille."
   },
   "bulkEdit": {
     "trigger": "Modifier la sélection",

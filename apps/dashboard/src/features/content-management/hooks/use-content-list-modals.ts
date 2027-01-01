@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useParams, useNavigate, useLocation } from "react-router-dom"
 import { toast } from "sonner"
 import type { RowSelectionState } from "@tanstack/react-table"
+import { BulkDeleteError, problemsOf } from "@/features/content-delete-dialog/relation-in-use"
 import { useDeleteContent } from "./use-content-facets"
 import { useDeleteWithUndo } from "./use-delete-with-undo"
 
@@ -156,11 +157,12 @@ export function useContentListModals(slug: string | undefined) {
       Object.fromEntries(Object.entries(selection).filter(([id]) => failedIdSet.has(id)))
     )
     setEntryIdsToDelete(failedIds)
-    throw new Error(
+    throw new BulkDeleteError(
       t("content.deleteDialog.bulkPartialFailure", {
         count: failedIds.length,
         total: entryIdsToDelete.length,
-      })
+      }),
+      results.flatMap((result) => (result.status === "rejected" ? problemsOf(result.reason) : []))
     )
   }, [slug, entryIdsToDelete, deleteContent, t])
 

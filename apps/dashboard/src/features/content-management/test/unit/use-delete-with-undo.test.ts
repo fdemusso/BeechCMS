@@ -14,10 +14,13 @@ const mocked = vi.hoisted(() => ({ remove: vi.fn(), restore: vi.fn() }))
 vi.mock("@/lib/rpc", () => ({
   rpc: { api: { content: { ":slug": { ":id": { $delete: mocked.remove, restore: { $post: mocked.restore } } } } } },
 }))
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock("@/features/shared/hooks/use-permissions", () => ({ usePermissions: vi.fn() }))
 
 import { toast } from "sonner"
+import { ApiError } from "@/lib/http/api-error"
 import { usePermissions, type PermissionsApi } from "@/features/shared/hooks/use-permissions"
 import type { ContentEntry } from "@/lib/dynamic-columns"
 import type { ContentListWithMeta } from "../../api/content.api"
@@ -213,6 +216,23 @@ describe("useDeleteWithUndo", () => {
     )
   })
 
+  it("a DELETE refused with relation-in-use says what blocks it and opens those entries", async () => {
+    mocked.remove.mockRejectedValueOnce(new ApiError(409, {
+      type: "https://beechcms.dev/problems/relation-in-use",
+      errors: [{ field: "comments.post", references: { active: 2, trashed: 0 } }],
+    }))
+    const { result } = renderDeleteHook()
+
+    const outcome = await runDelete(result, { slug: posts.slug, id: ENTRY_A })
+
+    expect(outcome).toBe(false)
+    const options = vi.mocked(toast.error).mock.calls[0][1]
+    expect(options?.description).toMatch(/comments\.post \(2\).*move them to the Trash first/)
+    const action = options?.action as unknown as { onClick: () => void }
+    action.onClick()
+    expect(navigate).toHaveBeenCalledWith(`/content/comments?references=post%3A${ENTRY_A}`)
+  })
+
   it("a failed DELETE puts the row back in every cached page, shows deleteFailed and resolves false", async () => {
     mocked.remove.mockRejectedValueOnce(new Error("server down"))
     const { result } = renderDeleteHook()
@@ -220,7 +240,7 @@ describe("useDeleteWithUndo", () => {
     const deleted = await runDelete(result, { slug: posts.slug, id: ENTRY_A })
 
     expect(deleted).toBe(false)
-    expect(toast.error).toHaveBeenCalledWith("Could not delete the entry")
+    expect(toast.error).toHaveBeenCalledWith("Could not delete the entry", { description: undefined, action: undefined })
     expect(toast.success).not.toHaveBeenCalled()
     expect(queryClient.getQueryData<ContentListWithMeta>(PAGE_ONE_KEY)).toEqual(
       pageOf(1, [entryOf(ENTRY_A), entryOf(ENTRY_B)]),

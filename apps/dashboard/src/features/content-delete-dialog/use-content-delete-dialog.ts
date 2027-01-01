@@ -6,11 +6,15 @@ import * as React from "react"
 import { useTranslation } from "react-i18next"
 import type { Seed } from "@beechcms/core"
 
-import { isApiError } from "@/lib/http/api-error"
-import { relationInUseMessage } from "./relation-in-use"
-
-/** `trash` = reversible move to the Trash; `purge` = irreversible erasure (GDPR path). */
-type ContentDeleteMode = "trash" | "purge"
+import {
+  blockingReferences,
+  BulkDeleteError,
+  problemsOf,
+  referenceLinks,
+  relationInUseMessage,
+  type ContentDeleteMode,
+  type ReferenceLink,
+} from "./relation-in-use"
 
 export interface ContentDeleteDialogProps {
   open: boolean
@@ -32,17 +36,23 @@ export function useContentDeleteDialog({
   const resolvedMode: ContentDeleteMode = mode ?? "trash"
   const [isDeleting, setIsDeleting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const [errorLinks, setErrorLinks] = React.useState<ReferenceLink[]>([])
 
   const handleConfirm = async () => {
     setIsDeleting(true)
     setError(null)
+    setErrorLinks([])
 
     try {
       await onConfirm()
       onOpenChange(false)
     } catch (err) {
-      const blocked = resolvedMode === "purge" && isApiError(err) ? relationInUseMessage(t, [err.data]) : null
-      setError(blocked ?? (err instanceof Error ? err.message : "Error during deletion"))
+      const references = blockingReferences(problemsOf(err))
+      const blocked = relationInUseMessage(t, references, resolvedMode)
+      const message = err instanceof Error ? err.message : "Error during deletion"
+      // A bulk failure also says how many entries stayed, which the reason alone does not.
+      setError(blocked && err instanceof BulkDeleteError ? `${message} ${blocked}` : (blocked ?? message))
+      setErrorLinks(referenceLinks(t, references, entryIds?.length === 1 ? entryIds[0] : undefined))
     } finally {
       setIsDeleting(false)
     }
@@ -55,6 +65,7 @@ export function useContentDeleteDialog({
   return {
     isDeleting,
     error,
+    errorLinks,
     handleConfirm,
     entryCount,
     previewIds,

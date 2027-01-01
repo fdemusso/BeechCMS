@@ -144,9 +144,9 @@ The automatic purge runs from the Worker's `scheduled` handler. It needs [`creat
 
 ### Referenced entries
 
-The database does not erase an entry while another one points at it through a `RESTRICT` relation, or through a required single relation whose rule is `SET NULL`. Entries in the Trash count too. The same applies when a `CASCADE` relation would remove an entry that is held in this way.
+The database does not erase an entry while another one points at it through a [`RESTRICT` relation](/features/backrefs#what-ondelete-does), the default for a required one. Entries in the Trash count too. The same applies when a `CASCADE` relation would remove an entry that is held in this way.
 
-[`?purge=true`](/reference/internal-content#delete-entry) then answers `409 relation-in-use`, with one item in `errors` for each relation. Point the referencing entries to another record, or delete them permanently, and purge again.
+[`?purge=true`](/reference/internal-content#delete-entry) then answers `409 relation-in-use`, with one item in `errors` for each relation. Its `references` object counts the `active` and the `trashed` entries. Point the referencing entries to another record, or delete them permanently, and purge again.
 
 ### Restore an entry
 

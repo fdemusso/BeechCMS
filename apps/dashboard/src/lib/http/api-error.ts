@@ -8,6 +8,8 @@ interface ApiErrorField {
   message?: string
   expected?: string
   received?: string
+  /** `relation-in-use` only: how many entries of `field` still point to the record. */
+  references?: { active: number; trashed: number }
 }
 
 /**

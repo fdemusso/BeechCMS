@@ -3,12 +3,17 @@
 // See LICENSE in the repository root for license terms.
 
 import { describe, it, expect, vi } from "vitest"
-import { render, screen, fireEvent, waitFor } from "@testing-library/react"
+import type { ReactElement } from "react"
+import { MemoryRouter } from "react-router-dom"
+import { render as renderBare, screen, fireEvent, waitFor } from "@testing-library/react"
 
 import { ApiError } from "@/lib/http/api-error"
 import { ContentDeleteDialog } from "@/features/content-delete-dialog/content-delete-dialog"
+import { BulkDeleteError } from "@/features/content-delete-dialog/relation-in-use"
 
 vi.mock("@/features/shared/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => true, canAnywhere: () => true, effective: {} }) }))
+
+const render = (ui: ReactElement) => renderBare(ui, { wrapper: MemoryRouter })
 
 const seed = {
   slug: "items",
@@ -145,7 +150,7 @@ describe("ContentDeleteDialog", () => {
   it("a purge refused with relation-in-use shows which relations still point to the entry", async () => {
     const refused = new ApiError(409, {
       type: "https://beechcms.dev/problems/relation-in-use",
-      errors: [{ field: "ticket.customer", received: "2 referencing entries" }],
+      errors: [{ field: "ticket.customer", received: "2 referencing entries", references: { active: 1, trashed: 1 } }],
     })
     render(
       <ContentDeleteDialog
@@ -162,5 +167,25 @@ describe("ContentDeleteDialog", () => {
 
     expect(await screen.findByText(/ticket\.customer \(2\)/)).toBeInTheDocument()
     expect(screen.queryByText(/status code 409/)).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /show entries/i })).toHaveAttribute("href", "/content/ticket?references=customer%3Aid-1")
+    expect(screen.getByRole("link", { name: /open the trash/i })).toHaveAttribute("href", "/content/ticket/trash")
+  })
+
+  it("a bulk move to the Trash refused with relation-in-use keeps the count and adds the reason", async () => {
+    const problem = { type: "relation-in-use", errors: [{ field: "ticket.customer", references: { active: 2, trashed: 0 } }] }
+    render(
+      <ContentDeleteDialog
+        open
+        onOpenChange={vi.fn()}
+        seed={seed}
+        entryIds={["id-1", "id-2"]}
+        onConfirm={vi.fn().mockRejectedValue(new BulkDeleteError("1 of 2 stayed.", [problem]))}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: /move to trash/i }))
+
+    expect(await screen.findByText(/1 of 2 stayed\. .*ticket\.customer \(2\).*move them to the Trash first/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: /show entries/i })).toHaveAttribute("href", "/content/ticket")
   })
 })

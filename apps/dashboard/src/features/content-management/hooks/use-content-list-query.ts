@@ -17,6 +17,7 @@ import {
 import { defaultOperatorForType } from "@/components/filters/filter-operators"
 import { extractTagNames, tagFilterValues } from "@/lib/tags-utils"
 import { normalizeDateToYmd, getEntryValueForColumn, type FilterGroupType } from "@/lib/filter-dsl"
+import { REFERENCES_PARAM, REFERENCES_PREFILTER_CONDITION_ID, referencesFilter } from "@/lib/references-param"
 import type { ContentEntry } from "@/lib/dynamic-columns"
 import { buildContentListParams, useContentList } from "./use-content-list"
 import { useContentFacets } from "./use-content-facets"
@@ -61,6 +62,7 @@ export interface ContentListQueryInitialState {
 
 /** Condition id of the `?status=` URL prefilter. That filter is a navigation lens, never part of a saved view. */
 const STATUS_PREFILTER_CONDITION_ID = "status-prefilter"
+const PREFILTER_CONDITION_IDS = new Set([STATUS_PREFILTER_CONDITION_ID, REFERENCES_PREFILTER_CONDITION_ID])
 
 export function useContentListQuery(
   slug: string | undefined,
@@ -76,9 +78,12 @@ export function useContentListQuery(
   const [sorting, setSorting] = React.useState<SortingState>(() => (initial?.sort ? [initial.sort] : []))
   const [searchParams] = useSearchParams()
   const prefilterStatus = searchParams.get("status")
+  const prefilterReferences = searchParams.get(REFERENCES_PARAM)
 
   const [toolbarFilters, setToolbarFilters] = React.useState<ToolbarFiltersState>(() => {
     const base: ToolbarFiltersState = { ...(initial?.filters ?? {}) }
+    const references = referencesFilter(seed, prefilterReferences)
+    if (references) base[references.columnId] = references
     if (!prefilterStatus) return base
     return {
       ...base,
@@ -95,7 +100,7 @@ export function useContentListQuery(
   const persistableFilters = React.useMemo<ToolbarFiltersState>(() => {
     const next: ToolbarFiltersState = {}
     for (const [columnId, group] of Object.entries(toolbarFilters)) {
-      const conditions = group.conditions.filter((condition) => condition.id !== STATUS_PREFILTER_CONDITION_ID)
+      const conditions = group.conditions.filter((condition) => !PREFILTER_CONDITION_IDS.has(condition.id))
       if (conditions.length > 0) next[columnId] = { ...group, conditions }
     }
     return next

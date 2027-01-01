@@ -9,6 +9,7 @@ import { toast } from "sonner"
 import { Trash2 } from "@/components/icons"
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
 import { Button } from "@/components/ui/button"
+import { REFERENCES_PARAM } from "@/lib/references-param"
 
 import { AppShell, PageBody, PageHeader, PageShellLoading } from "@/features/navigation"
 import { useActiveSeed } from "@/features/schema"
@@ -200,7 +201,8 @@ export function ContentListPage() {
             </>
           ) : (
             <ContentViewWorkspace
-              key={activeView!.id}
+              // The prefilter is read on mount: a link from this list to itself must start a new one.
+              key={`${activeView!.id}:${searchParams.get(REFERENCES_PARAM) ?? ""}`}
               seed={seed}
               slug={slug!}
               view={activeView!}

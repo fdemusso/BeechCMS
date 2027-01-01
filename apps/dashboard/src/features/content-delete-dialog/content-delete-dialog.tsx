@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from "react-i18next"
+import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -22,6 +23,7 @@ export function ContentDeleteDialog(props: Readonly<ContentDeleteDialogProps>) {
   const {
     isDeleting,
     error,
+    errorLinks,
     handleConfirm,
     entryCount,
     previewIds,
@@ -60,6 +62,17 @@ export function ContentDeleteDialog(props: Readonly<ContentDeleteDialogProps>) {
         {error && (
           <div className="rounded-control bg-destructive/10 p-3 text-sm text-status-danger-foreground">
             {error}
+            {errorLinks.length > 0 && (
+              <ul className="mt-2 space-y-1">
+                {errorLinks.map(({ label, to }) => (
+                  <li key={to}>
+                    <Link to={to} className="font-medium text-foreground underline" onClick={() => onOpenChange(false)}>
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         )}
         <DialogFooter>

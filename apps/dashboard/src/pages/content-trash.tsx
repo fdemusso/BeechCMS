@@ -13,7 +13,7 @@ import { AppShell, PageBody, PageHeader, PageShellLoading } from "@/features/nav
 import { usePermissions } from "@/features/shared/hooks/use-permissions"
 import { useActiveSeed } from "@/features/schema"
 import { ContentDeleteDialog } from "@/features/content-delete-dialog"
-import { relationInUseMessage, type ReferenceProblem } from "@/features/content-delete-dialog/relation-in-use"
+import { blockingReferences, referenceLinks, relationInUseMessage, type ReferenceProblem } from "@/features/content-delete-dialog/relation-in-use"
 import {
   ContentTrashView,
   useContentTrash,
@@ -61,15 +61,17 @@ export function ContentTrashPage() {
     (successMessageKey: string, result: { succeeded: string[]; failed: { id: string; problem?: ReferenceProblem }[] }) => {
       setRowSelection({})
       if (result.failed.length > 0) {
-        const blocked = relationInUseMessage(t, result.failed.map((failure) => failure.problem ?? null))
+        const references = blockingReferences(result.failed.map((failure) => failure.problem ?? null))
+        const [link] = referenceLinks(t, references)
         toast.error(t("content.trash.partialFailure", { count: result.failed.length }), {
-          description: blocked ?? undefined,
+          description: relationInUseMessage(t, references, "purge") ?? undefined,
+          action: link ? { label: t("content.undoDelete.showReferences"), onClick: () => void navigate(link.to) } : undefined,
         })
       } else {
         toast.success(t(successMessageKey))
       }
     },
-    [t]
+    [navigate, t]
   )
 
   const handleRestore = React.useCallback(

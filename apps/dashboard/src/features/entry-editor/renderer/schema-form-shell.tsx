@@ -381,7 +381,7 @@ export function SchemaFormShell({ vm, open }: SchemaFormShellProps) {
                           </span>
                         </TooltipTrigger>
                         <TooltipContent>
-                          {t("backrefs.deleteBlocked", { count: "?" })}
+                          {t("backrefs.deleteBlocked")}
                         </TooltipContent>
                       </Tooltip>
                     ) : (
