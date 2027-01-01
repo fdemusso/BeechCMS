@@ -9,6 +9,7 @@ import type {
   IAutomationRepository,
   IClock,
   IIdGenerator,
+  ISiteSettingsRepository,
   Seed,
 } from '@beechcms/core'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
@@ -26,6 +27,7 @@ export interface CronRunnerDeps {
   getSeed: (slug: string) => Seed | null
   env: Record<string, string | undefined>
   idGenerator: IIdGenerator
+  siteSettings: Pick<ISiteSettingsRepository, 'getAll'>
   clock?: IClock
   grantMedia?: DeliveryMediaGrantor
 }
@@ -105,6 +107,7 @@ export async function runCronAutomations(
       seed,
       idGenerator: deps.idGenerator,
       clock: deps.clock,
+      siteSettings: deps.siteSettings,
       grantMedia: deps.grantMedia,
       variables,
     }

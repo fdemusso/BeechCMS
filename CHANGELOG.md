@@ -37,6 +37,17 @@
 - **Bulk failures** (#1196): an unexpected failure reports `Database error`. The text of the database is only in the Worker log.
 - **Field type changes** (#1217): a stored value keeps what it says, or the change is refused before anything is written. A number becomes `5` and not `5.0`, a boolean becomes `true`, a date becomes its ISO form. Numbers a field cannot hold, dates out of range, booleans other than 0 and 1, and text that is not valid JSON, tags or a file URL stop the change. The error names the entries.
 - **Database rules** (#1218): a required field and a boolean are checked the same way whether the field was created with the content type, added later, changed or converted. A field that stops being required can be left empty. Stored values are not changed, and an entry that breaks a rule can still be edited.
+- **Numbers with a decimal step** (#1228): `0.3` passes a `step` of `0.1`. It was refused because of floating point rounding.
+- **Dates** (#1228): `T24:00` and offsets such as `+23:00` are refused, years below 100 are kept, and a `format: 'date'` field stores the day as written, whatever the offset.
+- **Text values** (#1228): plain text that contains `javascript:` is accepted. Link and image addresses with that scheme are still refused in rich text.
+- **Lengths** (#1228): `minLength` and `maxLength` count characters, so an emoji counts once.
+- **Markdown** (#1228): leading indentation is kept, so a code block at the start of a value survives.
+- **Groups** (#1228): a group with only switches keeps a switched-off value. A sub-field called `constructor` is checked like any other.
+- **Public forms** (#1228): `null` is accepted on an optional field. A honeypot submission without a valid time-trap token gets the time-trap error and writes no activity log row.
+- **Create entry automation** (#1228): localized fields are stored with their language, as the API does.
+- **Search on encrypted fields** (#1228): an encrypted or hashed field with `search: true` stays out of the search index. The index held its encrypted value, which matched nothing. The next apply rebuilds the index of the content type.
+- **Sorting by a multi-relation** (#1228): the list uses the default order. It answered with a database error.
+- **One error per field** (#1228): a `richtext` or `json` value that is refused reports one detail instead of two or more.
 
 ### After you update
 
@@ -66,6 +77,9 @@ Then save each content type once from the Dashboard. This brings the database ru
 - `ISchemaMutator` requires `getForeignKeys()` (#1214).
 - `IDeletionLedger` in `@beechcms/core` has a new method, `withdraw()`, which removes the event of an erasure that did not happen (#1196).
 - `ContentRepository.saveDraft()` returns the new version of the draft, and `getVersionedDraft()` replaces `getDraftUpdatedAt()`. In `DraftSaveConflictError`, `expectedUpdatedAt` and `actualUpdatedAt` can be `null` (#1206).
+- A `file` URL longer than 8192 characters is refused (#1228).
+- A `json` value, or an object, with a `__proto__` key is refused. The key was silently lost (#1228).
+- `generateEntrySlug()` is removed from `@beechcms/core` and nothing replaces it. Use `slugify()` (#1228).
 
 ## 0.13.3 — unreleased
 

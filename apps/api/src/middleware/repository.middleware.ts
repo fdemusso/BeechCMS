@@ -200,6 +200,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
     context.set('automationRepository', automationRepository)
     // getSeed is set later by seedRegistryMiddleware — capture context by closure so the
     // runner reads the live value at call time, not at middleware creation time.
+    const siteSettingsRepository = overrides?.siteSettingsRepository ?? new D1SiteSettingsRepository(database)
     context.set(
       'automationRunner',
       overrides?.automationRunner ?? new AutomationRunner({
@@ -207,6 +208,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
         contentRepository: context.get('repository'),
         getSeed: (slug: string) => context.get('getSeed')?.(slug) ?? null,
         idGenerator: resolvedIdGenerator,
+        siteSettings: siteSettingsRepository,
         clock: resolvedClock,
         env: context.env as unknown as Record<string, string | undefined>,
         // Resolved per call: the signer is set by the storage middleware, after this one.
@@ -218,7 +220,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
       }),
     )
     context.set('scheduler', overrides?.scheduler ?? buildScheduler(context))
-    context.set('siteSettingsRepository', overrides?.siteSettingsRepository ?? new D1SiteSettingsRepository(database))
+    context.set('siteSettingsRepository', siteSettingsRepository)
     context.set('demoDataRepository', overrides?.demoDataRepository ?? new D1DemoDataRepository(database, resolvedClock))
     context.set('setupChecklistRepository', new D1SetupChecklistRepository(database))
     context.set('seedLayoutRepository', overrides?.seedLayoutRepository ?? new D1SeedLayoutRepository(database, resolvedClock))

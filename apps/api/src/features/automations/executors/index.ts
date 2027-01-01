@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type { AutomationAction, ContentRepository, Seed, IIdGenerator, IClock } from '@beechcms/core'
+import type { AutomationAction, ContentRepository, Seed, IIdGenerator, IClock, ISiteSettingsRepository } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
 import { executeWebhook }      from './webhook.executor'
@@ -18,6 +18,7 @@ export interface ActionContext {
   getSeed: (slug: string) => Seed | null
   seed: Seed
   idGenerator: IIdGenerator
+  siteSettings: Pick<ISiteSettingsRepository, 'getAll'>
   clock?: IClock
   /** Grants the media URLs of an outgoing payload at delivery time; absent when no signer is configured. */
   grantMedia?: DeliveryMediaGrantor
@@ -31,7 +32,7 @@ export async function executeAction(action: AutomationAction, ctx: ActionContext
     case 'webhook':       return executeWebhook(action, ctx.context, ctx.env, ctx.clock, ctx.grantMedia)
     case 'send_mail':     return executeSendMail(action, ctx.context, ctx.env, ctx.grantMedia)
     case 'edit_field':    return executeEditField(action, ctx.entry, ctx.context, ctx.repository, ctx.seed, ctx.idGenerator)
-    case 'create_entry':  return executeCreateEntry(action, ctx.entry, ctx.repository, ctx.getSeed, ctx.idGenerator)
+    case 'create_entry':  return executeCreateEntry(action, ctx.entry, ctx.repository, ctx.getSeed, ctx.idGenerator, ctx.siteSettings)
     default: {
       const _exhaustive: never = action
       throw new Error(`unknown action type: ${(action as { type: string }).type}`)

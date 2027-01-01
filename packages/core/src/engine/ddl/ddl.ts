@@ -179,8 +179,9 @@ export function isValidColumn(seed: Seed, col: string): boolean {
 export function indexableSearchBranches(seed: Pick<Seed, 'branches'>): Branch[] {
   return seed.branches.filter(b => {
     if (b.type !== 'text' && b.type !== 'richtext') return false
-    const { search, public: isPublic } = resolvePolicies(b)
-    return search && isPublic
+    // The column of a sealed field holds ciphertext or a hash: there is no text in it to match.
+    const { search, public: isPublic, privacy } = resolvePolicies(b)
+    return search && isPublic && privacy === 'plain'
   })
 }
 

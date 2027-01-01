@@ -38,6 +38,7 @@ function makeCtx(overrides: Partial<ActionContext> = {}): ActionContext {
     getSeed: vi.fn().mockReturnValue({ branches: [] } as unknown as Seed),
     seed: { slug: 'posts', branches: [] } as unknown as Seed,
     idGenerator: { uuid: vi.fn().mockReturnValue('new-id-123') } as unknown as IIdGenerator,
+    siteSettings: { getAll: vi.fn() },
     context,
     variables: {},
     ...rest,

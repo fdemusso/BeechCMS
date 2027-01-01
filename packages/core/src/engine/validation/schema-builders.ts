@@ -18,7 +18,7 @@ import { cleanString, stripControlChars, byteLength, isPlainObject, exceedsMaxDe
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isSingleChoiceTags, tagOptionValues } from '../seeds/tag-options.js'
 import { normalizeTagValue, TAG_MAX_COUNT, TAG_MAX_LENGTH, TAG_RAW_MAX_COUNT } from '../seeds/tag-value.js'
-import { sanitizeRichtext } from './richtext-sanitizer.js'
+import { sanitizeRichtext, RICHTEXT_MAX_DEPTH } from './richtext-sanitizer.js'
 import { textConstraintViolation } from './field-constraints.js'
 import { hasOnlyUnknownKeys, isGroupValueEmpty, SUBFIELD_DISALLOWED_TYPES } from './composite-branch.js'
 import { REPEATER_ROW_ID_KEY, REPEATER_ROW_ID_RE } from './repeater-rows.js'
@@ -32,7 +32,8 @@ import { resolveFileOptions, isAssetListBranch, collectAssetListItems, extractFi
  * @returns True if the string is a valid ISO date, false otherwise.
  */
 function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?)?$/.test(value)) {
+  // Hours end at 23 and offsets at +14:00: `Date.parse` takes `T24:00` and `+23:00`.
+  if (!/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:0\d|1[0-4])(?::?[0-5]\d)?)?)?$/.test(value)) {
     return false
   }
   const ts = Date.parse(value)
@@ -42,7 +43,9 @@ function isValidIsoDate(value: string): boolean {
   const m = parseInt(value.slice(5, 7), 10)
   const d = parseInt(value.slice(8, 10), 10)
 
-  const date = new Date(Date.UTC(y, m - 1, d))
+  // `Date.UTC` reads a year below 100 as 19xx.
+  const date = new Date(0)
+  date.setUTCFullYear(y, m - 1, d)
   return (
     date.getUTCFullYear() === y &&
     date.getUTCMonth() === m - 1 &&
@@ -96,6 +99,16 @@ function boundedArray(schema: z.ZodTypeAny, max: number, expected: string): z.Zo
   }, schema)
 }
 
+/** As {@link cleanString}, but the indentation of the first line stays: in markdown it makes a code block. */
+function cleanMarkdown(value: string): string {
+  return stripControlChars(value).replace(/^\s*\n/, '').trimEnd()
+}
+
+/** Longest URL a file field stores. */
+const FILE_URL_MAX_LENGTH = 8192
+
+const fileUrlSchema = z.url().max(FILE_URL_MAX_LENGTH, { message: `Expected file(urlMax:${FILE_URL_MAX_LENGTH})` })
+
 /**
  * Compiles a Zod validation schema for a text branch.
  *
@@ -105,9 +118,10 @@ function boundedArray(schema: z.ZodTypeAny, max: number, expected: string): z.Zo
  */
 function textSchema(branch: Branch, options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny {
   const constraints = branch.textOptions
+  const clean = branch.format === 'markdown' ? cleanMarkdown : cleanString
   const inner = z
     .string()
-    .transform((value) => cleanString(value))
+    .transform((value) => clean(value))
     .superRefine((value, ctx) => {
       // The global cap goes first: nothing longer may reach the pattern.
       const violation = byteLength(value) > options.maxTextLength
@@ -127,44 +141,22 @@ function textSchema(branch: Branch, options: ResolvedOptions, allowNull: boolean
  */
 function richtextSchema(options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny {
   const inner = z.any().transform((value, ctx) => {
+    // The limit bounds what was sent: the document built around a plain string does not count.
     const sanitized = sanitizeRichtext(value, options.maxTextLength)
-    if (!sanitized.valid) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Expected richtext-json|string',
-        params: { expected: 'richtext-json|string' },
-      })
-    }
-    if (sanitized.oversize || sanitized.size > options.maxTextLength) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `Expected richtext(max:${options.maxTextLength})`,
-        params: { expected: `richtext(max:${options.maxTextLength})` },
-      })
-    }
-    if (sanitized.dangerous) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Dangerous richtext content',
-        params: { dangerous: true },
-      })
+    // One issue per value: a rejected one usually breaks several of these at once.
+    if (sanitized.tooDeep) {
+      // Still refused as dangerous: no editor produces such a document.
+      ctx.addIssue({ code: 'custom', message: `Expected richtext(maxDepth:${RICHTEXT_MAX_DEPTH})`, params: { dangerous: true } })
+    } else if (sanitized.oversize) {
+      ctx.addIssue({ code: 'custom', message: `Expected richtext(max:${options.maxTextLength})` })
+    } else if (sanitized.dangerous) {
+      ctx.addIssue({ code: 'custom', message: 'Dangerous richtext content', params: { dangerous: true } })
+    } else if (!sanitized.valid) {
+      ctx.addIssue({ code: 'custom', message: 'Expected richtext-json|string' })
     }
     return sanitized.value
   })
   return withNullable(inner, allowNull)
-}
-
-/** Decimal places of a number, correct for scientific notation (1e-7 → 7). */
-function decimalPlaces(n: number): number {
-  if (!Number.isFinite(n)) return 0
-  const s = n.toString()
-  if (s.includes('e') || s.includes('E')) {
-    const [mantissa, expPart] = s.toLowerCase().split('e')
-    const exp = parseInt(expPart, 10)
-    const mantDecimals = (mantissa.split('.')[1] ?? '').length
-    return Math.max(0, mantDecimals - exp) // exp is negative for small numbers
-  }
-  return (s.split('.')[1] ?? '').length
 }
 
 /**
@@ -192,13 +184,10 @@ function numberSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
     if (opts?.step !== undefined) {
       const step = opts.step
       const origin = opts.min ?? 0
-      const valDecimals = decimalPlaces(val)
-      const stepDecimals = decimalPlaces(step)
-      const originDecimals = decimalPlaces(origin)
-      const scale = 10 ** Math.max(valDecimals, stepDecimals, originDecimals)
-      const offset = Math.round((val - origin) * scale)
-      const stepScaled = Math.round(step * scale)
-      if (stepScaled !== 0 && offset % stepScaled !== 0) {
+      // Compared with the nearest multiple within a few units in the last place: `0.1 + 0.2` is on step 0.1.
+      const nearest = origin + Math.round((val - origin) / step) * step
+      const tolerance = 8 * Number.EPSILON * Math.max(Math.abs(val), Math.abs(origin), Math.abs(step))
+      if (step !== 0 && Math.abs(val - nearest) > tolerance) {
         ctx.addIssue({ code: 'custom', message: `Expected number(step:${step})` })
       }
     }
@@ -233,36 +222,19 @@ function dateSchema(allowNull: boolean): z.ZodTypeAny {
 /** Max nesting depth accepted when walking a `json` branch value. */
 const JSON_MAX_DEPTH = 50
 
-/**
- * Recursively strips control characters from string leaves while enforcing a
- * depth cap, mirroring the richtext sanitizer's DoS guards for arbitrary JSON.
- *
- * @param value - The value (or sub-value) being walked.
- * @param depth - Current recursion depth.
- * @returns The sanitized value, or `undefined` with `tooDeep: true` if the cap was exceeded.
- */
-function sanitizeJsonValue(value: unknown, depth: number): { value: unknown; tooDeep: boolean } {
-  if (depth > JSON_MAX_DEPTH) return { value: undefined, tooDeep: true }
-  if (typeof value === 'string') return { value: stripControlChars(value), tooDeep: false }
-  if (Array.isArray(value)) {
-    const out: unknown[] = []
-    for (const item of value) {
-      const res = sanitizeJsonValue(item, depth + 1)
-      if (res.tooDeep) return res
-      out.push(res.value)
-    }
-    return { value: out, tooDeep: false }
-  }
-  if (isPlainObject(value)) {
-    const out: Record<string, unknown> = {}
-    for (const [k, v] of Object.entries(value)) {
-      const res = sanitizeJsonValue(v, depth + 1)
-      if (res.tooDeep) return res
-      out[k] = res.value
-    }
-    return { value: out, tooDeep: false }
-  }
-  return { value, tooDeep: false }
+/** Whether any object in `value` has a `__proto__` key: copying one sets a prototype instead of storing it. */
+function hasProtoKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasProtoKey)
+  if (!isPlainObject(value)) return false
+  return Object.hasOwn(value, '__proto__') || Object.values(value).some(hasProtoKey)
+}
+
+/** Strips control characters from the string leaves of a value whose depth was already checked. */
+function sanitizeJsonValue(value: unknown): unknown {
+  if (typeof value === 'string') return stripControlChars(value)
+  if (Array.isArray(value)) return value.map(sanitizeJsonValue)
+  if (!isPlainObject(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeJsonValue(item)]))
 }
 
 /**
@@ -274,9 +246,14 @@ function sanitizeJsonValue(value: unknown, depth: number): { value: unknown; too
  * @returns The compiled JSON schema.
  */
 function jsonSchema(options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny {
+  // Not a union of object and array: every branch of a union reports its own error.
   const base = z
-    .union([z.record(z.string(), z.unknown()), z.array(z.unknown())])
-    .transform((val, ctx) => {
+    .any()
+    .transform((val: unknown, ctx) => {
+      if (!Array.isArray(val) && !isPlainObject(val)) {
+        ctx.addIssue({ code: 'custom', message: 'Expected json(object|array)' })
+        return z.NEVER
+      }
       // Fail-fast depth pre-check BEFORE any JSON.stringify: deep nesting stack-
       // overflows JSON.stringify (recursive) before the size check or the
       // depth-guarded sanitizing walk below ever run (#443).
@@ -290,12 +267,11 @@ function jsonSchema(options: ResolvedOptions, allowNull: boolean): z.ZodTypeAny 
         ctx.addIssue({ code: 'custom', message: `Expected json(max:${options.maxTextLength})` })
         return z.NEVER
       }
-      const { value, tooDeep } = sanitizeJsonValue(val, 0)
-      if (tooDeep) {
-        ctx.addIssue({ code: 'custom', message: `Expected json(maxDepth:${JSON_MAX_DEPTH})` })
+      if (hasProtoKey(val)) {
+        ctx.addIssue({ code: 'custom', message: 'Expected json(no __proto__ key)' })
         return z.NEVER
       }
-      return value
+      return sanitizeJsonValue(val)
     })
   return withEmptyPreprocessing(base, allowNull)
 }
@@ -426,7 +402,7 @@ function fileSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
         }
         return items.map((item) => item.url)
       })
-      .pipe(z.array(z.url()))
+      .pipe(z.array(fileUrlSchema))
     return withEmptyPreprocessing(inner, allowNull)
   }
 
@@ -442,7 +418,7 @@ function fileSchema(branch: Branch, allowNull: boolean): z.ZodTypeAny {
       if (!verifySize(candidate.size, ctx)) return z.NEVER
       return candidate.url
     })
-    .pipe(z.url())
+    .pipe(fileUrlSchema)
   return withEmptyPreprocessing(inner, allowNull)
 }
 
@@ -481,9 +457,9 @@ function compositeObjectSchema(
   // to `undefined` (withEmptyPreprocessing) or accept whitespace-only text, so a
   // required sub-field still needs the same value-level emptiness check top-level
   // required branches get from detectMissingRequired (issue #444).
-  return z.object(shape).superRefine((item, ctx) => {
+  const object = z.object(shape).superRefine((item, ctx) => {
     for (const sub of requiredSubs) {
-      let value: unknown = item[sub.alias]
+      let value: unknown = Object.hasOwn(item, sub.alias) ? item[sub.alias] : undefined
       if (options.localeConfig && isLocalizedBranch(sub) && isPlainObject(value)) {
         value = value[options.localeConfig.defaultLocale]
       }
@@ -492,6 +468,12 @@ function compositeObjectSchema(
       }
     }
   })
+  return z.preprocess(withoutPrototype, object)
+}
+
+/** A copy of an object with no prototype, so an absent `constructor` or `toString` field reads as absent. */
+export function withoutPrototype(value: unknown): unknown {
+  return isPlainObject(value) ? Object.assign(Object.create(null) as object, value) : value
 }
 
 /** A row's `_id`: optional, with `null` and `''` meaning "no identity yet". */

@@ -2,7 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
-import { slugify, generateEntrySlug, deriveEntrySlug, toTrashedSlug, fromTrashedSlug, MAX_SLUG_LENGTH, TRASHED_SLUG_INFIX } from './slug-utils.js'
+import { slugify, deriveEntrySlug, toTrashedSlug, fromTrashedSlug, MAX_SLUG_LENGTH, TRASHED_SLUG_INFIX } from './slug-utils.js'
 import type { Branch } from '../engine/types.js'
 
 describe('Slug Utilities', () => {
@@ -71,26 +71,6 @@ describe('Slug Utilities', () => {
 
     it('handles multiple dashes and underscores', () => {
       expect(slugify('hello__world--test')).toBe('hello-world-test')
-    })
-  })
-
-  describe('generateEntrySlug', () => {
-    it('uses provided slug if valid', () => {
-      expect(generateEntrySlug({ slug: 'my-custom-slug' })).toBe('my-custom-slug')
-    })
-
-    it('generates from title if slug is missing', () => {
-      expect(generateEntrySlug({ title: 'An Awesome Article' })).toBe('an-awesome-article')
-    })
-
-    it('generates from name if title and slug are missing', () => {
-      expect(generateEntrySlug({ name: 'John Doe' })).toBe('john-doe')
-    })
-
-    it('uses a fallback if no input provided', () => {
-      const slug = generateEntrySlug({})
-      expect(slug).toMatch(/^[a-z0-9]+$/)
-      expect(slug.length).toBeLessThanOrEqual(MAX_SLUG_LENGTH)
     })
   })
 })

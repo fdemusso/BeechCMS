@@ -226,6 +226,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
           getSeed,
           env: env as unknown as Record<string, string | undefined>,
           idGenerator: SystemIdGenerator,
+          siteSettings: new D1SiteSettingsRepository(env.DB),
           clock: SystemClock,
           grantMedia: mediaSigner
             ? createDeliveryMediaGrantor(mediaSigner, () => mediaOriginsOf(env.MEDIA_BASE_URL, env.APP_URL))

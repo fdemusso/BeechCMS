@@ -919,3 +919,130 @@ describe('repeater row identity', () => {
     expect(result.data.cover).toStrictEqual({ alt: 'A' })
   })
 })
+
+describe('validateAndSanitizeSeedPayload — input edges', () => {
+  const EDGES: Seed = {
+    slug: 'edges',
+    label: 'Edge',
+    displayNameAlias: 'code',    branches: [
+      { id: 'br_1', alias: 'code', label: 'Code', type: 'text', textOptions: { minLength: 2, maxLength: 3 } },
+      { id: 'br_2', alias: 'notes', label: 'Notes', type: 'text', format: 'markdown' },
+      { id: 'br_3', alias: 'amount', label: 'Amount', type: 'number', numberOptions: { step: 0.1 } },
+      { id: 'br_4', alias: 'when', label: 'When', type: 'date' },
+      { id: 'br_5', alias: 'blob', label: 'Blob', type: 'json' },
+      { id: 'br_6', alias: 'cover', label: 'Cover', type: 'file' },
+      { id: 'br_7', alias: 'body', label: 'Body', type: 'richtext' },
+      { id: 'br_8', alias: 'meta', label: 'Meta', type: 'group', fields: [
+        { id: 'br_8a', alias: 'constructor', label: 'Constructor', type: 'text', requiredOnCreate: true },
+        { id: 'br_8b', alias: 'note', label: 'Note', type: 'text' },
+      ] },
+    ],
+  }
+  // A failed parse keeps no data, so the payload-level `data` issue follows every field error.
+  const run = (payload: Record<string, unknown>, maxTextLength?: number) => {
+    const result = validateAndSanitizeSeedPayload(EDGES, payload, { maxTextLength })
+    return { ...result, details: result.details.filter((detail) => detail.field !== 'data') }
+  }
+
+  it('counts minLength and maxLength in characters, not in UTF-16 units', () => {
+    const accepted = run({ code: '👍👍👍' })
+    const rejected = run({ code: '👍' })
+
+    expect(accepted.details).toEqual([])
+    expect(rejected.details).toMatchObject([{ field: 'code', expected: 'string(min:2)' }])
+  })
+
+  it('keeps the leading indentation of a markdown value', () => {
+    const result = run({ notes: '\n    const a = 1\n\n' })
+
+    expect(result.data.notes).toBe('    const a = 1')
+  })
+
+  it.each([[0.1 + 0.2, true], [0.3, true], [1234567.8, true], [0.35, false], [0.3000001, false]])(
+    'checks %f against step 0.1 within floating point error: accepted %s',
+    (amount, accepted) => {
+      const result = run({ amount })
+
+      expect(result.details.length === 0).toBe(accepted)
+    },
+  )
+
+  it.each([
+    ['2024-03-10T23:59:59+14:00', true], ['0050-03-10', true], ['2024-03-10T24:00', false],
+    ['2024-03-10T10:60', false], ['2024-03-10T10:00+23:00', false], ['2024-03-10T10:00+01:75', false],
+    ['0050-02-30', false],
+  ])('accepts the date %s: %s', (when, accepted) => {
+    const result = run({ when })
+
+    expect(result.details.length === 0).toBe(accepted)
+  })
+
+  it('refuses a __proto__ key in a json value instead of dropping it', () => {
+    const result = run({ blob: JSON.parse('{"a":{"__proto__":1}}') as unknown })
+
+    expect(result.details).toMatchObject([{ field: 'blob', expected: 'json(no __proto__ key)' }])
+  })
+
+  it('reports one error for a json value of the wrong type', () => {
+    const result = run({ blob: 12 })
+
+    expect(result.details).toMatchObject([{ field: 'blob', expected: 'json(object|array)' }])
+    expect(result.details).toHaveLength(1)
+  })
+
+  it('refuses a file URL longer than 8192 characters', () => {
+    const result = run({ cover: `https://example.com/${'a'.repeat(8192)}.png` })
+
+    expect(result.details).toMatchObject([{ field: 'cover' }])
+  })
+
+  it('applies the richtext size limit to the content sent, not to the generated document', () => {
+    const result = run({ body: 'a'.repeat(100) }, 100)
+
+    expect(result.details).toEqual([])
+  })
+
+  it('reports one error for an oversize richtext document', () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a'.repeat(200) }] }] }
+
+    const result = run({ body: doc }, 100)
+
+    expect(result.details).toMatchObject([{ field: 'body', expected: 'richtext(max:100)' }])
+    expect(result.details).toHaveLength(1)
+  })
+
+  it('reports one error for a richtext document nested too deep', () => {
+    let node: Record<string, unknown> = { type: 'paragraph' }
+    for (let i = 0; i < 60; i++) node = { type: 'blockquote', content: [node] }
+
+    const result = run({ body: { type: 'doc', content: [node] } })
+
+    expect(result.details).toMatchObject([{ field: 'body', expected: 'richtext(maxDepth:50)' }])
+    expect(result.details).toHaveLength(1)
+  })
+
+  it.each(['Learn javascript: the good parts', 'javascript:alert(1)'])('stores the plain text %s as text', (body) => {
+    const result = run({ body })
+
+    expect(result.dangerousFields).toEqual([])
+    expect(JSON.stringify(result.data.body)).toContain(body)
+    expect(JSON.stringify(result.data.body)).not.toContain('marks')
+  })
+
+  it('still refuses javascript: as the destination of a link', () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'text', text: 'x', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+    ] }] }
+
+    const result = run({ body: doc })
+
+    expect(result.dangerousFields).toEqual(['body'])
+  })
+
+  it('treats an absent sub-field aliased constructor as absent', () => {
+    const result = run({ meta: { note: 'n' } })
+
+    expect(result.details).toMatchObject([{ field: 'meta.constructor', expected: 'string', received: 'undefined' }])
+    expect(result.details).toHaveLength(1)
+  })
+})

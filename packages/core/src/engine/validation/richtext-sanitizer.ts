@@ -22,7 +22,7 @@ const URL_LIKE_RICHTEXT_KEYS = new Set(['href', 'src'])
 /** Link protocols accepted AFTER normalization. Allowlist, not blocklist. */
 const ALLOWED_URL_PROTOCOLS = new Set(['http', 'https', 'mailto', 'tel'])
 /** DoS guards, evaluated before the sanitizing walk. */
-const RICHTEXT_MAX_DEPTH = 50
+export const RICHTEXT_MAX_DEPTH = 50
 
 /** Result structure of the rich text sanitization function. */
 interface RichtextSanitizeResult {
@@ -35,6 +35,8 @@ interface RichtextSanitizeResult {
   /** The size of the sanitized result. */
   size: number
   oversize?: boolean
+  /** The document nests deeper than {@link RICHTEXT_MAX_DEPTH}. */
+  tooDeep?: boolean
 }
 
 /** State tracks if any dangerous tags or attributes were encountered during traversal. */
@@ -58,7 +60,8 @@ function sanitizeRichtextString(raw: string): RichtextSanitizeResult {
     }
   }
 
-  const isDangerous = /<script\b|javascript:|onerror=/i.test(raw)
+  // `javascript:` is ordinary text here: the string becomes a text node, never the destination of a link.
+  const isDangerous = /<script\b|onerror=/i.test(raw)
   const doc = {
     type: 'doc',
     content: raw.length > 0 ? [{
@@ -197,7 +200,7 @@ export function sanitizeRichtext(raw: unknown, maxBytes: number): RichtextSaniti
   // unboundedly and throws RangeError on a few thousand levels of nesting, well
   // before the size check below or the depth-guarded walk ever run (#443).
   if (exceedsMaxDepth(payload, RICHTEXT_MAX_DEPTH)) {
-    return { value: raw, dangerous: true, valid: false, size: 0, oversize: true }
+    return { value: raw, dangerous: true, valid: false, size: 0, tooDeep: true }
   }
 
   // Fail-fast DoS pre-check: size BEFORE the sanitizing walk.

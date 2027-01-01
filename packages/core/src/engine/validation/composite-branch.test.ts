@@ -120,3 +120,13 @@ describe('validateAndSanitizeSeedPayload — group keys', () => {
     expect(result.data.g).toBeNull()
   })
 })
+
+describe('isGroupValueEmpty — boolean-only group', () => {
+  const booleans: Branch[] = [{ id: 'br_a', alias: 'visible', label: 'Visible', type: 'boolean' }]
+
+  it('is false for an explicit false, which is the only information such a group can carry', () => {
+    const result = isGroupValueEmpty({ visible: false }, booleans)
+
+    expect(result).toBe(false)
+  })
+})

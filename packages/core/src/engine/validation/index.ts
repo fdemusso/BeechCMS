@@ -9,7 +9,7 @@ import { holdsMaskPlaceholder, isValueWithheld } from '../privacy/policies.js'
 import { compileSeedSchema } from './cache.js'
 import { isEffectivelyEmpty } from './emptiness.js'
 import { isPlainObject } from './primitives.js'
-import { isPartialCompositeWrite } from './schema-builders.js'
+import { isPartialCompositeWrite, withoutPrototype } from './schema-builders.js'
 import { mintRowIds } from './repeater-rows.js'
 import { withBranchDefaults } from './field-constraints.js'
 import { MAX_VALIDATION_ISSUES } from './limits.js'
@@ -273,7 +273,7 @@ function resolveByPath(filtered: Record<string, unknown>, path: (string | number
       current = current[segment]
     } else {
       if (typeof current !== 'object') return undefined
-      current = (current as Record<string, unknown>)[segment]
+      current = Object.hasOwn(current, segment) ? (current as Record<string, unknown>)[segment] : undefined
     }
   }
   return current
@@ -501,7 +501,7 @@ export function validateAndSanitizeSeedPayload(
   const filtered = options.applyDefaults ? withBranchDefaults(seed.branches, sent.filtered) : sent.filtered
 
   const schema = compileSeedSchema(seed, resolved)
-  const parsed = schema.safeParse(filtered)
+  const parsed = schema.safeParse(withoutPrototype(filtered))
 
   const accumulatedDetails: ValidationDetail[] = [...preDetails]
   const unknownAliases = new Set<string>(preUnknown)

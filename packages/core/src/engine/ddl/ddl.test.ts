@@ -156,6 +156,20 @@ describe('DDL', () => {
       expect(sql).not.toContain('ssn')
     })
 
+    it('keeps an encrypted field out of the search index, even with search turned on', () => {
+      const seed: Seed = {
+        ...mockSeed,
+        branches: [
+          { id: 'br_name', alias: 'name', type: 'text', label: 'Name' },
+          { id: 'br_ssn', alias: 'ssn', type: 'text', label: 'SSN', policies: { classification: 'confidential', public: true, search: true } },
+        ]
+      }
+
+      const aliases = indexableSearchBranches(seed).map(b => b.alias)
+
+      expect(aliases).toEqual(['name'])
+    })
+
     it('generates correct vector table name', () => {
       expect(vectorTableName(mockSeed)).toBe('vector_articles')
     })
