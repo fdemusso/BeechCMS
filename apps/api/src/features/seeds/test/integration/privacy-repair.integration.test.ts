@@ -20,7 +20,7 @@ import {
   type PrivacyRepairJob,
   type Seed,
 } from '@beechcms/core'
-import { createTestHarness, type TestClient, type TestHarness } from '@beechcms/testing'
+import { createTestHarness, installLegacyColumn, type TestClient, type TestHarness } from '@beechcms/testing'
 import { createBeechApp } from '../../../../factory'
 import { __resetSeedRegistryCache } from '../../../../shared/services/cache/seed-registry-cache'
 import { D1PrivacyRepairRepository } from '../../../../shared/db/repositories/privacy-repair.repository.d1'
@@ -383,6 +383,11 @@ describe('seeds slice — privacy repair (real D1)', () => {
     }
 
     async function arrangeMembers(): Promise<{ ada: string; grace: string }> {
+      // Earlier versions checked the value in the column itself.
+      for (const table of [LIVE, DRAFTS]) {
+        await installLegacyColumn(env.DB, table, 'member', 'INTEGER CHECK (member IN (0, 1))')
+      }
+      await protectFields(plainSeed)
       const first = await createPerson({ ...ada, member: true })
       const second = await createPerson({ title: 'Grace', member: false, mentor: first, friends: [first] })
       expect((await admin.put(`/api/content/${SLUG}/${first}/draft`, { member: false })).status).toBe(200)

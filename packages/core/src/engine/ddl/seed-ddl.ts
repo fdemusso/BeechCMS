@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2024–2026 Flavio De Musso
 
-import type { Seed } from '../types.js'
+import type { Branch, Seed } from '../types.js'
 import {
   generateCreateTable,
   generateDraftTable,
@@ -25,6 +25,10 @@ import {
   fieldColumns,
   generateStaleIndexDrops,
   generateRenameColumn,
+  generateRelaxedColumns,
+  generateDropColumn,
+  generateDropOrphanColumn,
+  generateRetypeColumn,
   hasBlindIndex,
   junctionTableName,
   draftTableName,
@@ -34,6 +38,7 @@ import {
 import type { SeedPhysicalState } from './physical-state.js'
 import { generateJunctionRevisionTriggerDrops, generateRevisionTable, generateRevisionTriggers } from './revision-ddl.js'
 import { generateMediaReferenceTables, generateMediaReferenceTriggers } from './media-reference-ddl.js'
+import { generateWriteRuleDrops, generateWriteRules } from './write-rules.js'
 
 /**
  * Full create-from-scratch statement set for a seed. Mirrors the CLI's buildStatements.
@@ -58,7 +63,7 @@ export function planCreateSeed(seed: Seed): string[] {
   }
   stmts.push(...generateMediaReferenceTables(), ...generateMediaReferenceTriggers(seed))
   // Last: the triggers name the content table and every junction table.
-  stmts.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
+  stmts.push(generateRevisionTable(), ...generateRevisionTriggers(seed), ...generateWriteRules(seed))
   return stmts
 }
 
@@ -70,12 +75,35 @@ function freeJunctionTriggerNames(seed: Seed, alias: string): string[] {
   return generateJunctionRevisionTriggerDrops(junctionTableName(seed.slug, alias))
 }
 
+/** The write rules name the columns: they go before a column changes and come back from the definition that results. */
+function withWriteRules(updated: Seed, state: SeedPhysicalState, statements: string[]): string[] {
+  return [...generateWriteRuleDrops(updated, state), ...statements, ...generateWriteRules(updated, state)]
+}
+
+/** Drops a field and its column. The full-text index is rebuilt over the fields that stay. Destructive. */
+export function planDropBranch(seed: Seed, alias: string, state: SeedPhysicalState): string[] {
+  const updated: Seed = { ...seed, branches: seed.branches.filter(b => b.alias !== alias) }
+  return [...withWriteRules(updated, state, generateDropColumn(seed, alias, state)), ...planFtsRebuild(updated, state)]
+}
+
+/** Drops a column that no field of `seed` owns. Destructive. */
+export function planDropOrphanColumn(seed: Seed, column: string, state: SeedPhysicalState): string[] {
+  return [...withWriteRules(seed, state, generateDropOrphanColumn(seed, column, state)), ...planFtsRebuild(seed, state)]
+}
+
+/** Converts the column of a field to the type of `branch`, its new definition. Destructive. */
+export function planRetypeBranch(seed: Seed, branch: Branch, state: SeedPhysicalState): string[] {
+  const updated: Seed = { ...seed, branches: seed.branches.map(b => (b.alias === branch.alias ? branch : b)) }
+  return [...withWriteRules(updated, state, generateRetypeColumn(seed, branch, state)), ...planFtsRebuild(updated, state)]
+}
+
 /**
- * Everything a field rename needs: {@link generateRenameColumn} and, for a multi-relation, the triggers of the
- * renamed junction table under its new name. Destructive: run through `ISchemaMutator.execDestructive`.
+ * Everything a field rename needs: {@link generateRenameColumn}, the write rules and, for a multi-relation, the
+ * triggers of the renamed junction table under its new name. Destructive: run through `ISchemaMutator.execDestructive`.
  */
 export function planRenameBranch(seed: Seed, from: string, to: string, state: SeedPhysicalState): string[] {
-  const statements = generateRenameColumn(seed, from, to, state)
+  const updated: Seed = { ...seed, branches: seed.branches.map(b => (b.alias === from ? { ...b, alias: to } : b)) }
+  const statements = withWriteRules(updated, state, generateRenameColumn(seed, from, to, state))
   const branch = seed.branches.find(b => b.alias === from)
   if (!branch || !isMultiRelation(branch)) return statements
   const renamed: Seed = { ...seed, branches: [{ ...branch, alias: to }] }
@@ -143,7 +171,10 @@ function isFtsOutdated(seed: Seed, state: SeedPhysicalState): boolean {
  * Additive extension: given what the database holds for an existing content_{slug}
  * ({@link SeedPhysicalState}, read by the caller), return ONLY the statements
  * needed to add new branches — ADD COLUMN + indexes, plus junction tables for
- * new multi-relation branches. Never drops or renames a column.
+ * new multi-relation branches. Never loses a value: a column is replaced only to lift a `NOT NULL` that an earlier
+ * version gave it ({@link generateRelaxedColumns}).
+ *
+ * Write rules are replaced as a whole, so they follow a field that becomes required, optional or protected.
  *
  * FTS: SQLite cannot ALTER an fts5 table's columns. When the indexed columns are not the searchable branches
  * any more (a field was added, made private, or had search turned off), ftsRebuildNeeded=true signals the
@@ -153,7 +184,7 @@ function isFtsOutdated(seed: Seed, state: SeedPhysicalState): boolean {
  * unique. Dropping an index removes a constraint, never data.
  */
 export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: Seed | null): ExtendPlan {
-  const statements: string[] = []
+  const statements: string[] = generateWriteRuleDrops(seed, state)
   const existingColumns = new Set(state.tables.get(tableName(seed)))
   const existingDraftColumns = state.tables.has(draftTableName(seed))
     ? new Set(state.tables.get(draftTableName(seed)))
@@ -170,7 +201,8 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
       existingDraftColumns.add(target)
     }
   }
-  statements.push(...generateStaleIndexDrops(seed, state))
+  const relaxed = generateRelaxedColumns(seed, state, previous)
+  statements.push(...relaxed.statements, ...generateStaleIndexDrops(seed, state))
 
   // A draft table mirrors the fields: created when drafts are turned on, extended like the content table.
   if (seed.allowDrafts) {
@@ -227,8 +259,8 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
   // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the media reference index or
   // the revision cache existed.
   statements.push(...generateMediaReferenceTables(), ...generateMediaReferenceTriggers(seed))
-  statements.push(generateRevisionTable(), ...generateRevisionTriggers(seed))
-  return { statements, ftsRebuildNeeded: isFtsOutdated(seed, state) }
+  statements.push(generateRevisionTable(), ...generateRevisionTriggers(seed), ...generateWriteRules(seed, state))
+  return { statements, ftsRebuildNeeded: relaxed.droppedFts || isFtsOutdated(seed, state) }
 }
 
 /**

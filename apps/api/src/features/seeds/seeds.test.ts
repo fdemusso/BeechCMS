@@ -56,6 +56,8 @@ function makeMutator(overrides: Partial<ISchemaMutator> = {}): ISchemaMutator {
     getColumns: vi.fn().mockResolvedValue(null),
     getIndexes: vi.fn().mockResolvedValue([]),
     getForeignKeys: vi.fn().mockResolvedValue([]),
+    getNotNullColumns: vi.fn().mockResolvedValue(new Set()),
+    findRetypeBlockers: vi.fn().mockResolvedValue([]),
     fetchRows: vi.fn().mockResolvedValue([]),
     execDdl: vi.fn().mockResolvedValue(undefined),
     dropTable: vi.fn().mockResolvedValue(undefined),
@@ -375,7 +377,7 @@ describe('PUT /:slug (edit)', () => {
     expect(body.type).toContain('branch-type-change-not-supported')
   })
 
-  it('add branch emits ADD COLUMN, no DROP', async () => {
+  it('add branch emits ADD COLUMN and drops no table or column', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
     const existingCols = ['id', 'title', 'body']
     const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
@@ -397,10 +399,10 @@ describe('PUT /:slug (edit)', () => {
 
     const stmts: string[] = (repo.applyAtomic as ReturnType<typeof vi.fn>).mock.calls[0][0].ddl
     expect(stmts.some((s: string) => s.includes('ADD COLUMN') && s.includes('summary'))).toBe(true)
-    expect(stmts.every((s: string) => !s.includes('DROP'))).toBe(true)
+    expect(stmts.filter((s: string) => /DROP (TABLE|COLUMN)/.test(s))).toEqual([])
   })
 
-  it('removing a branch: no DROP emitted, column retained', async () => {
+  it('removing a branch drops no table or column', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
     const existingCols = ['id', 'title', 'body']
     const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
@@ -418,7 +420,7 @@ describe('PUT /:slug (edit)', () => {
     expect(res.status).toBe(200)
 
     const allStmts: string[] = (repo.applyAtomic as ReturnType<typeof vi.fn>).mock.calls.flatMap((c: any) => c[0].ddl)
-    expect(allStmts.every((s: string) => !s.includes('DROP'))).toBe(true)
+    expect(allStmts.filter((s: string) => /DROP (TABLE|COLUMN)/.test(s))).toEqual([])
   })
 })
 
@@ -475,7 +477,7 @@ describe('DELETE /:slug', () => {
 
     // No DDL involving DROP was emitted
     const allStmts: string[] = (mutator.execDdl as ReturnType<typeof vi.fn>).mock.calls.flatMap((c: any) => c[0])
-    expect(allStmts.every((s: string) => !s.includes('DROP'))).toBe(true)
+    expect(allStmts.filter((s: string) => /DROP (TABLE|COLUMN)/.test(s))).toEqual([])
   })
 
   it('409 when seed is referenced by another seed relation', async () => {
@@ -780,7 +782,9 @@ describe('PATCH /:slug/branches/:branchId/retype', () => {
 
   it('422 retype-data-incompatible when existing values would be lost, nothing applied', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const mutator = makeMutator({ sumCounts: vi.fn().mockResolvedValue(3) })
+    const mutator = makeMutator({
+      findRetypeBlockers: vi.fn().mockResolvedValue([{ reason: 'value', table: 'live', ids: ['e1', 'e2'], total: 3 }]),
+    })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/branches/br_01/retype', {
@@ -790,7 +794,9 @@ describe('PATCH /:slug/branches/:branchId/retype', () => {
     })
 
     expect(res.status).toBe(422)
-    expect(((await res.json()) as any).type).toContain('retype-data-incompatible')
+    const problem = (await res.json()) as any
+    expect(problem.type).toContain('retype-data-incompatible')
+    expect(problem.detail).toContain('e1, e2, and 1 more')
     expect((repo.applyDestructiveAtomic as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0)
   })
 

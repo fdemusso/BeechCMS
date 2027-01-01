@@ -5,6 +5,7 @@ import { readdirSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   generateAddColumn,
+  generateContentWriteRuleUpdate,
   generateIndexes,
   generateEnableSoftDelete,
   hasBlindIndex,
@@ -43,6 +44,7 @@ export function nextMigrationIndex(migrationsDir: string): string {
  * - tableExists === false        → full planCreateSeed(seed)
  * - status 'missing'             → generateAddColumn(seed, branch)
  * - missing `<alias>_bidx`       → ADD COLUMN for the blind index, before the indexes that read it
+ * - any added column           → the write rules of the content table, replaced
  * - status 'index_missing'       → matching CREATE INDEX IF NOT EXISTS line
  * - destructive statuses         → emitted as a commented -- ⚠ block, never executable
  * `seeds` MUST be dependency-sorted by the caller (sortSeedsByDependencies).
@@ -92,6 +94,9 @@ export function buildMigrationSql(
         lines.push(`ALTER TABLE content_${seed.slug} ADD COLUMN ${col.name} TEXT;`)
         additiveCount++
         addedBlindIndex = true
+      }
+      if (missing.length) {
+        for (const stmt of generateContentWriteRuleUpdate(seed)) { lines.push(stmt); additiveCount++ }
       }
       // generateIndexes is idempotent (CREATE INDEX IF NOT EXISTS) — re-emitting is safe.
       if (idxMissing.length || addedBlindIndex) {

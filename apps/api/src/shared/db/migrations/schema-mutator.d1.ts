@@ -3,7 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import type { ISchemaMutator, PhysicalForeignKey } from '@beechcms/core'
+import type { ISchemaMutator, PhysicalForeignKey, RetypeBlockerQuery, RetypeBlockers } from '@beechcms/core'
 
 export class D1SchemaMutator implements ISchemaMutator {
   constructor(private readonly db: D1Database) {}
@@ -50,6 +50,12 @@ export class D1SchemaMutator implements ISchemaMutator {
       referencedTable: key.table,
       referencedTableExists: names.has(key.table),
     })))
+  }
+
+  async getNotNullColumns(table: string): Promise<Set<string>> {
+    D1SchemaMutator.assertIdentifier(table)
+    const rs = await this.db.prepare(`PRAGMA table_info(${table})`).all<{ name: string; notnull: number }>()
+    return new Set((rs.results ?? []).filter(row => row.notnull === 1).map(row => row.name))
   }
 
   async execDdl(statements: string[]): Promise<void> {
@@ -100,6 +106,15 @@ export class D1SchemaMutator implements ISchemaMutator {
     if (statements.length === 0) return 0
     const results = await this.db.batch<{ count: number }>(statements.map(s => this.db.prepare(s)))
     return results.reduce((total, rs) => total + (rs.results?.[0]?.count ?? 0), 0)
+  }
+
+  async findRetypeBlockers(queries: RetypeBlockerQuery[]): Promise<RetypeBlockers[]> {
+    if (queries.length === 0) return []
+    const results = await this.db.batch<{ id: string; total: number }>(queries.map(query => this.db.prepare(query.sql)))
+    return queries.flatMap(({ reason, table }, i) => {
+      const rows = results[i]?.results ?? []
+      return rows.length > 0 ? [{ reason, table, ids: rows.map(row => row.id), total: rows[0]!.total }] : []
+    })
   }
 
   async fetchRows(table: string, columns: string[]): Promise<Record<string, unknown>[]> {

@@ -11,7 +11,7 @@ function stateOf(seed: Seed, columns: string[], draftColumns?: string[], ftsColu
   const tables = new Map([[`content_${seed.slug}`, new Set(columns)]])
   if (draftColumns) tables.set(`content_${seed.slug}_drafts`, new Set(draftColumns))
   if (ftsColumns) tables.set(`fts_${seed.slug}`, new Set(ftsColumns))
-  return { tables, indexes: [], foreignTables: new Set() }
+  return { tables, indexes: [], foreignTables: new Set(), notNullColumns: new Set() }
 }
 
 const fullSeed: Seed = {
@@ -80,7 +80,7 @@ describe('planCreateSeed', () => {
   it('no DROP or RENAME statements', () => {
     const stmts = planCreateSeed(fullSeed)
     for (const s of stmts) {
-      expect(s.toUpperCase()).not.toContain('DROP ')
+      expect(s.toUpperCase()).not.toMatch(/DROP (TABLE|COLUMN)/)
       expect(s.toUpperCase()).not.toContain('RENAME ')
     }
   })
@@ -184,7 +184,7 @@ describe('planExtendSeed', () => {
     expect(statements.some(s => s.includes('CREATE TABLE IF NOT EXISTS vector_posts'))).toBe(true)
   })
 
-  it('emits no DROP or RENAME', () => {
+  it('drops or renames no table and no column', () => {
     const seed: Seed = {
       slug: 'posts',
       label: 'Posts',
@@ -193,7 +193,7 @@ describe('planExtendSeed', () => {
     }
     const { statements } = planExtendSeed(seed, stateOf(seed, []))
     for (const s of statements) {
-      expect(s.toUpperCase()).not.toContain('DROP ')
+      expect(s.toUpperCase()).not.toMatch(/DROP (TABLE|COLUMN)/)
       expect(s.toUpperCase()).not.toContain('RENAME ')
     }
   })

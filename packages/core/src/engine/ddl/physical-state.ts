@@ -34,6 +34,8 @@ export interface SeedPhysicalState {
   indexes: readonly PhysicalIndex[]
   /** Tables that have the name of one of the seed's tables and belong to something else. Never to be touched. */
   foreignTables: ReadonlySet<string>
+  /** Columns of the content table declared `NOT NULL`. Only the system ones are, unless an earlier version made the table. */
+  notNullColumns: ReadonlySet<string>
 }
 
 /** One table the engine may have created for a seed. */

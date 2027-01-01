@@ -135,7 +135,7 @@ export interface Branch {
    * Static seed metadata, never persisted in entries.
    */
   options?: TagOption[]
-  /** Required on create — generates NOT NULL in generateCreateTable. */
+  /** Required on create. The table refuses a write that leaves it NULL (`generateWriteRules`). */
   requiredOnCreate?: boolean
   /** Required on update. */
   requiredOnUpdate?: boolean
