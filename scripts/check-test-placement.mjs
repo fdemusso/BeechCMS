@@ -51,7 +51,7 @@ function violations() {
 
       // R1
       if (file.includes('/__tests__/')) {
-        found.push(`${file}: R1 — __tests__/ is not a placement in this repo. Co-locate it next to its source, or use ${app === 'api' ? `src/features/${slice}` : `src/features/${slice}`}/test/unit/.`)
+        found.push(`${file}: R1 — __tests__/ is not a placement in this repo. Co-locate it next to its source, or use apps/${app}/src/features/${slice}/test/unit/.`)
       }
       // R3
       for (const specifier of specifiers) {

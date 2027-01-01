@@ -17,7 +17,7 @@ export function DateDisplay({ value }: FieldDisplayProps) {
   }
   try {
     const date = toDate(value)
-    if (isNaN(date.getTime())) {
+    if (Number.isNaN(date.getTime())) {
       return <div>{String(value)}</div>
     }
     return <div>{formatDay(date)}</div>

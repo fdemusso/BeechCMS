@@ -159,7 +159,7 @@ export function nextBranchId(seed: Pick<Seed, 'branches'>): string {
   let max = 0
   for (const b of seed.branches) {
     const m = /^br_0*([0-9]+)$/.exec(b.id)
-    if (m) max = Math.max(max, parseInt(m[1], 10))
+    if (m) max = Math.max(max, Number.parseInt(m[1], 10))
   }
   const n = max + 1
   return `br_${String(n).padStart(2, '0')}`

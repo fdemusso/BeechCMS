@@ -279,7 +279,7 @@ function parseVitestConfig(configPath) {
       ['lines',      'lines'],
     ]) {
       const m = new RegExp(`${key}\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)`).exec(block)
-      if (m) thresholds[alias] = parseFloat(m[1])
+      if (m) thresholds[alias] = Number.parseFloat(m[1])
     }
   }
 

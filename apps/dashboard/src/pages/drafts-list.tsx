@@ -56,20 +56,11 @@ import {
 } from "@/features/drafts"
 import { useSchema } from "@/features/schema"
 import { isApiError } from "@/lib/http/api-error"
+import { useGravatarUrl } from "@/hooks/use-gravatar-url"
 import { matchesFilterGroupStrict } from "@/lib/filter-dsl"
 
-async function gravatarUrl(email: string): Promise<string> {
-  const normalized = email.trim().toLowerCase()
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(normalized))
-  const hex = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("")
-  return `https://www.gravatar.com/avatar/${hex}?d=mp&s=40`
-}
-
 function UserCell({ name, email }: Readonly<{ name: string | null; email: string }>) {
-  const [src, setSrc] = React.useState("")
-  React.useEffect(() => {
-    if (email) gravatarUrl(email).then(setSrc)
-  }, [email])
+  const src = useGravatarUrl(email)
   const displayName = name ?? email ?? "—"
   const initials = displayName
     .split(" ")

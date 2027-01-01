@@ -158,7 +158,7 @@ const ImageToolbar: React.FC<ImageToolbarProps> = ({
 
 const getContainerMaxWidth = (container: HTMLElement | null) =>
   container
-    ? parseFloat(getComputedStyle(container).getPropertyValue("--editor-width"))
+    ? Number.parseFloat(getComputedStyle(container).getPropertyValue("--editor-width"))
     : Infinity
 
 export const ImageViewBlock: React.FC<NodeViewProps> = ({
