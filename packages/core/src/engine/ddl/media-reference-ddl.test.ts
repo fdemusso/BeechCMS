@@ -83,7 +83,7 @@ describe('plan wiring', () => {
 
   it('planExtendSeed re-emits the triggers so an existing seed gets them', () => {
     const { statements } = planExtendSeed(posts, {
-      tables: new Map([['content_posts', new Set(['id', 'slug', 'status', 'title', 'cover', 'created_at', 'updated_at', 'deleted_at'])]]), indexes: [], foreignTables: new Set(), notNullColumns: new Set(),
+      tables: new Map([['content_posts', new Set(['id', 'slug', 'status', 'title', 'cover', 'created_at', 'updated_at', 'deleted_at'])]]), indexes: [], foreignTables: new Set(), notNullColumns: new Set(), triggers: [],
     })
 
     expect(statements).toEqual(expect.arrayContaining([...generateMediaReferenceTables(), ...generateMediaReferenceTriggers(posts)]))

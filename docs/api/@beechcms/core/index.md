@@ -366,6 +366,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 
 ## Type Aliases
 
+- [AccountLanguage](type-aliases/AccountLanguage.md)
 - [ActivityAction](type-aliases/ActivityAction.md)
 - [ActivityFeedWidgetConfig](type-aliases/ActivityFeedWidgetConfig.md)
 - [AdminGuardedResult](type-aliases/AdminGuardedResult.md)
@@ -440,6 +441,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [MediaTransformQuery](type-aliases/MediaTransformQuery.md)
 - [MediaUsageSource](type-aliases/MediaUsageSource.md)
 - [MfaAttemptLimit](type-aliases/MfaAttemptLimit.md)
+- [MfaAttemptReservation](type-aliases/MfaAttemptReservation.md)
 - [MfaConfirmResult](type-aliases/MfaConfirmResult.md)
 - [MfaEnrolmentStatus](type-aliases/MfaEnrolmentStatus.md)
 - [MfaStatus](type-aliases/MfaStatus.md)
@@ -524,6 +526,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 ## Variables
 
 - [ABSOLUTE\_MAX\_MEDIA\_DIMENSION](variables/ABSOLUTE_MAX_MEDIA_DIMENSION.md)
+- [ACCOUNT\_LANGUAGES](variables/ACCOUNT_LANGUAGES.md)
 - [activityFeedWidgetConfigSchema](variables/activityFeedWidgetConfigSchema.md)
 - [ARCHIVE\_EXTENSIONS](variables/ARCHIVE_EXTENSIONS.md)
 - [ARCHIVE\_MIME\_TYPES](variables/ARCHIVE_MIME_TYPES.md)
@@ -863,6 +866,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [generateDropUniqueIndex](functions/generateDropUniqueIndex.md)
 - [generateDuplicateSlugCount](functions/generateDuplicateSlugCount.md)
 - [generateEnableSoftDelete](functions/generateEnableSoftDelete.md)
+- [generateFtsBackfill](functions/generateFtsBackfill.md)
 - [generateFtsTable](functions/generateFtsTable.md)
 - [generateFtsTriggers](functions/generateFtsTriggers.md)
 - [generateIndexes](functions/generateIndexes.md)
@@ -881,6 +885,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [generateRevisionTriggerDrops](functions/generateRevisionTriggerDrops.md)
 - [generateRevisionTriggers](functions/generateRevisionTriggers.md)
 - [generateRuleRemoval](functions/generateRuleRemoval.md)
+- [generateSearchRowTable](functions/generateSearchRowTable.md)
 - [generateSeedPurgeGuards](functions/generateSeedPurgeGuards.md)
 - [generateSeedTypes](functions/generateSeedTypes.md)
 - [generateStaleIndexDrops](functions/generateStaleIndexDrops.md)
@@ -995,6 +1000,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [normalizeTagValue](functions/normalizeTagValue.md)
 - [openEntryTemplateValues](functions/openEntryTemplateValues.md)
 - [orphanJunctions](functions/orphanJunctions.md)
+- [parseAccountLanguage](functions/parseAccountLanguage.md)
 - [parseMediaTransformQuery](functions/parseMediaTransformQuery.md)
 - [parseNdjsonLine](functions/parseNdjsonLine.md)
 - [parseRelativeDay](functions/parseRelativeDay.md)

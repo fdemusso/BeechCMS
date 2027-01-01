@@ -107,7 +107,7 @@ interface McpPlanResponse {
   blockedReasons: string[]
   /** Array of raw SQL DDL statements that will be run against D1 SQLite. */
   statements: string[]
-  /** False ⇒ the stored definition already equals the candidate: applying it changes nothing. */
+  /** False ⇒ the stored definition already equals the candidate: applying it changes no field. */
   definitionChanged: boolean
   /** Aliases of branches that are new or whose definition differs from the stored one (no DDL needed for most). */
   changedBranches: string[]

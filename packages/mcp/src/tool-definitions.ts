@@ -50,7 +50,7 @@ export const TOOLS = [
   {
     name: 'beech_schema_plan',
     annotations: READ_ONLY,
-    description: 'Server-computes the exact DDL and safety classification for a candidate seed change. Always call before beech_schema_apply. Destructive changes (dropping/renaming/retyping a branch, deleting a seed) are classified but never applicable via MCP — those require the BeechCMS dashboard UI. A definition-only change (tag options, option colors, multiple) produces no DDL: it is reported as definitionChanged: true with the affected aliases in changedBranches, and beech_schema_apply persists it. definitionChanged: false means applying changes nothing. Unsure about a field type or branch policy? Check the beechcms-docs:// resources before building the candidate.',
+    description: 'Server-computes the exact DDL and safety classification for a candidate seed change. Always call before beech_schema_apply. Destructive changes (dropping/renaming/retyping a branch, deleting a seed) are classified but never applicable via MCP — those require the BeechCMS dashboard UI. A definition-only change (tag options, option colors, multiple) produces no DDL: it is reported as definitionChanged: true with the affected aliases in changedBranches, and beech_schema_apply persists it. definitionChanged: false means applying changes no field; it can still rebuild the full-text index when ftsRebuildNeeded is true. Unsure about a field type or branch policy? Check the beechcms-docs:// resources before building the candidate.',
     inputSchema: {
       type: 'object',
       properties: { slug: { type: 'string' }, candidate: { type: 'object' } },

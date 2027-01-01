@@ -6,4 +6,4 @@
 
 # Type Alias: MfaVerifyResult
 
-> **MfaVerifyResult** = `"ok"` \| `"invalid"` \| `"not-active"` \| `"locked"`
+> **MfaVerifyResult** = `"ok"` \| `"invalid"` \| `"not-active"` \| `"newly-locked"` \| `"locked"`

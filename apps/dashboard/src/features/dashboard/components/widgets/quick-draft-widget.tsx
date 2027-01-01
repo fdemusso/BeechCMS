@@ -2,27 +2,14 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useNavigate } from "react-router-dom"
 import { CheckCircle as CheckCircle2, FilePlus } from '@/components/icons'
-import { rpc } from "@/lib/rpc"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
-import { DASHBOARD_QUERY_KEYS, GLOBAL_DRAFTS_QUERY_KEY } from "@/features/shared"
+import { useQuickDraft, type QuickDraftSeedOption } from "../../hooks/use-quick-draft"
 import { cn } from "@/lib/utils"
-
-interface QuickDraftSeedOption {
-  slug: string
-  label: string
-  /** Alias del branch che funge da nome leggibile dell'entry (es. "title", "name", "author") */
-  displayNameAlias: string
-  /** Etichetta da mostrare nel campo di input (es. "Titolo", "Nome", "Autore") */
-  displayNameLabel: string
-}
 
 export interface QuickDraftWidgetProps {
   seeds: Array<QuickDraftSeedOption>
@@ -44,57 +31,18 @@ export function QuickDraftWidget({
   onCreated
 }: QuickDraftWidgetProps) {
   const { t } = useTranslation()
-  const [title, setTitle] = useState("")
-  const [selectedSeed, setSelectedSeed] = useState(seeds[0]?.slug ?? "")
-  const [success, setSuccess] = useState(false)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-
-  const effectiveSeed = (selectedSeed && seeds.some(s => s.slug === selectedSeed))
-    ? selectedSeed
-    : (seeds[0]?.slug ?? "")
-
-  const selectedSeedOption = seeds.find(s => s.slug === effectiveSeed)
-  const nameAlias = selectedSeedOption?.displayNameAlias ?? "title"
+  const draft = useQuickDraft(seeds, onCreated)
+  const { title, seed, nameAlias, isPending } = draft
   const nameLabel = t(`dashboard.widgets.quickDraft.fieldLabels.${nameAlias}`, {
-    defaultValue: selectedSeedOption?.displayNameLabel ?? nameAlias,
-  })
-
-  const { mutate, isPending } = useMutation({
-    mutationFn: async () => {
-      const res = await rpc.api.content[":slug"].$post({
-        param: { slug: effectiveSeed },
-        json: { status: "draft", [nameAlias]: title },
-      })
-      const { id } = await res.json()
-      return { id, seedSlug: effectiveSeed }
-    },
-    onSuccess: ({ id, seedSlug }) => {
-      void queryClient.invalidateQueries({ queryKey: ["content"] })
-      void queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
-      void queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
-      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
-      void queryClient.invalidateQueries({ queryKey: GLOBAL_DRAFTS_QUERY_KEY })
-      onCreated?.(id, seedSlug)
-      setSuccess(true)
-      setTimeout(() => {
-        void navigate(`/content/${seedSlug}/${id}`)
-      }, 800)
-    },
-    onError: (err: Error) => {
-      setErrorMsg(err.message || t("dashboard.widgets.quickDraft.errorCreating"))
-    },
+    defaultValue: seed?.displayNameLabel ?? nameAlias,
   })
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setErrorMsg(null)
-    if (!title.trim() || !effectiveSeed) return
-    mutate()
+    draft.submit()
   }
 
-  if (success) {
+  if (draft.isCreated) {
     return (
       <DashboardWidgetShell>
         <div className="flex h-full items-center justify-center gap-2 text-status-live-foreground">
@@ -127,7 +75,7 @@ export function QuickDraftWidget({
             <Input
               placeholder={customPlaceholder || `${nameLabel}…`}
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => draft.setTitle(e.target.value)}
               className="h-8 text-sm"
             />
             {variant === "expanded" && title && (
@@ -143,9 +91,9 @@ export function QuickDraftWidget({
               variant === "expanded" ? "w-full space-y-1" : "flex-1 min-w-0 sm:w-28 sm:shrink-0 sm:flex-none"
             )}>
               {variant === "expanded" && <label className="text-xs text-muted-foreground">{t("dashboard.widgets.quickDraft.type")}</label>}
-              <Select value={effectiveSeed} onValueChange={setSelectedSeed}>
+              <Select value={seed?.slug ?? ""} onValueChange={draft.selectSeed}>
                 <SelectTrigger className="h-8 text-sm w-full overflow-hidden">
-                  <span className="truncate block">{selectedSeedOption?.label ?? t("dashboard.widgets.quickDraft.type")}</span>
+                  <span className="truncate block">{seed?.label ?? t("dashboard.widgets.quickDraft.type")}</span>
                 </SelectTrigger>
                 <SelectContent>
                   {seeds.map((s) => (
@@ -155,18 +103,18 @@ export function QuickDraftWidget({
               </Select>
             </div>
             {variant === "minimal" && (
-              <Button type="submit" size="sm" disabled={isPending || !title.trim() || !effectiveSeed} className="shrink-0 h-8">
+              <Button type="submit" size="sm" disabled={!draft.canSubmit} className="shrink-0 h-8">
                 {isPending ? "…" : t("dashboard.widgets.quickDraft.create")}
               </Button>
             )}
           </div>
         </div>
         {variant === "expanded" && (
-          <Button type="submit" size="sm" disabled={isPending || !title.trim() || !effectiveSeed} className="w-full h-8">
+          <Button type="submit" size="sm" disabled={!draft.canSubmit} className="w-full h-8">
             {isPending ? t("dashboard.widgets.quickDraft.creating") : t("dashboard.widgets.quickDraft.createDraft")}
           </Button>
         )}
-        {errorMsg && <p className="text-xs text-status-danger-foreground">{errorMsg}</p>}
+        {draft.error && <p className="text-xs text-status-danger-foreground">{draft.error}</p>}
       </form>
     </DashboardWidgetShell>
   )

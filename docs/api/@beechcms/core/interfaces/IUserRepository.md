@@ -260,6 +260,28 @@ Sets or clears the user's avatar URL.
 
 ***
 
+### updateLanguage()
+
+> **updateLanguage**(`userId`, `language`): `Promise`&lt;`void`&gt;
+
+Records the user's Dashboard language.
+
+#### Parameters
+
+##### userId
+
+`string`
+
+##### language
+
+`"en"` \| `"it"` \| `"es"` \| `"de"` \| `"fr"`
+
+#### Returns
+
+`Promise`&lt;`void`&gt;
+
+***
+
 ### updateNotificationPreferences()
 
 > **updateNotificationPreferences**(`userId`, `preferencesJson`): `Promise`&lt;`void`&gt;

@@ -41,3 +41,11 @@ Columns of the content table declared `NOT NULL`. Only the system ones are, unle
 
 Column names of every table of the seed that exists, keyed by table name (see [seedTables](../functions/seedTables.md)),
 in the order the database lists them. A table that only shares the name is in `foreignTables` instead.
+
+***
+
+### triggers
+
+> **triggers**: readonly `object`[]
+
+Triggers of the content table, each with its statement as SQLite stores it.
