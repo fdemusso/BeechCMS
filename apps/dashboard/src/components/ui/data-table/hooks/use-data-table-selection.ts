@@ -3,7 +3,15 @@
 // See LICENSE in the repository root for license terms.
 
 import * as React from "react"
-import type { Row, RowSelectionState, Table } from "@tanstack/react-table"
+import type { Row, Table } from "@tanstack/react-table"
+import {
+  invertRows,
+  selectionCommandFor,
+  selectRange,
+  selectRows,
+  selectedRowIds,
+  toggleRow,
+} from "../selection-model"
 import { CELL_CLICK_DELAY_MS } from "../types"
 
 function focusRoot(el: Element) {
@@ -12,6 +20,22 @@ function focusRoot(el: Element) {
 
 const EDITABLE_SELECTOR = "input, textarea, select, [contenteditable='true']"
 const INTERACTIVE_SELECTOR = "button, a, input, [role='button'], [role='checkbox'], [role='menuitem']"
+
+/** Opens a row's context menu as a right click near the start of the row would. False when the row has none. */
+function openRowContextMenu(root: HTMLElement, rowId: string): boolean {
+  const cell = root.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(rowId)}"] [data-context-menu]`)
+  if (!cell) return false
+  const rect = cell.getBoundingClientRect()
+  cell.dispatchEvent(
+    new MouseEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      clientX: rect.left + Math.min(24, rect.width / 2),
+      clientY: rect.top + rect.height / 2,
+    })
+  )
+  return true
+}
 
 export interface DataTableSelection {
   focusedRowId: string | null
@@ -86,18 +110,28 @@ export function useDataTableSelection<TData>(
     [table]
   )
 
-  const selectRange = React.useCallback(
+  // Anchor stays put while a range is extended, so it can be re-adjusted.
+  const extendRangeTo = React.useCallback(
     (rows: Row<TData>[], toId: string, additive: boolean) => {
-      const anchorId = anchorRef.current ?? toId
-      const a = rows.findIndex((r) => r.id === anchorId)
-      const b = rows.findIndex((r) => r.id === toId)
-      if (b < 0) return
-      const [from, to] = a < 0 ? [b, b] : [Math.min(a, b), Math.max(a, b)]
-      table.setRowSelection((old) => {
-        const next: RowSelectionState = additive ? { ...old } : {}
-        for (let i = from; i <= to; i++) next[rows[i].id] = true
-        return next
-      })
+      const anchorId = (anchorRef.current ??= focusedRowId ?? toId)
+      const rowIds = rows.map((r) => r.id)
+      table.setRowSelection((old) => selectRange(additive ? old : {}, rowIds, anchorId, toId))
+    },
+    [focusedRowId, table]
+  )
+
+  const selectOnly = React.useCallback(
+    (rowId: string) => {
+      table.setRowSelection({ [rowId]: true })
+      anchorRef.current = rowId
+    },
+    [table]
+  )
+
+  const toggleAndAnchor = React.useCallback(
+    (rowId: string) => {
+      table.setRowSelection((old) => toggleRow(old, rowId))
+      anchorRef.current = rowId
     },
     [table]
   )
@@ -124,22 +158,14 @@ export function useDataTableSelection<TData>(
         // Shift+click on the only selected row (the anchor) toggles it off.
         table.setRowSelection({})
       } else if (e.shiftKey) {
-        // Anchor stays put on shift-click so the range can be re-adjusted.
-        anchorRef.current ??= focusedRowId ?? rowId
-        selectRange(rows, rowId, toggle)
+        extendRangeTo(rows, rowId, toggle)
       } else {
-        table.setRowSelection((old) => {
-          const next = { ...old }
-          if (next[rowId]) delete next[rowId]
-          else next[rowId] = true
-          return next
-        })
-        anchorRef.current = rowId
+        toggleAndAnchor(rowId)
       }
       setFocusedRowId(rowId)
       return true
     },
-    [enabled, cancelPendingRowClick, focusedRowId, getLeafRows, selectRange, table]
+    [enabled, cancelPendingRowClick, extendRangeTo, getLeafRows, table, toggleAndAnchor]
   )
 
   const handleRowClick = React.useCallback(
@@ -192,174 +218,84 @@ export function useDataTableSelection<TData>(
       if (!e.currentTarget.contains(target)) return
       if (target.closest(EDITABLE_SELECTOR)) return
 
-      const mod = e.metaKey || e.ctrlKey
       const rows = getLeafRows()
       if (rows.length === 0) return
-      const currentIdx = focusedRowId ? rows.findIndex((r) => r.id === focusedRowId) : -1
-
-      const pageStep = Math.max(
-        1,
-        Math.floor(e.currentTarget.clientHeight / Math.max(rowHeight, 1)) - 1
+      const additive = e.metaKey || e.ctrlKey
+      const command = selectionCommandFor(
+        { key: e.key, mod: additive, shift: e.shiftKey, alt: e.altKey },
+        {
+          focusedIndex: focusedRowId ? rows.findIndex((r) => r.id === focusedRowId) : -1,
+          rowCount: rows.length,
+          pageStep: Math.max(1, Math.floor(e.currentTarget.clientHeight / Math.max(rowHeight, 1)) - 1),
+        }
       )
+      if (!command) return
 
-      const moveTo = (idx: number) => {
-        const row = rows[Math.max(0, Math.min(rows.length - 1, idx))]
-        setFocusedRowId(row.id)
-        if (e.shiftKey) {
-          anchorRef.current ??= focusedRowId ?? row.id
-          selectRange(rows, row.id, mod)
-        } else if (!mod) {
-          table.setRowSelection({ [row.id]: true })
-          anchorRef.current = row.id
-        }
-      }
-
-      if (mod && e.shiftKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
-        e.preventDefault()
-        const edge = e.key === "ArrowUp" ? rows[0] : rows[rows.length - 1]
-        anchorRef.current ??= focusedRowId ?? edge.id
-        selectRange(rows, edge.id, false)
-        setFocusedRowId(edge.id)
-        return
-      }
-
-      switch (e.key) {
-        case "Enter": {
-          // Native buttons/links handle Enter themselves.
-          if (!onRowActivate || target.closest("button, a, [role='button'], [role='checkbox']")) return
-          const selectedIds = Object.keys(table.getState().rowSelection).filter(
-            (id) => table.getState().rowSelection[id]
-          )
-          if (selectedIds.length !== 1) return
-          const row = table.getCoreRowModel().rowsById[selectedIds[0]]
-          if (!row) return
-          e.preventDefault()
-          onRowActivate(row.original)
-          break
-        }
-        case "ArrowDown":
-          e.preventDefault()
-          moveTo(currentIdx < 0 ? 0 : currentIdx + 1)
-          break
-        case "ArrowUp":
-          e.preventDefault()
-          moveTo(currentIdx < 0 ? rows.length - 1 : currentIdx - 1)
-          break
-        case "PageDown":
-          e.preventDefault()
-          moveTo(currentIdx < 0 ? pageStep - 1 : currentIdx + pageStep)
-          break
-        case "PageUp":
-          e.preventDefault()
-          moveTo(currentIdx < 0 ? 0 : currentIdx - pageStep)
-          break
-        case "ArrowLeft":
-        case "ArrowRight": {
-          if (!e.altKey || table.getState().grouping.length > 0) return
-          const forward = e.key === "ArrowRight"
-          if (!(forward ? table.getCanNextPage() : table.getCanPreviousPage())) return
-          e.preventDefault()
-          if (forward) table.nextPage()
-          else table.previousPage()
-          break
-        }
-        case "Delete":
-        case "Backspace": {
-          if (!onDeleteRows || mod || e.altKey) return
-          // From the selection state, not the row model: with server pagination the model only
-          // holds the current page.
-          const idsToDelete = Object.keys(table.getState().rowSelection).filter(
-            (id) => table.getState().rowSelection[id]
-          )
-          if (idsToDelete.length === 0) return
-          e.preventDefault()
-          onDeleteRows(idsToDelete)
-          break
-        }
-        case "F10":
-        case "ContextMenu": {
-          if (e.key === "F10" && !e.shiftKey) return
-          const rowId =
-            focusedRowId ??
-            Object.keys(table.getState().rowSelection).find((id) => table.getState().rowSelection[id])
-          if (!rowId) return
-          const cell = e.currentTarget.querySelector<HTMLElement>(
-            `[data-row-id="${CSS.escape(rowId)}"] [data-context-menu]`
-          )
-          if (!cell) return
-          e.preventDefault()
-          const rect = cell.getBoundingClientRect()
-          cell.dispatchEvent(
-            new MouseEvent("contextmenu", {
-              bubbles: true,
-              cancelable: true,
-              clientX: rect.left + Math.min(24, rect.width / 2),
-              clientY: rect.top + rect.height / 2,
-            })
-          )
-          break
-        }
-        case "Home":
-          e.preventDefault()
-          moveTo(0)
-          break
-        case "End":
-          e.preventDefault()
-          moveTo(rows.length - 1)
-          break
-        case " ":
-          if (!mod || currentIdx < 0) return
-          e.preventDefault()
-          table.setRowSelection((old) => {
-            const next = { ...old }
-            if (next[rows[currentIdx].id]) delete next[rows[currentIdx].id]
-            else next[rows[currentIdx].id] = true
-            return next
-          })
-          anchorRef.current = rows[currentIdx].id
-          break
-        case "a":
-        case "A":
-          if (!mod) return
-          e.preventDefault()
-          if (e.shiftKey) {
+      /** Applies the command. False when it has nothing to act on, and the browser keeps the key. */
+      const apply = (): boolean => {
+        const selectedIds = selectedRowIds(table.getState().rowSelection)
+        switch (command.type) {
+          case "focus":
+            setFocusedRowId(rows[command.index].id)
+            return true
+          case "select":
+            setFocusedRowId(rows[command.index].id)
+            selectOnly(rows[command.index].id)
+            return true
+          case "extend":
+            setFocusedRowId(rows[command.index].id)
+            extendRangeTo(rows, rows[command.index].id, command.additive)
+            return true
+          case "toggle":
+            toggleAndAnchor(rows[command.index].id)
+            return true
+          case "select-page":
+            table.setRowSelection((old) => selectRows(old, rows.map((r) => r.id)))
+            return true
+          case "invert-page":
+            table.setRowSelection((old) => invertRows(old, rows.map((r) => r.id)))
+            return true
+          case "clear":
             table.setRowSelection({})
-            break
+            return true
+          case "activate": {
+            // Native buttons/links handle Enter themselves.
+            if (!onRowActivate || target.closest("button, a, [role='button'], [role='checkbox']")) return false
+            const row = selectedIds.length === 1 ? table.getCoreRowModel().rowsById[selectedIds[0]] : undefined
+            if (!row) return false
+            onRowActivate(row.original)
+            return true
           }
-          table.setRowSelection((old) => {
-            const next = { ...old }
-            for (const r of rows) next[r.id] = true
-            return next
-          })
-          break
-        case "i":
-        case "I":
-          if (!mod) return
-          e.preventDefault()
-          table.setRowSelection((old) => {
-            const next = { ...old }
-            for (const r of rows) {
-              if (next[r.id]) delete next[r.id]
-              else next[r.id] = true
+          case "turn-page":
+            if (table.getState().grouping.length > 0) return false
+            if (!(command.forward ? table.getCanNextPage() : table.getCanPreviousPage())) return false
+            if (command.forward) table.nextPage()
+            else table.previousPage()
+            return true
+          case "delete":
+            // From the selection state, not the row model: with server pagination the model only
+            // holds the current page.
+            if (!onDeleteRows || selectedIds.length === 0) return false
+            onDeleteRows(selectedIds)
+            return true
+          case "context-menu": {
+            const rowId = focusedRowId ?? selectedIds[0]
+            return rowId !== undefined && openRowContextMenu(e.currentTarget, rowId)
+          }
+          case "escape":
+            if (Object.keys(table.getState().rowSelection).length > 0) {
+              setKeepFocusOnEmpty(true)
+              table.setRowSelection({})
+              return true
             }
-            return next
-          })
-          break
-        case "Escape":
-          if (Object.keys(table.getState().rowSelection).length > 0) {
-            e.preventDefault()
-            setKeepFocusOnEmpty(true)
-            table.setRowSelection({})
-          } else if (focusedRowId) {
-            e.preventDefault()
+            if (!focusedRowId) return false
             setFocusedRowId(null)
-          }
-          break
-        default:
-          break
+            return true
+        }
       }
+      if (apply()) e.preventDefault()
     },
-    [enabled, cancelPendingRowClick, focusedRowId, getLeafRows, onDeleteRows, onRowActivate, rowHeight, selectRange, table]
+    [enabled, cancelPendingRowClick, extendRangeTo, focusedRowId, getLeafRows, onDeleteRows, onRowActivate, rowHeight, selectOnly, table, toggleAndAnchor]
   )
 
   return { focusedRowId, handleRowClickCapture, handleRowClick, cancelPendingRowClick, handleRowMouseDown, handleKeyDown }
