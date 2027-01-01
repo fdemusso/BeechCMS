@@ -180,7 +180,8 @@
       "stat": {
         "total": {
           "title": "Contenuti Totali",
-          "description": "Tutte le collezioni"
+          "description": "Tutte le collezioni",
+          "month": "+{{count}} negli ultimi 30 giorni"
         },
         "visitors": {
           "title": "Visitatori Unici",
@@ -195,6 +196,11 @@
         },
         "formula": {
           "defaultLabel": "Statistica"
+        },
+        "comparison": {
+          "week": "vs settimana precedente",
+          "month": "vs mese precedente",
+          "year": "vs anno precedente"
         }
       },
       "chart": {
@@ -202,7 +208,9 @@
           "title": "Nessun dato disponibile",
           "description": "Non ci sono abbastanza dati per visualizzare questo grafico"
         },
-        "more": "+{{count}} altri"
+        "more": "+{{count}} altri",
+        "total": "Totale",
+        "other": "Altro"
       },
       "dateFilter": {
         "label": "Intervallo date",
@@ -311,6 +319,9 @@
         },
         "pieChart": {
           "label": "Grafico a Torta"
+        },
+        "percentageBar": {
+          "label": "Barra Percentuale"
         },
         "dataTable": {
           "label": "Tabella Dati"
@@ -468,11 +479,19 @@
         "denominator": "Colonna denominatore",
         "statKey": "Statistica",
         "showTrend": "Mostra andamento",
+        "trendStyle": "Stile dell'andamento",
+        "lowerIsBetter": "Più basso è meglio",
+        "prefix": "Prefisso",
+        "suffix": "Suffisso",
+        "target": "Obiettivo",
+        "icon": "Icona",
+        "noIcon": "Nessuna icona",
         "group": {
           "column": "Raggruppa per colonna"
         },
         "color": "Colore",
         "donut": "Stile donut",
+        "half": "Semicerchio",
         "limit": "Limite",
         "systemColumns": {
           "id": "ID"
@@ -526,7 +545,10 @@
           "asc": "Crescente",
           "desc": "Decrescente",
           "true": "Vero",
-          "false": "Falso"
+          "false": "Falso",
+          "line": "Linea",
+          "bars": "Barre",
+          "changeOnly": "Solo variazione"
         }
       },
       "warnPageLimit": "Una dashboard può avere al massimo 8 pagine.",
@@ -706,6 +728,7 @@
       "regional": "Impostazioni regionali",
       "contentLanguages": "Lingue dei contenuti",
       "trash": "Cestino",
+      "activityLog": "Registro attività",
       "users": "Utenti",
       "invitations": "Inviti",
       "roles": "Ruoli",
@@ -873,7 +896,20 @@
         "label": "Conservazione (giorni)",
         "hint": "0 = non cancellare mai automaticamente."
       },
-      "trashRetentionInvalid": "La conservazione deve essere un numero intero tra 0 e {{max}}."
+      "trashRetentionInvalid": "La conservazione deve essere un numero intero tra 0 e {{max}}.",
+      "activity": {
+        "title": "Registro attività"
+      },
+      "activityDesc": "Per quanto tempo vengono conservate le voci del registro attività. Quelle più vecchie vengono cancellate definitivamente.",
+      "activityRetention": {
+        "label": "Attività (giorni)",
+        "hint": "Lavoro su contenuti, media e impostazioni. 0 = conserva per sempre, altrimenti almeno {{min}}."
+      },
+      "securityRetention": {
+        "label": "Eventi di sicurezza (giorni)",
+        "hint": "Accessi, account e permessi, compresi indirizzo IP e posizione. 0 = conserva per sempre, altrimenti almeno {{min}}."
+      },
+      "activityRetentionInvalid": "La conservazione deve essere 0 o un numero intero tra {{min}} e {{max}}."
     },
     "contentLanguages": {
       "title": "Lingue dei contenuti",

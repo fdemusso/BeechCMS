@@ -74,7 +74,23 @@ export interface ContentLastWriter {
   userEmail: string
 }
 
+export interface DeleteActivityOptions {
+  /** `security`: the types in `SECURITY_ENTITY_TYPES`. `routine`: every other one. */
+  category: 'security' | 'routine'
+  /** Upper bound (exclusive) for `createdAt` in seconds since epoch. */
+  createdBefore: number
+  /** Hard upper bound on the number of rows deleted. */
+  limit: number
+}
+
 export interface IActivityLogRepository {
+  /**
+   * Delete the entries of one category older than `createdBefore`, oldest first.
+   *
+   * @returns How many entries were deleted.
+   */
+  deleteOlderThan(options: DeleteActivityOptions): Promise<number>
+
   /**
    * Return the most recent activity entries matching the given filters.
    *

@@ -63,7 +63,7 @@ Same parameters. Compares the window with the period of the same length before i
 
 ## Filters {#filters}
 
-`aggregate`, `growth` and `list` take `filters`, a JSON array of up to 10 filters. An entry must match all of them.
+`aggregate`, `growth`, `list`, `timeseries` and `distribution` take `filters`, a JSON array of up to 10 filters. An entry must match all of them.
 
 ```ts
 interface WidgetFilter {
@@ -145,10 +145,11 @@ Field visibility applies.
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `formula` | `count` | `count`, `sum` or `avg`, as a plain word |
-| `valueColumn` | | Required for `sum` and `avg` |
-| `groupColumn` | `created_at` | Date column |
-| `window`, `from`, `to` | `all` | Applied to `groupColumn` |
+| `formula` | `count` | The same JSON as `aggregate`, or `count`, `sum` or `avg` as a plain word |
+| `valueColumn` | | Required for a plain `sum` or `avg` |
+| `groupColumn` | `created_at` | Date column that gives the day |
+| `filters` | | See [Filters](#filters) |
+| `window`, `from`, `to` | `all` | Applied to `created_at` |
 
 ```json
 { "points": [{ "label": "2026-01-01", "value": 3 }] }
@@ -163,11 +164,13 @@ One point per day, oldest first. Days without entries are absent.
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `column` | required | Field to group by |
+| `formula` | `{"op":"count"}` | What each slice measures: JSON of `count`, or of `sum` with a number field |
+| `filters` | | See [Filters](#filters) |
 | `limit` | `8` | 1 to 24 |
 | `window`, `from`, `to` | `all` | Applied to `created_at` |
 
 ```json
-{ "slices": [{ "label": "published", "value": 12 }, { "label": "∅", "value": 1 }] }
+{ "slices": [{ "label": "published", "value": 12 }, { "label": "∅", "value": 1 }], "total": 13 }
 ```
 
-Slices come largest first, and `∅` counts empty values. Encrypted and hashed fields are refused. Values past `limit` are not grouped.
+Slices come largest first, and `∅` holds the empty values. A slice of zero or less is left out, also from `total`. Encrypted and hashed fields are refused. Values past `limit` have no slice, but `total` counts them.

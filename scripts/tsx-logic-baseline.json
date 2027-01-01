@@ -21,7 +21,6 @@
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useMutation": 1,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useQuery": 2,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useQueryClient": 1,
-  "apps/dashboard/src/features/dashboard/registry/builtin/stat-adapters.tsx L4 getStatData": 1,
   "apps/dashboard/src/features/entry-editor/builder/builder-pane.tsx L2 useQueryClient": 1,
   "apps/dashboard/src/features/entry-editor/renderer/layout-elements.tsx L4 gridClassFor": 1,
   "apps/dashboard/src/features/entry-editor/renderer/layout-elements.tsx L4 readFieldDisplayText": 1,

@@ -1,6 +1,6 @@
 ---
 title: Configure site settings
-description: For administrators. Set site identity, regional defaults, Trash retention and content languages, check storage and manage connected apps.
+description: For administrators. Set site identity, regional defaults, Trash and activity log retention and content languages, check storage and manage connected apps.
 type: how-to
 ---
 
@@ -19,6 +19,10 @@ The timezone decides what "today" means in [template dates](/manage/use-template
 ## Set how long the Trash keeps entries
 
 In **Trash**, enter **Retention (days)** and click **Save changes**. `0` means entries are never erased automatically.
+
+## Set how long the activity log is kept
+
+In **Activity log**, enter **Activity (days)** and **Security events (days)**, then click **Save changes**. `0` keeps entries forever, which is the default. The shortest period is 30 days. Erased entries cannot be recovered. See [what each period covers](/manage/data-handling#set-retention).
 
 ## Add content languages
 

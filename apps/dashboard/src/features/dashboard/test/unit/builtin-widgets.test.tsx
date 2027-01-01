@@ -61,7 +61,8 @@ describe("builtin widget config panels", () => {
     )
 
     expect(screen.getAllByText("Statistic").length).toBeGreaterThan(0)
-    expect(screen.getByText("Show trend")).toBeInTheDocument()
+    // Site-wide numbers have no series to draw, so the switch would do nothing.
+    expect(screen.queryByText("Show trend")).not.toBeInTheDocument()
 
     // Pick a seed via SeedSelect.
     const seedTrigger = screen.getAllByRole("combobox")[0]
@@ -76,14 +77,14 @@ describe("builtin widget config panels", () => {
     const onConfigChange = vi.fn()
     renderWithClient(
       <WidgetConfigSheet
-        widget={{ id: "w1", type: "core/stat", config: { statKey: "total", showTrend: false } }}
+        widget={{ id: "w1", type: "core/stat", config: { seedSlug: "posts", showTrend: false } }}
         onOpenChange={vi.fn()}
         onTitleChange={vi.fn()}
         onConfigChange={onConfigChange}
         onRemove={vi.fn()}
       />,
     )
-    const switchEl = screen.getByRole("switch")
+    const switchEl = screen.getByRole("switch", { name: "Show trend" })
     await userEvent.click(switchEl)
     expect(onConfigChange).toHaveBeenCalledWith(expect.objectContaining({ showTrend: true }))
   })
@@ -147,7 +148,7 @@ describe("builtin widget config panels", () => {
     expect(screen.getByText("Donut style")).toBeInTheDocument()
     expect(screen.getByText("Limit")).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("switch"))
+    await userEvent.click(screen.getByRole("switch", { name: "Donut style" }))
     expect(onConfigChange).toHaveBeenCalledWith(expect.objectContaining({ donut: true }))
   })
 

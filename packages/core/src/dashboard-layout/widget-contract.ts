@@ -11,6 +11,7 @@ export type CoreWidgetType =
   | 'core/bar-chart'
   | 'core/area-chart'
   | 'core/pie-chart'
+  | 'core/percentage-bar'
   | 'core/data-table'
   | 'core/text'
   | 'core/recent-activity'
@@ -79,9 +80,14 @@ export const CORE_WIDGET_CONTRACTS: Readonly<Record<CoreWidgetType, CoreWidgetCo
   'core/bar-chart': chart('bar'),
   'core/area-chart': chart('area'),
   'core/pie-chart': contract(
-    'The share of entries of a content type for each value of one field.',
+    'The share of entries of a content type for each value of one field, as a ring or a circle.',
     schemas.pieChartWidgetConfigSchema,
     { seedSlug: 'articles', column: 'status', donut: true },
+  ),
+  'core/percentage-bar': contract(
+    'The share of entries of a content type for each value of one field, as one horizontal bar.',
+    schemas.percentageBarWidgetConfigSchema,
+    { seedSlug: 'articles', column: 'status' },
   ),
   'core/data-table': contract(
     'A paged table of the entries of a content type.',

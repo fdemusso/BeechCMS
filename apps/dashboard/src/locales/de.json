@@ -180,7 +180,8 @@
       "stat": {
         "total": {
           "title": "Inhalte gesamt",
-          "description": "Alle Sammlungen"
+          "description": "Alle Sammlungen",
+          "month": "+{{count}} in den letzten 30 Tagen"
         },
         "visitors": {
           "title": "Einzelne Besucher",
@@ -195,6 +196,11 @@
         },
         "formula": {
           "defaultLabel": "Statistik"
+        },
+        "comparison": {
+          "week": "vs. Vorwoche",
+          "month": "vs. Vormonat",
+          "year": "vs. Vorjahr"
         }
       },
       "chart": {
@@ -202,7 +208,9 @@
           "title": "Noch keine Daten",
           "description": "Für dieses Diagramm sind nicht genug Daten vorhanden"
         },
-        "more": "+{{count}} weitere"
+        "more": "+{{count}} weitere",
+        "total": "Gesamt",
+        "other": "Sonstiges"
       },
       "dateFilter": {
         "label": "Zeitraum",
@@ -311,6 +319,9 @@
         },
         "pieChart": {
           "label": "Kreisdiagramm"
+        },
+        "percentageBar": {
+          "label": "Prozentbalken"
         },
         "dataTable": {
           "label": "Datentabelle"
@@ -468,11 +479,19 @@
         "denominator": "Nennerspalte",
         "statKey": "Statistik",
         "showTrend": "Trend anzeigen",
+        "trendStyle": "Trenddarstellung",
+        "lowerIsBetter": "Niedriger ist besser",
+        "prefix": "Präfix",
+        "suffix": "Suffix",
+        "target": "Ziel",
+        "icon": "Symbol",
+        "noIcon": "Kein Symbol",
         "group": {
           "column": "Nach Spalte gruppieren"
         },
         "color": "Farbe",
         "donut": "Donut-Stil",
+        "half": "Halbkreis",
         "limit": "Limit",
         "systemColumns": {
           "id": "ID"
@@ -526,7 +545,10 @@
           "asc": "Aufsteigend",
           "desc": "Absteigend",
           "true": "Wahr",
-          "false": "Falsch"
+          "false": "Falsch",
+          "line": "Linie",
+          "bars": "Balken",
+          "changeOnly": "Nur Veränderung"
         }
       },
       "warnPageLimit": "Ein Dashboard kann höchstens 8 Seiten haben.",
@@ -706,6 +728,7 @@
       "regional": "Regionale Standardwerte",
       "contentLanguages": "Inhaltssprachen",
       "trash": "Papierkorb",
+      "activityLog": "Aktivitätsprotokoll",
       "users": "Nutzer",
       "invitations": "Einladungen",
       "roles": "Rollen",
@@ -873,7 +896,20 @@
         "label": "Aufbewahrung (Tage)",
         "hint": "0 = nie automatisch löschen."
       },
-      "trashRetentionInvalid": "Die Aufbewahrung muss eine ganze Zahl zwischen 0 und {{max}} sein."
+      "trashRetentionInvalid": "Die Aufbewahrung muss eine ganze Zahl zwischen 0 und {{max}} sein.",
+      "activity": {
+        "title": "Aktivitätsprotokoll"
+      },
+      "activityDesc": "Wie lange Einträge des Aktivitätsprotokolls aufbewahrt werden. Ältere werden endgültig gelöscht.",
+      "activityRetention": {
+        "label": "Aktivität (Tage)",
+        "hint": "Arbeit an Inhalten, Medien und Einstellungen. 0 = für immer aufbewahren, sonst mindestens {{min}}."
+      },
+      "securityRetention": {
+        "label": "Sicherheitsereignisse (Tage)",
+        "hint": "Anmeldungen, Konten und Berechtigungen, einschließlich IP-Adresse und Standort. 0 = für immer aufbewahren, sonst mindestens {{min}}."
+      },
+      "activityRetentionInvalid": "Die Aufbewahrung muss 0 oder eine ganze Zahl zwischen {{min}} und {{max}} sein."
     },
     "contentLanguages": {
       "title": "Inhaltssprachen",

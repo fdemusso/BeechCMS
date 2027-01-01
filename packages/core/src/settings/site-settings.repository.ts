@@ -19,6 +19,10 @@ export interface SiteSettings {
   defaultLocale: string | null
   /** Global Trash retention in days; a seed's `retentionDays` overrides it. `0` = never purge. Default 14. */
   trashRetentionDays: number
+  /** Days routine activity log entries are kept. `0` = forever (default). */
+  activityRetentionDays: number
+  /** Days sign-in, account and access-control entries are kept (`SECURITY_ENTITY_TYPES`). `0` = forever (default). */
+  securityActivityRetentionDays: number
 }
 
 export interface ISiteSettingsRepository {
