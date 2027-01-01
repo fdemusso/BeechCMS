@@ -18,6 +18,8 @@ export default defineConfig({
   ignoreDeadLinks: [
     /^https?:\/\/localhost/,
   ],
+  // The page hash map and the site data go in one cached script instead of inside every page.
+  metaChunk: true,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${DOCS_BASE_PATH.endsWith('/') ? DOCS_BASE_PATH : `${DOCS_BASE_PATH}/`}images/BeechLogo.svg` }]
   ],
