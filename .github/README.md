@@ -175,6 +175,10 @@ Full docs: https://docs.beechcms.com/
 - [Reference](https://docs.beechcms.com/reference/): APIs, packages, configuration and security.
 - [Contribute](https://docs.beechcms.com/resources/): repository setup, architecture and [tests](https://docs.beechcms.com/testing).
 
+## Support
+
+Report a bug in an [issue](https://github.com/fdemusso/BeechCMS/issues) and ask a question in a [discussion](https://github.com/fdemusso/BeechCMS/discussions). For help that should stay private, email [support@beechcms.com](mailto:support@beechcms.com).
+
 ## Security
 
 BeechCMS runs a [Coordinated Vulnerability Disclosure](SECURITY.md) process. Report a vulnerability privately with [Report a vulnerability](https://github.com/fdemusso/BeechCMS/security/advisories/new), never in a public issue. Fixes go into the latest release, and published [advisories](https://github.com/fdemusso/BeechCMS/security/advisories) list the affected versions. Before you go live, read the [threat map](https://docs.beechcms.com/reference/threat-map).
@@ -201,4 +205,4 @@ The name came from the beech wood desktop I had just finished building, while I 
 
 Self-hosting is always free. The BUSL-1.1 only restricts offering BeechCMS as a CMS-as-a-Service to third parties. On the Change Date stated in [`LICENSE`](../LICENSE), these components convert automatically to GPL v2+.
 
-More detail in the [licensing guide](https://github.com/fdemusso/BeechCMS/blob/master/docs/LICENSING.md). For commercial licensing inquiries: demusso1617@gmail.com
+More detail in the [licensing guide](https://github.com/fdemusso/BeechCMS/blob/master/docs/LICENSING.md). For commercial licensing inquiries: hello@beechcms.com
