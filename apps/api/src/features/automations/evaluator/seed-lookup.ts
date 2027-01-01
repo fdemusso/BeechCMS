@@ -18,7 +18,7 @@ export type SeedScopedKey = Extract<ParsedKey, { kind: 'scoped' }>
 export type SeedRowCache = Map<string, Array<Record<string, unknown>>>
 
 const MAX_ROWS = 1000
-const TEMPLATE_RE = /\{\{\s*([^{}]+?)\s*\}\}/g
+const TEMPLATE_RE = /\{\{([^{}]+)\}\}/g
 
 export function seedLookupCacheKey(scope: string, selector: AutomationContextSelector): string {
   switch (selector.kind) {
@@ -44,7 +44,7 @@ function collectFromWhen(node: WhenNode, out: string[]): void {
 
 function collectFromValue(value: unknown, out: string[]): void {
   if (typeof value === 'string') {
-    for (const match of value.matchAll(TEMPLATE_RE)) out.push(match[1])
+    for (const match of value.matchAll(TEMPLATE_RE)) out.push(match[1].trim())
   } else if (Array.isArray(value)) {
     for (const item of value) collectFromValue(item, out)
   } else if (value && typeof value === 'object') {

@@ -2,6 +2,10 @@
 
 ## 0.13.4 — unreleased
 
+### Security
+
+- Search excerpts, card texts and template placeholders are now read in time proportional to their length.
+
 ### Fixed
 
 - **Bulk edit of JSON** (#1198): a `json` field, or a `json` sub-field of a group or a repeater, is sent as the parsed value. Every such edit was refused. **Next** stays disabled while the text is not valid JSON.

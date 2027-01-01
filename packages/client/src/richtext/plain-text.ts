@@ -77,6 +77,5 @@ export function richTextToPlainText(value: unknown): string {
     .join('')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n+/g, '\n')
-    .replace(/^\s+|\s+$/g, '')
     .trim()
 }

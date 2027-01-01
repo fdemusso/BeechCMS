@@ -11,6 +11,20 @@ async function makeCtx(entry: Record<string, unknown>) {
 }
 
 describe('interpolate', () => {
+  it('trims every kind of space around a key', async () => {
+    expect(interpolate('{{\n\t name  }}', await makeCtx({ name: 'World' }), { escape: 'none' })).toBe('World')
+  })
+
+  it('leaves a long unclosed placeholder as it is, in linear time', async () => {
+    const template = `{{${' '.repeat(100_000)}`
+    const context = await makeCtx({})
+    const start = performance.now()
+
+    expect(interpolate(template, context, { escape: 'none' })).toBe(template)
+
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('replaces a single placeholder', async () => {
     expect(interpolate('Hello {{name}}!', await makeCtx({ name: 'World' }), { escape: 'none' })).toBe('Hello World!')
   })

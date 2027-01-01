@@ -1010,6 +1010,7 @@ Seeds and generates deterministic DDL + parameterized queries.
 - [slugSourceBranches](functions/slugSourceBranches.md)
 - [sortSeedsByDependencies](functions/sortSeedsByDependencies.md)
 - [stripConfidentialPrefix](functions/stripConfidentialPrefix.md)
+- [stripTags](functions/stripTags.md)
 - [tableName](functions/tableName.md)
 - [tagMigrationStatements](functions/tagMigrationStatements.md)
 - [tagOptionsIssues](functions/tagOptionsIssues.md)

@@ -1,5 +1,5 @@
 import type { Seed, Branch, KanbanCardConfig } from '@beechcms/core'
-import { coverImageField, coverImageValue, findBranchById, isCardMediaBranch } from '@beechcms/core'
+import { coverImageField, coverImageValue, findBranchById, isCardMediaBranch, stripTags } from '@beechcms/core'
 import type { ContentEntry } from '@/lib/dynamic-columns'
 import { NO_ELEMENT_FORMAT, type ElementFormat } from '@/lib/conditional-format'
 import type { KanbanCardDisplayModel, KanbanCardSlots, ResolvedSlotField } from '../types'
@@ -18,7 +18,7 @@ function resolveImageUrl(value: unknown): string | undefined {
 }
 
 function toPlainText(value: unknown): string {
-  if (typeof value === 'string') return value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  if (typeof value === 'string') return stripTags(value).replace(/\s+/g, ' ').trim()
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   if (Array.isArray(value)) return value.map(toPlainText).join(' ').trim()
   if (value && typeof value === 'object') return Object.values(value as Record<string, unknown>).map(toPlainText).join(' ').trim()

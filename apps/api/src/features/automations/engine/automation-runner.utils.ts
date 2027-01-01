@@ -39,7 +39,7 @@ export function interpolate(
     return value
   }
 
-  return template.replace(/\{\{\s*([^{}]+?)\s*\}\}/g, replacer)
+  return template.replace(/\{\{([^{}]+)\}\}/g, replacer)
 }
 
 /** Escapes only substituted field values; the admin-authored template markup around them stays intact. */
