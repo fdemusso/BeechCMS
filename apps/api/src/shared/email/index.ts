@@ -18,6 +18,8 @@
  *   EmailLocale               — le lingue del dashboard (ACCOUNT_LANGUAGES in @beechcms/core)
  *   resolveMailTransport      — provider, chiave e mittente dall'ambiente, o null se l'email non è configurata
  *   mailTransportOf           — lo stesso, per la richiesta in corso
+ *   EMAIL_RETRY_WINDOW_MS     — per quanto si riprova un invio, o una serie di invii in sequenza
+ *   loggableReason            — il motivo di un errore senza indirizzi né link, per i log
  *   resolveEmailLocale        — prima lingua disponibile tra i candidati, altrimenti inglese
  *   PasswordResetEmailParams  — shape dei parametri per sendPasswordResetEmail
  *   EmailChangeEmailParams    — shape dei parametri per sendEmailChangeEmail
@@ -25,6 +27,7 @@
  */
 
 export { sendPasswordResetEmail, sendEmailChangeEmail, sendSecurityNoticeEmail, sendAutomationMail, sendInvitationEmail } from './email.service'
+export { EMAIL_RETRY_WINDOW_MS, loggableReason, type DeliveryOptions } from './deliver'
 export { mailTransportOf, resolveMailTransport, type EmailProviderFactory, type MailTransport } from './mail-transport'
 export { escapeHtml } from './templates/shell'
 export { resolveEmailLocale } from './email.types'

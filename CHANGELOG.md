@@ -5,6 +5,8 @@
 ### Added
 
 - **Your own email service**: `createBeechWorker` takes `emailProvider`, which sends every email of a project through a service other than Resend. The [reference of `EmailProvider`](https://docs.beechcms.com/api/@beechcms/core/interfaces/EmailProvider) has a complete example. Nothing changes for a project that uses Resend.
+- **Emails are tried again**: when the email service has a temporary problem, BeechCMS makes up to three attempts within about 20 seconds. A wrong key or a used-up quota is not retried, and an idempotency key keeps Resend from delivering the same email twice. A service passed as `emailProvider` receives the key as `idempotencyKey` and marks a failure as temporary with `EmailSendError`.
+- **Failed emails in the logs**: every email that could not be sent leaves one line in the logs of the Worker, with the reason and without addresses. Password reset and invitation emails left none in production.
 - **Activity log retention** (#953): **Settings** → **Site** → **Activity log** sets how long entries are kept, with one period for routine work and one for sign-ins, accounts and permissions. Both keep everything forever unless you change them, and the shortest period is 30 days. `GET` and `PUT /api/settings` carry them as `activityRetentionDays` and `securityActivityRetentionDays`.
 
 ### Security

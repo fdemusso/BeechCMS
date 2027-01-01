@@ -5,7 +5,7 @@
 import { Hono, type Context } from 'hono'
 import { sha256hex } from '@beechcms/core'
 import type { AppEnv } from '../../types'
-import { resolveEmailLocale, mailTransportOf, sendEmailChangeEmail, type MailTransport } from '../../shared/email'
+import { loggableReason, resolveEmailLocale, mailTransportOf, sendEmailChangeEmail, type MailTransport } from '../../shared/email'
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
@@ -38,8 +38,7 @@ function sendConfirmationLink(context: Context<AppEnv>, transport: MailTransport
         ...transport,
       })
     } catch (error) {
-      // `isDev` stays off, so the provider's message holds a status and never the address.
-      console.error('[email-change] Failed to send the confirmation link:', error instanceof Error ? error.message : 'unknown error')
+      console.error('[email-change] Failed to send the confirmation link:', loggableReason(error))
     }
   })
 }

@@ -25,6 +25,8 @@ export interface ActionContext {
   grantMedia?: DeliveryMediaGrantor
   /** The email service of the project; absent when it uses a built-in one. */
   emailProvider?: EmailProviderFactory
+  /** When retries of `send_mail` stop, in milliseconds. Set when the emails share the time limit of a request. */
+  emailRetryUntil?: number
   context: ResolvedContext
   variables: Record<string, unknown>
 }
@@ -33,7 +35,7 @@ export async function executeAction(action: AutomationAction, ctx: ActionContext
   switch (action.type) {
     case 'set_variable':  return executeSetVariable(action, ctx)
     case 'webhook':       return executeWebhook(action, ctx.context, ctx.env, ctx.clock, ctx.grantMedia)
-    case 'send_mail':     return executeSendMail(action, ctx.context, ctx.env, ctx.grantMedia, ctx.emailProvider)
+    case 'send_mail':     return executeSendMail(action, ctx.context, ctx.env, ctx.grantMedia, ctx.emailProvider, { retryUntil: ctx.emailRetryUntil, clock: ctx.clock })
     case 'edit_field':    return executeEditField(action, ctx.entry, ctx.context, ctx.repository, ctx.seed, ctx.idGenerator)
     case 'create_entry':  return executeCreateEntry(action, ctx.entry, ctx.repository, ctx.getSeed, ctx.idGenerator, ctx.siteSettings)
     default: {

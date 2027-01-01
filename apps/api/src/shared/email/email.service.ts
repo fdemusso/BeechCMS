@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { deliverEmail, type DeliveryOptions } from './deliver'
 import { ResendEmailProvider } from './providers/resend'
 import { SmtpEmailProvider } from './providers/smtp'
 import { buildPasswordResetEmail } from './templates/password-reset'
@@ -40,91 +41,34 @@ function createProvider(env: EmailProviderEnv): EmailProvider {
   return new ResendEmailProvider(env.apiKey ?? '', env.isDev ?? false)
 }
 
-export async function sendPasswordResetEmail(
-  params: PasswordResetEmailParams,
-): Promise<void> {
-  const provider = createProvider({
-    provider: params.provider,
-    apiKey: params.apiKey,
-    smtpBaseUrl: params.smtpBaseUrl,
-    isDev: params.isDev ?? false,
-  })
-  const { subject, html } = buildPasswordResetEmail(params.resetUrl, params.locale)
-  await provider.send({
-    from: params.from ?? DEFAULT_FROM,
-    to: [params.to],
-    subject,
-    html,
-  })
+interface Delivery extends EmailProviderEnv {
+  to: string
+  from?: string
+  delivery?: DeliveryOptions
 }
 
-export async function sendSecurityNoticeEmail(
-  params: SecurityNoticeEmailParams,
-): Promise<void> {
-  const provider = createProvider({
-    provider: params.provider,
-    apiKey: params.apiKey,
-    smtpBaseUrl: params.smtpBaseUrl,
-    isDev: params.isDev ?? false,
-  })
-  const { subject, html } = buildSecurityNoticeEmail(params.notice, params.locale)
-  await provider.send({
-    from: params.from ?? DEFAULT_FROM,
-    to: [params.to],
-    subject,
-    html,
-  })
+function deliver(params: Delivery, message: { subject: string; html: string }): Promise<void> {
+  const email = { from: params.from ?? DEFAULT_FROM, to: [params.to], subject: message.subject, html: message.html }
+  return deliverEmail(createProvider(params), email, params.delivery)
+}
+
+export async function sendPasswordResetEmail(params: PasswordResetEmailParams): Promise<void> {
+  await deliver(params, buildPasswordResetEmail(params.resetUrl, params.locale))
+}
+
+export async function sendSecurityNoticeEmail(params: SecurityNoticeEmailParams): Promise<void> {
+  await deliver(params, buildSecurityNoticeEmail(params.notice, params.locale))
 }
 
 export async function sendEmailChangeEmail(params: EmailChangeEmailParams): Promise<void> {
-  const provider = createProvider({
-    provider: params.provider,
-    apiKey: params.apiKey,
-    smtpBaseUrl: params.smtpBaseUrl,
-    isDev: params.isDev ?? false,
-  })
-  const { subject, html } = buildEmailChangeEmail(params.confirmUrl, params.lifetimeSeconds, params.locale)
-  await provider.send({
-    from: params.from ?? DEFAULT_FROM,
-    to: [params.to],
-    subject,
-    html,
-  })
+  await deliver(params, buildEmailChangeEmail(params.confirmUrl, params.lifetimeSeconds, params.locale))
 }
 
 export async function sendInvitationEmail(params: InvitationEmailParams): Promise<void> {
-  const provider = createProvider({
-    provider: params.provider,
-    apiKey: params.apiKey,
-    smtpBaseUrl: params.smtpBaseUrl,
-    isDev: params.isDev ?? false,
-  })
-  const { subject, html } = buildInvitationEmail(
-    params.inviteUrl,
-    params.roleName,
-    params.scope,
-    params.locale,
-  )
-  await provider.send({
-    from: params.from ?? DEFAULT_FROM,
-    to: [params.to],
-    subject,
-    html,
-  })
+  await deliver(params, buildInvitationEmail(params.inviteUrl, params.roleName, params.scope, params.locale))
 }
 
 export async function sendAutomationMail(params: AutomationMailParams): Promise<void> {
-  const provider = createProvider({
-    provider: params.provider,
-    apiKey: params.apiKey ?? '',
-    smtpBaseUrl: params.smtpBaseUrl,
-    isDev: false,
-  })
   const message = buildAutomationEmail(params)
-  await provider.send({
-    from: params.from ?? DEFAULT_FROM,
-    to: [message.to],
-    subject: message.subject,
-    html: message.html,
-  })
+  await deliver({ ...params, to: message.to }, message)
 }

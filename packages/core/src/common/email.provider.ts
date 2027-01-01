@@ -11,6 +11,39 @@ export interface OutboundEmail {
   subject: string
   /** A complete HTML document. */
   html: string
+  /**
+   * Identifies this email: the same value each time BeechCMS tries to send it, a different one for every other email.
+   * Pass it to your service if it accepts an idempotency key, so that a second try never delivers a second copy.
+   */
+  idempotencyKey: string
+}
+
+/** What an {@link EmailSendError} says about the failure. */
+export interface EmailSendErrorOptions {
+  /** `true` when sending the same email again can work, and cannot deliver it twice. */
+  temporary: boolean
+  /** How long the service asks to wait before the next try, when it says so. */
+  retryAfterSeconds?: number
+}
+
+/**
+ * Error for {@link EmailProvider.send} that says whether the failure is temporary. BeechCMS tries a temporary failure
+ * again, up to three times in all. It never retries any other error.
+ *
+ * Mark as temporary only a failure after which the email cannot have left: too many requests, or a service under
+ * maintenance. After a timeout or a dropped connection the service may have accepted the email, so mark those as
+ * temporary only if you pass it {@link OutboundEmail.idempotencyKey}.
+ */
+export class EmailSendError extends Error {
+  readonly temporary: boolean
+  readonly retryAfterSeconds?: number
+
+  constructor(message: string, options: EmailSendErrorOptions) {
+    super(message)
+    this.name = 'EmailSendError'
+    this.temporary = options.temporary
+    this.retryAfterSeconds = options.retryAfterSeconds
+  }
 }
 
 /**
@@ -32,7 +65,7 @@ export interface OutboundEmail {
  * next to `worker.ts`:
  *
  * ```ts
- * import type { EmailProvider, OutboundEmail } from '@beechcms/core'
+ * import { EmailSendError, type EmailProvider, type OutboundEmail } from '@beechcms/core'
  *
  * export class PostmarkEmailProvider implements EmailProvider {
  *   constructor(private readonly token: string) {}
@@ -54,7 +87,9 @@ export interface OutboundEmail {
  *     })
  *
  *     if (!response.ok) {
- *       throw new Error(`Postmark refused the email: HTTP ${response.status}`)
+ *       throw new EmailSendError(`Postmark refused the email: HTTP ${response.status}`, {
+ *         temporary: response.status === 429 || response.status === 503,
+ *       })
  *     }
  *   }
  * }
@@ -84,10 +119,12 @@ export interface OutboundEmail {
  */
 export interface EmailProvider {
   /**
-   * Sends one email. Resolve only once the service has accepted it.
+   * Sends one email. Resolve only once the service has accepted it. BeechCMS waits 8 seconds for an answer, then counts
+   * the email as not sent and does not try again.
    *
-   * @throws {Error} When the service refuses the email. BeechCMS does not try again. The text of the error can end up in
-   *                 the logs of the Worker, so leave addresses and keys out of it.
+   * @throws {EmailSendError} When the service refuses the email. With `temporary: true` BeechCMS calls `send` again.
+   * @throws {Error} For any other failure. BeechCMS does not try again. The text of the error ends up in the logs of the
+   *                 Worker, so leave keys out of it. BeechCMS removes addresses and links.
    */
   send(email: OutboundEmail): Promise<void>
 }

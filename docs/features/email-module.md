@@ -25,7 +25,17 @@ A project can bring its own service: it implements `EmailProvider` and passes it
 
 Email is sent after the response. A password reset request takes the same path whether or not the account exists, so the answer does not reveal who is registered. A request to change the email works the same way for an address that is already in use.
 
-The cost is that the user never sees a delivery error. An invitation is still created when no provider is configured, and the Dashboard gives you the link to pass on yourself. Failed messages are not retried.
+The cost is that the user never sees a delivery error. An invitation is still created when no provider is configured, and the Dashboard gives you the link to pass on yourself. The reason is in the logs of the Worker: [Configure email](/build/configure-email#check-it) lists the lines to look for.
+
+## When sending fails
+
+A failure that can pass by itself is tried again: up to three attempts, after 1 and 3 seconds, or after the wait the service asks for. With Resend these are a lost connection, a request without an answer, an error of Resend (`5xx`) and too many requests per second. A wrong key, a sender that is not verified or a used-up quota fails at the first attempt, because a second one would fail too.
+
+Every attempt carries the same idempotency key. Resend [recognizes it for 24 hours](https://resend.com/docs/dashboard/emails/idempotency-keys) and does not send the message twice, even when its first answer was lost. Your own service receives the key as well, and decides which failures are temporary by throwing [`EmailSendError`](/api/@beechcms/core/classes/EmailSendError). BeechCMS does not retry any other error, because the message may have left. Mailpit is not retried.
+
+No retry starts later than 20 seconds after the first attempt. Cloudflare [stops the background work](https://developers.cloudflare.com/workers/runtime-apis/context/) of a request 30 seconds after the response. The emails that one saved entry triggers through automations share those 20 seconds, and each gets at least one attempt.
+
+If the service is down for longer, the message is lost. A queue could hold it for hours, but it would also store the reset and invitation links, and each of those opens an account.
 
 ## Security notices
 

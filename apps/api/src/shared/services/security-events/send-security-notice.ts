@@ -4,7 +4,7 @@
 
 import type { Context } from 'hono'
 import type { AppEnv } from '../../../types'
-import { resolveEmailLocale, mailTransportOf, sendSecurityNoticeEmail, type SecurityNoticeKind } from '../../email'
+import { loggableReason, resolveEmailLocale, mailTransportOf, sendSecurityNoticeEmail, type SecurityNoticeKind } from '../../email'
 import { runInBackground } from '../../utils/run-in-background'
 import { requestOrigin } from '../activity-log/log-activity'
 
@@ -41,8 +41,7 @@ export function sendSecurityNotice(context: Context<AppEnv>, kind: SecurityNotic
         ...transport,
       })
     } catch (error) {
-      // `isDev` stays off, so the provider's message holds a status and never the address.
-      console.error(`[security-notice] Failed to send '${kind}':`, error instanceof Error ? error.message : 'unknown error')
+      console.error(`[security-notice] Failed to send '${kind}':`, loggableReason(error))
     }
   })
 }

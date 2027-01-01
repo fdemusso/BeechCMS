@@ -164,8 +164,7 @@ describe('send_mail executor', () => {
     errSpy.mockRestore()
   })
 
-  it('logs error and rethrows when SMTP provider is unreachable', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  it('rejects when Mailpit is unreachable', async () => {
     const ctx = makeCtx({
       env: { EMAIL_PROVIDER: 'smtp', SMTP_HOST: 'localhost', SMTP_PORT: '19999', EMAIL_FROM: 'Beech <test@beech.local>' },
     })
@@ -181,12 +180,6 @@ describe('send_mail executor', () => {
         ctx,
       ),
     ).rejects.toThrow()
-
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringContaining('failed to send automation email'),
-      expect.any(Error),
-    )
-    errSpy.mockRestore()
   })
 })
 

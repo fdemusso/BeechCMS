@@ -17,7 +17,7 @@ describe('SmtpEmailProvider', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}'))
     vi.stubGlobal('fetch', fetchMock)
 
-    await new SmtpEmailProvider({ baseUrl: 'http://mail.test' }).send({ from: 'x@y.co', to: [to], subject: 's', html: 'h' })
+    await new SmtpEmailProvider({ baseUrl: 'http://mail.test' }).send({ from: 'x@y.co', to: [to], subject: 's', html: 'h', idempotencyKey: 'k' })
 
     const [, init] = fetchMock.mock.calls[0] as [string, { body: string }]
     expect(JSON.parse(init.body).To).toEqual([expected])

@@ -5,7 +5,7 @@
 import type { AutomationAction } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
-import { resolveMailTransport, sendAutomationMail, type EmailProviderFactory } from '../../../shared/email'
+import { resolveMailTransport, sendAutomationMail, type DeliveryOptions, type EmailProviderFactory } from '../../../shared/email'
 import { interpolate } from '../engine/automation-runner.utils'
 
 type SendMailAction = Extract<AutomationAction, { type: 'send_mail' }>
@@ -16,6 +16,7 @@ export async function executeSendMail(
   env: Record<string, string | undefined>,
   grantMedia?: DeliveryMediaGrantor,
   emailProvider?: EmailProviderFactory,
+  delivery?: DeliveryOptions,
 ): Promise<void> {
   const missingFields: string[] = []
   const logMissing = (field: string) => missingFields.push(field)
@@ -35,15 +36,6 @@ export async function executeSendMail(
     return
   }
 
-  try {
-    await sendAutomationMail({
-      to,
-      subject,
-      body,
-      ...transport,
-    })
-  } catch (error) {
-    console.error('[automations:send_mail] failed to send automation email via provider:', error)
-    throw error
-  }
+  // A failure is logged by the runner, which knows the automation.
+  await sendAutomationMail({ to, subject, body, ...transport, delivery })
 }
