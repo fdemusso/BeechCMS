@@ -13,21 +13,12 @@ import { PasswordStrengthIndicator } from '@/components/ui/password-strength-ind
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { isApiError } from '@/lib/http/api-error'
 import { useProfile, useUpdateProfile, useChangePassword, useUpdateAvatar, useRemoveAvatar } from '../hooks/use-settings'
+import { profileInitials } from '../lib/profile-initials'
 import { securityProblem, securityProblemMessageKey } from '../lib/security-problems'
 import { EmailSection } from './email-section'
 import { MfaCodeDialog } from './mfa-code-dialog'
 import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } from '@/components/ui/settings-section'
 import { sectionDescriptionDomId } from '@/components/ui/settings-section-ids'
-
-function getInitials(name: string | null, surname: string | null, email: string): string {
-  if (name || surname) {
-    const parts = []
-    if (name) parts.push(name.trim())
-    if (surname) parts.push(surname.trim())
-    return parts.map(w => w[0]).join('').toUpperCase().slice(0, 2)
-  }
-  return email.slice(0, 2).toUpperCase()
-}
 
 /**
  * Photo, name and last name: one row each.
@@ -113,7 +104,7 @@ function ProfileSection() {
                   {/* Decorative: the button around it already says what it does. */}
                   <AvatarImage src={profile?.avatarUrl ?? undefined} alt="" />
                   <AvatarFallback className="text-xl">
-                    {getInitials(profile?.name ?? null, profile?.surname ?? null, profile?.email ?? '')}
+                    {profileInitials(profile?.name ?? null, profile?.surname ?? null, profile?.email ?? '')}
                   </AvatarFallback>
                 </Avatar>
                 <span

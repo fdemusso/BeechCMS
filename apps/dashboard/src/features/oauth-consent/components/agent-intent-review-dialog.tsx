@@ -3,7 +3,6 @@
 // See LICENSE in the repository root for license terms.
 
 import { useTranslation } from 'react-i18next'
-import { toast } from 'sonner'
 import { Loader as Loader2 } from '@/components/icons'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,8 +17,8 @@ import {
 import { RelativeTime } from '@/components/ui/relative-time'
 import { Skeleton } from '@/components/ui/skeleton'
 import { problemCode } from '@/lib/http/api-error'
-import { useAgentIntent, useApproveAgentIntent, useRejectAgentIntent } from '../hooks/use-oauth-consent'
-import { approvalFailureKey } from '../lib/approval-failure'
+import { useIntentDecisions } from '../hooks/use-intent-decisions'
+import { useAgentIntent } from '../hooks/use-oauth-consent'
 import type { AgentIntent, AgentIntentDetail } from '../types/oauth.types'
 
 export interface AgentIntentReviewDialogProps {
@@ -44,55 +43,6 @@ export function AgentIntentRiskBadge({ risk }: { readonly risk: AgentIntent['ris
 function formatBody(body: unknown): string | null {
   if (body === null || body === undefined) return null
   return typeof body === 'string' ? body : JSON.stringify(body, null, 2)
-}
-
-/** Toast key for a failed decision, or `null` when the failure is not one the server names. */
-const PROBLEM_TOASTS: Readonly<Record<string, string>> = {
-  intent_expired: 'oauth.intents.toast.expired',
-  intent_not_pending: 'oauth.intents.toast.notPending',
-  intent_not_found: 'oauth.intents.toast.notFound',
-}
-
-/** Approve/reject handlers for one intent; every failure toasts, and the ones the server names also close the dialog. */
-function useIntentDecisions(intentId: string | null, onOpenChange: (open: boolean) => void) {
-  const { t } = useTranslation()
-  const approve = useApproveAgentIntent()
-  const reject = useRejectAgentIntent()
-
-  const handleFailure = (failure: unknown) => {
-    const toastKey = PROBLEM_TOASTS[problemCode(failure) ?? '']
-    if (!toastKey) {
-      toast.error(t('oauth.intents.toast.error'))
-      return
-    }
-    toast.error(t(toastKey))
-    onOpenChange(false)
-  }
-
-  const handleApprove = async () => {
-    if (!intentId) return
-    try {
-      const { result } = await approve.mutateAsync(intentId)
-      if (result.status < 400) toast.success(t('oauth.intents.toast.executed'))
-      else toast.error(t(approvalFailureKey(result), { status: result.status }))
-      onOpenChange(false)
-    } catch (failure) {
-      handleFailure(failure)
-    }
-  }
-
-  const handleReject = async () => {
-    if (!intentId) return
-    try {
-      await reject.mutateAsync(intentId)
-      toast.success(t('oauth.intents.toast.rejected'))
-      onOpenChange(false)
-    } catch (failure) {
-      handleFailure(failure)
-    }
-  }
-
-  return { handleApprove, handleReject, approving: approve.isPending, rejecting: reject.isPending }
 }
 
 /** What the dialog shows under its header: loading skeleton, load error, or the intent's request and stored body. */
