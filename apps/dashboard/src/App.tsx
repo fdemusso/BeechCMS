@@ -27,7 +27,7 @@ import { ResetPasswordPage } from "@/pages/reset-password/ResetPasswordPage"
 import { AcceptInvitePage } from "@/pages/accept-invite/AcceptInvitePage"
 import { SetupPage } from "@/pages/setup/SetupPage"
 import { DashboardPage } from "@/features/dashboard"
-import { SettingsDialogHost, SettingsRedirect } from "@/features/settings"
+import { AccountLanguageRecorder, SettingsDialogHost, SettingsRedirect } from "@/features/settings"
 import { AppCommandPalette } from "./pages/app-command-palette"
 import { FieldsProvider } from "@/components/fields/context"
 import type { MediaPickerProps } from "@/components/fields/types"
@@ -156,6 +156,7 @@ function RootLayout() {
       {/* No session on /setup: the palette's schema and me queries would 401 and hard-redirect to /login. */}
       {pathname !== '/setup' && <AppCommandPalette />}
       <SettingsDialogHost />
+      {status === "authenticated" && <AccountLanguageRecorder />}
       <Suspense fallback={<SplashScreen />}>
         <Outlet />
       </Suspense>

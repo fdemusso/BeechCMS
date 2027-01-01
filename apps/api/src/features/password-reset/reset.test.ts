@@ -7,12 +7,6 @@ import { Hono } from 'hono'
 import { CollectingExecutionContext, FixedClock } from '@beechcms/testing'
 import { passwordResetApp } from './index'
 
-vi.mock('../../shared/email', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  sendPasswordChangedEmail: vi.fn().mockResolvedValue(undefined),
-  resolveEmailLocale: () => 'en',
-}))
-
 const FIXED_NOW_MS = Date.UTC(2026, 0, 1)
 
 function buildApp() {
@@ -33,6 +27,8 @@ function buildApp() {
     c.set('mfaService' as never, { getStatus: vi.fn().mockResolvedValue('none') })
     c.set('hashProvider' as never, { hash: vi.fn().mockResolvedValue('hashed-password') })
     c.set('passwordAttemptGuard' as never, passwordAttemptGuard)
+    // An owner who is gone gets no notice, so no test reaches a mail service.
+    c.set('userRepository' as never, { findById: vi.fn().mockResolvedValue(null) })
     await next()
   })
   app.route('/', passwordResetApp)

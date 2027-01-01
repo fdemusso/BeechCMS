@@ -3,13 +3,11 @@
 // See LICENSE in the repository root for license terms.
 
 /// <reference types="@cloudflare/workers-types" />
-import { logActivity, requestOrigin } from '../../shared/services/activity-log/log-activity'
 import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
 import { verifySecondFactor } from '../../shared/services/second-factor/verify-second-factor'
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
-import { sendPasswordChangedEmail, resolveEmailLocale, resolveMailTransport } from '../../shared/email'
 import { sha256hex } from '@beechcms/core'
 import type { resetPasswordBodySchema } from './password-reset.schema'
 
@@ -28,8 +26,6 @@ const MFA_UNAVAILABLE_ERROR = { error: 'Two-factor authentication is not availab
 export async function resetPassword(
   context: Context<AppEnv, string, ZodJsonInput<typeof resetPasswordBodySchema>>
 ) {
-  const { env, executionCtx } = context
-
   const payload = context.req.valid('json')
 
   const resetToken = payload.token
@@ -55,7 +51,6 @@ export async function resetPassword(
     }, 400)
   }
 
-  const emailLocale = resolveEmailLocale(payload.locale)
   const tokenHash = await sha256hex(resetToken as string)
   const nowTimestamp = context.get('clock').nowSeconds()
 
@@ -99,40 +94,12 @@ export async function resetPassword(
   // The reset link proved control of the inbox: it is the way out of a window filled by someone else's guesses.
   await context.get('passwordAttemptGuard').clear(tokenRecord.email)
 
-  const resetActor = { id: tokenRecord.userId, email: tokenRecord.email }
-  if (hasActiveSecondFactor) {
-    emitSecurityEvent(context, { type: 'password_reset_with_mfa', actor: resetActor })
-  } else {
-    logActivity(context, {
-      action: 'update', entityType: 'user', entityId: tokenRecord.userId,
-      details: { op: 'password-reset', sessionsRevoked: true, ...requestOrigin(context) },
-      actor: resetActor,
-    })
-  }
-
-  const transport = resolveMailTransport(env)
-  const sendNotification = async () => {
-    if (!transport) return
-    try {
-      await sendPasswordChangedEmail({
-        to: tokenRecord.email,
-        locale: emailLocale,
-        isDev: env.ENV !== 'production',
-        ...transport,
-      })
-    } catch (error) {
-      if (env.ENV !== 'production') {
-        console.error('[password-reset] Failed to send password change notification:', error)
-      }
-    }
-  }
-
-  try {
-    executionCtx.waitUntil(sendNotification())
-  } catch {
-    // executionCtx might not be available in some testing environments
-    void sendNotification()
-  }
+  emitSecurityEvent(context, {
+    type: 'password_reset',
+    actor: { id: tokenRecord.userId, email: tokenRecord.email },
+    withMfa: hasActiveSecondFactor,
+    locale: payload.locale,
+  })
 
   return context.json({ success: true }, 200)
 }

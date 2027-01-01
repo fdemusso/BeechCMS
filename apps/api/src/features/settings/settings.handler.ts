@@ -20,11 +20,13 @@ import {
   PASSWORDS_REQUIRED_MESSAGE,
   rejectInvalidBody,
   updateAvatarRequestSchema,
+  updateLanguageRequestSchema,
   updateNotificationPrefsRequestSchema,
   updateProfileRequestSchema,
   updateSettingsRequestSchema,
 } from './settings.schema'
-import { SECURITY_PROBLEMS, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
+import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
+import { SECURITY_PROBLEMS, actorOf, currentSession, hasOpenConfirmationWindow, strongReauthFailure, verifyStrongReauth } from './strong-reauth'
 import { settingsSecurityApp } from './security.router'
 
 
@@ -237,6 +239,8 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
       avatarUrl,
       /** True when `avatarUrl` is a photo the user set, not the Gravatar fallback: only then can it be removed. */
       hasCustomAvatar,
+      /** Language recorded for the caller's emails; `null` until the Dashboard sends one. */
+      language: currentUser.language,
       notificationPrefs: {
         contentCreate: notificationPreferences.contentCreate ?? true,
         contentUpdate: notificationPreferences.contentUpdate ?? true,
@@ -329,8 +333,7 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     const hashProvider = context.get('hashProvider')
     const hashedNewPassword = await hashProvider.hash(newPassword)
     await context.get('userRepository').changePasswordAndRevokeSessions(userId, hashedNewPassword, context.get('clock').nowSeconds(), session.tokenHash)
-    // Never the password itself: only that it changed, and that the other sessions were signed out.
-    logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: 'password', sessionsRevoked: true } })
+    emitSecurityEvent(context, { type: 'password_changed', actor: actorOf(userRecord) })
     return context.json({ success: true }, 200)
   })
 
@@ -345,6 +348,19 @@ const settingsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     await context.get('userRepository').updateAvatarUrl(userId, avatarUrl)
     logActivity(context, { action: 'update', entityType: 'user', entityId: userId, details: { op: avatarUrl ? 'avatar-set' : 'avatar-removed' } })
     return context.json({ success: true }, 200)
+  })
+
+  /**
+   * PUT /api/settings/language
+   * Records the Dashboard language the caller works in, which their emails are written in.
+   */
+  .put('/language', zodJson(updateLanguageRequestSchema, rejectInvalidBody), async (context) => {
+    const { sub: userId } = context.get('jwtPayload')
+
+    const { language } = context.req.valid('json')
+    await context.get('userRepository').updateLanguage(userId, language)
+    // No logActivity: cosmetic, and the Dashboard also sends it on its own the first time.
+    return context.json({ language }, 200)
   })
 
   /**

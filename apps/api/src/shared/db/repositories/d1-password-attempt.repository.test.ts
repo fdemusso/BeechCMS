@@ -41,7 +41,7 @@ describe('D1PasswordAttemptRepository', () => {
     it('the first attempt opens a window at the current second and is allowed', async () => {
       const reservation = await repository.reserve(KEY, NOW, LIMIT)
 
-      expect(reservation).toEqual({ allowed: true, windowStartedAt: NOW })
+      expect(reservation).toEqual({ allowed: true, isFirstRefusal: false, windowStartedAt: NOW })
       expect(await readRow()).toEqual({ attempt_count: 1, window_started_at: NOW })
     })
 
@@ -50,16 +50,25 @@ describe('D1PasswordAttemptRepository', () => {
 
       const reservation = await repository.reserve(KEY, NOW + 60, LIMIT)
 
-      expect(reservation).toEqual({ allowed: false, windowStartedAt: NOW })
+      expect(reservation).toEqual({ allowed: false, isFirstRefusal: true, windowStartedAt: NOW })
       expect(await readRow()).toEqual({ attempt_count: LIMIT.maxAttempts + 1, window_started_at: NOW })
     })
 
-    it('refused attempts stop the count at maxAttempts + 1', async () => {
+    it('refused attempts stop the count at maxAttempts + 2', async () => {
       await reserveTimes(LIMIT.maxAttempts + 5)
 
       const row = await readRow()
 
-      expect(row?.attempt_count).toBe(LIMIT.maxAttempts + 1)
+      expect(row?.attempt_count).toBe(LIMIT.maxAttempts + 2)
+    })
+
+    it('exactly one of many parallel refusals is the first one', async () => {
+      await reserveTimes(LIMIT.maxAttempts)
+
+      const refusals = await Promise.all(Array.from({ length: 5 }, () => repository.reserve(KEY, NOW, LIMIT)))
+
+      expect(refusals.every((refusal) => !refusal.allowed)).toBe(true)
+      expect(refusals.filter((refusal) => refusal.isFirstRefusal)).toHaveLength(1)
     })
 
     it('an attempt windowSeconds after the window opened restarts it at one', async () => {
@@ -67,7 +76,7 @@ describe('D1PasswordAttemptRepository', () => {
 
       const reservation = await repository.reserve(KEY, NOW + LIMIT.windowSeconds, LIMIT)
 
-      expect(reservation).toEqual({ allowed: true, windowStartedAt: NOW + LIMIT.windowSeconds })
+      expect(reservation).toEqual({ allowed: true, isFirstRefusal: false, windowStartedAt: NOW + LIMIT.windowSeconds })
       expect(await readRow()).toEqual({ attempt_count: 1, window_started_at: NOW + LIMIT.windowSeconds })
     })
 

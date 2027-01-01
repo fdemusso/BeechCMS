@@ -129,7 +129,7 @@ Revokes the session of the cookie, clears it and answers `200 { "message": "Logg
 { "email": "user@example.com", "locale": "en" }
 ```
 
-Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minutes and cancels earlier ones. `locale` is `en` or `it`, and other values fall back to `en`.
+Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minutes and cancels earlier ones. `locale` is `en`, `it`, `es`, `de` or `fr`, and a regional tag is reduced to its language. Any other value falls back to `en`.
 
 | Status | Body |
 | --- | --- |
@@ -144,7 +144,7 @@ Emails a link to `<APP_URL>/admin/reset-password?token=…` that lasts 30 minute
 { "token": "<token from the link>", "password": "a-new-password", "mfaCode": "123456", "locale": "en" }
 ```
 
-`mfaCode` is needed only with two-factor active. Success changes the password, signs out every session, clears the password attempt window and emails a notice.
+`mfaCode` is needed only with two-factor active. Success changes the password, signs out every session, clears the password attempt window and emails a [security notice](/features/email-module#security-notices). The notice uses `locale` only when the account has no stored language.
 
 | Status | Body |
 | --- | --- |

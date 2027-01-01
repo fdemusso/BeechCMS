@@ -10,7 +10,7 @@
  * failure mid-way leaves a burned token with the old password.
  */
 
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import bcrypt from 'bcryptjs'
 import { env } from 'cloudflare:test'
 import { PASSWORD_ATTEMPT_LIMIT, sha256hex } from '@beechcms/core'
@@ -36,6 +36,10 @@ describe('password-reset slice — integration (real D1)', () => {
     })
     // seedUsers is INSERT OR IGNORE, so an account deactivated by an earlier test stays inactive.
     await harness.db.prepare('UPDATE users SET is_active = 1 WHERE id = ?').bind(user.id).run()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   // createBeechApp binds the handlers' `clock` to SystemClock; only the token service honours the
@@ -116,6 +120,22 @@ describe('password-reset slice — integration (real D1)', () => {
 
       expect(response.status).toBe(200)
       expect(await revokedSessionCount()).toBe(2)
+    })
+
+    it('emails the owner once, in their stored language, without the reset token', async () => {
+      const mailServer = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'))
+      vi.stubGlobal('fetch', mailServer)
+      await issueResetToken()
+      await harness.db.prepare("UPDATE users SET language = 'fr' WHERE id = ?").bind(user.id).run()
+
+      const response = await reset('first-new-password')
+
+      expect(response.status).toBe(200)
+      expect(mailServer).toHaveBeenCalledTimes(1)
+      const message = String(mailServer.mock.calls[0][1].body)
+      expect(message).toContain(user.email)
+      expect(message).toContain('mot de passe')
+      expect(message).not.toContain(RESET_TOKEN)
     })
 
     it('clears a full password attempt window, so the owner can sign in at once', async () => {

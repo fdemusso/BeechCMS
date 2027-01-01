@@ -14,6 +14,7 @@ const USER_ROW = {
   password_hash: 'hash-abc',
   avatar_url: null,
   notification_prefs: '{}',
+  language: 'it',
   is_active: 1,
 }
 
@@ -57,6 +58,7 @@ describe('D1UserRepository', () => {
         passwordHash: 'hash-abc',
         avatarUrl: null,
         notificationPreferences: '{}',
+        language: 'it',
         isActive: true,
       })
     })

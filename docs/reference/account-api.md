@@ -75,13 +75,14 @@ Changing the company name without `siteTitle` also sets the site title. Removing
   "surname": "Lovelace",
   "avatarUrl": "https://gravatar.com/avatar/<sha256>?d=404",
   "hasCustomAvatar": false,
+  "language": "en",
   "notificationPrefs": { "contentCreate": true, "contentUpdate": true, "contentDelete": true, "mediaUpload": false },
   "permissions": { "global": [], "byScope": { "posts": ["content:read"] } },
   "manageableScopes": []
 }
 ```
 
-`permissions` is the account's effective [permissions](/manage/roles-permissions). `manageableScopes` lists the scopes where the account can assign roles. Without a custom avatar, `avatarUrl` is a Gravatar address that answers `404` when the email has no Gravatar.
+`permissions` is the account's effective [permissions](/manage/roles-permissions). `manageableScopes` lists the scopes where the account can assign roles. Without a custom avatar, `avatarUrl` is a Gravatar address that answers `404` when the email has no Gravatar. `language` is `null` until one is set.
 
 ### Update the profile
 
@@ -117,6 +118,12 @@ A new `email` needs a Dashboard session. Outside the [confirmation window](/refe
 
 Body `{ "avatarUrl": "..." }`, or `null` to remove it. Response `200`: `{ "success": true }`.
 
+### Set the language
+
+`PUT /api/settings/language`
+
+Body `{ "language": "it" }`: `en`, `it`, `es`, `de` or `fr`. It is the language of the [security notices](/features/email-module#security-notices) sent to the account. Response `200`: `{ "language": "it" }`. Any other value answers `400`.
+
 ## Password
 
 `PUT /api/settings/password`
@@ -127,7 +134,7 @@ Needs a Dashboard session. After [`POST /api/settings/reauth`](/reference/auth-e
 { "currentPassword": "old-password", "newPassword": "new-password" }
 ```
 
-The new password has 8 to 128 characters and at most 72 bytes in UTF-8. The change signs out every other session. Response `200`: `{ "success": true }`.
+The new password has 8 to 128 characters and at most 72 bytes in UTF-8. The change signs out every other session and emails a security notice. Response `200`: `{ "success": true }`.
 
 | Status | Body | When |
 | --- | --- | --- |

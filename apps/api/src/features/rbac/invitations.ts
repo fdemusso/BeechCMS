@@ -38,6 +38,13 @@ function inviteLinkFor(context: AppContext, inviteUrl: string): { inviteUrl: str
   return context.get('oauthGrant') ? {} : { inviteUrl }
 }
 
+/** The language recorded for the caller, else the site's default. */
+async function callerLanguage(context: AppContext): Promise<EmailLocale> {
+  const caller = await context.get('userRepository').findById(context.get('jwtPayload')?.sub ?? '')
+  const site = await context.get('siteSettingsRepository').getAll()
+  return resolveEmailLocale(caller?.language, site.defaultLanguage)
+}
+
 /**
  * Copied structurally from `password-reset/request.ts:96-126`, including the
  * `executionCtx` fallback that keeps tests working outside a Workers runtime.
@@ -55,15 +62,13 @@ function dispatchInvitationEmail(
   const transport = resolveMailTransport(env)
   if (!transport) return false
 
-  const scopeLabel = args.scope === GLOBAL_SCOPE ? 'all content' : args.scope
-
   const send = async () => {
     try {
       await sendInvitationEmail({
         to: args.to,
         inviteUrl: args.inviteUrl,
         roleName: args.roleName,
-        scopeLabel,
+        scope: args.scope,
         locale: args.locale,
         isDev: env.ENV !== 'production',
         ...transport,
@@ -149,7 +154,8 @@ export const createInvitationHandler = async (context: JsonContext<typeof create
     inviteUrl,
     roleName: role.name,
     scope,
-    locale: resolveEmailLocale(input.locale),
+    // The invited person has no account yet: the best guess is the language of whoever invites them.
+    locale: resolveEmailLocale(input.locale, await callerLanguage(context)),
   })
 
   logActivity(context, { action: 'create', entityType: 'invitation', entityId: id, details: { email, role: role.name, scope } })
@@ -267,7 +273,7 @@ export const regenerateInvitationHandler = async (context: AppContext) => {
     inviteUrl,
     roleName: role.name,
     scope: row.scope,
-    locale: resolveEmailLocale(undefined),
+    locale: await callerLanguage(context),
   })
 
   logActivity(context, { action: 'update', entityType: 'invitation', entityId: invitationId, details: { op: 'regenerate', email: row.email, role: role.name, scope: row.scope } })

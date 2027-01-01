@@ -61,7 +61,7 @@ describe('email/templates/invitation', () => {
     const result = buildInvitationEmail(
       'https://cms.test/admin/accept-invite?token=abcdef1234567890',
       maliciousRole,
-      'all content',
+      '*',
       'en',
     )
 
@@ -79,16 +79,17 @@ describe('email/templates/invitation', () => {
     const result = buildInvitationEmail(
       'https://cms.test/admin/accept-invite?token=abcdef1234567890',
       maliciousRole,
-      'tutti i contenuti',
+      '*',
       'it',
     )
 
     expect(result.html).not.toContain('<a href="https://evil.example/login">')
     expect(result.html).toContain('&lt;a href=&quot;https://evil.example/login&quot;&gt;Verify your account&lt;/a&gt;')
     expect(result.html).toContain('come <strong>')
+    expect(result.html).toContain('su <strong>tutti i contenuti</strong>')
   })
 
-  it('escapes malicious HTML in scopeLabel', () => {
+  it('escapes malicious HTML in the scope', () => {
     const result = buildInvitationEmail(
       'https://cms.test/admin/accept-invite?token=abcdef1234567890',
       'Editor',

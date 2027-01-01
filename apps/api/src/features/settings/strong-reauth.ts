@@ -7,6 +7,7 @@ import type { ActivityActor, MfaStatus, RefreshTokenRecord, UserRecord } from '@
 import type { AppEnv } from '../../types'
 import { checkDualKeyRateLimit } from '../../shared/utils/dual-key-rate-limiter'
 import { getClientIp } from '../../shared/utils/request-utils'
+import { emitSecurityEvent } from '../../shared/services/security-events/emit-security-event'
 import { verifySecondFactor } from '../../shared/services/second-factor/verify-second-factor'
 
 /** Fixed length of the confirmation window (brief §4); never extended by use. */
@@ -84,7 +85,10 @@ export async function verifyStrongReauth(
   // Keyed on the email, so sign-in and re-checks share one window: a stolen access token gets no guesses of its own.
   const passwordGuard = context.get('passwordAttemptGuard')
   const attempt = await passwordGuard.reserve(user.email)
-  if (!attempt.allowed) return { outcome: 'rate-limited', retryAfterSeconds: attempt.retryAfterSeconds }
+  if (!attempt.allowed) {
+    if (attempt.isFirstRefusal) emitSecurityEvent(context, { type: 'password_locked', actor: actorOf(user), flow: 'reauth' })
+    return { outcome: 'rate-limited', retryAfterSeconds: attempt.retryAfterSeconds }
+  }
 
   const passwordMatches = await context.get('hashProvider').verify(credentials.password, user.passwordHash)
   if (!passwordMatches) return { outcome: 'invalid' }

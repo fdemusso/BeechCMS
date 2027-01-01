@@ -995,12 +995,15 @@
         "bulk_delete": "Archivos eliminados",
         "folder_create": "Carpeta creada",
         "folder_update": "Carpeta modificada",
-        "folder_delete": "Carpeta eliminada"
+        "folder_delete": "Carpeta eliminada",
+        "login": "Inicio de sesión"
       },
       "reasons": {
         "wrong-password": "Contraseña incorrecta",
         "inactive": "Cuenta desactivada",
-        "wrong-code": "Código de dos factores incorrecto"
+        "wrong-code": "Código de dos factores incorrecto",
+        "password-locked": "Demasiadas contraseñas incorrectas: acceso en pausa",
+        "code-locked": "Demasiados códigos de dos factores incorrectos: acceso en pausa"
       },
       "entries": "{{count}} entradas",
       "orphans": "{{count}} archivos huérfanos",
@@ -1092,6 +1095,12 @@
           "invalidCode": "El código es incorrecto. Prueba con el actual.",
           "generic": "Algo ha salido mal. Inténtalo de nuevo."
         }
+      },
+      "emailOff": {
+        "title": "Este sitio no puede enviar correos",
+        "desc": "No recibes ningún mensaje cuando cambian tu contraseña o la autenticación de dos factores, ni cuando alguien prueba demasiadas contraseñas incorrectas. Una contraseña olvidada no se puede restablecer desde la página de inicio de sesión.",
+        "remedy": "Quien gestiona el sitio puede configurar un proveedor de correo.",
+        "link": "Cómo configurar el correo"
       }
     },
     "interface": {
@@ -1122,7 +1131,8 @@
       "rows20": "20 filas",
       "rows50": "50 filas",
       "rows100": "100 filas",
-      "langChanged": "Idioma cambiado a {{language}}"
+      "langChanged": "Idioma cambiado a {{language}}",
+      "langSaveFailed": "No se ha podido guardar el idioma de tus correos. Elígelo de nuevo."
     }
   },
   "content": {
@@ -1848,7 +1858,9 @@
       "error": "La verificación ha fallado. Inténtalo de nuevo más tarde.",
       "connection": "Error de conexión. Comprueba tu conexión a internet.",
       "startOver": "Empezar otra vez"
-    }
+    },
+    "resetUnavailable": "¿Has olvidado tu contraseña? Este sitio no puede enviar correos: pide a quien lo gestiona que establezca una nueva.",
+    "tooManyAttemptsWait": "Demasiados intentos de inicio de sesión. Espera hasta 15 minutos e inténtalo de nuevo."
   },
   "forgotPassword": {
     "title": "Contraseña olvidada",
@@ -1985,7 +1997,8 @@
         "webhookHttpsRequired": "Solo se permiten URL HTTPS",
         "webhookPrivateHostBlocked": "No se permiten hosts privados, de loopback ni de enlace local"
       },
-      "removeTrigger": "Quitar disparador"
+      "removeTrigger": "Quitar disparador",
+      "emailOff": "«Enviar correo» no está disponible porque este sitio no puede enviar correos."
     },
     "triggers": {
       "create": "Entrada creada",

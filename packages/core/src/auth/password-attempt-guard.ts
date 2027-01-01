@@ -14,7 +14,8 @@ export const PASSWORD_ATTEMPT_LIMIT: AttemptLimit = { maxAttempts: 10, windowSec
 
 export type PasswordAttemptDecision =
   | { allowed: true }
-  | { allowed: false; retryAfterSeconds: number }
+  /** `isFirstRefusal` marks the one refusal per window that is worth telling the account owner about. */
+  | { allowed: false; retryAfterSeconds: number; isFirstRefusal: boolean }
 
 export interface IPasswordAttemptGuard {
   /** Spends one attempt for `email` before its password is checked. Unknown addresses are counted the same way. */
@@ -51,7 +52,11 @@ export class PasswordAttemptGuard implements IPasswordAttemptGuard {
     const now = this.clock.nowSeconds()
     const reservation = await this.repository.reserve(await accountKeyOf(email), now, this.limit)
     if (reservation.allowed) return { allowed: true }
-    return { allowed: false, retryAfterSeconds: Math.max(reservation.windowStartedAt + this.limit.windowSeconds - now, 1) }
+    return {
+      allowed: false,
+      retryAfterSeconds: Math.max(reservation.windowStartedAt + this.limit.windowSeconds - now, 1),
+      isFirstRefusal: reservation.isFirstRefusal,
+    }
   }
 
   async clear(email: string): Promise<void> {

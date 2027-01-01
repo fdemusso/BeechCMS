@@ -114,6 +114,21 @@ describe("useLoginForm", () => {
     expect(result.current.passwordError).toBe("Invalid email or password")
   })
 
+  it("a 429 on a site without password reset only asks to wait", async () => {
+    mocked.loginPost.mockRejectedValueOnce(new ApiError(429, { error: "Too many requests" }))
+    const { result } = renderHook(() => useLoginForm({ isPasswordResetOff: true }))
+    act(() => {
+      result.current.handleEmailChange({ target: { value: "a@b.com" } } as unknown as ChangeEvent<HTMLInputElement>)
+      result.current.handlePasswordChange({ target: { value: TEST_PASS } } as unknown as ChangeEvent<HTMLInputElement>)
+    })
+
+    await act(async () => {
+      await result.current.handleSubmit({ preventDefault: vi.fn() } as unknown as FormEvent<HTMLFormElement>)
+    })
+
+    expect(result.current.passwordError).toBe("Too many sign-in attempts. Wait up to 15 minutes, then try again.")
+  })
+
   it("a 429 on the password step points to waiting or resetting the password and stores no token", async () => {
     mocked.loginPost.mockRejectedValueOnce(new ApiError(429, { error: "Too many requests" }))
     const { result } = renderHook(() => useLoginForm())

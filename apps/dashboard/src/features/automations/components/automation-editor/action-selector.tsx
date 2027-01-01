@@ -15,6 +15,7 @@ import {
   DropdownMenuLabel,
 } from '@/components/ui/dropdown-menu'
 import { useGeneralSettings } from '@/features/settings'
+import { CONFIGURE_EMAIL_DOCS_URL } from '@/lib/docs-links'
 import { ACTION_TYPES, DEFAULT_ACTION_ITEM } from '../../schema/automation.schema'
 import type { ActionFormItem } from '../../schema/automation.schema'
 
@@ -28,14 +29,9 @@ export function ActionSelector({ onAdd }: ActionSelectorProps) {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState(false)
 
-  const availableTypes = ACTION_TYPES.filter((type) => {
-    if (type === 'send_mail' && settings?.features?.email === false) {
-      return false
-    }
-    return true
-  })
+  const isEmailOff = settings?.features?.email === false
 
-  const filtered = availableTypes.filter((type) =>
+  const filtered = ACTION_TYPES.filter((type) =>
     t(`automations.actions.${type}`).toLowerCase().includes(search.toLowerCase())
   )
 
@@ -72,12 +68,21 @@ export function ActionSelector({ onAdd }: ActionSelectorProps) {
               variant="ghost"
               size="sm"
               className="h-8 justify-start px-2 text-xs"
+              disabled={type === 'send_mail' && isEmailOff}
               onClick={() => handleSelect(type)}
             >
               {t(`automations.actions.${type}`)}
             </Button>
           ))}
         </div>
+        {isEmailOff && filtered.includes('send_mail') && (
+          <p className="px-2 pt-2 text-xs text-muted-foreground">
+            {t('automations.editor.emailOff')}{' '}
+            <a href={CONFIGURE_EMAIL_DOCS_URL} target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-4">
+              {t('settings.security.emailOff.link')}
+            </a>
+          </p>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

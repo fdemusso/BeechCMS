@@ -19,9 +19,13 @@ class InMemoryPasswordAttemptRepository implements IPasswordAttemptRepository {
     const current = this.windows.get(accountKey)
     const next = !current || current.startedAt <= nowSeconds - limit.windowSeconds
       ? { count: 1, startedAt: nowSeconds }
-      : { count: Math.min(current.count + 1, limit.maxAttempts + 1), startedAt: current.startedAt }
+      : { count: Math.min(current.count + 1, limit.maxAttempts + 2), startedAt: current.startedAt }
     this.windows.set(accountKey, next)
-    return { allowed: next.count <= limit.maxAttempts, windowStartedAt: next.startedAt }
+    return {
+      allowed: next.count <= limit.maxAttempts,
+      isFirstRefusal: next.count === limit.maxAttempts + 1,
+      windowStartedAt: next.startedAt,
+    }
   }
 
   async clear(accountKey: string): Promise<void> {
@@ -64,7 +68,15 @@ describe('PasswordAttemptGuard', () => {
 
       const refused = await guard.reserve(EMAIL)
 
-      expect(refused).toEqual({ allowed: false, retryAfterSeconds: PASSWORD_ATTEMPT_LIMIT.windowSeconds - 120 })
+      expect(refused).toEqual({ allowed: false, retryAfterSeconds: PASSWORD_ATTEMPT_LIMIT.windowSeconds - 120, isFirstRefusal: true })
+    })
+
+    it('marks only the first refusal of a window', async () => {
+      await reserveTimes(PASSWORD_ATTEMPT_LIMIT.maxAttempts + 1)
+
+      const second = await guard.reserve(EMAIL)
+
+      expect(second).toMatchObject({ allowed: false, isFirstRefusal: false })
     })
 
     it('keys the window on the normalized address, so case and padding share one window', async () => {

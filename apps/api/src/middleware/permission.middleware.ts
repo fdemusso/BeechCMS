@@ -76,6 +76,7 @@ const PROTECTED_ROUTES: readonly ProtectedRoute[] = [
   { method: 'POST',   pattern: /^\/api\/settings\/mfa\/enrolment\/confirm$/, requirement: AUTHED },
   { method: 'POST',   pattern: /^\/api\/settings\/mfa\/disable$/,          requirement: AUTHED },
   { method: 'PUT',    pattern: /^\/api\/settings\/avatar$/,                requirement: AUTHED },
+  { method: 'PUT',    pattern: /^\/api\/settings\/language$/,              requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/sessions$/,              requirement: AUTHED },
   { method: 'DELETE', pattern: /^\/api\/settings\/sessions\/[^/]+$/,       requirement: AUTHED },
   { method: 'GET',    pattern: /^\/api\/settings\/notifications$/,         requirement: AUTHED },

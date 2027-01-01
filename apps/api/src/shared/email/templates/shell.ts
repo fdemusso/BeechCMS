@@ -25,6 +25,9 @@ export interface EmailShellSlots {
    */
   body: string
 
+  /** Optional facts under the body, one per line: "When: …", "From: …". */
+  details?: ReadonlyArray<{ label: string; value: string }>
+
   /**
    * Optional call-to-action button, rendered as a dark link-button.
    * Omit for notification-only emails that do not require user action.
@@ -83,6 +86,12 @@ export function escapeHtml(str: unknown): string {
  * @returns A complete and self-contained HTML document ready to be sent.
  */
 export function buildEmailShell(locale: EmailLocale, slots: EmailShellSlots): string {
+  const detailsBlock = slots.details
+    ? `<p style="margin:0 0 24px;color:#555;font-size:14px;line-height:1.7">
+         ${slots.details.map(({ label, value }) => `<strong>${escapeHtml(label)}:</strong> ${escapeHtml(value)}`).join('<br>')}
+       </p>`
+    : ''
+
   const ctaBlock = slots.cta
     ? `<a href="${escapeHtml(slots.cta.href)}"
           style="display:inline-block;background:#111;color:#fff;padding:12px 24px;
@@ -109,7 +118,7 @@ export function buildEmailShell(locale: EmailLocale, slots: EmailShellSlots): st
               padding:32px;border:1px solid #e5e5e5">
     <h2 style="margin:0 0 16px;font-size:20px;color:#111">${escapeHtml(slots.title)}</h2>
     <p style="margin:0 0 24px;color:#555;font-size:15px;line-height:1.5">${slots.body}</p>
-    ${ctaBlock}${warningBlock}<p style="margin:0;color:#999;font-size:13px">${escapeHtml(slots.footer)}</p>
+    ${detailsBlock}${warningBlock}${ctaBlock}<p style="margin:0;color:#999;font-size:13px">${escapeHtml(slots.footer)}</p>
   </div>
 </body>
 </html>`

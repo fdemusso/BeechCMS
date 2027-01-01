@@ -137,7 +137,7 @@ describe('strong re-auth', () => {
     })
 
     it('a full password attempt window yields rate-limited and the password is never compared', async () => {
-      reserveAttempt.mockResolvedValue({ allowed: false, retryAfterSeconds: 321 })
+      reserveAttempt.mockResolvedValue({ allowed: false, retryAfterSeconds: 321, isFirstRefusal: false })
 
       const { response, value } = await inRequest((context) => verifyStrongReauth(context, USER, { password: 'right' }))
 

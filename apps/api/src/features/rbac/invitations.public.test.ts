@@ -57,6 +57,7 @@ const users = {
   updateAvatarUrl: vi.fn<IUserRepository['updateAvatarUrl']>(),
   updateNotificationPreferences: vi.fn<IUserRepository['updateNotificationPreferences']>(),
   findUiPreferences: vi.fn<IUserRepository['findUiPreferences']>(),
+  updateLanguage: vi.fn<IUserRepository['updateLanguage']>(),
   updateUiPreferences: vi.fn<IUserRepository['updateUiPreferences']>(),
   emailBelongsToAnotherUser: vi.fn<IUserRepository['emailBelongsToAnotherUser']>(),
   listAccounts: vi.fn<IUserRepository['listAccounts']>(),
@@ -65,7 +66,7 @@ const users = {
 }
 
 const issuer: UserRecord = {
-  ...CANONICAL_USERS.admin, surname: null, avatarUrl: null, notificationPreferences: '{}', isActive: true,
+  ...CANONICAL_USERS.admin, surname: null, avatarUrl: null, notificationPreferences: '{}', language: null, isActive: true,
 }
 const role: RoleRecord = {
   id: CANONICAL_USERS.editor.id, name: 'Invitation role', description: null,

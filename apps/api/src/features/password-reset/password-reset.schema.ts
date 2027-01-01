@@ -7,7 +7,7 @@ import { z } from 'zod'
 /** Body of `POST /auth/forgot-password`. */
 export interface ForgotPasswordRequest {
   email: string
-  /** UI language of the email; anything `resolveEmailLocale` does not know falls back to the default. */
+  /** Language of the page, used for an account with no language recorded. Anything unknown is ignored. */
   locale?: string
 }
 

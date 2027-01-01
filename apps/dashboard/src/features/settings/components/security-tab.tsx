@@ -25,6 +25,7 @@ import { useSessions, useRevokeSession, useSettingsActivity } from '../hooks/use
 import type { ActivityEntry, Session } from '../types/settings.types'
 import { SETTINGS_VISIBLE_ROWS, SettingsScroll, SettingsSection } from '@/components/ui/settings-section'
 import { describeActivity } from '../lib/activity-presentation'
+import { EmailOffNotice } from './email-off-notice'
 import { TwoFactorSection } from './two-factor-section'
 
 // Rows share one fixed height, so "N rows visible" is exact: the lists below cap at N × this and scroll past it.
@@ -182,10 +183,11 @@ export function ActivitySection() {
   )
 }
 
-/** Sessions and activity, in page order. */
+/** Two-factor authentication, sessions and activity, in page order. */
 export function SecurityTab() {
   return (
     <>
+      <EmailOffNotice />
       <TwoFactorSection />
       <SessionsSection />
       <ActivitySection />

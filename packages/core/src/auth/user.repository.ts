@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import type { AdminGuardedResult, PageRequest } from '../rbac/types.js'
+import type { AccountLanguage } from './account-language.js'
 
 export interface UserRecord {
   id: string
@@ -11,6 +12,8 @@ export interface UserRecord {
   passwordHash: string
   avatarUrl: string | null
   notificationPreferences: string
+  /** Dashboard language the user works in, used for their emails. Null until it was recorded once. */
+  language: AccountLanguage | null
   /**
    * Reversible deactivation (`users.is_active`). A deactivated account keeps its rows,
    * its assignments and its refresh tokens, but is refused at every authorization
@@ -91,6 +94,9 @@ export interface IUserRepository {
 
   /** Sets or clears the user's avatar URL. */
   updateAvatarUrl(userId: string, avatarUrl: string | null): Promise<void>
+
+  /** Records the user's Dashboard language. */
+  updateLanguage(userId: string, language: AccountLanguage): Promise<void>
 
   /** Persists the user's notification preferences as a JSON string. */
   updateNotificationPreferences(userId: string, preferencesJson: string): Promise<void>

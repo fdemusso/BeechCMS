@@ -4,7 +4,7 @@
 
 import { z } from 'zod'
 import type { Context } from 'hono'
-import { LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
+import { ACCOUNT_LANGUAGES, LOGIN_PASSWORD_MAX_LENGTH, isLocaleCode, isValidAccountEmail, isValidRetentionDays, totpCodeSchema } from '@beechcms/core'
 import type { AppEnv } from '../../types'
 
 /** Upper bound on content locales: each localized value holds one validated value per locale. */
@@ -104,6 +104,9 @@ export function rejectInvalidBody(context: Context<AppEnv>, error: z.ZodError) {
 export const updateAvatarRequestSchema = z.object({
   avatarUrl: z.string().trim().nullable(),
 })
+
+/** Body of `PUT /settings/language`. */
+export const updateLanguageRequestSchema = z.object({ language: z.enum(ACCOUNT_LANGUAGES) })
 
 /** Body of `PUT /settings/notifications`. A preference left out is switched off. */
 export const updateNotificationPrefsRequestSchema = z.object({

@@ -19,6 +19,8 @@ import { getClientIp } from '../shared/utils/request-utils'
 import { checkDualKeyRateLimit, normalizeAccountKey } from '../shared/utils/dual-key-rate-limiter'
 import { zodJson, type ZodJsonInput } from '../shared/utils/zod-json'
 import { logActivity, requestOrigin } from '../shared/services/activity-log/log-activity'
+import { emitSecurityEvent } from '../shared/services/security-events/emit-security-event'
+import { runInBackground } from '../shared/utils/run-in-background'
 import { verifySecondFactor } from '../shared/services/second-factor/verify-second-factor'
 import { JoseLoginChallengeService } from './providers/login-challenge'
 
@@ -165,6 +167,21 @@ async function startSession(context: AuthContext, user: UserRecord, loginDetails
 }
 
 /**
+ * Tells the owner of `email`, if there is one, that the password window just filled up. The lookup runs after the
+ * response and for any address, so the 429 never tells a known account from an unknown one.
+ */
+function reportPasswordLockout(context: AuthContext, email: string): void {
+  runInBackground(context, async () => {
+    try {
+      const user = await context.get('userRepository').findByEmail(normalizeAccountKey(email))
+      if (user) emitSecurityEvent(context, { type: 'password_locked', actor: actorOf(user), flow: 'login' })
+    } catch (error) {
+      console.error('Login: could not report a full password window', error)
+    }
+  })
+}
+
+/**
  * POST /auth/login
  *
  * Authenticates user credentials via dual-key rate limiting, the durable per-account password attempt window,
@@ -192,6 +209,7 @@ async function loginHandler(context: Context<AuthEnv, string, ZodJsonInput<typeo
     // user lookup and for any address, so known and unknown accounts cost the same and get the same 429.
     const passwordAttempt = await context.get('passwordAttemptGuard').reserve(email)
     if (!passwordAttempt.allowed) {
+      if (passwordAttempt.isFirstRefusal) reportPasswordLockout(context, email)
       return createRateLimitResponse(context, passwordAttempt.retryAfterSeconds)
     }
 
