@@ -1121,9 +1121,8 @@
         }
       },
       "emailOff": {
-        "title": "Questo sito non può inviare email",
-        "desc": "Non ricevi alcun messaggio quando cambiano la password o l'autenticazione a due fattori, né quando qualcuno prova troppe password errate. Una password dimenticata non si può reimpostare dalla pagina di accesso.",
-        "remedy": "Chi gestisce il sito può configurare un servizio di invio email.",
+        "title": "Avvisi di sicurezza non attivi",
+        "desc": "Senza il servizio email non ricevi messaggi su password e accessi.",
         "link": "Come configurare l'email"
       }
     },
@@ -1175,14 +1174,14 @@
         "cancelled": "Richiesta annullata"
       },
       "off": {
-        "title": "Su questo sito non si può cambiare l'email",
-        "desc": "Questo sito non può inviare email, quindi un nuovo indirizzo non si può confermare."
+        "title": "Servizio email non configurato",
+        "desc": "Per motivi di sicurezza, per cambiare l'email è necessario abilitare il servizio email."
       },
       "errors": {
         "unchanged": "Questa è già la tua email.",
         "invalidAddress": "Questa email non è valida.",
         "generic": "Non è stato possibile cambiare l'email. Riprova.",
-        "notConfigured": "Questo sito non può inviare email, quindi l'email non si può cambiare.",
+        "notConfigured": "Il servizio email non è configurato, quindi l'email non si può cambiare.",
         "invalidLink": "Questo link non è valido, è scaduto o è già stato usato."
       },
       "confirm": {
@@ -1912,7 +1911,7 @@
       "connection": "Errore di connessione. Controlla la tua connessione a internet.",
       "startOver": "Ricomincia"
     },
-    "resetUnavailable": "Password dimenticata? Questo sito non può inviare email: chiedi a chi lo gestisce di impostarne una nuova.",
+    "resetUnavailable": "Password dimenticata? Il servizio email non è configurato: chiedi a chi gestisce il sito di impostarne una nuova.",
     "tooManyAttemptsWait": "Troppi tentativi di accesso. Attendi fino a 15 minuti, poi riprova."
   },
   "forgotPassword": {
@@ -2051,7 +2050,7 @@
         "webhookPrivateHostBlocked": "Gli host privati, di loopback e link-local non sono consentiti"
       },
       "removeTrigger": "Rimuovi trigger",
-      "emailOff": "«Invia email» non è disponibile perché questo sito non può inviare email."
+      "emailOff": "«Invia email» richiede il servizio email, che non è configurato."
     },
     "triggers": {
       "create": "Creazione contenuto",
