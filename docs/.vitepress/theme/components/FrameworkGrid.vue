@@ -1,29 +1,13 @@
 <script setup lang="ts">
 import { withBase } from 'vitepress'
-
-interface FrameworkItem {
-  name: string
-  link: string
-  icon: string
-}
-
-const frameworks: FrameworkItem[] = [
-  { name: 'React', link: '/start/frameworks/react', icon: 'react' },
-  { name: 'Next.js', link: '/start/frameworks/nextjs', icon: 'nextjs' },
-  { name: 'Astro', link: '/start/frameworks/astro', icon: 'astro' },
-  { name: 'Vue', link: '/start/frameworks/vue', icon: 'vue' },
-  { name: 'Nuxt', link: '/start/frameworks/nuxt', icon: 'nuxt' },
-  { name: 'Remix', link: '/start/frameworks/remix', icon: 'remix' },
-  { name: 'SvelteKit', link: '/start/frameworks/sveltekit', icon: 'svelte' },
-  { name: 'Hono', link: '/start/frameworks/hono', icon: 'hono' }
-]
+import { FRAMEWORKS } from '../home'
 </script>
 
 <!-- The logo colours belong to their projects: the design tokens do not apply to them. -->
 <template>
   <div class="framework-grid">
       <a
-        v-for="item in frameworks"
+        v-for="item in FRAMEWORKS"
         :key="item.name"
         :href="withBase(item.link)"
         class="card-link framework-card"

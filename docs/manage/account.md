@@ -13,7 +13,7 @@ Click **Settings** at the bottom of the sidebar. The search box at the top of th
 In **My account**, under **Profile**:
 
 - Click the picture to upload a photo. The trash button on it removes a photo you uploaded.
-- Edit **Name**, **Last name** or **Email**, then click **Save changes**. You sign in with this email.
+- Edit **Name**, **Last name** or **Email**, then click **Save changes**. You sign in with this email, so changing it asks for your password, and for a code with two-factor authentication on.
 
 <Shot name="account-profile" alt="The My account page with the profile fields" />
 

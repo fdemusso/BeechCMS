@@ -822,6 +822,7 @@
       },
       "passwordMismatch": "Le nuove password non coincidono",
       "passwordSame": "La nuova password deve essere diversa da quella attuale.",
+      "emailConfirmDesc": "Inserisci la password per cambiare l'email con cui accedi.",
       "mfaDialogTitle": "Autenticazione a due fattori",
       "mfaDialogDesc": "Inserisci il codice attuale della tua app di autenticazione per cambiare la password.",
       "avatar": {

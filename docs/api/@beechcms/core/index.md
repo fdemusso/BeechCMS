@@ -1,3 +1,8 @@
+---
+title: API of @beechcms/core
+description: The Botanical Engine, with Seed and Branch types, validation, SQL generation, repositories and shared helpers.
+---
+
 [**BeechCMS**](../../index.md)
 
 ***
@@ -5,6 +10,8 @@
 [BeechCMS](../../index.md) / @beechcms/core
 
 # @beechcms/core
+
+The Botanical Engine, with Seed and Branch types, validation, SQL generation, repositories and shared helpers. Guide: [Schema modeling](/build/schema-modeling).
 
 @beechcms/core - Botanical Engine
 

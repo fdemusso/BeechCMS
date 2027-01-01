@@ -2,10 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import pc from 'picocolors'
-import { CliError, exitWithError } from '../lib/d1-context.js'
-import { DEFAULT_MANIFEST_PATH, loadManifest } from '../lib/manifest-loader.js'
-import { createControlPlane, type ControlPlane, type McpPlan } from '../lib/control-plane.js'
-import { orderSeedsForApply } from '../lib/manifest-order.js'
+import { exitWithError } from '../lib/d1-context.js'
+import type { McpPlan } from '../lib/control-plane.js'
+import { openManifestPlan } from '../lib/manifest-plan.js'
 
 export interface SchemaPlanOptions {
   /** Manifest to plan. Default: `beech.schema.ts`. */
@@ -24,19 +23,7 @@ export interface SchemaPlanOptions {
  */
 export async function schemaPlan(args: SchemaPlanOptions = {}): Promise<void> {
   try {
-    const manifestPath = args.manifest ?? DEFAULT_MANIFEST_PATH
-    const manifest = await loadManifest(manifestPath)
-    const { ordered, cycles } = orderSeedsForApply(manifest.seeds)
-
-    if (cycles.length > 0) {
-      throw new CliError(
-        `Relation cycle in ${manifestPath}: ${cycles.map(cycle => cycle.join(' → ')).join('; ')}.`,
-        'Apply one of these seeds without its relation branch first, then add the branch and apply again.',
-      )
-    }
-
-    const controlPlane = createControlPlane({ apiUrl: args.apiUrl })
-    console.log(pc.cyan(`\n  Plan for ${manifestPath} against ${controlPlane.baseUrl}\n`))
+    const { ordered, controlPlane } = await openManifestPlan(args)
 
     const plans: McpPlan[] = []
     for (const seed of ordered) {

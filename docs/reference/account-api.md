@@ -93,12 +93,23 @@ Changing the company name without `siteTitle` also sets the site title. Removing
 
 All keys are optional. Names have at most 100 characters.
 
+A new `email` needs a Dashboard session. Outside the [confirmation window](/reference/auth-endpoints#account-security-api-settings), also send `currentPassword`, and `mfaCode` if two-factor authentication is active:
+
+```json
+{ "email": "ada@example.com", "currentPassword": "a-long-password" }
+```
+
 | Status | Body | When |
 | --- | --- | --- |
 | `200` | `{ "success": true }` | Saved |
 | `400` | `error: "No fields to update"` | Empty body |
 | `400` | `type: "bad-request"` | Invalid email or name too long |
+| `403` | `type: "reauth-required"` | New email without `currentPassword` and without an open window |
+| `403` | `type: "invalid-credentials"` or `"mfa-code-required"` | Wrong password or code, or missing code |
+| `403` | `type: "session-required"` | New email, and the token carries no session |
 | `409` | `type: "conflict"` | The email is in use |
+| `429` | `type: "rate-limited"` | Too many attempts |
+| `503` | `type: "mfa-unavailable"` | The two-factor secret cannot be read |
 
 ### Set the avatar
 

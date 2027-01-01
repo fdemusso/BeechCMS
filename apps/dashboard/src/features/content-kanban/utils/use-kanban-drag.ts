@@ -13,13 +13,20 @@ import {
   type DragCancelEvent,
 } from '@dnd-kit/core'
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
-import { useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { isKanbanAxisRequired, kanbanColumnFilter, type Branch, type FilterGroup, type KanbanConfig, type KanbanMoveBody } from '@beechcms/core'
+import { kanbanColumnFilter, type Branch, type FilterGroup, type KanbanConfig, type KanbanMoveBody } from '@beechcms/core'
 import { moveKanbanCard } from '@/lib/content-api'
-import type { ContentListWithMeta } from '@/lib/content-api'
-import { positionBetween } from './fractional'
-import { colValueFromDroppableId, resequenceCards, computeReorderBounds } from './kanban-reorder'
+import {
+  findCachedEntry,
+  movedEntry,
+  withCardFirst,
+  withCardPositions,
+  withoutCard,
+  type KanbanColumnPages,
+} from './kanban-cache'
+import { columnOfDropTarget, isBlockedKanbanDrop, placeCard, resolveDropTargetId } from './kanban-drop'
+import { resequenceCards } from './kanban-reorder'
 import type { KanbanBoardAction, DragSnapshot } from './use-kanban-board'
 import { KANBAN_SETTLE_MS, KANBAN_POSITION_REBALANCE_THRESHOLD } from '../constants'
 import type { KanbanCardDisplayModel } from '../types'
@@ -38,10 +45,7 @@ interface UseKanbanDragOptions {
   dispatch: (action: KanbanBoardAction) => void
 }
 
-/** A cross-column drop on the null column of a required axis would empty a required field (the server answers 422). */
-export function isBlockedKanbanDrop(axisBranch: Branch, destColValue: string | null, isSameColumn: boolean): boolean {
-  return !isSameColumn && destColValue === null && isKanbanAxisRequired(axisBranch)
-}
+export { isBlockedKanbanDrop }
 
 /**
  * Mirrors the queryKey useKanbanColumnQuery assigns a column's useInfiniteQuery
@@ -73,7 +77,7 @@ export function getCardsFromCache(
   sort: KanbanConfig['sort'],
 ): KanbanCardDisplayModel[] {
   const queryKey = kanbanQueryKey(seedSlug, axisBranchId, axisBranch, colValue, activeFilters, search, sort)
-  const cached = queryClient.getQueriesData<InfiniteData<ContentListWithMeta>>({ queryKey })
+  const cached = queryClient.getQueriesData<KanbanColumnPages>({ queryKey })
   const cards: KanbanCardDisplayModel[] = []
   for (const [, data] of cached) {
     if (!data) continue
@@ -84,31 +88,33 @@ export function getCardsFromCache(
     }
   }
 
-  const { cards: sorted, updatedPositions: updatedItemsMap } = resequenceCards(cards)
-  const cacheUpdated = updatedItemsMap.size > 0
-
-  if (cacheUpdated) {
-    queryClient.setQueriesData<InfiniteData<ContentListWithMeta>>(
-      { queryKey },
-      (old) => {
-        if (!old) return old
-        return {
-          ...old,
-          pages: old.pages.map((page) => ({
-            ...page,
-            items: page.items.map((item: any) => {
-              if (updatedItemsMap.has(item.id)) {
-                return { ...item, position: updatedItemsMap.get(item.id) }
-              }
-              return item
-            }),
-          })),
-        }
-      },
-    )
+  const { cards: sorted, updatedPositions } = resequenceCards(cards)
+  if (updatedPositions.size > 0) {
+    queryClient.setQueriesData<KanbanColumnPages>({ queryKey }, (old) => old && withCardPositions(old, updatedPositions))
   }
 
   return sorted
+}
+
+function readColumnCards(queryClient: QueryClient, opts: UseKanbanDragOptions, colValue: string | null) {
+  const { seedSlug, axisBranchId, axisBranch, activeFilters, search, sort } = opts
+  return getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, colValue, activeFilters, search, sort)
+}
+
+/** Where the dragged card would land on `overId`, or null when the board refuses the drop. */
+function planDrop(
+  queryClient: QueryClient,
+  opts: UseKanbanDragOptions,
+  drag: { entryId: string; srcColValue: string | null; destColValue: string | null; overId: string },
+) {
+  const { entryId, srcColValue, destColValue, overId } = drag
+  const isSameColumn = destColValue === srcColValue
+  // KB-U22b: same-column reorder disabled while sort is active
+  if ((isSameColumn && opts.activeSort) || isBlockedKanbanDrop(opts.axisBranch, destColValue, isSameColumn)) return null
+
+  const srcCards = readColumnCards(queryClient, opts, srcColValue)
+  const destCards = isSameColumn ? srcCards : readColumnCards(queryClient, opts, destColValue)
+  return { isSameColumn, ...placeCard({ entryId, overId, destColValue, isSameColumn, srcCards, destCards }) }
 }
 
 export function useKanbanDrag(opts: UseKanbanDragOptions) {
@@ -142,16 +148,15 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
   }
 
   const onDragStart = useCallback((event: DragStartEvent) => {
-    const { canEdit, dispatch, seedSlug, axisBranchId, axisBranch, activeFilters, search, sort } = optsRef.current
-    if (!canEdit) return
+    const currentOpts = optsRef.current
+    if (!currentOpts.canEdit) return
     const entryId = String(event.active.id)
     activeIdRef.current = entryId
 
     const activeData = event.active.data.current as Record<string, unknown> | undefined
     const srcColValue: string | null = (activeData?.colValue as string | null | undefined) ?? null
 
-    const cards = getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, srcColValue, activeFilters, search, sort)
-    const card = cards.find(c => c.entryId === entryId)
+    const card = readColumnCards(queryClient, currentOpts, srcColValue).find(c => c.entryId === entryId)
 
     const snapshot: DragSnapshot = {
       entryId,
@@ -160,16 +165,14 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
       sourceAxisValue: card?.axisValue ?? null,
     }
     snapshotRef.current = snapshot
-    dispatch({ type: 'DRAG_START', snapshot })
+    currentOpts.dispatch({ type: 'DRAG_START', snapshot })
   }, [queryClient])
 
   const onDragMove = useCallback((event: DragMoveEvent) => {
     const over = event.over
     if (!over) return
 
-    const overColValue = over.data.current?.colValue !== undefined
-      ? (over.data.current.colValue as string | null)
-      : colValueFromDroppableId(String(over.id))
+    const overColValue = columnOfDropTarget(over)
 
     if (committedColValueRef.current === overColValue && committedOverIdRef.current === String(over.id)) return
 
@@ -183,52 +186,29 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
       const snapshot = snapshotRef.current
       if (!entryId || !snapshot) return
 
-      const { seedSlug, axisBranchId, axisBranch, activeSort, activeFilters, search, sort, dispatch } = optsRef.current
-      const isSameColumn = overColValue === snapshot.sourceColValue
+      // A refused drop bails before DRAG_OPTIMISTIC, so the card never enters pending state.
+      const currentOpts = optsRef.current
+      const plan = planDrop(queryClient, currentOpts, {
+        entryId,
+        srcColValue: snapshot.sourceColValue,
+        destColValue: overColValue,
+        overId: String(over.id),
+      })
+      if (!plan) return
 
-      // KB-U22b: same-column reorder disabled while sort is active — bail before
-      // sending DRAG_OPTIMISTIC so the card never enters pending state.
-      if (isSameColumn && activeSort) return
-      if (isBlockedKanbanDrop(axisBranch, overColValue, isSameColumn)) return
-
-      const srcCards = getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, snapshot.sourceColValue, activeFilters, search, sort)
-      const destCards = isSameColumn ? srcCards : getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, overColValue, activeFilters, search, sort)
-
-      let before: string | null = null
-      let after: string | null = null
-
-      if (isSameColumn) {
-        ({ before, after } = computeReorderBounds(srcCards, entryId, String(over.id)))
-      } else {
-        const overCardIdx = destCards.findIndex(c => c.entryId === String(over.id))
-        if (overCardIdx >= 0) {
-          before = destCards[overCardIdx - 1]?.position ?? null
-          after = destCards[overCardIdx]?.position ?? null
-        } else {
-          before = destCards[destCards.length - 1]?.position ?? null
-          after = null
-        }
-        // Guard: if cache still has a collision after deduplication, clamp after to null
-        // rather than letting positionBetween crash with "a0 >= a0".
-        if (before !== null && after !== null && before >= after) after = null
-      }
-
-      const tempPosition = positionBetween(before, after)
-      const card = srcCards.find(c => c.entryId === entryId)
-      const newAxisValue = isSameColumn ? (card?.axisValue ?? null) : overColValue
-
-      dispatch({
+      currentOpts.dispatch({
         type: 'DRAG_OPTIMISTIC',
         entryId,
         destColValue: overColValue,
-        position: tempPosition,
-        axisValue: newAxisValue,
+        position: plan.position,
+        axisValue: plan.axisValue,
       })
     }, KANBAN_SETTLE_MS)
   }, [queryClient])
 
   const onDragEnd = useCallback(async (event: DragEndEvent) => {
-    const { seedSlug, axisBranchId, axisBranch, activeSort, activeFilters, search, sort, dispatch } = optsRef.current
+    const currentOpts = optsRef.current
+    const { seedSlug, axisBranchId, axisBranch, dispatch } = currentOpts
 
     const entryId = activeIdRef.current
     const snapshot = snapshotRef.current
@@ -252,80 +232,36 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
     // Always read destColValue from the live drop target — the ghost already carries
     // the correct colValue in its data, so reading savedCommittedColValue would give
     // a stale value when the user moves quickly to a third column after the ghost appeared.
-    const destColValue: string | null = over.data.current?.colValue !== undefined
-      ? (over.data.current.colValue as string | null)
-      : colValueFromDroppableId(String(over.id))
-
+    const destColValue = columnOfDropTarget(over)
     const srcColValue = snapshot.sourceColValue
-    const isSameColumn = destColValue === srcColValue
 
-    // KB-U22b: same-column reorder disabled while sort is active.
+    const plan = planDrop(queryClient, currentOpts, {
+      entryId,
+      srcColValue,
+      destColValue,
+      overId: resolveDropTargetId(String(over.id), entryId, savedCommittedOverId),
+    })
     // Rollback instead of bare return — prevents the card from freezing in
     // pending state if the settle timer fired before the drag ended.
-    if ((isSameColumn && activeSort) || isBlockedKanbanDrop(axisBranch, destColValue, isSameColumn)) {
+    if (!plan) {
       dispatch({ type: 'DRAG_ROLLBACK', entryId })
       return
     }
 
-    const srcCards = getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, srcColValue, activeFilters, search, sort)
-    const destCards = isSameColumn ? srcCards : getCardsFromCache(queryClient, seedSlug, axisBranchId, axisBranch, destColValue, activeFilters, search, sort)
+    const { isSameColumn, position, axisValue } = plan
+    dispatch({ type: 'DRAG_OPTIMISTIC', entryId, destColValue, position, axisValue })
 
-    // If the user drops on the ghost (over.id === entryId), the ghost isn't in the
-    // cache yet — fall back to savedCommittedOverId (the real card the ghost appeared
-    // next to). This applies to both same-column and cross-column drops.
-    const rawOverId = String(over.id)
-    const effectiveOverId =
-      rawOverId === entryId && savedCommittedOverId !== null && savedCommittedOverId !== rawOverId
-        ? savedCommittedOverId
-        : rawOverId
+    const body: KanbanMoveBody = isSameColumn
+      ? { axisBranchId, position }
+      : { axisBranchId, position, axis: { value: destColValue } }
 
-    let before: string | null = null
-    let after: string | null = null
-
-    if (isSameColumn) {
-      ({ before, after } = computeReorderBounds(srcCards, entryId, effectiveOverId))
-    } else {
-      // Cross-column: insert before the over card, or append at end if
-      // the user dropped on the column background (over.id = droppable id).
-      const overCardIdx = destCards.findIndex(c => c.entryId === effectiveOverId)
-      if (overCardIdx >= 0) {
-        before = destCards[overCardIdx - 1]?.position ?? null
-        after = destCards[overCardIdx]?.position ?? null
-      } else {
-        before = destCards[destCards.length - 1]?.position ?? null
-        after = null
-      }
-      // Guard: if cache still has a collision after deduplication, clamp after to null
-      // rather than letting positionBetween crash with "a0 >= a0".
-      if (before !== null && after !== null && before >= after) after = null
-    }
-
-    const newPosition = positionBetween(before, after)
-    const card = srcCards.find(c => c.entryId === entryId)
-    const newAxisValue = isSameColumn ? (card?.axisValue ?? null) : destColValue
-
-    dispatch({ type: 'DRAG_OPTIMISTIC', entryId, destColValue, position: newPosition, axisValue: newAxisValue })
-
-    let body: KanbanMoveBody
-    if (isSameColumn) {
-      body = { axisBranchId, position: newPosition }
-    } else {
-      body = { axisBranchId, position: newPosition, axis: { value: destColValue } }
-    }
+    const columnKey = (colValue: string | null) => ['kanban', seedSlug, axisBranchId, colValue]
+    const updateColumn = (colValue: string | null, update: (column: KanbanColumnPages) => KanbanColumnPages) =>
+      queryClient.setQueriesData<KanbanColumnPages>({ queryKey: columnKey(colValue) }, (old) => old && update(old))
 
     // Find entry in cache before patching so we can insert it in dest
-    let cachedEntry: unknown
-    const srcCached = queryClient.getQueriesData<InfiniteData<ContentListWithMeta>>({
-      queryKey: ['kanban', seedSlug, axisBranchId, srcColValue],
-    })
-    for (const [, data] of srcCached) {
-      if (!data) continue
-      for (const page of data.pages) {
-        const found = page.items.find((i: any) => i.id === entryId)
-        if (found) { cachedEntry = found; break }
-      }
-      if (cachedEntry) break
-    }
+    const srcCached = queryClient.getQueriesData<KanbanColumnPages>({ queryKey: columnKey(srcColValue) })
+    const cachedEntry = findCachedEntry(srcCached.map(([, column]) => column), entryId)
 
     try {
       await moveKanbanCard(seedSlug, entryId, body)
@@ -334,85 +270,22 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
         // Same-column reorder: update position in-place so the node stays in the DOM
         // while dnd-kit completes its pointer-release cycle. Removing the node here
         // would freeze all future drags until the page reloads (dnd-kit sensor crash).
-        queryClient.setQueriesData<InfiniteData<ContentListWithMeta>>(
-          { queryKey: ['kanban', seedSlug, axisBranchId, srcColValue] },
-          (old) => {
-            if (!old) return old
-            return {
-              ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                items: page.items.map((item: any) =>
-                  item.id === entryId ? { ...item, position: newPosition } : item,
-                ),
-              })),
-            }
-          },
-        )
+        updateColumn(srcColValue, (column) => withCardPositions(column, new Map([[entryId, position]])))
       } else {
         // Cross-column move: remove from source, insert at top of destination
-        queryClient.setQueriesData<InfiniteData<ContentListWithMeta>>(
-          { queryKey: ['kanban', seedSlug, axisBranchId, srcColValue] },
-          (old) => {
-            if (!old) return old
-            return {
-              ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                total: Math.max(0, page.total - 1),
-                items: page.items.filter((item: any) => item.id !== entryId),
-              })),
-            }
-          },
-        )
-
-        const cachedData = ((cachedEntry as any)?.data as Record<string, unknown> | undefined) ?? {}
-        const updatedEntry = {
-          ...(cachedEntry as object ?? { id: entryId }),
-          position: newPosition,
-          [axisBranch.alias]: newAxisValue,
-          data: {
-            ...cachedData,
-            [axisBranch.alias]: newAxisValue,
-          },
-        }
-        queryClient.setQueriesData<InfiniteData<ContentListWithMeta>>(
-          { queryKey: ['kanban', seedSlug, axisBranchId, destColValue] },
-          (old: any) => {
-            if (!old) return old
-            return {
-              ...old,
-              pages: old.pages.map((page: any, i: number) =>
-                i === 0
-                  ? { ...page, total: page.total + 1, items: [updatedEntry, ...page.items] }
-                  : page,
-              ),
-            }
-          },
-        )
+        const entry = movedEntry(cachedEntry, { entryId, position, axisAlias: axisBranch.alias, axisValue })
+        updateColumn(srcColValue, (column) => withoutCard(column, entryId))
+        updateColumn(destColValue, (column) => withCardFirst(column, entry))
       }
 
       dispatch({ type: 'DRAG_COMMIT', entryId })
 
-      if (newPosition.length > KANBAN_POSITION_REBALANCE_THRESHOLD) {
+      if (position.length > KANBAN_POSITION_REBALANCE_THRESHOLD) {
         // Rebalance is OPTIONAL (Ponytail-gated) — skipped in v1
       }
     } catch (err: unknown) {
       if (isApiError(err) && err.status === 404) {
-        queryClient.setQueriesData<InfiniteData<ContentListWithMeta>>(
-          { queryKey: ['kanban', seedSlug, axisBranchId, srcColValue] },
-          (old) => {
-            if (!old) return old
-            return {
-              ...old,
-              pages: old.pages.map((page) => ({
-                ...page,
-                total: Math.max(0, page.total - 1),
-                items: page.items.filter((item: any) => item.id !== entryId),
-              })),
-            }
-          },
-        )
+        updateColumn(srcColValue, (column) => withoutCard(column, entryId))
         dispatch({ type: 'DRAG_REMOVE', entryId })
         toast.error(i18n.t('kanban.board.entryGone'))
       } else {
