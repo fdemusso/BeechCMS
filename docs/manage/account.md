@@ -31,7 +31,7 @@ Your current address gets a message when the change is requested and another whe
 
 If nothing arrives at the new address, check its spelling and the spam folder. The Dashboard does not say when an address already belongs to another account, and no link is sent to it.
 
-On a site that cannot send email, the section is turned off. Whoever runs the site has to [configure email](/build/configure-email) first.
+On a site without an email service, the section is turned off. Whoever runs the site has to [configure email](/build/configure-email) first.
 
 ## Change your password
 

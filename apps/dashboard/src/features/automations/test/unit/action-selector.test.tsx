@@ -37,7 +37,7 @@ describe("ActionSelector", () => {
 
     expect(screen.getByRole("button", { name: "Send email" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Webhook" })).toBeEnabled()
-    expect(screen.getByText(/this site cannot send email/)).toBeInTheDocument()
+    expect(screen.getByText(/needs the email service/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "How to configure email" })).toBeInTheDocument()
   })
 })

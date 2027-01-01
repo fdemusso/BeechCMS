@@ -1132,9 +1132,8 @@
         }
       },
       "emailOff": {
-        "title": "Ce site ne peut pas envoyer d’e-mails",
-        "desc": "Vous ne recevez aucun message lorsque votre mot de passe ou l’authentification à deux facteurs change, ni lorsque quelqu’un essaie trop de mots de passe incorrects. Un mot de passe oublié ne peut pas être réinitialisé depuis la page de connexion.",
-        "remedy": "La personne qui gère le site peut configurer un fournisseur d’e-mail.",
+        "title": "Les avis de sécurité sont désactivés",
+        "desc": "Sans le service d’e-mail, vous ne recevez aucun message sur votre mot de passe ou vos connexions.",
         "link": "Comment configurer l’e-mail"
       }
     },
@@ -1186,14 +1185,14 @@
         "cancelled": "Demande annulée"
       },
       "off": {
-        "title": "Sur ce site, l’e-mail ne peut pas être changé",
-        "desc": "Ce site ne peut pas envoyer d’e-mails : une nouvelle adresse ne peut donc pas être confirmée."
+        "title": "Service d’e-mail non configuré",
+        "desc": "Pour des raisons de sécurité, le service d’e-mail est nécessaire pour changer l’e-mail."
       },
       "errors": {
         "unchanged": "C’est déjà votre e-mail.",
         "invalidAddress": "Cet e-mail n’est pas valide.",
         "generic": "L’e-mail n’a pas pu être changé. Réessayez.",
-        "notConfigured": "Ce site ne peut pas envoyer d’e-mails : l’e-mail ne peut donc pas être changé.",
+        "notConfigured": "Le service d’e-mail n’est pas configuré : l’e-mail ne peut donc pas être changé.",
         "invalidLink": "Ce lien n’est pas valide, a expiré ou a déjà été utilisé."
       },
       "confirm": {
@@ -1931,7 +1930,7 @@
       "connection": "Erreur de connexion. Vérifiez votre connexion internet.",
       "startOver": "Recommencer"
     },
-    "resetUnavailable": "Mot de passe oublié ? Ce site ne peut pas envoyer d’e-mails : demandez à la personne qui le gère d’en définir un nouveau.",
+    "resetUnavailable": "Mot de passe oublié ? Le service d’e-mail n’est pas configuré : demandez à la personne qui gère le site d’en définir un nouveau.",
     "tooManyAttemptsWait": "Trop de tentatives de connexion. Patientez jusqu’à 15 minutes, puis réessayez."
   },
   "forgotPassword": {
@@ -2070,7 +2069,7 @@
         "webhookPrivateHostBlocked": "Les hôtes privés, loopback et link-local ne sont pas autorisés"
       },
       "removeTrigger": "Retirer le déclencheur",
-      "emailOff": "« Envoyer un e-mail » n’est pas disponible, car ce site ne peut pas envoyer d’e-mails."
+      "emailOff": "« Envoyer un e-mail » nécessite le service d’e-mail, qui n’est pas configuré."
     },
     "triggers": {
       "create": "Entrée créée",

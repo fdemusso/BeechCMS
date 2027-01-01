@@ -55,12 +55,12 @@ describe("LoginForm", () => {
 
   it("explains a missing reset link only once the server said it cannot send email", () => {
     const { rerender } = render(<LoginForm />)
-    expect(screen.queryByText(/This site cannot send email/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The email service is not configured/)).not.toBeInTheDocument()
 
     mocked.features = { passwordReset: false, isPasswordResetOff: true }
     rerender(<LoginForm />)
 
-    expect(screen.getByText(/This site cannot send email/)).toBeInTheDocument()
+    expect(screen.getByText(/The email service is not configured/)).toBeInTheDocument()
   })
 
   it("renderizza titolo, campi e bottone login abilitato", () => {
