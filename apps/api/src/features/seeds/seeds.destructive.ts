@@ -15,9 +15,11 @@ import {
   generateRetypeIncompatibleCount,
   planFtsRebuild,
   BRANCH_ALIAS_RE,
+  blindIndexOwner,
 } from '@beechcms/core'
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import { zodJson } from '../../shared/utils/zod-json'
+import { queuePrivacyRepair } from '../../shared/seeds/queue-privacy-repair'
 import { readSeedState } from '../../shared/seeds/read-seed-state'
 import type { Env, Variables } from '../../types'
 import {
@@ -31,9 +33,18 @@ import {
   externalReferencers,
   automationReferencesAlias,
   definedColumns,
+  type AppContext,
 } from './seeds.helpers'
 import { SEED_MEDIA_PURGE_JOB } from './seed-media-purge'
 import { confirmBodySchema, renameBranchBodySchema, retypeBranchBodySchema } from './seeds.schema'
+
+/**
+ * A field saved by an earlier version may share its column with the blind index of an encrypted one. Once it is
+ * gone that column is empty again, and only the privacy repair can fill it.
+ */
+async function refillSharedBlindIndex(context: AppContext, definition: Seed, freedAlias: string): Promise<void> {
+  if (blindIndexOwner(definition, freedAlias)) await queuePrivacyRepair(context, definition.slug)
+}
 
 /**
  * Registered as one method chain so the route types reach `AppType` (see `../../routes.ts`).
@@ -163,9 +174,10 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
 
     const state = await readSeedState(context.get('schemaMutator'), existing.definition)
     // The drop takes the full-text table with it when the column is indexed: rebuild it over the fields that stay.
-    const stmts = [...generateDropColumn(existing.definition, branch.alias, state), ...planFtsRebuild(updatedDef)]
+    const stmts = [...generateDropColumn(existing.definition, branch.alias, state), ...planFtsRebuild(updatedDef, state)]
     const error = await applyDestructiveSeedDef(context, slug, updatedDef, stmts, { op: 'drop-branch', branchId, alias: branch.alias })
     if (error) return error
+    await refillSharedBlindIndex(context, existing.definition, branch.alias)
 
     return context.json({ success: true }, 200)
   })
@@ -207,7 +219,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (confirmErr) return confirmErr
 
     const state = await readSeedState(mutator, definition)
-    const stmts = [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition)]
+    const stmts = [...generateDropOrphanColumn(definition, column, state), ...planFtsRebuild(definition, state)]
     const error = await applyDestructiveSeedDef(context, slug, definition, stmts, { op: 'drop-orphan', alias: column })
     if (error) return error
 
@@ -243,7 +255,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (!branch) {
       return publicProblem(context, { type: 'branch-not-found', title: 'Branch not found', status: 404, detail: `No branch with id '${branchId}' in seed '${slug}'.` })
     }
-    if (existing.definition.branches.some((b: Branch) => b.id !== branchId && b.alias === newAlias)) {
+    if (existing.definition.branches.some((b: Branch) => b.id !== branchId && b.alias.toLowerCase() === newAlias.toLowerCase())) {
       return publicProblem(context, { type: 'duplicate-alias', title: 'Conflict', status: 409, detail: `Seed '${slug}' already has a branch with alias '${newAlias}'.` })
     }
 
@@ -260,10 +272,11 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
 
     const state = await readSeedState(context.get('schemaMutator'), existing.definition)
     const renameStmts = planRenameBranch(existing.definition, branch.alias, newAlias, state)
-    const ftsStmts = planFtsRebuild(renamedDef)
+    const ftsStmts = planFtsRebuild(renamedDef, state)
   
     const error = await applyDestructiveSeedDef(context, slug, renamedDef, [...renameStmts, ...ftsStmts], { op: 'rename-branch', branchId, from: branch.alias, to: newAlias })
     if (error) return error
+    await refillSharedBlindIndex(context, existing.definition, branch.alias)
 
     let affectedAutomations: string[] = []
     try {
@@ -372,7 +385,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     }
 
     const retypeStmts = generateRetypeColumn(existing.definition, retypedBranch, state)
-    const ftsStmts = planFtsRebuild(retypedDef)
+    const ftsStmts = planFtsRebuild(retypedDef, state)
 
     const error = await applyDestructiveSeedDef(context, slug, retypedDef, [...retypeStmts, ...ftsStmts], { op: 'retype-branch', branchId, from: branch.type, to: newType })
     if (error) return error

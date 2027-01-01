@@ -5,23 +5,25 @@
 
 import { DatabaseSync } from 'node:sqlite'
 import type { Seed } from '../../types.js'
-import { seedTableNames, type SeedPhysicalState } from '../physical-state.js'
+import { seedTables, sortSeedTables, type SeedPhysicalState } from '../physical-state.js'
 import { planCreateSeed } from '../seed-ddl.js'
 
 export function readSqliteState(db: DatabaseSync, seed: Seed): SeedPhysicalState {
-  const tables = new Map<string, Set<string>>()
+  const columnsOf = new Map<string, Set<string>>()
+  for (const { name } of seedTables(seed)) {
+    const columns = db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]
+    if (columns.length > 0) columnsOf.set(name, new Set(columns.map(column => column.name)))
+  }
+  const sorted = sortSeedTables(seed, columnsOf)
   const indexes: SeedPhysicalState['indexes'][number][] = []
-  for (const table of seedTableNames(seed)) {
-    const columns = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]
-    if (columns.length === 0) continue
-    tables.set(table, new Set(columns.map(column => column.name)))
+  for (const table of sorted.tables.keys()) {
     const list = db.prepare(`PRAGMA index_list(${table})`).all() as { name: string; origin: string }[]
     for (const { name } of list.filter(index => index.origin === 'c')) {
       const info = db.prepare(`PRAGMA index_info("${name}")`).all() as { name: string }[]
       indexes.push({ name, table, columns: info.map(column => column.name) })
     }
   }
-  return { tables, indexes }
+  return { ...sorted, indexes }
 }
 
 /** The state of a database that holds exactly what {@link planCreateSeed} makes of `seed`. */

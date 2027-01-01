@@ -17,14 +17,13 @@ import {
   generateJunctionDraftTable,
   generateEnableSoftDelete,
   generateDropUniqueIndex,
-  generateDropCiphertextIndexes,
   isMultiRelation,
   isUniqueBranch,
   indexableSearchBranches,
   generateDropFts,
   generateDropIndexesOn,
   fieldColumns,
-  generateFreeIndexNames,
+  generateStaleIndexDrops,
   generateRenameColumn,
   hasBlindIndex,
   junctionTableName,
@@ -171,7 +170,7 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
       existingDraftColumns.add(target)
     }
   }
-  statements.push(...generateFreeIndexNames(seed, state))
+  statements.push(...generateStaleIndexDrops(seed, state))
 
   // A draft table mirrors the fields: created when drafts are turned on, extended like the content table.
   if (seed.allowDrafts) {
@@ -186,10 +185,9 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
 
   for (const branch of seed.branches) {
     if (isMultiRelation(branch)) {
-      const parentIndex = `idx_${junctionTableName(seed.slug, branch.alias)}_parent`
       const table = junctionTableName(seed.slug, branch.alias)
-      // A junction table without its own index is new, or lost its names to a rename.
-      if (!state.indexes.some(index => index.table === table && index.name === parentIndex)) {
+      // A junction table without its own indexes is new, or lost its names to a rename.
+      if (!state.indexes.some(index => index.table === table && index.name.startsWith(`idx_${table}:`))) {
         statements.push(...freeJunctionTriggerNames(seed, branch.alias))
       }
       // junction table is CREATE IF NOT EXISTS — safe to re-emit
@@ -224,7 +222,6 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
       statements.push(generateDropUniqueIndex(seed, branch.alias))
     }
   }
-  statements.push(...generateDropCiphertextIndexes(seed))
   // CREATE INDEX IF NOT EXISTS — idempotent, safe to re-run
   statements.push(...generateIndexes(seed))
   // CREATE TRIGGER IF NOT EXISTS — also installs them on a seed created before the media reference index or
@@ -243,13 +240,15 @@ export function planExtendSeed(seed: Seed, state: SeedPhysicalState, previous?: 
  * A seed with no searchable branch gets only the drops, so no earlier index survives.
  * The returned statements are destructive and must run through ISchemaMutator.execDestructive, never execDdl.
  *
+ * `state` is what the database held for the seed when the change was planned.
+ *
  * Order: drop triggers → drop fts table → recreate table → recreate triggers →
  * backfill existing rows.
  */
-export function planFtsRebuild(seed: Seed): string[] {
+export function planFtsRebuild(seed: Seed, state: SeedPhysicalState): string[] {
   const branches = indexableSearchBranches(seed)
   const ftsTableDdl = generateFtsTable(seed)
-  if (!ftsTableDdl) return generateDropFts(seed)
+  if (!ftsTableDdl) return generateDropFts(seed, state)
 
   const slug = seed.slug
   const ftsTable = `fts_${slug}`
@@ -262,7 +261,7 @@ export function planFtsRebuild(seed: Seed): string[] {
   const selectList = ['id', ...cols].join(', ')
 
   return [
-    ...generateDropFts(seed),
+    ...generateDropFts(seed, state),
     ftsTableDdl,
     ...triggers,
     `INSERT INTO ${ftsTable}(${ftsColList}) SELECT ${selectList} FROM ${contentTable};`,

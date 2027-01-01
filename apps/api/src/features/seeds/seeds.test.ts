@@ -46,6 +46,11 @@ function makeRepo(overrides: Partial<ISeedRepository> = {}): ISeedRepository {
   }
 }
 
+/** `getColumns` of a database that holds the content table of a seed, with these columns, and no other table. */
+function contentColumns(columns: string[]) {
+  return vi.fn(async (table: string) => (table === 'content_articles' ? new Set(['id', 'slug', ...columns]) : null))
+}
+
 function makeMutator(overrides: Partial<ISchemaMutator> = {}): ISchemaMutator {
   return {
     getColumns: vi.fn().mockResolvedValue(null),
@@ -274,8 +279,8 @@ describe('POST / (create)', () => {
       get: vi.fn().mockResolvedValue(deletedRecord),
       listActive: vi.fn().mockResolvedValue([]),
     })
-    const existingCols = new Set(['id', 'title'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/', {
@@ -371,8 +376,8 @@ describe('PUT /:slug (edit)', () => {
 
   it('add branch emits ADD COLUMN, no DROP', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const existingCols = new Set(['id', 'title', 'body'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title', 'body']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const withNew: Seed = {
@@ -396,8 +401,8 @@ describe('PUT /:slug (edit)', () => {
 
   it('removing a branch: no DROP emitted, column retained', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const existingCols = new Set(['id', 'title', 'body'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title', 'body']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const withRemoved: Seed = {
@@ -419,8 +424,8 @@ describe('PUT /:slug (edit)', () => {
 describe('POST /:slug/branches (add branch)', () => {
   it('assigns id and emits ADD COLUMN', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const existingCols = new Set(['id', 'title', 'body'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title', 'body']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/branches', {
@@ -438,8 +443,8 @@ describe('POST /:slug/branches (add branch)', () => {
 
   it('column already present: no ADD COLUMN emitted', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const existingCols = new Set(['id', 'title', 'body', 'excerpt', 'deleted_at'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title', 'body', 'excerpt', 'deleted_at']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/branches', {
@@ -496,8 +501,8 @@ describe('GET /:slug/orphans', () => {
   it('returns orphan columns not in the definition', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
     // DB has 'id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body', 'legacy'
-    const dbCols = new Set(['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body', 'legacy'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(dbCols) })
+    const dbCols = ['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body', 'legacy']
+    const mutator = makeMutator({ getColumns: contentColumns(dbCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/orphans', { method: 'GET' })
@@ -509,8 +514,8 @@ describe('GET /:slug/orphans', () => {
 
   it('returns empty when DB has no orphans', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const dbCols = new Set(['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(dbCols) })
+    const dbCols = ['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body']
+    const mutator = makeMutator({ getColumns: contentColumns(dbCols) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/orphans', { method: 'GET' })
@@ -588,7 +593,7 @@ describe('DELETE /:slug/branches/:branchId', () => {
   it('drops branch: DDL and definition submitted atomically', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
     // The DDL follows the physical table, so it has to hold the column being changed.
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const res = await app.request('/articles/branches/br_02', {
@@ -639,7 +644,7 @@ describe('DELETE /:slug/orphans/:column', () => {
       body: JSON.stringify({ confirm }),
     })
   const withLegacy = () => makeMutator({
-    getColumns: vi.fn().mockResolvedValue(new Set(['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body', 'legacy'])),
+    getColumns: contentColumns(['id', 'slug', 'status', 'created_at', 'updated_at', 'title', 'body', 'legacy']),
   })
 
   it('drops the orphan column, definition unchanged', async () => {
@@ -689,7 +694,7 @@ describe('PATCH /:slug/branches/:branchId/rename', () => {
   it('renames alias: execDestructive called with RENAME, definition updated, automation warnings returned', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
     // The DDL follows the physical table, so it has to hold the column being changed.
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const automationRepository = { list: vi.fn().mockResolvedValue([{ id: 'auto_1', conditions: 'title' }]) }
     const { app } = buildApp({ authenticated: true, repo, mutator, automationRepository })
 
@@ -1016,8 +1021,8 @@ describe('Additional validation and 404 paths', () => {
 
   it('PUT /:slug assigns an id to a newly added branch without one', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord) })
-    const existingCols = new Set(['id', 'title', 'body'])
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(existingCols) })
+    const existingCols = ['id', 'title', 'body']
+    const mutator = makeMutator({ getColumns: contentColumns(existingCols) })
     const { app, repo: usedRepo } = buildApp({ authenticated: true, repo, mutator })
 
     const withNewUnidentified: Seed = {
@@ -1321,7 +1326,7 @@ describe('POST /:slug/mcp-plan', () => {
 
   it('classifies "additive" when only new branches are added', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord), listActive: vi.fn().mockResolvedValue([baseSeed]) })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate: Seed = { ...baseSeed, branches: [...baseSeed.branches, { id: 'br_03', alias: 'price', label: 'Price', type: 'number' } as Branch] }
@@ -1344,7 +1349,7 @@ describe('POST /:slug/mcp-plan', () => {
       ],
     }
     const repo = makeRepo({ get: vi.fn().mockResolvedValue({ ...baseRecord, definition: stored }), listActive: vi.fn().mockResolvedValue([stored]) })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body', 'links'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body', 'links']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate = {
@@ -1369,7 +1374,7 @@ describe('POST /:slug/mcp-plan', () => {
 
   it('classifies "additive" when new branches omit id (auto-assigned sequentially)', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord), listActive: vi.fn().mockResolvedValue([baseSeed]) })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate: Seed = {
@@ -1392,7 +1397,7 @@ describe('POST /:slug/mcp-plan', () => {
 
   it('classifies "destructive" when a branch would be dropped', async () => {
     const repo = makeRepo({ get: vi.fn().mockResolvedValue(baseRecord), listActive: vi.fn().mockResolvedValue([baseSeed]) })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate: Seed = { ...baseSeed, branches: [baseSeed.branches[0]] }
@@ -1503,7 +1508,7 @@ describe('POST /:slug/mcp-apply', () => {
       getRegistryVersion: vi.fn().mockResolvedValue(3),
       applyAtomic: vi.fn().mockResolvedValue({ applied: true, version: 4 }),
     })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate: Seed = { ...baseSeed, branches: [...baseSeed.branches, { id: 'br_03', alias: 'price', label: 'Price', type: 'number' } as Branch] }
@@ -1523,7 +1528,7 @@ describe('POST /:slug/mcp-apply', () => {
       getRegistryVersion: vi.fn().mockResolvedValue(3),
       applyAtomic: vi.fn().mockResolvedValue({ applied: true, version: 4 }),
     })
-    const mutator = makeMutator({ getColumns: vi.fn().mockResolvedValue(new Set(['id', 'title', 'body'])) })
+    const mutator = makeMutator({ getColumns: contentColumns(['id', 'title', 'body']) })
     const { app } = buildApp({ authenticated: true, repo, mutator })
 
     const candidate: Seed = {

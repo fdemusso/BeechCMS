@@ -2,9 +2,10 @@
 // Copyright (c) 2024–2026 Flavio De Musso
 
 import { describe, it, expect } from 'vitest'
+import { DatabaseSync } from 'node:sqlite'
 import { validateSeedDefinitions, isSeedSetValid } from './seed-validation.js'
 import { planCreateSeed } from '../ddl/seed-ddl.js'
-import type { Seed } from '../types.js'
+import type { Branch, Seed } from '../types.js'
 
 function makeSeed(overrides: Partial<Seed> & { slug: string }): Seed {
   return {
@@ -669,9 +670,9 @@ describe('validateSeedDefinitions', () => {
     expect(warnings.some(i => i.messages.some(m => m.includes('duplicate slug')))).toBe(true)
   })
 
-  // ── Warning 8: duplicate branch alias ───────────────────────────────────────
+  // ── Fatal 8: duplicate branch alias ───────────────────────────────────────
 
-  it('warning: duplicate branch alias within seed', () => {
+  it('fatal: duplicate branch alias within seed', () => {
     const seeds = [
       makeSeed({
         slug: 'posts',
@@ -682,8 +683,8 @@ describe('validateSeedDefinitions', () => {
       }),
     ]
     const issues = validateSeedDefinitions(seeds)
-    const warnings = issues.filter(i => !i.fatal && i.slug === 'posts')
-    expect(warnings.some(i => i.messages.some(m => m.includes('duplicate branch alias')))).toBe(true)
+    const fatal = issues.filter(i => i.fatal && i.slug === 'posts')
+    expect(fatal.some(i => i.messages.some(m => m.includes('duplicate branch alias')))).toBe(true)
   })
 
   // ── Warning 9: displayNameAlias not in branches ──────────────────────────────
@@ -1128,5 +1129,71 @@ describe('values the DDL writes as they are', () => {
     const issues = validateSeedDefinitions(seeds)
 
     expect(issues.filter(i => i.fatal)).toEqual([])
+  })
+})
+
+describe('validateSeedDefinitions — names the DDL cannot use', () => {
+  const searchable = (alias: string): Branch => ({ id: 'br_02', alias, label: alias, type: 'text' })
+  const unsearched = (alias: string): Branch => ({ ...searchable(alias), policies: { search: false } })
+  const number = (alias: string): Branch => ({ id: 'br_02', alias, label: alias, type: 'number' })
+  const multiRelation = (alias: string): Branch => ({ id: 'br_02', alias, label: alias, type: 'relation', targetSeed: 'posts', multiple: true })
+  const email: Branch = { id: 'br_03', alias: 'email', label: 'Email', type: 'text', policies: { classification: 'confidential' } }
+
+  const withBranches = (branches: Branch[], allowDrafts = false) =>
+    makeSeed({ slug: 'posts', allowDrafts, branches: [{ id: 'br_01', alias: 'title', label: 'Title', type: 'text' }, ...branches] })
+
+  const createTable = (seed: Seed) => {
+    const db = new DatabaseSync(':memory:')
+    for (const statement of planCreateSeed(seed)) db.exec(statement)
+  }
+
+  it.each<[string, Seed]>([
+    ...['iD', 'sLUG', 'sTATUS', 'created_At', 'updated_At', 'deleted_At', 'tItle'].map((alias): [string, Seed] => [alias, withBranches([number(alias)])]),
+    ...['rank', 'rowid', 'entry_id', 'fts_posts', 'rAnk'].map((alias): [string, Seed] => [`searchable ${alias}`, withBranches([searchable(alias)])]),
+    ...['entry_id', 'live_snapshot_at', 'live_Snapshot_at'].map((alias): [string, Seed] => [`${alias} with drafts`, withBranches([number(alias)], true)]),
+    ['email_bidx next to an encrypted email', withBranches([email, unsearched('email_bidx')])],
+    ['email_BIDX next to an encrypted email', withBranches([email, unsearched('email_BIDX')])],
+  ])('refuses %s, which SQLite refuses too', (_case, seed) => {
+    const valid = isSeedSetValid([seed])
+
+    expect(valid).toBe(false)
+    expect(() => createTable(seed)).toThrow()
+  })
+
+  it.each<[string, Seed]>([
+    ['rowid on a number, which would hide the number of the row', withBranches([number('rowid')])],
+    ['a relation named like a blind index', withBranches([email, multiRelation('email_bidx')])],
+  ])('refuses %s', (_case, seed) => {
+    const valid = isSeedSetValid([seed])
+
+    expect(valid).toBe(false)
+  })
+
+  it.each<[string, Seed]>([
+    ['rank on a number', withBranches([number('rank')], true)],
+    ['rank on a text without search', withBranches([unsearched('rank')])],
+    ['entry_id without drafts or search', withBranches([number('entry_id')])],
+    ['live_snapshot_at without drafts', withBranches([searchable('live_snapshot_at')])],
+    ['email_bidx next to a plain email', withBranches([{ ...email, policies: {} }, searchable('email_bidx')])],
+    ['slug_active', withBranches([searchable('slug_active')], true)],
+  ])('accepts %s, which SQLite accepts too', (_case, seed) => {
+    const valid = isSeedSetValid([seed])
+
+    expect(valid).toBe(true)
+    expect(() => createTable(seed)).not.toThrow()
+  })
+
+  it('reports an alias that is not a string without throwing', () => {
+    const issues = validateSeedDefinitions([withBranches([{ id: 'br_02', label: 'x', type: 'text' } as unknown as Branch])])
+
+    expect(issues.some(i => i.fatal && i.slug === 'posts')).toBe(true)
+  })
+
+  it('reports a table name two types need on both of them', () => {
+    const seeds = [makeSeed({ slug: 'p', allowDrafts: true }), makeSeed({ slug: 'p_drafts' })]
+
+    const issues = validateSeedDefinitions(seeds)
+
+    expect(issues.filter(i => i.fatal).map(i => i.slug).sort()).toEqual(['p', 'p_drafts'])
   })
 })

@@ -18,6 +18,7 @@ import {
 import { publicProblem, internalErrorDetail } from '../../public/errors/problem-details'
 import type { Env, Variables } from '../../types'
 import { findUniqueViolations, uniqueViolationMessage, uniqueViolationProblem } from '../../shared/seeds/unique-check'
+import { duplicateSlugsMessage, duplicateSlugsProblem, findDuplicateSlugs, findNameCollisions } from '../../shared/seeds/name-check'
 import { readSeedState } from '../../shared/seeds/read-seed-state'
 import { queuePrivacyRepair } from '../../shared/seeds/queue-privacy-repair'
 import { SLUG_RE, parseJsonObject, rejectMalformedBranches, actorFromContext, relationChangeReasons } from './seeds.helpers'
@@ -151,8 +152,12 @@ mcpApp.post('/:slug/mcp-plan', async (context) => {
   const downgrades = previousDef ? privacyDowngradeMessages(previousDef, candidate) : []
   if (downgrades.length > 0) issues.push({ fatal: true, messages: downgrades })
 
-  // Data the DDL cannot be built over is reported here, so the plan never promises an apply that fails.
+  // Names and data the DDL cannot be built over are reported here, so the plan never promises an apply that fails.
   if (!issues.some(i => i.fatal)) {
+    const collisions = await findNameCollisions(repo, candidate, state)
+    if (collisions.length > 0) issues.push({ fatal: true, messages: collisions })
+    const duplicateSlugs = await findDuplicateSlugs(schemaMutator, candidate, state)
+    if (duplicateSlugs.length > 0) issues.push({ fatal: true, messages: [duplicateSlugsMessage(duplicateSlugs)] })
     const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, storedDef)
     if (violations.length > 0) issues.push({ fatal: true, messages: violations.map(uniqueViolationMessage) })
   }
@@ -276,6 +281,12 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
   // 3 — plan the DDL against the PHYSICAL schema
   const state = await readSeedState(schemaMutator, candidate)
   const existingCols = state.tables.get(`content_${slug}`) ?? null
+  const collisions = await findNameCollisions(repo, candidate, state)
+  if (collisions.length > 0) {
+    return publicProblem(context, { type: 'validation-failed', title: 'Validation failed', status: 422, detail: collisions.join('; ') })
+  }
+  const duplicateSlugs = await findDuplicateSlugs(schemaMutator, candidate, state)
+  if (duplicateSlugs.length > 0) return publicProblem(context, duplicateSlugsProblem(duplicateSlugs))
   const violations = await findUniqueViolations(schemaMutator, candidate, existingCols, storedDef)
   if (violations.length > 0) return publicProblem(context, uniqueViolationProblem(violations))
   const previousDef = existingCols ? stored?.definition : undefined
@@ -330,7 +341,7 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
   let warning: string | undefined
   if (ftsRebuildNeeded) {
     try {
-      const ftsStmts = planFtsRebuild(candidate)
+      const ftsStmts = planFtsRebuild(candidate, state)
       if (ftsStmts.length > 0) await schemaMutator.execDestructive(ftsStmts)
     } catch (err) {
       warning = `Schema applied, but the FTS5 rebuild failed: ${internalErrorDetail(context.env, err)}. Call POST /api/seeds/${slug}/fts/rebuild to restore full-text search.`

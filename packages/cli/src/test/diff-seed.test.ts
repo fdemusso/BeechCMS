@@ -84,7 +84,8 @@ describe('diffSeed', () => {
         { cid: 1, name: 'author_id', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 },
       ],
       'PRAGMA foreign_key_list(content_posts)': [],
-      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts_author_id', unique: 0 }],
+      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts:author_id', unique: 0 }],
+      'PRAGMA index_info("idx_posts:author_id")': [{ seqno: 0, cid: 1, name: 'author_id' }],
     })
 
     const diff = await diffSeed(seed, executor)
@@ -108,7 +109,8 @@ describe('diffSeed', () => {
       'PRAGMA foreign_key_list(content_posts)': [
         { id: 0, seq: 0, table: 'content_team', from: 'author_id', to: 'id', on_update: 'no action', on_delete: 'cascade' },
       ],
-      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts_author_id', unique: 0 }],
+      'PRAGMA index_list(content_posts)': [{ seq: 0, name: 'idx_posts:author_id', unique: 0 }],
+      'PRAGMA index_info("idx_posts:author_id")': [{ seqno: 0, cid: 1, name: 'author_id' }],
     })
 
     const diff = await diffSeed(seed, executor)
@@ -122,7 +124,7 @@ describe('diffSeed', () => {
     })
   })
 
-  it('flags a relation column whose idx_{slug}_{alias} index is absent as index_missing', async () => {
+  it('flags a relation column that no index covers as index_missing', async () => {
     const seed: Seed = {
       slug: 'posts',
       label: 'Post',

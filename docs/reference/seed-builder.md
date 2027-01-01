@@ -83,7 +83,8 @@ Response `200`: `{ "slug": "books" }`.
 | `422` | `alias-rename-not-supported` | Use [rename](#rename-a-field) |
 | `422` | `branch-type-change-not-supported` | Use [retype](#change-a-field-type) |
 | `422` | `relation-change-not-supported` | `multiple`, `targetSeed` or `onDelete` of a relation changed. It needs a data migration |
-| `422` | `validation-failed` | Invalid definition, or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
+| `422` | `validation-failed` | Invalid definition, a [name that collides](/build/schema-modeling#names-that-collide), or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
+| `422` | `unique-violates-existing-data` | Active entries share a value of a `unique` Branch, or a slug. The message names the slugs |
 
 When a Branch becomes `confidential` or `restricted`, or an encrypted Branch becomes filterable, this route and `mcp-apply` queue a [repair](#repair-stored-values) of the entries already stored.
 
@@ -270,7 +271,8 @@ Additive changes only. Body: `candidate`, `expectedVersion` and optionally `plan
 | `400` | `invalid-json` | Bad body or non-integer `expectedVersion` |
 | `409` | `conflict` | The schema changed since the plan |
 | `422` | `destructive-change-not-supported` | Use the destructive routes |
-| `422` | `validation-failed` | Invalid definition, or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
+| `422` | `validation-failed` | Invalid definition, a [name that collides](/build/schema-modeling#names-that-collide), or a [classification change](/build/field-policies#change-the-classification-of-a-branch) that would leave stored values unreadable |
+| `422` | `unique-violates-existing-data` | Active entries share a value of a `unique` Branch, or a slug. The message names the slugs |
 
 ## Form layout
 

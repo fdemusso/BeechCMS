@@ -28,12 +28,12 @@ const fullSeed: Seed = {
 
 describe('generateDropTable', () => {
   it('drops the main content table', () => {
-    const stmts = generateDropTable(fullSeed)
+    const stmts = generateDropTable(fullSeed, createdState(fullSeed))
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS content_posts;')).toBe(true)
   })
 
   it('drops the FTS table and its triggers', () => {
-    const stmts = generateDropTable(fullSeed)
+    const stmts = generateDropTable(fullSeed, createdState(fullSeed))
     expect(stmts.some(s => s.includes('DROP TABLE IF EXISTS fts_posts'))).toBe(true)
     expect(stmts.some(s => s.includes('DROP TRIGGER IF EXISTS fts_posts_insert'))).toBe(true)
     expect(stmts.some(s => s.includes('DROP TRIGGER IF EXISTS fts_posts_update'))).toBe(true)
@@ -41,18 +41,18 @@ describe('generateDropTable', () => {
   })
 
   it('drops the drafts table when allowDrafts=true', () => {
-    const stmts = generateDropTable(fullSeed)
+    const stmts = generateDropTable(fullSeed, createdState(fullSeed))
     expect(stmts.some(s => s.includes('DROP TABLE IF EXISTS content_posts_drafts'))).toBe(true)
   })
 
   it('drops the junction table (+ drafts) for multi-relation branches', () => {
-    const stmts = generateDropTable(fullSeed)
+    const stmts = generateDropTable(fullSeed, createdState(fullSeed))
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS rel_posts_tags;')).toBe(true)
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS rel_posts_tags_drafts;')).toBe(true)
   })
 
   it('drops junction before main (children first)', () => {
-    const stmts = generateDropTable(fullSeed)
+    const stmts = generateDropTable(fullSeed, createdState(fullSeed))
     const junctionIdx = stmts.findIndex(s => s === 'DROP TABLE IF EXISTS rel_posts_tags;')
     const mainIdx = stmts.findIndex(s => s === 'DROP TABLE IF EXISTS content_posts;')
     expect(junctionIdx).toBeLessThan(mainIdx)
@@ -63,7 +63,8 @@ describe('generateDropTable', () => {
       slug: 'logs', label: 'Logs', displayNameAlias: 'code',
       branches: [{ id: 'br_01', alias: 'code', label: 'Code', type: 'text', policies: { search: false } }],
     }
-    const stmts = generateDropTable(minimal)
+    const before: Seed = { ...minimal, allowDrafts: true, branches: [{ ...minimal.branches[0]!, policies: { search: true } }] }
+    const stmts = generateDropTable(minimal, createdState(before))
     expect(stmts).toContain('DROP TABLE IF EXISTS fts_logs;')
     expect(stmts).toContain('DROP TABLE IF EXISTS content_logs_drafts;')
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS content_logs;')).toBe(true)
@@ -160,7 +161,7 @@ describe('generateRetypeIncompatibleCount', () => {
 
 describe('planFtsRebuild', () => {
   it('drops triggers + fts table, recreates them, and backfills', () => {
-    const stmts = planFtsRebuild(fullSeed)
+    const stmts = planFtsRebuild(fullSeed, createdState(fullSeed))
     expect(stmts.some(s => s.includes('DROP TRIGGER IF EXISTS fts_posts_insert'))).toBe(true)
     expect(stmts.some(s => s === 'DROP TABLE IF EXISTS fts_posts;')).toBe(true)
     expect(stmts.some(s => s.includes('CREATE VIRTUAL TABLE IF NOT EXISTS fts_posts'))).toBe(true)
@@ -169,14 +170,14 @@ describe('planFtsRebuild', () => {
   })
 
   it('drop precedes recreate', () => {
-    const stmts = planFtsRebuild(fullSeed)
+    const stmts = planFtsRebuild(fullSeed, createdState(fullSeed))
     const dropIdx = stmts.findIndex(s => s === 'DROP TABLE IF EXISTS fts_posts;')
     const createIdx = stmts.findIndex(s => s.includes('CREATE VIRTUAL TABLE'))
     expect(dropIdx).toBeLessThan(createIdx)
   })
 
   it('backfill SELECTs id + the searchable columns', () => {
-    const stmts = planFtsRebuild(fullSeed)
+    const stmts = planFtsRebuild(fullSeed, createdState(fullSeed))
     const backfill = stmts.find(s => s.startsWith('INSERT INTO fts_posts'))
     expect(backfill).toContain('SELECT id, title, body FROM content_posts')
   })
@@ -186,7 +187,8 @@ describe('planFtsRebuild', () => {
       slug: 'logs', label: 'Logs', displayNameAlias: 'code',
       branches: [{ id: 'br_01', alias: 'code', label: 'Code', type: 'text', policies: { search: false } }],
     }
-    expect(planFtsRebuild(minimal)).toEqual([
+    const before: Seed = { ...minimal, branches: [{ ...minimal.branches[0]!, policies: { search: true } }] }
+    expect(planFtsRebuild(minimal, createdState(before))).toEqual([
       'DROP TRIGGER IF EXISTS fts_logs_insert;',
       'DROP TRIGGER IF EXISTS fts_logs_update;',
       'DROP TRIGGER IF EXISTS fts_logs_delete;',
@@ -211,7 +213,7 @@ describe('repeater branches (Sprint 10 — Sprint 06 interaction)', () => {
   }
 
   it('planFtsRebuild produces no FTS statements for the repeater branch', () => {
-    const stmts = planFtsRebuild(repeaterSeed)
+    const stmts = planFtsRebuild(repeaterSeed, createdState(repeaterSeed))
     for (const s of stmts) {
       expect(s).not.toContain('items')
     }

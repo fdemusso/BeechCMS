@@ -41,7 +41,7 @@ describe('generateDropColumn — executed against SQLite', () => {
   it('drops a searchable column once FTS is rebuilt on the remaining branches', () => {
     const db = bootDb()
     const updated: Seed = { ...seed, branches: seed.branches.filter(b => b.alias !== 'title') }
-    for (const stmt of [...generateDropColumn(seed, 'title', readSqliteState(db, seed)), ...planFtsRebuild(updated)]) db.exec(stmt)
+    for (const stmt of [...generateDropColumn(seed, 'title', readSqliteState(db, seed)), ...planFtsRebuild(updated, readSqliteState(db, seed))]) db.exec(stmt)
     expect(columnsOf(db, 'content_articles')).not.toContain('title')
     db.exec(`INSERT INTO content_articles (id, slug, status, price) VALUES ('a', 'a', 'draft', 1)`)
   })
@@ -62,7 +62,7 @@ describe('generateRetypeColumn — executed against SQLite', () => {
     const row = db.prepare(`SELECT price FROM content_articles WHERE id = 'a'`).get() as { price: string }
     expect(row.price).toBe('12.5')
     const indexes = db.prepare(`PRAGMA index_list(content_articles)`).all() as { name: string }[]
-    expect(indexes.map(i => i.name)).toContain('idx_articles_price')
+    expect(indexes.map(i => i.name)).toContain('idx_articles:price')
   })
 
   it('retypes a searchable column and rebuilds FTS afterwards', () => {
@@ -70,7 +70,7 @@ describe('generateRetypeColumn — executed against SQLite', () => {
     db.exec(`INSERT INTO content_articles (id, slug, status, title) VALUES ('a', 'a', 'draft', 'hello')`)
     const target = { id: 'br_01', alias: 'title', label: 'Title', type: 'richtext' as const }
     const retyped: Seed = { ...seed, branches: seed.branches.map(b => (b.id === 'br_01' ? { ...b, type: 'richtext' as const } : b)) }
-    for (const stmt of [...generateRetypeColumn(seed, target, readSqliteState(db, seed)), ...planFtsRebuild(retyped)]) db.exec(stmt)
+    for (const stmt of [...generateRetypeColumn(seed, target, readSqliteState(db, seed)), ...planFtsRebuild(retyped, readSqliteState(db, seed))]) db.exec(stmt)
     const hit = db.prepare(`SELECT entry_id FROM fts_articles WHERE fts_articles MATCH 'hello'`).get() as { entry_id: string }
     expect(hit.entry_id).toBe('a')
   })
@@ -104,9 +104,9 @@ describe('indexes of an encrypted branch — executed against SQLite', () => {
 
     const indexes = indexesOf(db)
 
-    expect(indexes).toContain('idx_customers_tax_code_bidx')
-    expect(indexes).not.toContain('idx_customers_tax_code')
-    expect(indexes).toContain('idx_customers_name')
+    expect(indexes).toContain('idx_customers:tax_code_bidx')
+    expect(indexes).not.toContain('idx_customers:tax_code')
+    expect(indexes).toContain('idx_customers:name')
   })
 
   it('removes the index an earlier version left on the ciphertext when the seed is next saved', () => {
@@ -116,7 +116,7 @@ describe('indexes of an encrypted branch — executed against SQLite', () => {
     for (const stmt of statements) db.exec(stmt)
 
     expect(indexesOf(db)).not.toContain('idx_customers_tax_code')
-    expect(indexesOf(db)).toContain('idx_customers_tax_code_bidx')
+    expect(indexesOf(db)).toContain('idx_customers:tax_code_bidx')
   })
 
   it('drops an encrypted column that still carries the index of an earlier version', () => {

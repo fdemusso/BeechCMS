@@ -351,7 +351,7 @@ const setupApp = new Hono<AppEnv>()
             await schemaMutator.execDdl(plan.statements)
           }
           if (plan.ftsRebuildNeeded) {
-            await schemaMutator.execDestructive(planFtsRebuild(seed))
+            await schemaMutator.execDestructive(planFtsRebuild(seed, state))
           }
           await seedRepo.upsert(seed.slug, seed, 'runtime')
           if (columns && needsPrivacyRepair(stored, seed, columns)) await queuePrivacyRepair(context, seed.slug)

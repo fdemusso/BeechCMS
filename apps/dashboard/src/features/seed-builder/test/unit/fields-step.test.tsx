@@ -31,6 +31,7 @@ function Harness({ initial, canUseTemplates }: { initial: Branch[]; canUseTempla
         branches={branches}
         onChange={update}
         activeSeedsForRelation={[]}
+        aliasContext={{ slug: "posts" }}
         tableEmpty
         canUseTemplates={canUseTemplates}
         onApplyTemplate={(template) => update(template.branches)}

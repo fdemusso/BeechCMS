@@ -24,4 +24,4 @@ One finding. Ids and aliases only: a report never carries a value.
 
 ### table
 
-> **table**: `"live"` \| `"drafts"`
+> **table**: `"drafts"` \| `"live"`

@@ -6,10 +6,14 @@
 
 # Function: generateDropTable()
 
-> **generateDropTable**(`seed`): `string`[]
+> **generateDropTable**(`seed`, `state`): `string`[]
 
-Returns every `DROP TABLE IF EXISTS` needed to fully remove a content type:
-the main table, the drafts table (if drafts enabled), full-text search table/triggers, and junction tables.
+Returns every statement needed to fully remove a content type: the main table, the drafts table, the full-text
+search table and triggers, and the junction tables.
+
+Only tables in `state` are dropped, whatever the definition says now: one left by an earlier definition (drafts
+since turned off) would be reused by the next seed with this slug, while one that only shares the name belongs
+to another seed.
 
 ## Parameters
 
@@ -18,6 +22,12 @@ the main table, the drafts table (if drafts enabled), full-text search table/tri
 [`Seed`](../interfaces/Seed.md)
 
 The seed definition.
+
+### state
+
+`Pick`&lt;[`SeedPhysicalState`](../interfaces/SeedPhysicalState.md), `"tables"`&gt;
+
+What the database holds for the seed.
 
 ## Returns
 

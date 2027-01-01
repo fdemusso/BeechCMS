@@ -23,7 +23,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { BranchEditorForm } from "@/components/fields"
 import { useSettingsDialog } from "@/features/settings"
-import { branchIssue, deriveAlias } from "../lib/field-alias"
+import { branchIssue, deriveAlias, type AliasContext } from "../lib/field-alias"
 import { FIELD_PRESET_ALIASES, buildFieldPreset, type FieldPresetId, type PresetLabel } from "../lib/field-presets"
 import { FIELD_TYPES, FIELD_TYPE_ICONS } from "../lib/field-types"
 import { newFieldId } from "../lib/new-field-id"
@@ -35,6 +35,8 @@ export interface FieldsStepProps {
   branches: Branch[]
   onChange: (branches: Branch[]) => void
   activeSeedsForRelation: Seed[]
+  /** The content type the fields belong to: some names are taken only for its slug, or with its drafts on. */
+  aliasContext: AliasContext
   /** Whether the content type has no entries yet (unlocks the stricter privacy tiers). */
   tableEmpty: boolean
   /** Templates are offered only while creating, on an empty list. */
@@ -52,6 +54,7 @@ export function FieldsStep({
   branches,
   onChange,
   activeSeedsForRelation,
+  aliasContext,
   tableEmpty,
   canUseTemplates,
   onApplyTemplate,
@@ -74,8 +77,6 @@ export function FieldsStep({
 
   const presetLabel: PresetLabel = (key) => t(`seedBuilder.presets.${key}`)
 
-  const takenAliases = () => new Set(branches.map((b) => b.alias))
-
   function appendField(branch: Branch) {
     onChange([...branches, branch])
     setSelectedId(branch.id)
@@ -85,7 +86,7 @@ export function FieldsStep({
   function addField() {
     const label = name.trim()
     if (!label) return
-    appendField({ id: newFieldId(), alias: deriveAlias(label, takenAliases()), label, type })
+    appendField({ id: newFieldId(), alias: deriveAlias(label, type, branches, aliasContext), label, type })
   }
 
   /** A typed name becomes the group's label and alias; otherwise the preset brings its own. */
@@ -93,7 +94,7 @@ export function FieldsStep({
     const typedName = name.trim()
     const identity = {
       label: typedName || presetLabel(`${id}.label`),
-      alias: deriveAlias(typedName || FIELD_PRESET_ALIASES[id], takenAliases()),
+      alias: deriveAlias(typedName || FIELD_PRESET_ALIASES[id], "group", branches, aliasContext),
     }
     appendField(buildFieldPreset(id, identity, presetLabel))
   }
@@ -235,7 +236,7 @@ export function FieldsStep({
                       key={branch.id}
                       branch={branch}
                       selected={branch.id === selectedId}
-                      issue={branchIssue(branch, branches)}
+                      issue={branchIssue(branch, branches, aliasContext)}
                       removable={branch.id.startsWith("br_new_")}
                       onSelect={() => setSelectedId(branch.id)}
                       onRemove={() => removeBranch(branch.id)}

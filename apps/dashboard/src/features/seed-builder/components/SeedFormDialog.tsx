@@ -170,6 +170,7 @@ export function SeedFormDialog({ open, editRecord, activeSeedsForRelation, taken
                       branches={form.branches}
                       onChange={(branches) => form.setField("branches", branches)}
                       activeSeedsForRelation={activeSeedsForRelation}
+                      aliasContext={form.aliasContext}
                       tableEmpty={form.tableEmpty}
                       canUseTemplates={isCreate}
                       onOpenDangerZone={editRecord ? () => form.setStep("danger") : undefined}

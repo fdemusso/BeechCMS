@@ -16,6 +16,7 @@ import {
   fromTrashedSlug,
   getExpectedColumns,
   hasBlindIndex,
+  isDraftTable,
   planFtsRebuild,
   resolveClassification,
   resolvePolicies,
@@ -35,6 +36,7 @@ import {
   type PrivacyRepairReport,
   type Seed,
 } from '@beechcms/core'
+import { readSeedState } from '../../shared/seeds/read-seed-state'
 import { isQuotableBranch } from '../../shared/policies/query-policies'
 
 const PAGE_SIZE = 25
@@ -53,7 +55,7 @@ const DIGEST_SHAPE = /^[0-9a-f]{64}$/
 export interface PrivacyRepairDependencies {
   repository: IPrivacyRepairRepository
   seedRepository: Pick<ISeedRepository, 'get'>
-  schemaMutator: Pick<ISchemaMutator, 'execDestructive'>
+  schemaMutator: Pick<ISchemaMutator, 'execDestructive' | 'getColumns' | 'getIndexes'>
   privacyService: IPrivacyService
   clock: IClock
   idGenerator: IIdGenerator
@@ -317,7 +319,8 @@ async function prepareTables(job: PrivacyRepairJob, seed: Seed, deps: PrivacyRep
   const { report, scannedCount, updatedCount } = job
   const live = tableName(seed)
   const drafts = draftTableName(seed)
-  const hasDrafts = (await repository.getColumns(drafts)) !== null
+  // The name may also be the content table of a seed called `{slug}_drafts`.
+  const hasDrafts = isDraftTable((await repository.getColumns(drafts)) ?? new Set())
   const tables = hasDrafts ? [live, drafts] : [live]
   const counts = { scannedCount, updatedCount, report, cursor: '' }
 
@@ -359,7 +362,7 @@ async function advance(job: PrivacyRepairJob, deps: PrivacyRepairDependencies): 
 
   // The full-text table may still hold the clear values of a field that is no longer searchable.
   if (!job.dryRun) {
-    const statements = planFtsRebuild(seed)
+    const statements = planFtsRebuild(seed, await readSeedState(deps.schemaMutator, seed))
     if (statements.length > 0) await deps.schemaMutator.execDestructive(statements)
   }
   // Last, so a retried step does not count an already redacted log as empty.

@@ -14,7 +14,7 @@
  */
 
 import type { Branch, Seed } from '../types.js'
-import { junctionTableName } from '../ddl/ddl.js'
+import { isDraftJunction, junctionTableName } from '../ddl/ddl.js'
 import {
   assertSafeIdentifier,
   introspectTable,
@@ -99,6 +99,8 @@ async function auditBranch(
 
   const liveJunction = await introspectTable(executor, junction)
   const liveDraftJunction = await introspectTable(executor, draftJunction)
+  // `rel_{slug}_{alias}_drafts` is also the junction of a relation called `{alias}_drafts`.
+  const hasDraftJunction = liveDraftJunction.exists && isDraftJunction(new Set(liveDraftJunction.columns.map(column => column.name)))
   const hasColumn = contentColumns.has(alias)
 
   if (isMultiple) {
@@ -119,17 +121,17 @@ async function auditBranch(
       return [{ ...base, issue: 'missing_storage', expected: `junction ${junction}`, actual: 'no junction table', strandedRows: 0 }]
     }
     const findings = fkFindings(seed, branch, liveJunction.foreignKeys.find(fk => fk.column === 'target_id'), `${junction}.target_id`)
-    if (seed.allowDrafts && !liveDraftJunction.exists) {
+    if (seed.allowDrafts && !hasDraftJunction) {
       findings.push({ ...base, issue: 'missing_storage', expected: `drafts junction ${draftJunction}`, actual: 'no drafts junction table', strandedRows: 0 })
     }
     return findings
   }
 
   // Single relation: the value lives in a column; any junction left behind holds stranded links.
-  if (liveJunction.exists || liveDraftJunction.exists) {
+  if (liveJunction.exists || hasDraftJunction) {
     let strandedRows = 0
     if (liveJunction.exists) strandedRows += await countRows(executor, `SELECT COUNT(*) AS n FROM ${junction}`)
-    if (liveDraftJunction.exists) strandedRows += await countRows(executor, `SELECT COUNT(*) AS n FROM ${draftJunction}`)
+    if (hasDraftJunction) strandedRows += await countRows(executor, `SELECT COUNT(*) AS n FROM ${draftJunction}`)
     return [{
       ...base,
       issue: 'wrong_storage',

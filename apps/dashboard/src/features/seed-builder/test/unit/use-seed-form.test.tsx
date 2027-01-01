@@ -77,19 +77,19 @@ describe("resolveDisplayNameAlias", () => {
 
 describe("areBranchesComplete", () => {
   it("needs at least one field", () => {
-    expect(areBranchesComplete([])).toBe(false)
+    expect(areBranchesComplete([], { slug: "posts" })).toBe(false)
   })
 
   it("rejects an empty, malformed, reserved or duplicate alias", () => {
-    expect(areBranchesComplete([{ ...newField, alias: "" }])).toBe(false)
-    expect(areBranchesComplete([{ ...newField, alias: "1abc" }])).toBe(false)
-    expect(areBranchesComplete([{ ...newField, alias: "id" }])).toBe(false)
-    expect(areBranchesComplete([newField, { ...newField, id: "br_new_2" }])).toBe(false)
+    expect(areBranchesComplete([{ ...newField, alias: "" }], { slug: "posts" })).toBe(false)
+    expect(areBranchesComplete([{ ...newField, alias: "1abc" }], { slug: "posts" })).toBe(false)
+    expect(areBranchesComplete([{ ...newField, alias: "id" }], { slug: "posts" })).toBe(false)
+    expect(areBranchesComplete([newField, { ...newField, id: "br_new_2" }], { slug: "posts" })).toBe(false)
   })
 
   it("rejects a relation without a target seed", () => {
-    expect(areBranchesComplete([{ ...newField, type: "relation" }])).toBe(false)
-    expect(areBranchesComplete([{ ...newField, type: "relation", targetSeed: "clienti" }])).toBe(true)
+    expect(areBranchesComplete([{ ...newField, type: "relation" }], { slug: "posts" })).toBe(false)
+    expect(areBranchesComplete([{ ...newField, type: "relation", targetSeed: "clienti" }], { slug: "posts" })).toBe(true)
   })
 })
 

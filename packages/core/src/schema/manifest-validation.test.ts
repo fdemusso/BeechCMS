@@ -71,7 +71,7 @@ describe('validateManifest', () => {
 
     const issues = validateManifest(manifest)
 
-    expect(issues.some(i => i.slug === 'posts' && !i.fatal)).toBe(true)
+    expect(issues.some(i => i.slug === 'posts' && i.fatal)).toBe(true)
   })
 
   it('a manifest carrying a function returns one fatal issue and does not throw', () => {

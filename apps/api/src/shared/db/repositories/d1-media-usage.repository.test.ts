@@ -16,17 +16,21 @@ const CDN_URL = 'https://cdn.example.com'
 
 const POSTS_LIVE_SQL = 'SELECT id, deleted_at, body, image, cover, gallery FROM content_posts'
 const POSTS_DRAFTS_SQL = 'SELECT entry_id, body, image, cover, gallery FROM content_posts_drafts'
+const POSTS_DRAFTS_COLUMNS_SQL = 'PRAGMA table_info(content_posts_drafts)'
 const TEMPLATES_SQL = 'SELECT id, seed_slug, field_values FROM entry_templates'
 const AVATARS_SQL = 'SELECT id, avatar_url FROM users WHERE avatar_url IS NOT NULL'
 
-/** A D1 double answering each statement with the rows registered for its exact SQL, and an empty set otherwise. */
+/**
+ * A D1 double answering each statement with the rows registered for its exact SQL, and an empty set otherwise.
+ * The drafts table of `posts` exists unless a test says otherwise.
+ */
 function makeDb(resultsBySql: Record<string, Row[] | Error | null> = {}) {
   const prepared: string[] = []
   const db = {
     prepare: (sql: string) => {
       prepared.push(sql)
       const all = async () => {
-        const answer = resultsBySql[sql]
+        const answer = sql in resultsBySql || sql !== POSTS_DRAFTS_COLUMNS_SQL ? resultsBySql[sql] : [{ name: 'entry_id' }]
         if (answer instanceof Error) throw answer
         return { results: answer === undefined ? [] : answer }
       }
