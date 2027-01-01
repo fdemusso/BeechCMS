@@ -11,6 +11,7 @@ Options passed to write operations. Currently carries the acting user
 
 ## Extended by
 
+- [`SaveDraftOptions`](SaveDraftOptions.md)
 - [`PurgeOptions`](PurgeOptions.md)
 
 ## Properties

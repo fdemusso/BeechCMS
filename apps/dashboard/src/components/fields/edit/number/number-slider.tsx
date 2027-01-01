@@ -5,6 +5,7 @@
 import { Slider } from "@/components/ui/slider"
 import { Badge } from "@/components/ui/badge"
 import type { FieldEditProps } from "../../types"
+import { sliderRange } from "./slider-range"
 
 /**
  * `number` field control rendered as a draggable slider with a live value
@@ -16,8 +17,7 @@ export function NumberSlider({ branch, value, onChange }: FieldEditProps) {
   const raw = value as number | undefined
   const opts = branch.numberOptions
   
-  const min = opts?.min ?? 0
-  const max = opts?.max ?? 100
+  const { min, max } = sliderRange(opts)
   const step = opts?.step ?? 1
   
   const current = raw !== undefined && raw !== null ? raw : min

@@ -2029,7 +2029,9 @@
     "willClear": "This empties “{{field}}” on every selected entry.",
     "andMore_one": "…and {{count}} more",
     "andMore_other": "…and {{count}} more",
-    "requestFailed": "Request failed"
+    "requestFailed": "Request failed",
+    "refused": "No entry was updated.",
+    "outcomeUnknown": "The server did not confirm the update. Some entries may have changed: check the list before you try again."
   },
   "setup": {
     "title": "Welcome to Beech CMS",

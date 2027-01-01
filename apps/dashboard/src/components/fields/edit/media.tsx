@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useFieldsConfig } from "../context"
+import { useReportPendingValue } from "../hooks/use-pending-values"
 import type { FieldEditProps } from "../types"
 
 const URL_VALIDATION_TIMEOUT_MS = 8000
@@ -212,6 +213,7 @@ export function MediaEdit({ branch, value, onChange }: FieldEditProps) {
 
   const hasImage = url.length > 0
   const isBusy = isUploading || isValidatingUrl
+  useReportPendingValue(isBusy)
 
   const [prevUrl, setPrevUrl] = React.useState(url)
   const [prevIsMultiple, setPrevIsMultiple] = React.useState(isMultiple)

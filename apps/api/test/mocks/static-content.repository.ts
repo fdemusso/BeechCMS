@@ -12,6 +12,8 @@ import {
   type BatchWrite,
   type PublishDraftOptions,
   type RepositoryOptions,
+  type SaveDraftOptions,
+  type VersionedDraft,
   type PurgeResult,
   type PurgeOptions,
   type BulkDeleteResult,
@@ -346,19 +348,24 @@ export class StaticContentRepository implements ContentRepository {
     }
   }
 
-  async saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: RepositoryOptions): Promise<void> {
+  async saveDraft(seed: Seed, entryId: string, data: Record<string, any>, options?: SaveDraftOptions): Promise<number> {
     if (!seed.allowDrafts) throw new RepositoryError(`Drafts not allowed for ${seed.slug}`)
     const draftMap = this.drafts.get(seed.slug)!
     const existing = draftMap.get(entryId)
-    if (options?.ifMatch !== undefined && existing !== undefined && existing.updated_at !== options.ifMatch) {
+    const isRefused = options?.onlyIfAbsent
+      ? existing !== undefined
+      : options?.ifMatch !== undefined && existing?.updated_at !== options.ifMatch
+    if (isRefused) {
       throw new DraftSaveConflictError({
         seedSlug: seed.slug,
         entryId,
-        expectedUpdatedAt: options.ifMatch,
-        actualUpdatedAt: existing.updated_at,
+        expectedUpdatedAt: options?.onlyIfAbsent ? null : options?.ifMatch ?? null,
+        actualUpdatedAt: existing?.updated_at ?? null,
       })
     }
-    draftMap.set(entryId, { ...data, updated_at: Math.floor(Date.now() / 1000) })
+    const version = Math.max(Math.floor(Date.now() / 1000), (existing?.updated_at ?? 0) + 1)
+    draftMap.set(entryId, { ...data, updated_at: version })
+    return version
   }
 
   async getDraft(seed: Seed, entryId: string): Promise<Entry | null> {
@@ -366,9 +373,9 @@ export class StaticContentRepository implements ContentRepository {
     return this.drafts.get(seed.slug)?.get(entryId) ?? null
   }
 
-  async getDraftUpdatedAt(seed: Seed, entryId: string): Promise<number | null> {
-    if (!seed.allowDrafts) return null
-    return this.drafts.get(seed.slug)?.get(entryId)?.updated_at ?? null
+  async getVersionedDraft(seed: Seed, entryId: string): Promise<VersionedDraft | null> {
+    const draft = await this.getDraft(seed, entryId)
+    return draft ? { data: draft, updatedAt: draft.updated_at } : null
   }
 
   async hasDraft(seed: Seed, entryId: string): Promise<boolean> {

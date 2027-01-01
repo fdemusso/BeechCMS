@@ -2050,7 +2050,9 @@
     "andMore_one": "…y {{count}} más",
     "andMore_other": "…y {{count}} más",
     "andMore_many": "…y {{count}} más",
-    "requestFailed": "La solicitud ha fallado"
+    "requestFailed": "La solicitud ha fallado",
+    "refused": "No se ha actualizado ninguna entrada.",
+    "outcomeUnknown": "El servidor no ha confirmado la actualización. Es posible que algunas entradas hayan cambiado: revisa la lista antes de volver a intentarlo."
   },
   "setup": {
     "title": "Te damos la bienvenida a Beech CMS",

@@ -45,7 +45,7 @@ export function DraftDiffSheet({ seedSlug, id, title, onClose }: DraftDiffSheetP
   const draft = useDraftEntry(seedSlug, id)
 
   const changes = React.useMemo(
-    () => (seed && current.data && draft.data ? draftChanges(seed, current.data.data, draft.data) : null),
+    () => (seed && current.data && draft.data ? draftChanges(seed, current.data.data, draft.data.data) : null),
     [seed, current.data, draft.data],
   )
 

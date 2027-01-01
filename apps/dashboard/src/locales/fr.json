@@ -2050,7 +2050,9 @@
     "andMore_one": "…et {{count}} autre",
     "andMore_other": "…et {{count}} autres",
     "andMore_many": "…et {{count}} autres",
-    "requestFailed": "Échec de la requête"
+    "requestFailed": "Échec de la requête",
+    "refused": "Aucune entrée n’a été mise à jour.",
+    "outcomeUnknown": "Le serveur n’a pas confirmé la mise à jour. Certaines entrées ont peut-être changé : vérifiez la liste avant de réessayer."
   },
   "setup": {
     "title": "Bienvenue dans Beech CMS",

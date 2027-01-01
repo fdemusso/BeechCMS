@@ -14,6 +14,8 @@ Per-id outcome of a bulk trash operation, mirroring `bulkUpdate`'s shape.
 
 > **failed**: `object`[]
 
+`references` is set when `bulkPurge` refused an id because other entries still point to it.
+
 #### id
 
 > **id**: `string`
@@ -21,6 +23,10 @@ Per-id outcome of a bulk trash operation, mirroring `bulkUpdate`'s shape.
 #### reason
 
 > **reason**: `string`
+
+#### references?
+
+> `optional` **references?**: [`EntryReference`](EntryReference.md)[]
 
 ***
 

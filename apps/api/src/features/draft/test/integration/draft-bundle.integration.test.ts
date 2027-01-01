@@ -82,8 +82,10 @@ describe('draft slice — #580 bundle (real D1)', () => {
 
     it('a body updated_at never reaches the draft payload', async () => {
       const id = await createPost('bundle-occ-2')
+      const first = await admin.put(`/api/content/posts/${id}/draft`, { title: 'First draft' })
+      const { updated_at } = await first.json<{ updated_at: number }>()
 
-      const response = await admin.put(`/api/content/posts/${id}/draft`, { title: 'Drafted', updated_at: 123 })
+      const response = await admin.put(`/api/content/posts/${id}/draft`, { title: 'Drafted', updated_at })
 
       expect(response.status).toBe(200)
       const draft = await admin.get(`/api/content/posts/${id}/draft`)

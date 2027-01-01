@@ -47,16 +47,16 @@ describe("contentApi — metodi draft", () => {
   })
 
   describe("fetchDraft", () => {
-    it("chiama GET /api/content/:slug/:id/draft e disimballa il campo data", async () => {
+    it("chiama GET /api/content/:slug/:id/draft e torna i valori con la versione", async () => {
       const draftFields = { title: "Bozza", body: "Contenuto bozza" }
-      fetchMock.mockResolvedValueOnce(json(200, { data: draftFields }))
+      fetchMock.mockResolvedValueOnce(json(200, { data: draftFields, updated_at: 5 }))
 
       const result = await contentApi.fetchDraft("posts", "entry-1")
 
       const [url, init] = fetchMock.mock.calls[0]
       expect(String(url)).toBe("/api/content/posts/entry-1/draft")
       expect(init?.method).toBe("GET")
-      expect(result).toEqual(draftFields)
+      expect(result).toEqual({ data: draftFields, updated_at: 5 })
     })
 
     it("lancia un ApiError col problem type quando non c'è nessuna bozza", async () => {
@@ -71,24 +71,26 @@ describe("contentApi — metodi draft", () => {
 
   describe("saveDraft", () => {
     it("chiama PUT /api/content/:slug/:id/draft col payload come JSON", async () => {
-      fetchMock.mockResolvedValueOnce(json(200, { success: true }))
+      fetchMock.mockResolvedValueOnce(json(200, { success: true, updated_at: 6 }))
 
-      const result = await contentApi.saveDraft("posts", "entry-1", { title: "Aggiornato" })
+      const result = await contentApi.saveDraft("posts", "entry-1", { title: "Aggiornato" }, 5)
 
       const [url, init] = fetchMock.mock.calls[0]
       expect(String(url)).toBe("/api/content/posts/entry-1/draft")
       expect(init?.method).toBe("PUT")
       expect(init?.body).toBe(JSON.stringify({ title: "Aggiornato" }))
-      expect(result).toEqual({ success: true })
+      expect(new Headers(init?.headers).get("If-Match")).toBe("5")
+      expect(result).toEqual({ success: true, updated_at: 6 })
     })
 
     it("invia un payload vuoto come oggetto vuoto", async () => {
       fetchMock.mockResolvedValueOnce(json(200, { success: true }))
 
-      await contentApi.saveDraft("posts", "entry-1", {})
+      await contentApi.saveDraft("posts", "entry-1", {}, null)
 
       const [, init] = fetchMock.mock.calls[0]
       expect(init?.body).toBe("{}")
+      expect(new Headers(init?.headers).get("If-None-Match")).toBe("*")
     })
   })
 

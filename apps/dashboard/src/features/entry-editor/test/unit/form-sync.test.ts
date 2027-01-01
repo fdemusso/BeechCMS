@@ -31,7 +31,7 @@ describe("shouldLoadServerValues", () => {
 
   it("follows newer server data only while nothing was changed", () => {
     const newer = { ...loaded, entry: { ...entry, updated_at: 2 } }
-    const drafted = { ...loaded, draft: { title: "Draft" } }
+    const drafted = { ...loaded, draft: { data: { title: "Draft" }, updated_at: 1 } }
 
     const decisions = [newer, drafted].flatMap((next) => [
       shouldLoadServerValues(loaded, next, false),
@@ -50,7 +50,7 @@ describe("shouldLoadServerValues", () => {
 
 describe("formFromServer", () => {
   it("lays the draft over the live values and keeps the live entry's envelope", () => {
-    const form = formFromServer(entry, { title: "Draft" })
+    const form = formFromServer(entry, { data: { title: "Draft" }, updated_at: 1 })
 
     expect(form).toEqual({ values: { title: "Draft", body: "B" }, status: "published", slug: "a" })
   })
@@ -65,7 +65,7 @@ describe("isFormOpen", () => {
 })
 
 describe("resolveDraft", () => {
-  const settled = { draftContext: true, isOpen: false, data: { title: "Draft" }, error: null, isNotFound: false, isPending: false, isFetching: false }
+  const settled = { draftContext: true, isOpen: false, data: { data: { title: "Draft" }, updated_at: 1 }, error: null, isNotFound: false, isPending: false, isFetching: false }
 
   it("has no draft outside a draft context, whatever the query holds", () => {
     const draft = resolveDraft({ ...settled, draftContext: false })
@@ -102,7 +102,7 @@ describe("resolveDraft", () => {
       resolveDraft({ ...open, data: undefined, error: new Error("offline") }),
     ]
 
-    expect(drafts).toEqual([{ state: "ready", draft: { title: "Draft" } }, { state: "ready", draft: undefined }])
+    expect(drafts).toEqual([{ state: "ready", draft: { data: { title: "Draft" }, updated_at: 1 } }, { state: "ready", draft: undefined }])
   })
 })
 

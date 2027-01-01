@@ -55,8 +55,8 @@ export function useSaveDraft() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ slug, id, data }: { slug: string; id: string; data: Record<string, unknown> }) =>
-      contentApi.saveDraft(slug, id, data),
+    mutationFn: ({ slug, id, data, version }: { slug: string; id: string; data: Record<string, unknown>; version: number | null }) =>
+      contentApi.saveDraft(slug, id, data, version),
     onSuccess: (_, { slug, id }) => {
       queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.draft(slug, id) })
       queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.detail(slug, id) })

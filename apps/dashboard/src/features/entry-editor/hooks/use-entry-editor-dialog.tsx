@@ -6,7 +6,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
-import { useNavigate, useBlocker } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 import { isApiError } from "@/lib/http/api-error"
 import {
@@ -50,18 +50,22 @@ import {
   type ApiFieldError,
   type TouchedLocales,
 } from "../lib/localized-form"
+import { isInvalidJsonText, parseJsonFieldValue } from "@/lib/json-field-value"
 import { localeValue, withLocaleValue } from "@/lib/localized-value"
 import { buildCompositePatch } from "../lib/localized-composites"
 import { omitUntouchedMaskedFields } from "../lib/masked-fields"
 import {
+  draftVersion,
   formFromServer,
   isFormOpen,
   newFormStep,
   resolveDraft,
   shouldLoadServerValues,
   type LoadedForm,
+  type ServerDraft,
   type ServerEntry,
 } from "../lib/form-sync"
+import { useUnsavedChangesGuard } from "./use-unsaved-changes-guard"
 import { buildEntryPageActions, type EntryPageActionHandlers } from "../lib/entry-page-actions"
 import { pickTemplateValues, templateModeBranches, type EntryDialogTemplateMode } from "../lib/template-values"
 import type { SchemaFormCapabilities, SchemaFormViewModel } from "../renderer/schema-form-view-model"
@@ -131,22 +135,6 @@ export function getInitialStatus(
   return isDraftContext ? "draft" : "published"
 }
 
-/** The JSON editor emits text: parse the `json` sub-fields of one record. Invalid text is kept, so the server reports it. */
-function parseJsonSubFields(fields: readonly Branch[], record: unknown): unknown {
-  if (typeof record !== "object" || record === null || Array.isArray(record)) return record
-  const parsed: Record<string, unknown> = { ...record }
-  for (const sub of fields) {
-    const text = parsed[sub.alias]
-    if (sub.type !== "json" || typeof text !== "string") continue
-    try {
-      parsed[sub.alias] = text.trim() ? JSON.parse(text) : ""
-    } catch {
-      // not JSON yet: sent as typed
-    }
-  }
-  return parsed
-}
-
 export function prepareSubmissionPayload({
   branches,
   formData,
@@ -165,25 +153,9 @@ export function prepareSubmissionPayload({
     const value = formData[branch.alias]
     if (branch.type === "relation" && value === "") {
       processed[branch.alias] = branch.multiple ? [] : null
-    } else if (branch.type === "json") {
-      // Invariant: empty string, whitespace, null, or undefined normalizes to an empty valid object {}
-      if (value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim())) {
-        processed[branch.alias] = {}
-      } else if (typeof value === "string") {
-        try {
-          processed[branch.alias] = JSON.parse(value)
-        } catch {
-          processed[branch.alias] = value
-        }
-      } else {
-        processed[branch.alias] = value
-      }
-    } else if (branch.type === "group") {
-      if (value !== undefined) processed[branch.alias] = parseJsonSubFields((branch.fields ?? []) as Branch[], value)
-    } else if (branch.type === "repeater" && Array.isArray(value)) {
-      processed[branch.alias] = value.map((item) => parseJsonSubFields((branch.fields ?? []) as Branch[], item))
-    } else if (value !== undefined) {
-      processed[branch.alias] = value
+    } else if (value !== undefined || branch.type === "json") {
+      // An entry stores an object for a blank json field, never null.
+      processed[branch.alias] = parseJsonFieldValue(branch as unknown as Branch, value, {})
     }
   }
 
@@ -201,15 +173,7 @@ export function validateEntryJsonFields(
   for (const branch of branches) {
     if (branch.type !== "json") continue
     const value = Object.hasOwn(formData, branch.alias) ? formData[branch.alias] : undefined
-    if (value === undefined || value === null || value === "") continue
-    if (typeof value === "string") {
-      if (!value.trim()) continue // Empty whitespace will be normalized to {}
-      try {
-        JSON.parse(value)
-      } catch {
-        return { isValid: false, errorFieldLabel: branch.label }
-      }
-    }
+    if (isInvalidJsonText(value)) return { isValid: false, errorFieldLabel: branch.label }
   }
   return { isValid: true }
 }
@@ -278,7 +242,6 @@ export function useEntryEditorDialog({
   const [hasRestrictedRefs, setHasRestrictedRefs] = React.useState(false)
   const [builderMode, setBuilderMode] = React.useState(false)
   const [isReadOnly, setIsReadOnly] = React.useState(readonly ?? false)
-  const hasJustSavedRef = React.useRef(false)
   const [templateName, setTemplateName] = React.useState("")
   const [templateNameError, setTemplateNameError] = React.useState<string | undefined>(undefined)
   const [templateAliases, setTemplateAliases] = React.useState<ReadonlySet<string>>(() => new Set())
@@ -291,7 +254,8 @@ export function useEntryEditorDialog({
   const { canGlobally } = usePermissions()
   const canEditLayoutFlag = canGlobally("manage_seeds")
 
-  const blocker = useBlocker(() => isDirty && !hasJustSavedRef.current)
+  const closeGuard = useUnsavedChangesGuard(isDirty)
+  const { arm: armCloseGuard, release: releaseCloseGuard } = closeGuard
 
   const branches: EditorBranch[] = React.useMemo(
     () => (seed?.branches as unknown as EditorBranch[]) ?? [],
@@ -355,7 +319,8 @@ export function useEntryEditorDialog({
       setTemplateAliases((prev) => (prev.has(alias) ? prev : new Set(prev).add(alias)))
     }
     setIsDirty(true)
-  }, [localizedByAlias, localeConfig, activeLocale, isTemplateMode])
+    armCloseGuard()
+  }, [localizedByAlias, localeConfig, activeLocale, isTemplateMode, armCloseGuard])
 
   /** "Copy from default": writes the default-locale value into the active locale (a touched edit like any other). */
   const handleCopyFromDefault = React.useCallback((alias: string) => {
@@ -387,7 +352,7 @@ export function useEntryEditorDialog({
   }
   const [loaded, setLoaded] = React.useState<LoadedForm | null>(null)
 
-  const loadServerValues = (entry: ServerEntry, draft: Record<string, unknown> | undefined) => {
+  const loadServerValues = (entry: ServerEntry, draft: ServerDraft | undefined) => {
     const form = formFromServer(entry, draft)
     setFormData(form.values)
     setOpenedValues(form.values)
@@ -443,8 +408,13 @@ export function useEntryEditorDialog({
     try {
       await discardDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftDiscard.success"))
-      if (effectiveDraftContext) hasJustSavedRef.current = true
-      goBack()
+      if (effectiveDraftContext) {
+        releaseCloseGuard()
+        goBack()
+      } else if (closeGuard.requestClose()) {
+        // The live form stays as it was edited: closing it with changes still asks.
+        goBack()
+      }
     } catch {
       toast.error(t("content.editor.save.error"))
     } finally {
@@ -510,7 +480,7 @@ export function useEntryEditorDialog({
     if (!schemaSlug || !entryId) return
     const deleted = await deleteWithUndo({ slug: schemaSlug, id: entryId })
     if (!deleted) return
-    hasJustSavedRef.current = true
+    releaseCloseGuard()
     onClose()
   }
 
@@ -572,7 +542,7 @@ export function useEntryEditorDialog({
       const result = await saveContent({ slug: schemaSlug, id: isCreate ? undefined : entryId, data: payload, ifMatch })
       toast.success(isCreate ? t("content.editor.created.success") : t("content.editor.saved.success"))
       setIsDirty(false)
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       onSaved?.({
         entryId: isCreate ? (result as { id?: string } | undefined)?.id : entryId,
         data: payload,
@@ -611,7 +581,9 @@ export function useEntryEditorDialog({
     const draftPayload = { ...buildPayload() }
     delete draftPayload.slug
     delete draftPayload.status
-    await saveDraft({ slug: schemaSlug, id, data: draftPayload })
+    const saved = await saveDraft({ slug: schemaSlug, id, data: draftPayload, version: draftVersion(loaded) })
+    // Kept even if what follows fails (publish): the next save goes on top of this one.
+    setLoaded((prev) => prev && { ...prev, savedVersion: saved.updated_at })
     setIsDirty(false)
   }
 
@@ -624,7 +596,7 @@ export function useEntryEditorDialog({
       if (isDirty) await writeDraft(entryId)
       await publishDraft({ slug: schemaSlug, id: entryId })
       toast.success(t("content.editor.draftPublish.success"))
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       goBack()
     } catch (err) {
       handleDraftError(err)
@@ -640,7 +612,7 @@ export function useEntryEditorDialog({
     try {
       await writeDraft(entryId)
       toast.success(t("content.editor.draftSave.success"))
-      hasJustSavedRef.current = true
+      releaseCloseGuard()
       goBack()
     } catch (err) {
       handleDraftError(err)
@@ -662,7 +634,7 @@ export function useEntryEditorDialog({
       const result = await templateMode.onSubmit({ name, values })
       if (result.ok) {
         setIsDirty(false)
-        hasJustSavedRef.current = true
+        releaseCloseGuard()
         onClose()
         return
       }
@@ -771,6 +743,7 @@ export function useEntryEditorDialog({
         setTemplateName(name)
         setTemplateNameError(undefined)
         setIsDirty(true)
+        armCloseGuard()
       }}
     />
   ) : undefined
@@ -849,7 +822,7 @@ export function useEntryEditorDialog({
     builderMode,
     setBuilderMode,
     canEditLayoutFlag,
-    blocker,
+    closeGuard,
     branchById,
     layout,
     handleInputChange,

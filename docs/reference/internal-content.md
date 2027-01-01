@@ -167,7 +167,7 @@ Permission: `content:update`. The update is partial: omitted fields keep their v
 }
 ```
 
-To avoid overwriting someone else's change, send the `updated_at` you read, either as the `If-Match` header or as `updated_at` in the body. If the entry changed since, the request answers `409 content-update-conflict`.
+To avoid overwriting someone else's change, send the `updated_at` you read, either as the `If-Match` header or as `updated_at` in the body. If the entry changed since, the request answers `409 content-update-conflict`. Every write raises `updated_at`, so two writes in the same second also conflict.
 
 Send each existing `repeater` row with its `_id`. [Localized sub-fields](/features/localization#localized-sub-fields) are merged per language. A field with `privacy: 'hash'` cannot be updated here: use [Rotate a hashed field](#rotate-hashed-field).
 

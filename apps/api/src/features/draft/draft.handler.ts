@@ -28,7 +28,7 @@ import { cleanStr } from '../../shared/utils/query-utils'
 import { applyVisibility } from '../../shared/policies/apply-policies'
 import { AppEnv } from '../../types'
 import { CONTENT_ERRORS } from '../../shared/content/constants'
-import { resolveIfMatch } from '../../shared/utils/occ'
+import { requiresAbsence, resolveIfMatch } from '../../shared/utils/occ'
 import { zodJson } from '../../shared/utils/zod-json'
 import { contentValidationProblem, dispatchContentAutomation, handleContentDatabaseError, logContentActivity, restrictedByBackrefsProblem } from '../content/handlers/helpers'
 import { draftGuard } from './draft.middleware'
@@ -216,18 +216,17 @@ const draftApp = new Hono<AppEnv>()
     }
 
     const repository = context.get('repository')
-    const ifMatch = resolveIfMatch(context, body)
+    let onlyIfAbsent = requiresAbsence(context)
+    let guard = onlyIfAbsent ? undefined : resolveIfMatch(context, body)
     let draftData = validation.data
-    let guard = ifMatch
     if (localeConfig && localizedAliasesIn(seed, validation.data).length > 0) {
       // publishDraft copies each touched column over the live row, so the draft must hold the complete
       // dictionary: base it on the pending draft value when this field was already drafted, else on live.
-      const [pending, live, pendingUpdatedAt] = await Promise.all([
-        repository.getDraft(seed, id),
+      const [pending, live] = await Promise.all([
+        repository.getVersionedDraft(seed, id),
         repository.findById(seed, id),
-        repository.getDraftUpdatedAt(seed, id),
       ])
-      const base = { ...live, ...(pending ?? {}) }
+      const base = { ...live, ...(pending?.data ?? {}) }
       const rowIssues = ambiguousRowIssues(seed, base, bodyForData, localeConfig)
       if (rowIssues.length > 0) {
         return publicProblem(context, {
@@ -240,13 +239,17 @@ const draftApp = new Hono<AppEnv>()
       }
       draftData = mergeLocalizedFields(seed, base, validation.data, localeConfig)
       // This is a read-modify-write against `pending`: without a version guard, a concurrent draft
-      // save landing in between would lose its translation silently. Fall back to the version we
-      // merged against when the client sent no explicit guard, turning that race into a 409.
-      if (guard === undefined && pending !== null) guard = pendingUpdatedAt ?? undefined
+      // save landing in between would lose its translation silently. Fall back to what we merged
+      // against when the client sent no explicit guard, turning that race into a 409.
+      if (guard === undefined && !onlyIfAbsent) {
+        if (pending) guard = pending.updatedAt
+        else onlyIfAbsent = true
+      }
     }
 
+    let version: number
     try {
-      await repository.saveDraft(seed, id, draftData, { ifMatch: guard })
+      version = await repository.saveDraft(seed, id, draftData, { ifMatch: guard, onlyIfAbsent })
     } catch (error) {
       if (error instanceof DraftSaveConflictError) {
         return publicProblem(context, {
@@ -262,7 +265,7 @@ const draftApp = new Hono<AppEnv>()
     const displayData = resolveLocalizedFields(seed, draftData, localeConfig)
     logDraftActivity(context, id, slug, loggableTitle(seed, displayData, id), 'draft saved')
 
-    return context.json({ success: true }, 200)
+    return context.json({ success: true, updated_at: version }, 200)
   })
 
   // GET /:slug/:id/draft — Retrieves the pending draft
@@ -272,7 +275,7 @@ const draftApp = new Hono<AppEnv>()
     const seed = context.get('getSeed')(slug)!
 
     const repository = context.get('repository')
-    const draft = await repository.getDraft(seed, id)
+    const draft = await repository.getVersionedDraft(seed, id)
 
     if (!draft) {
       return publicProblem(context, { 
@@ -289,7 +292,7 @@ const draftApp = new Hono<AppEnv>()
       userId: jwtPayload?.sub,
     }
 
-    return context.json({ data: applyVisibility(draft, seed, actor) }, 200)
+    return context.json({ data: applyVisibility(draft.data, seed, actor), updated_at: draft.updatedAt }, 200)
   })
 
   // POST /:slug/:id/draft/publish — Atomically promotes draft to live

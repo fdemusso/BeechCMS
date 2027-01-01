@@ -33,6 +33,8 @@ Drafts exist only for content types that have them turned on. An administrator d
 
 Open the draft from **Drafts**, not from the content type list. From the list, the save button writes to the entry itself.
 
+If someone else saved or published the draft after you opened it, your save is refused and nothing is overwritten. Copy your changes, click **Reload** in the message and apply them again.
+
 If an entry has a pending draft and you open it from its list, a banner says so and offers **Edit draft** and **Discard draft**.
 
 <Shot name="drafts-hub" alt="The Drafts page with the menu of one row open" />
