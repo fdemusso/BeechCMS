@@ -140,7 +140,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
     try {
       await saveLayout(seed.slug, draft)
       toast.success(t('layoutBuilder.saved'))
-      queryClient.invalidateQueries({ queryKey: ['schema'] })
+      void queryClient.invalidateQueries({ queryKey: ['schema'] })
       onClose()
     } catch (err) {
       const body = isApiError(err) ? err.data : null
@@ -154,7 +154,7 @@ export function BuilderPane({ seed, branchById, onClose, onDraggingChange }: Rea
     try {
       await resetLayout(seed.slug)
       ops.reset()
-      queryClient.invalidateQueries({ queryKey: ['schema'] })
+      void queryClient.invalidateQueries({ queryKey: ['schema'] })
       toast.success(t('layoutBuilder.resetDone'))
     } catch {
       toast.error(t('layoutBuilder.save.error'))

@@ -54,7 +54,7 @@ export function logContentActivity(
   extraDetails?: Record<string, unknown>
 ) {
   const jwtPayload = context.get('jwtPayload')
-  context.get('activityLogger').log({
+  void context.get('activityLogger').log({
     action,
     entityType: 'content',
     entityId: id,

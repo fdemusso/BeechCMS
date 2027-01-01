@@ -100,7 +100,7 @@ export const destructiveApp = new Hono<{ Bindings: Env; Variables: Variables }>(
     if (!queued) console.warn(`Seed purge '${jobId}' will resume from the scheduled worker.`)
 
     const actor = actorFromContext(context)
-    context.get('activityLogger').log({ action: 'delete', entityType: 'seed', entityId: slug, details: { op: 'hard-delete-start', slug, jobId }, actor })
+    void context.get('activityLogger').log({ action: 'delete', entityType: 'seed', entityId: slug, details: { op: 'hard-delete-start', slug, jobId }, actor })
 
     // A literal the client can discriminate on: inside the object it would widen to `string`.
     const status: 'pending' = 'pending'

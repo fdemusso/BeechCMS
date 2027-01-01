@@ -121,7 +121,7 @@ export async function validateAndApplySeedDef(context: AppContext, slug: string,
 
   const actor = actorFromContext(context)
   const details = { ...logDetails, ...(ftsRebuildError ? { ftsRebuildError } : {}), ...(repair ? { privacyRepair: repair } : {}) }
-  context.get('activityLogger').log({ action, entityType: 'seed', entityId: slug, details, actor })
+  void context.get('activityLogger').log({ action, entityType: 'seed', entityId: slug, details, actor })
 
   return null
 }

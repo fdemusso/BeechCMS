@@ -322,7 +322,7 @@ export function ContentKanban({
         onDragMove={drag.onDragMove}
         onDragEnd={(e) => {
           setTouchDragActive(false)
-          drag.onDragEnd(e)
+          void drag.onDragEnd(e)
           setActiveCard(null)
         }}
         onDragCancel={(e) => {

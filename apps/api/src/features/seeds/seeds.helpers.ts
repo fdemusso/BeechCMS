@@ -234,7 +234,7 @@ export async function applyDestructiveSeedDef(context: AppContext, slug: string,
   }
 
   const actor = actorFromContext(context)
-  context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: logDetails, actor })
+  void context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: logDetails, actor })
 
   return null
 }

@@ -345,7 +345,7 @@ mcpApp.post('/:slug/mcp-apply', async (context) => {
 
   // 7 — audit trail (Issue #328: actor, tool, plan id, schema revision, outcome)
   const actor = actorFromContext(context)
-  context.get('activityLogger').log({
+  void context.get('activityLogger').log({
     action: existingCols === null ? 'create' : 'update',
     entityType: 'seed',
     entityId: slug,

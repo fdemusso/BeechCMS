@@ -46,7 +46,7 @@ export function useNotificationsPopover() {
     },
     // A 404 means another session already removed it; refetch so the stale row disappears.
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     }
   })
 
@@ -56,7 +56,7 @@ export function useNotificationsPopover() {
     },
     // A 404 means another session already removed it; refetch so the stale row disappears.
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     }
   })
 
@@ -66,7 +66,7 @@ export function useNotificationsPopover() {
     },
     // A 404 means another session already removed it; refetch so the stale row disappears.
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     }
   })
 
@@ -75,7 +75,7 @@ export function useNotificationsPopover() {
       await rpc.api.content.notifications["mark-all-read"].$post()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     }
   })
 

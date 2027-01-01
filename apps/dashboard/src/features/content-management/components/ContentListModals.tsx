@@ -72,8 +72,8 @@ export function ContentListModals({
             // The imported rows are new content entries; the list query must not keep serving the
             // pre-import page from cache. Invalidated here rather than inside the wizard, because
             // CONTENT_QUERY_KEYS belongs to this slice and content-transfer must not import it.
-            queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.lists() })
-            queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.bySlug(slug) })
+            void queryClient.invalidateQueries({ queryKey: CONTENT_QUERY_KEYS.lists() })
+            void queryClient.invalidateQueries({ queryKey: FACET_QUERY_KEYS.bySlug(slug) })
           }}
         />
       )}

@@ -264,7 +264,7 @@ export function CommandPalette({ hostProviders, onOpenChange, onNewSeed }: Comma
   const runPerform = (action: PalettePerform) => {
     switch (action.kind) {
       case "navigate":
-        navigate(action.to)
+        void navigate(action.to)
         setOpen(false)
         break
       case "page":

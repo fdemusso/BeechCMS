@@ -21,6 +21,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import pc from 'picocolors'
 import { isDockerDaemonReachable, tryLaunchDockerDesktopWindows, waitForDockerDaemon } from './docker-autostart.mjs'
+import { toScannerParams } from './lib/sonar-false-positives.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const COMPOSE_FILE = path.join(ROOT, 'docker/sonar/docker-compose.yml')
@@ -233,6 +234,7 @@ async function scan(withCoverage) {
     'sonar.projectVersion': JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version,
     'sonar.working.directory': path.join(WORK_DIR, 'work'),
     'sonar.javascript.node.maxspace': '4096',
+    ...toScannerParams(),
     'sonar.coverage.exclusions': coverageExclusions(workspaces).join(','),
     ...(lcov && { 'sonar.javascript.lcov.reportPaths': lcov }),
   }

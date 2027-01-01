@@ -77,7 +77,7 @@ export function useLoginForm() {
   const completeSignIn = (token: string): void => {
     setToken(token)
     setIsLoading(false)
-    navigate(safeReturnTo(searchParams.get('returnTo')), { replace: true })
+    void navigate(safeReturnTo(searchParams.get('returnTo')), { replace: true })
   }
 
   const handleSubmit = async (event: React.SyntheticEvent<HTMLFormElement>): Promise<void> => {

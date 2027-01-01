@@ -326,7 +326,7 @@ export function DraftsListPage() {
 
   const handleCreate = React.useCallback(() => {
     if (draftSeeds.length === 1) {
-      navigate(`/content/${draftSeeds[0].slug}/create`, {
+      void navigate(`/content/${draftSeeds[0].slug}/create`, {
         state: { isDraftContext: true, defaultValues: { status: "draft" } },
       })
     } else {
@@ -502,7 +502,7 @@ export function DraftsListPage() {
                   className="justify-start"
                   onClick={() => {
                     setSeedPickerOpen(false)
-                    navigate(`/content/${seed.slug}/create`, {
+                    void navigate(`/content/${seed.slug}/create`, {
                       state: { isDraftContext: true, defaultValues: { status: "draft" } },
                     })
                   }}

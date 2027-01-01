@@ -53,5 +53,5 @@ try {
   console.error(pc.red('Fatal error during dev stack startup:'), err)
   process.exitCode = 1
 } finally {
-  unregister()
+  void unregister()
 }

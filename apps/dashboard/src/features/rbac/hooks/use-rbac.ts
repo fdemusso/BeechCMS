@@ -55,9 +55,9 @@ export function useCreateAssignment() {
   return useMutation({
     mutationFn: (payload: CreateAssignmentPayload) => rbacApi.createAssignment(payload),
     onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.assignments(variables.userId) })
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.assignments(variables.userId) })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
+      void qc.invalidateQueries({ queryKey: ME_QUERY_KEY })
     },
   })
 }
@@ -68,9 +68,9 @@ export function useDeleteAssignment() {
     mutationFn: ({ assignmentId }: { assignmentId: string; userId: string }) =>
       rbacApi.deleteAssignment(assignmentId),
     onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.assignments(variables.userId) })
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
-      qc.invalidateQueries({ queryKey: ME_QUERY_KEY })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.assignments(variables.userId) })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
+      void qc.invalidateQueries({ queryKey: ME_QUERY_KEY })
     },
   })
 }
@@ -107,9 +107,9 @@ export function useDeleteRole() {
   return useMutation({
     mutationFn: (roleId: string) => rbacApi.deleteRole(roleId),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.roles() })
-      qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
-      qc.invalidateQueries({ queryKey: [...RBAC_QUERY_KEYS.all, "assignments"] })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.roles() })
+      void qc.invalidateQueries({ queryKey: RBAC_QUERY_KEYS.users() })
+      void qc.invalidateQueries({ queryKey: [...RBAC_QUERY_KEYS.all, "assignments"] })
     },
   })
 }

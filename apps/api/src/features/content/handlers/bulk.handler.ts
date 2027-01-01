@@ -192,7 +192,7 @@ export async function bulkHandler(context: Context<AppEnv, '/:slug/bulk', ZodJso
 
   // ── Activity log (single entry for the whole operation) ───────────────────────
   const jwtPayload = context.get('jwtPayload')
-  context.get('activityLogger').log({
+  void context.get('activityLogger').log({
     action: 'bulk_update',
     entityType: 'content',
     entityId: slug,

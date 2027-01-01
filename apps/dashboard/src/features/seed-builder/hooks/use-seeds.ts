@@ -31,8 +31,8 @@ export function useSeedHasEntries(slug?: string): boolean {
 function useInvalidate() {
   const qc = useQueryClient()
   return () => {
-    qc.invalidateQueries({ queryKey: ["seeds"] })
-    qc.invalidateQueries({ queryKey: ["schema"] })
+    void qc.invalidateQueries({ queryKey: ["seeds"] })
+    void qc.invalidateQueries({ queryKey: ["schema"] })
   }
 }
 

@@ -260,7 +260,7 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     await repo.bumpRegistryVersion()
 
     const actor = actorFromContext(context)
-    context.get('activityLogger').log({ action: 'delete', entityType: 'seed', entityId: slug, details: { slug }, actor })
+    void context.get('activityLogger').log({ action: 'delete', entityType: 'seed', entityId: slug, details: { slug }, actor })
 
     return context.json({ success: true }, 200)
   })
@@ -312,7 +312,7 @@ export const seedsApp = new Hono<{ Bindings: Env; Variables: Variables }>()
     }
 
     const actor = actorFromContext(context)
-    context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: { op: 'fts-rebuild' }, actor })
+    void context.get('activityLogger').log({ action: 'update', entityType: 'seed', entityId: slug, details: { op: 'fts-rebuild' }, actor })
 
     return context.json({ success: true }, 200)
   })

@@ -59,10 +59,10 @@ export function PendingDraftsWidget({ seedSlug, variant = "list", onPublish, tit
       return id
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
-      queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
+      void queryClient.invalidateQueries({ queryKey: ["widget", "pending-drafts", seedSlug] })
+      void queryClient.invalidateQueries({ queryKey: ["widget", "recent-content", seedSlug] })
       // Invalidate recent-activity so the dashboard feed reflects the publication immediately
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.activity() })
     },
   })
 

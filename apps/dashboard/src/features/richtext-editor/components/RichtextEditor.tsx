@@ -41,7 +41,7 @@ export function RichtextEditor({ value, onChange, placeholder }: RichtextEditorP
       const finalUrls = new Set<string>(finalContent.match(/https?:\/\/[^\s"'\\]+/g) || [])
       const orphaned = sessionImages.current.filter((url) => !finalUrls.has(url))
 
-      Promise.allSettled(
+      void Promise.allSettled(
         orphaned.map(async (url) => {
           try {
             // Extract the key from the URL path (e.g. /api/media/123-img.jpg?exp=…&sig=… -> 123-img.jpg):

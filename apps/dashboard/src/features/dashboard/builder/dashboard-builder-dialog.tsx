@@ -100,8 +100,8 @@ export function DashboardBuilderDialog({
 
   function handleConflictReload() {
     setConflictOpen(false)
-    queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
-    refetch()
+    void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
+    void refetch()
   }
 
   const draftSource: DashboardLayout = data?.layout ?? generatedDefault ?? initialLayout
@@ -157,7 +157,7 @@ export function DashboardBuilderDialog({
               permissions={effective}
               onDraggingChange={setIsDragging}
               onClose={() => handleOpenChange(false)}
-              onMutated={() => { refetch() }}
+              onMutated={() => { void refetch() }}
               onConflict={() => setConflictOpen(true)}
             />
           </div>
@@ -254,7 +254,7 @@ function BuilderPaneController({
       await dashboardBuilderApi.saveLayout(result.cleaned, updatedAt)
       clearDashboardDraft(DASHBOARD_DRAFT_KEY)
       toast.success(t('dashboard.builder.saved'))
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
       onMutated()
       onClose()
     } catch (err) {
@@ -273,7 +273,7 @@ function BuilderPaneController({
     try {
       await dashboardBuilderApi.resetLayout(updatedAt)
       clearDashboardDraft(DASHBOARD_DRAFT_KEY)
-      queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
+      void queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.layout() })
       onMutated()
       toast.success(t('dashboard.builder.resetDone'))
       onClose()
