@@ -25,7 +25,7 @@ Security fixes go only into the latest published release of the `@beechcms/*` pa
 **Do not open a public issue, pull request or discussion for a vulnerability.** Report it privately, either way:
 
 1. **[Report a vulnerability](https://github.com/fdemusso/BeechCMS/security/advisories/new)** on GitHub (preferred): the report, the discussion and the advisory stay in one private thread.
-2. Email **[demusso1617@gmail.com](mailto:demusso1617@gmail.com)**.
+2. Email **[security@beechcms.com](mailto:security@beechcms.com)**.
 
 Please include:
 

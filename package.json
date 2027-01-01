@@ -16,7 +16,7 @@
     "react",
     "turborepo"
   ],
-  "author": "Flavio De Musso",
+  "author": "Flavio De Musso <hello@beechcms.com>",
   "license": "SEE LICENSE IN LICENSE",
   "homepage": "https://github.com/fdemusso/BeechCMS#readme",
   "repository": {
@@ -24,7 +24,8 @@
     "url": "git+https://github.com/fdemusso/BeechCMS.git"
   },
   "bugs": {
-    "url": "https://github.com/fdemusso/BeechCMS/issues"
+    "url": "https://github.com/fdemusso/BeechCMS/issues",
+    "email": "support@beechcms.com"
   },
   "files": [
     "bin/",
