@@ -13,7 +13,7 @@
 > **changePasswordAndRevokeSessions**(`userId`, `newPasswordHash`, `nowTimestamp`, `keepSessionTokenHash`): `Promise`&lt;`void`&gt;
 
 Stores the new hash and revokes every refresh token of the user except the one whose hash is
-`keepSessionTokenHash` (null revokes all), in one atomic batch.
+`keepSessionTokenHash` (null revokes all), in one atomic batch. A pending email change is dropped with them.
 
 #### Parameters
 
@@ -330,7 +330,7 @@ Replaces the user's stored password hash after a successful password change.
 
 > **updateProfile**(`userId`, `fields`): `Promise`&lt;`void`&gt;
 
-Updates the user's display name, surname, and/or email address.
+Updates the user's name and/or surname. The email changes only through `IEmailChangeRepository`.
 
 #### Parameters
 
@@ -339,10 +339,6 @@ Updates the user's display name, surname, and/or email address.
 `string`
 
 ##### fields
-
-###### email?
-
-`string`
 
 ###### name?
 

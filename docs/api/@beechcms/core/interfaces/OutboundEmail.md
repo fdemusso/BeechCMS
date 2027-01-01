@@ -6,8 +6,7 @@
 
 # Interface: OutboundEmail
 
-The resolved email message that the provider receives and sends.
-Constructed by the service by combining call parameters with template builder output.
+A message ready to send. BeechCMS has already filled in the template and the language.
 
 ## Properties
 
@@ -15,7 +14,7 @@ Constructed by the service by combining call parameters with template builder ou
 
 > **from**: `string`
 
-Sender address in RFC 5321 format (e.g., "Beech CMS \<noreply@beechcms.dev\>").
+Sender, as in `Example <noreply@example.com>`. The value of `EMAIL_FROM` when it is set.
 
 ***
 
@@ -23,7 +22,7 @@ Sender address in RFC 5321 format (e.g., "Beech CMS \<noreply@beechcms.dev\>").
 
 > **html**: `string`
 
-Complete HTML body. Must be a valid HTML document (see templates/shell.ts).
+A complete HTML document.
 
 ***
 
@@ -37,4 +36,4 @@ Complete HTML body. Must be a valid HTML document (see templates/shell.ts).
 
 > **to**: `string`[]
 
-List of recipient addresses. Must contain at least one element.
+Addresses of the recipients, at least one.

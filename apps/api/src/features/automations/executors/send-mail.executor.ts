@@ -5,7 +5,7 @@
 import type { AutomationAction } from '@beechcms/core'
 import type { ResolvedContext } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
-import { resolveMailTransport, sendAutomationMail } from '../../../shared/email'
+import { resolveMailTransport, sendAutomationMail, type EmailProviderFactory } from '../../../shared/email'
 import { interpolate } from '../engine/automation-runner.utils'
 
 type SendMailAction = Extract<AutomationAction, { type: 'send_mail' }>
@@ -15,6 +15,7 @@ export async function executeSendMail(
   context: ResolvedContext,
   env: Record<string, string | undefined>,
   grantMedia?: DeliveryMediaGrantor,
+  emailProvider?: EmailProviderFactory,
 ): Promise<void> {
   const missingFields: string[] = []
   const logMissing = (field: string) => missingFields.push(field)
@@ -28,9 +29,9 @@ export async function executeSendMail(
     console.warn('[automations:send_mail] placeholders evaluated to default value due to missing concrete data:', missingFields)
   }
 
-  const transport = resolveMailTransport(env)
+  const transport = resolveMailTransport(env, emailProvider)
   if (!transport) {
-    console.error('[automations:send_mail] Execution skipped: no email provider is configured (EMAIL_API_KEY, RESEND_API_KEY, or SMTP_HOST with EMAIL_PROVIDER=smtp).')
+    console.error('[automations:send_mail] Execution skipped: no email provider is configured (EMAIL_API_KEY, RESEND_API_KEY, SMTP_HOST with EMAIL_PROVIDER=smtp, or the emailProvider option of the Worker).')
     return
   }
 

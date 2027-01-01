@@ -172,7 +172,7 @@ Files with a row but of a type that uploads now refuse are not touched. List the
 | Provider | Configured by | Receives |
 | :--- | :--- | :--- |
 | Cloudflare | Always | Everything |
-| Resend | `RESEND_API_KEY` | Recipient, reset and invitation links, message content |
+| Resend, or the [email service of your project](/reference/app-config#emailprovider) | `RESEND_API_KEY`, or `emailProvider` | Recipient, reset and invitation links, message content |
 | Upstash QStash | `QSTASH_TOKEN` | Notification titles and messages, which can include the title of a form submission |
 | Your webhook receivers | Automations | What the body template sends |
 

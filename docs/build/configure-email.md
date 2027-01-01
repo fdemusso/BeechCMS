@@ -6,6 +6,9 @@ type: how-to
 
 # Configure email
 
+> [!NOTE]
+> Resend is the only email service built into BeechCMS. To use another one, write its connection in your project: [`EmailProvider`](/api/@beechcms/core/interfaces/EmailProvider) has a complete example.
+
 Connect your project to [Resend](https://resend.com/), the service BeechCMS sends its emails through. Until you do, these features are off:
 
 - **Changing the email of an account.** The new address counts only after it is confirmed from a link sent to it.

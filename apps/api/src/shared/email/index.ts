@@ -17,6 +17,7 @@
  * ─── TIPI E UTILITY ESPORTATI ────────────────────────────────────────────────
  *   EmailLocale               — le lingue del dashboard (ACCOUNT_LANGUAGES in @beechcms/core)
  *   resolveMailTransport      — provider, chiave e mittente dall'ambiente, o null se l'email non è configurata
+ *   mailTransportOf           — lo stesso, per la richiesta in corso
  *   resolveEmailLocale        — prima lingua disponibile tra i candidati, altrimenti inglese
  *   PasswordResetEmailParams  — shape dei parametri per sendPasswordResetEmail
  *   EmailChangeEmailParams    — shape dei parametri per sendEmailChangeEmail
@@ -24,7 +25,7 @@
  */
 
 export { sendPasswordResetEmail, sendEmailChangeEmail, sendSecurityNoticeEmail, sendAutomationMail, sendInvitationEmail } from './email.service'
-export { resolveMailTransport, type MailTransport } from './mail-transport'
+export { mailTransportOf, resolveMailTransport, type EmailProviderFactory, type MailTransport } from './mail-transport'
 export { escapeHtml } from './templates/shell'
 export { resolveEmailLocale } from './email.types'
 export type { SecurityNotice, SecurityNoticeKind } from './templates/security-notice'

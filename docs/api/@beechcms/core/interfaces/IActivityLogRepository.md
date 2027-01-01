@@ -31,6 +31,26 @@ is one call so the repository contract stays narrow and deterministic.
 
 ***
 
+### deleteOlderThan()
+
+> **deleteOlderThan**(`options`): `Promise`&lt;`number`&gt;
+
+Delete the entries of one category older than `createdBefore`, oldest first.
+
+#### Parameters
+
+##### options
+
+[`DeleteActivityOptions`](DeleteActivityOptions.md)
+
+#### Returns
+
+`Promise`&lt;`number`&gt;
+
+How many entries were deleted.
+
+***
+
 ### lastContentWriters()
 
 > **lastContentWriters**(`entryIds`): `Promise`&lt;[`ContentLastWriter`](ContentLastWriter.md)[]&gt;

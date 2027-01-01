@@ -74,7 +74,7 @@ export interface BeechWorker {
  * The complete Worker: the HTTP app of `createBeechApp`, the consumer of the `QUEUE` binding and the cron
  * handler behind scheduled automations, retention and clean-up. The built-in jobs win over `config.jobs`
  * entries with the same name. The replacement fields of `config` (repositories, bucket, clock) apply to HTTP
- * requests only: background work always runs on the bindings.
+ * requests only: background work always runs on the bindings. `emailProvider` applies to both.
  *
  * The Worker needs a cron trigger that fires every minute. `QUEUE` is optional: without it, jobs run in the
  * background of the request that enqueued them.
@@ -239,6 +239,7 @@ export function createBeechWorker(config: BeechConfig): BeechWorker {
           contentRepository,
           getSeed,
           env: env as unknown as Record<string, string | undefined>,
+          emailProvider: config.emailProvider,
           idGenerator: SystemIdGenerator,
           siteSettings: new D1SiteSettingsRepository(env.DB),
           clock: SystemClock,

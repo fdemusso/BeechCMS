@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { parseAccountLanguage, type AccountLanguage } from '@beechcms/core'
+import type { MailTransport } from './mail-transport'
 import type { SecurityNotice } from './templates/security-notice'
 
 /**
@@ -71,14 +72,14 @@ export interface PasswordResetEmailParams extends BaseEmailParams {
    * Constructed by the caller as `${APP_URL}/reset-password?token=${token}`.
    */
   resetUrl: string
-  provider?: 'smtp' | 'resend'
+  provider?: MailTransport['provider']
   smtpBaseUrl?: string
 }
 
 /** Parameters for the security notices — adds what happened, when and from where. */
 export interface SecurityNoticeEmailParams extends BaseEmailParams {
   notice: SecurityNotice
-  provider?: 'smtp' | 'resend'
+  provider?: MailTransport['provider']
   smtpBaseUrl?: string
 }
 
@@ -88,7 +89,7 @@ export interface EmailChangeEmailParams extends BaseEmailParams {
   confirmUrl: string
   /** How long the link works, as the email states it. */
   lifetimeSeconds: number
-  provider?: 'smtp' | 'resend'
+  provider?: MailTransport['provider']
   smtpBaseUrl?: string
 }
 
@@ -100,7 +101,7 @@ export interface InvitationEmailParams extends BaseEmailParams {
   roleName: string
   /** Seed slug, or `'*'` for all content. */
   scope: string
-  provider?: 'smtp' | 'resend'
+  provider?: MailTransport['provider']
   smtpBaseUrl?: string
 }
 
@@ -111,6 +112,6 @@ export interface AutomationMailParams {
   body: string
   apiKey?: string
   from?: string
-  provider?: 'smtp' | 'resend'
+  provider?: MailTransport['provider']
   smtpBaseUrl?: string
 }
