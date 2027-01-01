@@ -122,8 +122,8 @@ export function ContentTrashPage() {
         <div className="flex flex-1 flex-col gap-4 p-4">
           <div className="content-area-inner">
             <div className="rounded-lg border border-destructive bg-destructive/10 p-4">
-              <h2 className="font-heading text-xl font-bold text-status-danger-foreground">Error</h2>
-              <p className="text-sm text-status-danger-foreground/90">Seed "{slug}" not found</p>
+              <h2 className="font-heading text-xl font-bold text-status-danger-foreground">{t("common.error")}</h2>
+              <p className="text-sm text-status-danger-foreground/90">{t("content.list.seedNotFound", { slug })}</p>
             </div>
           </div>
         </div>
@@ -132,7 +132,7 @@ export function ContentTrashPage() {
   }
 
   if (isSeedLoading || !seed) {
-    return <PageShellLoading message="Loading configuration..." />
+    return <PageShellLoading message={t("common.loading")} />
   }
 
   return (

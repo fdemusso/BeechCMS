@@ -6,6 +6,7 @@
 
 import * as React from "react"
 import { useTranslation } from "react-i18next"
+import { epochToMs } from "@/lib/locale"
 import { Calendar as CalendarIcon } from '@/components/icons'
 import { format, parse, isValid } from "date-fns"
 
@@ -69,7 +70,7 @@ function parseExternalDate(externalValue: string | number | null | undefined): D
   const day = typeof externalValue === "string" ? CALENDAR_DAY.exec(externalValue) : null
   if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]))
   const rawNum = typeof externalValue === "number" ? externalValue : (typeof externalValue === "string" && !isNaN(Number(externalValue)) && externalValue.trim() !== "" ? Number(externalValue) : NaN)
-  const finalVal = !isNaN(rawNum) && rawNum < 1e11 ? rawNum * 1000 : externalValue
+  const finalVal = !isNaN(rawNum) ? epochToMs(rawNum) : externalValue
   const d = new Date(finalVal)
   return isValid(d) ? d : undefined
 }

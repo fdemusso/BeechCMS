@@ -107,7 +107,7 @@ export function ContentDeleteDialog(props: Readonly<ContentDeleteDialogProps>) {
                 </span>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Manca il permesso 'content:delete'
+                {t("drafts.missingPermission", { permission: "content:delete" })}
               </TooltipContent>
             </Tooltip>
           )}

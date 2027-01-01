@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 
 interface ImageLightboxProps {
@@ -14,6 +15,7 @@ interface ImageLightboxProps {
 
 /** Full-size image preview. Closes on click, Escape, or outside click (Radix Dialog). */
 export function ImageLightbox({ open, onOpenChange, src, alt, title }: ImageLightboxProps) {
+  const { t } = useTranslation()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -21,7 +23,7 @@ export function ImageLightbox({ open, onOpenChange, src, alt, title }: ImageLigh
         className="flex w-auto max-w-[95vw] items-center justify-center border-0 bg-transparent p-0 shadow-none sm:max-w-[95vw]"
         onClick={() => onOpenChange(false)}
       >
-        <DialogTitle className="sr-only">{alt || title || "Image preview"}</DialogTitle>
+        <DialogTitle className="sr-only">{alt || title || t("editor.imagePreview")}</DialogTitle>
         <img
           src={src}
           alt={alt || ""}

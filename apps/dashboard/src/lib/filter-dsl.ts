@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import i18n from "i18next"
 import { extractTagNames } from "@/lib/tags-utils"
 import { resolvePolicies, type Seed } from "@beechcms/core"
 import type { ContentEntry } from "@/lib/dynamic-columns"
@@ -39,7 +40,7 @@ export function buildFilterableColumns(
   const columns: FilterableColumn[] = [{ columnId: "slug", label: "Slug", type: "system" }]
   // The status column exists only when the seed has the draft workflow.
   if (seed.allowDrafts) {
-    columns.push({ columnId: "status", label: "Stato", type: "select", selectOptions: availableStatusOptions })
+    columns.push({ columnId: "status", label: i18n.t("content.table.status"), type: "select", selectOptions: availableStatusOptions })
   }
   for (const branch of seed.branches) {
     if (!resolvePolicies(branch).filter) continue

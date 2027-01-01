@@ -4,6 +4,7 @@
 
 "use client"
 
+import { useTranslation } from "react-i18next"
 import { More, Logout as LogOut, Settings } from '@/components/icons'
 import { useSettingsDialog } from "@/features/settings"
 
@@ -53,6 +54,7 @@ export function NavUser({
   user,
   onLogout,
 }: NavUserProps) {
+  const { t } = useTranslation()
   const { openSettings } = useSettingsDialog()
   const initials = getInitials(user.name, user.email)
 
@@ -102,13 +104,13 @@ export function NavUser({
             <DropdownMenuGroup>
               <DropdownMenuItem onClick={() => openSettings()}>
                 <Settings />
-                Account
+                {t("settings.groups.account")}
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => onLogout?.()}>
               <LogOut />
-              Log out
+              {t("settings.logout")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

@@ -22,6 +22,7 @@
  *                and the column header + the current group header stay pinned while the table scrolls inside.
  */
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import type { Table as TanstackTable } from "@tanstack/react-table"
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area"
@@ -78,6 +79,7 @@ export function DataTableBody<TData, TValue>({
   props,
   selection,
 }: DataTableBodyProps<TData, TValue>) {
+  const { t } = useTranslation()
   const { emptyState, enableColumnResizing, manualPagination, data, totalRows: totalRowsProp } = props
   const scrollContainerRef = React.useRef<HTMLDivElement>(null)
   const rows = table.getRowModel().rows
@@ -210,7 +212,7 @@ export function DataTableBody<TData, TValue>({
 
   const renderTableRows = () => {
     if (rows.length === 0) {
-      return <EmptyRow colSpan={columnCount} isCustom={!!emptyState}>{emptyState ?? "Nessun risultato."}</EmptyRow>
+      return <EmptyRow colSpan={columnCount} isCustom={!!emptyState}>{emptyState ?? t("common.noResults")}</EmptyRow>
     }
     return renderPaginatedRows()
   }

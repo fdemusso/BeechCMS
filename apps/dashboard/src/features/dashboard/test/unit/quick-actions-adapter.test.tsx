@@ -23,7 +23,7 @@ describe("QuickActionsAdapter", () => {
     document.addEventListener("keydown", onKeyDown)
     render(<QuickActionsAdapter />)
 
-    fireEvent.click(screen.getByText("Nuovo Contenuto"))
+    fireEvent.click(screen.getByText("New content"))
     document.removeEventListener("keydown", onKeyDown)
 
     expect(onKeyDown).toHaveBeenCalledTimes(1)
@@ -34,7 +34,7 @@ describe("QuickActionsAdapter", () => {
   it("navigates to /settings when the media action is clicked", () => {
     render(<QuickActionsAdapter />)
 
-    fireEvent.click(screen.getByText("Carica Media"))
+    fireEvent.click(screen.getByText("Upload media"))
 
     expect(navigate).toHaveBeenCalledWith("/settings")
   })
@@ -42,7 +42,7 @@ describe("QuickActionsAdapter", () => {
   it("navigates to /settings when the collections action is clicked", () => {
     render(<QuickActionsAdapter />)
 
-    fireEvent.click(screen.getByText("Gestisci Collezioni"))
+    fireEvent.click(screen.getByText("Manage collections"))
 
     expect(navigate).toHaveBeenCalledWith("/settings")
   })

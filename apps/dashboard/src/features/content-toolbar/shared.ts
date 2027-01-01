@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import i18n from "i18next"
 import { arrayMove } from "@dnd-kit/sortable"
 import { isSingleChoiceTags, type DashboardView, type Seed } from "@beechcms/core"
 import type {
@@ -152,7 +153,7 @@ export interface GroupableColumn {
 export function getGroupableColumns(
   seed: Seed,
   availableStatusOptions: string[] = [],
-  statusLabel: string = "Stato"
+  statusLabel: string = i18n.t("content.table.status")
 ): GroupableColumn[] {
   const result: GroupableColumn[] = []
   // The status column exists only when the seed has the draft workflow.

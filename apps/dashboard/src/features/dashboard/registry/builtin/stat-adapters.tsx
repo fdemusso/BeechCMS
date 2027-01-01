@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale"
 import { useTranslation } from "react-i18next"
 import type { StatWidgetConfig } from "@beechcms/core"
 import { FileText, Globe, Flash as Zap, Database } from '@/components/icons'
@@ -34,7 +35,7 @@ function getStatData(key: StatKey, data: StatDataBundle, t: TranslateFn) {
     case "total":
       return {
         title: t("dashboard.widgets.stat.total.title"),
-        value: statsLoading ? "..." : statsData?.total.toLocaleString() ?? "0",
+        value: statsLoading ? "..." : formatDecimal(statsData?.total ?? 0),
         icon: FileText,
         description: t("dashboard.widgets.stat.total.description"),
         trend: statsData?.total
@@ -44,7 +45,7 @@ function getStatData(key: StatKey, data: StatDataBundle, t: TranslateFn) {
     case "visitors":
       return {
         title: t("dashboard.widgets.stat.visitors.title"),
-        value: cfLoading ? "..." : cfData?.visitors.value.toLocaleString() ?? "0",
+        value: cfLoading ? "..." : formatDecimal(cfData?.visitors.value ?? 0),
         icon: Globe,
         description: t("dashboard.widgets.stat.visitors.description"),
         trend: cfData?.visitors.trend

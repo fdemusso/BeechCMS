@@ -1,3 +1,4 @@
+import { formatDecimal } from "@/lib/locale"
 import type { IconComponent } from '@/lib/icon-registry'
 // SPDX-License-Identifier: BUSL-1.1
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
@@ -65,7 +66,7 @@ export function StatCard({ title, value, icon: Icon, description, timeLabel, tre
               )}>
                 {trend.direction === 'up' && <TrendingUp className="size-3" />}
                 {trend.direction === 'down' && <TrendingDown className="size-3" />}
-                {trend.direction === 'up' ? "+" : trend.direction === 'down' ? "-" : ""}{trend.value}%
+                {trend.direction === 'up' ? "+" : trend.direction === 'down' ? "-" : ""}{formatDecimal(trend.value)}%
               </span>
             </div>
           )}

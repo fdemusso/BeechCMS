@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next"
 import type { ReactNode } from "react"
 import type { IconComponent } from '@/lib/icon-registry'
 // SPDX-License-Identifier: BUSL-1.1
@@ -76,6 +77,7 @@ function NavSectionMenuItem({
   currentPath,
   currentSearch,
 }: NavSectionMenuItemProps) {
+  const { t } = useTranslation()
   const itemRef = useRef<HTMLLIElement>(null)
 
   // A collapsible parent is open when the current path starts with its base path
@@ -139,7 +141,7 @@ function NavSectionMenuItem({
       <SidebarMenuItem ref={itemRef}>
         <SidebarMenuButton
           tooltip={item.title}
-          onClick={() => toast.info("This feature is not implemented yet.")}
+          onClick={() => toast.info(t("common.notImplemented"))}
         >
           <item.icon />
           <span>{item.title}</span>
@@ -167,7 +169,7 @@ function NavSectionMenuItem({
             <CollapsibleTrigger asChild>
               <SidebarMenuAction className="data-[state=open]:rotate-90">
                 <ChevronRight />
-                <span className="sr-only">Toggle</span>
+                <span className="sr-only">{t("sidebar.toggleSection")}</span>
               </SidebarMenuAction>
             </CollapsibleTrigger>
             <CollapsibleContent>

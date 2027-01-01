@@ -2,11 +2,12 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { compareText } from "@/lib/locale"
 import { resolveMediaFolderPaths, type MediaFolder, type MediaFolderPathSegment } from "@beechcms/core"
 
 export interface MediaFolderNode { readonly folder: MediaFolder; readonly children: readonly MediaFolderNode[] }
 
-const byName = (a: MediaFolder, b: MediaFolder) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })
+const byName = (a: MediaFolder, b: MediaFolder) => compareText(a.name, b.name, { sensitivity: "base" })
 
 function childrenByParent(folders: readonly MediaFolder[]): Map<string | null, MediaFolder[]> {
   const knownIds = new Set(folders.map((folder) => folder.id))

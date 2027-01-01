@@ -45,6 +45,16 @@
     "breadcrumb": {
       "label": "Breadcrumb",
       "more": "More"
+    },
+    "keys": {
+      "delete": "Del",
+      "enter": "Enter"
+    },
+    "notImplemented": "This feature is not available yet.",
+    "invalidJson": "Invalid JSON",
+    "cell": {
+      "expand": "Hover or click to expand",
+      "collapse": "Click to collapse"
     }
   },
   "status": {
@@ -233,6 +243,10 @@
         "deleted": "{{name}} deleted",
         "inUse": "{{name}} is in use now and was not deleted.",
         "deleteFailed": "Could not delete the file. Try again."
+      },
+      "siteStatus": {
+        "online": "Site online",
+        "verifiedAt": "Checked at {{time}}"
       }
     },
     "widgetRegistry": {
@@ -536,6 +550,28 @@
         "unknown_column": "{{option}}: \"{{received}}\" is not a field of this content type.",
         "unusable_column": "{{option}}: the field \"{{received}}\" cannot be used here."
       }
+    },
+    "systemHealth": {
+      "monthlyRequests": "D1 monthly requests",
+      "storageUsed": "R2 storage used",
+      "lastCheck": "Last check: {{time}}",
+      "status": {
+        "healthy": "Healthy",
+        "warning": "Warning"
+      }
+    },
+    "quickActions": {
+      "newContent": "New content",
+      "uploadMedia": "Upload media",
+      "manageCollections": "Manage collections",
+      "configuration": "Configuration"
+    },
+    "aiInsights": {
+      "title": "Beech AI Insights",
+      "observation": "You have created a lot of content in the \"{{category}}\" category, but little of it has a meta description optimised for SEO.",
+      "suggestionLabel": "Suggestion:",
+      "suggestion": "I can generate SEO descriptions for your last 5 articles automatically.",
+      "action": "Optimise now"
     }
   },
   "editor": {
@@ -597,7 +633,50 @@
     },
     "imageUploadFailed": "{{name}} was not uploaded",
     "imageNotUploaded": "Upload failed. This image will not be saved.",
-    "imageUploading": "Uploading image"
+    "imageUploading": "Uploading image",
+    "linkEdit": "Edit link",
+    "linkOpen": "Open link in a new tab",
+    "linkClear": "Remove link",
+    "linkCopy": "Copy link",
+    "imagePreview": "Image preview",
+    "imageLoadFailed": "Could not load the image",
+    "imageAction": {
+      "copyImage": {
+        "done": "Image copied",
+        "failed": "Could not copy the image"
+      },
+      "copyLink": {
+        "done": "Image link copied",
+        "failed": "Could not copy the image link"
+      },
+      "download": {
+        "done": "Image downloaded",
+        "failed": "Could not download the image"
+      }
+    },
+    "color": {
+      "default": "Default",
+      "boldBlue": "Bold blue",
+      "boldTeal": "Bold teal",
+      "boldGreen": "Bold green",
+      "boldOrange": "Bold orange",
+      "boldRed": "Bold red",
+      "boldPurple": "Bold purple",
+      "gray": "Gray",
+      "blue": "Blue",
+      "teal": "Teal",
+      "green": "Green",
+      "orange": "Orange",
+      "red": "Red",
+      "purple": "Purple",
+      "lightGray": "Light gray",
+      "subtleBlue": "Blue subtle",
+      "subtleTeal": "Teal subtle",
+      "subtleGreen": "Green subtle",
+      "subtleYellow": "Yellow subtle",
+      "subtleRed": "Red subtle",
+      "subtlePurple": "Purple subtle"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -1044,7 +1123,8 @@
         "title": "There isn't anything here"
       },
       "emptyCreateFirst": "Create your first {{label}}",
-      "cellCopied": "Value copied"
+      "cellCopied": "Value copied",
+      "seedNotFound": "Seed \"{{slug}}\" not found"
     },
     "views": {
       "add": "Add view",
@@ -1230,7 +1310,8 @@
       "showTrashedReferences": "{{field}}: open the Trash ({{total}})",
       "bulkTrashed_one": "{{count}} entry moved to Trash",
       "bulkTrashed_other": "{{count}} entries moved to Trash",
-      "bulkPartialFailure": "{{count}} of {{total}} entries could not be moved to the Trash. Confirm to retry them."
+      "bulkPartialFailure": "{{count}} of {{total}} entries could not be moved to the Trash. Confirm to retry them.",
+      "failed": "Could not delete"
     },
     "undoDelete": {
       "trashed": "Moved to Trash",
@@ -1269,7 +1350,9 @@
         "placeholder": "Search column..."
       },
       "noColumns": "No columns found",
-      "invertOrder": "Invert order"
+      "invertOrder": "Invert order",
+      "ascShort": "ASC",
+      "descShort": "DESC"
     },
     "filter": {
       "tooltip": "Filters",
@@ -1662,7 +1745,12 @@
     "analytics": "Analytics",
     "studio": "Studio",
     "toggle": "Toggle sidebar",
-    "mediaLibrary": "Media library"
+    "mediaLibrary": "Media library",
+    "toggleSection": "Expand or collapse",
+    "mobile": {
+      "title": "Sidebar",
+      "description": "Shows the sidebar on small screens."
+    }
   },
   "drafts": {
     "title": "Drafts",
@@ -2199,7 +2287,8 @@
     "warnFullWidthColumns": "This section contains a full-width field. Column count cannot be changed.",
     "defaultTab": {
       "badge": "Default"
-    }
+    },
+    "newTab": "New tab"
   },
   "fields": {
     "tags": {
@@ -2229,6 +2318,9 @@
       "item": "Item",
       "itemsCount": "{{count}} item",
       "itemsCount_other": "{{count}} items"
+    },
+    "rating": {
+      "setValue": "Set rating to {{value}}"
     }
   },
   "seedBuilder": {
@@ -2730,7 +2822,9 @@
     "board": {
       "loading": "Loading…",
       "draftsEnabled": "Kanban is not available for seeds with drafts enabled.",
-      "noCompatibleField": "No compatible field found for the Kanban view."
+      "noCompatibleField": "No compatible field found for the Kanban view.",
+      "moveFailed": "Could not move the card. Try again.",
+      "entryGone": "This entry is no longer available."
     }
   },
   "oauth": {
@@ -3416,6 +3510,20 @@
       "gone_other": "{{count}} files no longer exist and were removed from the selection",
       "choose": "Choose",
       "waitUploads": "Wait for the uploads to finish"
+    }
+  },
+  "analytics": {
+    "description": "The analytics dashboard is under development.",
+    "empty": {
+      "title": "No analytics data available",
+      "description": "This page will show system usage, content trends and database metrics."
+    }
+  },
+  "scheduled": {
+    "description": "Scheduled publication queues.",
+    "empty": {
+      "title": "No scheduled content",
+      "description": "This page will show upcoming publications, timed automations and scheduled releases."
     }
   }
 }

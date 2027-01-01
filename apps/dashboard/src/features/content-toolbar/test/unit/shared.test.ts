@@ -86,7 +86,7 @@ describe("content-toolbar/shared", () => {
     const withFewStatus = getGroupableColumns(seed, ["draft", "published"])
     expect(withFewStatus[0]).toEqual({
       columnId: "status",
-      label: "Stato",
+      label: "Status",
       section: "recommended",
     })
     expect(withFewStatus.some((c) => c.columnId === "isLive" && c.section === "recommended")).toBe(

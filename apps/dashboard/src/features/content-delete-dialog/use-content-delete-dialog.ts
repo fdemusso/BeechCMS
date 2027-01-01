@@ -49,7 +49,7 @@ export function useContentDeleteDialog({
     } catch (err) {
       const references = blockingReferences(problemsOf(err))
       const blocked = relationInUseMessage(t, references, resolvedMode)
-      const message = err instanceof Error ? err.message : "Error during deletion"
+      const message = err instanceof Error ? err.message : t("content.deleteDialog.failed")
       // A bulk failure also says how many entries stayed, which the reason alone does not.
       setError(blocked && err instanceof BulkDeleteError ? `${message} ${blocked}` : (blocked ?? message))
       setErrorLinks(referenceLinks(t, references, entryIds?.length === 1 ? entryIds[0] : undefined))

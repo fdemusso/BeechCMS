@@ -56,8 +56,8 @@ describe("NumberEdit Componenti (VSA)", () => {
     }
     render(<NumberEdit branch={branch} value={2.5} onChange={onChange} />)
     
-    // Trova un mezzo bottone specifico, es "Imposta voto 3.5"
-    const halfButton = screen.getByLabelText("Imposta voto 3.5")
+    // Trova un mezzo bottone specifico, es "Set rating to 3.5"
+    const halfButton = screen.getByLabelText("Set rating to 3.5")
     fireEvent.click(halfButton)
     expect(onChange).toHaveBeenCalledWith(3.5)
   })

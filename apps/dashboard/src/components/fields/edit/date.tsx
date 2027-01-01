@@ -26,7 +26,7 @@ export function DateEdit({ branch, value, onChange }: FieldEditProps) {
       placeholder={
         acceptsExpression
           ? t("content.editor.templateMode.datePlaceholder", { example: DATE_EXPRESSION_EXAMPLE })
-          : t("content.editor.selectDate", "Seleziona una data")
+          : t("content.editor.selectDate")
       }
     />
   )

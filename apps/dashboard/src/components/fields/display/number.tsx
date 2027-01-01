@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import { Star } from '@/components/icons'
 import { cn } from "@/lib/utils"
 import { Progress } from "@/components/ui/progress"
@@ -70,6 +71,7 @@ function PercentageDisplay({ value, formatted }: { value: number; formatted: str
  * presentation: a star rating widget, a percentage progress bar, or a plain formatted number.
  */
 export function NumberDisplay({ branch, value }: FieldDisplayProps) {
+  useTranslation() // renders again when the language changes
   if (value == null) {
     return <div className="text-muted-foreground">-</div>
   }

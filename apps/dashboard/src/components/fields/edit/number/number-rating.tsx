@@ -2,6 +2,8 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
+import { formatDecimal } from "@/lib/locale"
 import { Star } from '@/components/icons'
 import { cn } from "@/lib/utils"
 import type { FieldEditProps } from "../../types"
@@ -14,6 +16,7 @@ import { useNumberRating } from "./use-number-rating"
  * Hover previews the value locally before `onChange` commits a click.
  */
 export function NumberRating({ branch, value, onChange }: FieldEditProps) {
+  const { t } = useTranslation()
   const { max, allowHalf, setHoverValue, getStarState } = useNumberRating(branch.numberOptions, value)
 
   return (
@@ -52,14 +55,14 @@ export function NumberRating({ branch, value, onChange }: FieldEditProps) {
                   <button 
                     type="button"
                     className="h-full w-1/2 appearance-none bg-transparent border-none p-0 cursor-pointer"
-                    aria-label={`Imposta voto ${starValue - 0.5}`}
+                    aria-label={t("fields.rating.setValue", { value: formatDecimal(starValue - 0.5) })}
                     onMouseEnter={() => setHoverValue(starValue - 0.5)}
                     onClick={() => onChange(starValue - 0.5)}
                   />
                   <button 
                     type="button"
                     className="h-full w-1/2 appearance-none bg-transparent border-none p-0 cursor-pointer"
-                    aria-label={`Imposta voto ${starValue}`}
+                    aria-label={t("fields.rating.setValue", { value: formatDecimal(starValue) })}
                     onMouseEnter={() => setHoverValue(starValue)}
                     onClick={() => onChange(starValue)}
                   />
@@ -68,7 +71,7 @@ export function NumberRating({ branch, value, onChange }: FieldEditProps) {
                 <button 
                   type="button"
                   className="h-full w-full appearance-none bg-transparent border-none p-0 cursor-pointer"
-                  aria-label={`Imposta voto ${starValue}`}
+                  aria-label={t("fields.rating.setValue", { value: formatDecimal(starValue) })}
                   onMouseEnter={() => setHoverValue(starValue)}
                   onClick={() => onChange(starValue)}
                 />

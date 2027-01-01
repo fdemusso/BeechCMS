@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useRef, useCallback, useEffect } from 'react'
 import {
   useSensors,
@@ -413,10 +414,10 @@ export function useKanbanDrag(opts: UseKanbanDragOptions) {
           },
         )
         dispatch({ type: 'DRAG_REMOVE', entryId })
-        toast.error('Questa entry non è più disponibile.')
+        toast.error(i18n.t('kanban.board.entryGone'))
       } else {
         dispatch({ type: 'DRAG_ROLLBACK', entryId })
-        toast.error('Impossibile spostare la scheda. Riprovare.')
+        toast.error(i18n.t('kanban.board.moveFailed'))
       }
     }
   }, [queryClient])

@@ -10,13 +10,13 @@ export function ScheduledPage() {
   return (
     <AppShell>
       <PageBody>
-        <PageHeader className="mb-6" title={t("sidebar.scheduled")} description="Scheduled publication queues." />
+        <PageHeader className="mb-6" title={t("sidebar.scheduled")} description={t("scheduled.description")} />
 
         <div className="flex items-center justify-center h-[400px] border border-dashed rounded-lg border-muted-foreground/30 bg-card p-6 text-center">
           <div className="max-w-md space-y-2">
-            <h3 className="font-heading text-xl font-bold tracking-tight">No scheduled contents</h3>
+            <h3 className="font-heading text-xl font-bold tracking-tight">{t("scheduled.empty.title")}</h3>
             <p className="text-sm text-muted-foreground">
-              This page will display upcoming publications, timed automations, and scheduled releases.
+              {t("scheduled.empty.description")}
             </p>
           </div>
         </div>

@@ -2,8 +2,9 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import { describe, it, expect } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { describe, it, expect, afterEach } from "vitest"
+import { act, render, screen } from "@testing-library/react"
+import i18n from "i18next"
 import { BooleanDisplay } from "@/components/fields/display/boolean"
 import { DateDisplay } from "@/components/fields/display/date"
 import { JsonDisplay } from "@/components/fields/display/json"
@@ -38,6 +39,10 @@ describe("BooleanDisplay", () => {
 })
 
 describe("DateDisplay", () => {
+  afterEach(async () => {
+    await i18n.changeLanguage("en")
+  })
+
   it("null value mostra '-'", () => {
     render(<DateDisplay branch={branch} value={null} />)
     expect(screen.getByText("-")).toBeInTheDocument()
@@ -52,6 +57,25 @@ describe("DateDisplay", () => {
     render(<DateDisplay branch={branch} value="2024-06-15T00:00:00.000Z" />)
     const el = screen.getByText(/2024/)
     expect(el).toBeInTheDocument()
+  })
+
+  it.each([
+    ["en", "Jun 15, 2024"],
+    ["it", "15 giu 2024"],
+  ])("formats the date in the dashboard language (%s)", async (language, expected) => {
+    await i18n.changeLanguage(language)
+
+    render(<DateDisplay branch={branch} value="2024-06-15T12:00:00" />)
+
+    expect(screen.getByText(expected)).toBeInTheDocument()
+  })
+
+  it("redraws when the language changes, without a reload", async () => {
+    render(<DateDisplay branch={branch} value="2024-06-15T12:00:00" />)
+
+    await act(() => i18n.changeLanguage("de"))
+
+    expect(screen.getByText("15. Juni 2024")).toBeInTheDocument()
   })
 
   it("stringa non-data mostra 'Invalid Date' (comportamento Intl)", () => {
@@ -71,15 +95,15 @@ describe("NumberDisplay", () => {
     expect(screen.getByText("0")).toBeInTheDocument()
   })
 
-  it("numero formattato con Intl it-IT", () => {
+  it("formats a number in the dashboard language", () => {
     render(<NumberDisplay branch={branch} value={1234567} />)
-    const el = screen.getByText(/1\.234\.567/)
+    const el = screen.getByText(/1,234,567/)
     expect(el).toBeInTheDocument()
   })
 
   it("decimali troncati a 2 cifre", () => {
     render(<NumberDisplay branch={branch} value={3.14159} />)
-    expect(screen.getByText(/3,14/)).toBeInTheDocument()
+    expect(screen.getByText(/3\.14/)).toBeInTheDocument()
   })
 
   it("rating: renderizza 5 stelle per valore 3 su max 5", () => {

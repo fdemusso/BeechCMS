@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
@@ -26,6 +27,7 @@ export function ExpandableCell({
   maxLength = 50,
   className = "",
 }: ExpandableCellProps) {
+  const { t } = useTranslation()
   const [isPinned, setIsPinned] = React.useState(false)
   const [isHovered, setIsHovered] = React.useState(false)
   const collapseTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -103,7 +105,7 @@ export function ExpandableCell({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onClick={handleClick}
-      title={isPinned ? "Clicca per comprimere" : "Passa il mouse o clicca per espandere"}
+      title={isPinned ? t("common.cell.collapse") : t("common.cell.expand")}
     >
       <span className={cn("block", isExpanded ? "break-words whitespace-normal" : "overflow-hidden text-ellipsis whitespace-nowrap")}>
         {content}

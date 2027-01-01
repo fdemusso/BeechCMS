@@ -20,12 +20,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { useTheme } from "../../hooks/use-theme"
 
 interface ColorItem {
   cssVar: string
-  label: string
-  darkLabel?: string
+  labelKey: string
 }
 
 interface ColorPalette {
@@ -39,39 +37,39 @@ const COLORS: ColorPalette[] = [
     label: "Palette 1",
     inverse: "var(--background)",
     colors: [
-      { cssVar: "var(--foreground)", label: "Default" },
-      { cssVar: "var(--mt-accent-bold-blue)", label: "Bold blue" },
-      { cssVar: "var(--mt-accent-bold-teal)", label: "Bold teal" },
-      { cssVar: "var(--mt-accent-bold-green)", label: "Bold green" },
-      { cssVar: "var(--mt-accent-bold-orange)", label: "Bold orange" },
-      { cssVar: "var(--mt-accent-bold-red)", label: "Bold red" },
-      { cssVar: "var(--mt-accent-bold-purple)", label: "Bold purple" },
+      { cssVar: "var(--foreground)", labelKey: "editor.color.default" },
+      { cssVar: "var(--mt-accent-bold-blue)", labelKey: "editor.color.boldBlue" },
+      { cssVar: "var(--mt-accent-bold-teal)", labelKey: "editor.color.boldTeal" },
+      { cssVar: "var(--mt-accent-bold-green)", labelKey: "editor.color.boldGreen" },
+      { cssVar: "var(--mt-accent-bold-orange)", labelKey: "editor.color.boldOrange" },
+      { cssVar: "var(--mt-accent-bold-red)", labelKey: "editor.color.boldRed" },
+      { cssVar: "var(--mt-accent-bold-purple)", labelKey: "editor.color.boldPurple" },
     ],
   },
   {
     label: "Palette 2",
     inverse: "hsl(var(--background))",
     colors: [
-      { cssVar: "var(--mt-accent-gray)", label: "Gray" },
-      { cssVar: "var(--mt-accent-blue)", label: "Blue" },
-      { cssVar: "var(--mt-accent-teal)", label: "Teal" },
-      { cssVar: "var(--mt-accent-green)", label: "Green" },
-      { cssVar: "var(--mt-accent-orange)", label: "Orange" },
-      { cssVar: "var(--mt-accent-red)", label: "Red" },
-      { cssVar: "var(--mt-accent-purple)", label: "Purple" },
+      { cssVar: "var(--mt-accent-gray)", labelKey: "editor.color.gray" },
+      { cssVar: "var(--mt-accent-blue)", labelKey: "editor.color.blue" },
+      { cssVar: "var(--mt-accent-teal)", labelKey: "editor.color.teal" },
+      { cssVar: "var(--mt-accent-green)", labelKey: "editor.color.green" },
+      { cssVar: "var(--mt-accent-orange)", labelKey: "editor.color.orange" },
+      { cssVar: "var(--mt-accent-red)", labelKey: "editor.color.red" },
+      { cssVar: "var(--mt-accent-purple)", labelKey: "editor.color.purple" },
     ],
   },
   {
     label: "Palette 3",
     inverse: "var(--foreground)",
     colors: [
-      { cssVar: "#f5f5f5", label: "Light Gray" }, // design-ok: text colour offered to the user, stored as data
-      { cssVar: "var(--mt-accent-blue-subtler)", label: "Blue subtle" },
-      { cssVar: "var(--mt-accent-teal-subtler)", label: "Teal subtle" },
-      { cssVar: "var(--mt-accent-green-subtler)", label: "Green subtle" },
-      { cssVar: "var(--mt-accent-yellow-subtler)", label: "Yellow subtle" },
-      { cssVar: "var(--mt-accent-red-subtler)", label: "Red subtle" },
-      { cssVar: "var(--mt-accent-purple-subtler)", label: "Purple subtle" },
+      { cssVar: "#f5f5f5", labelKey: "editor.color.lightGray" }, // design-ok: text colour offered to the user, stored as data
+      { cssVar: "var(--mt-accent-blue-subtler)", labelKey: "editor.color.subtleBlue" },
+      { cssVar: "var(--mt-accent-teal-subtler)", labelKey: "editor.color.subtleTeal" },
+      { cssVar: "var(--mt-accent-green-subtler)", labelKey: "editor.color.subtleGreen" },
+      { cssVar: "var(--mt-accent-yellow-subtler)", labelKey: "editor.color.subtleYellow" },
+      { cssVar: "var(--mt-accent-red-subtler)", labelKey: "editor.color.subtleRed" },
+      { cssVar: "var(--mt-accent-purple-subtler)", labelKey: "editor.color.subtlePurple" },
     ],
   },
 ]
@@ -82,8 +80,8 @@ const MemoizedColorButton = React.memo<{
   inverse: string
   onClick: (value: string) => void
 }>(({ color, isSelected, inverse, onClick }) => {
-  const isDarkMode = useTheme()
-  const label = isDarkMode && color.darkLabel ? color.darkLabel : color.label
+  const { t } = useTranslation()
+  const label = t(color.labelKey)
 
   return (
     <Tooltip>

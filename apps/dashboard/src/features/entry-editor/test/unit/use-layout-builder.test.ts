@@ -90,7 +90,7 @@ describe("useLayoutBuilder", () => {
         result.current.addTab()
       })
       expect(result.current.draft.tabs).toHaveLength(2)
-      expect(result.current.draft.tabs[1].label).toBe("New Tab")
+      expect(result.current.draft.tabs[1].label).toBe("New tab")
       expect(result.current.isDirty).toBe(true)
 
       const secondTabId = result.current.draft.tabs[1].id

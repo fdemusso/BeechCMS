@@ -13,7 +13,7 @@ import { sanitizeHtml } from "@/lib/sanitize-html"
 const RICHTEXT_BRANCH: Branch = {
   id: "br_01",
   alias: "body",
-  label: "Corpo del testo",
+  label: "Body text",
   type: "richtext",
 }
 
@@ -26,7 +26,7 @@ const RICHTEXT_BRANCH: Branch = {
  */
 export function TestFieldsPage() {
   const [html, setHtml] = React.useState<string>(
-    "<h2>Titolo di esempio</h2><p>Scrivi qui il tuo contenuto <strong>ricco</strong>.</p><ul><li>Primo punto</li><li>Secondo punto</li></ul>"
+    "<h2>Sample title</h2><p>Write your <strong>rich</strong> content here.</p><ul><li>First point</li><li>Second point</li></ul>"
   )
 
   return (
@@ -34,7 +34,7 @@ export function TestFieldsPage() {
       <div className="mx-auto w-full max-w-screen-2xl p-6 space-y-8">
         <PageHeader
           title="Field Playground"
-          description={<>Pagina di test per il campo <code className="font-mono bg-muted px-1 py-0.5 rounded text-xs">richtext</code></>}
+          description={<>Test page for the field <code className="font-mono bg-muted px-1 py-0.5 rounded text-xs">richtext</code></>}
         />
 
         {/* Editor */}
@@ -49,9 +49,9 @@ export function TestFieldsPage() {
           </div>
         </section>
 
-        {/* Preview HTML renderizzato */}
+        {/* Rendered HTML preview */}
         <section className="space-y-3">
-          <h2 className="font-heading text-base font-medium">Preview — <span className="text-muted-foreground font-normal">HTML compilato con stili applicati</span></h2>
+          <h2 className="font-heading text-base font-medium">Preview — <span className="text-muted-foreground font-normal">Rendered HTML with styles applied</span></h2>
           <div
             className="richtext-content rounded-control border border-input bg-background px-4 py-3 max-w-2xl"
             dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
@@ -60,7 +60,7 @@ export function TestFieldsPage() {
 
         {/* HTML raw output */}
         <section className="space-y-3">
-          <h2 className="font-heading text-base font-medium">Output HTML grezzo</h2>
+          <h2 className="font-heading text-base font-medium">Raw HTML output</h2>
           <pre className="rounded-control border border-input bg-muted/30 px-4 py-3 text-xs font-mono whitespace-pre-wrap break-all max-w-2xl max-h-48 overflow-auto">
             {html}
           </pre>

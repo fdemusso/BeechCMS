@@ -310,7 +310,7 @@ export function generateColumns(
                     disabled={!canDelete}
                   >
                     {translate("common.action.delete")}
-                    <DropdownMenuShortcut>Del</DropdownMenuShortcut>
+                    <DropdownMenuShortcut>{translate("common.keys.delete")}</DropdownMenuShortcut>
                   </DropdownMenuItem>
                 </>
               ) : (
@@ -333,7 +333,7 @@ export function generateColumns(
                     disabled={!canUpdate}
                   >
                     {translate("common.edit")}
-                    <DropdownMenuShortcut>Enter</DropdownMenuShortcut>
+                    <DropdownMenuShortcut>{translate("common.keys.enter")}</DropdownMenuShortcut>
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => onDelete(entry.id)}
@@ -341,7 +341,7 @@ export function generateColumns(
                     disabled={!canDelete}
                   >
                     {translate("common.action.delete")}
-                    <DropdownMenuShortcut>Del</DropdownMenuShortcut>
+                    <DropdownMenuShortcut>{translate("common.keys.delete")}</DropdownMenuShortcut>
                   </DropdownMenuItem>
                 </>
               )}

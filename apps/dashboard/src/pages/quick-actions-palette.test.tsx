@@ -17,7 +17,7 @@ describe("Quick actions and the command palette", () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByText("Nuovo Contenuto"))
+    fireEvent.click(screen.getByText("New content"))
 
     expect(result.current.open).toBe(true)
     expect(result.current.pages).toEqual(["root", "create"])

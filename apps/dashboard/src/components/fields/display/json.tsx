@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import { ExpandableCell } from "@/components/ui/expandable-cell"
 import type { FieldDisplayProps } from "../types"
 
@@ -14,6 +15,7 @@ const DEFAULT_JSON_MAX_LENGTH = 40
  * and truncated via {@link ExpandableCell}.
  */
 export function JsonDisplay({ value, options }: FieldDisplayProps) {
+  const { t } = useTranslation()
   if (value == null || value === "") {
     return <div className="text-muted-foreground">-</div>
   }
@@ -23,7 +25,7 @@ export function JsonDisplay({ value, options }: FieldDisplayProps) {
     try {
       parsed = JSON.parse(value)
     } catch {
-      return <div className="text-muted-foreground">Invalid JSON</div>
+      return <div className="text-muted-foreground">{t("common.invalidJson")}</div>
     }
   }
 
@@ -38,6 +40,6 @@ export function JsonDisplay({ value, options }: FieldDisplayProps) {
       />
     )
   } catch {
-    return <div className="text-muted-foreground">Invalid JSON</div>
+    return <div className="text-muted-foreground">{t("common.invalidJson")}</div>
   }
 }

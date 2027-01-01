@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import type {
   ColumnSizingState,
@@ -42,6 +43,7 @@ export function useContentTableConfig({
   handleBulkEdit,
   t,
 }: UseContentTableConfigOptions) {
+  const { i18n } = useTranslation()
   const { groupBy, setGroupBy, dateGroupPrecision } = layout
 
   const [columnSizing, setColumnSizing] = React.useState<ColumnSizingState>({})
@@ -85,7 +87,7 @@ export function useContentTableConfig({
     if (!groupBranch || !isSingleChoiceTags(groupBranch)) return data
     const firstTag = (entry: ContentEntry) => extractTagNames(entry.data[groupBranch.alias])[0] ?? null
     return [...data].sort((a, b) => compareTagChoice(groupBranch, firstTag(a), firstTag(b)))
-  }, [data, groupBy, seed])
+  }, [data, groupBy, seed, i18n.language])
 
   const isGroupingByDate = React.useMemo(() => {
     if (!seed || !groupBy) return false
@@ -105,10 +107,10 @@ export function useContentTableConfig({
       } else {
         datePrecisionSegment = "monthYear"
       }
-      return `group:${groupBy}:date:${datePrecisionSegment}`
+      return `group:${groupBy}:date:${datePrecisionSegment}:${i18n.language}`
     }
     return `group:${groupBy ?? "none"}`
-  }, [dateGroupPrecision.day, dateGroupPrecision.month, dateGroupPrecision.year, groupBy, isGroupingByDate])
+  }, [dateGroupPrecision.day, dateGroupPrecision.month, dateGroupPrecision.year, groupBy, isGroupingByDate, i18n.language])
 
   const handleGroupingChange = React.useCallback(
     (g: GroupingState | ((old: GroupingState) => GroupingState)) => {

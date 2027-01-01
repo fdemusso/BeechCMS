@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { formatDecimal } from "@/lib/locale"
 import { lazy, Suspense, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { ChartPie as PieChartIcon } from '@/components/icons'
@@ -83,7 +84,7 @@ export function PieChartWidget({ config, title }: { config: PieChartWidgetConfig
                 style={{ backgroundColor: PIE_COLORS[index % PIE_COLORS.length] }}
               />
               <span className="truncate">{slice.label}</span>
-              <span className="font-mono font-medium text-foreground tabular-nums">{slice.value.toLocaleString()}</span>
+              <span className="font-mono font-medium text-foreground tabular-nums">{formatDecimal(slice.value)}</span>
             </li>
           ))}
           {moreCount > 0 && (

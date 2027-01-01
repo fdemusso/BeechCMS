@@ -4,6 +4,7 @@
 
 import type { AggregationFn } from "@tanstack/react-table"
 import { normalizeDateToYmd } from "@/lib/filter-dsl"
+import { formatDecimal, uiLocale } from "@/lib/locale"
 import type { ContentEntry } from "./dynamic-columns"
 
 /**
@@ -44,7 +45,7 @@ export function getDateGroupValue(
   const date = new Date(normalizedYmd + "T00:00:00")
 
   if (precision.day) {
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(uiLocale(), {
       day: "2-digit",
       month: "long",
       year: "numeric",
@@ -53,7 +54,7 @@ export function getDateGroupValue(
 
   const parts: string[] = []
   if (precision.month) {
-    parts.push(date.toLocaleDateString("en-US", { month: "long" }))
+    parts.push(date.toLocaleDateString(uiLocale(), { month: "long" }))
   }
   if (precision.year) {
     parts.push(String(date.getFullYear()))
@@ -112,7 +113,7 @@ export function formatSum(
   translate: (key: string, options?: any) => string
 ): string {
   if (typeof value === "number" && !Number.isNaN(value)) {
-    return `Σ ${value.toLocaleString("en-US")} · ${translate("content.table.itemCount", { count })}`
+    return `Σ ${formatDecimal(value)} · ${translate("content.table.itemCount", { count })}`
   }
   return translate("content.table.itemCount", { count })
 }

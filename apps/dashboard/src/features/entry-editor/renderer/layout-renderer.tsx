@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import * as React from "react"
 import type { FormLayout, Branch, LocaleConfig } from "@beechcms/core"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -80,6 +81,7 @@ export function LayoutRenderer({
   localization,
   keepTabsMounted = false,
 }: RendererProps) {
+  const { t } = useTranslation()
   const [internalActiveTabId, setInternalActiveTabId] = React.useState(
     () => layout.tabs[0]?.id ?? ""
   )
@@ -115,7 +117,7 @@ export function LayoutRenderer({
               value={DANGER_ZONE_TAB_ID}
               className="px-0 py-3 font-medium text-status-danger-foreground data-[state=active]:text-status-danger-foreground"
             >
-              {dangerZoneLabel ?? "Danger Zone"}
+              {dangerZoneLabel ?? t("content.editor.tabs.dangerZone")}
             </TabsTrigger>
           )}
         </TabsList>

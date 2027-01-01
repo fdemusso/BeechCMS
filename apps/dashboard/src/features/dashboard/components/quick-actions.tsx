@@ -2,6 +2,7 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
+import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { PlusCircle, Image as ImageIcon, Settings, Grid as LayoutGrid } from '@/components/icons'
@@ -11,17 +12,18 @@ interface QuickActionsProps {
 }
 
 export function QuickActions({ onAction }: QuickActionsProps) {
+  const { t } = useTranslation()
   const actions = [
-    { id: 'new-entry', label: 'Nuovo Contenuto', icon: PlusCircle, color: 'text-muted-foreground' },
-    { id: 'media', label: 'Carica Media', icon: ImageIcon, color: 'text-muted-foreground' },
-    { id: 'collections', label: 'Gestisci Collezioni', icon: LayoutGrid, color: 'text-muted-foreground' },
-    { id: 'settings', label: 'Configurazione', icon: Settings, color: 'text-muted-foreground' },
+    { id: 'new-entry', label: t('dashboard.quickActions.newContent'), icon: PlusCircle, color: 'text-muted-foreground' },
+    { id: 'media', label: t('dashboard.quickActions.uploadMedia'), icon: ImageIcon, color: 'text-muted-foreground' },
+    { id: 'collections', label: t('dashboard.quickActions.manageCollections'), icon: LayoutGrid, color: 'text-muted-foreground' },
+    { id: 'settings', label: t('dashboard.quickActions.configuration'), icon: Settings, color: 'text-muted-foreground' },
   ]
 
   return (
     <Card className="border-none bg-background/50 backdrop-blur-sm">
       <CardHeader>
-        <CardTitle className="text-xl font-bold">Azioni Rapide</CardTitle>
+        <CardTitle className="text-xl font-bold">{t("dashboard.widgetRegistry.widgets.quickActions.label")}</CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-4">
         {actions.map((action) => (

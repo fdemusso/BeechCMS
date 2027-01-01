@@ -51,7 +51,7 @@ const ImageStatus: React.FC<ImageStatusProps> = ({ isUploading, error }) => {
         <div className="absolute inset-0 flex flex-col items-center justify-center p-2 text-center">
           <InfoCircledIcon className="text-destructive size-8" />
           <p className="text-muted-foreground mt-2 text-sm">
-            {error === "upload" ? t("editor.imageNotUploaded") : "Failed to load image"}
+            {error === "upload" ? t("editor.imageNotUploaded") : t("editor.imageLoadFailed")}
           </p>
         </div>
       )}
