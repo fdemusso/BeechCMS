@@ -24,6 +24,7 @@ export type { CanonicalUser, CanonicalUserKey, CanonicalEntry, CanonicalClaims }
 
 export { provisionSeeds, resetContentTables, seedUsers, seedCanonicalEntries, grantCustomRole } from './seeds/provision'
 export type { SeededCanonicalEntry } from './seeds/provision'
+export { installLegacyColumn } from './seeds/legacy-column'
 
 export {
   createEntryTemplateWith,

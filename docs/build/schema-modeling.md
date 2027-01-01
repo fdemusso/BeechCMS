@@ -70,7 +70,7 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | `format` | `'plain' \| 'markdown' \| 'html' \| 'date' \| 'datetime' \| 'asset-list'` | no | Semantic variant. `date`/`datetime` apply to `date` branches; `asset-list` on a `multiple: true` `file` branch enables gallery management. |
 | `multiple` | `boolean` | no | On `file`: single URL vs `string[]` of URLs. On `relation`: single FK column vs many-to-many junction table, which takes at most 1000 ids per write. On `tags`: omitted/`true` = multiple choice, `false` = at most one value (the stored value is always an array). Kanban axis, sort and group-by require `multiple: false` (kanban also requires `options`). |
 | `options` | `{ value: string, color: string }[]` | no | Closed vocabulary, valid **only** on `tags` (any other type is a fatal seed error). Non-empty, at most 50 entries, unique `value`s, `color` as `#RRGGBB`. Each `value` must already be in canonical tag form (see [Tag values](#tag-values)) and at most 25 characters, otherwise the seed is rejected with the corrected value in the message. Written values must be one of the option values (exact, case-sensitive match); duplicates and values outside the list are rejected with `400`. Static seed metadata, never persisted in entries; generates a TS union in generated types. |
-| `requiredOnCreate` | `boolean` | no | Generates `NOT NULL` in the physical column. On a single relation it also changes the default of `onDelete`. |
+| `requiredOnCreate` | `boolean` | no | The API refuses a create without a value, and the database refuses a write without one. You can turn it on or off at any time. An entry already stored without a value keeps it empty and can still be edited. On a single relation it also changes the default of `onDelete`. |
 | `requiredOnUpdate` | `boolean` | no | Enforced at the API validation layer on update payloads. A masked, hidden or `restricted` Branch [can be left out](/build/field-policies#choose-a-classification). |
 | `localized` | `boolean` | no | Stores a `{ locale: value }` dictionary in the branch's column so editors translate it per content language. `text`, `richtext` and `json` only, at top level or as a sub-field of a repeater or group; the field, or the container of a sub-field, needs `plain` storage, so never `confidential`/`restricted` (fatal validation error). Metadata-only: toggling it never emits DDL or rewrites rows. See [Field-Level Localization](/features/localization). |
 | `policies` | `object` | no | Access/handling policy: see [Protect fields with policies](/build/field-policies). All sub-fields are optional. |
@@ -89,7 +89,7 @@ Only `id`, `alias`, `label` and `type` are required in a stored definition.
 | :--- | :--- | :--- | :--- |
 | `text` | `TEXT` | Titles, slugs, summaries, single-line text, emails | `textOptions: { pattern, minLength, maxLength }` |
 | `number` | `REAL` | Prices, ratings, inventory, metrics | `numberOptions: { format: 'currency' \| 'decimal' \| 'percentage' \| 'compact', currency: 'EUR', min: 0, max: 100, step: 1, decimals: 2, grouping: true, control: 'input' \| 'slider' \| 'rating' \| 'stepper', prefix: '€', suffix: '/mo' }` |
-| `boolean` | `INTEGER (0/1)` with CHECK constraint, none when the Branch is `confidential` or `restricted` | Featured toggles, active statuses | `policies: { filter: true }` |
+| `boolean` | `INTEGER (0/1)`. The database refuses any other value, except when the Branch is `confidential` or `restricted` | Featured toggles, active statuses | `policies: { filter: true }` |
 | `date` | `INTEGER (Unix timestamp in seconds)` | Event dates, deadlines, publication times (API accepts & returns ISO strings) | `format: 'date'` (YYYY-MM-DD) or `format: 'datetime'` (ISO 8601 string) |
 | `file` | `TEXT (URL or JSON Array)` | Images, PDF documents, avatar photos | `fileOptions: { accept: 'image' \| 'document' \| 'any', maxSize: 5242880 }`, plus branch options `multiple: true`, `format: 'asset-list'` |
 | `relation` | `TEXT (FK)` or Junction Table (`multiple: true`) | Author links, category references, many-to-many links | `targetSeed: 'authors'`, `onDelete: 'SET NULL' \| 'CASCADE' \| 'RESTRICT'` (defaults and limits under `onDelete` above). Junction table is named `rel_{seed}_{alias}` and must stay under 256 chars and unique across the whole registry. |
@@ -273,6 +273,29 @@ Because physical storage maps to permanent branch IDs (`br_XX`), the engine exec
     "confirm": "<slug>.<alias>"
   }
   ```
+Every stored value, pending drafts included, is converted to the form the new type stores:
+
+| From | To | Result |
+| :--- | :--- | :--- |
+| `number` | `text` | The shortest form of the number: `5`, `0.1` |
+| `boolean` | `text` | `true` or `false` |
+| `date` | `text` | The ISO 8601 date |
+| `json`, `tags`, `richtext` | `text` | The stored JSON, as text |
+| `text` | `number` | The number. Text that is not exactly one number is refused, and so is one with more digits than a `number` field holds |
+| `text`, `number` | `boolean` | Only `1`, `0`, `true` and `false` |
+| `text` | `date` | Only ISO 8601 dates, without fractions of a second |
+| `number` | `date` | Whole Unix seconds between the years 0000 and 9999 |
+| `text` | `json` | Only a JSON object or array |
+| `text` | `tags` | A JSON array of distinct tags, or one tag |
+| `text` | `file` | Only an `http` or `https` URL |
+
+If a value cannot be converted without changing what it says, the endpoint returns `422 retype-data-incompatible` and changes nothing. `detail` names up to 20 entries by id. Correct or clear those values, then send the request again.
+
+The same error is returned in two more cases:
+
+- Two entries of a `unique` Branch would end up with the same value, such as `1.5` and `1.50` converted to numbers.
+- The Branch is `confidential` or `restricted` and holds values. Only `text`, `number` and the types stored as text can be converted, and only to `text`.
+
 (Retyping to or from `'repeater'` or `'group'` is strictly disallowed and returns `422` because the nested JSON structures are incompatible.)
 (A `localized: true` branch cannot be retyped either: the endpoint returns `422 retype-localized-not-supported`. Disable localization on the branch first.)
 

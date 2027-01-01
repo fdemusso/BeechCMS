@@ -10,6 +10,7 @@
 import type { Seed } from '../types.js'
 import { isMultiRelation, junctionTableName, tableName } from './ddl.js'
 import type { PhysicalIndex } from './physical-state.js'
+import { generateRuleRemoval, type WriteRule } from './write-rules.js'
 
 /** One foreign key of a content or junction table. */
 export interface PhysicalForeignKey {
@@ -25,6 +26,8 @@ export interface ReferenceColumnState {
   /** Column names of the referencing content tables and of their drafts tables, keyed by table name. */
   tables: ReadonlyMap<string, ReadonlySet<string>>
   indexes: readonly PhysicalIndex[]
+  /** Write rules of those tables. A required relation is named in them until its definition is saved without it. */
+  rules: ReadonlyMap<string, readonly WriteRule[]>
 }
 
 const isJunction = (table: string): boolean => table.startsWith('rel_')
@@ -108,13 +111,19 @@ export function orphanJunctions(
 
 /**
  * Statements that remove the given foreign keys: a junction table is dropped whole, a column of a content table is
- * dropped with its indexes, from the drafts table too.
+ * dropped with its indexes and write rules, from the drafts table too.
  */
 export function generateDropReferences(keys: readonly PhysicalForeignKey[], state: ReferenceColumnState): string[] {
   const junctions = new Set(keys.filter(key => isJunction(key.table)).map(key => key.table))
   const statements = [...junctions].map(table => `DROP TABLE IF EXISTS ${table};`)
 
-  for (const { table, column } of keys.filter(key => !isJunction(key.table))) {
+  const columnKeys = keys.filter(key => !isJunction(key.table))
+  for (const [table, rules] of state.rules) {
+    const dropped = columnKeys.filter(key => table === key.table || table === `${key.table}_drafts`).map(key => key.column)
+    statements.push(...generateRuleRemoval(table, rules, new Set(dropped)))
+  }
+
+  for (const { table, column } of columnKeys) {
     for (const holder of [table, `${table}_drafts`]) {
       if (!state.tables.get(holder)?.has(column)) continue
       statements.push(

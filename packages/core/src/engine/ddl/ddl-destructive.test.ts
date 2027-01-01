@@ -7,7 +7,7 @@ import {
   generateDropColumn,
   generateRenameColumn,
   generateRetypeColumn,
-  generateRetypeIncompatibleCount,
+  generateRetypeBlockers,
 } from './ddl.js'
 import { planFtsRebuild } from './seed-ddl.js'
 import type { Seed } from '../types.js'
@@ -115,7 +115,6 @@ describe('generateRetypeColumn', () => {
     const target = { id: 'br_04', alias: 'views', label: 'Views', type: 'text' as const }
     const stmts = generateRetypeColumn(fullSeed, target, createdState(fullSeed))
     expect(stmts).toContain('ALTER TABLE content_posts ADD COLUMN __retype_views TEXT;')
-    expect(stmts).toContain('UPDATE content_posts SET __retype_views = CAST(views AS TEXT);')
     expect(stmts).toContain('ALTER TABLE content_posts DROP COLUMN views;')
     expect(stmts).toContain('ALTER TABLE content_posts RENAME COLUMN __retype_views TO views;')
   })
@@ -132,30 +131,18 @@ describe('generateRetypeColumn', () => {
   })
 })
 
-describe('generateRetypeIncompatibleCount', () => {
-  const branch = (type: 'text' | 'number' | 'boolean' | 'date') => ({ id: 'br_04', alias: 'views', label: 'Views', type })
+describe('generateRetypeBlockers', () => {
+  it('asks the content table and the drafts table', () => {
+    const target = { id: 'br_04', alias: 'views', label: 'Views', type: 'text' as const }
 
-  it('emits no statements for a lossless TEXT target', () => {
-    expect(generateRetypeIncompatibleCount(fullSeed, branch('text'), createdState(fullSeed))).toEqual([])
-  })
+    const queries = generateRetypeBlockers(fullSeed, target, createdState(fullSeed))
 
-  it('counts non-convertible rows for a REAL target, mirrored onto drafts', () => {
-    const stmts = generateRetypeIncompatibleCount(fullSeed, branch('number'), createdState(fullSeed))
-    expect(stmts).toHaveLength(2)
-    expect(stmts[0]).toContain('FROM content_posts WHERE views IS NOT NULL')
-    expect(stmts[1]).toContain('FROM content_posts_drafts WHERE')
-    expect(stmts[0]).toContain('json_type(views) IN (\'integer\', \'real\')')
-  })
-
-  it('accepts only whole integers for an INTEGER target', () => {
-    const [stmt] = generateRetypeIncompatibleCount(fullSeed, branch('boolean'), createdState(fullSeed))
-    expect(stmt).toContain('views = CAST(views AS INTEGER)')
-    expect(stmt).toContain("json_type(views) IN ('integer')")
+    expect(queries.map(({ reason, table }) => [reason, table])).toEqual([['value', 'live'], ['value', 'drafts']])
   })
 
   it('rejects a multi-relation branch', () => {
     const multi = { id: 'br_03', alias: 'tags', label: 'Tags', type: 'relation' as const, targetSeed: 'tags', multiple: true }
-    expect(() => generateRetypeIncompatibleCount(fullSeed, multi, createdState(fullSeed))).toThrow()
+    expect(() => generateRetypeBlockers(fullSeed, multi, createdState(fullSeed))).toThrow()
   })
 })
 

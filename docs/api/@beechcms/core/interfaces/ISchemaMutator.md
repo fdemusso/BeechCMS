@@ -117,6 +117,24 @@ Reads all rows from a table for the specified columns only.
 
 ***
 
+### findRetypeBlockers()
+
+> **findRetypeBlockers**(`queries`): `Promise`&lt;[`RetypeBlockers`](RetypeBlockers.md)[]&gt;
+
+Runs the read-only queries of a retype pre-check as one batch: for each, the entries that stop it.
+
+#### Parameters
+
+##### queries
+
+[`RetypeBlockerQuery`](RetypeBlockerQuery.md)[]
+
+#### Returns
+
+`Promise`&lt;[`RetypeBlockers`](RetypeBlockers.md)[]&gt;
+
+***
+
 ### getColumns()
 
 > **getColumns**(`table`): `Promise`&lt;`Set`&lt;`string`&gt; \| `null`&gt;
@@ -165,6 +183,42 @@ Indexes created on a table with `CREATE INDEX`, each with the columns it covers 
 
 ***
 
+### getNotNullColumns()
+
+> **getNotNullColumns**(`table`): `Promise`&lt;`Set`&lt;`string`&gt;&gt;
+
+Columns of a table declared `NOT NULL`; empty when the table does not exist.
+
+#### Parameters
+
+##### table
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`Set`&lt;`string`&gt;&gt;
+
+***
+
+### getTriggers()
+
+> **getTriggers**(`table`): `Promise`&lt;`object`[]&gt;
+
+Triggers of a table, with the statement that created each one.
+
+#### Parameters
+
+##### table
+
+`string`
+
+#### Returns
+
+`Promise`&lt;`object`[]&gt;
+
+***
+
 ### renameColumn()
 
 > **renameColumn**(`table`, `from`, `to`): `Promise`&lt;`void`&gt;
@@ -196,7 +250,7 @@ Indexes created on a table with `CREATE INDEX`, each with the columns it covers 
 > **sumCounts**(`statements`): `Promise`&lt;`number`&gt;
 
 Runs read-only `SELECT COUNT(*) AS count` statements as one batch and returns the summed count.
- Used to pre-check data compatibility before a lossy destructive operation.
+ Used to pre-check stored data before a constraint is built over it.
 
 #### Parameters
 

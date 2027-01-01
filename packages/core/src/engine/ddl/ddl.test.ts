@@ -42,8 +42,8 @@ describe('DDL', () => {
     it('generates a valid CREATE TABLE statement', () => {
       const sql = generateCreateTable(mockSeed)
       expect(sql).toContain('CREATE TABLE IF NOT EXISTS content_articles')
-      expect(sql).toContain('title  TEXT NOT NULL')
-      expect(sql).toContain('published  INTEGER CHECK (published IN (0, 1))')
+      expect(sql).toMatch(/^\s*title  TEXT,$/m)
+      expect(sql).toMatch(/^\s*published  INTEGER,?$/m)
       expect(sql).toContain('price  REAL')
     })
 
@@ -192,7 +192,7 @@ describe('DDL', () => {
     it('returns expected columns for the seed', () => {
       const cols = getExpectedColumns(mockSeed)
       expect(cols.find(c => c.name === 'id')).toEqual({ name: 'id', sqlType: 'TEXT', notNull: true, isPk: true })
-      expect(cols.find(c => c.name === 'title')).toEqual({ name: 'title', sqlType: 'TEXT', notNull: true, isPk: false })
+      expect(cols.find(c => c.name === 'title')).toEqual({ name: 'title', sqlType: 'TEXT', notNull: false, isPk: false })
       expect(cols.find(c => c.name === 'content')).toEqual({ name: 'content', sqlType: 'TEXT', notNull: false, isPk: false })
     })
   })
@@ -226,7 +226,7 @@ describe('DDL', () => {
         ],
       }
       const sql = generateCreateTable(seed)
-      expect(sql).toContain('author_id  TEXT NOT NULL REFERENCES content_team(id) ON DELETE RESTRICT')
+      expect(sql).toContain('author_id  TEXT REFERENCES content_team(id) ON DELETE RESTRICT')
     })
 
     it('generateAddColumn emits the default RESTRICT for a required relation', () => {

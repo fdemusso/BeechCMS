@@ -3,9 +3,9 @@
 // See LICENSE in the repository root for license terms.
 
 /**
- * Seeds slice — retype data-compatibility integration tier. Retype rebuilds a column with SQLite CAST,
- * which silently zeroes or truncates values that do not convert. The endpoint must refuse such a retype
- * with 422 and leave both the stored data and the seed definition untouched.
+ * Seeds slice — retype data-compatibility integration tier. A value either keeps what it says in the
+ * form the new type stores, or the endpoint refuses the retype with 422, names the entries, and leaves both the
+ * stored data and the seed definition untouched.
  */
 
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -101,5 +101,83 @@ describe('seeds slice — retype compatibility (real D1)', () => {
 
     expect(response.status).toBe(200)
     expect(await readNotes('retype_text')).toEqual(['N/A', '42 apples'])
+  })
+
+  async function createSeedWithField(slug: string, type: string, values: unknown[]) {
+    await admin.post('/api/seeds', {
+      slug,
+      label: slug,
+      allowDrafts: true,
+      branches: [{ alias: 'title', label: 'Title', type: 'text' }, { alias: 'note', label: 'Note', type }],
+    })
+    const ids: string[] = []
+    for (const [index, note] of values.entries()) {
+      const response = await admin.post(`/api/content/${slug}`, { title: `Entry ${index}`, note })
+      expect(response.status, await response.clone().text()).toBe(201)
+      ids.push((await response.json<{ id: string }>()).id)
+    }
+    const record = await (await admin.get(`/api/seeds/${slug}`)).json<SeedRecordBody>()
+    return { ids, branchId: record.definition.branches.find(b => b.alias === 'note')!.id }
+  }
+
+  const readNote = async (slug: string, id: string) =>
+    (await (await admin.get(`/api/content/${slug}/${id}`)).json<{ data: { note: unknown } }>()).data.note
+
+  it.each([
+    ['number', 'text', 5, '5'],
+    ['number', 'text', 0.30000000000000004, '0.30000000000000004'],
+    ['boolean', 'text', true, 'true'],
+    ['date', 'text', '2024-02-29T10:00:00.000Z', '2024-02-29T10:00:00.000Z'],
+    ['text', 'date', '2024-02-29', '2024-02-29T00:00:00.000Z'],
+    ['text', 'date', '2024-01-01T10:00:30.000-01:30', '2024-01-01T11:30:30.000Z'],
+    ['text', 'tags', 'news', ['news']],
+    ['text', 'richtext', '5', '5'],
+    ['tags', 'text', ['a', 'b'], '["a","b"]'],
+    ['json', 'text', { a: 1 }, '{"a":1}'],
+    ['number', 'boolean', 1, true],
+  ])('%s -> %s keeps %j, read back through the API', async (from, to, value, expected) => {
+    const slug = `retype_keep_${from}_${to}_${JSON.stringify(value).replace(/\W/g, '').toLowerCase()}`
+    const { ids, branchId } = await createSeedWithField(slug, from, [value])
+
+    const response = await admin.patch(`/api/seeds/${slug}/branches/${branchId}/retype`, { newType: to, confirm: `${slug}.note` })
+
+    expect(response.status, await response.clone().text()).toBe(200)
+    expect(await readNote(slug, ids[0]!)).toEqual(expected)
+  })
+
+  it.each([
+    ['number', 'boolean', 1, 5],
+    ['text', 'number', '1', '1e400'],
+    ['text', 'number', '1', '12345678901234567890'],
+    ['text', 'date', '2024-01-01', '99999999999999999999'],
+    ['number', 'date', 1, 1700000000000],
+    ['text', 'json', '{"a":1}', 'hello'],
+    ['text', 'file', 'https://cdn.test/a.png', 'hello'],
+  ])('%s -> %s accepts %j but refuses %j, names its entry and changes nothing', async (from, to, valid, invalid) => {
+    const slug = `retype_no_${from}_${to}_${String(invalid).slice(0, 5).toLowerCase()}`
+    const { ids, branchId } = await createSeedWithField(slug, from, [valid, invalid])
+
+    const response = await admin.patch(`/api/seeds/${slug}/branches/${branchId}/retype`, { newType: to, confirm: `${slug}.note` })
+
+    expect(response.status).toBe(422)
+    const body = await response.json<{ type: string; detail: string; errors: { field: string; received: string }[] }>()
+    expect(body.type).toMatch(/retype-data-incompatible$/)
+    expect(body.errors).toMatchObject([{ field: 'note', received: 'incompatible' }])
+    expect(body.detail).toContain(ids[1])
+    expect(body.detail).not.toContain(ids[0])
+    expect([await readNote(slug, ids[0]!), await readNote(slug, ids[1]!)]).toEqual([valid, invalid])
+  })
+
+  it('refuses a value that only a pending draft holds', async () => {
+    const { ids, branchId } = await createSeedWithField('retype_draft', 'number', [1])
+    const saved = await admin.put(`/api/content/retype_draft/${ids[0]}/draft`, { note: 7 })
+    expect(saved.status).toBe(200)
+
+    const response = await admin.patch(`/api/seeds/retype_draft/branches/${branchId}/retype`, { newType: 'boolean', confirm: 'retype_draft.note' })
+
+    expect(response.status).toBe(422)
+    expect((await response.json<{ detail: string }>()).detail).toContain(ids[0])
+    const draft = await harness.db.prepare('SELECT note FROM content_retype_draft_drafts').first<{ note: number }>()
+    expect(draft?.note).toBe(7)
   })
 })

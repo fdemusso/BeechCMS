@@ -132,8 +132,7 @@ Lists every assignment referencing a role, decay filter NOT applied.
 Every assignment of the given users, decay filter NOT applied, in ONE round trip.
 
 Exists so the account-list endpoint can resolve the scopes of one page of accounts
-without a query per account. Callers pass at most [MAX\_PAGE\_SIZE](../variables/MAX_PAGE_SIZE.md) ids (D1 caps
-bound parameters per statement); an empty list returns an empty list.
+without a query per account. An empty list returns an empty list.
 
 #### Parameters
 

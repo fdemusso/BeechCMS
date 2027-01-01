@@ -172,7 +172,7 @@ export function BranchEditorForm({
     emitChange(next)
   }
 
-  // "Required" drives both flags. On a stored column it is locked: NOT NULL is part of the table definition.
+  // "Required" drives both flags. Locked here on a stored field; the API accepts the change.
   const isRequired = branch.requiredOnCreate === true && branch.requiredOnUpdate === true
   function setRequired(required: boolean) {
     const next: Branch = { ...branch }
@@ -270,7 +270,7 @@ export function BranchEditorForm({
         />
       </div>
 
-      {/* Required: locked on a stored column, where NOT NULL is part of the table */}
+      {/* Required: locked on a stored field */}
       <div className="flex min-h-8 items-center justify-between gap-3">
         <Label htmlFor={`required-${branch.id}`} className="text-xs">{t("seedBuilder.branchEditor.required.label")}</Label>
         <Switch

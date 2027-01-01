@@ -4,7 +4,7 @@
 /**
  * @module Engine/Validation/ClearedColumns
  *
- * Check of an update against the NOT NULL columns that `requiredOnCreate` generates.
+ * Check of an update against the fields `requiredOnCreate` keeps from being NULL (`generateWriteRules`).
  */
 
 import type { Seed } from '../types.js'

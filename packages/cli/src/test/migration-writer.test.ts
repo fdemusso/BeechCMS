@@ -47,4 +47,15 @@ describe('buildMigrationSql', () => {
     expect(names(db, 'PRAGMA index_list(content_people)')).toContain('idx_people:email_bidx')
     expect(sql).not.toContain('privacy-repair')
   })
+
+  it('gives the fields it adds the rules they have in a table created from scratch', async () => {
+    const active: Branch = { id: 'br_03', alias: 'active', label: 'Active', type: 'boolean' }
+
+    const { db } = await migrate(seedWith(), seedWith({ ...email, requiredOnCreate: true }, active))
+
+    const insert = (values: string) => () => db.exec(`INSERT INTO content_people (id, slug, email, active) VALUES (${values})`)
+    expect(insert(`'e1', 'e1', NULL, 1`)).toThrow('NOT NULL constraint failed: content_people.email')
+    expect(insert(`'e1', 'e1', 'a@b.test', 9`)).toThrow('CHECK constraint failed: content_people.active')
+    expect(insert(`'e1', 'e1', 'a@b.test', 1`)).not.toThrow()
+  })
 })
