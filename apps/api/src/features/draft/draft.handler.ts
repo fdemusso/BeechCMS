@@ -7,6 +7,7 @@ import { Hono, type Context } from 'hono'
 import {
   validateAndSanitizeSeedPayload,
   resolvePolicies,
+  EntryConflictError,
   EntryNotFoundError,
   RelationTargetNotFoundError,
   DraftConflictError,
@@ -48,6 +49,15 @@ function concealedTitle(seed: Seed, title: string, id: string, actor: ActorConte
   if (resolveClassification(branch).storage === 'encrypt') return id
   const visible = applyVisibility({ [alias]: title }, seed, actor)
   return Object.hasOwn(visible, alias) ? String(visible[alias]) : id
+}
+
+function draftSaveConflictProblem(context: Context<AppEnv>) {
+  return publicProblem(context, {
+    type: 'draft-save-conflict',
+    title: 'Conflict',
+    status: 409,
+    detail: CONTENT_ERRORS.DRAFT_SAVE_CONFLICT,
+  })
 }
 
 /** Moves a never-published entry to the Trash, under the same permission and checks as its deletion. */
@@ -251,14 +261,7 @@ const draftApp = new Hono<AppEnv>()
     try {
       version = await repository.saveDraft(seed, id, draftData, { ifMatch: guard, onlyIfAbsent })
     } catch (error) {
-      if (error instanceof DraftSaveConflictError) {
-        return publicProblem(context, {
-          type: 'draft-save-conflict',
-          title: 'Conflict',
-          status: 409,
-          detail: CONTENT_ERRORS.DRAFT_SAVE_CONFLICT,
-        })
-      }
+      if (error instanceof DraftSaveConflictError) return draftSaveConflictProblem(context)
       throw error
     }
 
@@ -311,7 +314,7 @@ const draftApp = new Hono<AppEnv>()
     }
 
     try {
-      await repository.publishDraft(seed, id, { check })
+      await repository.publishDraft(seed, id, { check, ifMatch: resolveIfMatch(context, {}) })
     } catch (err) {
       if (err instanceof DraftIncompleteError) return contentValidationProblem(context, [...err.issues])
       if (err instanceof DraftConflictError) {
@@ -324,6 +327,8 @@ const draftApp = new Hono<AppEnv>()
             're-open the entry to start from the current version.',
         })
       }
+      if (err instanceof DraftSaveConflictError) return draftSaveConflictProblem(context)
+      if (err instanceof EntryConflictError) return handleContentDatabaseError(context, err)
       if (err instanceof UniqueConflictError) {
         return publicProblem(context, uniqueConflictProblem(err.field))
       }

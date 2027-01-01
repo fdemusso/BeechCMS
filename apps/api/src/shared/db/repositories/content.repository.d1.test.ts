@@ -589,7 +589,7 @@ describe('D1ContentRepository', () => {
       await new D1ContentRepository(db).saveDraft(SEED, 'e1', { title: 'T' })
 
       const sql: string = prepareMock.mock.calls[0][0]
-      expect(sql).toContain('(SELECT updated_at FROM content_posts WHERE id = ?)')
+      expect(sql).toContain('(SELECT updated_at AS version FROM content_posts WHERE id = ?)')
       expect(sql).toContain('live_snapshot_at = COALESCE(live_snapshot_at, excluded.live_snapshot_at)')
     })
 
@@ -707,20 +707,20 @@ describe('D1ContentRepository', () => {
       const { db, firstMock, runMock } = makeMockDb()
       firstMock
         .mockResolvedValueOnce(null) // no mirror draft
-        .mockResolvedValueOnce({ 1: 1 }) // live row with status = 'draft'
+        .mockResolvedValueOnce({ updated_at: 1000 }) // live row with status = 'draft'
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
       expect(runMock).toHaveBeenCalled()
     })
 
-    it('calls batch with UPDATE and DELETE statements when draft exists', async () => {
-      const draftRow = { entry_id: 'e1', title: 'Draft', body: null }
+    it('calls batch with the claim, UPDATE and DELETE statements when draft exists', async () => {
+      const draftRow = { entry_id: 'e1', title: 'Draft', body: null, updated_at: 1000 }
       const { db, batchMock, firstMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
       batchMock.mockResolvedValueOnce([{}, { meta: { changes: 1 } }])
       await new D1ContentRepository(db).publishDraft(SEED, 'e1')
       expect(batchMock).toHaveBeenCalledTimes(1)
       const batchArgs: any[] = batchMock.mock.calls[0][0]
-      expect(batchArgs).toHaveLength(2)
+      expect(batchArgs).toHaveLength(3)
     })
 
     it('throws DraftConflictError when the guarded live-row write matches no row', async () => {
@@ -734,13 +734,13 @@ describe('D1ContentRepository', () => {
       const publish = new D1ContentRepository(db).publishDraft(SEED, 'e1')
 
       await expect(publish).rejects.toBeInstanceOf(DraftConflictError)
-      // The regression guard: the draft delete carries the same version condition, or the draft row
-      // is deleted while the live row keeps the other writer's content.
+      // The regression guard: only a claimed draft is deleted, or the draft row goes while the live row
+      // keeps the other writer's content. The claim is what carries the version condition.
       const deleteSql = prepareMock.mock.calls.map((c: unknown[]) => c[0] as string).find((s: string) => s.includes('DELETE FROM content_posts_drafts'))
-      expect(deleteSql).toContain('EXISTS (SELECT 1 FROM content_posts WHERE id = ? AND (? IS NULL OR updated_at = ?))')
+      expect(deleteSql).toContain('WHERE entry_id = ? AND updated_at = ?')
     })
 
-    it('binds the snapshot into the live-row WHERE clause rather than comparing in application code', async () => {
+    it('binds the snapshot into the WHERE clause of the claim rather than comparing in application code', async () => {
       const draftRow = { entry_id: 'e1', title: 'Draft', body: null, live_snapshot_at: 1000 }
       const { db, firstMock, prepareMock, batchMock } = makeMockDb()
       firstMock.mockResolvedValueOnce(draftRow)
@@ -750,7 +750,7 @@ describe('D1ContentRepository', () => {
 
       const claimSql: string | undefined = prepareMock.mock.calls
         .map((c: unknown[]) => c[0] as string)
-        .find((s: string) => s.includes('MAX(unixepoch()'))
+        .find((s: string) => s.startsWith('UPDATE content_posts_drafts'))
       expect(claimSql).toContain('WHERE id = ? AND (? IS NULL OR updated_at = ?)')
     })
 

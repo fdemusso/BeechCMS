@@ -37,17 +37,21 @@ describe('intent replay marker', () => {
 })
 
 describe('intentPayloadHash', () => {
-  it('hashes method, path with query and body deterministically', async () => {
-    const base = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null)
+  const NONE = { ifMatch: null, ifNoneMatch: null }
 
-    const again = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null)
-    const lowerCase = await intentPayloadHash('delete', '/api/content/posts/e1?purge=true', null)
-    const otherMethod = await intentPayloadHash('PUT', '/api/content/posts/e1?purge=true', null)
-    const otherQuery = await intentPayloadHash('DELETE', '/api/content/posts/e1', null)
-    const otherBody = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', '{}')
+  it('hashes method, path with query, conditional headers and body deterministically', async () => {
+    const base = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null, NONE)
+
+    const again = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null, NONE)
+    const lowerCase = await intentPayloadHash('delete', '/api/content/posts/e1?purge=true', null, NONE)
+    const otherMethod = await intentPayloadHash('PUT', '/api/content/posts/e1?purge=true', null, NONE)
+    const otherQuery = await intentPayloadHash('DELETE', '/api/content/posts/e1', null, NONE)
+    const otherBody = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', '{}', NONE)
+    const otherVersion = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null, { ...NONE, ifMatch: '"1"' })
+    const otherAbsence = await intentPayloadHash('DELETE', '/api/content/posts/e1?purge=true', null, { ...NONE, ifNoneMatch: '"1"' })
 
     expect(again).toBe(base)
     expect(lowerCase).toBe(base)
-    expect(new Set([base, otherMethod, otherQuery, otherBody]).size).toBe(4)
+    expect(new Set([base, otherMethod, otherQuery, otherBody, otherVersion, otherAbsence]).size).toBe(6)
   })
 })

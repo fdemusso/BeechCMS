@@ -1226,11 +1226,21 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         .bind(id)
         .first()
 
-      if (!entryRow) throw new EntryNotFoundError(`Entry ${id} not found in ${seed.slug}`)
+      if (!entryRow) {
+        // Restoring an entry moves its version: a caller that read it in the Trash gets a conflict, not a 404.
+        const ifMatch = options?.ifMatch
+        const moved = ifMatch !== undefined && (await this.getEntryVersion(seed, id)) !== ifMatch
+        throw await this.notFoundOrConflict(seed, id, moved ? ifMatch : undefined)
+      }
+      // Checked before the ledger only: once the erasure is recorded the delete must follow, or reconciliation
+      // would later erase an entry that was kept.
+      if (options?.ifMatch !== undefined && entryRow.updated_at !== options.ifMatch) {
+        throw await this.notFoundOrConflict(seed, id, options.ifMatch)
+      }
 
       row = await this.rowToData(seed, entryRow, { tolerateUnreadable: true })
     } catch (error) {
-      if (error instanceof EntryNotFoundError) throw error
+      if (error instanceof EntryNotFoundError || error instanceof EntryConflictError) throw error
       throw this.mapError(error, `purge(${seed.slug}, ${id})`)
     }
 
@@ -1441,7 +1451,8 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
   /**
    * Upserts a draft row for `entryId` (`INSERT ... ON CONFLICT DO UPDATE` keyed on `entry_id`)
    * plus a full delete+reinsert of each multi-relation branch's draft junction rows.
-   * @returns the draft's new `updated_at`, greater than the one it replaces.
+   * @returns the draft's new `updated_at`, greater than the one it replaces. A new draft's is greater than the
+   *   live entry's, so the version `publishDraft` checks changes when a draft appears.
    * @throws RepositoryError if `seed.allowDrafts` is false, or on any database failure.
    * @throws DraftSaveConflictError if `options.onlyIfAbsent` is set and a draft is pending, or
    *   `options.ifMatch` is set and is not the pending draft's `updated_at`.
@@ -1491,25 +1502,28 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       columnNames.push('live_snapshot_at')
       // Read inside the INSERT rather than via a prior SELECT: one statement, no window in which the
       // live row could move between the read and the write.
-      placeholders.push(`(SELECT updated_at FROM ${liveTableName} WHERE id = ?)`)
-      queryBindings.push(entryId)
+      placeholders.push('live.version')
       // COALESCE keeps the value written at draft creation. An autosave must never re-base the
       // snapshot onto a live row that changed in the meantime — doing so would silently re-authorise
       // the overwrite this column exists to block. Unqualified on the left of COALESCE is the
       // pre-existing row's value; `excluded.` is the value this statement would have inserted.
       updateClauses.push('live_snapshot_at = COALESCE(live_snapshot_at, excluded.live_snapshot_at)')
 
+      columnNames.push('updated_at')
+      placeholders.push('MAX(unixepoch(), COALESCE(live.version, 0) + 1)')
       updateClauses.push(BUMP_VERSION_SQL)
 
       // A caller that read the draft's `updated_at` before computing `data` wants this write to no-op
       // (rather than silently overwrite) if another writer got there first. The insert needs the row to
       // exist, or a draft published or discarded meanwhile would come back with the caller's old values.
       const conflictGuard = ifMatch !== undefined ? ' WHERE updated_at = ?' : ''
-      const source = ifMatch !== undefined
-        ? `SELECT ${placeholders.join(', ')} WHERE EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`
-        : `VALUES (${placeholders.join(', ')})`
+      const presence = ifMatch !== undefined ? `EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)` : 'true'
+      // `WHERE` is always present: without it SQLite reads the `ON` of `ON CONFLICT` as a join condition.
+      const source = `SELECT ${placeholders.join(', ')}
+        FROM (SELECT 1) LEFT JOIN (SELECT updated_at AS version FROM ${liveTableName} WHERE id = ?) AS live
+        WHERE ${presence}`
       const onConflict = onlyIfAbsent ? 'DO NOTHING' : `DO UPDATE SET ${updateClauses.join(', ')}${conflictGuard}`
-      const bindings = ifMatch !== undefined ? [...queryBindings, entryId, ifMatch] : queryBindings
+      const bindings = [...queryBindings, entryId, ...(ifMatch !== undefined ? [entryId, ifMatch] : [])]
 
       const sql = `
         INSERT INTO ${draftTableName} (${columnNames.join(', ')})
@@ -1587,6 +1601,32 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
     }
   }
 
+  async getEntryVersion(seed: Seed, id: string): Promise<number | null> {
+    try {
+      const row = await this.database
+        .prepare(`SELECT updated_at FROM ${this.getTableName(seed.slug)} WHERE id = ?`)
+        .bind(id)
+        .first<{ updated_at: number }>()
+      return row?.updated_at ?? null
+    } catch (error) {
+      throw this.mapError(error, `getEntryVersion(${seed.slug}, ${id})`)
+    }
+  }
+
+  async getPublishVersion(seed: Seed, entryId: string): Promise<number | null> {
+    if (!seed.allowDrafts) return this.getEntryVersion(seed, entryId)
+    try {
+      const row = await this.database
+        .prepare(`SELECT COALESCE((SELECT updated_at FROM ${this.getTableName(seed.slug, true)} WHERE entry_id = live.id), live.updated_at) AS version
+          FROM ${this.getTableName(seed.slug)} AS live WHERE live.id = ?`)
+        .bind(entryId)
+        .first<{ version: number }>()
+      return row?.version ?? null
+    } catch (error) {
+      throw this.mapError(error, `getPublishVersion(${seed.slug}, ${entryId})`)
+    }
+  }
+
   /** The drafted values of a raw draft row, merged with its multi-relation draft arrays. */
   private async draftRowToData(seed: Seed, entryId: string, draftRow: Record<string, any>): Promise<Record<string, any>> {
     const mRelBranches = multiRelBranches(seed)
@@ -1657,6 +1697,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
    * @throws DraftConflictError if the live row was written after the draft captured
    *   `live_snapshot_at`. A NULL snapshot (legacy draft, or a draft table that predates the column)
    *   disables the check.
+   * @throws DraftSaveConflictError if the draft is not at `options.ifMatch`, or was saved, started or discarded
+   *   while this ran.
+   * @throws EntryConflictError if the entry itself is the draft and is not at `options.ifMatch`, or was written
+   *   while this ran.
    */
   async publishDraft(seed: Seed, entryId: string, options?: PublishDraftOptions): Promise<void> {
     try {
@@ -1672,20 +1716,35 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       if (!draftRow) {
         const liveRow = await this.database
-          .prepare(`SELECT 1 FROM ${liveTableName} WHERE id = ? AND status = 'draft'`)
+          .prepare(`SELECT updated_at FROM ${liveTableName} WHERE id = ? AND status = 'draft'`)
           .bind(entryId)
-          .first()
+          .first<{ updated_at: number }>()
 
         if (!liveRow) {
           throw new EntryNotFoundError(`No draft found for ${entryId} in ${seed.slug}`)
         }
+        const liveVersion = liveRow.updated_at
+        if (options?.ifMatch !== undefined && options.ifMatch !== liveVersion) {
+          throw await this.notFoundOrConflict(seed, entryId, options.ifMatch)
+        }
 
         await options?.check?.(null)
-        await this.database
-          .prepare(`UPDATE ${liveTableName} SET status = 'published', ${BUMP_VERSION_SQL} WHERE id = ?`)
-          .bind(entryId)
+        // Same version and still no draft: what the check approved is what goes live.
+        const published = await this.database
+          .prepare(`UPDATE ${liveTableName} SET status = 'published', ${BUMP_VERSION_SQL}
+            WHERE id = ? AND updated_at = ? AND NOT EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ?)`)
+          .bind(entryId, liveVersion, entryId)
           .run()
+        if ((published.meta?.changes ?? 0) === 0) {
+          const conflict = await this.draftSaveConflict(seed, entryId, null)
+          throw conflict.actualUpdatedAt === null ? await this.notFoundOrConflict(seed, entryId, liveVersion) : conflict
+        }
         return
+      }
+
+      const draftVersion = draftRow['updated_at'] as number
+      if (options?.ifMatch !== undefined && options.ifMatch !== draftVersion) {
+        throw await this.draftSaveConflict(seed, entryId, options.ifMatch)
       }
 
       // The row read above is the one written below, so what the check approves is what goes live.
@@ -1700,10 +1759,16 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
 
       // Compare-and-set. The comparison MUST live in the WHERE clauses: a SELECT-then-compare in
       // application code lets two concurrent publishes both pass the check before either writes.
-      const versionSql = '(? IS NULL OR updated_at = ?)'
+      // The first statement claims the draft: it holds only while the draft is at the version read above and the
+      // live row at the snapshot, and turns the version negative, a value no save writes. Every other statement
+      // requires the claimed draft, so the live row can move and the draft go without invalidating the rest.
+      const claim = this.database
+        .prepare(`UPDATE ${draftTableName} SET updated_at = -updated_at WHERE entry_id = ? AND updated_at = ?
+          AND EXISTS (SELECT 1 FROM ${liveTableName} WHERE id = ? AND (? IS NULL OR updated_at = ?))`)
+        .bind(entryId, draftVersion, entryId, snapshotAt, snapshotAt)
       const guard: WriteGuard = {
-        sql: `EXISTS (SELECT 1 FROM ${liveTableName} WHERE id = ? AND ${versionSql})`,
-        bindings: [entryId, snapshotAt, snapshotAt],
+        sql: `EXISTS (SELECT 1 FROM ${draftTableName} WHERE entry_id = ? AND updated_at = ?)`,
+        bindings: [entryId, -draftVersion],
       }
 
       const updateClauses: string[] = []
@@ -1724,10 +1789,10 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
 
       updateClauses.push("status = 'published'", BUMP_VERSION_SQL)
-      const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ? AND ${versionSql}`
-      queryBindings.push(entryId, snapshotAt, snapshotAt)
+      const updateSql = `UPDATE ${liveTableName} SET ${updateClauses.join(', ')} WHERE id = ? AND ${guard.sql}`
+      queryBindings.push(entryId, ...guard.bindings)
 
-      const batchStmts: D1PreparedStatement[] = []
+      const batchStmts: D1PreparedStatement[] = [claim]
 
       for (const branch of mRelBranches) {
         if (touchedSet.has(branch.alias)) {
@@ -1741,11 +1806,11 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         )
       }
 
-      // The live row goes last: it moves the version every statement above checks. It is all one
-      // batch, so a publish the database refuses leaves the live version and the draft as they were.
+      // The draft goes last: every statement above requires it. It is all one batch, so a publish the
+      // database refuses leaves the live version and the draft as they were.
       batchStmts.push(
-        this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ? AND ${guard.sql}`).bind(entryId, ...guard.bindings),
         this.database.prepare(updateSql).bind(...queryBindings),
+        this.database.prepare(`DELETE FROM ${draftTableName} WHERE entry_id = ? AND updated_at = ?`).bind(entryId, -draftVersion),
       )
 
       const results = await this.database.batch(batchStmts)
@@ -1759,6 +1824,9 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
         if (!live) {
           throw new EntryNotFoundError(`No live entry ${entryId} in ${seed.slug}`)
         }
+        if (snapshotAt === null || live.updated_at === snapshotAt) {
+          throw await this.draftSaveConflict(seed, entryId, draftVersion)
+        }
         throw new DraftConflictError({
           seedSlug: seed.slug,
           entryId,
@@ -1768,6 +1836,7 @@ export class D1ContentRepository extends BaseD1Repository implements ContentRepo
       }
     } catch (error) {
       if (error instanceof DraftConflictError) throw error
+      if (error instanceof DraftSaveConflictError || error instanceof EntryConflictError) throw error
       if (error instanceof DraftIncompleteError) throw error
       if (error instanceof EntryNotFoundError) throw error
       if (error instanceof RelationTargetNotFoundError) throw error

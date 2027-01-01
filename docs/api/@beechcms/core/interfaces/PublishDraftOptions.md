@@ -26,3 +26,12 @@ draft. A rejection, usually a [DraftIncompleteError](../classes/DraftIncompleteE
 #### Returns
 
 `Promise`&lt;`void`&gt;
+
+***
+
+### ifMatch?
+
+> `optional` **ifMatch?**: `number`
+
+The version the caller last read, as [ContentRepository.getPublishVersion](ContentRepository.md#getpublishversion) returns it. When it is no longer
+current, `publishDraft` throws [DraftSaveConflictError](../classes/DraftSaveConflictError.md) (a draft is pending) or [EntryConflictError](../classes/EntryConflictError.md).

@@ -21,10 +21,11 @@ You need an administrator account. The steps that run `wrangler` also need acces
 | R2 `_deletion-ledger/` | Id and slug of erased entries, who erased them | Always |
 | `users`, `user_role_assignments` | Staff email, name, avatar, password hash, roles | Accounts are never deleted |
 | `refresh_tokens`, `password_reset_tokens` | Token hashes of sessions (7 days) and resets (30 minutes) | Rows stay after expiry |
-| `invitations`, `user_mfa`, `oauth_*`, `agent_intents` | Invited addresses, two-factor secrets, connected apps, pending agent actions | Until revoked, turned off or deleted |
+| `invitations`, `user_mfa`, `oauth_*` | Invited addresses, two-factor secrets, connected apps | Until revoked, turned off or deleted |
 | `activity_logs` | Staff actions, with IP address, country, city and browser on sign-in and account events | Always |
 | `content_event_log` | Changes to entries, with user id | Always |
 | `notifications` | In-app notifications, which can name the title of a form submission | See [retention](#set-retention) |
+| `agent_intents` | Actions AI agents asked to run, with the request and its result. They can hold emails and entry values | See [retention](#set-retention) |
 | `public_idempotency_keys`, `public_time_trap_tokens` | Digests of form submissions, id and slug of the entry created | See [retention](#set-retention) |
 | Caches | Copies of public API responses and public files | Files up to a year |
 
@@ -71,7 +72,7 @@ No screen or endpoint deletes an account. To erase a staff member, you have to e
 
 **Settings** → **Site** → **Trash** sets how long deleted entries are kept, and a content type can set its own `retentionDays`.
 
-The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, and expired form submission records and sign-in attempt counts.
+The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, requests of AI agents 30 days after they expire, and expired form submission records and sign-in attempt counts.
 
 Nothing prunes the activity log, sessions and password reset tokens. Run the statements you need on a schedule of your own:
 
