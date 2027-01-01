@@ -104,7 +104,7 @@ export class D1UserRepository implements IUserRepository {
     }
   }
 
-  async updateProfile(userId: string, fields: { name?: string; surname?: string; email?: string }): Promise<void> {
+  async updateProfile(userId: string, fields: { name?: string; surname?: string }): Promise<void> {
     const columnAssignments: string[] = []
     const boundValues: unknown[] = []
 
@@ -115,10 +115,6 @@ export class D1UserRepository implements IUserRepository {
     if (fields.surname !== undefined) {
       columnAssignments.push('surname = ?')
       boundValues.push(fields.surname)
-    }
-    if (fields.email !== undefined) {
-      columnAssignments.push('email = ?')
-      boundValues.push(fields.email)
     }
 
     if (columnAssignments.length === 0) return
@@ -150,6 +146,8 @@ export class D1UserRepository implements IUserRepository {
           'UPDATE refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL AND (? IS NULL OR token_hash <> ?)'
         )
         .bind(nowTimestamp, userId, keepSessionTokenHash, keepSessionTokenHash),
+      // Whoever asked for the new address may be the reason the password is being changed.
+      this.db.prepare('DELETE FROM email_change_requests WHERE user_id = ?').bind(userId),
     ])
   }
 
@@ -192,7 +190,7 @@ export class D1UserRepository implements IUserRepository {
 
   async emailBelongsToAnotherUser(email: string, currentUserId: string): Promise<boolean> {
     const row = await this.db
-      .prepare('SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1')
+      .prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ? LIMIT 1')
       .bind(email, currentUserId)
       .first()
     return row !== null

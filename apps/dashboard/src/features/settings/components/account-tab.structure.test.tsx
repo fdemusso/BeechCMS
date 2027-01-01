@@ -20,6 +20,9 @@ const activity = [
 vi.mock("../hooks/use-settings", () => ({
   useProfile: () => ({ data: profile, isLoading: false }),
   useUpdateProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  usePendingEmailChange: () => ({ data: null }),
+  useRequestEmailChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCancelEmailChange: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useChangePassword: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateAvatar: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRemoveAvatar: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -45,9 +48,9 @@ describe("My account markup", () => {
     render(<AccountTab />)
   })
 
-  it("is five named sections, each opened by one heading, in the order of the sidebar bookmarks", () => {
+  it("is six named sections, each opened by one heading, in the order of the sidebar bookmarks", () => {
     const headings = screen.getAllByRole("heading").map((h) => h.textContent)
-    expect(headings).toEqual(["Profile information", "Change password", "Two-factor authentication", "Active sessions", "Recent activity"])
+    expect(headings).toEqual(["Profile information", "Change email", "Change password", "Two-factor authentication", "Active sessions", "Recent activity"])
     for (const name of headings) {
       const region = screen.getByRole("region", { name: name! })
       expect(region.tagName).toBe("SECTION")
@@ -61,7 +64,7 @@ describe("My account markup", () => {
   })
 
   it("gives every form control a visible, associated label", () => {
-    for (const label of ["Name", "Last name", "Email", "Current password", "New password", "Confirm password"]) {
+    for (const label of ["Name", "Last name", "Current email", "New email", "Current password", "New password", "Confirm password"]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     }
   })
@@ -69,8 +72,8 @@ describe("My account markup", () => {
   it("lets autofill know which field is which", () => {
     expect(screen.getByLabelText("Name")).toHaveAttribute("autocomplete", "given-name")
     expect(screen.getByLabelText("Last name")).toHaveAttribute("autocomplete", "family-name")
-    expect(screen.getByLabelText("Email")).toHaveAttribute("autocomplete", "email")
-    expect(screen.getByLabelText("Email")).toBeRequired()
+    expect(screen.getByLabelText("New email")).toHaveAttribute("autocomplete", "email")
+    expect(screen.getByLabelText("New email")).toBeRequired()
     expect(screen.getByLabelText("Current password")).toHaveAttribute("autocomplete", "current-password")
     expect(screen.getByLabelText("New password")).toHaveAttribute("autocomplete", "new-password")
     expect(screen.getByLabelText("Confirm password")).toHaveAttribute("autocomplete", "new-password")
@@ -84,13 +87,14 @@ describe("My account markup", () => {
     expect(username).toHaveAttribute("readonly")
   })
 
-  it("keeps the profile form free of password fields, so a manager leaves it alone", () => {
-    const form = screen.getByLabelText("Name").closest("form")!
-    expect(form.querySelector('input[type="password"]')).toBeNull()
+  it("keeps the profile and email forms free of password fields, so a manager leaves them alone", () => {
+    for (const label of ["Name", "New email"]) {
+      expect(screen.getByLabelText(label).closest("form")!.querySelector('input[type="password"]')).toBeNull()
+    }
   })
 
   it("points each form at the description of its section", () => {
-    for (const label of ["Name", "Current password"]) {
+    for (const label of ["Name", "New email", "Current password"]) {
       const form = screen.getByLabelText(label).closest("form")!
       const description = document.getElementById(form.getAttribute("aria-describedby")!)
       expect(description?.tagName).toBe("P")

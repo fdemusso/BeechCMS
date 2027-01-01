@@ -43,6 +43,14 @@ export const SECURITY_PROBLEMS = {
   alreadyActive: { type: 'mfa-already-active', title: 'Conflict', status: 409, detail: 'Two-factor authentication is already active' },
   noPending: { type: 'mfa-no-pending-enrolment', title: 'Conflict', status: 409, detail: 'There is no enrolment to confirm' },
   notEnrolled: { type: 'mfa-not-enrolled', title: 'Not Found', status: 404, detail: 'Two-factor authentication is not set up' },
+  emailNotConfigured: {
+    type: 'email-not-configured',
+    title: 'Service Unavailable',
+    status: 503,
+    detail: 'Changing the email needs a mail provider on the API: set EMAIL_API_KEY, or EMAIL_PROVIDER=smtp with SMTP_HOST',
+  },
+  emailUnchanged: { type: 'email-unchanged', title: 'Bad Request', status: 400, detail: 'This is already the email of the account' },
+  emailChangeInvalid: { type: 'email-change-invalid', title: 'Bad Request', status: 400, detail: 'The link is invalid, expired or already used' },
   invalidCode: { type: 'mfa-invalid-code', title: 'Bad Request', status: 400, detail: 'Invalid two-factor code' },
 } as const
 

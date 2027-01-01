@@ -56,17 +56,25 @@ export const updateSettingsRequestSchema = z.object({
   trashRetentionDays: z.number().refine(isValidRetentionDays).optional(),
 })
 
-/**
- * Body of `PUT /settings/profile`. At least one profile field must be present: the handler checks that.
- * The credentials are read only when the email changes and no confirmation window is open.
- */
+export const EMAIL_NOT_A_PROFILE_FIELD_MESSAGE = 'The email changes with POST /api/settings/email-change'
+
+/** Body of `PUT /settings/profile`. At least one field must be present: the handler checks that. */
 export const updateProfileRequestSchema = z.object({
-  email: z.string().trim().toLowerCase().refine(isValidAccountEmail).optional(),
+  /** Refused, not ignored: a caller must not believe that the address changed. */
+  email: z.never({ error: EMAIL_NOT_A_PROFILE_FIELD_MESSAGE }).optional(),
   name: z.string().trim().max(MAX_NAME_LENGTH).optional(),
   surname: z.string().trim().max(MAX_NAME_LENGTH).optional(),
+})
+
+/** Body of `POST /settings/email-change`. The credentials are read only when no confirmation window is open. */
+export const requestEmailChangeSchema = z.object({
+  newEmail: z.string().trim().toLowerCase().refine(isValidAccountEmail),
   currentPassword: z.string().max(LOGIN_PASSWORD_MAX_LENGTH).optional(),
   mfaCode: totpCodeSchema.optional(),
 })
+
+/** Body of `POST /settings/email-change/confirm`: the token of the link. */
+export const confirmEmailChangeSchema = z.object({ token: z.string().min(1).max(256) })
 
 const requiredPassword = z.string({ error: PASSWORDS_REQUIRED_MESSAGE }).min(1, PASSWORDS_REQUIRED_MESSAGE)
 

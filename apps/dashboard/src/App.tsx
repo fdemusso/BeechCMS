@@ -27,7 +27,7 @@ import { ResetPasswordPage } from "@/pages/reset-password/ResetPasswordPage"
 import { AcceptInvitePage } from "@/pages/accept-invite/AcceptInvitePage"
 import { SetupPage } from "@/pages/setup/SetupPage"
 import { DashboardPage } from "@/features/dashboard"
-import { AccountLanguageRecorder, SettingsDialogHost, SettingsRedirect } from "@/features/settings"
+import { AccountLanguageRecorder, ConfirmEmailPage, SettingsDialogHost, SettingsRedirect } from "@/features/settings"
 import { AppCommandPalette } from "./pages/app-command-palette"
 import { FieldsProvider } from "@/components/fields/context"
 import type { MediaPickerProps } from "@/components/fields/types"
@@ -312,6 +312,14 @@ const router = createBrowserRouter([
         element: (
           <ProtectedRoute>
             <SettingsRedirect />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: "/confirm-email",
+        element: (
+          <ProtectedRoute>
+            <ConfirmEmailPage />
           </ProtectedRoute>
         ),
       },

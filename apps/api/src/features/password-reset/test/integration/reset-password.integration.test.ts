@@ -154,6 +154,20 @@ describe('password-reset slice — integration (real D1)', () => {
       expect(row!.n).toBe(0)
     })
 
+    it('drops a pending email change, whose link then stops working', async () => {
+      await issueResetToken()
+      await harness.db
+        .prepare('INSERT OR REPLACE INTO email_change_requests (user_id, new_email, token_hash, expires_at) VALUES (?, ?, ?, ?)')
+        .bind(user.id, 'new-address@beech.test', 'hash-email-change', Math.floor(Date.now() / 1000) + 3600)
+        .run()
+
+      const response = await reset('first-new-password')
+
+      expect(response.status).toBe(200)
+      const row = await harness.db.prepare('SELECT COUNT(*) AS n FROM email_change_requests').first<{ n: number }>()
+      expect(row!.n).toBe(0)
+    })
+
     it('persists nothing when the session revoke fails mid-way', async () => {
       await issueResetToken()
       await seedSessions()

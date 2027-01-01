@@ -113,6 +113,18 @@ describe('emitSecurityEvent', () => {
     })
   })
 
+  it.each([
+    ['email_change_requested', { op: 'email-change-requested', ip: CLIENT_IP }],
+    ['email_changed', { op: 'email-changed', sessionsRevoked: true, ip: CLIENT_IP }],
+  ] as const)('%s records update on user and writes no address in the details', async (type, details) => {
+    const response = await emit({ type, actor: ACTOR })
+
+    expect(response.status).toBe(200)
+    expect(recorded).toHaveLength(1)
+    expect(recorded[0]).toMatchObject({ action: 'update', entityType: 'user', entityId: ACTOR.id, details })
+    expect(JSON.stringify(recorded[0].details)).not.toContain('@')
+  })
+
   it('mfa_enabled records update on user with op mfa-enabled and sessionsRevoked', async () => {
     const response = await emit({ type: 'mfa_enabled', actor: ACTOR })
 

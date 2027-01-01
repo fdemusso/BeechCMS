@@ -20,6 +20,7 @@ You need an administrator account. The steps that run `wrangler` also need acces
 | R2 and `media_objects` | Files, their names and uploader | Until deleted |
 | R2 `_deletion-ledger/` | Id and slug of erased entries, who erased them | Always |
 | `users`, `user_role_assignments` | Staff email, name, avatar, password hash, roles | Accounts are never deleted |
+| `email_change_requests` | The new email an account asked for, with the hash of its link (1 hour) | One row per account, until the change is confirmed or cancelled or the password changes |
 | `refresh_tokens`, `password_reset_tokens` | Token hashes of sessions (7 days) and resets (30 minutes) | Rows stay after expiry |
 | `invitations`, `user_mfa`, `oauth_*` | Invited addresses, two-factor secrets, connected apps | Until revoked, turned off or deleted |
 | `activity_logs` | Staff actions, with IP address, country, city and browser on sign-in and account events | Always |
@@ -74,11 +75,12 @@ No screen or endpoint deletes an account. To erase a staff member, you have to e
 
 The Worker's cron trigger empties the Trash after that time. It also removes read notifications after 90 days, requests of AI agents 30 days after they expire, and expired form submission records and sign-in attempt counts.
 
-Nothing prunes the activity log, sessions and password reset tokens. Run the statements you need on a schedule of your own:
+Nothing prunes the activity log, sessions, password reset tokens and unconfirmed email changes. Run the statements you need on a schedule of your own:
 
 ```sql
 DELETE FROM refresh_tokens WHERE expires_at < unixepoch();
 DELETE FROM password_reset_tokens WHERE expires_at < unixepoch();
+DELETE FROM email_change_requests WHERE expires_at < unixepoch();
 DELETE FROM activity_logs WHERE created_at < unixepoch() - 365 * 86400;
 ```
 

@@ -5,7 +5,7 @@
 ### Security
 
 - Search excerpts, card texts and template placeholders are now read in time proportional to their length.
-- Changing your own email asks for your password, and for a code when two-factor authentication is on, as changing the password does.
+- **Changing your email** (#1067): a new email counts only after you open the link sent to it and confirm, within one hour. Asking for it takes your password, and a code when two-factor authentication is on. Your current address gets a message when the change is requested and when it is done, and the change signs out your other sessions. On a site without an email provider the email cannot be changed, and the account page says why. `PUT /api/settings/profile` no longer accepts `email`: use [`POST /api/settings/email-change`](https://docs.beechcms.com/reference/account-api#email).
 - **Security emails** (#1068): the owner of an account gets an email when two-factor authentication is turned on or off, as for a password change or reset. The message says when it happened and where the request came from, and holds no code or access link. If the email cannot be sent, the change still goes through.
 - **Too many wrong attempts** (#1118): when sign-in is paused after too many wrong passwords or codes, **Recent activity** shows it once per pause, and the owner gets one email. An address without an account gets the same answer as before, and no email.
 - **Sites without email**: the account page, the sign-in page and the automation editor say what does not work without an email provider, and link to [Configure email](https://docs.beechcms.com/build/configure-email). On such a site, the message for too many sign-in attempts no longer suggests a reset link that is not there.

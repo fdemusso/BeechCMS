@@ -697,6 +697,7 @@
     },
     "sections": {
       "profile": "Profilo",
+      "email": "Email",
       "password": "Password",
       "sessions": "Sessioni attive",
       "activity": "Attività recente",
@@ -783,7 +784,7 @@
       "info": {
         "title": "Informazioni profilo"
       },
-      "infoDesc": "Aggiorna il tuo nome, email e foto profilo.",
+      "infoDesc": "Aggiorna il tuo nome e la foto profilo.",
       "photo": {
         "label": "Foto"
       },
@@ -800,10 +801,6 @@
       "surname": {
         "label": "Cognome",
         "placeholder": "Il tuo cognome"
-      },
-      "email": {
-        "label": "Email",
-        "placeholder": "email@esempio.it"
       },
       "saveChanges": "Salva modifiche",
       "password": {
@@ -822,7 +819,6 @@
       },
       "passwordMismatch": "Le nuove password non coincidono",
       "passwordSame": "La nuova password deve essere diversa da quella attuale.",
-      "emailConfirmDesc": "Inserisci la password per cambiare l'email con cui accedi.",
       "mfaDialogTitle": "Autenticazione a due fattori",
       "mfaDialogDesc": "Inserisci il codice attuale della tua app di autenticazione per cambiare la password.",
       "avatar": {
@@ -988,7 +984,10 @@
         "folder_create": "Cartella creata",
         "folder_update": "Cartella modificata",
         "folder_delete": "Cartella eliminata",
-        "login": "Accesso"
+        "login": "Accesso",
+        "email-change-requested": "Cambio email richiesto",
+        "email-changed": "Email cambiata",
+        "email-change-cancelled": "Cambio email annullato"
       },
       "reasons": {
         "wrong-password": "Password errata",
@@ -1122,6 +1121,43 @@
       "rows100": "100 righe",
       "langChanged": "Lingua cambiata in {{language}}",
       "langSaveFailed": "Impossibile salvare la lingua delle tue email. Sceglila di nuovo."
+    },
+    "emailChange": {
+      "title": "Cambia email",
+      "desc": "La nuova email vale solo dopo che la confermi dal link che inviamo lì.",
+      "current": "Email attuale",
+      "new": "Nuova email",
+      "placeholder": "email@esempio.it",
+      "submit": "Invia link di conferma",
+      "confirmDesc": "Inserisci la password per cambiare l'email con cui accedi.",
+      "sent": "Link di conferma inviato",
+      "pending": {
+        "title": "In attesa di conferma",
+        "desc": "Apri il link inviato a {{email}} entro le {{time}}. Fino ad allora accedi con la tua email attuale.",
+        "notArrived": "Se non arriva, controlla l'indirizzo e la cartella dello spam, poi invialo di nuovo.",
+        "cancel": "Annulla richiesta",
+        "cancelled": "Richiesta annullata"
+      },
+      "off": {
+        "title": "Su questo sito non si può cambiare l'email",
+        "desc": "Questo sito non può inviare email, quindi un nuovo indirizzo non si può confermare."
+      },
+      "errors": {
+        "unchanged": "Questa è già la tua email.",
+        "invalidAddress": "Questa email non è valida.",
+        "generic": "Non è stato possibile cambiare l'email. Riprova.",
+        "notConfigured": "Questo sito non può inviare email, quindi l'email non si può cambiare.",
+        "invalidLink": "Questo link non è valido, è scaduto o è già stato usato."
+      },
+      "confirm": {
+        "title": "Conferma la tua nuova email",
+        "desc": "Da ora in poi accederai con la nuova email. Le tue altre sessioni verranno chiuse.",
+        "submit": "Conferma email",
+        "doneTitle": "Email cambiata",
+        "doneDesc": "Ora accedi con {{email}}. Le tue altre sessioni sono state chiuse.",
+        "invalidTitle": "Link non valido",
+        "invalidDesc": "Il link è scaduto, è già stato usato o appartiene a un altro account. Richiedine uno nuovo dalle impostazioni del tuo account."
+      }
     }
   },
   "content": {
