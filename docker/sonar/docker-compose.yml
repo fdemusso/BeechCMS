@@ -1,0 +1,49 @@
+# Local SonarQube Community Build, driven by `pnpm beech sonar`.
+# A separate Compose project on purpose: `pnpm beech dev:reset` removes the volumes of the
+# development stack and must not take the analysis history with it.
+name: beech-sonar
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: beech-sonar-db
+    environment:
+      # Reachable only from this Compose network: no port is published.
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - beech-sonar-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sonar -d sonar"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  sonarqube:
+    # Sonar maintains only the newest monthly build. After changing this tag, open /setup once
+    # to migrate the database.
+    image: sonarqube:26.12.0.136340-community
+    container_name: beech-sonarqube
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # 9000-9002 belong to MinIO.
+      - "127.0.0.1:${BEECH_SONAR_PORT:-9010}:9000"
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      SONAR_CE_JAVAOPTS: -Xmx1g
+      SONAR_TELEMETRY_ENABLE: "false"
+    ulimits:
+      nofile: 131072
+    volumes:
+      - beech-sonar-data:/opt/sonarqube/data
+      - beech-sonar-extensions:/opt/sonarqube/extensions
+
+volumes:
+  beech-sonar-db:
+  beech-sonar-data:
+  beech-sonar-extensions:

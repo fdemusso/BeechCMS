@@ -96,6 +96,7 @@
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/lora": "^5.3.0",
     "@types/node": "^26.5.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.10.0",
     "execa": "^10.0.1",
     "globals": "^17.12.0",

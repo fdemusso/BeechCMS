@@ -31,6 +31,7 @@
     "test:unit": "vitest run --project unit",
     "test:flow": "vitest run --project flow",
     "test:integration": "vitest run --config vitest.workers.config.ts",
+    "test:integration:coverage": "vitest run --config vitest.workers.config.ts --coverage.enabled --coverage.provider=istanbul --coverage.reporter=lcovonly --coverage.reportsDirectory=coverage-integration --coverage.include=src/**/*.ts --coverage.exclude=src/**/*.test.ts --coverage.exclude=src/**/test/**",
     "test:scale": "vitest run --config vitest.scale.config.ts",
     "test:coverage": "vitest run --coverage"
   },
@@ -49,6 +50,7 @@
     "@cloudflare/vitest-plugin": "^1.10.2",
     "@cloudflare/workers-types": "^5.20260911.1",
     "@types/node": "^26.5.1",
+    "@vitest/coverage-istanbul": "^5.1.2",
     "@vitest/coverage-v8": "^5.0.5",
     "esbuild": "0.28.2",
     "vite": "8.4.1",

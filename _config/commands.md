@@ -27,6 +27,7 @@ All commands are unified under the `pnpm beech` CLI.
 - `pnpm beech lint`            : Runs lint checks across the monorepo
 - `pnpm beech deploy`          : Compiles and deploys Worker and assets to Cloudflare production
 - `pnpm beech doctor`          : Executes dashboard diagnostics checks
+- `pnpm beech sonar [scan|up|mcp|stop|reset --yes] [--coverage]` : Local SonarQube Community Build on http://localhost:9010 (`docker/sonar/`, `scripts/sonar.mjs`). `scan` (default) starts it and analyses the current checkout, whole monorepo (scope in `sonar-project.properties`, coverage exclusions read from each `vitest.config.ts`); `--coverage` first runs unit, flow, integration and script suites with coverage (Docker stack needed); `mcp` prints the settings of the SonarQube MCP server, token included; `stop` frees its memory and keeps the history; `reset --yes` deletes the history. Admin password and token are in `.env.sonar` (git-ignored) in the main checkout. One project, no branches: a scan from a worktree replaces the latest result.
 - `pnpm lint:tsx`              : Fails when a dashboard `.tsx` gains logic (`_config/architecture.md` §8); `--all` lists every violation, `--update-baseline` drops the fixed ones
 - `pnpm knip`                  : Dead-code scan (unused files, dependencies, exports, types); config in `knip.json`
 - `pnpm knip:ci`               : Same scan limited to files and dependencies; exits 1 on any finding (runs in CI)

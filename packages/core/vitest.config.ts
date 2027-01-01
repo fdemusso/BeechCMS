@@ -13,27 +13,10 @@ export default defineConfig({
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.ts'],
       exclude: [
+        // Only code with nothing to test: _config/testing_conventions.md §10.
         'src/**/*.test.ts',
-        'src/**/index.ts',
-        '**/*.interface.ts',
-        '**/*.repository.ts',
-        '**/*.types.ts',
-        'src/types.ts',
+        '**/*.d.ts',
         '**/*.stub.ts',
-        // External dependency wrappers or pure types
-        'src/storage.ts',
-        'src/clock.ts',
-        'src/id-generator.ts',
-        'src/define-seed.ts',
-        'src/auth/hash-provider.ts',
-        'src/auth/token-service.ts',
-        'src/notifications/notification-service.ts',
-        'src/observability/activity-logger.ts',
-        'src/rate-limit/rate-limiter.ts',
-        'src/relations.ts',
-        'src/webhook-validation.ts',
-        // Schema/type/layout definition — no runtime logic to unit-test
-        'src/seed-layout.ts',
       ],
       thresholds: {
         statements: 80,
