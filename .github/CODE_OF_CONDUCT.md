@@ -48,7 +48,7 @@ Beyond general conduct, contributors are expected to engage with the codebase re
 
 Violations of this code of conduct may result in contributions being rejected, discussions being closed, or — in serious or repeated cases — access to the repository being revoked.
 
-If you witness or experience behaviour that violates this code, open a private issue or contact the project owner directly.
+If you witness or experience behaviour that violates this code, contact the project owner at [hello@beechcms.com](mailto:hello@beechcms.com).
 
 ---
 

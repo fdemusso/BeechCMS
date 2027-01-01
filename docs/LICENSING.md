@@ -58,4 +58,4 @@ The code converts to GPL v2.0 or later on the **Change Date** stated in the root
 
 If your use case falls outside the BSL Additional Use Grant (for example, you want to offer BeechCMS as a SaaS to your customers), or if you require a white-label version, you must purchase a commercial license.
 
-For commercial licensing inquiries, please contact: demusso1617@gmail.com
+For commercial licensing inquiries, please contact: hello@beechcms.com
