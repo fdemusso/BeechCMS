@@ -40,6 +40,7 @@ Types, data hooks and card components for custom Dashboard widgets. Guide: [Widg
 ## Type Aliases
 
 - [AggregateFormula](type-aliases/AggregateFormula.md)
+- [DistributionFormula](type-aliases/DistributionFormula.md)
 - [TimeseriesFormula](type-aliases/TimeseriesFormula.md)
 - [TimeWindow](type-aliases/TimeWindow.md)
 - [WidgetFilterOperand](type-aliases/WidgetFilterOperand.md)
