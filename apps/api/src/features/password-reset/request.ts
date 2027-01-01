@@ -7,7 +7,7 @@ import { logActivity, requestOrigin } from '../../shared/services/activity-log/l
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
-import { sendPasswordResetEmail, resolveEmailLocale, resolveMailTransport } from '../../shared/email'
+import { sendPasswordResetEmail, resolveEmailLocale, mailTransportOf } from '../../shared/email'
 import { sha256hex } from '@beechcms/core'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { checkDualKeyRateLimit, normalizeAccountKey } from '../../shared/utils/dual-key-rate-limiter'
@@ -89,7 +89,7 @@ export async function requestPasswordReset(
   const idGenerator = context.get('idGenerator')
   const nowTimestamp = context.get('clock').nowSeconds()
   const baseUrl = (env.APP_URL ?? new URL(req.url).origin).replace(/\/$/, '')
-  const transport = resolveMailTransport(env)
+  const transport = mailTransportOf(context)
 
   const sendNotification = async (resetToken: string) => {
     if (!transport) return

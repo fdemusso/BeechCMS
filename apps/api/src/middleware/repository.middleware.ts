@@ -58,6 +58,7 @@ import { ExecutionContextScheduler } from '../shared/services/scheduler/executio
 import { createBucketProvider } from '../shared/storage/factory'
 import { R2DeletionLedger } from '../shared/storage/deletion-ledger'
 import type { Env, Variables } from '../types'
+import type { EmailProviderFactory } from '../shared/email'
 
 interface RepositoryOverrides {
   repository?: ContentRepository
@@ -78,6 +79,7 @@ interface RepositoryOverrides {
   idGenerator?: IIdGenerator
   automationRepository?: IAutomationRepository
   automationRunner?: IAutomationRunner
+  emailProvider?: EmailProviderFactory
   scheduler?: IScheduler
   siteSettingsRepository?: ISiteSettingsRepository
   demoDataRepository?: IDemoDataRepository
@@ -201,6 +203,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
       ?? new D1AutomationRepository(database, privacyService, resolvedClock, resolvedIdGenerator)
 
     context.set('automationRepository', automationRepository)
+    context.set('emailProviderFactory', overrides?.emailProvider)
     // getSeed is set later by seedRegistryMiddleware — capture context by closure so the
     // runner reads the live value at call time, not at middleware creation time.
     const siteSettingsRepository = overrides?.siteSettingsRepository ?? new D1SiteSettingsRepository(database)
@@ -214,6 +217,7 @@ export const repositoryMiddleware = (overrides?: RepositoryOverrides) => {
         siteSettings: siteSettingsRepository,
         clock: resolvedClock,
         env: context.env as unknown as Record<string, string | undefined>,
+        emailProvider: overrides?.emailProvider,
         // Resolved per call: the signer is set by the storage middleware, after this one.
         grantMedia: (text, options) => {
           const signer = context.get('mediaUrlSigner')

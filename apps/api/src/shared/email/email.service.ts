@@ -10,6 +10,7 @@ import { buildSecurityNoticeEmail } from './templates/security-notice'
 import { buildAutomationEmail } from './templates/automation-mail'
 import { buildInvitationEmail } from './templates/invitation'
 import type { EmailProvider } from '@beechcms/core'
+import type { MailTransport } from './mail-transport'
 import type {
   PasswordResetEmailParams,
   EmailChangeEmailParams,
@@ -21,8 +22,8 @@ import type {
 const DEFAULT_FROM = 'Beech CMS <onboarding@resend.dev>'
 
 interface EmailProviderEnv {
-  /** "smtp" | "resend"; default "resend" if absent */
-  provider?: string
+  /** A built-in service, or the one of the project, used as it is; "resend" if absent */
+  provider?: MailTransport['provider']
   /** Resend API key, used when provider is "resend" */
   apiKey?: string
   /** Mailpit base URL (e.g. http://localhost:8025), used when provider is "smtp" */
@@ -31,6 +32,7 @@ interface EmailProviderEnv {
 }
 
 function createProvider(env: EmailProviderEnv): EmailProvider {
+  if (typeof env.provider === 'object') return env.provider
   if (env.provider === 'smtp') {
     if (!env.smtpBaseUrl) throw new Error('SMTP provider selected but SMTP_HOST is missing')
     return new SmtpEmailProvider({ baseUrl: env.smtpBaseUrl })

@@ -17,7 +17,9 @@ All five go through one small interface, `EmailProvider`, with a single `send` m
 | `resend` (default) | the Resend API |
 | `smtp` | the HTTP API of Mailpit, for local development |
 
-The name `smtp` is historical: it posts to Mailpit over HTTP and is not a general SMTP client. Another provider means changing the API source, so a project built from the published packages uses Resend in production.
+The name `smtp` is historical: it posts to Mailpit over HTTP and is not a general SMTP client. In production, Resend is the only built-in choice.
+
+A project can bring its own service: it implements `EmailProvider` and passes it to the Worker as [`emailProvider`](/reference/app-config#emailprovider). That service then replaces Resend for every message. If it reports that it cannot send, email is off: falling back to Resend would hide a wrong configuration. The [reference of `EmailProvider`](/api/@beechcms/core/interfaces/EmailProvider) has a complete example.
 
 ## Why sending never blocks
 
@@ -56,4 +58,4 @@ Automation messages are not translated: they contain what you wrote in the templ
 
 ## Keys
 
-Every message uses `EMAIL_API_KEY` when it is set and `RESEND_API_KEY` otherwise. The sender is `EMAIL_FROM`, which defaults to `Beech CMS <onboarding@resend.dev>`. All variables are in [Configuration](/reference/configuration).
+With Resend, every message uses `EMAIL_API_KEY` when it is set and `RESEND_API_KEY` otherwise. The sender is `EMAIL_FROM`, which defaults to `Beech CMS <onboarding@resend.dev>`. All variables are in [Configuration](/reference/configuration).
