@@ -55,6 +55,8 @@ export interface ContentToolbarProps {
   /** false when the active view is the content type's only Table instance. */
   canDeleteView?: boolean
   onCreate: () => void
+  /** Whether the create button is enabled. Omitted: the caller may create entries of `seed`. */
+  canCreate?: boolean
   /** Present only on a single content type's views. Omitted (drafts list): no template menu. */
   templateMenu?: NewEntryTemplateMenu
   onOpenFilters?: () => void

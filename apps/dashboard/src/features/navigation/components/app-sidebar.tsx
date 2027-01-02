@@ -15,6 +15,7 @@ import { SidebarSearch } from "./sidebar-search"
 import { getStaticMenu, getContentCategoryMenu, getSettingsMenu, getStudioMenu, buildContentMenu } from "@/config/dashboard-menu"
 import { logout } from "@/lib/api"
 import { useAuth } from "@/lib/auth-context"
+import { userInitials } from "@/lib/user-initials"
 import { useProfile, useSettingsDialog } from "@/features/settings"
 import { useSchema, usePermissions } from "@/features/shared"
 import type { MenuGates } from "@/config/dashboard-menu"
@@ -67,15 +68,14 @@ export const AppSidebar = React.memo(function AppSidebar({ ...props }: React.Com
     readMedia: canGlobally('media:read'),
   }), [canGlobally, canAnywhere])
 
-  const fullName = profile
-    ? [profile.name, profile.surname].filter(Boolean).join(' ')
-    : storedUser
-    ? [storedUser.name, storedUser.surname].filter(Boolean).join(' ')
-    : "Admin"
+  const account = profile ?? storedUser
+  const fullName = [account?.name, account?.surname].filter(Boolean).join(' ')
+  const email = profile?.email ?? storedUser?.email ?? ""
 
   const user = {
     name: fullName || "Admin",
-    email: profile?.email ?? storedUser?.email ?? "",
+    email,
+    initials: userInitials(account?.name, account?.surname, email),
     avatar: profile?.avatarUrl ?? undefined,
   }
 

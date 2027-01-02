@@ -11,6 +11,7 @@ import { StatusBadge } from "@/components/ui/status-badge"
 import { isStatus } from "@/components/ui/status"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DashboardWidgetShell } from "../dashboard-widget-shell"
+import { useActiveSeed } from "@/features/shared"
 import { useRecentContent } from "../../hooks/use-widget-entries"
 import { entryImageUrl, entryTitle } from "../../lib/entry-preview"
 import { WidgetEmpty } from "./_parts/widget-empty"
@@ -42,6 +43,7 @@ export function RecentContentWidget({ seedSlug, variant = "list", title }: Recen
   }
 
   const { data, isLoading, isError, refetch } = useRecentContent(seedSlug)
+  const { seed } = useActiveSeed(seedSlug)
 
   const viewAllAction = (
     <Link
@@ -80,7 +82,7 @@ export function RecentContentWidget({ seedSlug, variant = "list", title }: Recen
         <ScrollArea className="h-full">
           <div className="grid grid-cols-2 gap-3 pr-2">
             {data.map((entry) => {
-              const imageUrl = entryImageUrl(entry)
+              const imageUrl = entryImageUrl(entry, seed?.branches ?? [])
               return (
                 <Link
                   key={entry.id}

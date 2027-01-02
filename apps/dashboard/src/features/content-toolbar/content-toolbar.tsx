@@ -55,7 +55,7 @@ export function ContentToolbar(props: Readonly<ContentToolbarProps>) {
   const [isFilterBannerOpen, setIsFilterBannerOpen] = useState(false)
   
   const { can } = usePermissions()
-  const canCreate = can("content:create", seed?.slug ?? "")
+  const canCreate = props.canCreate ?? can("content:create", seed?.slug ?? "")
 
   const {
     activeViewId,

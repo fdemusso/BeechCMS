@@ -9,7 +9,6 @@ import { More, Logout as LogOut, Settings } from '@/components/icons'
 import { useSettingsDialog } from "@/features/settings"
 
 import { cn } from "@/lib/utils"
-import { userInitials } from "../lib/user-initials"
 
 import {
   Avatar,
@@ -33,6 +32,8 @@ import {
 type NavUserUser = {
   readonly name: string
   readonly email: string
+  /** Shown until the picture loads, or when there is none. */
+  readonly initials: string
   readonly avatar?: string
 }
 
@@ -47,7 +48,6 @@ export function NavUser({
 }: NavUserProps) {
   const { t } = useTranslation()
   const { openSettings } = useSettingsDialog()
-  const initials = userInitials(user.name, user.email)
 
   return (
     <SidebarMenu>
@@ -71,7 +71,7 @@ export function NavUser({
               {/* Avatar defaults to a circle (root, image, fallback and the after: ring all use rounded-full). */}
               <Avatar className="size-10 shrink-0 rounded-control transition-[width,height] duration-(--duration-enter) after:hidden group-data-[collapsible=icon]:size-[30px]">
                 <AvatarImage className="rounded-control" src={user.avatar} alt={user.name} />
-                <AvatarFallback className="rounded-control">{initials}</AvatarFallback>
+                <AvatarFallback className="rounded-control">{user.initials}</AvatarFallback>
               </Avatar>
               <div className="grid min-w-0 flex-1 text-left text-sm leading-tight transition-opacity duration-(--duration-enter) group-data-[collapsible=icon]:opacity-0">
                 <span className="truncate font-medium">{user.name}</span>
