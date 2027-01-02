@@ -257,7 +257,7 @@ export function DraftsListPage() {
     () => (seeds ?? []).filter((s) => s.allowDrafts),
     [seeds]
   )
-
+  const canCreateDraft = draftSeeds.some((seed) => can("content:create", seed.slug))
 
   const virtualSeed = React.useMemo<Seed>(() => ({
     slug: "__drafts__",
@@ -301,10 +301,10 @@ export function DraftsListPage() {
     id: "table",
     label: t("content.list.table"),
     type: "table",
-    enabledTools: ["filter", "sort", "search", "settings", "create"],
+    enabledTools: ["filter", "sort", "search", "settings", ...(draftSeeds.length > 0 ? ["create" as const] : [])],
     settings: DEFAULT_VIEW_SETTINGS,
     conditionalFormats: [],
-  }], [t])
+  }], [t, draftSeeds.length])
 
   const handleCreate = React.useCallback(() => {
     if (draftSeeds.length === 1) {
@@ -371,6 +371,7 @@ export function DraftsListPage() {
             activeViewId="table"
             onChangeView={() => void 0}
             onCreate={handleCreate}
+            canCreate={canCreateDraft}
             searchValue={tableSearch}
             onSearchChange={setTableSearch}
             sortState={{
@@ -415,8 +416,8 @@ export function DraftsListPage() {
                     <SmallCta
                       svgPath={`${import.meta.env.BASE_URL}working.svg`}
                       title={t("drafts.empty")}
-                      buttonText={t("drafts.actions.create")}
-                      onButtonClick={handleCreate}
+                      buttonText={canCreateDraft ? t("drafts.actions.create") : undefined}
+                      onButtonClick={canCreateDraft ? handleCreate : undefined}
                     />
                   ) : (
                     <SmallCta

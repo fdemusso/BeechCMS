@@ -10,10 +10,10 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { PasswordStrengthIndicator } from '@/components/ui/password-strength-indicator'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { userInitials } from '@/lib/user-initials'
 import { usePasswordChange } from '../hooks/use-password-change'
 import { useProfileForm } from '../hooks/use-profile-form'
 import { useProfile } from '../hooks/use-settings'
-import { profileInitials } from '../lib/profile-initials'
 import { EmailSection } from './email-section'
 import { MfaCodeDialog } from './mfa-code-dialog'
 import { SettingsActions, SettingsFieldError, SettingsRow, SettingsSection } from '@/components/ui/settings-section'
@@ -59,7 +59,7 @@ function ProfileSection() {
                   {/* Decorative: the button around it already says what it does. */}
                   <AvatarImage src={profile?.avatarUrl ?? undefined} alt="" />
                   <AvatarFallback className="text-xl">
-                    {profileInitials(profile?.name ?? null, profile?.surname ?? null, profile?.email ?? '')}
+                    {userInitials(profile?.name, profile?.surname, profile?.email ?? '')}
                   </AvatarFallback>
                 </Avatar>
                 <span
