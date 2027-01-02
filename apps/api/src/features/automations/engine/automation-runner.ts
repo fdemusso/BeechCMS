@@ -2,19 +2,20 @@
 // Copyright (c) 2024–2026 Flavio De Musso. All rights reserved.
 // See LICENSE in the repository root for license terms.
 
-import type {
-  IAutomationRunner,
-  IAutomationRepository,
-  AutomationEventPayload,
-  ContentRepository,
-  Seed,
-  IIdGenerator,
-  ISiteSettingsRepository,
-  IClock,
+import {
+  SystemClock,
+  type IAutomationRunner,
+  type IAutomationRepository,
+  type AutomationEventPayload,
+  type ContentRepository,
+  type Seed,
+  type IIdGenerator,
+  type ISiteSettingsRepository,
+  type IClock,
 } from '@beechcms/core'
 import { resolveAutomationContext, withVariables } from '../evaluator/context-resolver'
 import type { DeliveryMediaGrantor } from '../../../shared/services/media/delivery-media-grants'
-import type { EmailProviderFactory } from '../../../shared/email'
+import { EMAIL_RETRY_WINDOW_MS, type EmailProviderFactory } from '../../../shared/email'
 import { mayRun } from './automation-access'
 import { executeAction } from '../executors/index'
 import { evaluateWhen } from '../filters/when-evaluator'
@@ -41,6 +42,9 @@ export class AutomationRunner implements IAutomationRunner {
     if (!seed) return
 
     const automations = await this.deps.automationRepository.findActive(seedSlug, event)
+
+    // One window for the whole run: an email that keeps failing must not use up the time of the actions after it.
+    const emailRetryUntil = (this.deps.clock ?? SystemClock).now() + EMAIL_RETRY_WINDOW_MS
 
     for (const automation of automations) {
       if (!mayRun(automation, this.deps.getSeed)) continue
@@ -69,6 +73,7 @@ export class AutomationRunner implements IAutomationRunner {
             clock: this.deps.clock,
             grantMedia: this.deps.grantMedia,
             emailProvider: this.deps.emailProvider,
+            emailRetryUntil,
             context: withVariables(resolved, variables),
             variables,
           })

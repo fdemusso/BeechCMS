@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { AutomationRunner } from './automation-runner'
 import type { AutomationRunnerDeps } from './automation-runner'
+import { EmailSendError } from '@beechcms/core'
 import type { IAutomationRepository, ContentRepository, Seed, IIdGenerator, Automation } from '@beechcms/core'
 import { resolveVarAccess } from '../evaluator/var-access-resolver'
 import { parseTemplateKey } from '../../../shared/template-grammar/template-grammar'
@@ -41,6 +42,27 @@ function makeDeps(overrides: Partial<AutomationRunnerDeps> = {}): AutomationRunn
 
 describe('AutomationRunner', () => {
   beforeEach(() => { vi.restoreAllMocks() })
+
+  it('the emails of one run share the time for retries, and each gets at least one attempt', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let now = 0
+    const attempted: string[] = []
+    const send = vi.fn(async ({ subject }: { subject: string }) => {
+      attempted.push(subject)
+      now += 12_000
+      throw new EmailSendError('busy', { temporary: true, retryAfterSeconds: 0 })
+    })
+    const mail = (subject: string) => ({ type: 'send_mail' as const, to: 'ops@example.com', subject_template: subject, body_template: 'x' })
+    const runner = new AutomationRunner(makeDeps({
+      automationRepository: { findActive: vi.fn().mockResolvedValue([makeAutomation({ actions: [mail('first'), mail('second')] })]) } as unknown as IAutomationRepository,
+      clock: { now: () => now, nowSeconds: () => now / 1000 },
+      emailProvider: () => ({ send }),
+    }))
+
+    await runner.run({ seedSlug: 'posts', event: 'create', entry: { id: '1' } })
+
+    expect(attempted).toEqual(['first', 'first', 'second'])
+  })
 
   it('does nothing when no automations match', async () => {
     const deps = makeDeps()

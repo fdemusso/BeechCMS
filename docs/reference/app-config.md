@@ -123,7 +123,7 @@ export default createBeechWorker({
 
 `(env: Env) => EmailProvider | null`. Default: Resend.
 
-Sends every email of the project, those of automations included, through a service of your own. Return `null` when the service cannot send, for example because its key is missing: email is then off. `EMAIL_PROVIDER=smtp` wins over this field.
+Sends every email of the project, those of automations included, through a service of your own. Return `null` when the service cannot send, for example because its key is missing: email is then off. `EMAIL_PROVIDER=smtp` wins over this field. A failed email is sent again only if the service throws [`EmailSendError`](/api/@beechcms/core/classes/EmailSendError) with `temporary: true`.
 
 ```ts
 import { createBeechWorker } from '@beechcms/api'

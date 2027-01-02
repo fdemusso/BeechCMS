@@ -26,6 +26,15 @@ A complete HTML document.
 
 ***
 
+### idempotencyKey
+
+> **idempotencyKey**: `string`
+
+Identifies this email: the same value each time BeechCMS tries to send it, a different one for every other email.
+Pass it to your service if it accepts an idempotency key, so that a second try never delivers a second copy.
+
+***
+
 ### subject
 
 > **subject**: `string`

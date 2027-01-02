@@ -7,7 +7,7 @@ import { logActivity, requestOrigin } from '../../shared/services/activity-log/l
 import type { Context } from 'hono'
 import type { AppEnv } from '../../types'
 import type { ZodJsonInput } from '../../shared/utils/zod-json'
-import { sendPasswordResetEmail, resolveEmailLocale, mailTransportOf } from '../../shared/email'
+import { sendPasswordResetEmail, loggableReason, resolveEmailLocale, mailTransportOf } from '../../shared/email'
 import { sha256hex } from '@beechcms/core'
 import { getClientIp } from '../../shared/utils/request-utils'
 import { checkDualKeyRateLimit, normalizeAccountKey } from '../../shared/utils/dual-key-rate-limiter'
@@ -102,9 +102,7 @@ export async function requestPasswordReset(
         ...transport,
       })
     } catch (error) {
-      if (env.ENV !== 'production') {
-        console.error('[password-reset] Failed to send email:', error)
-      }
+      console.error('[password-reset] Failed to send the reset link:', loggableReason(error))
     }
   }
 

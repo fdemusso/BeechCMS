@@ -6,7 +6,7 @@
 import { logActivity } from '../../shared/services/activity-log/log-activity'
 import { GLOBAL_SCOPE, canGrant, hasPermission } from '@beechcms/core'
 import { resolveEffectivePermissions } from '../../shared/rbac/effective-permissions'
-import { sendInvitationEmail, resolveEmailLocale, mailTransportOf, type EmailLocale } from '../../shared/email'
+import { sendInvitationEmail, loggableReason, resolveEmailLocale, mailTransportOf, type EmailLocale } from '../../shared/email'
 import { generateOpaqueToken } from '../../shared/utils/opaque-token'
 import { sha256hex } from '@beechcms/core'
 import { RBAC_ERRORS } from './constants'
@@ -74,8 +74,7 @@ function dispatchInvitationEmail(
         ...transport,
       })
     } catch (error) {
-      const isTest = env.ENV === 'test' || (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process?.env?.NODE_ENV === 'test'
-      if (env.ENV !== 'production' && !isTest) console.error('[rbac-invitations] Failed to send email:', error)
+      console.error('[rbac-invitations] Failed to send the invitation:', loggableReason(error))
     }
   }
 

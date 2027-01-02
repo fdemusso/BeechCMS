@@ -68,9 +68,29 @@ Do not set `EMAIL_PROVIDER` in production: it is for [Mailpit](#test-on-your-mac
 1. Open **Settings** → **My account**. Under **Change email**, the notice about the email service is gone.
 2. Sign out, choose **Forgot your password?** and enter your address. The link you receive lasts 30 minutes.
 
-The page reports success whether or not the message left. If nothing arrives, look in the spam folder, then in the list of sent emails in Resend. If the message is not there either, check the key and that `EMAIL_FROM` is on the domain you verified.
+The page reports success whether or not the message left. If nothing arrives, look in the spam folder, then in the list of sent emails in Resend. If the message is not there either, read the logs of the Worker while you ask for another link:
 
-The Worker logs a security notice that was not sent as `[security-notice] Failed to send`, and a confirmation link for a new email as `[email-change] Failed to send`. It does not log send failures of reset and invitation emails in production.
+```bash
+npx wrangler tail
+```
+
+Every email that could not be sent leaves one line, with the reason and the number of attempts but no address:
+
+| The line starts with | Email |
+|---|---|
+| `[password-reset] Failed to send` | password reset link |
+| `[rbac-invitations] Failed to send` | invitation |
+| `[email-change] Failed to send` | confirmation link for a new email |
+| `[security-notice] Failed to send` | security notice |
+| `[automations] action failed`, `[cron] batch action failed` | **Send email** in an automation |
+
+With Resend, the reason holds the HTTP status and the [name of the error](https://resend.com/docs/api-reference/errors):
+
+- `401`: the key is wrong or was deleted.
+- `403`: often the sender. Check that `EMAIL_FROM` is on the domain you verified.
+- `429` with `daily_quota_exceeded` or `monthly_quota_exceeded`: your Resend plan has no emails left.
+
+BeechCMS [tries again by itself](/features/email-module#when-sending-fails) only when the failure is temporary.
 
 ## Test on your machine
 
