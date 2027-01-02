@@ -1,22 +1,8 @@
 {
   "apps/dashboard/src/App.tsx L3 useCanBrowseMedia": 1,
-  "apps/dashboard/src/features/automations/components/automation-editor/cron-scheduler-ui.tsx L4 buildCron": 1,
-  "apps/dashboard/src/features/automations/components/automation-editor/cron-scheduler-ui.tsx L4 parseCronToState": 1,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 rpc": 3,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useMutation": 1,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useQuery": 2,
   "apps/dashboard/src/features/dashboard/components/widgets/media-gallery-widget.tsx L2 useQueryClient": 1,
-  "apps/dashboard/src/features/media-library/components/media-file-details.tsx L2 useQueryClient": 1,
-  "apps/dashboard/src/features/media-library/components/media-file-grid.tsx L3 useFolderPathLabel": 1,
-  "apps/dashboard/src/features/media-library/components/media-file-list.tsx L4 folderDropProps": 1,
-  "apps/dashboard/src/features/media-library/components/media-picker-dialog.tsx L2 useQueryClient": 1,
-  "apps/dashboard/src/features/media-library/components/media-upload-panel.tsx L3 useToastsAbove": 1,
-  "apps/dashboard/src/features/media-library/components/media-usage-list.tsx L4 sourceKey": 1,
-  "apps/dashboard/src/features/navigation/components/nav-section.tsx L3 useGroupOpen": 1,
-  "apps/dashboard/src/features/navigation/components/nav-user.tsx L4 getInitials": 1,
-  "apps/dashboard/src/features/notifications/components/notifications-popover/notifications-popover.tsx L4 dispatchCloseContextMenu": 1,
-  "apps/dashboard/src/features/oauth-consent/components/agent-intent-review-dialog.tsx L3 useIntentDecisions": 1,
-  "apps/dashboard/src/features/oauth-consent/components/consent-screen.tsx L4 buildConsentBody": 1,
-  "apps/dashboard/src/features/seed-builder/components/SeedDangerZone.tsx L4 blockedReasons": 1,
-  "apps/dashboard/src/features/settings/components/profile-tab.tsx L4 getInitials": 1
+  "apps/dashboard/src/features/media-library/components/media-usage-list.tsx L4 sourceKey": 1
 }

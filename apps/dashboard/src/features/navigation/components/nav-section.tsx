@@ -5,13 +5,14 @@
 import { useTranslation } from "react-i18next"
 import type { ReactNode } from "react"
 import type { IconComponent } from '@/lib/icon-registry'
-import { useRef, useState } from "react"
+import { useRef } from "react"
 import type { ComponentProps } from "react"
 import { ChevronRight } from '@/components/icons'
 import { Link, useLocation } from "react-router-dom"
 import { toast } from "sonner"
 
 import { cn } from "@/lib/utils"
+import { useGroupOpen } from "../hooks/use-group-open"
 import { usePrefetchOnIntent } from "../lib/route-prefetch"
 import {
   Collapsible,
@@ -178,30 +179,6 @@ function NavSectionMenuItem({
       </SidebarMenuItem>
     </Collapsible>
   )
-}
-
-const GROUP_STORAGE_PREFIX = "beech:sidebar-group:"
-
-/** Open/closed state of a group, remembered per label. Storage can throw or be empty: the group then starts open. */
-function useGroupOpen(label: string | undefined) {
-  const [open, setOpenState] = useState(() => {
-    if (!label) return true
-    try {
-      return localStorage.getItem(GROUP_STORAGE_PREFIX + label) !== "closed"
-    } catch {
-      return true
-    }
-  })
-  const setOpen = (next: boolean) => {
-    setOpenState(next)
-    if (!label) return
-    try {
-      localStorage.setItem(GROUP_STORAGE_PREFIX + label, next ? "open" : "closed")
-    } catch {
-      // per-viewer convenience only
-    }
-  }
-  return [open, setOpen] as const
 }
 
 export function NavSection({

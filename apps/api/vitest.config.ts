@@ -50,10 +50,11 @@ export default defineConfig({
         'src/**/*.test.ts',
         'src/**/test/**',
         '**/*.d.ts',
-        // Development entry point: wires createBeechWorker and pings the Docker stack
+        // coverage-ok: development entry point, it only wires createBeechWorker and pings the Docker stack
         'src/index.ts',
-        // Fixture data and a test double
+        // coverage-ok: fixture data
         'src/shared/db/fixtures/**',
+        // coverage-ok: test double
         'src/shared/services/id-generator/sequential-id-generator.ts',
       ],
       thresholds: {
