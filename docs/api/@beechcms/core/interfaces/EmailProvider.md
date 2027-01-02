@@ -25,7 +25,7 @@ This implementation sends through [Postmark](https://postmarkapp.com/developer/a
 next to `worker.ts`:
 
 ```ts
-import type { EmailProvider, OutboundEmail } from '@beechcms/core'
+import { EmailSendError, type EmailProvider, type OutboundEmail } from '@beechcms/core'
 
 export class PostmarkEmailProvider implements EmailProvider {
   constructor(private readonly token: string) {}
@@ -47,7 +47,9 @@ export class PostmarkEmailProvider implements EmailProvider {
     })
 
     if (!response.ok) {
-      throw new Error(`Postmark refused the email: HTTP ${response.status}`)
+      throw new EmailSendError(`Postmark refused the email: HTTP ${response.status}`, {
+        temporary: response.status === 429 || response.status === 503,
+      })
     }
   }
 }
@@ -81,7 +83,8 @@ test address of Resend, which other services refuse.
 
 > **send**(`email`): `Promise`&lt;`void`&gt;
 
-Sends one email. Resolve only once the service has accepted it.
+Sends one email. Resolve only once the service has accepted it. BeechCMS waits 8 seconds for an answer, then counts
+the email as not sent and does not try again.
 
 #### Parameters
 
@@ -95,5 +98,9 @@ Sends one email. Resolve only once the service has accepted it.
 
 #### Throws
 
-When the service refuses the email. BeechCMS does not try again. The text of the error can end up in
-                the logs of the Worker, so leave addresses and keys out of it.
+When the service refuses the email. With `temporary: true` BeechCMS calls `send` again.
+
+#### Throws
+
+For any other failure. BeechCMS does not try again. The text of the error ends up in the logs of the
+                Worker, so leave keys out of it. BeechCMS removes addresses and links.

@@ -51,6 +51,36 @@ describe('invitation email — integration (real D1)', () => {
     expect(new Headers(resend.mock.calls[0][1].headers).get('Authorization')).toBe('Bearer email-key')
   })
 
+  it('when Resend is briefly overloaded, sends the invitation again with the same idempotency key', async () => {
+    resend.mockResolvedValueOnce(Response.json({ name: 'rate_limit_exceeded' }, { status: 429, headers: { 'Retry-After': '0' } }))
+    const { admin, executionCtx, invitation } = await adminWith({ EMAIL_API_KEY: 'email-key' })
+
+    await admin.post('/api/rbac/invitations', invitation)
+    await executionCtx.settle()
+
+    const keys = resend.mock.calls.map(([, init]) => new Headers(init.headers).get('Idempotency-Key'))
+    expect(keys).toEqual([expect.any(String), keys[0]])
+  })
+
+  it('in production, a refused invitation and a refused reset link leave one log line each, without the address', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    resend.mockImplementation(async () => Response.json({ name: 'validation_error', message: 'newcomer@beech.test' }, { status: 403 }))
+    const { harness, admin, executionCtx, invitation } = await adminWith({ EMAIL_API_KEY: 'email-key', ENV: 'production' })
+
+    await admin.post('/api/rbac/invitations', invitation)
+    await harness.anonymous().withExecutionContext(executionCtx).post('/auth/forgot-password', { email: CANONICAL_USERS.admin.email })
+    await executionCtx.settle()
+
+    const lines = logged.mock.calls.map((call) => call.join(' ')).filter((line) => line.includes('Failed to send'))
+    logged.mockRestore()
+    resend.mockImplementation(async () => new Response('{}'))
+    const reason = 'Resend refused the email: HTTP 403 validation_error (attempts: 1)'
+    expect(lines).toEqual([
+      `[rbac-invitations] Failed to send the invitation: ${reason}`,
+      `[password-reset] Failed to send the reset link: ${reason}`,
+    ])
+  })
+
   it('without an email provider, creates and regenerates the invitation and says that no email was queued', async () => {
     const { admin, executionCtx, invitation } = await adminWith({})
 

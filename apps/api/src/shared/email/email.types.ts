@@ -3,6 +3,7 @@
 // See LICENSE in the repository root for license terms.
 
 import { parseAccountLanguage, type AccountLanguage } from '@beechcms/core'
+import type { DeliveryOptions } from './deliver'
 import type { MailTransport } from './mail-transport'
 import type { SecurityNotice } from './templates/security-notice'
 
@@ -58,8 +59,8 @@ interface BaseEmailParams {
    */
   from?: string
   /**
-   * When `true`, provider errors are logged to the console.
-   * Set to `false` in production to avoid exposing internal details.
+   * When `true`, the error of a refused email quotes the explanation of Resend.
+   * In production it holds the status and the name of the error.
    */
   isDev?: boolean
 }
@@ -114,4 +115,5 @@ export interface AutomationMailParams {
   from?: string
   provider?: MailTransport['provider']
   smtpBaseUrl?: string
+  delivery?: DeliveryOptions
 }

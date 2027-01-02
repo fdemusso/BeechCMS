@@ -14,6 +14,7 @@ describe('SmtpEmailProvider (integration with Mailpit)', () => {
       to: ['alice@example.com'],
       subject: 'Hello from Beech',
       html: '<p>This is a <strong>test</strong></p>',
+      idempotencyKey: 'k',
     })
     const msg = await waitForMessage(m => m.Subject === 'Hello from Beech', 10000)
     expect(msg.To[0].Address).toBe('alice@example.com')
@@ -24,7 +25,7 @@ describe('SmtpEmailProvider (integration with Mailpit)', () => {
   it('throws on Mailpit error', async () => {
     const provider = new SmtpEmailProvider({ baseUrl: `http://localhost:${getMailpitPort()}` })
     await expect(provider.send({
-      from: '', to: [], subject: '', html: '',
+      from: '', to: [], subject: '', html: '', idempotencyKey: 'k',
     })).rejects.toThrow(/SmtpEmailProvider/)
   })
 })
